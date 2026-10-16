@@ -46,8 +46,8 @@ class BacktestResult:
 
 
 def limit_locked(p: Panel) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """一字線且漲跌幅達門檻，視為漲停／跌停鎖死。"""
-    change = p.close / p.close.shift(1) - 1
+    """一字線且漲跌幅達門檻，視為漲停／跌停鎖死。停牌後復牌，以停牌前最後收盤價為基準。"""
+    change = p.close / p.close.ffill().shift(1) - 1
     threshold = pd.Series(np.where(p.dates < REGIME_CHANGE_DATE, 0.065, 0.095), index=p.dates)
     one_line = p.high == p.low
     return one_line & change.ge(threshold, axis=0), one_line & change.le(-threshold, axis=0)
@@ -85,7 +85,8 @@ def run_backtest(
     exit_sig = None if signals.exit is None else signals.exit.reindex_like(p.close).fillna(False).to_numpy(dtype=bool)
     market_ok = market_filter(p, risk.market_ma_days).to_numpy()
     has_price = ~np.isnan(C)
-    last_valid = np.where(has_price.any(axis=0), len(dates) - 1 - np.argmax(has_price[::-1], axis=0), -1)
+    # 只依已公告的下市日結算；單純停牌的股票繼續持有，不能用「之後還有沒有價格」判斷
+    delisted_on = [p.delisted_on.get(s) for s in stocks]
 
     position_weight = min(acct.risk_per_trade / risk.stop_loss_pct, acct.max_position_weight)
     cash = acct.initial_capital
@@ -127,9 +128,9 @@ def run_backtest(
             if tradable[i, col] and not down_locked[i, col]:
                 close_position(col, O[i, col] * (1 - cost.slippage), date, reason)
                 del pending_sells[col]
-        for col in [c for c in positions if i > last_valid[c]]:
+        for col in [c for c in positions if not has_price[i, c] and delisted_on[c] and date >= delisted_on[c]]:
             # 已下市：以最後收盤價結算
-            close_position(col, C_last[last_valid[col], col], date, "下市")
+            close_position(col, C_last[i, col], date, "下市")
             pending_sells.pop(col, None)
 
         # --- 開盤：買進 ---

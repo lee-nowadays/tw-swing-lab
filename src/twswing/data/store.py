@@ -77,6 +77,12 @@ class Store:
     def read(self, sql: str, params: tuple = ()) -> pd.DataFrame:
         return pd.read_sql_query(sql, self.conn, params=params)
 
+    def trading_days(self, start: str, end: str) -> pd.Series:
+        """加權指數實際有資料的日子。FinMind 的交易日曆含未來日期，事後取消的颱風假也不會從本機刪除。"""
+        return self.read(
+            "SELECT date FROM prices WHERE stock_id = 'TAIEX' AND date BETWEEN ? AND ? ORDER BY date", (start, end)
+        )["date"]
+
     def fetched_through(self, dataset: str, stock_id: str) -> str | None:
         row = self.conn.execute(
             "SELECT fetched_through FROM fetch_log WHERE dataset=? AND stock_id=?", (dataset, stock_id)

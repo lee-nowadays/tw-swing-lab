@@ -136,7 +136,7 @@ def download_reference(client: FinMindClient, store: Store, start: str) -> None:
 def common_stock_ids(store: Store, start: str) -> list[str]:
     stocks = store.read("SELECT * FROM stocks")
     keep = stocks.apply(
-        lambda r: is_common_stock(r.stock_id, r.industry)
+        lambda r: is_common_stock(r.stock_id, r.industry, r["name"])
         and r.market != "emerging"
         and (pd.isna(r.delisted_on) or r.delisted_on >= start),
         axis=1,
@@ -144,25 +144,35 @@ def common_stock_ids(store: Store, start: str) -> list[str]:
     return sorted(stocks.loc[keep, "stock_id"])
 
 
+def latest_published(client: FinMindClient, dataset: str, probe_id: str, end: str) -> str:
+    """FinMind 當天的資料是陸續公布的。用一檔每天都有交易的代號，查出這個資料集目前公布到哪一天。"""
+    since = (date.fromisoformat(end) - timedelta(days=14)).isoformat()
+    df = client.fetch(dataset, data_id=probe_id, start_date=since, end_date=end)
+    if df.empty:
+        raise RuntimeError(f"{dataset} 查不到 {probe_id} 在 {since}～{end} 的資料，無法判斷公布進度")
+    return min(df["date"].max(), end)
+
+
 def download_per_stock(
-    client: FinMindClient, store: Store, dataset: str, stock_ids: list[str], start: str, end: str
+    client: FinMindClient, store: Store, dataset: str, stock_ids: list[str], start: str, through: str
 ) -> None:
+    """through 必須是資料已公布的最後一天：每檔標記為「已抓到 through」，下次從隔天續抓。"""
     convert, table = PER_STOCK[dataset]
     delisted = dict(store.read("SELECT stock_id, delisted_on FROM stocks WHERE delisted_on IS NOT NULL").values)
     todo = []
     for sid in stock_ids:
         done = store.fetched_through(dataset, sid)
         since = (date.fromisoformat(done) + timedelta(days=1)).isoformat() if done else start
-        if since > end or (sid in delisted and delisted[sid] < since):
+        if since > through or (sid in delisted and delisted[sid] < since):
             continue
         todo.append((sid, since))
 
     print(f"== {dataset}：{len(todo)} 檔待下載（共 {len(stock_ids)} 檔）", flush=True)
     t0 = time.monotonic()
     for i, (sid, since) in enumerate(todo, 1):
-        df = convert(client.fetch(dataset, data_id=sid, start_date=since, end_date=end))
+        df = convert(client.fetch(dataset, data_id=sid, start_date=since, end_date=through))
         store.upsert(table, df)
-        store.mark_fetched(dataset, sid, end)
+        store.mark_fetched(dataset, sid, through)
         if i % 25 == 0 or i == len(todo):
             per = (time.monotonic() - t0) / i
             print(f"   {i}/{len(todo)}  剩餘約 {per * (len(todo) - i) / 60:.0f} 分鐘", flush=True)
@@ -174,8 +184,7 @@ def candidate_ids(store: Store, stock_ids: list[str], top_n: int, start: str, en
         f"SELECT stock_id, date, turnover FROM prices WHERE stock_id IN ({placeholders}) AND date BETWEEN ? AND ?",
         (*stock_ids, start, end),
     )
-    days = store.read("SELECT date FROM trading_days WHERE date BETWEEN ? AND ?", (start, end))["date"]
-    universe = monthly_universe(prices, days, top_n=top_n)
+    universe = monthly_universe(prices, store.trading_days(start, end), top_n=top_n)
     return sorted({sid for ids in universe.values() for sid in ids})
 
 
@@ -198,23 +207,25 @@ def main(argv: list[str] | None = None) -> None:
         else:
             stock_ids = common_stock_ids(store, args.start)
 
-        download_per_stock(client, store, "TaiwanStockPrice", BENCHMARKS + stock_ids, args.start, args.end)
+        price_through = latest_published(client, "TaiwanStockPrice", "TAIEX", args.end)
+        ids = BENCHMARKS + stock_ids + [s for s in cfg.universe.always_include if s not in stock_ids]
+        download_per_stock(client, store, "TaiwanStockPrice", ids, args.start, price_through)
 
         if args.stocks:
             candidates = stock_ids
         else:
             top = cfg.universe.top_n_by_turnover + CANDIDATE_BUFFER
-            candidates = candidate_ids(store, stock_ids, top, args.start, args.end)
+            candidates = candidate_ids(store, stock_ids, top, args.start, price_through)
             candidates = sorted(set(candidates) | set(cfg.universe.always_include))
             print(f"== 曾進入前 {top} 名的候選股：{len(candidates)} 檔", flush=True)
 
-        for dataset in (
-            "TaiwanStockDividendResult",
-            "TaiwanStockCapitalReductionReferencePrice",
-            "TaiwanStockInstitutionalInvestorsBuySell",
-        ):
-            ids = candidates + ["0050"] if dataset != "TaiwanStockInstitutionalInvestorsBuySell" else candidates
-            download_per_stock(client, store, dataset, ids, args.start, args.end)
+        for dataset in ("TaiwanStockDividendResult", "TaiwanStockCapitalReductionReferencePrice"):
+            download_per_stock(client, store, dataset, candidates + ["0050"], args.start, price_through)
+        # 三大法人比股價晚公布，另外確認公布進度
+        inst = "TaiwanStockInstitutionalInvestorsBuySell"
+        download_per_stock(
+            client, store, inst, candidates, args.start, latest_published(client, inst, "2330", args.end)
+        )
         print("完成", flush=True)
     finally:
         store.close()

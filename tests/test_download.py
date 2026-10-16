@@ -1,6 +1,6 @@
 import pandas as pd
 
-from twswing.data.download import to_actions, to_institutional, to_prices
+from twswing.data.download import download_per_stock, latest_published, to_actions, to_institutional, to_prices
 from twswing.data.store import Store
 
 
@@ -70,4 +70,41 @@ def test_store_upsert_is_idempotent_and_tracks_progress(tmp_path):
     assert store.fetched_through("TaiwanStockPrice", "2330") is None
     store.mark_fetched("TaiwanStockPrice", "2330", "2024-01-02")
     assert store.fetched_through("TaiwanStockPrice", "2330") == "2024-01-02"
+    store.close()
+
+
+class FakeClient:
+    """模擬 FinMind：資料只公布到 published 這一天。"""
+
+    def __init__(self, published):
+        self.published = published
+        self.calls = []
+
+    def fetch(self, dataset, data_id=None, start_date=None, end_date=None):
+        self.calls.append((data_id, start_date, end_date))
+        days = [d for d in ("2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16")
+                if start_date <= d <= min(end_date, self.published)]
+        return pd.DataFrame([
+            {"date": d, "stock_id": data_id, "Trading_Volume": 1, "Trading_money": 1,
+             "open": 1.0, "max": 1.0, "min": 1.0, "close": 1.0, "spread": 0.0, "Trading_turnover": 1}
+            for d in days
+        ])
+
+
+def test_latest_published_caps_at_end():
+    assert latest_published(FakeClient("2026-10-15"), "TaiwanStockPrice", "TAIEX", "2026-10-16") == "2026-10-15"
+    assert latest_published(FakeClient("2026-10-16"), "TaiwanStockPrice", "TAIEX", "2026-10-15") == "2026-10-15"
+
+
+def test_resume_does_not_skip_days_published_later(tmp_path):
+    # 盤後資料還沒公布就先跑：不能把當天標記成已下載，否則那天永遠缺資料
+    store = Store(tmp_path / "t.sqlite")
+    early = FakeClient("2026-10-15")
+    download_per_stock(early, store, "TaiwanStockPrice", ["2330"], "2026-10-13",
+                       latest_published(early, "TaiwanStockPrice", "TAIEX", "2026-10-16"))
+    late = FakeClient("2026-10-16")
+    download_per_stock(late, store, "TaiwanStockPrice", ["2330"], "2026-10-13",
+                       latest_published(late, "TaiwanStockPrice", "TAIEX", "2026-10-16"))
+    dates = store.read("SELECT date FROM prices ORDER BY date")["date"].tolist()
+    assert dates == ["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"]
     store.close()
