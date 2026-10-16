@@ -15,8 +15,8 @@ import requests
 
 API_URL = "https://api.finmindtrade.com/api/v4/data"
 
-# 402 的等待秒數：先短後長，最後幾次足以撐過整點額度重置。
-BACKOFF_402 = (10, 30, 60, 120, 300, 600, 900, 900, 900)
+# 402 的等待秒數：先短後長，總計約 2 小時，足以撐過額度重置。
+BACKOFF_402 = (10, 30, 60, 120, 300, 600) + (900,) * 6
 BACKOFF_TRANSIENT = (5, 15, 30, 60, 120)
 
 
