@@ -1,0 +1,14 @@
+# 機密
+.env
+
+# 本機資料與產出
+data/*.sqlite
+data/*.sqlite-*
+reports/*.html
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
