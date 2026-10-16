@@ -18,6 +18,14 @@ from twswing.indicators import sma
 from twswing.strategies import Signals
 
 REGIME_CHANGE_DATE = "2015-06-01"  # 漲跌幅限制由 7% 放寬為 10%
+TRADE_COLUMNS = [
+    "strategy", "stock_id", "name", "entry_date", "exit_date", "entry_price", "exit_price",
+    "shares", "pnl", "return", "holding_days", "exit_reason",
+]
+OPEN_POSITION_COLUMNS = [
+    "stock_id", "name", "entry_date", "entry_price", "shares", "last_close",
+    "unrealized_return", "holding_days", "pending_exit",
+]
 
 
 @dataclass
@@ -185,11 +193,12 @@ def run_backtest(
                 "pending_exit": pending_sells.get(col, ""),
             }
             for col, pos in positions.items()
-        ]
+        ],
+        columns=OPEN_POSITION_COLUMNS,
     )
     return BacktestResult(
         equity=pd.Series(equity_curve, index=index, name=strategy),
-        trades=pd.DataFrame(trades),
+        trades=pd.DataFrame(trades, columns=TRADE_COLUMNS),
         positions=pd.Series(position_counts, index=index),
         open_positions=open_positions,
     )

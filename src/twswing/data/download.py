@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             stock_ids = common_stock_ids(store, args.start)
 
-        download_per_stock(client, store, "TaiwanStockPrice", stock_ids + BENCHMARKS, args.start, args.end)
+        download_per_stock(client, store, "TaiwanStockPrice", BENCHMARKS + stock_ids, args.start, args.end)
 
         if args.stocks:
             candidates = stock_ids
