@@ -1,6 +1,6 @@
 import pandas as pd
 
-from twswing.data.download import download_per_stock, latest_published, to_actions, to_institutional, to_prices
+from twswing.data.download import download_per_stock, halted_ids, latest_published, to_actions, to_institutional, to_prices
 from twswing.data.store import Store
 
 
@@ -107,4 +107,16 @@ def test_resume_does_not_skip_days_published_later(tmp_path):
                        latest_published(late, "TaiwanStockPrice", "TAIEX", "2026-10-16"))
     dates = store.read("SELECT date FROM prices ORDER BY date")["date"].tolist()
     assert dates == ["2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16"]
+    store.close()
+
+
+def test_halted_ids_finds_multi_day_suspensions(tmp_path):
+    store = Store(tmp_path / "t.sqlite")
+    days = [f"2024-01-{d:02d}" for d in range(2, 12)]
+    rows = [{"stock_id": "TAIEX", "date": d} for d in days]
+    rows += [{"stock_id": "A", "date": d} for d in days]                      # 每天都有
+    rows += [{"stock_id": "B", "date": d} for d in days[:3] + days[6:]]      # 停 3 天
+    rows += [{"stock_id": "C", "date": d} for d in days[:3] + days[5:]]      # 停 2 天
+    store.upsert("prices", pd.DataFrame(rows).assign(open=1.0, high=1.0, low=1.0, close=1.0, volume=1, turnover=1))
+    assert halted_ids(store, ["A", "B", "C"], days[0], days[-1], 3) == ["B"]
     store.close()

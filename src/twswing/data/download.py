@@ -23,8 +23,8 @@ from twswing.universe import is_common_stock, monthly_universe
 DEFAULT_DB = "data/twswing.sqlite"
 MARKET_PRIORITY = {"twse": 0, "tpex": 1, "emerging": 2}
 BENCHMARKS = ["TAIEX", "0050"]
-# 候選池比標的池多留緩衝，之後調整 top_n 不必重新下載
-CANDIDATE_BUFFER = 100
+# 減資一定伴隨停止交易換發新股，只需查詢曾停牌這麼多個交易日以上的股票
+HALT_DAYS_FOR_CAPITAL_REDUCTION = 3
 
 
 # ---------- FinMind 欄位轉成資料庫格式 ----------
@@ -188,6 +188,20 @@ def candidate_ids(store: Store, stock_ids: list[str], top_n: int, start: str, en
     return sorted({sid for ids in universe.values() for sid in ids})
 
 
+def halted_ids(store: Store, stock_ids: list[str], start: str, end: str, min_days: int) -> list[str]:
+    """曾連續停牌 min_days 個交易日以上的股票。"""
+    days = store.trading_days(start, end).tolist()
+    position = {d: i for i, d in enumerate(days)}
+    marks = ",".join("?" * len(stock_ids))
+    prices = store.read(f"SELECT stock_id, date FROM prices WHERE stock_id IN ({marks})", tuple(stock_ids))
+    out = []
+    for sid, g in prices.groupby("stock_id"):
+        idx = sorted(position[d] for d in g["date"] if d in position)
+        if any(b - a - 1 >= min_days for a, b in zip(idx, idx[1:])):
+            out.append(sid)
+    return sorted(out)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="下載台股歷史資料到 SQLite")
     parser.add_argument("--db", default=DEFAULT_DB)
@@ -214,13 +228,18 @@ def main(argv: list[str] | None = None) -> None:
         if args.stocks:
             candidates = stock_ids
         else:
-            top = cfg.universe.top_n_by_turnover + CANDIDATE_BUFFER
+            top = cfg.universe.top_n_by_turnover
             candidates = candidate_ids(store, stock_ids, top, args.start, price_through)
             candidates = sorted(set(candidates) | set(cfg.universe.always_include))
             print(f"== 曾進入前 {top} 名的候選股：{len(candidates)} 檔", flush=True)
 
-        for dataset in ("TaiwanStockDividendResult", "TaiwanStockCapitalReductionReferencePrice"):
-            download_per_stock(client, store, dataset, candidates + ["0050"], args.start, price_through)
+        download_per_stock(
+            client, store, "TaiwanStockDividendResult", candidates + ["0050"], args.start, price_through
+        )
+        halted = halted_ids(store, candidates + ["0050"], args.start, price_through, HALT_DAYS_FOR_CAPITAL_REDUCTION)
+        download_per_stock(
+            client, store, "TaiwanStockCapitalReductionReferencePrice", halted, args.start, price_through
+        )
         # 三大法人比股價晚公布，另外確認公布進度
         inst = "TaiwanStockInstitutionalInvestorsBuySell"
         download_per_stock(
