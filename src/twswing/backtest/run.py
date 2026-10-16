@@ -1,7 +1,11 @@
 """執行回測並輸出 HTML 報告。
 
-    python -m twswing.backtest.run                       # 樣本內（2015–2021），含參數敏感度
+    python -m twswing.backtest.run                         # 個股策略 A、B、C（樣本內），含參數敏感度
+    python -m twswing.backtest.run --strategies D1,D2      # 正二 ETF 策略
+    python -m twswing.backtest.run --strategies E          # 0050 長期投入（E1、E2、E3）
     python -m twswing.backtest.run --out-of-sample --confirm-frozen   # 樣本外驗收，只在參數凍結後跑一次
+
+一份報告最多放 3 個策略；不同類別的策略請分開執行。
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from dataclasses import replace
 from datetime import date
 
 from twswing.backtest.engine import run_backtest
+from twswing.backtest.etf import AccumulationRules, LeveragedRules, load_bars, run_accumulation, run_leveraged
 from twswing.backtest.metrics import benchmark_equity, check_criteria, summarize
 from twswing.backtest.panel import load_panel
 from twswing.backtest.report import build_payload, write_report
@@ -19,12 +24,45 @@ from twswing.config import Config
 from twswing.data.store import Store
 from twswing.strategies import STRATEGIES
 
-SENSITIVITY_STOPS = (0.05, 0.06, 0.07, 0.08, 0.10)
-SENSITIVITY_HOLDS = (5, 7, 10, 12, 15)
+STOCK_STOPS = (0.05, 0.06, 0.07, 0.08, 0.10)
+STOCK_HOLDS = (5, 7, 10, 12, 15)
+
+LEVERAGED = {
+    "D1": ("正二趨勢", LeveragedRules(mode="trend")),
+    "D2": ("正二拉回分批", LeveragedRules(mode="pullback", tranches=3, add_step=0.10)),
+}
+LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100}
+LEVERAGED_STOPS = (0.20, 0.25, 0.30, 0.40, None)
+D1_MAS = (40, 60, 80)
+D2_STEPS = (0.05, 0.10, 0.15)
+
+ACCUMULATION = {
+    "E1": ("0050 一次投入", AccumulationRules(mode="lump")),
+    "E2": ("0050 定期定額", AccumulationRules(mode="dca")),
+    "E3": ("0050 逢跌加碼", AccumulationRules(mode="dip")),
+}
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
     return replace(cfg, risk=replace(cfg.risk, stop_loss_pct=stop, max_holding_days=hold))
+
+
+def etf_config(cfg: Config) -> Config:
+    return replace(cfg, cost=replace(cfg.cost, sell_tax_rate=0.001))
+
+
+def stop_label(stop: float | None) -> str:
+    return "不停損" if stop is None else f"-{stop:.0%}"
+
+
+def ratio(equity) -> float:
+    return summarize(equity)["return_over_drawdown"]
+
+
+def describe(key: str, name: str, m: dict) -> None:
+    trades = f"、{m['trades']} 筆" if "trades" in m else ""
+    print(f"{key} {name}：年化 {m['cagr']:.1%}、最大回撤 {m['max_drawdown']:.1%}、"
+          f"報酬÷回撤 {m['return_over_drawdown']:.2f}{trades}", flush=True)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -32,9 +70,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--db", default="data/twswing.sqlite")
     parser.add_argument("--out-of-sample", action="store_true", help="樣本外驗收（2022 至今）")
     parser.add_argument("--confirm-frozen", action="store_true", help="確認參數已凍結，才允許跑樣本外")
-    parser.add_argument("--strategies", default="A,B,C")
+    parser.add_argument("--strategies", default="A,B,C", help="A,B,C／D1,D2／E")
     parser.add_argument("--output")
     args = parser.parse_args(argv)
+
+    keys = []
+    for k in args.strategies.split(","):
+        keys += list(ACCUMULATION) if k == "E" else [k]
+    unknown = [k for k in keys if k not in STRATEGIES and k not in LEVERAGED and k not in ACCUMULATION]
+    if unknown:
+        sys.exit(f"不認得的策略：{unknown}")
 
     cfg = Config()
     bt = cfg.backtest
@@ -47,67 +92,114 @@ def main(argv: list[str] | None = None) -> None:
 
     store = Store(args.db)
     print(f"載入資料 {bt.in_sample_start} – {end} …", flush=True)
-    panel = load_panel(store, bt.in_sample_start, end, cfg.universe.top_n_by_turnover, cfg.universe.always_include)
-    end = panel.dates[panel.dates <= end][-1]
-    start = panel.dates[panel.dates >= start][0]
-    # 指標暖身：加權指數滿 60 日、且已有標的池之後才開始模擬，策略與 0050 從同一天起算
-    ready = (panel.index_close.notna().cumsum() >= cfg.risk.market_ma_days) & panel.in_universe.any(axis=1)
-    warmup_done = panel.dates[ready.to_numpy()][0]
+    index = load_bars(store, "TAIEX", bt.in_sample_start, end)
+    dates = index.close.index
+    end = dates[dates <= end][-1]
+    start = dates[dates >= start][0]
+    # 指標暖身：加權指數滿 60 日後才開始模擬，所有策略與基準從同一天起算
+    warmup_done = dates[(index.close.notna().cumsum() >= cfg.risk.market_ma_days).to_numpy()][0]
     if warmup_done > start:
         print(f"指標暖身至 {warmup_done}，模擬從這天開始", flush=True)
         start = warmup_done
+    window = dates[(dates >= start) & (dates <= end)]
 
-    # 策略 B 需要投信資料：檢查標的池內有多少股票日有資料
-    in_window = panel.in_universe.loc[start:end]
-    has_trust = panel.trust_net.reindex_like(panel.close).loc[start:end].notna() & in_window
-    coverage = has_trust.to_numpy().sum() / max(1, in_window.to_numpy().sum())
-    if coverage < 0.9:
-        print(f"警告：標的池只有 {coverage:.0%} 的股票日有投信資料，策略 B 的結果會偏少", flush=True)
+    bench_ids = ["0050"] + (["00631L"] if any(k in LEVERAGED for k in keys) else [])
+    benchmarks = []
+    for sid in bench_ids:
+        eq = benchmark_equity(load_bars(store, sid, bt.in_sample_start, end).close, window, cfg.account.initial_capital)
+        m = summarize(eq)
+        benchmarks.append((sid, f"{sid} 買進持有", eq, m))
+        describe(sid, "買進持有", m)
+    bench_metrics = {sid: m for sid, _, _, m in benchmarks}
 
-    b_eq = benchmark_equity(panel.benchmark_close, panel.dates[(panel.dates >= start) & (panel.dates <= end)],
-                            cfg.account.initial_capital)
-    b_m = summarize(b_eq)
+    results, grids = {}, {}
+    stock_keys = [k for k in keys if k in STRATEGIES]
+    if stock_keys:
+        panel = load_panel(store, bt.in_sample_start, end, cfg.universe.top_n_by_turnover, cfg.universe.always_include)
+        in_window = panel.in_universe.loc[start:end]
+        has_trust = panel.trust_net.reindex_like(panel.close).loc[start:end].notna() & in_window
+        coverage = has_trust.to_numpy().sum() / max(1, in_window.to_numpy().sum())
+        if "B" in stock_keys and coverage < 0.9:
+            print(f"警告：標的池只有 {coverage:.0%} 的股票日有投信資料，策略 B 的結果會偏少", flush=True)
+        for key in stock_keys:
+            name, fn = STRATEGIES[key]
+            signals = fn(panel)
+            res = run_backtest(panel, signals, cfg, start, end, key)
+            m = summarize(res.equity, res.trades)
+            results[key] = (name, res, m, check_criteria(m, bench_metrics))
+            describe(key, name, m)
+            if not args.out_of_sample:
+                grids[key] = {
+                    "row_title": "停損", "col_title": "持有",
+                    "rows": [stop_label(s) for s in STOCK_STOPS], "cols": [f"{h} 天" for h in STOCK_HOLDS],
+                    "cells": [[ratio(run_backtest(panel, signals, with_risk(cfg, s, h), start, end, key).equity)
+                               for h in STOCK_HOLDS] for s in STOCK_STOPS],
+                    "current": [STOCK_STOPS.index(cfg.risk.stop_loss_pct), STOCK_HOLDS.index(cfg.risk.max_holding_days)],
+                }
 
-    results, sensitivity = {}, {"stops": SENSITIVITY_STOPS, "holds": SENSITIVITY_HOLDS, "cells": {},
-                                "benchmark": b_m["return_over_drawdown"],
-                                "current": {"stop": cfg.risk.stop_loss_pct, "hold": cfg.risk.max_holding_days}}
-    for key in args.strategies.split(","):
-        name, fn = STRATEGIES[key]
-        signals = fn(panel)
-        res = run_backtest(panel, signals, cfg, start, end, key)
-        m = summarize(res.equity, res.trades)
-        results[key] = (name, res, m, check_criteria(m, b_m))
-        print(f"{key} {name}：年化 {m['cagr']:.1%}、最大回撤 {m['max_drawdown']:.1%}、"
-              f"報酬÷回撤 {m['return_over_drawdown']:.2f}、{m['trades']} 筆", flush=True)
-        if not args.out_of_sample:
-            sensitivity["cells"][key] = [
-                [summarize(run_backtest(panel, signals, with_risk(cfg, s, h), start, end, key).equity)["return_over_drawdown"]
-                 for h in SENSITIVITY_HOLDS]
-                for s in SENSITIVITY_STOPS
-            ]
-    print(f"0050 買進持有：年化 {b_m['cagr']:.1%}、最大回撤 {b_m['max_drawdown']:.1%}、"
-          f"報酬÷回撤 {b_m['return_over_drawdown']:.2f}", flush=True)
+    ecfg = etf_config(cfg)
+    lev_keys = [k for k in keys if k in LEVERAGED]
+    if lev_keys:
+        etf = load_bars(store, "00631L", bt.in_sample_start, end)
+        for key in lev_keys:
+            name, rules = LEVERAGED[key]
+            res = run_leveraged(etf, index.close, rules, ecfg, start, end, strategy=key)
+            m = summarize(res.equity, res.trades)
+            results[key] = (name, res, m, check_criteria(m, bench_metrics, min_trades=LEVERAGED_MIN_TRADES[key]))
+            describe(key, name, m)
+            if not args.out_of_sample:
+                if rules.mode == "trend":
+                    col_title, cols, field, current_col = "均線", D1_MAS, "ma_days", rules.ma_days
+                    col_labels = [f"{v} 日" for v in cols]
+                else:
+                    col_title, cols, field, current_col = "加碼間距", D2_STEPS, "add_step", rules.add_step
+                    col_labels = [f"{v:.0%}" for v in cols]
+                grids[key] = {
+                    "row_title": "停損", "col_title": col_title,
+                    "rows": [stop_label(s) for s in LEVERAGED_STOPS], "cols": col_labels,
+                    "cells": [[ratio(run_leveraged(etf, index.close, replace(rules, stop_loss=s, **{field: v}),
+                                                   ecfg, start, end).equity) for v in cols] for s in LEVERAGED_STOPS],
+                    "current": [LEVERAGED_STOPS.index(rules.stop_loss), cols.index(current_col)],
+                }
+
+    acc_keys = [k for k in keys if k in ACCUMULATION]
+    if acc_keys:
+        etf = load_bars(store, "0050", bt.in_sample_start, end)
+        for key in acc_keys:
+            name, rules = ACCUMULATION[key]
+            res = run_accumulation(etf, rules, ecfg, start, end, strategy=key)
+            m = summarize(res.equity)
+            results[key] = (name, res, m, None)
+            describe(key, name, m)
 
     c = cfg.cost
-    params = {
-        "初始資金": f"{cfg.account.initial_capital:,.0f}",
-        "最大持股": f"{cfg.account.max_positions} 檔",
-        "單筆風險": f"{cfg.account.risk_per_trade:.0%}",
-        "停損": f"-{cfg.risk.stop_loss_pct:.0%}",
-        "持有上限": f"{cfg.risk.max_holding_days} 天",
-        "大盤濾網": f"加權指數 {cfg.risk.market_ma_days} 日均線",
-        "標的池": f"成交值前 {cfg.universe.top_n_by_turnover} 名",
-        "成本": f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、證交稅 {c.sell_tax_rate:.1%}、滑價 {c.slippage:.1%}",
-    }
+    params = {"初始資金": f"每個策略 {cfg.account.initial_capital:,.0f}"}
+    if stock_keys:
+        params |= {
+            "個股": f"最多 {cfg.account.max_positions} 檔、單筆風險 {cfg.account.risk_per_trade:.0%}、"
+                    f"停損 -{cfg.risk.stop_loss_pct:.0%}、持有上限 {cfg.risk.max_holding_days} 天、成交值前 {cfg.universe.top_n_by_turnover} 名",
+            "大盤濾網": f"加權指數 {cfg.risk.market_ma_days} 日均線",
+        }
+    if lev_keys:
+        params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼"
+    if acc_keys:
+        params["0050 投入"] = "E2、E3 分 24 期；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
+    params["成本"] = (f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、"
+                      f"證交稅 個股 {c.sell_tax_rate:.1%}／ETF 0.1%、滑價 {c.slippage:.1%}")
+
+    best = max(bench_metrics.items(), key=lambda kv: kv[1]["return_over_drawdown"])
     payload = build_payload(
         title="台股波段策略回測報告",
         period={"label": label, "start": start, "end": end},
         params=params,
         results=results,
-        benchmark=(b_eq, b_m),
-        sensitivity=None if args.out_of_sample else sensitivity,
+        benchmarks=benchmarks,
+        sensitivity=None if args.out_of_sample or not grids else {
+            "benchmark": best[1]["return_over_drawdown"], "benchmark_label": f" {best[0]} ", "grids": grids,
+        },
     )
-    out = args.output or f"reports/backtest-{'out-of-sample' if args.out_of_sample else 'in-sample'}-{date.today()}.html"
+    suffix = "out-of-sample" if args.out_of_sample else "in-sample"
+    out = args.output or f"reports/backtest-{suffix}-{'-'.join(keys)}-{date.today()}.html"
     print(f"報告：{write_report(out, payload)}")
 
 

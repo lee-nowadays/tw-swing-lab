@@ -65,15 +65,21 @@ class Criterion:
     detail: str
 
 
-def check_criteria(strategy: dict, benchmark: dict, min_trades: int = 100, max_dd: float = 0.20) -> list[Criterion]:
-    """SPEC「合格門檻」：須全部通過。"""
-    ratio, bench = strategy["return_over_drawdown"], benchmark["return_over_drawdown"]
+def check_criteria(
+    strategy: dict, benchmarks: dict[str, dict], min_trades: int = 100, max_dd: float = 0.20
+) -> list[Criterion]:
+    """SPEC「合格門檻」：須全部通過。benchmarks 為 {名稱: 績效}，報酬回撤比須優於每一個。"""
+    ratio = strategy["return_over_drawdown"]
+    # 基準沒有回撤時比值為 NaN，視為無法超越
+    bench = max(np.inf if np.isnan(m["return_over_drawdown"]) else m["return_over_drawdown"] for m in benchmarks.values())
+    names = "、".join(benchmarks)
+    versus = "、".join(f"{k} {m['return_over_drawdown']:.2f}" for k, m in benchmarks.items())
     return [
         Criterion(
-            "年化報酬為正，且年化報酬 ÷ 最大回撤 優於 0050",
+            f"年化報酬為正，且年化報酬 ÷ 最大回撤 優於 {names}",
             # 年化報酬為負時，回撤越大比值反而越接近 0，不能直接比
             strategy["cagr"] > 0 and not np.isnan(ratio) and ratio > bench,
-            f"{ratio:.2f} vs 0050 {bench:.2f}（年化 {strategy['cagr']:.1%}）",
+            f"{ratio:.2f} vs {versus}（年化 {strategy['cagr']:.1%}）",
         ),
         Criterion(
             f"最大回撤 < {max_dd:.0%}",
