@@ -1,0 +1,117 @@
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from twswing.backtest.etf import AccumulationRules, Bars, LeveragedRules, run_accumulation, run_leveraged
+from twswing.config import Config, CostConfig
+
+DATES = pd.Index(pd.bdate_range("2020-01-01", "2020-06-30").strftime("%Y-%m-%d"))
+N = len(DATES)
+CFG = Config(cost=CostConfig(sell_tax_rate=0.001))
+
+
+def bars(close, one_line_days=()):
+    c = pd.Series(close, index=DATES, dtype=float)
+    high, low = c * 1.01, c * 0.99
+    for d in one_line_days:
+        high[d] = low[d] = c[d]
+    return Bars(c.copy(), high, low, c, pd.Series(1000.0, index=DATES))
+
+
+def series(values):
+    return pd.Series(values, index=DATES, dtype=float)
+
+
+def test_trend_buys_all_in_and_exits_below_ma():
+    # 指數先盤整、上漲站上均線，第 80 天後跌破
+    index = series([100.0] * 10 + list(np.linspace(100, 130, 70)) + list(np.linspace(130, 100, N - 80)))
+    etf = bars([10.0] * N)
+    rules = LeveragedRules(mode="trend", ma_days=5, stop_loss=0.30)
+    res = run_leveraged(etf, index, rules, CFG, DATES[0], DATES[-1], strategy="D1")
+    t = res.trades.iloc[0]
+    assert t["exit_reason"] == "跌破均線"
+    # 全部資金買進：成交金額接近 50 萬
+    assert t["shares"] * t["exit_price"] > 495_000
+    # ETF 證交稅 0.1%
+    proceeds = t["shares"] * 10 * 0.999
+    assert t["pnl"] == pytest.approx(proceeds * (1 - 0.001425 * 0.6 - 0.001) - t["entry_price"] * t["shares"])
+
+
+# 指數上漲 70 天後急跌：第 70 天收盤 RSI(2) 超賣，第 71 天開盤買第 1 份
+PULLBACK_INDEX = list(np.linspace(100, 130, 70)) + [120.0, 121, 122, 123, 124, 125, 135]
+D2 = LeveragedRules(mode="pullback", ma_days=60, tranches=3, add_step=0.10, stop_loss=0.30)
+
+
+def pullback_index():
+    return series(PULLBACK_INDEX + [136.0] * (N - len(PULLBACK_INDEX)))
+
+
+def etf_path(*values):
+    head = [20.0] * 72 + list(values)
+    return bars(head + [values[-1]] * (N - len(head)))
+
+
+def test_pullback_adds_tranches_on_further_drops_and_waits_for_profit():
+    # 第 72、74 天各再跌 10% 觸發加碼；指數第 74 天就站上 5MA，但部位虧損所以續抱，第 76 天轉為獲利才出場
+    res = run_leveraged(etf_path(17.9, 17.9, 16.0, 16.0, 19.5), pullback_index(), D2, CFG, DATES[0], DATES[-1])
+    t = res.trades.iloc[0]
+    assert "3 份" in t["name"]
+    assert (t["entry_date"], t["exit_date"], t["exit_reason"]) == (DATES[71], DATES[77], "反彈出場")
+    assert t["pnl"] > 0
+
+
+def test_pullback_stop_loss_on_average_cost():
+    # 買 2 份後平均成本約 18.97，收盤 12 低於 70% 觸發停損
+    t = run_leveraged(etf_path(17.9, 17.9, 12.0), pullback_index(), D2, CFG, DATES[0], DATES[-1]).trades.iloc[0]
+    assert (t["exit_reason"], t["exit_date"]) == ("停損", DATES[75])
+
+
+def test_no_stop_loss_keeps_holding():
+    rules = replace(D2, stop_loss=None)
+    res = run_leveraged(etf_path(17.9, 17.9, 12.0), pullback_index(), rules, CFG, DATES[0], DATES[-1])
+    assert res.trades.empty
+    assert "3 份" in res.open_positions["name"].iloc[0]
+
+
+def test_leveraged_lock_threshold_is_twenty_percent():
+    # 第 10 天收盤站上均線，第 11 天 00631L 一字線漲 15%：還沒到 ±20% 漲停，照常買進
+    index = series([100.0] * 10 + [110.0] * (N - 10))
+    etf = bars([10.0] * 11 + [11.5] * (N - 11), one_line_days=[DATES[11]])
+    rules = LeveragedRules(mode="trend", ma_days=5)
+    res = run_leveraged(etf, index, rules, CFG, DATES[0], DATES[-1])
+    assert res.open_positions["entry_date"].iloc[0] == DATES[11]
+    # 若用個股的 9.5% 門檻，同一天會被當成漲停買不到
+    stock_like = run_leveraged(etf, index, replace(rules, limit_threshold=0.095), CFG, DATES[0], DATES[-1])
+    assert stock_like.open_positions["entry_date"].iloc[0] > DATES[11]
+
+
+def test_lump_sum_invests_everything_on_day_one():
+    res = run_accumulation(bars([50.0] * N), AccumulationRules(mode="lump"), CFG, DATES[0], DATES[-1])
+    pos = res.open_positions.iloc[0]
+    assert pos["entry_date"] == DATES[0]
+    assert pos["shares"] * 50 > 495_000
+
+
+def test_dca_buys_one_installment_per_month():
+    rules = AccumulationRules(mode="dca", installments=3)
+    res = run_accumulation(bars([50.0] * N), rules, CFG, DATES[0], DATES[-1])
+    # 3 期之後就不再買：持股約 50 萬的股數，現金接近 0
+    shares = res.open_positions["shares"].iloc[0]
+    assert shares * 50 == pytest.approx(500_000, rel=0.01)
+    # 第一個月只投入三分之一
+    jan_end = res.equity.index[res.equity.index.str[:7] == "2020-01"][-1]
+    assert res.positions[jan_end] == 1
+
+
+def test_dip_buying_deploys_reserve_on_drawdowns():
+    # 前 3 個月平盤，之後跌 15%，再跌到 -25%
+    close = [50.0] * 70 + [42.5] * 20 + [37.5] * (N - 90)
+    rules = AccumulationRules(mode="dip", installments=4)
+    res = run_accumulation(bars(close), rules, CFG, DATES[0], DATES[-1])
+    dca = run_accumulation(bars(close), replace(rules, mode="dca"), CFG, DATES[0], DATES[-1])
+    dip_shares = res.open_positions["shares"].iloc[0]
+    dca_shares = dca.open_positions["shares"].iloc[0]
+    # 逢跌加碼把一半的錢留到低點才買，同樣的錢買到更多股
+    assert dip_shares > dca_shares

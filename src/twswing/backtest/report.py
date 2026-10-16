@@ -44,34 +44,41 @@ def write_report(path: str | Path, payload: dict) -> Path:
     return path
 
 
+STRATEGY_COLORS = ("var(--s1)", "var(--s2)", "var(--s3)")
+BENCHMARK_COLORS = {"0050": "var(--bench)", "00631L": "var(--s4)"}
+
+
 def build_payload(
     title: str,
     period: dict,
     params: dict,
-    results: dict,          # key -> (name, BacktestResult, metrics, criteria)
-    benchmark: tuple,       # (equity, metrics)
+    results: dict,          # key -> (name, BacktestResult, metrics, criteria 或 None)
+    benchmarks: list,       # [(key, name, equity, metrics)]
     sensitivity: dict | None,
 ) -> dict:
     from twswing.backtest.metrics import drawdown
 
+    if len(results) > len(STRATEGY_COLORS):
+        raise ValueError(f"一份報告最多 {len(STRATEGY_COLORS)} 個策略，顏色才分得清楚")
     series, metrics, criteria, yearly, monthly, trades, open_positions = [], [], {}, {}, {}, [], []
-    for key, (name, res, m, crit) in results.items():
-        series.append({"key": key, "name": f"{key} {name}", "dates": list(res.equity.index),
+    for color, (key, (name, res, m, crit)) in zip(STRATEGY_COLORS, results.items()):
+        series.append({"key": key, "name": f"{key} {name}", "color": color, "dates": list(res.equity.index),
                        "equity": list(res.equity), "drawdown": list(drawdown(res.equity))})
         metrics.append({"key": key, "name": f"{key} {name}", **m,
                         "exit_reasons": res.trades["exit_reason"].value_counts().to_dict()})
-        criteria[key] = [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in crit]
+        if crit is not None:
+            criteria[key] = [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in crit]
         yearly[key] = yearly_returns(res.equity)
         monthly[key] = period_returns(res.equity, 7)
         trades += res.trades.assign(strategy=key).to_dict("records")
         open_positions += res.open_positions.assign(strategy=key).to_dict("records")
 
-    b_eq, b_m = benchmark
-    series.append({"key": "0050", "name": "0050 買進持有", "dates": list(b_eq.index),
-                   "equity": list(b_eq), "drawdown": list(drawdown(b_eq))})
-    metrics.append({"key": "0050", "name": "0050 買進持有", **b_m})
-    yearly["0050"] = yearly_returns(b_eq)
-    monthly["0050"] = period_returns(b_eq, 7)
+    for key, name, b_eq, b_m in benchmarks:
+        series.append({"key": key, "name": name, "color": BENCHMARK_COLORS.get(key, "var(--bench)"),
+                       "dates": list(b_eq.index), "equity": list(b_eq), "drawdown": list(drawdown(b_eq))})
+        metrics.append({"key": key, "name": name, **b_m})
+        yearly[key] = yearly_returns(b_eq)
+        monthly[key] = period_returns(b_eq, 7)
 
     return {
         "meta": {"title": title, "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"), **period},
@@ -98,7 +105,7 @@ TEMPLATE = r"""<!doctype html>
   color-scheme: light;
   --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
   --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --bench: #898781;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --bench: #898781;
   --good: #0ca30c; --good-text: #006300; --critical: #d03b3b;
   --div-neg-2: #e34948; --div-neg-1: #f3b5b4; --div-mid: #f0efec; --div-pos-1: #9ec5f4; --div-pos-2: #2a78d6;
 }
@@ -107,7 +114,7 @@ TEMPLATE = r"""<!doctype html>
     color-scheme: dark;
     --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
     --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --bench: #898781;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --bench: #898781;
     --good-text: #0ca30c;
     --div-neg-2: #e66767; --div-neg-1: #6b3433; --div-mid: #383835; --div-pos-1: #1c4a80; --div-pos-2: #3987e5;
   }
@@ -116,7 +123,7 @@ TEMPLATE = r"""<!doctype html>
   color-scheme: dark;
   --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
   --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
-  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --bench: #898781;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --bench: #898781;
   --good-text: #0ca30c;
   --div-neg-2: #e66767; --div-neg-1: #6b3433; --div-mid: #383835; --div-pos-1: #1c4a80; --div-pos-2: #3987e5;
 }
@@ -180,7 +187,7 @@ select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid 
   <div class="grid3" id="criteria"></div>
 
   <h2>資產曲線</h2>
-  <p class="sub">初始資金 50 萬，灰線為 0050 買進持有（含息）。</p>
+  <p class="sub">每個策略各自從 50 萬開始，灰線為 0050 買進持有（含息）。</p>
   <div class="card"><div class="legend" id="legend-eq"></div><div class="chart" id="chart-eq"></div></div>
 
   <h2>回撤</h2>
@@ -219,7 +226,7 @@ select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid 
 
 <script>
 const DATA = /*__DATA__*/null;
-const COLORS = { A: "var(--s1)", B: "var(--s2)", C: "var(--s3)", "0050": "var(--bench)" };
+const COLORS = Object.fromEntries(DATA.series.map(s => [s.key, s.color]));
 const pct = (v, d = 1) => v == null ? "—" : (v * 100).toFixed(d) + "%";
 const num = (v, d = 2) => v == null ? "—" : v.toFixed(d);
 const money = v => v == null ? "—" : Math.round(v).toLocaleString("zh-TW");
@@ -442,29 +449,29 @@ for (const o of DATA.open_positions) {
 
 // ---------- 參數敏感度 ----------
 const S = DATA.sensitivity;
-if (!S) document.getElementById("sens-section").remove();
+if (!S || !Object.keys(S.grids).length) document.getElementById("sens-section").remove();
 else {
   document.getElementById("sens-sub").textContent =
-    `每格是「年化報酬 ÷ 最大回撤」。藍色比 0050（${num(S.benchmark)}）好，紅色比 0050 差；粗框為目前參數。只有零星幾格好看，代表結果靠運氣挑參數。`;
+    `每格是「年化報酬 ÷ 最大回撤」。藍色比${S.benchmark_label}（${num(S.benchmark)}）好，紅色比較差；粗框為目前參數。只有零星幾格好看，代表結果靠運氣挑參數。`;
   const steps = ["var(--div-neg-2)", "var(--div-neg-1)", "var(--div-mid)", "var(--div-pos-1)", "var(--div-pos-2)"];
   const bucket = v => v == null ? 2 : v < S.benchmark - 0.3 ? 0 : v < S.benchmark - 0.05 ? 1 : v <= S.benchmark + 0.05 ? 2 : v <= S.benchmark + 0.3 ? 3 : 4;
   const inkOn = b => (b === 0 || b === 4) ? "#ffffff" : "var(--ink)";
-  for (const key of Object.keys(S.cells)) {
+  for (const [key, G] of Object.entries(S.grids)) {
     const s = DATA.series.find(x => x.key === key);
     const card = el("div", { class: "card" });
     const head = el("p", { class: "verdict" });
     const k = el("span", { class: "key" }); k.style.background = COLORS[key];
     head.append(k, document.createTextNode(s ? s.name : key)); card.append(head);
     const t = el("table", { class: "heat" });
-    const h = el("tr"); h.append(el("th", { class: "small" }, "停損＼持有"));
-    S.holds.forEach(d => h.append(el("th", { class: "small" }, d + " 天"))); t.append(h);
-    S.stops.forEach((st, i) => {
-      const tr = el("tr"); tr.append(el("th", { class: "small" }, "-" + Math.round(st * 100) + "%"));
-      S.holds.forEach((hd, j) => {
-        const v = S.cells[key][i][j], b = bucket(v);
-        const td = el("td", { title: `停損 -${Math.round(st * 100)}%、持有 ${hd} 天：${num(v)}` }, num(v));
+    const h = el("tr"); h.append(el("th", { class: "small" }, `${G.row_title}＼${G.col_title}`));
+    G.cols.forEach(c => h.append(el("th", { class: "small" }, c))); t.append(h);
+    G.rows.forEach((r, i) => {
+      const tr = el("tr"); tr.append(el("th", { class: "small" }, r));
+      G.cols.forEach((c, j) => {
+        const v = G.cells[i][j], b = bucket(v);
+        const td = el("td", { title: `${G.row_title} ${r}、${G.col_title} ${c}：${num(v)}` }, num(v));
         td.style.background = steps[b]; td.style.color = inkOn(b);
-        if (st === S.current.stop && hd === S.current.hold) td.classList.add("cur");
+        if (i === G.current[0] && j === G.current[1]) td.classList.add("cur");
         tr.append(td);
       });
       t.append(tr);
@@ -472,7 +479,7 @@ else {
     card.append(t); document.getElementById("heatmaps").append(card);
   }
   const sc = document.getElementById("heat-scale");
-  const labels = ["遠差於 0050", "略差", "相當", "略好", "遠優於 0050"];
+  const labels = [`遠差於${S.benchmark_label}`, "略差", "相當", "略好", `遠優於${S.benchmark_label}`];
   steps.forEach((c, i) => { const sw = el("span", { class: "sw" }); sw.style.background = c; sc.append(sw, el("span", {}, labels[i])); });
 }
 
