@@ -32,7 +32,8 @@ def summarize(equity: pd.Series, trades: pd.DataFrame | None = None) -> dict:
         "total_return": float(equity.iloc[-1] / equity.iloc[0] - 1),
         "cagr": growth,
         "max_drawdown": mdd,
-        "return_over_drawdown": growth / abs(mdd) if mdd < 0 else np.inf,
+        # 沒有任何回撤（例如零交易）時比值沒有意義，記為 NaN，門檻檢核一律不通過
+        "return_over_drawdown": growth / abs(mdd) if mdd < 0 else np.nan,
     }
     if trades is not None:
         n = len(trades)
@@ -66,11 +67,13 @@ class Criterion:
 
 def check_criteria(strategy: dict, benchmark: dict, min_trades: int = 100, max_dd: float = 0.20) -> list[Criterion]:
     """SPEC「合格門檻」：須全部通過。"""
+    ratio, bench = strategy["return_over_drawdown"], benchmark["return_over_drawdown"]
     return [
         Criterion(
-            "年化報酬 ÷ 最大回撤 優於 0050",
-            strategy["return_over_drawdown"] > benchmark["return_over_drawdown"],
-            f"{strategy['return_over_drawdown']:.2f} vs 0050 {benchmark['return_over_drawdown']:.2f}",
+            "年化報酬為正，且年化報酬 ÷ 最大回撤 優於 0050",
+            # 年化報酬為負時，回撤越大比值反而越接近 0，不能直接比
+            strategy["cagr"] > 0 and not np.isnan(ratio) and ratio > bench,
+            f"{ratio:.2f} vs 0050 {bench:.2f}（年化 {strategy['cagr']:.1%}）",
         ),
         Criterion(
             f"最大回撤 < {max_dd:.0%}",

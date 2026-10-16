@@ -4,9 +4,28 @@ from __future__ import annotations
 
 import pandas as pd
 
+# 資料偶有單日缺漏（停牌或來源缺資料）。若要求視窗內每天都有值，
+# 缺一天就讓 60 日均線停擺 59 天，所以只要求八成的天數有資料。
+MIN_OBS_RATIO = 0.8
+# 指標恰好相等時，還原價的浮點誤差不應決定比較結果
+TOLERANCE = 1e-9
+
+
+def min_obs(n: int) -> int:
+    return max(1, int(n * MIN_OBS_RATIO))
+
 
 def sma(df: pd.DataFrame, n: int) -> pd.DataFrame:
-    return df.rolling(n, min_periods=n).mean()
+    return df.rolling(n, min_periods=min_obs(n)).mean()
+
+
+def rolling_max(df: pd.DataFrame, n: int) -> pd.DataFrame:
+    return df.rolling(n, min_periods=min_obs(n)).max()
+
+
+def above(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
+    """a 明確大於 b（容許浮點誤差）。"""
+    return a > b * (1 + TOLERANCE)
 
 
 def rsi(close: pd.DataFrame, n: int) -> pd.DataFrame:

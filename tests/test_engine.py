@@ -124,5 +124,23 @@ def test_strategy_exit_signal():
 def test_delisted_position_is_closed_at_last_price():
     closes = [100.0] * 6 + [np.nan] * 6
     p = make_panel({"X": closes})
+    p.delisted_on = {"X": DATES[5]}
     t = run(p, signal_on(p, {"X": DATES[2]})).trades.iloc[0]
     assert (t["exit_reason"], t["exit_date"], t["exit_price"]) == ("下市", DATES[6], 100.0)
+
+
+def test_halted_stock_without_delisting_stays_held():
+    # 停牌不代表下市：不能因為「之後沒有價格」就提前用停牌前價格出場
+    closes = [100.0] * 6 + [np.nan] * 6
+    p = make_panel({"X": closes})
+    res = run(p, signal_on(p, {"X": DATES[2]}))
+    assert res.trades.empty
+    assert res.open_positions["stock_id"].tolist() == ["X"]
+
+
+def test_limit_down_lock_detected_on_first_day_after_halt():
+    closes = [100.0, 100, 100, 100, 92, np.nan, np.nan, 82.8, 82.8, 82.8, 82.8, 82.8]
+    p = make_panel({"X": closes}, one_line={("X", DATES[7]): True})
+    t = run(p, signal_on(p, {"X": DATES[2]})).trades.iloc[0]
+    # 停損訊號在 DATES[4]；DATES[7] 復牌即跌停鎖死賣不掉，順延到 DATES[8]
+    assert (t["exit_reason"], t["exit_date"]) == ("停損", DATES[8])

@@ -22,13 +22,17 @@ def _clean(obj):
     return obj
 
 
-def yearly_returns(equity: pd.Series) -> dict[str, float]:
-    by_year = equity.groupby(equity.index.str[:4])
+def period_returns(equity: pd.Series, chars: int) -> dict[str, float]:
+    """依日期字串前 chars 個字分組（4 = 年、7 = 月），回傳各期報酬。"""
     out, prev = {}, equity.iloc[0]
-    for year, s in by_year:
-        out[year] = s.iloc[-1] / prev - 1
+    for period, s in equity.groupby(equity.index.str[:chars]):
+        out[period] = s.iloc[-1] / prev - 1
         prev = s.iloc[-1]
     return out
+
+
+def yearly_returns(equity: pd.Series) -> dict[str, float]:
+    return period_returns(equity, 4)
 
 
 def write_report(path: str | Path, payload: dict) -> Path:
@@ -50,7 +54,7 @@ def build_payload(
 ) -> dict:
     from twswing.backtest.metrics import drawdown
 
-    series, metrics, criteria, yearly, trades = [], [], {}, {}, []
+    series, metrics, criteria, yearly, monthly, trades, open_positions = [], [], {}, {}, {}, [], []
     for key, (name, res, m, crit) in results.items():
         series.append({"key": key, "name": f"{key} {name}", "dates": list(res.equity.index),
                        "equity": list(res.equity), "drawdown": list(drawdown(res.equity))})
@@ -58,13 +62,16 @@ def build_payload(
                         "exit_reasons": res.trades["exit_reason"].value_counts().to_dict()})
         criteria[key] = [{"name": c.name, "passed": c.passed, "detail": c.detail} for c in crit]
         yearly[key] = yearly_returns(res.equity)
+        monthly[key] = period_returns(res.equity, 7)
         trades += res.trades.assign(strategy=key).to_dict("records")
+        open_positions += res.open_positions.assign(strategy=key).to_dict("records")
 
     b_eq, b_m = benchmark
     series.append({"key": "0050", "name": "0050 買進持有", "dates": list(b_eq.index),
                    "equity": list(b_eq), "drawdown": list(drawdown(b_eq))})
     metrics.append({"key": "0050", "name": "0050 買進持有", **b_m})
     yearly["0050"] = yearly_returns(b_eq)
+    monthly["0050"] = period_returns(b_eq, 7)
 
     return {
         "meta": {"title": title, "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"), **period},
@@ -73,8 +80,10 @@ def build_payload(
         "metrics": metrics,
         "criteria": criteria,
         "yearly": yearly,
+        "monthly": monthly,
         "sensitivity": sensitivity,
         "trades": trades,
+        "open_positions": open_positions,
     }
 
 
@@ -184,12 +193,22 @@ select { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid 
   <h2>年度報酬</h2>
   <div class="card table-wrap"><table id="yearly"></table></div>
 
+  <h2>月度報酬</h2>
+  <div class="card">
+    <div class="toolbar"><label>對象 <select id="month-filter"></select></label></div>
+    <div class="table-wrap"><table id="monthly"></table></div>
+  </div>
+
   <section id="sens-section">
     <h2>參數敏感度</h2>
     <p class="sub" id="sens-sub"></p>
     <div class="heatmaps" id="heatmaps"></div>
     <div class="scale" id="heat-scale"></div>
   </section>
+
+  <h2>期末未平倉</h2>
+  <p class="sub">回測結束時仍持有的部位，以最後收盤價評價，未計入交易統計。</p>
+  <div class="card table-wrap"><table id="open-positions"></table></div>
 
   <h2>交易明細</h2>
   <div class="card">
@@ -382,6 +401,45 @@ for (const yr of years) {
   yt.append(tr);
 }
 
+// ---------- 月度報酬 ----------
+const mf = document.getElementById("month-filter");
+DATA.series.forEach(s => mf.append(el("option", { value: s.key }, s.name)));
+function renderMonthly() {
+  const mt2 = document.getElementById("monthly"); mt2.replaceChildren();
+  const data = DATA.monthly[mf.value];
+  const h = el("tr"); h.append(el("th", {}, "年度"));
+  for (let m = 1; m <= 12; m++) h.append(el("th", {}, m + " 月"));
+  mt2.append(h);
+  const yrs = [...new Set(Object.keys(data).map(k => k.slice(0, 4)))];
+  for (const yr of yrs) {
+    const tr = el("tr"); tr.append(el("td", {}, yr));
+    for (let m = 1; m <= 12; m++) {
+      const v = data[`${yr}-${String(m).padStart(2, "0")}`];
+      tr.append(el("td", { class: v == null ? "" : v < 0 ? "neg" : "pos" }, v == null ? "" : pct(v)));
+    }
+    mt2.append(tr);
+  }
+}
+mf.addEventListener("change", renderMonthly); renderMonthly();
+
+// ---------- 期末未平倉 ----------
+const op = document.getElementById("open-positions");
+const opCols = [["策略", "strategy"], ["代號", "stock_id"], ["名稱", "name"], ["進場日", "entry_date"],
+  ["進場價", "entry_price", v => num(v)], ["最後收盤", "last_close", v => num(v)], ["股數", "shares", v => v.toLocaleString("zh-TW")],
+  ["未實現報酬", "unrealized_return", v => pct(v, 2)], ["持有天數", "holding_days"], ["待出場", "pending_exit", v => v || "—"]];
+const OP_TEXT = new Set(["strategy", "stock_id", "name", "entry_date", "pending_exit"]);
+const oh = el("tr"); opCols.forEach(([l, k]) => oh.append(el("th", { class: OP_TEXT.has(k) ? "txt" : "" }, l))); op.append(oh);
+if (!DATA.open_positions.length) { const tr = el("tr"); tr.append(el("td", { colspan: opCols.length }, "無")); op.append(tr); }
+for (const o of DATA.open_positions) {
+  const tr = el("tr");
+  opCols.forEach(([, k, f]) => {
+    const td = el("td", { class: OP_TEXT.has(k) ? "txt" : "" }, f ? f(o[k]) : o[k]);
+    if (k === "unrealized_return") td.classList.add(o[k] < 0 ? "neg" : "pos");
+    tr.append(td);
+  });
+  op.append(tr);
+}
+
 // ---------- 參數敏感度 ----------
 const S = DATA.sensitivity;
 if (!S) document.getElementById("sens-section").remove();
@@ -431,7 +489,7 @@ function renderTrades() {
   const h = el("tr"); cols.forEach(([l, k]) => h.append(el("th", { class: TEXT.has(k) ? "txt" : "" }, l))); tt.append(h);
   const list = DATA.trades.filter(t => !sel.value || t.strategy === sel.value);
   document.getElementById("trade-count").textContent = `${list.length} 筆`;
-  for (const t of list.slice(-2000).reverse()) {
+  for (const t of [...list].reverse()) {
     const tr = el("tr");
     cols.forEach(([, k, f]) => {
       const td = el("td", { class: TEXT.has(k) ? "txt" : "" }, f ? f(t[k]) : t[k]);

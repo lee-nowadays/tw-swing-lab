@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from twswing.backtest.panel import Panel
-from twswing.indicators import consecutive_positive, rsi
+from twswing.indicators import above, consecutive_positive, rsi, sma
 from twswing.strategies import breakout, pullback, trust_buying
 
 N = 80
@@ -52,3 +52,16 @@ def test_pullback_in_uptrend_and_exit_above_ma5():
     sig = pullback(panel(close))
     assert sig.entry["X"].iloc[-1]
     assert not sig.exit["X"].iloc[-1]
+
+
+def test_sma_tolerates_isolated_missing_day():
+    values = pd.DataFrame({"X": [float(i) for i in range(80)]})
+    values.iloc[70] = np.nan
+    ma = sma(values, 60)["X"]
+    assert ma.iloc[70:].notna().all()
+
+
+def test_above_ignores_floating_point_noise():
+    a = pd.DataFrame({"X": [139.0]})
+    b = pd.DataFrame({"X": [139.0 - 1.4e-14]})
+    assert not above(a, b)["X"].iloc[0]

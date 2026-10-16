@@ -10,6 +10,9 @@ def test_common_stock_filter():
     assert not is_common_stock("2881A", "金融保險")  # 特別股
     assert not is_common_stock("9105", "存託憑證")
     assert not is_common_stock("TAIEX", "Index")
+    # 創新板：產業別是一般類別，但名稱帶「-創」
+    assert not is_common_stock("6908", "電子通路業", "宏碁遊戲-創")
+    assert is_common_stock("2330", "半導體業", "台積電")
 
 
 def test_month_starts():

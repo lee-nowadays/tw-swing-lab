@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -26,6 +26,7 @@ class Panel:
     index_close: pd.Series     # 加權指數
     benchmark_close: pd.Series  # 0050 還原收盤
     names: dict[str, str]
+    delisted_on: dict[str, str] = field(default_factory=dict)  # 已公告的下市日
 
     @property
     def dates(self) -> pd.Index:
@@ -53,6 +54,7 @@ def build_panel(
     trading_days: pd.Series,
     universe: dict[str, list[str]],
     names: dict[str, str] | None = None,
+    delisted_on: dict[str, str] | None = None,
 ) -> Panel:
     days = pd.Index(sorted(trading_days))
     adj = adjust_prices(prices, actions)
@@ -83,15 +85,16 @@ def build_panel(
         index_close=index_close,
         benchmark_close=bench_close,
         names=names or {},
+        delisted_on=delisted_on or {},
     )
 
 
 def load_panel(store: Store, start: str, end: str, top_n: int, always_include: tuple[str, ...] = ()) -> Panel:
-    stocks = store.read("SELECT stock_id, name, market, industry FROM stocks")
+    stocks = store.read("SELECT stock_id, name, market, industry, delisted_on FROM stocks")
     common = stocks[
-        stocks.apply(lambda r: is_common_stock(r.stock_id, r.industry) and r.market != "emerging", axis=1)
+        stocks.apply(lambda r: is_common_stock(r.stock_id, r.industry, r["name"]) and r.market != "emerging", axis=1)
     ]["stock_id"]
-    days = store.read("SELECT date FROM trading_days WHERE date BETWEEN ? AND ? ORDER BY date", (start, end))["date"]
+    days = store.trading_days(start, end)
 
     turnover = store.read("SELECT stock_id, date, turnover FROM prices WHERE date BETWEEN ? AND ?", (start, end))
     turnover = turnover[turnover["stock_id"].isin(set(common))]
@@ -104,10 +107,14 @@ def load_panel(store: Store, start: str, end: str, top_n: int, always_include: t
     prices = store.read(
         f"SELECT * FROM prices WHERE stock_id IN ({marks}) AND date BETWEEN ? AND ?", (*ids, start, end)
     )
-    actions = store.read(f"SELECT * FROM corporate_actions WHERE stock_id IN ({marks})", tuple(ids))
+    # 只用回測期間內的公司事件，避免樣本內價格受樣本外事件影響
+    actions = store.read(
+        f"SELECT * FROM corporate_actions WHERE stock_id IN ({marks}) AND date <= ?", (*ids, end)
+    )
     inst = store.read(
         f"SELECT stock_id, date, trust_net FROM institutional WHERE stock_id IN ({marks}) AND date BETWEEN ? AND ?",
         (*ids, start, end),
     )
     names = dict(zip(stocks["stock_id"], stocks["name"]))
-    return build_panel(prices, actions, inst, days, universe, names)
+    delisted = {s: d for s, d in zip(stocks["stock_id"], stocks["delisted_on"]) if isinstance(d, str) and d <= end}
+    return build_panel(prices, actions, inst, days, universe, names, delisted)

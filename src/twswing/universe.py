@@ -10,8 +10,10 @@ COMMON_STOCK_ID = re.compile(r"[1-9]\d{3}")
 EXCLUDED_INDUSTRIES = {"存託憑證", "創新板股票", "創新版股票", "ETF", "ETN", "Index", "受益證券"}
 
 
-def is_common_stock(stock_id: str, industry: str | None) -> bool:
-    return bool(COMMON_STOCK_ID.fullmatch(stock_id)) and industry not in EXCLUDED_INDUSTRIES
+def is_common_stock(stock_id: str, industry: str | None, name: str | None = None) -> bool:
+    # 創新板股票名稱帶「-創」，但 FinMind 的產業別不一定標成創新板
+    innovation_board = isinstance(name, str) and name.endswith("-創")
+    return bool(COMMON_STOCK_ID.fullmatch(stock_id)) and industry not in EXCLUDED_INDUSTRIES and not innovation_board
 
 
 def month_starts(trading_days: pd.Series) -> pd.Series:
