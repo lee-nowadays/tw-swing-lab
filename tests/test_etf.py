@@ -115,3 +115,18 @@ def test_dip_buying_deploys_reserve_on_drawdowns():
     dca_shares = dca.open_positions["shares"].iloc[0]
     # 逢跌加碼把一半的錢留到低點才買，同樣的錢買到更多股
     assert dip_shares > dca_shares
+
+
+def test_trend_pullback_holds_one_tranche_and_adds_on_new_oversold_days():
+    # 指數站上均線後持有 1 份。第一次急跌第 70、71 天連續超賣，只加碼一次；
+    # 第二次急跌連跌三天，第 78 天新的一次超賣再加碼；最後一天跌破均線出場
+    rise = list(np.linspace(100, 130, 70))
+    dip1 = [120.0, 119.0, 125, 131, 133, 133.5]
+    dip2 = [131.0, 127, 123, 134, 136]
+    seq = rise + dip1 + dip2
+    index = series(seq + [100.0] * (N - len(seq)))
+    # 上限設 4 份：若連續超賣被重複計算就會買到 4 份
+    rules = LeveragedRules(mode="trend_pullback", ma_days=60, tranches=4)
+    t = run_leveraged(bars([20.0] * N), index, rules, CFG, DATES[0], DATES[-1]).trades.iloc[0]
+    assert "3 份" in t["name"]
+    assert t["exit_reason"] == "跌破均線"

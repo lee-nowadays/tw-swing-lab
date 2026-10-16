@@ -30,8 +30,9 @@ STOCK_HOLDS = (5, 7, 10, 12, 15)
 LEVERAGED = {
     "D1": ("正二趨勢", LeveragedRules(mode="trend")),
     "D2": ("正二拉回分批", LeveragedRules(mode="pullback", tranches=3, add_step=0.10)),
+    "D3": ("正二趨勢加碼", LeveragedRules(mode="trend_pullback", tranches=3)),
 }
-LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100}
+LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20}
 LEVERAGED_STOPS = (0.20, 0.25, 0.30, 0.40, None)
 D1_MAS = (40, 60, 80)
 D2_STEPS = (0.05, 0.10, 0.15)
@@ -145,10 +146,12 @@ def main(argv: list[str] | None = None) -> None:
             name, rules = LEVERAGED[key]
             res = run_leveraged(etf, index.close, rules, ecfg, start, end, strategy=key)
             m = summarize(res.equity, res.trades)
-            results[key] = (name, res, m, check_criteria(m, bench_metrics, min_trades=LEVERAGED_MIN_TRADES[key]))
+            # 用兩倍槓桿，承受的回撤不應超過單純抱 0050
+            max_dd = abs(bench_metrics["0050"]["max_drawdown"])
+            results[key] = (name, res, m, check_criteria(m, bench_metrics, LEVERAGED_MIN_TRADES[key], max_dd))
             describe(key, name, m)
             if not args.out_of_sample:
-                if rules.mode == "trend":
+                if rules.mode in ("trend", "trend_pullback"):
                     col_title, cols, field, current_col = "均線", D1_MAS, "ma_days", rules.ma_days
                     col_labels = [f"{v} 日" for v in cols]
                 else:
@@ -181,7 +184,7 @@ def main(argv: list[str] | None = None) -> None:
             "大盤濾網": f"加權指數 {cfg.risk.market_ma_days} 日均線",
         }
     if lev_keys:
-        params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼"
+        params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼；D3 站上季線持有 1 份、新一次超賣加碼至 3 份"
     if acc_keys:
         params["0050 投入"] = "E2、E3 分 24 期；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
     params["成本"] = (f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、"

@@ -51,7 +51,7 @@ def locked(bars: Bars, threshold: float) -> tuple[np.ndarray, np.ndarray]:
 
 @dataclass(frozen=True)
 class LeveragedRules:
-    mode: str                         # "trend"（D1）或 "pullback"（D2）
+    mode: str                         # "trend"（D1）、"pullback"（D2）、"trend_pullback"（D3）
     stop_loss: float | None = 0.30    # 平均成本跌幅；None 為不停損
     ma_days: int = 60
     tranches: int = 1
@@ -74,7 +74,10 @@ def run_leveraged(
     above_ma = (index_close > sma(idx, rules.ma_days).iloc[:, 0]).to_numpy()
     below_ma = (index_close < sma(idx, rules.ma_days).iloc[:, 0]).to_numpy()
     above_ma5 = (index_close > sma(idx, 5).iloc[:, 0]).to_numpy()
-    oversold = (rsi(idx, 2).iloc[:, 0] < 10).to_numpy()
+    oversold_series = rsi(idx, 2).iloc[:, 0] < 10
+    oversold = oversold_series.to_numpy()
+    # 新一次超賣：前一天還不是超賣，避免同一次拉回連續幾天重複加碼
+    new_oversold = (oversold_series & ~oversold_series.shift(1, fill_value=False)).to_numpy()
 
     cash = cfg.account.initial_capital
     shares, total_cost, buys, last_buy = 0, 0.0, 0, 0.0
@@ -120,15 +123,19 @@ def run_leveraged(
             avg_cost = total_cost / shares
             if rules.stop_loss is not None and C[i] <= avg_cost * (1 - rules.stop_loss):
                 pending_exit = "停損"
-            elif rules.mode == "trend" and below_ma[i]:
+            elif rules.mode in ("trend", "trend_pullback") and below_ma[i]:
                 pending_exit = "跌破均線"
             elif rules.mode == "pullback" and above_ma5[i] and C[i] > avg_cost:
                 pending_exit = "反彈出場"
             elif rules.mode == "pullback" and buys < rules.tranches and C[i] <= last_buy * (1 - rules.add_step):
                 pending_buy = True
+            elif rules.mode == "trend_pullback" and buys < rules.tranches and new_oversold[i]:
+                pending_buy = True
         elif not shares and i < i1:
             if rules.mode == "trend" and above_ma[i]:
                 tranche_value, pending_buy = equity, True
+            elif rules.mode == "trend_pullback" and above_ma[i]:
+                tranche_value, pending_buy = equity / rules.tranches, True
             elif rules.mode == "pullback" and above_ma[i] and oversold[i]:
                 tranche_value, pending_buy = equity / rules.tranches, True
 
