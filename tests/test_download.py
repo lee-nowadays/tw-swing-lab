@@ -1,0 +1,73 @@
+import pandas as pd
+
+from twswing.data.download import to_actions, to_institutional, to_prices
+from twswing.data.store import Store
+
+
+def test_to_prices_drops_invalid_prices_and_renames():
+    raw = pd.DataFrame(
+        [
+            {"date": "2024-01-02", "stock_id": "2330", "Trading_Volume": 1000, "Trading_money": 590000,
+             "open": 590.0, "max": 593.0, "min": 589.0, "close": 593.0, "spread": 3.0, "Trading_turnover": 10},
+            {"date": "2024-01-03", "stock_id": "2330", "Trading_Volume": 0, "Trading_money": 0,
+             "open": 0.0, "max": 0.0, "min": 0.0, "close": 0.0, "spread": 0.0, "Trading_turnover": 0},
+        ]
+    )
+    out = to_prices(raw)
+    assert out.to_dict("records") == [
+        {"stock_id": "2330", "date": "2024-01-02", "open": 590.0, "high": 593.0, "low": 589.0,
+         "close": 593.0, "volume": 1000, "turnover": 590000}
+    ]
+
+
+def test_to_prices_keeps_zero_volume_rows_with_valid_prices():
+    # FinMind 的加權指數 2017-12 整月成交量為 0，但價格正確
+    raw = pd.DataFrame(
+        [{"date": "2017-12-01", "stock_id": "TAIEX", "Trading_Volume": 0, "Trading_money": 0,
+          "open": 10591.62, "max": 10665.92, "min": 10495.15, "close": 10600.37, "spread": 0.0,
+          "Trading_turnover": 0}]
+    )
+    assert len(to_prices(raw)) == 1
+
+
+def test_to_institutional_nets_and_groups_investor_types():
+    raw = pd.DataFrame(
+        [
+            {"date": "2024-01-02", "stock_id": "2330", "name": "Foreign_Investor", "buy": 100, "sell": 30},
+            {"date": "2024-01-02", "stock_id": "2330", "name": "Foreign_Dealer_Self", "buy": 5, "sell": 0},
+            {"date": "2024-01-02", "stock_id": "2330", "name": "Investment_Trust", "buy": 20, "sell": 50},
+            {"date": "2024-01-02", "stock_id": "2330", "name": "Dealer_self", "buy": 1, "sell": 2},
+            {"date": "2024-01-02", "stock_id": "2330", "name": "Dealer_Hedging", "buy": 3, "sell": 0},
+        ]
+    )
+    rec = to_institutional(raw).to_dict("records")[0]
+    assert (rec["foreign_net"], rec["trust_net"], rec["dealer_net"]) == (75, -30, 2)
+
+
+def test_to_actions_drops_invalid_prices():
+    raw = pd.DataFrame(
+        [
+            {"stock_id": "2409", "date": "2022-10-11", "ClosingPriceonTheLastTradingDay": 14.7,
+             "PostReductionReferencePrice": 15.87},
+            {"stock_id": "2409", "date": "2023-01-01", "ClosingPriceonTheLastTradingDay": 0,
+             "PostReductionReferencePrice": 15.87},
+        ]
+    )
+    out = to_actions(raw, "capital_reduction", "ClosingPriceonTheLastTradingDay", "PostReductionReferencePrice")
+    assert out[["date", "before_price", "after_price"]].to_dict("records") == [
+        {"date": "2022-10-11", "before_price": 14.7, "after_price": 15.87}
+    ]
+
+
+def test_store_upsert_is_idempotent_and_tracks_progress(tmp_path):
+    store = Store(tmp_path / "t.sqlite")
+    row = pd.DataFrame([{"stock_id": "2330", "date": "2024-01-02", "open": 1.0, "high": 1.0, "low": 1.0,
+                         "close": 1.0, "volume": 1, "turnover": 1}])
+    store.upsert("prices", row)
+    store.upsert("prices", row.assign(close=2.0))
+    assert store.read("SELECT close FROM prices")["close"].tolist() == [2.0]
+
+    assert store.fetched_through("TaiwanStockPrice", "2330") is None
+    store.mark_fetched("TaiwanStockPrice", "2330", "2024-01-02")
+    assert store.fetched_through("TaiwanStockPrice", "2330") == "2024-01-02"
+    store.close()

@@ -1,0 +1,91 @@
+"""本機 SQLite 資料庫。價格一律存原始（未還原）值，還原在讀取時計算。"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS stocks (
+    stock_id    TEXT PRIMARY KEY,
+    name        TEXT,
+    market      TEXT,          -- twse / tpex，已下市且查無資料時為 NULL
+    industry    TEXT,
+    delisted_on TEXT
+);
+CREATE TABLE IF NOT EXISTS prices (
+    stock_id TEXT NOT NULL,
+    date     TEXT NOT NULL,
+    open     REAL, high REAL, low REAL, close REAL,
+    volume   INTEGER,          -- 股
+    turnover INTEGER,          -- 成交金額（元）
+    PRIMARY KEY (stock_id, date)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS institutional (
+    stock_id    TEXT NOT NULL,
+    date        TEXT NOT NULL,
+    foreign_net INTEGER,       -- 外資買賣超（股）
+    trust_net   INTEGER,       -- 投信買賣超（股）
+    dealer_net  INTEGER,       -- 自營商買賣超（股）
+    PRIMARY KEY (stock_id, date)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS corporate_actions (
+    stock_id     TEXT NOT NULL,
+    date         TEXT NOT NULL,  -- 生效（恢復交易）日
+    kind         TEXT NOT NULL,  -- dividend / capital_reduction / split
+    before_price REAL NOT NULL,  -- 前一交易日收盤
+    after_price  REAL NOT NULL,  -- 參考價
+    PRIMARY KEY (stock_id, date, kind)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS trading_days (
+    date TEXT PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS fetch_log (
+    dataset         TEXT NOT NULL,
+    stock_id        TEXT NOT NULL,
+    fetched_through TEXT NOT NULL,
+    fetched_at      TEXT NOT NULL,
+    PRIMARY KEY (dataset, stock_id)
+);
+"""
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def upsert(self, table: str, df: pd.DataFrame) -> int:
+        if df.empty:
+            return 0
+        cols = list(df.columns)
+        sql = f"INSERT OR REPLACE INTO {table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})"
+        rows = [tuple(None if pd.isna(v) else v for v in row) for row in df.itertuples(index=False)]
+        with self.conn:
+            self.conn.executemany(sql, rows)
+        return len(rows)
+
+    def read(self, sql: str, params: tuple = ()) -> pd.DataFrame:
+        return pd.read_sql_query(sql, self.conn, params=params)
+
+    def fetched_through(self, dataset: str, stock_id: str) -> str | None:
+        row = self.conn.execute(
+            "SELECT fetched_through FROM fetch_log WHERE dataset=? AND stock_id=?", (dataset, stock_id)
+        ).fetchone()
+        return row[0] if row else None
+
+    def mark_fetched(self, dataset: str, stock_id: str, through: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO fetch_log VALUES (?,?,?,?)",
+                (dataset, stock_id, through, datetime.now().isoformat(timespec="seconds")),
+            )
