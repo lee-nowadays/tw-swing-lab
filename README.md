@@ -4,18 +4,61 @@
 
 完整規格：[docs/SPEC.md](docs/SPEC.md)
 
-## 安裝
+## 在 Windows 上安裝
 
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-cp .env.example .env             # 填入 FINMIND_TOKEN
+1. 安裝 Python 3.12 以上：到 <https://www.python.org/downloads/> 下載安裝程式，安裝時**勾選「Add python.exe to PATH」**。
+2. 下載這個專案：在 GitHub 頁面按 **Code → Download ZIP** 解壓縮，或用 `git clone`。
+3. 在專案資料夾按右鍵 →「在終端機中開啟」，依序執行：
+
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -e ".[dev]"
+   copy .env.example .env
+   ```
+
+4. 用記事本打開 `.env`，在 `FINMIND_TOKEN=` 後面貼上你的 FinMind token。
+
+之後每次開新的終端機，都要先執行 `.venv\Scripts\activate`。
+
+## 取得歷史資料
+
+**方法一（建議）**：到 GitHub 的 **Releases** 頁面下載 `twswing.sqlite.zip`，解壓縮後放到 `data\twswing.sqlite`。
+
+**方法二**：自己下載，免費版要跑約 6–7 小時，可隨時中斷，重跑會從斷點繼續：
+
+```powershell
+python -m twswing.data.download
 ```
+
+已經有資料庫時，執行同一個指令只會補抓新的日期。
+
+## 跑回測
+
+```powershell
+python -m twswing.backtest.run
+```
+
+報告會存在 `reports\` 資料夾，用瀏覽器打開 HTML 檔即可。
+
+- 預設只跑**樣本內**（2015–2021），用來調參數。
+- **樣本外**（2022 至今）只能在參數凍結後跑一次：
+
+  ```powershell
+  python -m twswing.backtest.run --out-of-sample --confirm-frozen
+  ```
+
+規則參數（停損、持有天數、資金等）在 `src\twswing\config.py`。要改規則，先改 `docs\SPEC.md`。
 
 ## 開發進度
 
-- [ ] 1. 資料層：歷史資料下載 → SQLite
-- [ ] 2. 回測引擎 + 策略 A／B／C + HTML 報告
+- [x] 1. 資料層：歷史資料下載 → SQLite
+- [x] 2. 回測引擎 + 策略 A／B／C + HTML 報告
 - [ ] 3. 樣本內調參 → 樣本外驗收
 - [ ] 4. 前瞻模擬 + GitHub Actions + Discord 推播
+
+## 測試
+
+```powershell
+python -m pytest
+```
