@@ -60,7 +60,11 @@ ACCUMULATION = {
     "E1": ("0050 一次投入", AccumulationRules(mode="lump")),
     "E2": ("0050 定期定額", AccumulationRules(mode="dca")),
     "E3": ("0050 逢跌加碼", AccumulationRules(mode="dip")),
+    # 前瞻模擬只觀察 3 個月時用的版本（2026-10-17 新增，只在樣本內評估）
+    "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
+ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
+IN_SAMPLE_ONLY = {"D4", "D5", "E2-3"}    # 樣本外已用掉之後才新增的版本
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
@@ -96,7 +100,7 @@ def main(argv: list[str] | None = None) -> None:
 
     keys = []
     for k in args.strategies.split(","):
-        keys += list(ACCUMULATION) if k == "E" else [k]
+        keys += ACCUMULATION_GROUP if k == "E" else [k]
     us_keys = [k for k in keys if k in US_AXES]
     if us_keys and "D3" not in keys:
         keys.insert(0, "D3")  # D4、D5 的比較對象是 D3
@@ -106,8 +110,8 @@ def main(argv: list[str] | None = None) -> None:
 
     cfg = Config()
     bt = cfg.backtest
-    if args.out_of_sample and us_keys:
-        sys.exit("D4、D5 只在樣本內評估：樣本外資料已在 D3 驗收時用掉，之後以前瞻模擬驗證。")
+    if args.out_of_sample and IN_SAMPLE_ONLY & set(keys):
+        sys.exit(f"{'、'.join(sorted(IN_SAMPLE_ONLY & set(keys)))} 只在樣本內評估：樣本外資料已經用掉，之後以前瞻模擬驗證。")
     if args.out_of_sample:
         if not args.confirm_frozen:
             sys.exit("樣本外只能在參數凍結後跑一次。確認後加上 --confirm-frozen。")
@@ -247,7 +251,7 @@ def main(argv: list[str] | None = None) -> None:
         if us_keys:
             params["美股規則"] = "隔夜費半漲跌：D4 跌 3% 以上當天暫停買進、D5 持有中跌 4% 以上當天開盤賣出"
     if acc_keys:
-        params["0050 投入"] = "E2、E3 分 24 期；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
+        params["0050 投入"] = "E2、E3 分 24 期（E2-3 分 3 期）；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
     params["成本"] = (f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、"
                       f"證交稅 個股 {c.sell_tax_rate:.1%}／ETF 0.1%、滑價 {c.slippage:.1%}")
 
