@@ -144,3 +144,13 @@ def test_limit_down_lock_detected_on_first_day_after_halt():
     t = run(p, signal_on(p, {"X": DATES[2]})).trades.iloc[0]
     # 停損訊號在 DATES[4]；DATES[7] 復牌即跌停鎖死賣不掉，順延到 DATES[8]
     assert (t["exit_reason"], t["exit_date"]) == ("停損", DATES[8])
+
+
+def test_strategy_without_time_stop_keeps_holding():
+    cfg = Config(risk=RiskConfig(max_holding_days=3, market_ma_days=2))
+    p = make_panel({"X": [100.0] * 12})
+    sig = signal_on(p, {"X": DATES[2]})
+    sig.use_time_stop = False
+    res = run(p, sig, cfg)
+    assert res.trades.empty
+    assert res.open_positions["holding_days"].iloc[0] == 9

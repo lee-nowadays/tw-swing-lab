@@ -4,7 +4,7 @@ import pytest
 
 from twswing.backtest.panel import Panel
 from twswing.indicators import above, consecutive_positive, rsi, sma
-from twswing.strategies import breakout, pullback, trust_buying
+from twswing.strategies import breakout, breakout_ma_exit, pullback, pullback_hold, trust_buying, trust_until_selling
 
 N = 80
 DATES = pd.Index([f"d{i:03d}" for i in range(N)])
@@ -65,3 +65,25 @@ def test_above_ignores_floating_point_noise():
     a = pd.DataFrame({"X": [139.0]})
     b = pd.DataFrame({"X": [139.0 - 1.4e-14]})
     assert not above(a, b)["X"].iloc[0]
+
+
+def test_breakout_variant_exits_below_20ma_without_time_stop():
+    close = list(np.linspace(100, 130, N - 2)) + [131.0, 100.0]
+    sig = breakout_ma_exit(panel(close))
+    assert not sig.use_time_stop
+    assert sig.exit["X"].iloc[-1] and not sig.exit["X"].iloc[-2]
+
+
+def test_trust_variant_exits_after_two_days_of_net_selling():
+    close = list(np.linspace(100, 130, N))
+    trust = [10.0] * (N - 3) + [-5.0, 3.0, -1.0]
+    sig = trust_until_selling(panel(close, trust=trust))
+    assert not sig.exit["X"].iloc[-1]          # 賣超、買超、賣超：不連續
+    trust2 = [10.0] * (N - 2) + [-5.0, -1.0]
+    assert trust_until_selling(panel(close, trust=trust2)).exit["X"].iloc[-1]
+
+
+def test_pullback_variant_has_no_early_exit():
+    close = list(np.linspace(100, 160, N - 2)) + [150.0, 140.0]
+    sig = pullback_hold(panel(close))
+    assert sig.entry["X"].iloc[-1] and sig.exit is None and sig.use_time_stop
