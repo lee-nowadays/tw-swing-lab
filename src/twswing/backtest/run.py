@@ -64,7 +64,7 @@ ACCUMULATION = {
     "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
 ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
-IN_SAMPLE_ONLY = {"D4", "D5", "E2-3"}    # 樣本外已用掉之後才新增的版本
+IN_SAMPLE_ONLY = {"D4", "D5", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
@@ -111,7 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     cfg = Config()
     bt = cfg.backtest
     if args.out_of_sample and IN_SAMPLE_ONLY & set(keys):
-        sys.exit(f"{'、'.join(sorted(IN_SAMPLE_ONLY & set(keys)))} 只在樣本內評估：樣本外資料已經用掉，之後以前瞻模擬驗證。")
+        print(f"注意：{'、'.join(sorted(IN_SAMPLE_ONLY & set(keys)))} 是樣本外用過之後才新增的版本，"
+              "2022 年以後的結果只能當參考，不是獨立驗證；要採用仍須經過前瞻模擬。", flush=True)
     if args.out_of_sample:
         if not args.confirm_frozen:
             sys.exit("樣本外只能在參數凍結後跑一次。確認後加上 --confirm-frozen。")
