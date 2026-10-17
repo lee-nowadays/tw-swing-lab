@@ -23,13 +23,14 @@ import requests
 from dotenv import find_dotenv, load_dotenv
 
 from twswing.backtest.engine import BacktestResult
-from twswing.backtest.etf import Bars, bars_from_frames, run_leveraged
+from twswing.backtest.etf import Bars, bars_from_frames, run_accumulation, run_leveraged
 from twswing.backtest.metrics import benchmark_equity
-from twswing.backtest.run import LEVERAGED, etf_config
+from twswing.backtest.run import ACCUMULATION, LEVERAGED, etf_config
 from twswing.config import Config
 from twswing.data.download import to_actions, to_prices
 from twswing.data.finmind import FinMindClient
 from twswing.indicators import rsi, sma
+from twswing.paper.expectations import judge, load_expectations
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 STATE_PATH = Path("paper/d3_state.json")
@@ -91,7 +92,54 @@ def simulate(data: MarketData, start: str, cfg: Config) -> tuple[BacktestResult,
     return result, bench
 
 
-def build_report(data: MarketData, start: str, cfg: Config) -> dict:
+def first_day_of_next_month(calendar: list[str], day: str) -> str | None:
+    return next((d for d in sorted(calendar) if d[:7] > day[:7]), None)
+
+
+def simulate_e2(data: MarketData, e2_start: str | None, today: str, cfg: Config) -> tuple[dict, pd.Series | None]:
+    """E2 0050 定期定額的模擬帳戶：從 D3 起始日的下個月開始，每月第一個交易日開盤買一期。"""
+    _, rules = ACCUMULATION["E2"]
+    capital = cfg.account.initial_capital
+    installment = capital / rules.installments
+    summary = {"start": e2_start, "installments": rules.installments, "installment": installment,
+               "installments_done": 0, "invested": 0.0, "stock_value": 0.0, "equity": capital}
+    if not e2_start or today < e2_start:
+        return summary, None
+    res = run_accumulation(data.benchmark, rules, etf_config(cfg), e2_start, today, strategy="E2")
+    if len(res.open_positions):
+        pos = res.open_positions.iloc[0]
+        invested, stock = float(pos["entry_price"] * pos["shares"]), float(pos["shares"] * pos["last_close"])
+        # 每期的零頭與手續費不到一期的 1%，四捨五入就是已買的期數
+        summary |= {"installments_done": round(invested / installment), "invested": invested, "stock_value": stock}
+    summary["equity"] = float(res.equity.iloc[-1])
+    return summary, res.equity
+
+
+def weekly_summary(result: BacktestResult, bench: pd.Series, cfg: Config, expectations: pd.DataFrame | None) -> dict:
+    """本週最後一個交易日的週報：D3 和回測中「同樣經過幾個交易日」的結果比較。"""
+    eq = result.equity
+    capital = cfg.account.initial_capital
+    today = eq.index[-1]
+    week = date.fromisoformat(today).isocalendar()[:2]
+    this_week = [d for d in eq.index if date.fromisoformat(d).isocalendar()[:2] == week]
+    before = eq[eq.index < this_week[0]]
+    days = len(eq) - 1
+    ret = float(eq.iloc[-1] / capital - 1)
+    mdd = float((eq / eq.cummax() - 1).min())
+    trades = result.trades
+    return {
+        "week_start": this_week[0], "days": days, "return": ret,
+        "week_return": float(eq.iloc[-1] / (before.iloc[-1] if len(before) else capital) - 1),
+        "drawdown": float(eq.iloc[-1] / eq.max() - 1), "max_drawdown": mdd,
+        "benchmark_return": float(bench.iloc[-1] / capital - 1),
+        "trades_total": len(trades),
+        "trades_week": trades[trades["exit_date"] >= this_week[0]].to_dict("records"),
+        "judgment": judge(expectations, days, ret, mdd) if expectations is not None else None,
+    }
+
+
+def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.DataFrame | None = None,
+                 e2_start: str | None = None) -> dict:
     _, rules = LEVERAGED["D3"]
     result, bench = simulate(data, start, cfg)
     today = result.equity.index[-1]
@@ -101,6 +149,12 @@ def build_report(data: MarketData, start: str, cfg: Config) -> dict:
     next_day = later[0] if later else None
     pos = result.open_positions.iloc[0].to_dict() if len(result.open_positions) else None
     etf_close = float(data.etf.close.dropna().iloc[-1])
+    e2, e2_equity = simulate_e2(data, e2_start or first_day_of_next_month(data.trading_calendar, start), today, cfg)
+    week_end = bool(next_day) and (date.fromisoformat(next_day).isocalendar()[:2]
+                                   != date.fromisoformat(today).isocalendar()[:2])
+    history = pd.DataFrame({"equity": result.equity, "benchmark_0050": bench, "holding": result.positions})
+    if e2_equity is not None:
+        history["e2_equity"] = e2_equity
     return {
         "date": today,
         "next_trading_day": next_day,
@@ -117,8 +171,9 @@ def build_report(data: MarketData, start: str, cfg: Config) -> dict:
         "initial_capital": cfg.account.initial_capital,
         "start_date": start,
         "trades": result.trades.to_dict("records"),
-        "history": pd.DataFrame({"equity": result.equity, "benchmark_0050": bench,
-                                 "holding": result.positions}).round(2),
+        "e2": e2,
+        "weekly": weekly_summary(result, bench, cfg, expectations) if week_end else None,
+        "history": history.round(2),
     }
 
 
@@ -156,7 +211,11 @@ def format_message(report: dict) -> str:
                  f"同期 0050 {report['benchmark_equity']:,.0f}（{report['benchmark_equity'] / cap - 1:+.1%}）｜"
                  f"自 {report['start_date']} 起")
     if report["first_trading_day_of_month"]:
-        lines.append(f"📅 明天（{report['next_trading_day']}）是本月第一個交易日：**0050 定期定額日**")
+        lines.append(f"📅 明天（{report['next_trading_day']}）是本月第一個交易日：**0050 定期定額日**｜"
+                     f"{e2_next_line(report['e2'])}")
+    if report.get("weekly"):
+        card = weekly_card(report)
+        lines.append(f"{card['title']}：{card['description'].splitlines()[-1]}")
     return "\n".join(lines)
 
 
@@ -218,10 +277,59 @@ def build_embeds(report: dict) -> list[dict]:
     if report["first_trading_day_of_month"]:
         cards.append({
             "title": "📅 明天是本月第一個交易日",
-            "description": f"**0050 定期定額日**（{report['next_trading_day']}）",
+            "description": f"**0050 定期定額日**（{report['next_trading_day']}）\n{e2_next_line(report['e2'])}",
             "color": COLOR_REMINDER,
         })
+    if report.get("weekly"):
+        cards.append(weekly_card(report))
     return cards
+
+
+def e2_next_line(e2: dict) -> str:
+    n = e2["installments_done"] + 1
+    if n > e2["installments"]:
+        return f"E2 模擬：{e2['installments']} 期已全部買完"
+    return f"E2 模擬：開盤買第 {n} 期（共 {e2['installments']} 期），約 {e2['installment']:,.0f} 元"
+
+
+def weekly_card(report: dict) -> dict:
+    w, e2, cap = report["weekly"], report["e2"], report["initial_capital"]
+    j = w["judgment"]
+    if j is None:
+        verdict, color = "（沒有回測範圍資料）", COLOR_REMINDER
+    elif j["ret_status"] == "low" or j["mdd_status"] == "low":
+        verdict, color = "⚠️ 比回測中八成的情況差。短期還不能代表策略失效，照規則繼續觀察", COLOR_WARNING
+    elif j["ret_status"] == "high":
+        verdict, color = "🎉 比回測中八成的情況好。運氣成分大，不要因此加碼", COLOR_REMINDER
+    else:
+        verdict, color = "✅ 在回測的正常範圍內", COLOR_REMINDER
+    days = f"前瞻模擬第 {w['days']} 個交易日" if w["days"] else "前瞻模擬今天開始"
+    ret_range = f"\n回測同天數 {j['ret_low']:+.1%} ～ {j['ret_high']:+.1%}（八成）" if j else ""
+    mdd_range = f"\n回測同天數九成不超過 {j['mdd_low']:.1%}" if j else ""
+    if e2["installments_done"]:
+        stock_ret = e2["stock_value"] / e2["invested"] - 1
+        e2_text = (f"已買 **{e2['installments_done']}**/{e2['installments']} 期\n"
+                   f"投入 {e2['invested']:,.0f}・持股 **{stock_ret:+.1%}**")
+    else:
+        e2_text = f"第 1 期：{e2['start'] or '尚未排定'}"
+    trade_lines = [f"{t['exit_date'][5:].replace('-', '/')} 賣出 {t['name'].split('（')[-1].rstrip('）')} {t['return']:+.1%}（{t['exit_reason']}）"
+                   for t in w["trades_week"]]
+    return {
+        "title": f"📊 週報｜{w['week_start'][5:].replace('-', '/')}～{report['date'][5:].replace('-', '/')}",
+        "description": f"{days}（自 {report['start_date']} 起）\n{verdict}",
+        "color": color,
+        "fields": [
+            {"name": "📈 D3 報酬", "inline": True,
+             "value": f"**{w['return']:+.1%}**・本週 {w['week_return']:+.1%}{ret_range}"},
+            {"name": "📉 D3 回撤", "inline": True,
+             "value": f"目前 {w['drawdown']:.1%}・最深 **{w['max_drawdown']:.1%}**{mdd_range}"},
+            {"name": "🪙 E2 定期定額", "inline": True, "value": e2_text},
+            {"name": "📊 同期 0050", "inline": True, "value": f"**{w['benchmark_return']:+.1%}**"},
+            {"name": "🔁 D3 交易", "inline": False,
+             "value": "\n".join([f"累計完成 {w['trades_total']} 筆", *trade_lines])},
+        ],
+        "footer": {"text": "範圍：2015 年起每個站上 40 日均線的交易日空手開始跑 D3，同樣天數後的結果"},
+    }
 
 
 def notification_text(report: dict) -> str:
@@ -266,6 +374,7 @@ def main(argv: list[str] | None = None) -> None:
     start = args.start or load_state(state_path).get("start_date")
     fetch_from = (date.fromisoformat(start or today) - timedelta(days=WARMUP_DAYS)).isoformat()
 
+    e2_start = load_state(state_path).get("e2", {}).get("start")
     data = fetch_market_data(FinMindClient(os.environ.get("FINMIND_TOKEN")), fetch_from, today)
     latest = data.index.close.dropna().index[-1]
     if latest != today:
@@ -282,7 +391,7 @@ def main(argv: list[str] | None = None) -> None:
             return
     start = start or latest
 
-    report = build_report(data, start, cfg)
+    report = build_report(data, start, cfg, load_expectations(), e2_start)
     message = format_message(report)
     print(message)
     save_outputs(report, state_path, history_path)
