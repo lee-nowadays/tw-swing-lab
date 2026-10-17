@@ -249,6 +249,7 @@ D6 等於 D1 把均線改成 40 日；均線越長，出場越慢、越接近一
 
 - Python，套件以 pandas 為主
 - 機密資訊（FinMind token、Discord webhook）放 `.env`（本機）與 GitHub Secrets（Actions），**不 commit**
+- Discord 分兩個頻道：投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`（每日訊號、盤前卡片、週報），研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`（研究結論，`research/*.json` 新增時自動推送）。不產生需要另外打開的 HTML 報告給使用者看
 
 ## 已知限制
 
