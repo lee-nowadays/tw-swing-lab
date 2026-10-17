@@ -130,3 +130,72 @@ def test_trend_pullback_holds_one_tranche_and_adds_on_new_oversold_days():
     t = run_leveraged(bars([20.0] * N), index, rules, CFG, DATES[0], DATES[-1]).trades.iloc[0]
     assert "3 份" in t["name"]
     assert t["exit_reason"] == "跌破均線"
+
+
+# ---------- D4、D5：D3 加上隔夜美股規則 ----------
+
+D3_FAST = LeveragedRules(mode="trend_pullback", ma_days=5, tranches=3)
+
+
+def us_moves(**moves):
+    """隔夜美股漲跌，key 為第幾個交易日，例如 d11=-0.05。"""
+    s = series([0.0] * N)
+    for k, v in moves.items():
+        s.iloc[int(k[1:])] = v
+    return s
+
+
+def rising_index():
+    # 前 10 天盤整，第 10 天收盤站上 5 日均線，第 11 天開盤買第 1 份
+    return series([100.0] * 10 + list(np.linspace(101, 150, N - 10)))
+
+
+def test_d4_requires_us_data():
+    with pytest.raises(ValueError):
+        run_leveraged(bars([20.0] * N), rising_index(), replace(D3_FAST, us_block=0.03), CFG, DATES[0], DATES[-1])
+
+
+def test_d4_postpones_buy_while_us_drops_and_counts_the_order_once():
+    etf = bars(list(np.linspace(20, 30, N)))
+    base = run_leveraged(etf, rising_index(), D3_FAST, CFG, DATES[0], DATES[-1])
+    assert base.open_positions.iloc[0]["entry_date"] == DATES[11]
+    rules = replace(D3_FAST, us_block=0.03)
+    res = run_leveraged(etf, rising_index(), rules, CFG, DATES[0], DATES[-1], us_overnight=us_moves(d11=-0.05, d12=-0.03))
+    assert res.open_positions.iloc[0]["entry_date"] == DATES[13]
+    assert res.events["us"] == 1
+    # 跌幅沒達門檻不影響
+    res = run_leveraged(etf, rising_index(), rules, CFG, DATES[0], DATES[-1], us_overnight=us_moves(d11=-0.029))
+    assert res.open_positions.iloc[0]["entry_date"] == DATES[11] and res.events["us"] == 0
+
+
+def test_d4_cancels_postponed_buy_when_index_falls_back_below_ma():
+    index = series([100.0] * 10 + [101.0] + [95.0] * (N - 11))
+    d3 = run_leveraged(bars([20.0] * N), index, D3_FAST, CFG, DATES[0], DATES[-1])
+    assert len(d3.trades) == 1 and d3.trades.iloc[0]["exit_reason"] == "跌破均線"
+    d4 = run_leveraged(bars([20.0] * N), index, replace(D3_FAST, us_block=0.03), CFG, DATES[0], DATES[-1],
+                       us_overnight=us_moves(d11=-0.05))
+    assert d4.trades.empty and d4.open_positions.empty and d4.events["us"] == 1
+
+
+def test_d4_postponed_add_on_is_cancelled_by_exit_signal():
+    # 沿用加碼的情境：第 70 天新一次超賣，第 71 天開盤加碼；美股從第 71 天起連跌，加碼一直被暫停
+    rise = list(np.linspace(100, 130, 70))
+    index = series(rise + [120.0, 119.0, 125, 131, 133, 133.5] + [100.0] * (N - 76))
+    rules = LeveragedRules(mode="trend_pullback", ma_days=60, tranches=3)
+    d3 = run_leveraged(bars([20.0] * N), index, rules, CFG, DATES[0], DATES[-1]).trades.iloc[0]
+    assert "2 份" in d3["name"]
+    us = us_moves(**{f"d{i}": -0.05 for i in range(71, N)})
+    d4 = run_leveraged(bars([20.0] * N), index, replace(rules, us_block=0.03), CFG, DATES[0], DATES[-1], us_overnight=us)
+    t = d4.trades.iloc[0]
+    assert "1 份" in t["name"] and t["exit_reason"] == "跌破均線"
+    assert d4.open_positions.empty and d4.pending["buy_amount"] == 0
+
+
+def test_d5_sells_on_us_crash_and_reenters_next_day():
+    rules = replace(D3_FAST, us_exit=0.04)
+    res = run_leveraged(bars([20.0] * N), rising_index(), rules, CFG, DATES[0], DATES[-1],
+                        us_overnight=us_moves(d30=-0.05, d40=-0.03))
+    t = res.trades.iloc[0]
+    assert t["exit_reason"] == "美股大跌" and t["exit_date"] == DATES[30]
+    assert res.open_positions.iloc[0]["entry_date"] == DATES[31]
+    assert len(res.trades) == 1 and res.events["us"] == 1

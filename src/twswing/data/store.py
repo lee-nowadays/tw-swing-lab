@@ -40,6 +40,13 @@ CREATE TABLE IF NOT EXISTS corporate_actions (
     after_price  REAL NOT NULL,  -- 參考價
     PRIMARY KEY (stock_id, date, kind)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS us_prices (
+    stock_id  TEXT NOT NULL,   -- ^SOX、TSM 等，日期為美股當地日期
+    date      TEXT NOT NULL,
+    open      REAL, high REAL, low REAL, close REAL,
+    adj_close REAL,            -- 含息還原，計算漲跌用
+    PRIMARY KEY (stock_id, date)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS trading_days (
     date TEXT PRIMARY KEY
 );

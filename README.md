@@ -57,14 +57,23 @@ python -m twswing.paper.d3            # 印出今天的訊號
 python -m twswing.paper.d3 --notify   # 同時推送到 Discord（.env 要有 DISCORD_WEBHOOK_URL）
 ```
 
-GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN` 和 `DISCORD_WEBHOOK_URL`。
+GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。
+
+盤前卡片（昨晚美股＋今天的 D3 動作）在週一至週五台灣時間 07:45 自動推送，也可以手動執行：
+
+```powershell
+python -m twswing.paper.premarket --force   # 非交易日也產生，當成下一個交易日
+```
+
+需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN` 和 `DISCORD_WEBHOOK_URL`。
 
 ## 開發進度
 
 - [x] 1. 資料層：歷史資料下載 → SQLite
 - [x] 2. 回測引擎 + 策略 A／B／C + HTML 報告
 - [x] 3. 樣本內調參 → 樣本外驗收（通過：D3 正二趨勢加碼）
-- [ ] 4. 前瞻模擬 + GitHub Actions + Discord 推播
+- [x] 4. 前瞻模擬 + GitHub Actions + Discord 推播（D3 觀察中，2026-10-16 起 3 個月）
+- [x] 美股盤前卡片（美股規則 D4／D5 樣本內未通過，只當參考）
 
 ## 測試
 

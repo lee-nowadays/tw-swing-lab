@@ -3,6 +3,7 @@
     python -m twswing.backtest.run                         # 個股策略 A、B、C（樣本內），含參數敏感度
     python -m twswing.backtest.run --strategies D1,D2      # 正二 ETF 策略
     python -m twswing.backtest.run --strategies E          # 0050 長期投入（E1、E2、E3）
+    python -m twswing.backtest.run --strategies D4,D5      # D3 加上美股規則（自動加入 D3 對照，只限樣本內）
     python -m twswing.backtest.run --out-of-sample --confirm-frozen   # 樣本外驗收，只在參數凍結後跑一次
 
 一份報告最多放 3 個策略；不同類別的策略請分開執行。
@@ -23,6 +24,7 @@ from twswing.backtest.panel import load_panel
 from twswing.backtest.report import build_payload, write_report
 from twswing.config import Config
 from twswing.data.store import Store
+from twswing.data.us import US_SYMBOLS, load_us_close, overnight_return
 from twswing.strategies import STRATEGIES, breakout_ma_exit, trust_until_selling
 
 STOCK_STOPS = (0.05, 0.06, 0.07, 0.08, 0.10)
@@ -38,8 +40,18 @@ LEVERAGED = {
     "D2": ("正二拉回分批", LeveragedRules(mode="pullback", tranches=3, add_step=0.10)),
     # 樣本內 30–55 日均線表現穩定，取中間的 40 日（2026-10-17 凍結）
     "D3": ("正二趨勢加碼", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40)),
+    # 候選：D3 加上美股規則（2026-10-17 登記，樣本外已用掉，只在樣本內評估）
+    "D4": ("美股大跌暫停買進", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40, us_block=0.03)),
+    "D5": ("美股大跌先賣出", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40, us_exit=0.04)),
 }
-LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20}
+LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20, "D4": 20, "D5": 20}
+US_SIGNAL = "^SOX"
+US_INDICATORS = ("^SOX", "TSM")
+# 美股規則的敏感度：(規則欄位, 門檻)
+US_AXES = {"D4": ("us_block", (0.02, 0.03, 0.04)), "D5": ("us_exit", (0.03, 0.04, 0.05))}
+# 進入前瞻模擬的條件（SPEC「美股訊號候選策略」）
+US_MIN_BETTER_CELLS = 5
+US_MIN_EVENTS = 10
 LEVERAGED_STOPS = (0.20, 0.25, 0.30, 0.40, None)
 D1_MAS = (40, 60, 80)
 D2_STEPS = (0.05, 0.10, 0.15)
@@ -85,12 +97,17 @@ def main(argv: list[str] | None = None) -> None:
     keys = []
     for k in args.strategies.split(","):
         keys += list(ACCUMULATION) if k == "E" else [k]
+    us_keys = [k for k in keys if k in US_AXES]
+    if us_keys and "D3" not in keys:
+        keys.insert(0, "D3")  # D4、D5 的比較對象是 D3
     unknown = [k for k in keys if k not in STRATEGIES and k not in LEVERAGED and k not in ACCUMULATION]
     if unknown:
         sys.exit(f"不認得的策略：{unknown}")
 
     cfg = Config()
     bt = cfg.backtest
+    if args.out_of_sample and us_keys:
+        sys.exit("D4、D5 只在樣本內評估：樣本外資料已在 D3 驗收時用掉，之後以前瞻模擬驗證。")
     if args.out_of_sample:
         if not args.confirm_frozen:
             sys.exit("樣本外只能在參數凍結後跑一次。確認後加上 --confirm-frozen。")
@@ -159,15 +176,28 @@ def main(argv: list[str] | None = None) -> None:
     lev_keys = [k for k in keys if k in LEVERAGED]
     if lev_keys:
         etf = load_bars(store, "00631L", bt.in_sample_start, end)
+        overnight = {sid: overnight_return(load_us_close(store, sid), etf.close.index)
+                     for sid in (US_INDICATORS if us_keys else ())}
         for key in lev_keys:
             name, rules = LEVERAGED[key]
-            res = run_leveraged(etf, index.close, rules, ecfg, start, end, strategy=key)
+            res = run_leveraged(etf, index.close, rules, ecfg, start, end, strategy=key,
+                                us_overnight=overnight.get(US_SIGNAL) if key in US_AXES else None)
             m = summarize(res.equity, res.trades)
             # 用兩倍槓桿，承受的回撤不應超過單純抱 0050
             max_dd = abs(bench_metrics["0050"]["max_drawdown"])
             results[key] = (name, res, m, check_criteria(m, bench_metrics, LEVERAGED_MIN_TRADES[key], max_dd))
             describe(key, name, m)
-            if not args.out_of_sample:
+            if not args.out_of_sample and key in US_AXES:
+                field, values = US_AXES[key]
+                grids[key] = {
+                    "row_title": "指標", "col_title": "門檻",
+                    "rows": [US_SYMBOLS[s] for s in US_INDICATORS], "cols": [f"-{v:.0%}" for v in values],
+                    "cells": [[ratio(run_leveraged(etf, index.close, replace(rules, **{field: v}), ecfg, start, end,
+                                                   us_overnight=overnight[s]).equity) for v in values]
+                              for s in US_INDICATORS],
+                    "current": [US_INDICATORS.index(US_SIGNAL), values.index(getattr(rules, field))],
+                }
+            elif not args.out_of_sample:
                 if rules.mode in ("trend", "trend_pullback"):
                     col_title, cols, field, current_col = "均線", D1_MAS, "ma_days", rules.ma_days
                     col_labels = [f"{v} 日" for v in cols]
@@ -181,6 +211,18 @@ def main(argv: list[str] | None = None) -> None:
                                                    ecfg, start, end).equity) for v in cols] for s in LEVERAGED_STOPS],
                     "current": [LEVERAGED_STOPS.index(rules.stop_loss), cols.index(current_col)],
                 }
+
+    if us_keys:
+        d3 = results["D3"][2]["return_over_drawdown"]
+        for key in us_keys:
+            main_ratio = results[key][2]["return_over_drawdown"]
+            cells = [c for row in grids[key]["cells"] for c in row]
+            better = sum(c > d3 for c in cells)
+            events = results[key][1].events["us"]
+            ok = main_ratio > d3 and better >= US_MIN_BETTER_CELLS and events >= US_MIN_EVENTS
+            print(f"{key} 進入前瞻模擬的條件：報酬÷回撤 {main_ratio:.2f}（D3 {d3:.2f}）、"
+                  f"敏感度 {better}/{len(cells)} 格優於 D3（需 ≥ {US_MIN_BETTER_CELLS}）、"
+                  f"美股規則改變結果 {events} 次（需 ≥ {US_MIN_EVENTS}）→ {'通過' if ok else '未通過'}", flush=True)
 
     acc_keys = [k for k in keys if k in ACCUMULATION]
     if acc_keys:
@@ -202,12 +244,16 @@ def main(argv: list[str] | None = None) -> None:
         }
     if lev_keys:
         params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼；D3 站上 40 日均線持有 1 份、新一次超賣加碼至 3 份"
+        if us_keys:
+            params["美股規則"] = "隔夜費半漲跌：D4 跌 3% 以上當天暫停買進、D5 持有中跌 4% 以上當天開盤賣出"
     if acc_keys:
         params["0050 投入"] = "E2、E3 分 24 期；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
     params["成本"] = (f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、"
                       f"證交稅 個股 {c.sell_tax_rate:.1%}／ETF 0.1%、滑價 {c.slippage:.1%}")
 
     best = max(bench_metrics.items(), key=lambda kv: kv[1]["return_over_drawdown"])
+    if us_keys:
+        best = ("D3", results["D3"][2])  # 美股規則要和沒有美股規則的 D3 比
     payload = build_payload(
         title="台股波段策略回測報告",
         period={"label": label, "start": start, "end": end},

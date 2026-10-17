@@ -18,6 +18,7 @@ from dotenv import find_dotenv, load_dotenv
 from twswing.config import Config
 from twswing.data.finmind import FinMindClient
 from twswing.data.store import Store
+from twswing.data.us import US_SYMBOLS, to_us_prices
 from twswing.universe import is_common_stock, monthly_universe
 
 DEFAULT_DB = "data/twswing.sqlite"
@@ -87,6 +88,7 @@ PER_STOCK = {
         lambda d: to_actions(d, "capital_reduction", "ClosingPriceonTheLastTradingDay", "PostReductionReferencePrice"),
         "corporate_actions",
     ),
+    "USStockPrice": (to_us_prices, "us_prices"),
 }
 
 
@@ -245,6 +247,10 @@ def main(argv: list[str] | None = None) -> None:
         download_per_stock(
             client, store, inst, candidates, args.start, latest_published(client, inst, "2330", args.end)
         )
+        # 美股（策略 D4 的濾網）：從前一年開始抓，第一個台股交易日才算得出隔夜漲跌
+        us_start = f"{int(args.start[:4]) - 1}-06-01"
+        us_through = latest_published(client, "USStockPrice", "^GSPC", args.end)
+        download_per_stock(client, store, "USStockPrice", list(US_SYMBOLS), us_start, us_through)
         print("完成", flush=True)
     finally:
         store.close()
