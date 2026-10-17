@@ -1,11 +1,9 @@
 {
+  "key": "D3",
+  "name": "正二趨勢加碼",
   "date": "2026-10-16",
   "next_trading_day": "2026-10-19",
-  "first_trading_day_of_month": false,
-  "index_close": 47111.26,
-  "index_ma": 47078.46025,
   "ma_days": 40,
-  "rsi2": 18.50693027891809,
   "etf_close": 37.15,
   "pending": {
     "exit": "",
@@ -19,15 +17,6 @@
   "initial_capital": 500000,
   "start_date": "2026-10-16",
   "trades": [],
-  "e2": {
-    "start": "2026-11-02",
-    "installments": 24,
-    "installment": 20833.333333333332,
-    "installments_done": 0,
-    "invested": 0.0,
-    "stock_value": 0.0,
-    "equity": 500000
-  },
   "weekly": {
     "week_start": "2026-10-16",
     "days": 0,
@@ -47,6 +36,60 @@
       "mdd_mid": -0.0004,
       "ret_status": "normal",
       "mdd_status": "normal"
+    }
+  },
+  "first_trading_day_of_month": false,
+  "index_close": 47111.26,
+  "index_ma": 47078.46025,
+  "rsi2": 18.50693027891809,
+  "e2": {
+    "start": "2026-11-02",
+    "installments": 3,
+    "installment": 166666.66666666666,
+    "installments_done": 0,
+    "invested": 0.0,
+    "stock_value": 0.0,
+    "equity": 500000
+  },
+  "d6": {
+    "key": "D6",
+    "name": "一次買滿",
+    "date": "2026-10-16",
+    "next_trading_day": "2026-10-19",
+    "ma_days": 40,
+    "etf_close": 37.15,
+    "pending": {
+      "exit": "",
+      "buy_amount": 500000.0,
+      "tranches_held": 0,
+      "tranches_max": 1
+    },
+    "position": null,
+    "equity": 500000.0,
+    "benchmark_equity": 500000.0,
+    "initial_capital": 500000,
+    "start_date": "2026-10-16",
+    "trades": [],
+    "weekly": {
+      "week_start": "2026-10-16",
+      "days": 0,
+      "return": 0.0,
+      "week_return": 0.0,
+      "drawdown": 0.0,
+      "max_drawdown": 0.0,
+      "benchmark_return": 0.0,
+      "trades_total": 0,
+      "trades_week": [],
+      "judgment": {
+        "days": 0,
+        "ret_low": -0.0169,
+        "ret_mid": -0.0013,
+        "ret_high": 0.0138,
+        "mdd_low": -0.0169,
+        "mdd_mid": -0.0013,
+        "ret_status": "normal",
+        "mdd_status": "normal"
+      }
     }
   }
 }
