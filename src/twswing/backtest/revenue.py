@@ -6,16 +6,10 @@
 
 from __future__ import annotations
 
-import math
-
-import numpy as np
 import pandas as pd
 
-from twswing.backtest.engine import (
-    OPEN_POSITION_COLUMNS, TRADE_COLUMNS, BacktestResult, Position, commission, limit_locked,
-)
 from twswing.backtest.panel import Panel
-from twswing.config import Config
+from twswing.backtest.rebalance import run_rebalance  # noqa: F401（R1 的回測沿用共用引擎）
 
 PUBLISH_DEADLINE_DAY = 10
 
@@ -53,93 +47,3 @@ def revenue_targets(p: Panel, revenue: pd.DataFrame, top_n: int, months: int, st
         scores = scores[scores.index.isin(pool[pool].index)]
         targets[day] = scores.index[:top_n].tolist()
     return targets
-
-
-def run_rebalance(
-    p: Panel, targets: dict[str, list[str]], top_n: int, cfg: Config, start: str, end: str, strategy: str = "",
-) -> BacktestResult:
-    cost = cfg.cost
-    dates, stocks = p.dates, p.stocks
-    col_of = {s: k for k, s in enumerate(stocks)}
-    i0, i1 = dates.searchsorted(start), dates.searchsorted(end, side="right") - 1
-    O, C = p.open.to_numpy(), p.close.to_numpy()
-    C_last = p.close.ffill().to_numpy()
-    tradable = (p.volume.to_numpy() > 0) & ~np.isnan(O)
-    up_locked, down_locked = (x.to_numpy() for x in limit_locked(p))
-    has_price = ~np.isnan(C)
-    delisted_on = [p.delisted_on.get(s) for s in stocks]
-
-    cash = cfg.account.initial_capital
-    positions: dict[int, Position] = {}
-    pending_sells: set[int] = set()
-    trades: list[dict] = []
-    equity_curve, position_counts = [], []
-
-    def close_position(col: int, price: float, date: str, reason: str) -> None:
-        nonlocal cash
-        pos = positions.pop(col)
-        proceeds = pos.shares * price
-        net = proceeds - commission(proceeds, cfg) - proceeds * cost.sell_tax_rate
-        cash += net
-        trades.append({
-            "strategy": strategy, "stock_id": stocks[col], "name": p.names.get(stocks[col], ""),
-            "entry_date": pos.entry_date, "exit_date": date, "entry_price": pos.entry_price, "exit_price": price,
-            "shares": pos.shares, "pnl": net - pos.cost, "return": net / pos.cost - 1,
-            "holding_days": pos.held_days, "exit_reason": reason,
-        })
-
-    for i in range(i0, i1 + 1):
-        date = dates[i]
-        # 已下市：以最後收盤價結算
-        for col in [c for c in positions if not has_price[i, c] and delisted_on[c] and date >= delisted_on[c]]:
-            close_position(col, C_last[i, col], date, "下市")
-            pending_sells.discard(col)
-
-        target = [col_of[s] for s in targets.get(date, []) if s in col_of]
-        if date in targets:
-            # 重新決定要賣的：上次賣不掉、這次又回到名單的就不賣了
-            pending_sells = {c for c in positions if c not in target}
-        for col in sorted(pending_sells):
-            if tradable[i, col] and not down_locked[i, col]:
-                close_position(col, O[i, col] * (1 - cost.slippage), date, "換股")
-                pending_sells.discard(col)
-
-        if date in targets:
-            # 每檔的目標金額以開盤前的總資產估算（前一天收盤價）
-            prev = i - 1 if i > 0 else i
-            equity_est = cash + sum(pos.shares * C_last[prev, c] for c, pos in positions.items()
-                                    if not np.isnan(C_last[prev, c]))
-            budget = equity_est / top_n
-            for col in target:
-                if col in positions or not tradable[i, col] or up_locked[i, col]:
-                    continue  # 已持有、停牌或漲停鎖死：留現金到下次換股
-                price = O[i, col] * (1 + cost.slippage)
-                n = math.floor(min(budget, cash) / (price * (1 + cost.commission_rate * cost.commission_discount)))
-                if n <= 0:
-                    continue
-                amount = n * price + commission(n * price, cfg)
-                if amount > cash:
-                    continue
-                cash -= amount
-                positions[col] = Position(shares=n, entry_price=price, entry_date=date, cost=amount)
-
-        for pos in positions.values():
-            pos.held_days += 1
-        equity = cash + sum(pos.shares * C_last[i, c] for c, pos in positions.items() if not np.isnan(C_last[i, c]))
-        equity_curve.append(equity)
-        position_counts.append(len(positions))
-
-    index = dates[i0 : i1 + 1]
-    open_positions = pd.DataFrame([
-        {"stock_id": stocks[c], "name": p.names.get(stocks[c], ""), "entry_date": pos.entry_date,
-         "entry_price": pos.entry_price, "shares": pos.shares, "last_close": C_last[i1, c],
-         "unrealized_return": pos.shares * C_last[i1, c] / pos.cost - 1, "holding_days": pos.held_days,
-         "pending_exit": "換股" if c in pending_sells else ""}
-        for c, pos in positions.items()
-    ], columns=OPEN_POSITION_COLUMNS)
-    return BacktestResult(
-        equity=pd.Series(equity_curve, index=index, name=strategy),
-        trades=pd.DataFrame(trades, columns=TRADE_COLUMNS),
-        positions=pd.Series(position_counts, index=index),
-        open_positions=open_positions,
-    )

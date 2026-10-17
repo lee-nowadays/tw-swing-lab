@@ -22,7 +22,9 @@ from twswing.backtest.etf import AccumulationRules, LeveragedRules, load_bars, r
 from twswing.backtest.metrics import benchmark_equity, check_criteria, summarize
 from twswing.backtest.panel import load_panel
 from twswing.backtest.report import build_payload, write_report
-from twswing.backtest.revenue import revenue_targets, run_rebalance
+from twswing.backtest.momentum import industry_targets, market_risk_off, momentum_targets
+from twswing.backtest.rebalance import run_rebalance
+from twswing.backtest.revenue import revenue_targets
 from twswing.config import Config
 from twswing.data.store import Store
 from twswing.data.us import US_SYMBOLS, load_us_close, overnight_return
@@ -58,12 +60,18 @@ EXIT_AXES = {"D8": ("exit_buffer", (0.01, 0.02, 0.03), "緩衝 {:.0%}"), "D9": (
 COMBOS = {"P1": ("0050＋D6", "D6"), "P2": ("0050＋D3", "D3")}
 COMBO_WEIGHTS = (0.3, 0.5, 0.7)
 COMBO_WEIGHT = 0.5
-# 月營收選股：(名稱, 持股檔數, 營收期間月數)；敏感度與門檻見 SPEC「題目 2」
-REVENUE = {"R1": ("月營收成長", 10, 3)}
-REVENUE_TOPS = (5, 10, 20)
-REVENUE_MONTHS = (1, 3, 6)
-REVENUE_MIN_BETTER = 8
-REVENUE_MIN_TRADES = 100
+# 每月換股的選股組合：(名稱, 列軸, 欄軸, 主設定)；敏感度與門檻見 SPEC「題目 2」「題目 4」
+TOPS = ("持股", (5, 10, 20), "{} 檔")
+LOOKBACKS = ("回看", (20, 60, 120), "{} 日")
+PORTFOLIOS = {
+    "R1": ("月營收成長", TOPS, ("營收期間", (1, 3, 6), "{} 個月"), (10, 3)),
+    "M1": ("強勢股動能", TOPS, LOOKBACKS, (10, 60)),
+    "M2": ("強勢股動能＋大盤濾網", TOPS, LOOKBACKS, (10, 60)),
+    "S1": ("產業輪動", ("產業數", (1, 2, 3), "{} 個"), LOOKBACKS, (2, 60)),
+}
+INDUSTRY_SIZES = {1: 10, 2: 5, 3: 3}  # S1：產業數 → 每個產業買幾檔
+PORTFOLIO_MIN_BETTER = 8
+PORTFOLIO_MIN_TRADES = 100
 # D6、D7 的敏感度：均線天數；門檻看年化報酬是否高於 0050（SPEC「提高報酬的候選」）
 RETURN_AXES = {"D6": (20, 40, 60, 120, 200), "D7": (30, 40, 55)}
 RETURN_MIN_BETTER_SHARE = 0.8
@@ -86,7 +94,7 @@ ACCUMULATION = {
     "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
 ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
-IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "P1", "P2", "R1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
+IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "P1", "P2", "R1", "M1", "M2", "S1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
@@ -130,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     if exit_keys and "D6" not in keys:
         keys.insert(0, "D6")  # D8、D9 的比較對象是 D6
     unknown = [k for k in keys if k not in STRATEGIES and k not in LEVERAGED and k not in ACCUMULATION
-               and k not in COMBOS and k not in REVENUE]
+               and k not in COMBOS and k not in PORTFOLIOS]
     if unknown:
         sys.exit(f"不認得的策略：{unknown}")
 
@@ -159,7 +167,7 @@ def main(argv: list[str] | None = None) -> None:
         start = warmup_done
     window = dates[(dates >= start) & (dates <= end)]
 
-    bench_ids = ["0050"] + (["00631L"] if any(k in LEVERAGED or k in REVENUE for k in keys) else [])
+    bench_ids = ["0050"] + (["00631L"] if any(k in LEVERAGED or k in PORTFOLIOS for k in keys) else [])
     benchmarks = []
     for sid in bench_ids:
         eq = benchmark_equity(load_bars(store, sid, bt.in_sample_start, end).close, window, cfg.account.initial_capital)
@@ -203,33 +211,46 @@ def main(argv: list[str] | None = None) -> None:
                     "current": [STOCK_STOPS.index(cfg.risk.stop_loss_pct), STOCK_HOLDS.index(cfg.risk.max_holding_days)],
                 }
 
-    for key in [k for k in keys if k in REVENUE]:
-        name, top, months = REVENUE[key]
+    port_keys = [k for k in keys if k in PORTFOLIOS]
+    if port_keys:
         panel = load_panel(store, bt.in_sample_start, end, cfg.universe.top_n_by_turnover, cfg.universe.always_include)
         revenue = store.read("SELECT stock_id, date, revenue FROM month_revenue WHERE date <= ?", (end,))
-        pool = panel.in_universe.loc[start:end]
-        covered = pool.loc[:, pool.columns.isin(set(revenue["stock_id"]))].to_numpy().sum() / max(1, pool.to_numpy().sum())
-        if covered < 0.9:
-            print(f"警告：標的池只有 {covered:.0%} 的股票日有月營收資料，先執行 python -m twswing.data.download", flush=True)
+        industries = dict(store.read("SELECT stock_id, industry FROM stocks WHERE industry IS NOT NULL").values)
+        risk_off = market_risk_off(panel, cfg.risk.market_ma_days)
+        if "R1" in port_keys:
+            pool = panel.in_universe.loc[start:end]
+            covered = pool.loc[:, pool.columns.isin(set(revenue["stock_id"]))].to_numpy().sum() / max(1, pool.to_numpy().sum())
+            if covered < 0.9:
+                print(f"警告：標的池只有 {covered:.0%} 的股票日有月營收資料，先執行 python -m twswing.data.download", flush=True)
 
-        def run_revenue(t: int, mo: int):
-            return run_rebalance(panel, revenue_targets(panel, revenue, t, mo, start, end), t, cfg, start, end, key)
+        def run_portfolio(key: str, a: int, b: int):
+            """a、b 是敏感度的兩個軸（見 PORTFOLIOS）。"""
+            if key == "R1":
+                targets, size, off = revenue_targets(panel, revenue, a, b, start, end), a, None
+            elif key == "S1":
+                per = INDUSTRY_SIZES[a]
+                targets, size, off = industry_targets(panel, industries, a, per, b, start, end), a * per, None
+            else:
+                targets, size, off = momentum_targets(panel, a, b, start, end), a, (risk_off if key == "M2" else None)
+            return run_rebalance(panel, targets, size, cfg, start, end, key, risk_off=off)
 
-        res = run_revenue(top, months)
-        m = summarize(res.equity, res.trades)
-        results[key] = (name, res, m, None)
-        describe(key, name, m)
         bench50, lev = bench_metrics["0050"], bench_metrics["00631L"]
-        cells = {(t, mo): summarize(run_revenue(t, mo).equity) for t in REVENUE_TOPS for mo in REVENUE_MONTHS}
-        better = sum(c["cagr"] > bench50["cagr"] for c in cells.values())
-        ok = (m["cagr"] > bench50["cagr"] and better >= REVENUE_MIN_BETTER
-              and m["max_drawdown"] > lev["max_drawdown"] and m["trades"] >= REVENUE_MIN_TRADES)
-        for t in REVENUE_TOPS:
-            row = "、".join(f"{mo} 個月 {cells[t, mo]['cagr']:.1%}／{cells[t, mo]['max_drawdown']:.1%}" for mo in REVENUE_MONTHS)
-            print(f"  持股 {t} 檔（年化／回撤）：{row}", flush=True)
-        print(f"{key} 進入前瞻模擬的條件{'（參考）' if args.out_of_sample else ''}：年化 {m['cagr']:.1%}（0050 {bench50['cagr']:.1%}）、"
-              f"{better}/{len(cells)} 格高於 0050（需 ≥ {REVENUE_MIN_BETTER}）、最大回撤 {m['max_drawdown']:.1%}"
-              f"（00631L {lev['max_drawdown']:.1%}）、{m['trades']} 筆 → {'通過' if ok else '未通過'}", flush=True)
+        for key in port_keys:
+            name, (row_title, rows, row_fmt), (col_title, cols, col_fmt), (a0, b0) = PORTFOLIOS[key]
+            res = run_portfolio(key, a0, b0)
+            m = summarize(res.equity, res.trades)
+            results[key] = (name, res, m, None)
+            describe(key, name, m)
+            cells = {(a, b): summarize(run_portfolio(key, a, b).equity) for a in rows for b in cols}
+            better = sum(c["cagr"] > bench50["cagr"] for c in cells.values())
+            ok = (m["cagr"] > bench50["cagr"] and better >= PORTFOLIO_MIN_BETTER
+                  and m["max_drawdown"] > lev["max_drawdown"] and m["trades"] >= PORTFOLIO_MIN_TRADES)
+            for a in rows:
+                row = "、".join(f"{col_fmt.format(b)} {cells[a, b]['cagr']:.1%}／{cells[a, b]['max_drawdown']:.1%}" for b in cols)
+                print(f"  {row_title} {row_fmt.format(a)}（年化／回撤）：{row}", flush=True)
+            print(f"{key} 進入前瞻模擬的條件{'（參考）' if args.out_of_sample else ''}：年化 {m['cagr']:.1%}（0050 {bench50['cagr']:.1%}）、"
+                  f"{better}/{len(cells)} 格高於 0050（需 ≥ {PORTFOLIO_MIN_BETTER}）、最大回撤 {m['max_drawdown']:.1%}"
+                  f"（00631L {lev['max_drawdown']:.1%}）、{m['trades']} 筆 → {'通過' if ok else '未通過'}", flush=True)
 
     ecfg = etf_config(cfg)
     lev_keys = [k for k in keys if k in LEVERAGED]
