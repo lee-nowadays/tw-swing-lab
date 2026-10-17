@@ -58,10 +58,16 @@ class LeveragedRules:
     stop_loss: float | None = 0.30    # 平均成本跌幅；None 為不停損
     ma_days: int = 60
     tranches: int = 1
+    initial_tranches: int = 1         # D7：第一次進場就買幾份（只用於 trend_pullback）
     add_step: float = 0.10
     limit_threshold: float = 0.19     # 00631L 漲跌幅 ±20%
     us_block: float | None = None     # D4：隔夜美股跌幅達此門檻，當天暫停買進
     us_exit: float | None = None      # D5：持有中隔夜美股跌幅達此門檻，當天開盤全部賣出
+
+
+def entry_units(rules: LeveragedRules, shares: int) -> int:
+    """這次買單買幾份：空手時的第一次進場買 initial_tranches 份，加碼一次一份。"""
+    return rules.initial_tranches if shares == 0 and rules.mode == "trend_pullback" else 1
 
 
 def run_leveraged(
@@ -121,7 +127,8 @@ def run_leveraged(
             us_events += 0 if carried else 1
         elif pending_buy and tradable[i] and not up_locked[i]:
             price = O[i] * (1 + cost.slippage)
-            budget = min(tranche_value, cash)
+            units = entry_units(rules, shares)
+            budget = min(tranche_value * units, cash)
             n = math.floor(budget / (price * (1 + cost.commission_rate * cost.commission_discount)))
             if n > 0 and n * price + commission(n * price, cfg) <= cash:
                 amount = n * price + commission(n * price, cfg)
@@ -130,7 +137,7 @@ def run_leveraged(
                     entry_date = date
                 shares += n
                 total_cost += amount
-                buys += 1
+                buys += units
                 last_buy = price
         pending_buy = carried = blocked
 
@@ -182,7 +189,7 @@ def run_leveraged(
         open_positions=open_positions,
         pending={
             "exit": pending_exit,
-            "buy_amount": min(tranche_value, cash) if pending_buy else 0.0,
+            "buy_amount": min(tranche_value * entry_units(rules, shares), cash) if pending_buy else 0.0,
             "tranches_held": buys,
             "tranches_max": rules.tranches,
         },
