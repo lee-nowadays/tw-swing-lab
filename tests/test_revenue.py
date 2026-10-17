@@ -3,7 +3,8 @@ import pandas as pd
 import pytest
 
 from twswing.backtest.panel import Panel
-from twswing.backtest.revenue import growth_scores, rebalance_days, revenue_targets, run_rebalance
+from twswing.backtest.rebalance import run_rebalance
+from twswing.backtest.revenue import growth_scores, rebalance_days, revenue_targets
 from twswing.config import Config
 
 DATES = pd.Index(pd.bdate_range("2020-01-01", "2020-04-30").strftime("%Y-%m-%d"))
