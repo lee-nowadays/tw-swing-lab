@@ -194,7 +194,15 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
         "d6": strategy_report(data, d6_start, cfg, "D6", d6_expectations, next_day, week_end) if d6_start else None,
         "history": history.round(2),
     }
+    report["p1_weekly"] = p1_summary(report["d6"]) if week_end and report["d6"] else None
     return report
+
+
+def p1_summary(d6: dict) -> dict:
+    """P1：一半資金 0050 買進持有、一半跑 D6。兩者不再平衡，等於 D6 與同期 0050 各佔一半。"""
+    h = d6["history"]
+    eq = (h["equity"] + h["benchmark_0050"]) / 2
+    return {"return": float(eq.iloc[-1] / d6["initial_capital"] - 1), "max_drawdown": float((eq / eq.cummax() - 1).min())}
 
 
 def action_card(report: dict, when: str = "明天") -> tuple[str, str, int]:
@@ -355,6 +363,10 @@ def weekly_card(report: dict) -> dict:
         range6 = f"\n回測同天數 {j6['ret_low']:+.1%} ～ {j6['ret_high']:+.1%}" if j6 else ""
         fields.append({"name": f"🚀 D6 {d6['name']}", "inline": True,
                        "value": f"{mark} **{w6['return']:+.1%}**・回撤 {w6['max_drawdown']:.1%}{range6}"})
+    if report.get("p1_weekly"):
+        p1 = report["p1_weekly"]
+        fields.append({"name": "🧩 P1 一半 0050＋一半 D6", "inline": True,
+                       "value": f"**{p1['return']:+.1%}**・回撤 {p1['max_drawdown']:.1%}"})
     fields += [
         {"name": "🪙 E2 定期定額", "inline": True, "value": e2_text},
         {"name": "📊 同期 0050", "inline": True, "value": f"**{w['benchmark_return']:+.1%}**"},

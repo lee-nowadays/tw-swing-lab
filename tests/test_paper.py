@@ -196,6 +196,9 @@ def test_d6_holding_shows_full_position_and_weekly_field(tmp_path):
     assert "全部資金" in build_embeds(r)[1]["fields"][0]["value"]
     weekly = build_embeds(r)[-1]
     assert "🚀 D6 一次買滿" in [f["name"] for f in weekly["fields"]]
+    p1 = r["p1_weekly"]
+    assert p1["return"] == pytest.approx((r["d6"]["equity"] / 500_000 - 1 + r["benchmark_equity"] / 500_000 - 1) / 2, abs=1e-4)
+    assert "🧩 P1 一半 0050＋一半 D6" in [f["name"] for f in weekly["fields"]]
     check_discord_limits(build_embeds(r))
     save_outputs(r, tmp_path / "state.json", tmp_path / "d3.csv", tmp_path / "d6.csv")
     state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
