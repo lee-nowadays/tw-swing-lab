@@ -59,6 +59,8 @@ class LeveragedRules:
     ma_days: int = 60
     tranches: int = 1
     initial_tranches: int = 1         # D7：第一次進場就買幾份（只用於 trend_pullback）
+    exit_buffer: float = 0.0          # D8：收盤跌破「均線 × (1 − 緩衝)」才出場
+    exit_confirm: int = 1             # D9：連續幾個交易日收盤在出場線之下才出場
     add_step: float = 0.10
     limit_threshold: float = 0.19     # 00631L 漲跌幅 ±20%
     us_block: float | None = None     # D4：隔夜美股跌幅達此門檻，當天暫停買進
@@ -87,8 +89,12 @@ def run_leveraged(
     tradable = (etf.volume.to_numpy() > 0) & ~np.isnan(O)
     up_locked, down_locked = locked(etf, rules.limit_threshold)
     idx = index_close.to_frame()
-    above_ma = (index_close > sma(idx, rules.ma_days).iloc[:, 0]).to_numpy()
-    below_ma = (index_close < sma(idx, rules.ma_days).iloc[:, 0]).to_numpy()
+    ma = sma(idx, rules.ma_days).iloc[:, 0]
+    above_ma = (index_close > ma).to_numpy()
+    below_exit = index_close < ma * (1 - rules.exit_buffer)
+    if rules.exit_confirm > 1:
+        below_exit = below_exit.astype(float).rolling(rules.exit_confirm).sum() == rules.exit_confirm
+    below_ma = below_exit.to_numpy()
     above_ma5 = (index_close > sma(idx, 5).iloc[:, 0]).to_numpy()
     oversold_series = rsi(idx, 2).iloc[:, 0] < 10
     oversold = oversold_series.to_numpy()

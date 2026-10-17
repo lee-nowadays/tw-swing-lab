@@ -76,6 +76,21 @@ def to_actions(df: pd.DataFrame, kind: str, before: str, after: str) -> pd.DataF
     return out[(out["before_price"] > 0) & (out["after_price"] > 0)].drop_duplicates(["stock_id", "date", "kind"])
 
 
+def to_revenue(df: pd.DataFrame) -> pd.DataFrame:
+    cols = ["stock_id", "date", "revenue_year", "revenue_month", "revenue"]
+    if df.empty:
+        return pd.DataFrame(columns=cols)
+    df = df.assign(revenue=pd.to_numeric(df["revenue"], errors="coerce"))
+    return df[df["revenue"].notna()][cols].drop_duplicates(["stock_id", "date"], keep="last")
+
+
+def revenue_through(end: str) -> str:
+    """月營收以公布月份的 1 日記錄，但要到 10 日才會全部公布。10 日以前只算到上個月底，下次會重抓這個月。"""
+    d = date.fromisoformat(end)
+    first = d.replace(day=1)
+    return first.isoformat() if d.day > 10 else (first - timedelta(days=1)).isoformat()
+
+
 # 逐檔下載的資料集：(FinMind 名稱, 轉換函式, 寫入的表)
 PER_STOCK = {
     "TaiwanStockPrice": (to_prices, "prices"),
@@ -89,6 +104,7 @@ PER_STOCK = {
         "corporate_actions",
     ),
     "USStockPrice": (to_us_prices, "us_prices"),
+    "TaiwanStockMonthRevenue": (to_revenue, "month_revenue"),
 }
 
 
@@ -251,6 +267,9 @@ def main(argv: list[str] | None = None) -> None:
         us_start = f"{int(args.start[:4]) - 1}-06-01"
         us_through = latest_published(client, "USStockPrice", "^GSPC", args.end)
         download_per_stock(client, store, "USStockPrice", list(US_SYMBOLS), us_start, us_through)
+        # 月營收（策略 R1）：只抓候選股；從前一年開始，第一年才算得出年增率
+        download_per_stock(client, store, "TaiwanStockMonthRevenue", candidates,
+                           f"{int(args.start[:4]) - 1}-01-01", revenue_through(args.end))
         print("完成", flush=True)
     finally:
         store.close()
