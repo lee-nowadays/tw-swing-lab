@@ -30,7 +30,8 @@ STOCK_HOLDS = (5, 7, 10, 12, 15)
 LEVERAGED = {
     "D1": ("正二趨勢", LeveragedRules(mode="trend")),
     "D2": ("正二拉回分批", LeveragedRules(mode="pullback", tranches=3, add_step=0.10)),
-    "D3": ("正二趨勢加碼", LeveragedRules(mode="trend_pullback", tranches=3)),
+    # 樣本內 30–55 日均線表現穩定，取中間的 40 日（2026-10-17 凍結）
+    "D3": ("正二趨勢加碼", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40)),
 }
 LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20}
 LEVERAGED_STOPS = (0.20, 0.25, 0.30, 0.40, None)
@@ -184,7 +185,7 @@ def main(argv: list[str] | None = None) -> None:
             "大盤濾網": f"加權指數 {cfg.risk.market_ma_days} 日均線",
         }
     if lev_keys:
-        params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼；D3 站上季線持有 1 份、新一次超賣加碼至 3 份"
+        params["正二"] = "停損為平均成本 -30%；D2 分 3 份、再跌 10% 加碼；D3 站上 40 日均線持有 1 份、新一次超賣加碼至 3 份"
     if acc_keys:
         params["0050 投入"] = "E2、E3 分 24 期；E3 跌 10% 動用一半加碼基金、跌 20% 全部動用"
     params["成本"] = (f"手續費 {c.commission_rate:.4%} × {c.commission_discount * 10:g} 折、"
