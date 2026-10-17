@@ -54,7 +54,7 @@ python -m twswing.backtest.run
 
 - [x] 1. 資料層：歷史資料下載 → SQLite
 - [x] 2. 回測引擎 + 策略 A／B／C + HTML 報告
-- [ ] 3. 樣本內調參 → 樣本外驗收
+- [x] 3. 樣本內調參 → 樣本外驗收（通過：D3 正二趨勢加碼）
 - [ ] 4. 前瞻模擬 + GitHub Actions + Discord 推播
 
 ## 測試
