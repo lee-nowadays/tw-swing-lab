@@ -33,7 +33,7 @@ def test_monday_card_shows_friday_us_close_and_todays_d3_action():
     assert round(summary["rows"][0]["change"], 4) == -0.01
     card = build_premarket_embeds("2026-10-19", summary, NIGHT, STATE)[0]
     assert card["title"] == "🌅 盤前｜10/19（一）" and card["color"] == COLOR_REMINDER
-    assert "今天買進第 1 份 00631L" in card["description"] and "166,667" in card["description"]
+    assert "🟢 D3 今天買進第 1 份 00631L" in card["description"] and "166,667" in card["description"]
     assert [f["name"] for f in card["fields"]] == ["台指期夜盤", *US_SYMBOLS.values()]
     assert "47,000" in card["fields"][0]["value"] and "▼ 0.5%" in card["fields"][0]["value"]
     assert "▼ 1.0%" in card["fields"][1]["value"]
@@ -112,3 +112,13 @@ def test_night_futures_drop_warns_and_missing_night_is_flagged():
     card = build_premarket_embeds("2026-10-19", summary, None, STATE)[0]
     assert "台指期夜盤資料尚未更新" in card["description"] and card["fields"][0]["name"] == "費城半導體"
     assert notification_text("2026-10-19", summary, None, STATE).endswith("夜盤資料尚未更新")
+
+
+def test_d6_action_is_listed_after_d3():
+    d6 = {**STATE, "key": "D6", "pending": {"exit": "", "buy_amount": 500000.0, "tranches_held": 0, "tranches_max": 1}}
+    state = {**STATE, "d6": d6}
+    summary = us_summary(frames(WEEK), "2026-10-16", "2026-10-19")
+    card = build_premarket_embeds("2026-10-19", summary, NIGHT, state)[0]
+    assert card["description"].index("D3 今天買進第 1 份") < card["description"].index("D6 今天買進全部資金")
+    assert notification_text("2026-10-19", summary, NIGHT, state).startswith(
+        "盤前｜2026-10-19：🟢 D3 今天買進第 1 份 00631L｜🟢 D6 今天買進全部資金 00631L")

@@ -50,7 +50,7 @@ python -m twswing.backtest.run
 
 規則參數（停損、持有天數、資金等）在 `src\twswing\config.py`。要改規則，先改 `docs\SPEC.md`。
 
-## 每日訊號（策略 D3）
+## 每日訊號（D3，以及候選 D6、E2 模擬帳戶）
 
 ```powershell
 python -m twswing.paper.d3            # 印出今天的訊號
