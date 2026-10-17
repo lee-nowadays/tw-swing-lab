@@ -26,9 +26,9 @@ jobs:
       - name: 安裝
         run: pip install -e .
 
-      - name: 推送昨晚美股與今天的 D3 動作
+      - name: 推送台指期夜盤、昨晚美股與今天的 D3、D6 動作
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        # 美股資料還沒更新時每 5 分鐘重查，最晚等到 08:20。手動觸發時加上 --force：非交易日也推送，方便確認設定
+          DISCORD_INVESTOR_WEBHOOK_URL: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}
+        # 夜盤或美股資料還沒更新時每 5 分鐘重查，最晚等到 08:20。手動觸發時加上 --force：非交易日也推送，方便確認設定
         run: python -m twswing.paper.premarket --notify ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}

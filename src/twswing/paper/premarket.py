@@ -4,7 +4,7 @@
 不改變 D3 的動作：美股規則 D4（暫停買進）、D5（先賣出）在樣本內沒有通過，見 docs/SPEC.md。
 
     python -m twswing.paper.premarket              # 印出今天的卡片
-    python -m twswing.paper.premarket --notify     # 同時推送到 Discord（需要 DISCORD_WEBHOOK_URL）
+    python -m twswing.paper.premarket --notify     # 同時推送到 Discord 投資頻道（需要 DISCORD_INVESTOR_WEBHOOK_URL）
     python -m twswing.paper.premarket --force      # 非交易日也產生，當成下一個交易日（手動測試用）
 """
 
@@ -22,9 +22,8 @@ from dotenv import find_dotenv, load_dotenv
 
 from twswing.data.finmind import FinMindClient
 from twswing.data.us import US_SYMBOLS, expected_sessions, nyse_open, to_us_prices
-from twswing.paper.d3 import (
-    COLOR_REMINDER, COLOR_WARNING, STATE_PATH, TAIPEI, action_card, load_state, post_discord,
-)
+from twswing.discord import COLOR_REMINDER, COLOR_WARNING, INVESTOR_WEBHOOK, post_discord, webhook_url
+from twswing.paper.d3 import STATE_PATH, TAIPEI, action_card, load_state
 
 WARN_SYMBOLS = {"^SOX": "費半", "TSM": "台積電 ADR"}
 WARN_DROP = 0.03        # 費半或台積電 ADR 跌超過 3%，提醒開盤可能跳空
@@ -245,7 +244,7 @@ def main(argv: list[str] | None = None) -> None:
     state = load_state(Path(args.state))
     print(format_message(today, summary, night, state))
     if args.notify:
-        post_discord(os.environ["DISCORD_WEBHOOK_URL"], notification_text(today, summary, night, state),
+        post_discord(webhook_url(INVESTOR_WEBHOOK), notification_text(today, summary, night, state),
                      build_premarket_embeds(today, summary, night, state))
 
 

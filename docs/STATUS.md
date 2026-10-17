@@ -32,11 +32,12 @@
 | Discord | embed 卡片：標題是明日動作、色條綠／紅／灰、欄位為大盤／持倉／模擬帳戶／同期 0050 |
 | 資料庫 | `data/twswing.sqlite`（不進 git，資料至 2026-10-16，約 400 MB；壓縮檔已直接傳給使用者） |
 | 美股資料 | `us_prices` 表（費半、台積電 ADR、那斯達克、標普 500、VIX，2014-06 起）；紐約證交所休市日曆在 `src/twswing/data/us.py`，已與 2014–2026 實際資料比對一致 |
-| 測試 | `python -m pytest`（96 個） |
+| 研究結果 | `research/*.json` → `.github/workflows/research.yml` → Discord 研究頻道（只送新增的檔案） |
+| 測試 | `python -m pytest`（99 個） |
 
 ## 環境限制（雲端 session）
 
-- GitHub：可推送程式與 workflow；**不能**建立 Release、不能設定 Actions secrets（使用者已自行設定 `FINMIND_TOKEN`、`DISCORD_WEBHOOK_URL`）。
+- GitHub：可推送程式與 workflow；**不能**建立 Release、不能設定 Actions secrets（使用者已自行設定 `FINMIND_TOKEN`、`DISCORD_INVESTOR_WEBHOOK_URL`（投資頻道，原 `DISCORD_WEBHOOK_URL`）、`DISCORD_RESEARCH_WEBHOOK_URL`（研究頻道））。
 - 網路白名單：`api.finmindtrade.com`、`finmind.github.io`、`openapi.twse.com.tw`、`www.tpex.org.tw`。證交所 OpenAPI 會擋雲端 IP。
 - FinMind 免費註冊會員每小時 600 次，偶有暫時性 402；FinMind 也提供美股（`USStockPrice`，含 `^GSPC`、`^IXIC`、`^SOX`、`^VIX`、`TSM`）。
 - 背景工作最長 2 小時；容器閒置時可能重啟，未受追蹤的程序會消失（檔案會保留）。
@@ -47,4 +48,4 @@
 - 美股規則 D4／D5 已結案（見 SPEC 決策紀錄），之後若要再研究美股訊號，一樣只能用 2015–2021 開發、以前瞻模擬驗證。
 - 使用者選擇的後續方向（2026-10-17）：先做觀察期工具（夜盤、E2、週報，已完成）。之後可研究：0050 + D3 資金配置、月營收選股（都只能用 2015–2021 開發）、記錄實際成交價（真錢跟單前）。
 - **12 月底注意**：FinMind 的交易日曆目前只到 2026 年底。12/31 的月初提醒與週報需要 2027 年的日曆（判斷下一個交易日），若屆時還沒更新，那天不會出現提醒。E2 第 3 期本身照實際交易日成交，不受影響。
-- **回報方式**（2026-10-17）：使用者不會打開 HTML 報告，之後不再傳 HTML。重點直接寫在回覆裡；已提議把研究結果做成 Discord 卡片（經由 GitHub Actions 推送，可選擇另開 `DISCORD_RESEARCH_WEBHOOK_URL` 頻道），等使用者回覆。
+- **回報方式**（2026-10-17 決定）：使用者不會打開 HTML 報告，不要再傳 HTML。重點直接寫在回覆裡，並把研究結論寫成 `research/<日期>-<主題>.json`（格式見 `src/twswing/research.py`），推上 main 後由 `.github/workflows/research.yml` 推到 Discord 研究頻道。

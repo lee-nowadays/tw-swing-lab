@@ -54,7 +54,7 @@ python -m twswing.backtest.run
 
 ```powershell
 python -m twswing.paper.d3            # 印出今天的訊號
-python -m twswing.paper.d3 --notify   # 同時推送到 Discord（.env 要有 DISCORD_WEBHOOK_URL）
+python -m twswing.paper.d3 --notify   # 同時推送到 Discord 投資頻道（.env 要有 DISCORD_INVESTOR_WEBHOOK_URL）
 ```
 
 GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。
@@ -67,7 +67,11 @@ GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模�
 python -m twswing.paper.premarket --force   # 非交易日也產生，當成下一個交易日
 ```
 
-需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN` 和 `DISCORD_WEBHOOK_URL`。
+需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN`、`DISCORD_INVESTOR_WEBHOOK_URL`（投資頻道）和 `DISCORD_RESEARCH_WEBHOOK_URL`（研究頻道）。
+
+## 研究結果
+
+回測與研究的結論寫成 `research/<日期>-<主題>.json`，推上 GitHub 後，`.github/workflows/research.yml` 會自動把新增的檔案推到 Discord 研究頻道。要重送某個檔案，到 **Actions → 研究結果 → Run workflow** 填入檔名。
 
 ## 開發進度
 

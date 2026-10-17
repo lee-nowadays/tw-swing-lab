@@ -1,0 +1,54 @@
+name: 研究結果
+
+on:
+  push:
+    branches: [main]
+    paths: ["research/*.json"]
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "要重新推送的檔案，例如 research/2026-10-17-d6.json"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e .
+
+      - name: 找出要推送的檔案
+        id: notes
+        env:
+          NOTE: ${{ inputs.note }}
+          BEFORE: ${{ github.event.before }}
+        # 推送時只送這次新增的檔案；修改舊檔不會重送
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            files="$NOTE"
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            files=$(git diff-tree --no-commit-id --name-only --diff-filter=A -r HEAD -- 'research/*.json' | tr '\n' ' ')
+          else
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- 'research/*.json' | tr '\n' ' ')
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "要推送：${files:-（沒有新增的檔案）}"
+
+      - name: 推送到 Discord 研究頻道
+        if: steps.notes.outputs.files != ''
+        env:
+          DISCORD_RESEARCH_WEBHOOK_URL: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
+          FILES: ${{ steps.notes.outputs.files }}
+        run: python -m twswing.research $FILES --notify
