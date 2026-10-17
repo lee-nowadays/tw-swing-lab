@@ -43,8 +43,14 @@ LEVERAGED = {
     # 候選：D3 加上美股規則（2026-10-17 登記，樣本外已用掉，只在樣本內評估）
     "D4": ("美股大跌暫停買進", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40, us_block=0.03)),
     "D5": ("美股大跌先賣出", LeveragedRules(mode="trend_pullback", tranches=3, ma_days=40, us_exit=0.04)),
+    # 候選：提高投入比例，目標是報酬高於 0050（2026-10-17 登記）
+    "D6": ("一次買滿", LeveragedRules(mode="trend", ma_days=40)),
+    "D7": ("兩份起跳", LeveragedRules(mode="trend_pullback", tranches=3, initial_tranches=2, ma_days=40)),
 }
-LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20, "D4": 20, "D5": 20}
+LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20, "D4": 20, "D5": 20, "D6": 20, "D7": 20}
+# D6、D7 的敏感度：均線天數；門檻看年化報酬是否高於 0050（SPEC「提高報酬的候選」）
+RETURN_AXES = {"D6": (20, 40, 60, 120, 200), "D7": (30, 40, 55)}
+RETURN_MIN_BETTER_SHARE = 0.8
 US_SIGNAL = "^SOX"
 US_INDICATORS = ("^SOX", "TSM")
 # 美股規則的敏感度：(規則欄位, 門檻)
@@ -64,7 +70,7 @@ ACCUMULATION = {
     "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
 ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
-IN_SAMPLE_ONLY = {"D4", "D5", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
+IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
@@ -192,7 +198,19 @@ def main(argv: list[str] | None = None) -> None:
             max_dd = abs(bench_metrics["0050"]["max_drawdown"])
             results[key] = (name, res, m, check_criteria(m, bench_metrics, LEVERAGED_MIN_TRADES[key], max_dd))
             describe(key, name, m)
-            if not args.out_of_sample and key in US_AXES:
+            if key in RETURN_AXES:
+                cagrs = [summarize(run_leveraged(etf, index.close, replace(rules, ma_days=v), ecfg, start, end).equity)["cagr"]
+                         for v in RETURN_AXES[key]]
+                bench50, lev = bench_metrics["0050"], bench_metrics["00631L"]
+                better = sum(c > bench50["cagr"] for c in cagrs)
+                ok = (m["cagr"] > bench50["cagr"] and better >= RETURN_MIN_BETTER_SHARE * len(cagrs)
+                      and m["max_drawdown"] > lev["max_drawdown"] and m["trades"] >= LEVERAGED_MIN_TRADES[key])
+                grid = "、".join(f"{v} 日 {c:.1%}" for v, c in zip(RETURN_AXES[key], cagrs))
+                print(f"  均線敏感度（年化）：{grid}", flush=True)
+                print(f"{key} 進入前瞻模擬的條件{'（參考）' if args.out_of_sample else ''}：年化 {m['cagr']:.1%}（0050 {bench50['cagr']:.1%}）、"
+                      f"{better}/{len(cagrs)} 格高於 0050、最大回撤 {m['max_drawdown']:.1%}（00631L {lev['max_drawdown']:.1%}）、"
+                      f"{m['trades']} 筆 → {'通過' if ok else '未通過'}", flush=True)
+            elif not args.out_of_sample and key in US_AXES:
                 field, values = US_AXES[key]
                 grids[key] = {
                     "row_title": "指標", "col_title": "門檻",

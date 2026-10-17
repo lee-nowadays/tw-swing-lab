@@ -199,3 +199,15 @@ def test_d5_sells_on_us_crash_and_reenters_next_day():
     assert t["exit_reason"] == "美股大跌" and t["exit_date"] == DATES[30]
     assert res.open_positions.iloc[0]["entry_date"] == DATES[31]
     assert len(res.trades) == 1 and res.events["us"] == 1
+
+
+def test_d7_first_entry_buys_two_tranches_then_adds_one():
+    rules = replace(D3_FAST, initial_tranches=2)
+    res = run_leveraged(bars([20.0] * N), rising_index(), rules, CFG, DATES[0], DATES[-1])
+    pos = res.open_positions.iloc[0]
+    assert "2 份" in pos["name"] and pos["entry_date"] == DATES[11]
+    assert pos["shares"] * 20 == pytest.approx(500_000 * 2 / 3, rel=0.01)
+    assert res.pending["tranches_held"] == 2
+    # 空手時的待買金額也是兩份
+    flat = run_leveraged(bars([20.0] * N), rising_index(), rules, CFG, DATES[0], DATES[10])
+    assert flat.pending["buy_amount"] == pytest.approx(500_000 * 2 / 3)
