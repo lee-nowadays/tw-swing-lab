@@ -1,6 +1,6 @@
-"""盤前卡片：每個台股交易日 07:45，推送昨晚美股收盤與今天要執行的 D3 動作。
+"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天要執行的 D3 動作。
 
-18:30 的 D3 訊號產生時美股還沒開盤，這張卡片補上昨晚的美股。美股只當參考資訊，
+18:30 的 D3 訊號產生時美股還沒開盤，這張卡片補上昨晚的台指期夜盤（到 05:00）與美股。美股只當參考資訊，
 不改變 D3 的動作：美股規則 D4（暫停買進）、D5（先賣出）在樣本內沒有通過，見 docs/SPEC.md。
 
     python -m twswing.paper.premarket              # 印出今天的卡片
@@ -27,7 +27,8 @@ from twswing.paper.d3 import (
 )
 
 WARN_SYMBOLS = {"^SOX": "費半", "TSM": "台積電 ADR"}
-WARN_DROP = 0.03  # 費半或台積電 ADR 跌超過 3%，提醒開盤可能跳空
+WARN_DROP = 0.03        # 費半或台積電 ADR 跌超過 3%，提醒開盤可能跳空
+NIGHT_WARN_DROP = 0.02  # 台指期夜盤本身就是台股，門檻較低
 VIX_LEVELS = ((30, "恐慌"), (20, "緊張"))
 CLOSE_FORMAT = {"TSM": ".2f", "^VIX": ".1f"}
 POLL_SECONDS = 300
@@ -84,11 +85,40 @@ def vix_label(level: float) -> str:
     return next((label for threshold, label in VIX_LEVELS if round(level, 1) >= threshold), "平靜")
 
 
-def warnings(summary: dict) -> list[str]:
-    if summary["status"] == "closed":  # 休市時列出的是已經反映過的漲跌
-        return []
-    return [f"{WARN_SYMBOLS[r['sid']]}跌 {-r['change']:.1%}" for r in summary["rows"]
-            if r["sid"] in WARN_SYMBOLS and r["change"] <= -WARN_DROP]
+def fetch_night(client: FinMindClient, prev_day: str, today: str) -> pd.DataFrame:
+    return client.fetch("TaiwanFuturesDaily", data_id="TX", start_date=prev_day, end_date=today)
+
+
+def night_session(df: pd.DataFrame, prev_day: str, today: str) -> dict | None:
+    """台指期近月夜盤，與前一個交易日日盤收盤相比；還沒有資料時回傳 None。
+
+    夜盤從前一個交易日 15:00 交易到今天 05:00，FinMind 記在今天的日期（連假前最後一個夜盤記在連假後第一天）。
+    近月取成交量最大的單月契約，結算日換月也不會選錯。
+    """
+    if df.empty:
+        return None
+    single = df[~df["contract_date"].str.contains("/") & (df["close"] > 0)]
+    night = single[(single["date"] == today) & (single["trading_session"] == "after_market")]
+    if night.empty:
+        return None
+    top = night.sort_values("volume").iloc[-1]
+    day = single[(single["date"] == prev_day) & (single["trading_session"] == "position")
+                 & (single["contract_date"] == top["contract_date"])]
+    if day.empty:
+        return None
+    base = float(day["close"].iloc[0])
+    return {"contract": top["contract_date"], "close": float(top["close"]), "base": base,
+            "change": float(top["close"]) / base - 1}
+
+
+def warnings(summary: dict, night: dict | None) -> list[str]:
+    out = []
+    if night and night["change"] <= -NIGHT_WARN_DROP:
+        out.append(f"台指期夜盤跌 {-night['change']:.1%}")
+    if summary["status"] != "closed":  # 休市時列出的是已經反映過的漲跌
+        out += [f"{WARN_SYMBOLS[r['sid']]}跌 {-r['change']:.1%}" for r in summary["rows"]
+                if r["sid"] in WARN_SYMBOLS and r["change"] <= -WARN_DROP]
+    return out
 
 
 def d3_today(state: dict, today: str) -> tuple[str, str, int] | None:
@@ -110,7 +140,7 @@ def us_note(summary: dict) -> str:
     return ""
 
 
-def build_premarket_embeds(today: str, summary: dict, state: dict) -> list[dict]:
+def build_premarket_embeds(today: str, summary: dict, night: dict | None, state: dict) -> list[dict]:
     lines = []
     d3 = d3_today(state, today)
     if d3:
@@ -118,55 +148,64 @@ def build_premarket_embeds(today: str, summary: dict, state: dict) -> list[dict]
         lines += [f"**D3：{title}**", description]
     else:
         lines.append(f"⚠️ D3 狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
-    warned = warnings(summary)
+    warned = warnings(summary, night)
     if warned:
         lines += ["", f"⚠️ **{'、'.join(warned)}**：台股開盤可能跳空下跌",
                   "回測中暫停買進或先賣出都沒有比較好，照 D3 執行"]
-    note = us_note(summary)
-    if note:
-        lines += ["", note]
+    notes = [n for n in (us_note(summary), "" if night else "⚠️ **台指期夜盤資料尚未更新**") if n]
+    if notes:
+        lines += ["", *notes]
 
     fields = []
+    if night:
+        fields.append({"name": "台指期夜盤", "inline": True,
+                       "value": f"{night['close']:,.0f}\n**{arrow(night['change'])}**"})
     for r in summary["rows"]:
         close = f"{r['close']:{CLOSE_FORMAT.get(r['sid'], ',.0f')}}"
         extra = f"・{vix_label(r['close'])}" if r["sid"] == "^VIX" else ""
         fields.append({"name": r["name"], "inline": True, "value": f"{close}\n**{arrow(r['change'])}**{extra}"})
-    footer = f"美股 {short_date(summary['rows'][0]['date'])} 收盤・FinMind" if summary["rows"] else "FinMind"
+    footer = []
+    if night:
+        footer.append(f"夜盤比前一個交易日日盤收盤 {night['base']:,.0f}")
+    if summary["rows"]:
+        footer.append(f"美股 {short_date(summary['rows'][0]['date'])}收盤")
     return [{
         "title": f"🌅 盤前｜{short_date(today)}",
         "description": "\n".join(lines),
-        "color": COLOR_WARNING if warned or summary["status"] == "missing" or not d3 else COLOR_REMINDER,
+        "color": COLOR_WARNING if warned or summary["status"] == "missing" or not night or not d3 else COLOR_REMINDER,
         "fields": fields,
-        "footer": {"text": footer},
+        "footer": {"text": "・".join(footer + ["FinMind"])},
     }]
 
 
-def notification_text(today: str, summary: dict, state: dict) -> str:
+def notification_text(today: str, summary: dict, night: dict | None, state: dict) -> str:
     """手機推播只會顯示這一行。"""
     d3 = d3_today(state, today)
     parts = [f"盤前｜{today}：{'D3 ' + d3[0] if d3 else '⚠️ D3 狀態未更新'}"]
-    warned = warnings(summary)
+    warned = warnings(summary, night)
     if warned:
         parts.append(f"⚠️ {'、'.join(warned)}")
     if summary["status"] == "closed":
         parts.append("美股昨日休市")
     elif summary["status"] == "missing":
         parts.append("美股資料尚未更新")
+    if not night:
+        parts.append("夜盤資料尚未更新")
     return "｜".join(parts)
 
 
-def format_message(today: str, summary: dict, state: dict) -> str:
-    card = build_premarket_embeds(today, summary, state)[0]
+def format_message(today: str, summary: dict, night: dict | None, state: dict) -> str:
+    card = build_premarket_embeds(today, summary, night, state)[0]
     fields = [f"{f['name']}：{f['value'].replace(chr(10), ' ').replace('**', '')}" for f in card["fields"]]
-    return "\n".join([card["title"], card["description"].replace("**", ""), *fields])
+    return "\n".join([card["title"], card["description"].replace("**", ""), *fields, card["footer"]["text"]])
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="盤前卡片：昨晚美股與今天的 D3 動作")
+    parser = argparse.ArgumentParser(description="盤前卡片：台指期夜盤、昨晚美股與今天的 D3 動作")
     parser.add_argument("--notify", action="store_true", help="推送到 Discord")
     parser.add_argument("--force", action="store_true", help="非交易日也產生，當成下一個交易日（手動測試用）")
     parser.add_argument("--state", default=str(STATE_PATH))
-    parser.add_argument("--deadline", default="08:20", help="美股資料還沒更新時，最晚等到台灣時間幾點")
+    parser.add_argument("--deadline", default="08:20", help="資料還沒更新時，最晚等到台灣時間幾點")
     args = parser.parse_args(argv)
 
     load_dotenv(find_dotenv(usecwd=True))
@@ -184,18 +223,23 @@ def main(argv: list[str] | None = None) -> None:
 
     deadline = datetime.combine(now.date(), clock.fromisoformat(args.deadline), TAIPEI)
     since = (date.fromisoformat(prev_day) - timedelta(days=14)).isoformat()
+    summary, night = None, None
     while True:
-        summary = us_summary(fetch_us(client, since, today), prev_day, today)
-        if summary["status"] != "missing" or args.force or datetime.now(TAIPEI) >= deadline:
+        if summary is None or summary["status"] == "missing":
+            summary = us_summary(fetch_us(client, since, today), prev_day, today)
+        if night is None:
+            night = night_session(fetch_night(client, prev_day, today), prev_day, today)
+        waiting = summary["missing"] + ([] if night else ["台指期夜盤"])
+        if not waiting or args.force or datetime.now(TAIPEI) >= deadline:
             break
-        print(f"美股資料還沒更新（{'、'.join(summary['missing'])}），{POLL_SECONDS // 60} 分鐘後重查", flush=True)
+        print(f"資料還沒更新（{'、'.join(waiting)}），{POLL_SECONDS // 60} 分鐘後重查", flush=True)
         time.sleep(POLL_SECONDS)
 
     state = load_state(Path(args.state))
-    print(format_message(today, summary, state))
+    print(format_message(today, summary, night, state))
     if args.notify:
-        post_discord(os.environ["DISCORD_WEBHOOK_URL"], notification_text(today, summary, state),
-                     build_premarket_embeds(today, summary, state))
+        post_discord(os.environ["DISCORD_WEBHOOK_URL"], notification_text(today, summary, night, state),
+                     build_premarket_embeds(today, summary, night, state))
 
 
 if __name__ == "__main__":

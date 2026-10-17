@@ -2,11 +2,12 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from twswing.backtest.etf import Bars
 from twswing.config import Config
 from twswing.paper.d3 import (
-    COLOR_BUY, COLOR_IDLE, COLOR_SELL, MarketData, build_embeds, build_report, combine_actions, format_message,
+    COLOR_BUY, COLOR_IDLE, COLOR_SELL, COLOR_WARNING, MarketData, build_embeds, build_report, combine_actions, format_message,
     notification_text, save_outputs,
 )
 
@@ -28,8 +29,8 @@ def market(index_close, etf_close=None, calendar_extra=("2026-10-01",)):
     )
 
 
-def report_for(index_close, start=None, **kw):
-    return build_report(market(index_close, **kw), start or DATES[-1], Config())
+def report_for(index_close, start=None, expectations=None, **kw):
+    return build_report(market(index_close, **kw), start or DATES[-1], Config(), expectations)
 
 
 def test_first_day_above_ma_buys_first_tranche():
@@ -115,3 +116,55 @@ def test_monthly_reminder_is_a_separate_card():
     cards = build_embeds(report_for(list(np.linspace(100, 130, N))))
     assert len(cards) == 2 and "定期定額" in cards[1]["description"]
     assert len(build_embeds(report_for(list(np.linspace(100, 130, N)), calendar_extra=()))) == 1
+
+
+# ---------- E2 定期定額模擬帳戶與週報 ----------
+
+RISING = list(np.linspace(100, 130, N))
+
+
+def test_e2_starts_on_first_trading_day_of_next_month():
+    r = report_for(RISING, start=DATES[60])
+    e2 = r["e2"]
+    assert e2["start"] == "2026-08-03"
+    assert e2["installments_done"] == 2 and e2["invested"] == pytest.approx(2 * 500_000 / 24, rel=0.01)
+    assert "e2_equity" in r["history"].columns
+    # 月初提醒寫出下一期
+    reminder = build_embeds(r)[-1]
+    assert "開盤買第 3 期" in reminder["description"]
+
+
+def test_e2_not_started_yet():
+    r = report_for(RISING)
+    assert r["e2"]["start"] == "2026-10-01" and r["e2"]["installments_done"] == 0
+    assert "開盤買第 1 期" in build_embeds(r)[-1]["description"]
+
+
+EXPECT = pd.DataFrame([{"days": n, "ret_p10": -0.05, "ret_p50": 0.01, "ret_p90": 0.10,
+                        "mdd_p10": -0.08, "mdd_p50": -0.03} for n in range(1, 200)])
+
+
+def test_weekly_card_on_last_trading_day_of_week():
+    # 9/30（三）之後的下一個交易日是 10/5（一）：本週最後一個交易日
+    r = report_for(RISING, start=DATES[60], expectations=EXPECT, calendar_extra=("2026-10-05",))
+    w = r["weekly"]
+    assert w["week_start"] == "2026-09-28" and w["days"] == N - 61
+    assert w["judgment"]["ret_status"] in ("normal", "high")
+    cards = build_embeds(r)
+    card = cards[-1]
+    assert card["title"] == "📊 週報｜09/28～09/30"
+    assert [f["name"] for f in card["fields"]] == ["📈 D3 報酬", "📉 D3 回撤", "🪙 E2 定期定額", "📊 同期 0050", "🔁 D3 交易"]
+    assert "回測同天數 -5.0% ～ +10.0%" in card["fields"][0]["value"]
+    assert "已買 **2**/24 期" in card["fields"][2]["value"]
+    check_discord_limits(cards)
+    # 同一週還有交易日就沒有週報
+    assert report_for(RISING, start=DATES[60], expectations=EXPECT)["weekly"] is None
+
+
+def test_weekly_card_warns_when_worse_than_backtest():
+    falling = list(np.linspace(100, 130, N - 5)) + [129.0, 128.0, 127.5, 127.0, 126.8]
+    etf = list(np.linspace(20, 30, N - 5)) + [24.0, 23.0, 22.0, 21.0, 20.0]
+    r = report_for(falling, start=DATES[60], expectations=EXPECT, etf_close=etf, calendar_extra=("2026-10-05",))
+    card = build_embeds(r)[-1]
+    assert r["weekly"]["max_drawdown"] < -0.08
+    assert card["color"] == COLOR_WARNING and "⚠️" in card["description"]

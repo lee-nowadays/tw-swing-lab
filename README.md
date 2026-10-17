@@ -59,7 +59,9 @@ python -m twswing.paper.d3 --notify   # 同時推送到 Discord（.env 要有 DI
 
 GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。
 
-盤前卡片（昨晚美股＋今天的 D3 動作）在週一至週五台灣時間 07:45 自動推送，也可以手動執行：
+每週最後一個交易日會加發週報（D3 和回測正常範圍的比較、E2 定期定額模擬帳戶）。
+
+盤前卡片（台指期夜盤、昨晚美股＋今天的 D3 動作）在週一至週五台灣時間 07:45 自動推送，也可以手動執行：
 
 ```powershell
 python -m twswing.paper.premarket --force   # 非交易日也產生，當成下一個交易日
