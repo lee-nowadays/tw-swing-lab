@@ -180,6 +180,7 @@ def save_outputs(report: dict, state_path: Path, history_path: Path) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="策略 D3 每日前瞻模擬")
     parser.add_argument("--notify", action="store_true", help="推送到 Discord")
+    parser.add_argument("--force", action="store_true", help="非交易日也產生最近一個交易日的訊息（手動測試用）")
     parser.add_argument("--start", help="模擬起始日（預設沿用狀態檔；第一次執行時為最新交易日）")
     parser.add_argument("--state", default=str(STATE_PATH))
     parser.add_argument("--history", default=str(HISTORY_PATH))
@@ -201,7 +202,7 @@ def main(argv: list[str] | None = None) -> None:
             if args.notify:
                 post_discord(os.environ["DISCORD_WEBHOOK_URL"], message)
             sys.exit(1)
-        if not args.start and start:
+        if not args.start and start and not args.force:
             print(f"{today} 不是交易日，略過。")
             return
     start = start or latest
