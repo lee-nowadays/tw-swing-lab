@@ -30,7 +30,8 @@ jobs:
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python -m twswing.paper.d3 --notify
+        # 手動觸發時加上 --force：非交易日也推送最近一個交易日的訊息，方便確認設定
+        run: python -m twswing.paper.d3 --notify ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
 
       - name: 寫回模擬帳戶狀態
         run: |
