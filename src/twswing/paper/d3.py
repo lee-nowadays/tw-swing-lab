@@ -160,8 +160,81 @@ def format_message(report: dict) -> str:
     return "\n".join(lines)
 
 
-def post_discord(webhook_url: str, text: str) -> None:
-    resp = requests.post(webhook_url, json={"content": text[:1990]}, timeout=30)
+# Discord 卡片左側色條。顏色只是輔助，動作一定同時寫在標題的圖示與文字裡
+COLOR_BUY = 0x0CA30C
+COLOR_SELL = 0xD03B3B
+COLOR_IDLE = 0x898781
+COLOR_REMINDER = 0x2A78D6
+COLOR_WARNING = 0xFAB219
+
+
+def action_card(report: dict) -> tuple[str, str, int]:
+    """回傳（標題、說明、顏色）。"""
+    p, pos = report["pending"], report["position"]
+    order_hint = "盤前 08:30–09:00 掛市價單"
+    if p.get("exit"):
+        return "🔴 明天賣出全部 00631L", f"原因：{p['exit']}\n{order_hint}", COLOR_SELL
+    if p.get("buy_amount", 0) > 0:
+        amount = p["buy_amount"]
+        shares = math.floor(amount / report["etf_close"])
+        verb = "買進第 1 份" if p["tranches_held"] == 0 else f"加碼第 {p['tranches_held'] + 1} 份"
+        return (f"🟢 明天{verb} 00631L",
+                f"約 **{amount:,.0f}** 元｜約 **{shares:,}** 股\n"
+                f"以 {report['date']} 收盤 {report['etf_close']:.2f} 估算・{order_hint}", COLOR_BUY)
+    if pos:
+        return "⚪ 明天不動作", "持有中，續抱", COLOR_IDLE
+    return "⚪ 明天不動作", f"空手，等加權指數站上 {report['ma_days']} 日均線", COLOR_IDLE
+
+
+def build_embeds(report: dict) -> list[dict]:
+    title, description, color = action_card(report)
+    gap = report["index_close"] / report["index_ma"] - 1
+    above = "站上" if report["index_close"] > report["index_ma"] else "跌破"
+    pos = report["position"]
+    if pos:
+        held = pos["name"].split("（")[-1].rstrip("）")
+        position = (f"**{held}** / {report['pending']['tranches_max']} 份\n"
+                    f"成本 {pos['entry_price']:.2f}・現價 {pos['last_close']:.2f}\n"
+                    f"未實現 **{pos['unrealized_return']:+.1%}**・{pos['holding_days']} 天")
+    else:
+        position = "空手"
+    cap = report["initial_capital"]
+    cards = [{
+        "title": title,
+        "description": description,
+        "color": color,
+        "fields": [
+            {"name": "🌡️ 大盤", "inline": True,
+             "value": f"加權 **{report['index_close']:,.0f}**\n{report['ma_days']} 日均線 {report['index_ma']:,.0f}\n"
+                      f"{above} {gap:+.1%}｜RSI(2) {report['rsi2']:.0f}"},
+            {"name": "📋 持倉", "inline": True, "value": position},
+            {"name": "💰 模擬帳戶", "inline": True,
+             "value": f"**{report['equity']:,.0f}**\n{report['equity'] / cap - 1:+.1%}"},
+            {"name": "📊 同期 0050", "inline": True,
+             "value": f"**{report['benchmark_equity']:,.0f}**\n{report['benchmark_equity'] / cap - 1:+.1%}"},
+        ],
+        "footer": {"text": f"D3 正二趨勢加碼・{report['date']} 收盤・自 {report['start_date']} 起模擬"},
+    }]
+    if report["first_trading_day_of_month"]:
+        cards.append({
+            "title": "📅 明天是本月第一個交易日",
+            "description": f"**0050 定期定額日**（{report['next_trading_day']}）",
+            "color": COLOR_REMINDER,
+        })
+    return cards
+
+
+def notification_text(report: dict) -> str:
+    """手機推播只會顯示這一行，所以寫上日期與明日動作。"""
+    title, _, _ = action_card(report)
+    return f"D3｜{report['date']} 收盤：{title}"
+
+
+def post_discord(webhook_url: str, text: str, embeds: list[dict] | None = None) -> None:
+    payload = {"content": text[:1990]}
+    if embeds:
+        payload["embeds"] = embeds
+    resp = requests.post(webhook_url, json=payload, timeout=30)
     resp.raise_for_status()
 
 
@@ -200,7 +273,9 @@ def main(argv: list[str] | None = None) -> None:
             message = f"⚠️ {today} 是交易日，但加權指數收盤資料還沒公布，D3 今天的訊號沒有產生。"
             print(message)
             if args.notify:
-                post_discord(os.environ["DISCORD_WEBHOOK_URL"], message)
+                warning = {"title": "⚠️ 今天的訊號沒有產生", "color": COLOR_WARNING,
+                           "description": f"{today} 是交易日，但加權指數收盤資料還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
+                post_discord(os.environ["DISCORD_WEBHOOK_URL"], message, [warning])
             sys.exit(1)
         if not args.start and start and not args.force:
             print(f"{today} 不是交易日，略過。")
@@ -212,7 +287,7 @@ def main(argv: list[str] | None = None) -> None:
     print(message)
     save_outputs(report, state_path, history_path)
     if args.notify:
-        post_discord(os.environ["DISCORD_WEBHOOK_URL"], message)
+        post_discord(os.environ["DISCORD_WEBHOOK_URL"], notification_text(report), build_embeds(report))
 
 
 if __name__ == "__main__":
