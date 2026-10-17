@@ -3,7 +3,7 @@
 每天都用和回測同一套 run_leveraged，前瞻模擬與回測的邏輯不會分家。
 
     python -m twswing.paper.d3              # 印出今天的訊息
-    python -m twswing.paper.d3 --notify     # 同時推送到 Discord（需要 DISCORD_WEBHOOK_URL）
+    python -m twswing.paper.d3 --notify     # 同時推送到 Discord 投資頻道（需要 DISCORD_INVESTOR_WEBHOOK_URL）
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pandas as pd
-import requests
 from dotenv import find_dotenv, load_dotenv
 
 from twswing.backtest.engine import BacktestResult
@@ -28,6 +27,9 @@ from twswing.backtest.metrics import benchmark_equity
 from twswing.backtest.run import ACCUMULATION, LEVERAGED, etf_config
 from twswing.config import Config
 from twswing.data.download import to_actions, to_prices
+from twswing.discord import (  # noqa: F401（盤前卡片與測試從這裡匯入顏色）
+    COLOR_BUY, COLOR_IDLE, COLOR_REMINDER, COLOR_SELL, COLOR_WARNING, INVESTOR_WEBHOOK, post_discord, webhook_url,
+)
 from twswing.data.finmind import FinMindClient
 from twswing.indicators import rsi, sma
 from twswing.paper.expectations import EXPECTATIONS_PATH, judge, load_expectations
@@ -193,14 +195,6 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
         "history": history.round(2),
     }
     return report
-
-
-# Discord 卡片左側色條。顏色只是輔助，動作一定同時寫在標題的圖示與文字裡
-COLOR_BUY = 0x0CA30C
-COLOR_SELL = 0xD03B3B
-COLOR_IDLE = 0x898781
-COLOR_REMINDER = 0x2A78D6
-COLOR_WARNING = 0xFAB219
 
 
 def action_card(report: dict, when: str = "明天") -> tuple[str, str, int]:
@@ -381,14 +375,6 @@ def notification_text(report: dict) -> str:
     return f"{report['date']} 收盤｜" + "｜".join(titles)
 
 
-def post_discord(webhook_url: str, text: str, embeds: list[dict] | None = None) -> None:
-    payload = {"content": text[:1990]}
-    if embeds:
-        payload["embeds"] = embeds
-    resp = requests.post(webhook_url, json=payload, timeout=30)
-    resp.raise_for_status()
-
-
 def load_state(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
@@ -433,7 +419,7 @@ def main(argv: list[str] | None = None) -> None:
             if args.notify:
                 warning = {"title": "⚠️ 今天的訊號沒有產生", "color": COLOR_WARNING,
                            "description": f"{today} 是交易日，但加權指數收盤資料還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
-                post_discord(os.environ["DISCORD_WEBHOOK_URL"], message, [warning])
+                post_discord(webhook_url(INVESTOR_WEBHOOK), message, [warning])
             sys.exit(1)
         if not args.start and start and not args.force:
             print(f"{today} 不是交易日，略過。")
@@ -446,7 +432,7 @@ def main(argv: list[str] | None = None) -> None:
     print(format_message(report))
     save_outputs(report, state_path, history_path, Path(args.d6_history))
     if args.notify:
-        post_discord(os.environ["DISCORD_WEBHOOK_URL"], notification_text(report), build_embeds(report))
+        post_discord(webhook_url(INVESTOR_WEBHOOK), notification_text(report), build_embeds(report))
 
 
 if __name__ == "__main__":
