@@ -23,7 +23,7 @@
 
 ## 取得歷史資料
 
-**方法一（建議）**：到 GitHub 的 **Releases** 頁面下載 `twswing.sqlite.zip`，解壓縮後放到 `data\twswing.sqlite`。
+**方法一（建議）**：使用已經打包好的 `twswing.sqlite.zip`（資料至 2026-10-16，約 132 MB），解壓縮後放到 `data\twswing.sqlite`，再執行下面的下載指令補抓新的日期。
 
 **方法二**：自己下載，免費版要跑約 6–7 小時，可隨時中斷，重跑會從斷點繼續：
 
