@@ -29,18 +29,21 @@ class Bars:
     volume: pd.Series
 
 
+def bars_from_frames(prices: pd.DataFrame, actions: pd.DataFrame, days: pd.Series) -> Bars:
+    """prices 為單一商品的原始日K（資料庫欄位），actions 為其公司事件。指數沒有公司事件，傳空表即可。"""
+    adj = adjust_prices(prices, actions) if not actions.empty else prices.assign(
+        **{f"adj_{c}": prices[c] for c in ("open", "high", "low", "close")}
+    )
+    adj = adj.set_index("date").reindex(pd.Index(days))
+    return Bars(adj["adj_open"], adj["adj_high"], adj["adj_low"], adj["adj_close"], adj["volume"])
+
+
 def load_bars(store: Store, stock_id: str, start: str, end: str) -> Bars:
-    days = store.trading_days(start, end)
     prices = store.read(
         "SELECT * FROM prices WHERE stock_id = ? AND date BETWEEN ? AND ?", (stock_id, start, end)
     )
     actions = store.read("SELECT * FROM corporate_actions WHERE stock_id = ? AND date <= ?", (stock_id, end))
-    if stock_id == "TAIEX":
-        adj = prices.assign(**{f"adj_{c}": prices[c] for c in ("open", "high", "low", "close")})
-    else:
-        adj = adjust_prices(prices, actions)
-    adj = adj.set_index("date").reindex(days)
-    return Bars(adj["adj_open"], adj["adj_high"], adj["adj_low"], adj["adj_close"], adj["volume"])
+    return bars_from_frames(prices, actions, store.trading_days(start, end))
 
 
 def locked(bars: Bars, threshold: float) -> tuple[np.ndarray, np.ndarray]:
@@ -131,7 +134,7 @@ def run_leveraged(
                 pending_buy = True
             elif rules.mode == "trend_pullback" and buys < rules.tranches and new_oversold[i]:
                 pending_buy = True
-        elif not shares and i < i1:
+        elif not shares:
             if rules.mode == "trend" and above_ma[i]:
                 tranche_value, pending_buy = equity, True
             elif rules.mode == "trend_pullback" and above_ma[i]:
@@ -157,6 +160,12 @@ def run_leveraged(
         trades=pd.DataFrame(trades, columns=TRADE_COLUMNS),
         positions=pd.Series(position_counts, index=index),
         open_positions=open_positions,
+        pending={
+            "exit": pending_exit,
+            "buy_amount": min(tranche_value, cash) if pending_buy else 0.0,
+            "tranches_held": buys,
+            "tranches_max": rules.tranches,
+        },
     )
 
 

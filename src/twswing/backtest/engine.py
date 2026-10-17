@@ -43,6 +43,7 @@ class BacktestResult:
     trades: pd.DataFrame
     positions: pd.Series  # 每日收盤持股檔數
     open_positions: pd.DataFrame = field(default_factory=pd.DataFrame)
+    pending: dict = field(default_factory=dict)  # 最後一天收盤後決定、隔天開盤要執行的動作
 
 
 def limit_locked(p: Panel) -> tuple[pd.DataFrame, pd.DataFrame]:
