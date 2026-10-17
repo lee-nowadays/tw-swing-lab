@@ -1,0 +1,22 @@
+{
+  "date": "2026-10-16",
+  "next_trading_day": "2026-10-19",
+  "first_trading_day_of_month": false,
+  "index_close": 47111.26,
+  "index_ma": 47078.46025,
+  "ma_days": 40,
+  "rsi2": 18.50693027891809,
+  "etf_close": 37.15,
+  "pending": {
+    "exit": "",
+    "buy_amount": 166666.66666666666,
+    "tranches_held": 0,
+    "tranches_max": 3
+  },
+  "position": null,
+  "equity": 500000.0,
+  "benchmark_equity": 500000.0,
+  "initial_capital": 500000,
+  "start_date": "2026-10-16",
+  "trades": []
+}

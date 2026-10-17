@@ -50,6 +50,15 @@ python -m twswing.backtest.run
 
 規則參數（停損、持有天數、資金等）在 `src\twswing\config.py`。要改規則，先改 `docs\SPEC.md`。
 
+## 每日訊號（策略 D3）
+
+```powershell
+python -m twswing.paper.d3            # 印出今天的訊號
+python -m twswing.paper.d3 --notify   # 同時推送到 Discord（.env 要有 DISCORD_WEBHOOK_URL）
+```
+
+GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN` 和 `DISCORD_WEBHOOK_URL`。
+
 ## 開發進度
 
 - [x] 1. 資料層：歷史資料下載 → SQLite
