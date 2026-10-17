@@ -5,7 +5,8 @@
 D3 規則已經凍結，這份表只用來描述「正常的波動有多大」，不用來調整參數，因此使用 2015 年以來的全部資料。
 起點互相重疊，樣本並不獨立，分位數只能當作大略的參考。
 
-    python -m twswing.paper.expectations     # 需要本機資料庫，結果寫到 paper/d3_expectations.csv
+    python -m twswing.paper.expectations                 # 需要本機資料庫，結果寫到 paper/d3_expectations.csv
+    python -m twswing.paper.expectations --strategy D6   # 候選 D6，寫到 paper/d6_expectations.csv
 """
 
 from __future__ import annotations
@@ -77,7 +78,8 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="計算 D3 前瞻模擬的正常範圍")
     parser.add_argument("--db", default="data/twswing.sqlite")
-    parser.add_argument("--output", default=str(EXPECTATIONS_PATH))
+    parser.add_argument("--strategy", default="D3")
+    parser.add_argument("--output", help="預設為 paper/<策略>_expectations.csv")
     args = parser.parse_args(argv)
 
     cfg = Config()
@@ -88,18 +90,19 @@ def main(argv: list[str] | None = None) -> None:
     dates = index.close.index
     # 與回測相同：加權指數累積滿 60 日後才開始
     first = dates[(index.close.notna().cumsum() >= cfg.risk.market_ma_days).to_numpy()][0]
-    _, rules = LEVERAGED["D3"]
+    _, rules = LEVERAGED[args.strategy]
+    output = args.output or f"paper/{args.strategy.lower()}_expectations.csv"
     above = index.close > sma(index.close.to_frame(), rules.ma_days).iloc[:, 0]
     starts = [d for d in dates if first <= d < end and above[d]]
     print(f"從 {len(starts)} 個起點（加權指數在 {rules.ma_days} 日均線之上）各跑 {HORIZON} 個交易日（{first}～{end}）…", flush=True)
     table = build_table(*window_paths(etf, index.close, rules, etf_config(cfg), starts, HORIZON))
-    Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(args.output, index=False)
+    Path(output).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(output, index=False)
     for n in (5, 20, 60, 120, 250):
         r = table[table["days"] == n].iloc[0]
         print(f"{n:>3} 天：報酬 p10 {r['ret_p10']:+.1%}／中位數 {r['ret_p50']:+.1%}／p90 {r['ret_p90']:+.1%}，"
               f"最大回撤 p10 {r['mdd_p10']:.1%}／中位數 {r['mdd_p50']:.1%}（{int(r['samples'])} 個起點）")
-    print(f"寫入 {args.output}")
+    print(f"寫入 {output}")
 
 
 if __name__ == "__main__":

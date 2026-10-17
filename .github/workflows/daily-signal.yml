@@ -1,4 +1,4 @@
-name: D3 每日訊號
+name: 每日訊號（D3、D6）
 
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
       - name: 安裝
         run: pip install -e .
 
-      - name: 產生 D3 訊號並推送 Discord
+      - name: 產生 D3、D6 訊號並推送 Discord
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -38,5 +38,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add paper/
-          git diff --cached --quiet || git commit -m "D3 前瞻模擬 $(TZ=Asia/Taipei date +%F)"
+          git diff --cached --quiet || git commit -m "前瞻模擬 $(TZ=Asia/Taipei date +%F)"
           git push

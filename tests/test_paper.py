@@ -29,22 +29,23 @@ def market(index_close, etf_close=None, calendar_extra=("2026-10-01",)):
     )
 
 
-def report_for(index_close, start=None, expectations=None, **kw):
-    return build_report(market(index_close, **kw), start or DATES[-1], Config(), expectations)
+def report_for(index_close, start=None, expectations=None, d6_start=None, **kw):
+    return build_report(market(index_close, **kw), start or DATES[-1], Config(), expectations, d6_start=d6_start,
+                        d6_expectations=expectations)
 
 
 def test_first_day_above_ma_buys_first_tranche():
     r = report_for(list(np.linspace(100, 130, N)))
     msg = format_message(r)
     assert "買進第 1 份" in msg and "約 166,667 元" in msg
-    assert "目前空手" in msg
+    assert "空手" in msg
 
 
 def test_holding_and_falling_below_ma_sells_everything():
     rising = list(np.linspace(100, 130, N - 1))
     r = report_for(rising + [100.0], start=DATES[60])
     assert r["position"] is not None
-    assert "全部賣出" in format_message(r) and "跌破均線" in format_message(r)
+    assert "賣出全部" in format_message(r) and "跌破均線" in format_message(r)
 
 
 def test_new_oversold_day_adds_a_tranche():
@@ -97,10 +98,10 @@ def check_discord_limits(embeds):
 def test_buy_card_leads_with_action_and_amount():
     r = report_for(list(np.linspace(100, 130, N)))
     card = build_embeds(r)[0]
-    assert card["title"] == "🟢 明天買進第 1 份 00631L" and card["color"] == COLOR_BUY
+    assert card["title"] == "🟢 D3 明天買進第 1 份 00631L" and card["color"] == COLOR_BUY
     assert "166,667" in card["description"] and "8,333" in card["description"]
     assert [f["name"] for f in card["fields"]] == ["🌡️ 大盤", "📋 持倉", "💰 模擬帳戶", "📊 同期 0050"]
-    assert notification_text(r).endswith("🟢 明天買進第 1 份 00631L")
+    assert notification_text(r).endswith("🟢 D3 明天買進第 1 份 00631L")
     check_discord_limits(build_embeds(r))
 
 
@@ -108,7 +109,7 @@ def test_sell_and_idle_cards():
     sell = build_embeds(report_for(list(np.linspace(100, 130, N - 1)) + [100.0], start=DATES[60]))[0]
     assert sell["title"].startswith("🔴") and sell["color"] == COLOR_SELL and "跌破均線" in sell["description"]
     idle = build_embeds(report_for(list(np.linspace(100, 130, N)), start=DATES[60]))[0]
-    assert idle["title"] == "⚪ 明天不動作" and idle["color"] == COLOR_IDLE and "續抱" in idle["description"]
+    assert idle["title"] == "⚪ D3 明天不動作" and idle["color"] == COLOR_IDLE and "續抱" in idle["description"]
     assert "份" in idle["fields"][1]["value"]
 
 
@@ -159,7 +160,7 @@ def test_weekly_card_on_last_trading_day_of_week():
     cards = build_embeds(r)
     card = cards[-1]
     assert card["title"] == "📊 週報｜09/28～09/30"
-    assert [f["name"] for f in card["fields"]] == ["📈 D3 報酬", "📉 D3 回撤", "🪙 E2 定期定額", "📊 同期 0050", "🔁 D3 交易"]
+    assert [f["name"] for f in card["fields"]] == ["📈 D3 報酬", "📉 D3 回撤", "🪙 E2 定期定額", "📊 同期 0050", "🔁 交易"]
     assert "回測同天數 -5.0% ～ +10.0%" in card["fields"][0]["value"]
     assert "已買 **2**/3 期" in card["fields"][2]["value"]
     check_discord_limits(cards)
@@ -174,3 +175,34 @@ def test_weekly_card_warns_when_worse_than_backtest():
     card = build_embeds(r)[-1]
     assert r["weekly"]["max_drawdown"] < -0.08
     assert card["color"] == COLOR_WARNING and "⚠️" in card["description"]
+
+
+# ---------- D6 一次買滿（候選）與 D3 並行 ----------
+
+def test_d6_runs_alongside_d3_with_its_own_card():
+    r = report_for(RISING, d6_start=DATES[-1])
+    d6 = r["d6"]
+    assert d6["key"] == "D6" and d6["pending"]["buy_amount"] == pytest.approx(500_000)
+    cards = build_embeds(r)
+    assert cards[1]["title"] == "🟢 D6 明天買進全部資金 00631L" and "500,000" in cards[1]["description"]
+    assert [f["name"] for f in cards[1]["fields"]] == ["📋 持倉", "💰 模擬帳戶"]
+    assert notification_text(r).endswith("🟢 D3 明天買進第 1 份 00631L｜🟢 D6 明天買進全部資金 00631L")
+    assert "D6 明天買進全部資金" in format_message(r)
+
+
+def test_d6_holding_shows_full_position_and_weekly_field(tmp_path):
+    r = report_for(RISING, start=DATES[60], d6_start=DATES[60], expectations=EXPECT, calendar_extra=("2026-10-05",))
+    assert build_embeds(r)[1]["title"] == "⚪ D6 明天不動作"
+    assert "全部資金" in build_embeds(r)[1]["fields"][0]["value"]
+    weekly = build_embeds(r)[-1]
+    assert "🚀 D6 一次買滿" in [f["name"] for f in weekly["fields"]]
+    check_discord_limits(build_embeds(r))
+    save_outputs(r, tmp_path / "state.json", tmp_path / "d3.csv", tmp_path / "d6.csv")
+    state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+    assert state["d6"]["start_date"] == DATES[60] and "history" not in state["d6"]
+    assert len(pd.read_csv(tmp_path / "d6.csv")) == N - 60
+
+
+def test_without_d6_start_there_is_no_d6():
+    r = report_for(RISING)
+    assert r["d6"] is None and len(build_embeds(r)) == 2

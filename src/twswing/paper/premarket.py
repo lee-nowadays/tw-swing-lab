@@ -1,4 +1,4 @@
-"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天要執行的 D3 動作。
+"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天要執行的 D3、D6 動作。
 
 18:30 的 D3 訊號產生時美股還沒開盤，這張卡片補上昨晚的台指期夜盤（到 05:00）與美股。美股只當參考資訊，
 不改變 D3 的動作：美股規則 D4（暫停買進）、D5（先賣出）在樣本內沒有通過，見 docs/SPEC.md。
@@ -128,6 +128,12 @@ def d3_today(state: dict, today: str) -> tuple[str, str, int] | None:
     return action_card(state, when="今天")
 
 
+def todays_actions(state: dict, today: str) -> list[tuple[str, str, int]]:
+    """D3 與候選 D6 今天開盤要做的事（狀態有更新到今天的才列出）。"""
+    return [action_card(s, when="今天") for s in (state, state.get("d6"))
+            if s and s.get("next_trading_day") == today]
+
+
 def us_note(summary: dict) -> str:
     rows = summary["rows"]
     if summary["status"] == "closed":
@@ -143,11 +149,10 @@ def us_note(summary: dict) -> str:
 def build_premarket_embeds(today: str, summary: dict, night: dict | None, state: dict) -> list[dict]:
     lines = []
     d3 = d3_today(state, today)
-    if d3:
-        title, description, _ = d3
-        lines += [f"**D3：{title}**", description]
-    else:
+    if not d3:
         lines.append(f"⚠️ D3 狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
+    for title, description, _ in todays_actions(state, today):
+        lines += [f"**{title}**", description]
     warned = warnings(summary, night)
     if warned:
         lines += ["", f"⚠️ **{'、'.join(warned)}**：台股開盤可能跳空下跌",
@@ -180,8 +185,10 @@ def build_premarket_embeds(today: str, summary: dict, night: dict | None, state:
 
 def notification_text(today: str, summary: dict, night: dict | None, state: dict) -> str:
     """手機推播只會顯示這一行。"""
-    d3 = d3_today(state, today)
-    parts = [f"盤前｜{today}：{'D3 ' + d3[0] if d3 else '⚠️ D3 狀態未更新'}"]
+    titles = [title for title, _, _ in todays_actions(state, today)]
+    if not d3_today(state, today):
+        titles.insert(0, "⚠️ D3 狀態未更新")
+    parts = [f"盤前｜{today}：{titles[0]}", *titles[1:]]
     warned = warnings(summary, night)
     if warned:
         parts.append(f"⚠️ {'、'.join(warned)}")
