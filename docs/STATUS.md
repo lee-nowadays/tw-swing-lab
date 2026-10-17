@@ -38,7 +38,7 @@
 | 研究結果 | `research/*.json` → `.github/workflows/research.yml` → 研究頻道（只送新增的檔案；手動觸發可重送） |
 | 資料庫 | `data/twswing.sqlite`（不進 git，資料至 2026-10-16，約 400 MB；壓縮檔已直接傳給使用者） |
 | 美股資料 | `us_prices` 表（費半、台積電 ADR、那斯達克、標普 500、VIX，2014-06 起）；紐約證交所休市日曆在 `src/twswing/data/us.py`，已與 2014–2026 實際資料比對一致 |
-| 測試 | `python -m pytest`（107 個） |
+| 測試 | `python -m pytest`（106 個） |
 
 ## 環境限制（雲端 session）
 
