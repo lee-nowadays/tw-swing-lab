@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 from dataclasses import replace
+from functools import partial
 from datetime import date
 
 from twswing.backtest.engine import run_backtest
@@ -22,10 +23,15 @@ from twswing.backtest.panel import load_panel
 from twswing.backtest.report import build_payload, write_report
 from twswing.config import Config
 from twswing.data.store import Store
-from twswing.strategies import STRATEGIES
+from twswing.strategies import STRATEGIES, breakout_ma_exit, trust_until_selling
 
 STOCK_STOPS = (0.05, 0.06, 0.07, 0.08, 0.10)
 STOCK_HOLDS = (5, 7, 10, 12, 15)
+# 沒有時間停損的改版，第二個軸改測策略自己的出場參數：(欄名, 數值, 標籤格式, 產生訊號, 目前值)
+VARIANT_AXES = {
+    "A2": ("出場均線", (10, 20, 30), "{} 日", lambda v: partial(breakout_ma_exit, exit_ma=v), 20),
+    "B2": ("連續賣超", (1, 2, 3), "{} 天", lambda v: partial(trust_until_selling, sell_days=v), 2),
+}
 
 LEVERAGED = {
     "D1": ("正二趨勢", LeveragedRules(mode="trend")),
@@ -130,7 +136,17 @@ def main(argv: list[str] | None = None) -> None:
             m = summarize(res.equity, res.trades)
             results[key] = (name, res, m, check_criteria(m, bench_metrics))
             describe(key, name, m)
-            if not args.out_of_sample:
+            if not args.out_of_sample and key in VARIANT_AXES:
+                col_title, values, fmt, make, current = VARIANT_AXES[key]
+                variant_signals = {v: make(v)(panel) for v in values}
+                grids[key] = {
+                    "row_title": "停損", "col_title": col_title,
+                    "rows": [stop_label(s) for s in STOCK_STOPS], "cols": [fmt.format(v) for v in values],
+                    "cells": [[ratio(run_backtest(panel, variant_signals[v], with_risk(cfg, s, cfg.risk.max_holding_days),
+                                                  start, end, key).equity) for v in values] for s in STOCK_STOPS],
+                    "current": [STOCK_STOPS.index(cfg.risk.stop_loss_pct), values.index(current)],
+                }
+            elif not args.out_of_sample:
                 grids[key] = {
                     "row_title": "停損", "col_title": "持有",
                     "rows": [stop_label(s) for s in STOCK_STOPS], "cols": [f"{h} 天" for h in STOCK_HOLDS],

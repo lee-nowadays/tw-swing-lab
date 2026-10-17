@@ -164,7 +164,7 @@ def run_backtest(
                 pending_sells[col] = "停損"
             elif exit_sig is not None and exit_sig[i, col]:
                 pending_sells[col] = "策略出場"
-            elif pos.held_days >= risk.max_holding_days:
+            elif signals.use_time_stop and pos.held_days >= risk.max_holding_days:
                 pending_sells[col] = "持有期滿"
 
         # --- 收盤：進場訊號 ---

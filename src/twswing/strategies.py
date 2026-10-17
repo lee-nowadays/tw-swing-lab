@@ -19,6 +19,7 @@ class Signals:
     entry: pd.DataFrame          # bool：收盤後出現進場訊號
     score: pd.DataFrame          # 同時有多個訊號時，分數高的優先
     exit: pd.DataFrame | None = None  # bool：策略自己的出場訊號（風控規則之外）
+    use_time_stop: bool = True        # False：不套用持有天數上限，只靠停損與策略出場
 
 
 def breakout(p: Panel) -> Signals:
@@ -46,8 +47,32 @@ def pullback(p: Panel) -> Signals:
     return Signals(entry=entry, score=-r, exit=above(p.close, sma(p.close, 5)))
 
 
+# ---------- 低頻改版（每個策略唯一一次，見 SPEC「樣本內改版」） ----------
+
+def breakout_ma_exit(p: Panel, exit_ma: int = 20) -> Signals:
+    """A2：進場同 A；收盤跌破 exit_ma 日均線才出場，取消時間停損，讓大波段抱得住。"""
+    base = breakout(p)
+    return Signals(entry=base.entry, score=base.score, exit=above(sma(p.close, exit_ma), p.close), use_time_stop=False)
+
+
+def trust_until_selling(p: Panel, sell_days: int = 2) -> Signals:
+    """B2：進場同 B；投信連續 sell_days 天賣超才出場，取消時間停損。"""
+    base = trust_buying(p)
+    trust = p.trust_net.reindex_like(p.close)
+    return Signals(entry=base.entry, score=base.score, exit=consecutive_positive(-trust, sell_days), use_time_stop=False)
+
+
+def pullback_hold(p: Panel) -> Signals:
+    """C2：進場同 C；取消站回 5MA 就出場，只靠停損與時間停損，讓反彈走完。"""
+    base = pullback(p)
+    return Signals(entry=base.entry, score=base.score)
+
+
 STRATEGIES: dict[str, tuple[str, Callable[[Panel], Signals]]] = {
     "A": ("趨勢突破", breakout),
     "B": ("投信籌碼", trust_buying),
     "C": ("多頭拉回", pullback),
+    "A2": ("趨勢突破・均線出場", breakout_ma_exit),
+    "B2": ("投信籌碼・賣超出場", trust_until_selling),
+    "C2": ("多頭拉回・持有滿期", pullback_hold),
 }
