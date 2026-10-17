@@ -127,11 +127,17 @@ def test_e2_starts_on_first_trading_day_of_next_month():
     r = report_for(RISING, start=DATES[60])
     e2 = r["e2"]
     assert e2["start"] == "2026-08-03"
-    assert e2["installments_done"] == 2 and e2["invested"] == pytest.approx(2 * 500_000 / 24, rel=0.01)
+    assert e2["installments_done"] == 2 and e2["invested"] == pytest.approx(2 * 500_000 / 3, rel=0.01)
     assert "e2_equity" in r["history"].columns
     # 月初提醒寫出下一期
     reminder = build_embeds(r)[-1]
-    assert "開盤買第 3 期" in reminder["description"]
+    assert "開盤買第 3 期（共 3 期），約 166,667 元" in reminder["description"]
+
+
+def test_e2_finishes_after_three_installments():
+    r = report_for(RISING, start=DATES[0])  # 6、7、8 月各買一期
+    assert r["e2"]["installments_done"] == 3
+    assert "3 期已全部買完" in build_embeds(r)[-1]["description"]
 
 
 def test_e2_not_started_yet():
@@ -155,7 +161,7 @@ def test_weekly_card_on_last_trading_day_of_week():
     assert card["title"] == "📊 週報｜09/28～09/30"
     assert [f["name"] for f in card["fields"]] == ["📈 D3 報酬", "📉 D3 回撤", "🪙 E2 定期定額", "📊 同期 0050", "🔁 D3 交易"]
     assert "回測同天數 -5.0% ～ +10.0%" in card["fields"][0]["value"]
-    assert "已買 **2**/24 期" in card["fields"][2]["value"]
+    assert "已買 **2**/3 期" in card["fields"][2]["value"]
     check_discord_limits(cards)
     # 同一週還有交易日就沒有週報
     assert report_for(RISING, start=DATES[60], expectations=EXPECT)["weekly"] is None

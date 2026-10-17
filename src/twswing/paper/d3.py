@@ -13,7 +13,7 @@ import json
 import math
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -37,6 +37,8 @@ STATE_PATH = Path("paper/d3_state.json")
 HISTORY_PATH = Path("paper/d3_history.csv")
 WARMUP_DAYS = 200  # 日曆天，足夠 40 日均線與 RSI 暖身
 ETF, BENCHMARK, INDEX = "00631L", "0050", "TAIEX"
+# E2 前瞻模擬只觀察 3 個月，50 萬分 3 期（2026-10-17 使用者決定；回測的 E2 仍是 24 期）
+E2_PAPER_INSTALLMENTS = 3
 
 
 @dataclass
@@ -98,7 +100,7 @@ def first_day_of_next_month(calendar: list[str], day: str) -> str | None:
 
 def simulate_e2(data: MarketData, e2_start: str | None, today: str, cfg: Config) -> tuple[dict, pd.Series | None]:
     """E2 0050 定期定額的模擬帳戶：從 D3 起始日的下個月開始，每月第一個交易日開盤買一期。"""
-    _, rules = ACCUMULATION["E2"]
+    rules = replace(ACCUMULATION["E2"][1], installments=E2_PAPER_INSTALLMENTS)
     capital = cfg.account.initial_capital
     installment = capital / rules.installments
     summary = {"start": e2_start, "installments": rules.installments, "installment": installment,
