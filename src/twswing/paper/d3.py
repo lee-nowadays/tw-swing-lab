@@ -168,22 +168,22 @@ COLOR_REMINDER = 0x2A78D6
 COLOR_WARNING = 0xFAB219
 
 
-def action_card(report: dict) -> tuple[str, str, int]:
-    """回傳（標題、說明、顏色）。"""
+def action_card(report: dict, when: str = "明天") -> tuple[str, str, int]:
+    """回傳（標題、說明、顏色）。盤前卡片用 when="今天"。"""
     p, pos = report["pending"], report["position"]
     order_hint = "盤前 08:30–09:00 掛市價單"
     if p.get("exit"):
-        return "🔴 明天賣出全部 00631L", f"原因：{p['exit']}\n{order_hint}", COLOR_SELL
+        return f"🔴 {when}賣出全部 00631L", f"原因：{p['exit']}\n{order_hint}", COLOR_SELL
     if p.get("buy_amount", 0) > 0:
         amount = p["buy_amount"]
         shares = math.floor(amount / report["etf_close"])
         verb = "買進第 1 份" if p["tranches_held"] == 0 else f"加碼第 {p['tranches_held'] + 1} 份"
-        return (f"🟢 明天{verb} 00631L",
+        return (f"🟢 {when}{verb} 00631L",
                 f"約 **{amount:,.0f}** 元｜約 **{shares:,}** 股\n"
                 f"以 {report['date']} 收盤 {report['etf_close']:.2f} 估算・{order_hint}", COLOR_BUY)
     if pos:
-        return "⚪ 明天不動作", "持有中，續抱", COLOR_IDLE
-    return "⚪ 明天不動作", f"空手，等加權指數站上 {report['ma_days']} 日均線", COLOR_IDLE
+        return f"⚪ {when}不動作", "持有中，續抱", COLOR_IDLE
+    return f"⚪ {when}不動作", f"空手，等加權指數站上 {report['ma_days']} 日均線", COLOR_IDLE
 
 
 def build_embeds(report: dict) -> list[dict]:

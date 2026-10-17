@@ -60,16 +60,23 @@ class LeveragedRules:
     tranches: int = 1
     add_step: float = 0.10
     limit_threshold: float = 0.19     # 00631L 漲跌幅 ±20%
+    us_block: float | None = None     # D4：隔夜美股跌幅達此門檻，當天暫停買進
+    us_exit: float | None = None      # D5：持有中隔夜美股跌幅達此門檻，當天開盤全部賣出
 
 
 def run_leveraged(
     etf: Bars, index_close: pd.Series, rules: LeveragedRules, cfg: Config, start: str, end: str,
     stock_id: str = "00631L", name: str = "元大台灣50正2", strategy: str = "",
+    us_overnight: pd.Series | None = None,
 ) -> BacktestResult:
+    """us_overnight：每個台股交易日開盤前的隔夜美股漲跌（twswing.data.us.overnight_return），D4、D5 才需要。"""
+    if (rules.us_block is not None or rules.us_exit is not None) and us_overnight is None:
+        raise ValueError("美股規則需要 us_overnight")
     cost = cfg.cost
     dates = etf.close.index
     i0, i1 = dates.searchsorted(start), dates.searchsorted(end, side="right") - 1
     O, C = etf.open.to_numpy(), etf.close.to_numpy()
+    us = us_overnight.reindex(dates).to_numpy() if us_overnight is not None else np.full(len(dates), np.nan)
     C_last = etf.close.ffill().to_numpy()
     tradable = (etf.volume.to_numpy() > 0) & ~np.isnan(O)
     up_locked, down_locked = locked(etf, rules.limit_threshold)
@@ -86,10 +93,15 @@ def run_leveraged(
     shares, total_cost, buys, last_buy = 0, 0.0, 0, 0.0
     entry_date, held_days, tranche_value = "", 0, 0.0
     pending_buy, pending_exit = False, ""
+    carried, us_events = False, 0  # carried：被美股規則暫停、保留到下一天的買單
     trades, equity_curve, position_counts = [], [], []
 
     for i in range(i0, i1 + 1):
         date = dates[i]
+        # --- 開盤前：隔夜美股（D5 先賣出） ---
+        if rules.us_exit is not None and shares and not pending_exit and us[i] <= -rules.us_exit:
+            pending_exit, pending_buy, carried = "美股大跌", False, False
+            us_events += 1
         # --- 開盤：先賣後買 ---
         if pending_exit and tradable[i] and not down_locked[i]:
             price = O[i] * (1 - cost.slippage)
@@ -103,7 +115,11 @@ def run_leveraged(
                 "return": net / total_cost - 1, "holding_days": held_days, "exit_reason": pending_exit,
             })
             shares, total_cost, buys, held_days, pending_exit = 0, 0.0, 0, 0, ""
-        if pending_buy and tradable[i] and not up_locked[i]:
+        # D4：隔夜美股大跌時暫停買進，買單保留到下一個交易日；同一張買單只算一次
+        blocked = pending_buy and rules.us_block is not None and us[i] <= -rules.us_block
+        if blocked:
+            us_events += 0 if carried else 1
+        elif pending_buy and tradable[i] and not up_locked[i]:
             price = O[i] * (1 + cost.slippage)
             budget = min(tranche_value, cash)
             n = math.floor(budget / (price * (1 + cost.commission_rate * cost.commission_discount)))
@@ -116,7 +132,7 @@ def run_leveraged(
                 total_cost += amount
                 buys += 1
                 last_buy = price
-        pending_buy = False
+        pending_buy = carried = blocked
 
         # --- 收盤：評價與訊號 ---
         if shares:
@@ -141,6 +157,10 @@ def run_leveraged(
                 tranche_value, pending_buy = equity / rules.tranches, True
             elif rules.mode == "pullback" and above_ma[i] and oversold[i]:
                 tranche_value, pending_buy = equity / rules.tranches, True
+            else:
+                pending_buy = carried = False  # 保留中的買單：空手且進場條件不再成立就取消
+        if pending_exit:
+            pending_buy = carried = False      # 保留中的加碼單：出現出場訊號就取消
 
         equity_curve.append(equity)
         position_counts.append(1 if shares else 0)
@@ -166,6 +186,7 @@ def run_leveraged(
             "tranches_held": buys,
             "tranches_max": rules.tranches,
         },
+        events={"us": us_events},
     )
 
 
