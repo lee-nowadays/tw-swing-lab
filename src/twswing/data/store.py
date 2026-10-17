@@ -47,6 +47,14 @@ CREATE TABLE IF NOT EXISTS us_prices (
     adj_close REAL,            -- 含息還原，計算漲跌用
     PRIMARY KEY (stock_id, date)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS month_revenue (
+    stock_id      TEXT NOT NULL,
+    date          TEXT NOT NULL,   -- 公布月份的 1 日（法定在該月 10 日前公布）
+    revenue_year  INTEGER,         -- 營收所屬年月，通常是公布月份的前一個月
+    revenue_month INTEGER,
+    revenue       REAL,            -- 元
+    PRIMARY KEY (stock_id, date)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS trading_days (
     date TEXT PRIMARY KEY
 );

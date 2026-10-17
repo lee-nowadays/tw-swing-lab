@@ -1,6 +1,8 @@
 import pandas as pd
 
-from twswing.data.download import download_per_stock, halted_ids, latest_published, to_actions, to_institutional, to_prices
+from twswing.data.download import (
+    download_per_stock, halted_ids, latest_published, revenue_through, to_actions, to_institutional, to_prices, to_revenue,
+)
 from twswing.data.store import Store
 
 
@@ -120,3 +122,12 @@ def test_halted_ids_finds_multi_day_suspensions(tmp_path):
     store.upsert("prices", pd.DataFrame(rows).assign(open=1.0, high=1.0, low=1.0, close=1.0, volume=1, turnover=1))
     assert halted_ids(store, ["A", "B", "C"], days[0], days[-1], 3) == ["B"]
     store.close()
+
+
+def test_revenue_is_refetched_until_the_tenth():
+    assert revenue_through("2026-11-05") == "2026-10-31"  # 11 月的資料還沒公布完，下次重抓
+    assert revenue_through("2026-11-11") == "2026-11-01"
+    raw = pd.DataFrame([{"date": "2026-10-01", "stock_id": "2330", "country": "Taiwan", "revenue": "511857399000",
+                         "revenue_month": 9, "revenue_year": 2026, "create_time": "2026-10-08"}])
+    assert to_revenue(raw).to_dict("records") == [
+        {"stock_id": "2330", "date": "2026-10-01", "revenue_year": 2026, "revenue_month": 9, "revenue": 511857399000.0}]
