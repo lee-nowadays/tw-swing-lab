@@ -8,13 +8,22 @@
 檔案格式：
     {"text": "手機推播顯示的一行",
      "cards": [{"title": "...", "description": "...", "color": "good|bad|info|warning|neutral",
-                "fields": [{"name": "...", "value": "...", "inline": false}], "footer": "..."}]}
+                "fields": [{"name": "...", "value": "..."},
+                           {"name": "...", "table": {"columns": ["", "2015-21", "2022-26"],
+                                                     "rows": [["D6", "+23%", "+32%"]]}}],
+                "footer": "..."}]}
+
+寫法（使用者在手機上看）：
+- 標題就是結論，開頭用 ✅／❌。說明最多兩行，講規則和接下來怎麼做
+- 數字放進 table（等寬字型對齊），報酬和「最慘時跌多少」分成兩張表，取整數
+- 一張卡最多 3～4 個欄位、每欄最多 3 行；不用「報酬÷回撤」「樣本內」這類術語
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import unicodedata
 from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
@@ -27,12 +36,33 @@ from twswing.discord import (
 COLORS = {"good": COLOR_BUY, "bad": COLOR_SELL, "neutral": COLOR_IDLE, "info": COLOR_REMINDER, "warning": COLOR_WARNING}
 
 
+def display_width(text: str) -> int:
+    """中文字在等寬字型裡佔兩格。"""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def render_table(columns: list[str], rows: list[list[str]]) -> str:
+    """Discord 的程式碼區塊是等寬字型，用來對齊數字。第一欄靠左，其餘靠右。"""
+    table = [[str(c) for c in columns]] + [[str(c) for c in r] for r in rows]
+    widths = [max(display_width(r[k]) for r in table) for k in range(len(columns))]
+    lines = []
+    for r in table:
+        cells = [r[0] + " " * (widths[0] - display_width(r[0]))]
+        cells += [" " * (widths[k] - display_width(r[k])) + r[k] for k in range(1, len(columns))]
+        lines.append("  ".join(cells).rstrip())
+    return "```\n" + "\n".join(lines) + "\n```"
+
+
+def field_value(f: dict) -> str:
+    return render_table(f["table"]["columns"], f["table"]["rows"]) if "table" in f else f["value"]
+
+
 def to_embed(card: dict) -> dict:
     embed = {
         "title": card["title"],
         "description": card.get("description", ""),
         "color": COLORS[card.get("color", "info")],
-        "fields": [{"name": f["name"], "value": f["value"], "inline": f.get("inline", False)}
+        "fields": [{"name": f["name"], "value": field_value(f), "inline": f.get("inline", False)}
                    for f in card.get("fields", [])],
     }
     if card.get("footer"):
