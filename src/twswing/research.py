@@ -23,34 +23,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import unicodedata
 from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
 from twswing.discord import (
-    COLOR_BUY, COLOR_IDLE, COLOR_REMINDER, COLOR_SELL, COLOR_WARNING, RESEARCH_WEBHOOK, check_limits, post_discord,
-    webhook_url,
+    COLOR_BUY, COLOR_IDLE, COLOR_REMINDER, COLOR_SELL, COLOR_WARNING, RESEARCH_WEBHOOK, check_limits, code_table,
+    post_discord, webhook_url,
 )
 
 COLORS = {"good": COLOR_BUY, "bad": COLOR_SELL, "neutral": COLOR_IDLE, "info": COLOR_REMINDER, "warning": COLOR_WARNING}
 
 
-def display_width(text: str) -> int:
-    """中文字在等寬字型裡佔兩格。"""
-    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
-
-
 def render_table(columns: list[str], rows: list[list[str]]) -> str:
-    """Discord 的程式碼區塊是等寬字型，用來對齊數字。第一欄靠左，其餘靠右。"""
-    table = [[str(c) for c in columns]] + [[str(c) for c in r] for r in rows]
-    widths = [max(display_width(r[k]) for r in table) for k in range(len(columns))]
-    lines = []
-    for r in table:
-        cells = [r[0] + " " * (widths[0] - display_width(r[0]))]
-        cells += [" " * (widths[k] - display_width(r[k])) + r[k] for k in range(1, len(columns))]
-        lines.append("  ".join(cells).rstrip())
-    return "```\n" + "\n".join(lines) + "\n```"
+    """第一欄靠左，其餘靠右。"""
+    return code_table([columns] + rows, "l" + "r" * (len(columns) - 1))
 
 
 def field_value(f: dict) -> str:

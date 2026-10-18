@@ -28,7 +28,8 @@ from twswing.backtest.run import ACCUMULATION, LEVERAGED, etf_config
 from twswing.config import Config
 from twswing.data.download import to_actions, to_prices
 from twswing.discord import (  # noqa: F401（盤前卡片與測試從這裡匯入顏色）
-    COLOR_BUY, COLOR_IDLE, COLOR_REMINDER, COLOR_SELL, COLOR_WARNING, INVESTOR_WEBHOOK, post_discord, webhook_url,
+    COLOR_BUY, COLOR_IDLE, COLOR_REMINDER, COLOR_SELL, COLOR_WARNING, INVESTOR_WEBHOOK, code_table, embed_text,
+    post_discord, webhook_url,
 )
 from twswing.data.finmind import FinMindClient
 from twswing.indicators import rsi, sma
@@ -141,6 +142,9 @@ def weekly_summary(result: BacktestResult, bench: pd.Series, cfg: Config, expect
         "week_return": float(eq.iloc[-1] / (before.iloc[-1] if len(before) else capital) - 1),
         "drawdown": float(eq.iloc[-1] / eq.max() - 1), "max_drawdown": mdd,
         "benchmark_return": float(bench.iloc[-1] / capital - 1),
+        "benchmark_week_return": float(bench.iloc[-1] / (bench[bench.index < this_week[0]].iloc[-1]
+                                                         if len(before) else capital) - 1),
+        "benchmark_max_drawdown": float((bench / bench.cummax() - 1).min()),
         "trades_total": len(trades),
         "trades_week": trades[trades["exit_date"] >= this_week[0]].to_dict("records"),
         "judgment": judge(expectations, days, ret, mdd) if expectations is not None else None,
@@ -204,189 +208,176 @@ def p1_summary(d6: dict) -> dict:
     """P1：一半資金 0050 買進持有、一半跑 D6。兩者不再平衡，等於 D6 與同期 0050 各佔一半。"""
     h = d6["history"]
     eq = (h["equity"] + h["benchmark_0050"]) / 2
-    return {"return": float(eq.iloc[-1] / d6["initial_capital"] - 1), "max_drawdown": float((eq / eq.cummax() - 1).min())}
+    before = eq[eq.index < d6["weekly"]["week_start"]] if d6.get("weekly") else eq.iloc[:0]
+    capital = d6["initial_capital"]
+    return {"return": float(eq.iloc[-1] / capital - 1), "max_drawdown": float((eq / eq.cummax() - 1).min()),
+            "week_return": float(eq.iloc[-1] / (before.iloc[-1] if len(before) else capital) - 1)}
 
 
-def action_card(report: dict, when: str = "明天") -> tuple[str, str, int]:
-    """回傳（標題、說明、顏色），標題開頭是策略代號。盤前卡片用 when="今天"。"""
-    p, pos = report["pending"], report["position"]
+# ---------- Discord 卡片（手機閱讀：一張卡講完明天要做的事，數字用等寬表格對齊） ----------
+
+ORDER_HINT = "08:30–09:00 掛市價單"
+
+
+def man(amount: float) -> str:
+    """166,667 → 16.7 萬。"""
+    return f"{amount / 10_000:.1f}".rstrip("0").rstrip(".") + " 萬"
+
+
+def action_line(report: dict) -> tuple[str, str, int]:
+    """一個策略明天（或今天）要做的事：（卡片裡的一行、推播用的短句、顏色）。"""
     name = DISPLAY_NAMES[report.get("key", "D3")]
-    order_hint = "盤前 08:30–09:00 掛市價單"
+    p = report["pending"]
     if p.get("exit"):
-        return f"🔴 {name}：{when}賣出全部 00631L", f"原因：{p['exit']}\n{order_hint}", COLOR_SELL
+        return f"🔴 **{name}**：全部賣出（{p['exit']}）", f"🔴 {name} 全部賣出", COLOR_SELL
     if p.get("buy_amount", 0) > 0:
         amount = p["buy_amount"]
         shares = math.floor(amount / report["etf_close"])
         if p["tranches_max"] == 1:
-            verb = "買進全部資金"
+            what = "全部資金買進"
         elif p["tranches_held"] == 0:
-            verb = "買進第 1 份"
+            what = "買第 1 份"
         else:
-            verb = f"加碼第 {p['tranches_held'] + 1} 份"
-        return (f"🟢 {name}：{when}{verb} 00631L",
-                f"約 **{amount:,.0f}** 元｜約 **{shares:,}** 股\n"
-                f"以 {report['date']} 收盤 {report['etf_close']:.2f} 估算・{order_hint}", COLOR_BUY)
-    if pos:
-        return f"⚪ {name}：{when}不動作", "持有中，續抱", COLOR_IDLE
-    return f"⚪ {name}：{when}不動作", f"空手，等加權指數站上 {report['ma_days']} 日均線", COLOR_IDLE
+            what = f"加碼第 {p['tranches_held'] + 1} 份"
+        return f"🟢 **{name}**：{what}，約 {shares:,} 股（約 {man(amount)}元）", f"🟢 {name} {what}", COLOR_BUY
+    if report["position"]:
+        return f"⚪ **{name}**：不動作（續抱）", f"⚪ {name} 不動作", COLOR_IDLE
+    return f"⚪ **{name}**：不動作（空手，等站上 {report['ma_days']} 日均線）", f"⚪ {name} 不動作", COLOR_IDLE
 
 
-def position_text(report: dict) -> str:
-    pos = report["position"]
+def e2_action_line(e2: dict) -> tuple[str, str, int] | None:
+    n = e2["installments_done"] + 1
+    if n > e2["installments"]:
+        return None
+    return (f"🟢 **0050 定期定額**：買第 {n} 期（共 {e2['installments']} 期），約 {man(e2['installment'])}元",
+            f"🟢 0050 定期定額 第 {n} 期", COLOR_BUY)
+
+
+def todo(report: dict, include_e2: bool) -> tuple[list[str], list[str], int]:
+    """所有策略的動作：（卡片行、推播短句、整張卡的顏色）。"""
+    items = [action_line(r) for r in (report, report.get("d6")) if r]
+    if include_e2 and (e2 := e2_action_line(report["e2"])):
+        items.append(e2)
+    lines, shorts, colors = (list(x) for x in zip(*items))
+    color = COLOR_SELL if COLOR_SELL in colors else COLOR_BUY if COLOR_BUY in colors else COLOR_IDLE
+    return lines, shorts, color
+
+
+def order_hint(report: dict) -> str:
+    return f"掛單：{ORDER_HINT}（股數以 {report['date'][5:].replace('-', '/')} 收盤 {report['etf_close']:.2f} 估算）"
+
+
+def position_line(report: dict) -> str:
+    name, pos = DISPLAY_NAMES[report.get("key", "D3")], report["position"]
     if not pos:
-        return "空手"
+        return f"{name}：空手"
     held = pos["name"].split("（")[-1].rstrip("）")
-    size = "全部資金" if report["pending"]["tranches_max"] == 1 else f"**{held}** / {report['pending']['tranches_max']} 份"
-    return (f"{size}\n成本 {pos['entry_price']:.2f}・現價 {pos['last_close']:.2f}\n"
-            f"未實現 **{pos['unrealized_return']:+.1%}**・{pos['holding_days']} 天")
+    size = "全部資金" if report["pending"]["tranches_max"] == 1 else f"{held.replace(' 份', '')}/{report['pending']['tranches_max']} 份"
+    return f"{name}：{size}｜成本 {pos['entry_price']:.2f}｜{pos['unrealized_return']:+.1%}"
 
 
-def account_text(report: dict) -> str:
-    return f"**{report['equity']:,.0f}**\n{report['equity'] / report['initial_capital'] - 1:+.1%}"
-
-
-def format_message(report: dict) -> str:
-    above = report["index_close"] > report["index_ma"]
-    gap = report["index_close"] / report["index_ma"] - 1
+def account_rows(report: dict) -> list[list[str]]:
+    """模擬帳戶：金額、報酬、名稱（名稱放最後一欄）。"""
     cap = report["initial_capital"]
-    lines = [
-        f"**{report['date']} 收盤**",
-        f"🌡️ 加權指數 {report['index_close']:,.0f}，{'站上' if above else '跌破'} {report['ma_days']} 日均線 "
-        f"{report['index_ma']:,.0f}（{gap:+.1%}），RSI(2) {report['rsi2']:.0f}",
-    ]
-    for r in filter(None, (report, report.get("d6"))):
-        title, description, _ = action_card(r)
-        lines.append(f"{title}｜{description.splitlines()[0]}" if r["pending"].get("buy_amount") or r["pending"].get("exit")
-                     else title)
-        lines.append(f"   📋 {position_text(r).replace(chr(10), '，').replace('**', '')}｜"
-                     f"💰 {r['equity']:,.0f}（{r['equity'] / cap - 1:+.1%}）｜自 {r['start_date']} 起")
-    lines.append(f"📊 同期 0050 {report['benchmark_equity']:,.0f}（{report['benchmark_equity'] / cap - 1:+.1%}）")
-    if report["first_trading_day_of_month"]:
-        lines.append(f"📅 明天（{report['next_trading_day']}）是本月第一個交易日：0050 定期定額日｜"
-                     f"{e2_next_line(report['e2'])}")
-    if report.get("weekly"):
-        card = weekly_card(report)
-        lines.append(f"{card['title']}：{card['description'].splitlines()[-1]}")
-    return "\n".join(lines).replace("**", "")
+    rows = [(report["equity"], DISPLAY_NAMES["D3"])]
+    if d6 := report.get("d6"):
+        rows += [(d6["equity"], DISPLAY_NAMES["D6"]), ((d6["equity"] + d6["benchmark_equity"]) / 2, DISPLAY_NAMES["P1"])]
+    rows.append((report["benchmark_equity"], "0050 一直抱"))
+    return [[f"{eq:,.0f}", f"{eq / cap - 1:+.1%}", name] for eq, name in rows]
 
 
 def build_embeds(report: dict) -> list[dict]:
-    title, description, color = action_card(report)
+    lines, _, color = todo(report, include_e2=report["first_trading_day_of_month"])
+    any_order = color != COLOR_IDLE
+    when = f"（{report['next_trading_day'][5:].replace('-', '/')}）" if report["next_trading_day"] else ""
     gap = report["index_close"] / report["index_ma"] - 1
     above = "站上" if report["index_close"] > report["index_ma"] else "跌破"
     cards = [{
-        "title": title,
-        "description": description,
+        "title": f"📮 明天{when}開盤要做的事" if any_order else f"⚪ 明天{when}不用動作",
+        "description": "\n".join(lines + ([order_hint(report)] if any_order else [])),
         "color": color,
         "fields": [
-            {"name": "🌡️ 大盤", "inline": True,
-             "value": f"加權 **{report['index_close']:,.0f}**\n{report['ma_days']} 日均線 {report['index_ma']:,.0f}\n"
-                      f"{above} {gap:+.1%}｜RSI(2) {report['rsi2']:.0f}"},
-            {"name": "📋 持倉", "inline": True, "value": position_text(report)},
-            {"name": "💰 模擬帳戶", "inline": True, "value": account_text(report)},
-            {"name": "📊 同期 0050", "inline": True,
-             "value": f"**{report['benchmark_equity']:,.0f}**\n{report['benchmark_equity'] / report['initial_capital'] - 1:+.1%}"},
+            {"name": "🌡️ 大盤", "value": f"加權 {report['index_close']:,.0f}｜{above} {report['ma_days']} 日均線（{gap:+.1%}）"},
+            {"name": "📋 持倉", "value": "\n".join(position_line(r) for r in (report, report.get("d6")) if r)},
+            {"name": f"💰 模擬帳戶（自 {report['start_date'][5:].replace('-', '/')} 起）",
+             "value": code_table(account_rows(report), "rrl")},
         ],
-        "footer": {"text": f"正二分批・{report['date']} 收盤・自 {report['start_date']} 起模擬"},
+        "footer": {"text": f"{report['date']} 收盤"},
     }]
-    if report.get("d6"):
-        cards.append(candidate_card(report["d6"]))
-    if report["first_trading_day_of_month"]:
-        cards.append({
-            "title": "📅 明天是本月第一個交易日",
-            "description": f"**0050 定期定額日**（{report['next_trading_day']}）\n{e2_next_line(report['e2'])}",
-            "color": COLOR_REMINDER,
-        })
     if report.get("weekly"):
         cards.append(weekly_card(report))
     return cards
 
 
-def candidate_card(sub: dict) -> dict:
-    """候選策略的精簡卡片：大盤和 0050 已經在 D3 的卡片裡。"""
-    title, description, color = action_card(sub)
-    return {
-        "title": title,
-        "description": description,
-        "color": color,
-        "fields": [
-            {"name": "📋 持倉", "inline": True, "value": position_text(sub)},
-            {"name": "💰 模擬帳戶", "inline": True, "value": account_text(sub)},
-        ],
-        "footer": {"text": f"{DISPLAY_NAMES[sub['key']]}・自 {sub['start_date']} 起模擬"},
-    }
-
-
-def e2_next_line(e2: dict) -> str:
-    n = e2["installments_done"] + 1
-    if n > e2["installments"]:
-        return f"0050 定期定額（模擬）：{e2['installments']} 期已全部買完"
-    return f"0050 定期定額（模擬）：開盤買第 {n} 期（共 {e2['installments']} 期），約 {e2['installment']:,.0f} 元"
-
-
-def verdict(j: dict | None) -> tuple[str, int]:
-    if j is None:
-        return "（沒有回測範圍資料）", COLOR_REMINDER
-    if j["ret_status"] == "low" or j["mdd_status"] == "low":
-        return "⚠️ 比回測中八成的情況差。短期還不能代表策略失效，照規則繼續觀察", COLOR_WARNING
-    if j["ret_status"] == "high":
-        return "🎉 比回測中八成的情況好。運氣成分大，不要因此加碼", COLOR_REMINDER
-    return "✅ 在回測的正常範圍內", COLOR_REMINDER
+def verdict_lines(report: dict) -> list[str]:
+    normal, lines = [], []
+    for r in (report, report.get("d6")):
+        j = r and r.get("weekly") and r["weekly"]["judgment"]
+        if not j:
+            continue
+        name = DISPLAY_NAMES[r["key"]]
+        if j["ret_status"] == "low" or j["mdd_status"] == "low":
+            lines.append(f"⚠️ {name}：比過去 8 成的情況差。短期還不能代表策略失效，照規則繼續觀察")
+        elif j["ret_status"] == "high":
+            lines.append(f"🎉 {name}：比過去 8 成的情況好。運氣成分大，不要因此加碼")
+        else:
+            normal.append(name)
+    if normal:
+        lines.insert(0, f"✅ {'、'.join(normal)}：在正常範圍內")
+    return lines
 
 
 def weekly_card(report: dict) -> dict:
     w, e2 = report["weekly"], report["e2"]
-    j = w["judgment"]
-    text, color = verdict(j)
-    days = f"前瞻模擬第 {w['days']} 個交易日" if w["days"] else "前瞻模擬今天開始"
-    ret_range = f"\n回測同天數 {j['ret_low']:+.1%} ～ {j['ret_high']:+.1%}（八成）" if j else ""
-    mdd_range = f"\n回測同天數九成不超過 {j['mdd_low']:.1%}" if j else ""
+    d6, p1 = report.get("d6"), report.get("p1_weekly")
+    subs = [r for r in (report, d6) if r and r.get("weekly")]
+    returns = [[f"{r['weekly']['return']:+.1%}", f"{r['weekly']['week_return']:+.1%}", DISPLAY_NAMES[r["key"]]] for r in subs]
+    drawdowns = [[f"{r['weekly']['max_drawdown']:.1%}", DISPLAY_NAMES[r["key"]]] for r in subs]
+    if p1:
+        returns.append([f"{p1['return']:+.1%}", f"{p1['week_return']:+.1%}", DISPLAY_NAMES["P1"]])
+        drawdowns.append([f"{p1['max_drawdown']:.1%}", DISPLAY_NAMES["P1"]])
+    returns.append([f"{w['benchmark_return']:+.1%}", f"{w['benchmark_week_return']:+.1%}", "0050 一直抱"])
+    drawdowns.append([f"{w['benchmark_max_drawdown']:.1%}", "0050 一直抱"])
+    ranges = [[f"{r['weekly']['judgment']['ret_low']:+.0%} ~ {r['weekly']['judgment']['ret_high']:+.0%}", DISPLAY_NAMES[r["key"]]]
+              for r in subs if r["weekly"]["judgment"]]
     if e2["installments_done"]:
-        stock_ret = e2["stock_value"] / e2["invested"] - 1
-        e2_text = (f"已買 **{e2['installments_done']}**/{e2['installments']} 期\n"
-                   f"投入 {e2['invested']:,.0f}・持股 **{stock_ret:+.1%}**")
+        e2_text = (f"已買 {e2['installments_done']}/{e2['installments']} 期，投入 {man(e2['invested'])}元，"
+                   f"持股 {e2['stock_value'] / e2['invested'] - 1:+.1%}")
     else:
-        e2_text = f"第 1 期：{e2['start'] or '尚未排定'}"
-    subs = [r for r in (report, report.get("d6")) if r and r.get("weekly")]
-    trade_lines = [f"{DISPLAY_NAMES[r['key']]} 累計完成 {r['weekly']['trades_total']} 筆" for r in subs]
-    trade_lines += [f"{DISPLAY_NAMES[r['key']]} {t['exit_date'][5:].replace('-', '/')} 賣出 {t['name'].split('（')[-1].rstrip('）')} "
-                    f"{t['return']:+.1%}（{t['exit_reason']}）" for r in subs for t in r["weekly"]["trades_week"]]
+        e2_text = f"第 1 期：{(e2['start'] or '尚未排定')[5:].replace('-', '/')}"
+    trades = [f"{DISPLAY_NAMES[r['key']]}：{t['exit_date'][5:].replace('-', '/')} 賣出 {t['return']:+.1%}（{t['exit_reason']}）"
+              for r in subs for t in r["weekly"]["trades_week"]]
+    days = f"模擬第 {w['days']} 個交易日" if w["days"] else "模擬今天開始"
     fields = [
-        {"name": "📈 正二分批 報酬", "inline": True,
-         "value": f"**{w['return']:+.1%}**・本週 {w['week_return']:+.1%}{ret_range}"},
-        {"name": "📉 正二分批 回撤", "inline": True,
-         "value": f"目前 {w['drawdown']:.1%}・最深 **{w['max_drawdown']:.1%}**{mdd_range}"},
+        {"name": "💰 累計報酬｜本週", "value": code_table(returns, "rrl")},
+        {"name": "📉 最慘時從高點跌多少", "value": code_table(drawdowns, "rl")},
     ]
-    d6 = report.get("d6")
-    if d6 and d6.get("weekly"):
-        w6 = d6["weekly"]
-        j6 = w6["judgment"]
-        mark = verdict(j6)[0].split(" ")[0] if j6 else ""
-        range6 = f"\n回測同天數 {j6['ret_low']:+.1%} ～ {j6['ret_high']:+.1%}" if j6 else ""
-        fields.append({"name": "🚀 正二滿倉", "inline": True,
-                       "value": f"{mark} **{w6['return']:+.1%}**・回撤 {w6['max_drawdown']:.1%}{range6}"})
-    if report.get("p1_weekly"):
-        p1 = report["p1_weekly"]
-        fields.append({"name": "🧩 0050＋正二各半", "inline": True,
-                       "value": f"**{p1['return']:+.1%}**・回撤 {p1['max_drawdown']:.1%}"})
+    if ranges:
+        fields.append({"name": "🧭 正常範圍（過去同樣天數，8 成落在）", "value": code_table(ranges, "rl")})
     fields += [
-        {"name": "🪙 0050 定期定額", "inline": True, "value": e2_text},
-        {"name": "📊 同期 0050", "inline": True, "value": f"**{w['benchmark_return']:+.1%}**"},
-        {"name": "🔁 交易", "inline": False, "value": "\n".join(trade_lines)},
+        {"name": "🪙 0050 定期定額", "value": e2_text},
+        {"name": "🔁 本週賣出", "value": "\n".join(trades) or "沒有"},
     ]
+    warn = any(line.startswith("⚠️") for line in verdict_lines(report))
     return {
         "title": f"📊 週報｜{w['week_start'][5:].replace('-', '/')}～{report['date'][5:].replace('-', '/')}",
-        "description": f"{days}（自 {report['start_date']} 起）\n正二分批：{text}",
-        "color": color,
+        "description": "\n".join([f"{days}（自 {report['start_date'][5:].replace('-', '/')} 起）", *verdict_lines(report)]),
+        "color": COLOR_WARNING if warn else COLOR_REMINDER,
         "fields": fields,
-        "footer": {"text": "範圍：2015 年起每個站上 40 日均線的交易日空手開始跑同一個策略，同樣天數後的結果"},
     }
 
 
+def format_message(report: dict) -> str:
+    return "\n\n".join(embed_text(e) for e in build_embeds(report))
+
+
 def notification_text(report: dict) -> str:
-    """手機推播只會顯示這一行，所以寫上日期與每個策略的明日動作。"""
-    titles = [action_card(r)[0] for r in (report, report.get("d6")) if r]
-    return f"{report['date']} 收盤｜" + "｜".join(titles)
+    """手機推播只會顯示這一行，所以寫上日期與明天每個策略的動作。"""
+    _, shorts, color = todo(report, include_e2=report["first_trading_day_of_month"])
+    date = report["date"][5:].replace("-", "/")
+    if color == COLOR_IDLE:
+        return f"{date} 收盤｜明天不用動作"
+    return f"{date} 收盤｜明天：" + "｜".join(x for x in shorts if not x.startswith("⚪"))
 
 
 def load_state(path: Path) -> dict:
