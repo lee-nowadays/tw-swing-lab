@@ -425,6 +425,8 @@ def main(argv: list[str] | None = None) -> None:
                 warning = {"title": "⚠️ 今天的訊號沒有產生", "color": COLOR_WARNING,
                            "description": f"{today} 是交易日，但加權指數收盤資料還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
                 post_discord(webhook_url(INVESTOR_WEBHOOK), message, [warning])
+                if runner_temp := os.environ.get("RUNNER_TEMP"):  # 已經通知過，workflow 的失敗通知不用再送
+                    (Path(runner_temp) / "discord-notified").touch()
             sys.exit(1)
         if not args.start and start and not args.force:
             print(f"{today} 不是交易日，略過。")

@@ -56,7 +56,7 @@ GitHub repo 的 **Settings → Secrets and variables → Actions** 需要三個 
 | `DISCORD_INVESTOR_WEBHOOK_URL` | 投資頻道的 webhook 網址 |
 | `DISCORD_RESEARCH_WEBHOOK_URL` | 研究頻道的 webhook 網址 |
 
-排程都在 GitHub Actions 上執行，不需要開電腦，也不會用到 Claude 的額度。想手動重送卡片時，到 GitHub 的 **Actions**，選「每日訊號」或「盤前卡片」，按 **Run workflow**。
+排程都在 GitHub Actions 上執行，不需要開電腦，也不會用到 Claude 的額度。每次執行都會從 FinMind 抓最新資料；如果執行失敗，Discord 會收到一張 ⚠️ 卡片。想手動重送卡片時，到 GitHub 的 **Actions**，選「每日訊號」或「盤前卡片」，按 **Run workflow**。
 
 ## 在自己的電腦上執行（選用）
 

@@ -40,3 +40,10 @@ jobs:
           git add paper/
           git diff --cached --quiet || git commit -m "前瞻模擬 $(TZ=Asia/Taipei date +%F)"
           git push
+
+      - name: 失敗時通知 Discord
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/notify_failure.py "收盤卡片"
