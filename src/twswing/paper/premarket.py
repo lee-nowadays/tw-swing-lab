@@ -1,4 +1,4 @@
-"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天要執行的 D3、D6 動作。
+"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天每個策略要做的事。
 
 18:30 的 D3 訊號產生時美股還沒開盤，這張卡片補上昨晚的台指期夜盤（到 05:00）與美股。美股只當參考資訊，
 不改變 D3 的動作：美股規則 D4（暫停買進）、D5（先賣出）在樣本內沒有通過，見 docs/SPEC.md。
@@ -22,8 +22,10 @@ from dotenv import find_dotenv, load_dotenv
 
 from twswing.data.finmind import FinMindClient
 from twswing.data.us import US_SYMBOLS, expected_sessions, nyse_open, to_us_prices
-from twswing.discord import COLOR_REMINDER, COLOR_WARNING, INVESTOR_WEBHOOK, post_discord, webhook_url
-from twswing.paper.d3 import STATE_PATH, TAIPEI, action_card, load_state
+from twswing.discord import (
+    COLOR_IDLE, COLOR_REMINDER, COLOR_WARNING, INVESTOR_WEBHOOK, embed_text, post_discord, webhook_url,
+)
+from twswing.paper.d3 import STATE_PATH, TAIPEI, action_line, e2_action_line, load_state, order_hint
 
 WARN_SYMBOLS = {"^SOX": "費半", "TSM": "台積電 ADR"}
 WARN_DROP = 0.03        # 費半或台積電 ADR 跌超過 3%，提醒開盤可能跳空
@@ -120,17 +122,18 @@ def warnings(summary: dict, night: dict | None) -> list[str]:
     return out
 
 
-def d3_today(state: dict, today: str) -> tuple[str, str, int] | None:
-    """前一個交易日 18:30 寫入的 D3 狀態；狀態沒有更新到今天時回傳 None。"""
-    if state.get("next_trading_day") != today:
-        return None
-    return action_card(state, when="今天")
+def state_fresh(state: dict, today: str) -> bool:
+    """前一個交易日 18:30 寫入的狀態是否更新到今天。"""
+    return state.get("next_trading_day") == today
 
 
 def todays_actions(state: dict, today: str) -> list[tuple[str, str, int]]:
-    """D3 與候選 D6 今天開盤要做的事（狀態有更新到今天的才列出）。"""
-    return [action_card(s, when="今天") for s in (state, state.get("d6"))
-            if s and s.get("next_trading_day") == today]
+    """每個策略今天開盤要做的事（狀態有更新到今天的才列出）；月初另外列出 0050 定期定額。"""
+    items = [action_line(s) for s in (state, state.get("d6")) if s and state_fresh(s, today)]
+    if state_fresh(state, today) and state.get("first_trading_day_of_month") and state.get("e2"):
+        if e2 := e2_action_line(state["e2"]):
+            items.append(e2)
+    return items
 
 
 def us_note(summary: dict) -> str:
@@ -147,15 +150,18 @@ def us_note(summary: dict) -> str:
 
 def build_premarket_embeds(today: str, summary: dict, night: dict | None, state: dict) -> list[dict]:
     lines = []
-    d3 = d3_today(state, today)
-    if not d3:
+    fresh = state_fresh(state, today)
+    if not fresh:
         lines.append(f"⚠️ 模擬帳戶狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
-    for title, description, _ in todays_actions(state, today):
-        lines += [f"**{title}**", description]
+    items = todays_actions(state, today)
+    if items:
+        lines.append("**今天開盤要做的事**")
+        lines += [line for line, _, _ in items]
+        if any(color != COLOR_IDLE for _, _, color in items):
+            lines.append(order_hint(state))
     warned = warnings(summary, night)
     if warned:
-        lines += ["", f"⚠️ **{'、'.join(warned)}**：台股開盤可能跳空下跌",
-                  "照策略執行，不用因此改變"]
+        lines += ["", f"⚠️ **{'、'.join(warned)}**：開盤可能跳空下跌，照策略執行即可"]
     notes = [n for n in (us_note(summary), "" if night else "⚠️ **台指期夜盤資料尚未更新**") if n]
     if notes:
         lines += ["", *notes]
@@ -176,7 +182,7 @@ def build_premarket_embeds(today: str, summary: dict, night: dict | None, state:
     return [{
         "title": f"🌅 盤前｜{short_date(today)}",
         "description": "\n".join(lines),
-        "color": COLOR_WARNING if warned or summary["status"] == "missing" or not night or not d3 else COLOR_REMINDER,
+        "color": COLOR_WARNING if warned or summary["status"] == "missing" or not night or not fresh else COLOR_REMINDER,
         "fields": fields,
         "footer": {"text": "・".join(footer + ["FinMind"])},
     }]
@@ -184,10 +190,12 @@ def build_premarket_embeds(today: str, summary: dict, night: dict | None, state:
 
 def notification_text(today: str, summary: dict, night: dict | None, state: dict) -> str:
     """手機推播只會顯示這一行。"""
-    titles = [title for title, _, _ in todays_actions(state, today)]
-    if not d3_today(state, today):
-        titles.insert(0, "⚠️ 模擬帳戶狀態未更新")
-    parts = [f"盤前｜{today}：{titles[0]}", *titles[1:]]
+    acts = [short for _, short, color in todays_actions(state, today) if color != COLOR_IDLE]
+    if not state_fresh(state, today):
+        head = "⚠️ 模擬帳戶狀態未更新"
+    else:
+        head = "｜".join(acts) if acts else "今天不用動作"
+    parts = [f"盤前｜{short_date(today)}：{head}"]
     warned = warnings(summary, night)
     if warned:
         parts.append(f"⚠️ {'、'.join(warned)}")
@@ -201,9 +209,7 @@ def notification_text(today: str, summary: dict, night: dict | None, state: dict
 
 
 def format_message(today: str, summary: dict, night: dict | None, state: dict) -> str:
-    card = build_premarket_embeds(today, summary, night, state)[0]
-    fields = [f"{f['name']}：{f['value'].replace(chr(10), ' ').replace('**', '')}" for f in card["fields"]]
-    return "\n".join([card["title"], card["description"].replace("**", ""), *fields, card["footer"]["text"]])
+    return embed_text(build_premarket_embeds(today, summary, night, state)[0])
 
 
 def main(argv: list[str] | None = None) -> None:

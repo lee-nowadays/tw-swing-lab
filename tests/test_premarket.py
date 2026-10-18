@@ -33,7 +33,8 @@ def test_monday_card_shows_friday_us_close_and_todays_d3_action():
     assert round(summary["rows"][0]["change"], 4) == -0.01
     card = build_premarket_embeds("2026-10-19", summary, NIGHT, STATE)[0]
     assert card["title"] == "🌅 盤前｜10/19（一）" and card["color"] == COLOR_REMINDER
-    assert "🟢 正二分批：今天買進第 1 份 00631L" in card["description"] and "166,667" in card["description"]
+    assert "🟢 **正二分批**：買第 1 份，約 4,486 股（約 16.7 萬元）" in card["description"]
+    assert "掛單：08:30–09:00 掛市價單" in card["description"]
     assert [f["name"] for f in card["fields"]] == ["台指期夜盤", *US_SYMBOLS.values()]
     assert "47,000" in card["fields"][0]["value"] and "▼ 0.5%" in card["fields"][0]["value"]
     assert "▼ 1.0%" in card["fields"][1]["value"]
@@ -119,6 +120,6 @@ def test_d6_action_is_listed_after_d3():
     state = {**STATE, "d6": d6}
     summary = us_summary(frames(WEEK), "2026-10-16", "2026-10-19")
     card = build_premarket_embeds("2026-10-19", summary, NIGHT, state)[0]
-    assert card["description"].index("正二分批：今天買進第 1 份") < card["description"].index("正二滿倉：今天買進全部資金")
+    assert card["description"].index("**正二分批**：買第 1 份") < card["description"].index("**正二滿倉**：全部資金買進")
     assert notification_text("2026-10-19", summary, NIGHT, state).startswith(
-        "盤前｜2026-10-19：🟢 正二分批：今天買進第 1 份 00631L｜🟢 正二滿倉：今天買進全部資金 00631L")
+        "盤前｜10/19（一）：🟢 正二分批 買第 1 份｜🟢 正二滿倉 全部資金買進")

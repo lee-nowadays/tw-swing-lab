@@ -1,92 +1,82 @@
 # tw-swing-lab
 
-台股策略的回測與前瞻模擬工具，目前觀察的是 00631L 波段（D3、候選 D6）與 0050 定期定額（E2）。個股短線策略已在回測中淘汰。程式只產生訊號，不自動下單。
+台股策略的模擬交易系統。每天收盤後計算訊號，用 Discord 告訴你隔天開盤要做什麼；**程式只產生訊號，不會幫你下單**。
 
-- 完整規格：[docs/SPEC.md](docs/SPEC.md)
-- 現況與日後規劃：[docs/STATUS.md](docs/STATUS.md)
+目前在模擬階段：2026-10-16 開始，觀察到 2027 年 1 月中，觀察期間不用真錢跟單。
 
-## 在 Windows 上安裝
+## 目前的策略
 
-1. 安裝 Python 3.12 以上：到 <https://www.python.org/downloads/> 下載安裝程式，安裝時**勾選「Add python.exe to PATH」**。
-2. 下載這個專案：在 GitHub 頁面按 **Code → Download ZIP** 解壓縮，或用 `git clone`。
-3. 在專案資料夾按右鍵 →「在終端機中開啟」，依序執行：
+每個策略各用 50 萬模擬，都只交易 **00631L**（元大台灣50正2，兩倍槓桿）或 **0050**。
 
-   ```powershell
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -e ".[dev]"
-   copy .env.example .env
-   ```
+| 策略 | 怎麼做 | 每年平均 | 最慘時從高點跌 |
+|---|---|---|---|
+| 🚀 **正二滿倉** | 加權指數收盤站上 40 日均線，隔天開盤用全部資金買 00631L；跌破就全部賣出 | +27% | −33% |
+| 🧩 **0050＋正二各半** | 一半資金買 0050 一直抱著，另一半照「正二滿倉」操作 | +24% | −30% |
+| 🛡️ **正二分批** | 站上 40 日均線先買 1/3；大盤短線急跌時再加碼 1/3，最多 3 份；跌破就全部賣出 | +16% | −19% |
+| 🪙 **0050 定期定額** | 每月第一個交易日買一次，模擬分 3 期（11/2、12/1、1/4） | — | — |
+| 📏 比較：0050 一直抱 | | +21% | −34% |
 
-4. 用記事本打開 `.env`，在 `FINMIND_TOKEN=` 後面貼上你的 FinMind token。要在本機推送 Discord 才需要填 webhook 網址。
+- 成效是 2015 年 4 月到 2026 年 10 月的回測，已扣手續費（6 折）、證交稅與滑價。
+- 三個正二策略都有停損：持股跌到平均成本的 −30%，隔天開盤全部賣出。
+- **怎麼選**：想賺多、不怕大跌選「正二滿倉」；想比 0050 多賺一點、跌幅也比 0050 小選「0050＋正二各半」；最在意跌幅選「正二分批」，但長期會賺得比 0050 少。
 
-之後每次開新的終端機，都要先執行 `.venv\Scripts\activate`。
+## Discord 會收到什麼
 
-## 取得歷史資料
+有兩個頻道：**投資頻道**是每天要看的，**研究頻道**放研究結論。
 
-**方法一（建議）**：使用已經打包好的 `twswing.sqlite.zip`（資料至 2026-10-16，約 132 MB），解壓縮後放到 `data\twswing.sqlite`，再執行下面的下載指令補抓新的日期。
+| 時間 | 卡片 | 內容 |
+|---|---|---|
+| 交易日 07:45 | 🌅 盤前 | 今天開盤每個策略要做的事，以及台指期夜盤、昨晚美股（費城半導體、台積電 ADR 等）。夜盤或美股大跌時會提醒「開盤可能跳空」，照策略執行即可 |
+| 交易日 18:30 | 📮 收盤 | 明天開盤每個策略要做的事（買幾股、約多少錢）、目前持倉、各模擬帳戶的金額 |
+| 每週最後一個交易日 | 📊 週報 | 累計報酬、本週報酬、最慘跌多少，以及是否在「正常範圍」內 |
+| 有新研究時 | 研究頻道 | 研究結論 |
 
-**方法二**：自己下載，免費版要跑約 6–7 小時，可隨時中斷，重跑會從斷點繼續：
+**看卡片的方法**
 
-```powershell
-python -m twswing.data.download
-```
+- 🟢 買進、🔴 賣出、⚪ 不動作。
+- 要下單時，在 **08:30–09:00 掛市價單**，盡量以開盤價成交；卡片上的股數是用前一天收盤價估算的。
+- 「正常範圍」是過去回測中，經過同樣天數時，8 成的結果落在的區間。超出範圍不代表策略失效，短期波動很正常。
+  - 3 個月時的參考：正二分批大約 −4%～+17%，正二滿倉大約 −10%～+32%。
 
-已經有資料庫時，執行同一個指令只會補抓新的日期。
+## 你要做的事
 
-## 跑回測
+| 時間 | 事項 |
+|---|---|
+| 每天 | 看投資頻道的卡片就好，觀察期間不用下單 |
+| 12 月底前 | 跟統一證券確認手續費優惠什麼時候到期、到期後是幾折 |
+| **2027 年 1 月中** | 觀察期結束，一起決定：要不要用小額真錢跟單、跟哪一個策略 |
 
-```powershell
-python -m twswing.backtest.run
-```
+## 設定（一次就好）
 
-報告會存在 `reports\` 資料夾（HTML，用瀏覽器打開）。重要的研究結論另外會推到 Discord 研究頻道。
+GitHub repo 的 **Settings → Secrets and variables → Actions** 需要三個 secret：
 
-- 預設只跑**樣本內**（2015–2021），用來調參數。
-- **樣本外**（2022 至今）只能在參數凍結後跑一次：
+| 名稱 | 內容 |
+|---|---|
+| `FINMIND_TOKEN` | FinMind 的 API token |
+| `DISCORD_INVESTOR_WEBHOOK_URL` | 投資頻道的 webhook 網址 |
+| `DISCORD_RESEARCH_WEBHOOK_URL` | 研究頻道的 webhook 網址 |
 
-  ```powershell
-  python -m twswing.backtest.run --out-of-sample --confirm-frozen
-  ```
+排程都在 GitHub Actions 上執行，不需要開電腦，也不會用到 Claude 的額度。想手動重送卡片時，到 GitHub 的 **Actions**，選「每日訊號」或「盤前卡片」，按 **Run workflow**。
 
-規則參數（停損、持有天數、資金等）在 `src\twswing\config.py`。要改規則，先改 `docs\SPEC.md`。
+## 在自己的電腦上執行（選用）
 
-## 每日訊號（D3，以及候選 D6、E2 模擬帳戶）
-
-```powershell
-python -m twswing.paper.d3            # 印出今天的訊號
-python -m twswing.paper.d3 --notify   # 同時推送到 Discord 投資頻道（.env 要有 DISCORD_INVESTOR_WEBHOOK_URL）
-```
-
-GitHub Actions 會在週一至週五台灣時間 18:30 自動執行，並把模擬帳戶寫回 `paper/`。
-
-每週最後一個交易日會加發週報（D3、D6 和回測正常範圍的比較、E2 定期定額模擬帳戶）。
-
-盤前卡片（台指期夜盤、昨晚美股＋今天 D3、D6 的動作）在週一至週五台灣時間 07:45 自動推送，也可以手動執行：
+需要 Python 3.12 以上（Windows 安裝時勾選「Add python.exe to PATH」）。在專案資料夾開終端機：
 
 ```powershell
-python -m twswing.paper.premarket --force   # 非交易日也產生，當成下一個交易日
+python -m venv .venv
+.venv\Scripts\activate
+pip install -e ".[dev]"
+copy .env.example .env      # 用記事本打開 .env，填入 FINMIND_TOKEN（要推送 Discord 才需要填 webhook）
 ```
 
-需要在 GitHub repo 的 **Settings → Secrets and variables → Actions** 設定 `FINMIND_TOKEN`、`DISCORD_INVESTOR_WEBHOOK_URL`（投資頻道）和 `DISCORD_RESEARCH_WEBHOOK_URL`（研究頻道）。
+| 指令 | 用途 |
+|---|---|
+| `python -m twswing.paper.d3 --force` | 產生收盤卡片（只印在畫面上；加 `--notify` 才會推送） |
+| `python -m twswing.paper.premarket --force` | 產生盤前卡片 |
+| `python -m twswing.data.download` | 下載或更新歷史資料（回測才需要；第一次約 6–7 小時，也可以直接用打包好的 `twswing.sqlite.zip`，解壓縮到 `data\`） |
+| `python -m pytest` | 跑測試 |
 
-## 研究結果
+## 其他文件
 
-回測與研究的結論寫成 `research/<日期>-<主題>.json`，推上 GitHub 後，`.github/workflows/research.yml` 會自動把新增的檔案推到 Discord 研究頻道。要重送某個檔案，到 **Actions → 研究結果 → Run workflow** 填入檔名。
-
-## 開發進度
-
-- [x] 1. 資料層：歷史資料下載 → SQLite
-- [x] 2. 回測引擎 + 策略 A／B／C + HTML 報告
-- [x] 3. 樣本內調參 → 樣本外驗收（通過：D3 正二趨勢加碼）
-- [x] 4. 前瞻模擬 + GitHub Actions + Discord 推播
-- [x] 5. 觀察期工具：盤前卡片（台指期夜盤、美股）、週報、E2 模擬帳戶、候選 D6、Discord 投資／研究頻道
-- [ ] 6. 觀察 3 個月（2026-10-16 起，到 2027-01 中）→ 決定是否小額真錢跟單
-
-時間表、3 個月後要決定的事、可以研究的題目：見 [docs/STATUS.md](docs/STATUS.md)「日後規劃」。
-
-## 測試
-
-```powershell
-python -m pytest
-```
+- [docs/STATUS.md](docs/STATUS.md)：目前狀況、日後規劃（給接手的開發者或 Claude）
+- [docs/SPEC.md](docs/SPEC.md)：每條規則的技術細節與所有研究的紀錄。這份文件用代號稱呼策略：D3＝正二分批、D6＝正二滿倉、P1＝0050＋正二各半、E2＝0050 定期定額

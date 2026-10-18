@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import os
+import unicodedata
 
 import requests
 
@@ -63,3 +64,33 @@ def post_discord(webhook: str, text: str, embeds: list[dict] | None = None) -> N
         payload["embeds"] = embeds
     resp = requests.post(webhook, json=payload, timeout=30)
     resp.raise_for_status()
+
+
+def display_width(text: str) -> int:
+    """中文字在等寬字型裡佔兩格。"""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def code_table(rows: list[list[str]], align: str) -> str:
+    """Discord 程式碼區塊是等寬字型，用來對齊數字。align 每欄一個字：l 靠左、r 靠右。
+
+    中文名稱放在最後一欄靠左：手機字型裡中文字寬不一定剛好兩格，放最後就不會讓後面的欄位跑掉。
+    """
+    rows = [[str(c) for c in r] for r in rows]
+    widths = [max(display_width(r[k]) for r in rows) for k in range(len(align))]
+    lines = []
+    for r in rows:
+        cells = [c + " " * (w - display_width(c)) if a == "l" else " " * (w - display_width(c)) + c
+                 for c, w, a in zip(r, widths, align)]
+        lines.append("  ".join(cells).rstrip())
+    return "```\n" + "\n".join(lines) + "\n```"
+
+
+def embed_text(embed: dict) -> str:
+    """卡片的純文字版，給終端機與 GitHub Actions 的紀錄看。"""
+    lines = [embed["title"], embed.get("description", "")]
+    for f in embed.get("fields", []):
+        lines += [f"[{f['name']}]", f["value"].replace("```", "").strip("\n")]
+    if embed.get("footer"):
+        lines.append(f"（{embed['footer']['text']}）")
+    return "\n".join(line for line in lines if line).replace("**", "")

@@ -26,7 +26,7 @@ jobs:
       - name: 安裝
         run: pip install -e .
 
-      - name: 推送台指期夜盤、昨晚美股與今天的 D3、D6 動作
+      - name: 產生盤前卡片並推送 Discord
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_INVESTOR_WEBHOOK_URL: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}

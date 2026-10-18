@@ -34,42 +34,6 @@ def report_for(index_close, start=None, expectations=None, d6_start=None, **kw):
                         d6_expectations=expectations)
 
 
-def test_first_day_above_ma_buys_first_tranche():
-    r = report_for(list(np.linspace(100, 130, N)))
-    msg = format_message(r)
-    assert "買進第 1 份" in msg and "約 166,667 元" in msg
-    assert "空手" in msg
-
-
-def test_holding_and_falling_below_ma_sells_everything():
-    rising = list(np.linspace(100, 130, N - 1))
-    r = report_for(rising + [100.0], start=DATES[60])
-    assert r["position"] is not None
-    assert "賣出全部" in format_message(r) and "跌破均線" in format_message(r)
-
-
-def test_new_oversold_day_adds_a_tranche():
-    # 連跌兩天：RSI(2) 由 22 跌到 9（新一次超賣），收盤仍在 40 日均線之上
-    rising = list(np.linspace(100, 130, N - 2))
-    r = report_for(rising + [129.0, 128.0], start=DATES[60])
-    msg = format_message(r)
-    assert "加碼第 2 份" in msg
-
-
-def test_no_action_when_holding_in_uptrend():
-    r = report_for(list(np.linspace(100, 130, N)), start=DATES[60])
-    assert "明天不動作" in format_message(r)
-    assert r["equity"] > 0 and r["benchmark_equity"] == 500_000
-
-
-def test_monthly_reminder_before_first_trading_day_of_month():
-    r = report_for(list(np.linspace(100, 130, N)))
-    assert r["next_trading_day"] == "2026-10-01"
-    assert "0050 定期定額日" in format_message(r)
-    r2 = report_for(list(np.linspace(100, 130, N)), calendar_extra=())
-    assert "定期定額" not in format_message(r2)
-
-
 def test_save_outputs_writes_plain_json_and_history(tmp_path):
     r = report_for(list(np.linspace(100, 130, N)), start=DATES[60])
     save_outputs(r, tmp_path / "state.json", tmp_path / "history.csv")
@@ -95,34 +59,55 @@ def check_discord_limits(embeds):
     assert total <= 6000
 
 
-def test_buy_card_leads_with_action_and_amount():
-    r = report_for(list(np.linspace(100, 130, N)))
+RISING = list(np.linspace(100, 130, N))
+
+
+# ---------- 每日卡片：一張卡講完明天每個策略要做的事 ----------
+
+def test_card_lists_every_strategy_with_shares_and_amount():
+    r = report_for(RISING, d6_start=DATES[-1])  # 9/30 剛站上均線；10/1 是月初
     card = build_embeds(r)[0]
-    assert card["title"] == "🟢 正二分批：明天買進第 1 份 00631L" and card["color"] == COLOR_BUY
-    assert "166,667" in card["description"] and "8,333" in card["description"]
-    assert [f["name"] for f in card["fields"]] == ["🌡️ 大盤", "📋 持倉", "💰 模擬帳戶", "📊 同期 0050"]
-    assert notification_text(r).endswith("🟢 正二分批：明天買進第 1 份 00631L")
+    assert card["title"] == "📮 明天（10/01）開盤要做的事" and card["color"] == COLOR_BUY
+    lines = card["description"].splitlines()
+    assert lines == [
+        "🟢 **正二分批**：買第 1 份，約 8,333 股（約 16.7 萬元）",
+        "🟢 **正二滿倉**：全部資金買進，約 25,000 股（約 50 萬元）",
+        "🟢 **0050 定期定額**：買第 1 期（共 3 期），約 16.7 萬元",
+        "掛單：08:30–09:00 掛市價單（股數以 09/30 收盤 20.00 估算）",
+    ]
+    assert [f["name"] for f in card["fields"]] == ["🌡️ 大盤", "📋 持倉", "💰 模擬帳戶（自 09/30 起）"]
+    account = card["fields"][2]["value"]
+    assert account.startswith("```") and "正二滿倉" in account and "0050＋正二各半" in account and "0050 一直抱" in account
+    assert notification_text(r) == "09/30 收盤｜明天：🟢 正二分批 買第 1 份｜🟢 正二滿倉 全部資金買進｜🟢 0050 定期定額 第 1 期"
+    assert "D3" not in card["description"] + account and "D6" not in notification_text(r)
     check_discord_limits(build_embeds(r))
 
 
-def test_sell_and_idle_cards():
-    sell = build_embeds(report_for(list(np.linspace(100, 130, N - 1)) + [100.0], start=DATES[60]))[0]
-    assert sell["title"].startswith("🔴") and sell["color"] == COLOR_SELL and "跌破均線" in sell["description"]
-    idle = build_embeds(report_for(list(np.linspace(100, 130, N)), start=DATES[60]))[0]
-    assert idle["title"] == "⚪ 正二分批：明天不動作" and idle["color"] == COLOR_IDLE and "續抱" in idle["description"]
-    assert "份" in idle["fields"][1]["value"]
+def test_sell_and_add_lines():
+    sell = report_for(RISING[:-1] + [100.0], start=DATES[60])
+    card = build_embeds(sell)[0]
+    assert card["description"].startswith("🔴 **正二分批**：全部賣出（跌破均線）") and card["color"] == COLOR_SELL
+    assert "全部賣出（跌破均線）" in format_message(sell)
+    # 連跌兩天：RSI(2) 由 22 跌到 9（新一次超賣），收盤仍在 40 日均線之上
+    add = report_for(list(np.linspace(100, 130, N - 2)) + [129.0, 128.0], start=DATES[60])
+    assert "加碼第 2 份" in build_embeds(add)[0]["description"]
 
 
-def test_monthly_reminder_is_a_separate_card():
-    cards = build_embeds(report_for(list(np.linspace(100, 130, N))))
-    assert len(cards) == 2 and "定期定額" in cards[1]["description"]
-    assert len(build_embeds(report_for(list(np.linspace(100, 130, N)), calendar_extra=()))) == 1
+def test_idle_card_when_nothing_to_do():
+    r = report_for(RISING, start=DATES[0])  # 持有中，0050 定期定額 3 期已買完
+    card = build_embeds(r)[0]
+    assert card["title"] == "⚪ 明天（10/01）不用動作" and card["color"] == COLOR_IDLE
+    assert card["description"] == "⚪ **正二分批**：不動作（續抱）"
+    assert card["fields"][1]["value"].startswith("正二分批：") and "/3 份" in card["fields"][1]["value"]
+    assert notification_text(r) == "09/30 收盤｜明天不用動作"
 
 
-# ---------- E2 定期定額模擬帳戶與週報 ----------
+def test_no_month_start_line_without_calendar():
+    card = build_embeds(report_for(RISING, calendar_extra=()))[0]
+    assert card["title"] == "📮 明天開盤要做的事" and "定期定額" not in card["description"]
 
-RISING = list(np.linspace(100, 130, N))
 
+# ---------- 0050 定期定額（模擬 3 期） ----------
 
 def test_e2_starts_on_first_trading_day_of_next_month():
     r = report_for(RISING, start=DATES[60])
@@ -130,22 +115,16 @@ def test_e2_starts_on_first_trading_day_of_next_month():
     assert e2["start"] == "2026-08-03"
     assert e2["installments_done"] == 2 and e2["invested"] == pytest.approx(2 * 500_000 / 3, rel=0.01)
     assert "e2_equity" in r["history"].columns
-    # 月初提醒寫出下一期
-    reminder = build_embeds(r)[-1]
-    assert "開盤買第 3 期（共 3 期），約 166,667 元" in reminder["description"]
-
-
-def test_e2_finishes_after_three_installments():
-    r = report_for(RISING, start=DATES[0])  # 6、7、8 月各買一期
-    assert r["e2"]["installments_done"] == 3
-    assert "3 期已全部買完" in build_embeds(r)[-1]["description"]
+    assert "買第 3 期（共 3 期），約 16.7 萬元" in build_embeds(r)[0]["description"]
 
 
 def test_e2_not_started_yet():
     r = report_for(RISING)
     assert r["e2"]["start"] == "2026-10-01" and r["e2"]["installments_done"] == 0
-    assert "開盤買第 1 期" in build_embeds(r)[-1]["description"]
+    assert "買第 1 期" in build_embeds(r)[0]["description"]
 
+
+# ---------- 週報 ----------
 
 EXPECT = pd.DataFrame([{"days": n, "ret_p10": -0.05, "ret_p50": 0.01, "ret_p90": 0.10,
                         "mdd_p10": -0.08, "mdd_p50": -0.03} for n in range(1, 200)])
@@ -160,9 +139,10 @@ def test_weekly_card_on_last_trading_day_of_week():
     cards = build_embeds(r)
     card = cards[-1]
     assert card["title"] == "📊 週報｜09/28～09/30"
-    assert [f["name"] for f in card["fields"]] == ["📈 正二分批 報酬", "📉 正二分批 回撤", "🪙 0050 定期定額", "📊 同期 0050", "🔁 交易"]
-    assert "回測同天數 -5.0% ～ +10.0%" in card["fields"][0]["value"]
-    assert "已買 **2**/3 期" in card["fields"][2]["value"]
+    assert [f["name"] for f in card["fields"]] == [
+        "💰 累計報酬｜本週", "📉 最慘時從高點跌多少", "🧭 正常範圍（過去同樣天數，8 成落在）", "🪙 0050 定期定額", "🔁 本週賣出"]
+    assert "-5% ~ +10%  正二分批" in card["fields"][2]["value"]
+    assert card["fields"][3]["value"].startswith("已買 2/3 期")
     check_discord_limits(cards)
     # 同一週還有交易日就沒有週報
     assert report_for(RISING, start=DATES[60], expectations=EXPECT)["weekly"] is None
@@ -174,31 +154,20 @@ def test_weekly_card_warns_when_worse_than_backtest():
     r = report_for(falling, start=DATES[60], expectations=EXPECT, etf_close=etf, calendar_extra=("2026-10-05",))
     card = build_embeds(r)[-1]
     assert r["weekly"]["max_drawdown"] < -0.08
-    assert card["color"] == COLOR_WARNING and "⚠️" in card["description"]
+    assert card["color"] == COLOR_WARNING and "⚠️ 正二分批" in card["description"]
 
 
-# ---------- D6 一次買滿（候選）與 D3 並行 ----------
+# ---------- 正二滿倉（D6）與正二分批並行 ----------
 
-def test_d6_runs_alongside_d3_with_its_own_card():
-    r = report_for(RISING, d6_start=DATES[-1])
-    d6 = r["d6"]
-    assert d6["key"] == "D6" and d6["pending"]["buy_amount"] == pytest.approx(500_000)
-    cards = build_embeds(r)
-    assert cards[1]["title"] == "🟢 正二滿倉：明天買進全部資金 00631L" and "500,000" in cards[1]["description"]
-    assert [f["name"] for f in cards[1]["fields"]] == ["📋 持倉", "💰 模擬帳戶"]
-    assert notification_text(r).endswith("🟢 正二分批：明天買進第 1 份 00631L｜🟢 正二滿倉：明天買進全部資金 00631L")
-    assert "正二滿倉：明天買進全部資金" in format_message(r)
-
-
-def test_d6_holding_shows_full_position_and_weekly_field(tmp_path):
+def test_d6_holding_and_weekly(tmp_path):
     r = report_for(RISING, start=DATES[60], d6_start=DATES[60], expectations=EXPECT, calendar_extra=("2026-10-05",))
-    assert build_embeds(r)[1]["title"] == "⚪ 正二滿倉：明天不動作"
-    assert "全部資金" in build_embeds(r)[1]["fields"][0]["value"]
+    main = build_embeds(r)[0]
+    assert "⚪ **正二滿倉**：不動作（續抱）" in main["description"]
+    assert "正二滿倉：全部資金｜成本" in main["fields"][1]["value"]
     weekly = build_embeds(r)[-1]
-    assert "🚀 正二滿倉" in [f["name"] for f in weekly["fields"]]
+    assert "正二滿倉" in weekly["fields"][0]["value"] and "0050＋正二各半" in weekly["fields"][0]["value"]
     p1 = r["p1_weekly"]
     assert p1["return"] == pytest.approx((r["d6"]["equity"] / 500_000 - 1 + r["benchmark_equity"] / 500_000 - 1) / 2, abs=1e-4)
-    assert "🧩 0050＋正二各半" in [f["name"] for f in weekly["fields"]]
     check_discord_limits(build_embeds(r))
     save_outputs(r, tmp_path / "state.json", tmp_path / "d3.csv", tmp_path / "d6.csv")
     state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
@@ -208,4 +177,5 @@ def test_d6_holding_shows_full_position_and_weekly_field(tmp_path):
 
 def test_without_d6_start_there_is_no_d6():
     r = report_for(RISING)
-    assert r["d6"] is None and len(build_embeds(r)) == 2
+    assert r["d6"] is None and len(build_embeds(r)) == 1
+    assert "正二滿倉" not in build_embeds(r)[0]["fields"][2]["value"]
