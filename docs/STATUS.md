@@ -46,7 +46,7 @@
 | 回測資料 | `data/market/*.csv`（加權指數、0050、00631L、除權息與分割、5 項美股），`python -m twswing.data.market` 每次整段重抓（約 12 次查詢），新資料比舊的少時不覆蓋。`.github/workflows/market-data.yml` 週一至週五 19:05 更新並 commit；`--build-db` 轉成回測用 SQLite，和完整資料庫的結果相同 |
 | 每月回測 | `python -m twswing.paper.monthly`：資料最新一天是今天、且是月初第一個交易日時，結算到上個月底，推到研究頻道（`--force` 測試用） |
 | 每日複盤 | 18:30 收盤卡片的「🔍 今日複盤」：加權與 00631L 漲跌、核對昨天計畫的買賣今天有沒有照做（讀上一份狀態檔）、各帳戶今日損益、是否在正常範圍內 |
-| 每週複盤 | 每週五 19:40 由排程喚醒專門的複盤對話（Sonnet 5.5），照 `docs/REVIEW.md` 檢查一週，寫 `research/<日期>-weekly-review.json` 推到研究頻道 |
+| 每週複盤 | 每週五 19:40 由排程（trigger `trig_01LAXi7VeAZy3gvhKxUew1tj`，`CRON_TZ=Asia/Taipei 40 19 * * 5`）喚醒專門的複盤對話（session `session_017pHZGP9yGyEo369JacdL2y`，Sonnet 5.5，連著這個 repo），照 `docs/REVIEW.md` 檢查一週，寫 `research/<日期>-weekly-review.json` 推到研究頻道。會用到使用者的 Claude 額度 |
 | 研究結論 | `research/<日期>-<主題>.json` 推上 main 後，`.github/workflows/research.yml` 自動推到研究頻道（只送新增的檔案；手動觸發可重送） |
 | Discord | 投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`、研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`；共用程式在 `src/twswing/discord.py`，送出前檢查長度限制 |
 | 失敗通知 | 四個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
