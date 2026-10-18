@@ -55,3 +55,8 @@ def test_table_field_in_note(tmp_path):
     _, embeds = load_note(write(tmp_path, {"cards": [{"title": "t", "fields": [
         {"name": "每年平均報酬", "table": {"columns": ["", "A"], "rows": [["D6", "+23%"]]}}]}]}))
     assert embeds[0]["fields"][0]["value"].startswith("```") and "+23%" in embeds[0]["fields"][0]["value"]
+
+
+def test_table_without_header_puts_names_last():
+    text = render_table(["", "", ""], [["+1.2%", "+1.2%", "正二分批"], ["-0.3%", "+10.5%", "0050 一直抱"]])
+    assert text.strip("`\n").splitlines() == ["+1.2%   +1.2%  正二分批", "-0.3%  +10.5%  0050 一直抱"]

@@ -29,9 +29,9 @@ def market(index_close, etf_close=None, calendar_extra=("2026-10-01",)):
     )
 
 
-def report_for(index_close, start=None, expectations=None, d6_start=None, **kw):
+def report_for(index_close, start=None, expectations=None, d6_start=None, prev_state=None, **kw):
     return build_report(market(index_close, **kw), start or DATES[-1], Config(), expectations, d6_start=d6_start,
-                        d6_expectations=expectations)
+                        d6_expectations=expectations, prev_state=prev_state)
 
 
 def test_save_outputs_writes_plain_json_and_history(tmp_path):
@@ -75,7 +75,8 @@ def test_card_lists_every_strategy_with_shares_and_amount():
         "🟢 **0050 定期定額**：買第 1 期（共 3 期），約 16.7 萬元",
         "掛單：08:30–09:00 掛市價單（股數以 09/30 收盤 20.00 估算）",
     ]
-    assert [f["name"] for f in card["fields"]] == ["🌡️ 大盤", "📋 持倉", "💰 模擬帳戶（自 09/30 起）"]
+    assert [f["name"] for f in card["fields"]] == ["🔍 今日複盤", "📋 持倉", "💰 模擬帳戶（自 09/30 起）"]
+    assert card["fields"][0]["value"].startswith("加權 130（+0.2%）｜站上 40 日均線")
     account = card["fields"][2]["value"]
     assert account.startswith("```") and "正二滿倉" in account and "0050＋正二各半" in account and "0050 一直抱" in account
     assert notification_text(r) == "09/30 收盤｜明天：🟢 正二分批 買第 1 份｜🟢 正二滿倉 全部資金買進｜🟢 0050 定期定額 第 1 期"
@@ -179,3 +180,38 @@ def test_without_d6_start_there_is_no_d6():
     r = report_for(RISING)
     assert r["d6"] is None and len(build_embeds(r)) == 1
     assert "正二滿倉" not in build_embeds(r)[0]["fields"][2]["value"]
+
+
+# ---------- 今日複盤：核對昨天的計畫今天有沒有照做 ----------
+
+def yesterday(plan, position=None, **extra):
+    return {"next_trading_day": DATES[-1], "pending": plan, "position": position, **extra}
+
+
+BUY_PLAN = {"exit": "", "buy_amount": 166_666.0, "tranches_held": 0, "tranches_max": 3}
+
+
+def test_review_confirms_planned_buy_was_filled_at_open():
+    r = report_for(RISING, start=DATES[-2], prev_state=yesterday(BUY_PLAN))
+    assert r["executions"] == ["✅ 正二分批：買進 8,317 股，成交 20.02（開盤 20.00）"]
+    review = build_embeds(r)[0]["fields"][0]["value"]
+    assert "✅ 正二分批：買進" in review and "```" in review  # 今日損益表
+
+
+def test_review_flags_planned_buy_that_did_not_happen():
+    r = report_for(RISING, prev_state=yesterday(BUY_PLAN))  # 今天才開始模擬，帳戶沒有買進
+    assert r["executions"] == ["⚠️ 正二分批：計畫買進但沒有成交（可能漲停鎖死）"]
+
+
+def test_review_confirms_sale_with_trade_return():
+    falling = RISING[:-2] + [100.0, 100.0]
+    held = report_for(RISING[:-1] + [129.9], start=DATES[60])["position"]
+    r = report_for(falling, start=DATES[60], prev_state=yesterday(
+        {"exit": "跌破均線", "buy_amount": 0.0, "tranches_held": 1, "tranches_max": 3}, held))
+    assert len(r["executions"]) == 1 and r["executions"][0].startswith("✅ 正二分批：已全部賣出，這筆 ")
+    assert r["executions"][0].endswith("（跌破均線）")
+
+
+def test_review_skips_check_when_state_is_not_from_previous_trading_day():
+    stale = {**yesterday(BUY_PLAN), "next_trading_day": DATES[-2]}
+    assert report_for(RISING, start=DATES[-2], prev_state=stale)["executions"] == []

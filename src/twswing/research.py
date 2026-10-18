@@ -36,7 +36,9 @@ COLORS = {"good": COLOR_BUY, "bad": COLOR_SELL, "neutral": COLOR_IDLE, "info": C
 
 
 def render_table(columns: list[str], rows: list[list[str]]) -> str:
-    """第一欄靠左，其餘靠右。"""
+    """有標題時第一欄靠左、其餘靠右；標題全空時不印標題列，名稱放在最後一欄靠左。"""
+    if not any(columns):
+        return code_table(rows, "r" * (len(columns) - 1) + "l")
     return code_table([columns] + rows, "l" + "r" * (len(columns) - 1))
 
 
