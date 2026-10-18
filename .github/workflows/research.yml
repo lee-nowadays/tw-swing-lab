@@ -52,3 +52,10 @@ jobs:
           DISCORD_RESEARCH_WEBHOOK_URL: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
           FILES: ${{ steps.notes.outputs.files }}
         run: python -m twswing.research $FILES --notify
+
+      - name: 失敗時通知 Discord
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/notify_failure.py "研究結果推送"

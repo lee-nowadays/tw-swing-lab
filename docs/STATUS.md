@@ -45,6 +45,7 @@
 | 週報 | 收盤工作在本週最後一個交易日加發。正常範圍表 `paper/d3_expectations.csv`、`paper/d6_expectations.csv`（`python -m twswing.paper.expectations [--strategy D6]`，需本機資料庫） |
 | 研究結論 | `research/<日期>-<主題>.json` 推上 main 後，`.github/workflows/research.yml` 自動推到研究頻道（只送新增的檔案；手動觸發可重送） |
 | Discord | 投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`、研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`；共用程式在 `src/twswing/discord.py`，送出前檢查長度限制 |
+| 失敗通知 | 三個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
 | 回測 | `python -m twswing.backtest.run --strategies <代號>`，一份報告最多 3 個策略；2022 年以後的結果加 `--out-of-sample --confirm-frozen` |
 | 資料庫 | `data/twswing.sqlite`（不進 git，資料至 2026-10-16，含個股日K、三大法人、除權息、美股、月營收；壓縮檔已直接傳給使用者） |
 | 測試 | `python -m pytest`（107 個） |
