@@ -22,7 +22,7 @@ from twswing.backtest.etf import AccumulationRules, LeveragedRules, load_bars, r
 from twswing.backtest.metrics import benchmark_equity, check_criteria, summarize
 from twswing.backtest.panel import load_panel
 from twswing.backtest.report import build_payload, write_report
-from twswing.backtest.momentum import industry_targets, market_risk_off, momentum_targets
+from twswing.backtest.momentum import breakout_targets, industry_targets, market_risk_off, momentum_targets
 from twswing.backtest.rebalance import run_rebalance
 from twswing.backtest.revenue import revenue_targets
 from twswing.config import Config
@@ -67,6 +67,7 @@ PORTFOLIOS = {
     "R1": ("月營收成長", TOPS, ("營收期間", (1, 3, 6), "{} 個月"), (10, 3)),
     "M1": ("強勢股動能", TOPS, LOOKBACKS, (10, 60)),
     "M2": ("強勢股動能＋大盤濾網", TOPS, LOOKBACKS, (10, 60)),
+    "M3": ("剛起漲強勢股", TOPS, ("漲幅上限", (0.3, 0.5, 0.8), "{:.0%}"), (10, 0.5)),
     "S1": ("產業輪動", ("產業數", (1, 2, 3), "{} 個"), LOOKBACKS, (2, 60)),
 }
 INDUSTRY_SIZES = {1: 10, 2: 5, 3: 3}  # S1：產業數 → 每個產業買幾檔
@@ -94,7 +95,7 @@ ACCUMULATION = {
     "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
 ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
-IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "P1", "P2", "R1", "M1", "M2", "S1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
+IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "P1", "P2", "R1", "M1", "M2", "M3", "S1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:
@@ -227,6 +228,8 @@ def main(argv: list[str] | None = None) -> None:
             """a、b 是敏感度的兩個軸（見 PORTFOLIOS）。"""
             if key == "R1":
                 targets, size, off = revenue_targets(panel, revenue, a, b, start, end), a, None
+            elif key == "M3":
+                targets, size, off = breakout_targets(panel, a, b, 60, start, end), a, None
             elif key == "S1":
                 per = INDUSTRY_SIZES[a]
                 targets, size, off = industry_targets(panel, industries, a, per, b, start, end), a * per, None

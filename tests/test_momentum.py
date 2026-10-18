@@ -1,7 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from twswing.backtest.momentum import industry_targets, market_risk_off, momentum_targets, past_returns
+from twswing.backtest.momentum import (
+    breakout_targets, industry_targets, market_risk_off, momentum_targets, past_returns,
+)
 from twswing.backtest.panel import Panel
 from twswing.backtest.rebalance import run_rebalance
 from twswing.config import Config
@@ -11,16 +13,16 @@ STOCKS = ["A", "B", "C", "D", "E", "F"]
 N = len(DATES)
 
 
-def panel(growth, index=None):
+def panel(growth, index=None, dates=DATES):
     """每檔每天固定成長 growth[股票]。"""
-    close = pd.DataFrame({s: 100 * (1 + g) ** np.arange(N) for s, g in growth.items()}, index=DATES)
+    close = pd.DataFrame({s: 100 * (1 + g) ** np.arange(len(dates)) for s, g in growth.items()}, index=dates)
     return Panel(
         open=close.copy(), high=close * 1.01, low=close * 0.99, close=close,
-        volume=pd.DataFrame(1000.0, index=DATES, columns=close.columns),
-        trust_net=pd.DataFrame(index=DATES, columns=close.columns, dtype=float),
-        in_universe=pd.DataFrame(True, index=DATES, columns=close.columns),
-        index_close=pd.Series(100.0, index=DATES) if index is None else index,
-        benchmark_close=pd.Series(100.0, index=DATES), names={s: s for s in close.columns},
+        volume=pd.DataFrame(1000.0, index=dates, columns=close.columns),
+        trust_net=pd.DataFrame(index=dates, columns=close.columns, dtype=float),
+        in_universe=pd.DataFrame(True, index=dates, columns=close.columns),
+        index_close=pd.Series(100.0, index=dates) if index is None else index,
+        benchmark_close=pd.Series(100.0, index=dates), names={s: s for s in close.columns},
     )
 
 
@@ -64,3 +66,15 @@ def test_market_filter_sells_everything_and_waits_for_next_rebalance():
     sold = res.trades[res.trades["exit_reason"] == "大盤濾網"]
     assert set(sold["exit_date"]) == {"2020-03-17"}
     assert res.positions["2020-04-15"] == 0 and res.positions["2020-05-04"] == 2
+
+
+def test_breakout_skips_overheated_and_stocks_far_below_their_high():
+    growth = {"A": 0.012, "B": 0.004, "C": 0.002, "D": 0.001, "E": -0.001, "F": 0.0}
+    p = panel(growth, dates=pd.Index(pd.bdate_range("2020-01-01", "2020-12-31").strftime("%Y-%m-%d")))
+    # D 年初曾經高很多：現在離高點超過 5%，不算剛創新高
+    p.close.iloc[:10, p.close.columns.get_loc("D")] = 500.0
+    # 9/1 的 60 日漲幅：A 約 +105%（過熱）、B +27%、C +13%、D +6%（離高點太遠）、E 下跌、F 0%
+    targets = breakout_targets(p, 3, 0.5, 60, "2020-09-01", "2020-09-30")
+    assert targets == {"2020-09-01": ["B", "C", "F"]}
+    # 資料不到 120 天時，還算不出一年高點
+    assert breakout_targets(p, 3, 0.5, 60, "2020-04-01", "2020-04-30") == {"2020-04-01": []}
