@@ -25,6 +25,8 @@
     "drawdown": 0.0,
     "max_drawdown": 0.0,
     "benchmark_return": 0.0,
+    "benchmark_week_return": 0.0,
+    "benchmark_max_drawdown": 0.0,
     "trades_total": 0,
     "trades_week": [],
     "judgment": {
@@ -78,6 +80,8 @@
       "drawdown": 0.0,
       "max_drawdown": 0.0,
       "benchmark_return": 0.0,
+      "benchmark_week_return": 0.0,
+      "benchmark_max_drawdown": 0.0,
       "trades_total": 0,
       "trades_week": [],
       "judgment": {
@@ -91,5 +95,10 @@
         "mdd_status": "normal"
       }
     }
+  },
+  "p1_weekly": {
+    "return": 0.0,
+    "max_drawdown": 0.0,
+    "week_return": 0.0
   }
 }
