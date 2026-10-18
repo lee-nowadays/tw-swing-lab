@@ -1,4 +1,4 @@
-"""跟著趨勢的題材股：M1／M2 強勢股動能、S1 產業輪動。規則見 docs/SPEC.md「題目 4」。
+"""跟著趨勢的題材股：M1／M2 強勢股動能、M3 剛起漲強勢股、S1 產業輪動。規則見 docs/SPEC.md「題目 4」。
 
 每月第一個交易日開盤換股，用前一個交易日的收盤計算過去 lookback 個交易日的漲幅（還原價），只在當月標的池內挑選。
 """
@@ -11,6 +11,7 @@ from twswing.backtest.panel import Panel
 from twswing.indicators import sma
 
 MIN_INDUSTRY_MEMBERS = 3
+HIGH_WINDOW, HIGH_MIN_DAYS, NEAR_HIGH = 245, 120, 0.05  # M3：近一年高點（至少半年資料）的 5% 以內
 
 
 def month_first_days(dates: pd.Index) -> list[str]:
@@ -34,6 +35,21 @@ def rebalance_window(p: Panel, start: str, end: str) -> list[str]:
 
 def momentum_targets(p: Panel, top_n: int, lookback: int, start: str, end: str) -> dict[str, list[str]]:
     return {day: past_returns(p, day, lookback).index[:top_n].tolist() for day in rebalance_window(p, start, end)}
+
+
+def breakout_targets(
+    p: Panel, top_n: int, max_gain: float, lookback: int, start: str, end: str,
+) -> dict[str, list[str]]:
+    """M3：接近一年新高、但過去 lookback 日漲幅在 0～max_gain 之間的股票，取漲幅最大的 top_n 檔。"""
+    high = p.close.rolling(HIGH_WINDOW, min_periods=HIGH_MIN_DAYS).max()
+    targets = {}
+    for day in rebalance_window(p, start, end):
+        i = p.dates.get_loc(day)
+        r = past_returns(p, day, lookback)
+        near = p.close.iloc[i - 1] >= high.iloc[i - 1] * (1 - NEAR_HIGH)
+        ok = r[(r >= 0) & (r <= max_gain) & near.reindex(r.index).fillna(False)]
+        targets[day] = ok.index[:top_n].tolist()
+    return targets
 
 
 def industry_targets(
