@@ -1,0 +1,58 @@
+name: 回測資料更新
+
+on:
+  schedule:
+    - cron: "5 11 * * 1-5"  # 台灣時間週一至週五 19:05（收盤卡片之後）
+  workflow_dispatch:
+    inputs:
+      report:
+        description: "不管是不是月初，都推送一張回測成效卡片（測試用）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e .
+
+      - name: 更新加權指數、0050、00631L 與美股資料
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python -m twswing.data.market
+
+      - name: 寫回 data/market
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market/
+          git diff --cached --quiet || git commit -m "回測資料 $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase origin main
+          git push
+
+      - name: 月初推送回測成效
+        env:
+          DISCORD_RESEARCH_WEBHOOK_URL: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
+        run: python -m twswing.paper.monthly --notify ${{ inputs.report && '--force' || '' }}
+
+      - name: 失敗時通知 Discord
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/notify_failure.py "回測資料更新"

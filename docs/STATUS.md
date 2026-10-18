@@ -43,12 +43,14 @@
 | 狀態檔 | `paper/d3_state.json`（D6 在 `d6`、E2 在 `e2`），每日資產 `paper/d3_history.csv`、`paper/d6_history.csv` |
 | 盤前卡片 | `python -m twswing.paper.premarket [--notify] [--force]`；`.github/workflows/premarket.yml`，週一至週五 07:45。讀狀態檔列出今天的動作，加上台指期夜盤（FinMind `TaiwanFuturesDaily`）與美股；資料未更新時每 5 分鐘重查到 08:20 |
 | 週報 | 收盤工作在本週最後一個交易日加發。正常範圍表 `paper/d3_expectations.csv`、`paper/d6_expectations.csv`（`python -m twswing.paper.expectations [--strategy D6]`，需本機資料庫） |
+| 回測資料 | `data/market/*.csv`（加權指數、0050、00631L、除權息與分割、5 項美股），`python -m twswing.data.market` 每次整段重抓（約 12 次查詢），新資料比舊的少時不覆蓋。`.github/workflows/market-data.yml` 週一至週五 19:05 更新並 commit；`--build-db` 轉成回測用 SQLite，和完整資料庫的結果相同 |
+| 每月回測 | `python -m twswing.paper.monthly`：資料最新一天是今天、且是月初第一個交易日時，結算到上個月底，推到研究頻道（`--force` 測試用） |
 | 研究結論 | `research/<日期>-<主題>.json` 推上 main 後，`.github/workflows/research.yml` 自動推到研究頻道（只送新增的檔案；手動觸發可重送） |
 | Discord | 投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`、研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`；共用程式在 `src/twswing/discord.py`，送出前檢查長度限制 |
-| 失敗通知 | 三個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
+| 失敗通知 | 四個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
 | 回測 | `python -m twswing.backtest.run --strategies <代號>`，一份報告最多 3 個策略；2022 年以後的結果加 `--out-of-sample --confirm-frozen` |
-| 資料庫 | `data/twswing.sqlite`（不進 git，資料至 2026-10-16，含個股日K、三大法人、除權息、美股、月營收；壓縮檔已直接傳給使用者） |
-| 測試 | `python -m pytest`（107 個） |
+| 完整資料庫 | `data/twswing.sqlite`（不進 git，約 420 MB，資料至 2026-10-16，含個股日K、三大法人、除權息、美股、月營收；壓縮檔已直接傳給使用者）。只有個股研究需要；增量更新一次約 4,100 次查詢、7 小時，使用者選擇不排程（2026-10-18） |
+| 測試 | `python -m pytest`（110 個） |
 
 ## 研究原則
 
