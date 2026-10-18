@@ -3,7 +3,7 @@ import json
 import pytest
 
 from twswing.discord import COLOR_BUY, COLOR_REMINDER, check_limits, webhook_url
-from twswing.research import load_note
+from twswing.research import load_note, render_table
 
 
 def write(tmp_path, note):
@@ -41,3 +41,17 @@ def test_webhook_names(monkeypatch):
         webhook_url("DISCORD_RESEARCH_WEBHOOK_URL")  # 研究頻道不會誤送到投資頻道
     monkeypatch.setenv("DISCORD_RESEARCH_WEBHOOK_URL", "https://research")
     assert webhook_url("DISCORD_RESEARCH_WEBHOOK_URL") == "https://research"
+
+
+def test_table_aligns_numbers_even_with_chinese_labels():
+    text = render_table(["", "2015-21", "2022-26"], [["D6", "+23%", "+32%"], ["一半0050", "-5%", "+100%"]])
+    lines = text.strip("`\n").splitlines()
+    assert lines[0] == "          2015-21  2022-26"
+    assert lines[1] == "D6           +23%     +32%"
+    assert lines[2] == "一半0050      -5%    +100%"  # 中文字佔兩格
+
+
+def test_table_field_in_note(tmp_path):
+    _, embeds = load_note(write(tmp_path, {"cards": [{"title": "t", "fields": [
+        {"name": "每年平均報酬", "table": {"columns": ["", "A"], "rows": [["D6", "+23%"]]}}]}]}))
+    assert embeds[0]["fields"][0]["value"].startswith("```") and "+23%" in embeds[0]["fields"][0]["value"]
