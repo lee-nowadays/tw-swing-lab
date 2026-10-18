@@ -149,13 +149,13 @@ def build_premarket_embeds(today: str, summary: dict, night: dict | None, state:
     lines = []
     d3 = d3_today(state, today)
     if not d3:
-        lines.append(f"⚠️ D3 狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
+        lines.append(f"⚠️ 模擬帳戶狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
     for title, description, _ in todays_actions(state, today):
         lines += [f"**{title}**", description]
     warned = warnings(summary, night)
     if warned:
         lines += ["", f"⚠️ **{'、'.join(warned)}**：台股開盤可能跳空下跌",
-                  "回測中暫停買進或先賣出都沒有比較好，照 D3 執行"]
+                  "照策略執行，不用因此改變"]
     notes = [n for n in (us_note(summary), "" if night else "⚠️ **台指期夜盤資料尚未更新**") if n]
     if notes:
         lines += ["", *notes]
@@ -186,7 +186,7 @@ def notification_text(today: str, summary: dict, night: dict | None, state: dict
     """手機推播只會顯示這一行。"""
     titles = [title for title, _, _ in todays_actions(state, today)]
     if not d3_today(state, today):
-        titles.insert(0, "⚠️ D3 狀態未更新")
+        titles.insert(0, "⚠️ 模擬帳戶狀態未更新")
     parts = [f"盤前｜{today}：{titles[0]}", *titles[1:]]
     warned = warnings(summary, night)
     if warned:
