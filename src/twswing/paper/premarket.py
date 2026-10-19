@@ -1,4 +1,4 @@
-"""盤前卡片：每個台股交易日 07:45，推送台指期夜盤、昨晚美股收盤與今天每個策略要做的事。
+"""盤前卡片：每個台股交易日 07:45（備援 08:05），推送台指期夜盤、昨晚美股收盤與今天每個策略要做的事。
 
 18:30 的 D3 訊號產生時美股還沒開盤，這張卡片補上昨晚的台指期夜盤（到 05:00）與美股。美股只當參考資訊，
 不改變 D3 的動作：美股規則 D4（暫停買進）、D5（先賣出）在樣本內沒有通過，見 docs/SPEC.md。
@@ -33,6 +33,7 @@ NIGHT_WARN_DROP = 0.02  # 台指期夜盤本身就是台股，門檻較低
 VIX_LEVELS = ((30, "恐慌"), (20, "緊張"))
 CLOSE_FORMAT = {"TSM": ".2f", "^VIX": ".1f"}
 POLL_SECONDS = 300
+MARKET_OPEN, MARKET_CLOSE = clock(9, 0), clock(13, 30)  # GitHub 排程延遲到開盤後：加註；收盤後：不送
 WEEKDAYS = "一二三四五六日"
 
 
@@ -148,8 +149,13 @@ def us_note(summary: dict) -> str:
     return ""
 
 
-def build_premarket_embeds(today: str, summary: dict, night: dict | None, state: dict) -> list[dict]:
-    lines = []
+def late_note(now: datetime) -> str:
+    """GitHub 的排程可能延遲一兩個小時，開盤後才送出時在卡片最上面說明。"""
+    return f"⏰ GitHub 排程延遲，{now:%H:%M} 才送出，今天已經開盤，僅供參考" if now.time() >= MARKET_OPEN else ""
+
+
+def build_premarket_embeds(today: str, summary: dict, night: dict | None, state: dict, late: str = "") -> list[dict]:
+    lines = [late] if late else []
     fresh = state_fresh(state, today)
     if not fresh:
         lines.append(f"⚠️ 模擬帳戶狀態停在 {state.get('date', '（沒有狀態檔）')}，今天的動作請以 18:30 的訊息為準")
@@ -182,20 +188,20 @@ def build_premarket_embeds(today: str, summary: dict, night: dict | None, state:
     return [{
         "title": f"🌅 盤前｜{short_date(today)}",
         "description": "\n".join(lines),
-        "color": COLOR_WARNING if warned or summary["status"] == "missing" or not night or not fresh else COLOR_REMINDER,
+        "color": COLOR_WARNING if late or warned or summary["status"] == "missing" or not night or not fresh else COLOR_REMINDER,
         "fields": fields,
         "footer": {"text": "・".join(footer + ["FinMind"])},
     }]
 
 
-def notification_text(today: str, summary: dict, night: dict | None, state: dict) -> str:
+def notification_text(today: str, summary: dict, night: dict | None, state: dict, late: str = "") -> str:
     """手機推播只會顯示這一行。"""
     acts = [short for _, short, color in todays_actions(state, today) if color != COLOR_IDLE]
     if not state_fresh(state, today):
         head = "⚠️ 模擬帳戶狀態未更新"
     else:
         head = "｜".join(acts) if acts else "今天不用動作"
-    parts = [f"盤前｜{short_date(today)}：{head}"]
+    parts = [f"盤前｜{short_date(today)}：{head}"] + (["⏰ 排程延遲，已開盤"] if late else [])
     warned = warnings(summary, night)
     if warned:
         parts.append(f"⚠️ {'、'.join(warned)}")
@@ -208,8 +214,8 @@ def notification_text(today: str, summary: dict, night: dict | None, state: dict
     return "｜".join(parts)
 
 
-def format_message(today: str, summary: dict, night: dict | None, state: dict) -> str:
-    return embed_text(build_premarket_embeds(today, summary, night, state)[0])
+def format_message(today: str, summary: dict, night: dict | None, state: dict, late: str = "") -> str:
+    return embed_text(build_premarket_embeds(today, summary, night, state, late)[0])
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -231,6 +237,9 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{today} 不是台股交易日，略過。")
             return
         today = next((d for d in calendar if d > today), today)
+    elif not args.force and now.time() >= MARKET_CLOSE:
+        print(f"{now:%H:%M} 已經收盤（排程延遲太久），盤前卡片不送了。")
+        return
     prev_day = max(d for d in calendar if d < today)
 
     deadline = datetime.combine(now.date(), clock.fromisoformat(args.deadline), TAIPEI)
@@ -248,10 +257,12 @@ def main(argv: list[str] | None = None) -> None:
         time.sleep(POLL_SECONDS)
 
     state = load_state(Path(args.state))
-    print(format_message(today, summary, night, state))
+    now = datetime.now(TAIPEI)
+    late = late_note(now) if today == now.date().isoformat() else ""
+    print(format_message(today, summary, night, state, late))
     if args.notify:
-        post_discord(webhook_url(INVESTOR_WEBHOOK), notification_text(today, summary, night, state),
-                     build_premarket_embeds(today, summary, night, state))
+        post_discord(webhook_url(INVESTOR_WEBHOOK), notification_text(today, summary, night, state, late),
+                     build_premarket_embeds(today, summary, night, state, late))
 
 
 if __name__ == "__main__":

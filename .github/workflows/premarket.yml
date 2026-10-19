@@ -3,7 +3,7 @@ name: 盤前卡片
 on:
   schedule:
     - cron: "45 23 * * 0-4"  # 台灣時間週一至週五 07:45（非交易日程式會自動略過）
-    - cron: "5 0 * * 1-5"    # 備援：08:05。07:45 已成功就略過
+    - cron: "5 0 * * 1-5"    # 備援：08:05。今天已成功送出（含手動）就略過；開盤後才啟動時卡片會註明延遲，收盤後不送
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "done=$(python3 .github/scripts/already_ran_today.py premarket.yml)" >> "$GITHUB_OUTPUT"
+        run: echo "done=$(python3 .github/scripts/already_ran_today.py premarket.yml --manual)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         if: steps.dedup.outputs.done != 'true'
