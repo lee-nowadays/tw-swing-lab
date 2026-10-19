@@ -52,8 +52,10 @@ LEVERAGED = {
     # 候選：D6 的出場改善，減少盤整時反覆被洗（2026-10-17 登記）
     "D8": ("緩衝帶出場", LeveragedRules(mode="trend", ma_days=40, exit_buffer=0.02)),
     "D9": ("連續確認出場", LeveragedRules(mode="trend", ma_days=40, exit_confirm=3)),
+    # 觀察：D6 的訊號改成月線在季線之上（2026-10-19 加入前瞻模擬；回測結果已先看過，見 SPEC）
+    "D10": ("月線×季線交叉", LeveragedRules(mode="trend", ma_days=60, fast_ma=20)),
 }
-LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20, "D4": 20, "D5": 20, "D6": 20, "D7": 20, "D8": 20, "D9": 20}
+LEVERAGED_MIN_TRADES = {"D1": 20, "D2": 100, "D3": 20, "D4": 20, "D5": 20, "D6": 20, "D7": 20, "D8": 20, "D9": 20, "D10": 20}
 # D8、D9 的敏感度：(規則欄位, 數值, 標籤)；門檻是和 D6 比（SPEC「題目 3」）
 EXIT_AXES = {"D8": ("exit_buffer", (0.01, 0.02, 0.03), "緩衝 {:.0%}"), "D9": ("exit_confirm", (2, 3, 5), "連續 {} 天")}
 # 0050 搭配 D6／D3：(名稱, 搭配的策略)；敏感度為 0050 的比例（SPEC「題目 1」）
@@ -95,7 +97,7 @@ ACCUMULATION = {
     "E2-3": ("0050 定期定額 3 期", AccumulationRules(mode="dca", installments=3)),
 }
 ACCUMULATION_GROUP = ["E1", "E2", "E3"]  # --strategies E
-IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "P1", "P2", "R1", "M1", "M2", "M3", "S1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
+IN_SAMPLE_ONLY = {"D4", "D5", "D6", "D7", "D8", "D9", "D10", "P1", "P2", "R1", "M1", "M2", "M3", "S1", "E2-3"}    # 樣本外已用掉之後才新增的版本，樣本外結果只當參考
 
 
 def with_risk(cfg: Config, stop: float, hold: int) -> Config:

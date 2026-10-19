@@ -100,5 +100,49 @@
   "executions": [
     "✅ 正二分批：買進 4,610 股，成交 36.12（開盤 36.08）",
     "✅ 正二滿倉：買進 13,832 股，成交 36.12（開盤 36.08）"
-  ]
+  ],
+  "d10": {
+    "key": "D10",
+    "name": "月線×季線交叉",
+    "date": "2026-10-19",
+    "next_trading_day": "2026-10-20",
+    "ma_days": 60,
+    "fast_ma": 20,
+    "etf_close": 36.51,
+    "etf_open": 36.08,
+    "pending": {
+      "exit": "",
+      "buy_amount": 0.0,
+      "tranches_held": 1,
+      "tranches_max": 1
+    },
+    "position": {
+      "stock_id": "00631L",
+      "name": "元大台灣50正2（1 份）",
+      "entry_date": "2026-10-19",
+      "entry_price": 36.146959248399995,
+      "shares": 13832,
+      "last_close": 36.51,
+      "unrealized_return": 0.010043465872335178,
+      "holding_days": 1,
+      "pending_exit": ""
+    },
+    "equity": 505021.5796761312,
+    "benchmark_equity": 496100.91743119265,
+    "initial_capital": 500000,
+    "start_date": "2026-10-16",
+    "trades": [],
+    "weekly": null,
+    "judgment": {
+      "days": 1,
+      "ret_low": -0.0175,
+      "ret_mid": -0.0013,
+      "ret_high": 0.0144,
+      "mdd_low": -0.0175,
+      "mdd_mid": -0.0013,
+      "ret_status": "normal",
+      "mdd_status": "normal"
+    }
+  },
+  "cross_gap": 0.045148049056435546
 }

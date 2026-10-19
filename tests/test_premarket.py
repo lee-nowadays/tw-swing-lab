@@ -129,6 +129,15 @@ def test_d6_action_is_listed_after_d3():
         "盤前｜10/19（一）：🟢 正二分批 買第 1 份｜🟢 正二滿倉 全部資金買進")
 
 
+def test_d10_holding_is_listed_last():
+    d6 = {**STATE, "key": "D6", "pending": {"exit": "跌破均線", "buy_amount": 0.0, "tranches_held": 1, "tranches_max": 1},
+          "position": {"shares": 13832}}
+    d10 = {**d6, "key": "D10", "fast_ma": 20, "pending": {"exit": "", "buy_amount": 0.0, "tranches_held": 1, "tranches_max": 1}}
+    summary = us_summary(frames(WEEK), "2026-10-16", "2026-10-19")
+    card = build_premarket_embeds("2026-10-19", summary, NIGHT, {**STATE, "d6": d6, "d10": d10})[0]
+    assert card["description"].index("🔴 **正二滿倉**：全部賣出") < card["description"].index("⚪ **正二交叉**：不動作（續抱）")
+
+
 def test_card_sent_after_open_says_schedule_was_late():
     assert late_note(datetime(2026, 10, 19, 8, 59, tzinfo=TAIPEI)) == ""
     late = late_note(datetime(2026, 10, 19, 9, 40, tzinfo=TAIPEI))

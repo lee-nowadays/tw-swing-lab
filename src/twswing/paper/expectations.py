@@ -7,6 +7,7 @@ D3 規則已經凍結，這份表只用來描述「正常的波動有多大」�
 
     python -m twswing.paper.expectations                 # 需要本機資料庫，結果寫到 paper/d3_expectations.csv
     python -m twswing.paper.expectations --strategy D6   # 候選 D6，寫到 paper/d6_expectations.csv
+    python -m twswing.paper.expectations --strategy D10 --db data/market.sqlite   # D10 的起點是月線在季線之上的日子
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from twswing.backtest.etf import Bars, LeveragedRules, load_bars, run_leveraged
+from twswing.backtest.etf import Bars, LeveragedRules, load_bars, run_leveraged, trend_line
 from twswing.config import Config
 from twswing.indicators import sma
 
@@ -92,9 +93,10 @@ def main(argv: list[str] | None = None) -> None:
     first = dates[(index.close.notna().cumsum() >= cfg.risk.market_ma_days).to_numpy()][0]
     _, rules = LEVERAGED[args.strategy]
     output = args.output or f"paper/{args.strategy.lower()}_expectations.csv"
-    above = index.close > sma(index.close.to_frame(), rules.ma_days).iloc[:, 0]
+    above = trend_line(index.close, rules) > sma(index.close.to_frame(), rules.ma_days).iloc[:, 0]
     starts = [d for d in dates if first <= d < end and above[d]]
-    print(f"從 {len(starts)} 個起點（加權指數在 {rules.ma_days} 日均線之上）各跑 {HORIZON} 個交易日（{first}～{end}）…", flush=True)
+    line = f"{rules.fast_ma} 日均線" if rules.fast_ma else "加權指數"
+    print(f"從 {len(starts)} 個起點（{line}在 {rules.ma_days} 日均線之上）各跑 {HORIZON} 個交易日（{first}～{end}）…", flush=True)
     table = build_table(*window_paths(etf, index.close, rules, etf_config(cfg), starts, HORIZON))
     Path(output).parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(output, index=False)

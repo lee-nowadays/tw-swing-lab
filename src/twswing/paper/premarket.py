@@ -130,7 +130,7 @@ def state_fresh(state: dict, today: str) -> bool:
 
 def todays_actions(state: dict, today: str) -> list[tuple[str, str, int]]:
     """每個策略今天開盤要做的事（狀態有更新到今天的才列出）；月初另外列出 0050 定期定額。"""
-    items = [action_line(s) for s in (state, state.get("d6")) if s and state_fresh(s, today)]
+    items = [action_line(s) for s in (state, state.get("d6"), state.get("d10")) if s and state_fresh(s, today)]
     if state_fresh(state, today) and state.get("first_trading_day_of_month") and state.get("e2"):
         if e2 := e2_action_line(state["e2"]):
             items.append(e2)

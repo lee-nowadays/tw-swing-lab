@@ -5,6 +5,11 @@ on:
     - cron: "30 10 * * 1-5"  # 台灣時間週一至週五 18:30（非交易日程式會自動略過）
     - cron: "20 11 * * 1-5"  # 備援：19:20。18:30 已成功就略過
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: "外部排程呼叫（cron-job.org）：當成排程處理，非交易日與今天已執行過就略過"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -23,7 +28,7 @@ jobs:
 
       - name: 今天是否已經執行過（備援排程）
         id: dedup
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event.inputs.scheduled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: echo "done=$(python3 .github/scripts/already_ran_today.py daily-signal.yml)" >> "$GITHUB_OUTPUT"
@@ -42,8 +47,8 @@ jobs:
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_INVESTOR_WEBHOOK_URL: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}
-        # 手動觸發時加上 --force：非交易日也推送最近一個交易日的訊息，方便確認設定
-        run: python -m twswing.paper.d3 --notify ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        # 手動觸發時加上 --force：非交易日也推送最近一個交易日的訊息，方便確認設定。外部排程（scheduled）不加，今天已產生過就略過
+        run: python -m twswing.paper.d3 --notify ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.scheduled != 'true' && '--force' || '' }}
 
       - name: 寫回模擬帳戶狀態
         if: steps.dedup.outputs.done != 'true'
