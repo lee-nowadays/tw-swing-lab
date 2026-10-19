@@ -458,6 +458,11 @@ def save_outputs(report: dict, state_path: Path, history_path: Path, d6_history_
     report["history"].to_csv(history_path, index_label="date")
 
 
+def already_done(state: dict, latest: str) -> bool:
+    """今天的收盤卡片已經產生過（例如手動補送後，延遲的排程才啟動）。再跑一次會把今天的狀態當成昨天的計畫來核對。"""
+    return state.get("date") == latest
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="每日前瞻模擬：D3、D6、E2")
     parser.add_argument("--notify", action="store_true", help="推送到 Discord")
@@ -494,6 +499,9 @@ def main(argv: list[str] | None = None) -> None:
         if not args.start and start and not args.force:
             print(f"{today} 不是交易日，略過。")
             return
+    if already_done(state, latest) and not args.force:
+        print(f"{latest} 的收盤卡片已經產生過，略過。")
+        return
     start = start or latest
     d6_start = d6_start or max(start, D6_START)
 
