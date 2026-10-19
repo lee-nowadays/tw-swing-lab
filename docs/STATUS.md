@@ -1,6 +1,6 @@
 # 專案現況（交接用）
 
-> 給接手的 Claude 或開發者看。使用說明在 [README](../README.md)，規則細節與所有研究紀錄在 [SPEC.md](SPEC.md)。最後更新：2026-10-18。
+> 給接手的 Claude 或開發者看。使用說明在 [README](../README.md)，規則細節與所有研究紀錄在 [SPEC.md](SPEC.md)。最後更新：2026-10-19。
 
 ## 與使用者協作的約定
 
@@ -39,20 +39,21 @@
 
 | 項目 | 位置／說明 |
 |---|---|
-| 收盤卡片 | `python -m twswing.paper.d3 [--notify] [--force]`：一次跑 D3、D6、E2（P1 由 D6 與 0050 算出）。`.github/workflows/daily-signal.yml`，週一至週五台灣 18:30，結果寫回 `paper/` |
+| 收盤卡片 | `python -m twswing.paper.d3 [--notify] [--force]`：一次跑 D3、D6、E2（P1 由 D6 與 0050 算出）。`.github/workflows/daily-signal.yml`，週一至週五台灣 18:30（備援 19:20），結果寫回 `paper/` |
 | 狀態檔 | `paper/d3_state.json`（D6 在 `d6`、E2 在 `e2`），每日資產 `paper/d3_history.csv`、`paper/d6_history.csv` |
-| 盤前卡片 | `python -m twswing.paper.premarket [--notify] [--force]`；`.github/workflows/premarket.yml`，週一至週五 07:45。讀狀態檔列出今天的動作，加上台指期夜盤（FinMind `TaiwanFuturesDaily`）與美股；資料未更新時每 5 分鐘重查到 08:20 |
+| 盤前卡片 | `python -m twswing.paper.premarket [--notify] [--force]`；`.github/workflows/premarket.yml`，週一至週五 07:45（備援 08:05）。讀狀態檔列出今天的動作，加上台指期夜盤（FinMind `TaiwanFuturesDaily`）與美股；資料未更新時每 5 分鐘重查到 08:20 |
 | 週報 | 收盤工作在本週最後一個交易日加發。正常範圍表 `paper/d3_expectations.csv`、`paper/d6_expectations.csv`（`python -m twswing.paper.expectations [--strategy D6]`，需本機資料庫） |
-| 回測資料 | `data/market/*.csv`（加權指數、0050、00631L、除權息與分割、5 項美股），`python -m twswing.data.market` 每次整段重抓（約 12 次查詢），新資料比舊的少時不覆蓋。`.github/workflows/market-data.yml` 週一至週五 19:05 更新並 commit；`--build-db` 轉成回測用 SQLite，和完整資料庫的結果相同 |
+| 回測資料 | `data/market/*.csv`（加權指數、0050、00631L、除權息與分割、5 項美股），`python -m twswing.data.market` 每次整段重抓（約 12 次查詢），新資料比舊的少時不覆蓋。`.github/workflows/market-data.yml` 週一至週五 19:05（備援 19:50）更新並 commit；`--build-db` 轉成回測用 SQLite，和完整資料庫的結果相同 |
 | 每月回測 | `python -m twswing.paper.monthly`：資料最新一天是今天、且是月初第一個交易日時，結算到上個月底，推到研究頻道（`--force` 測試用） |
 | 每日複盤 | 18:30 收盤卡片的「🔍 今日複盤」：加權與 00631L 漲跌、核對昨天計畫的買賣今天有沒有照做（讀上一份狀態檔）、各帳戶今日損益、是否在正常範圍內 |
 | 每週複盤 | 每週五 19:40 由排程（trigger `trig_01LAXi7VeAZy3gvhKxUew1tj`，`CRON_TZ=Asia/Taipei 40 19 * * 5`）喚醒專門的複盤對話（session `session_017pHZGP9yGyEo369JacdL2y`，Sonnet 5.5，連著這個 repo），照 `docs/REVIEW.md` 檢查一週，寫 `research/<日期>-weekly-review.json` 推到研究頻道。會用到使用者的 Claude 額度 |
 | 研究結論 | `research/<日期>-<主題>.json` 推上 main 後，`.github/workflows/research.yml` 自動推到研究頻道（只送新增的檔案；手動觸發可重送） |
 | Discord | 投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`、研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`；共用程式在 `src/twswing/discord.py`，送出前檢查長度限制 |
+| 備援排程 | GitHub 的排程可能延遲或漏掉（2026-10-19 07:45 的盤前卡片就沒觸發，手動補送）。三個排程 workflow 各有第二個時間；`.github/scripts/already_ran_today.py` 用 `gh run list` 查今天（台灣時間）是否已有成功的排程執行，有就略過後面的步驟，所以備援那次也會顯示成功 |
 | 失敗通知 | 四個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
 | 回測 | `python -m twswing.backtest.run --strategies <代號>`，一份報告最多 3 個策略；2022 年以後的結果加 `--out-of-sample --confirm-frozen` |
 | 完整資料庫 | `data/twswing.sqlite`（不進 git，約 420 MB，資料至 2026-10-16，含個股日K、三大法人、除權息、美股、月營收；壓縮檔已直接傳給使用者）。只有個股研究需要；增量更新一次約 4,100 次查詢、7 小時，使用者選擇不排程（2026-10-18） |
-| 測試 | `python -m pytest`（110 個） |
+| 測試 | `python -m pytest`（115 個） |
 
 ## 研究原則
 
@@ -61,7 +62,7 @@
 
 ## 環境限制（雲端 session）
 
-- GitHub：可推送程式與 workflow、可手動觸發 workflow；**不能**建立 Release、不能設定 Actions secrets、讀不到 Actions 的執行紀錄，也看不到 Discord。secrets（`FINMIND_TOKEN`、`DISCORD_INVESTOR_WEBHOOK_URL`、`DISCORD_RESEARCH_WEBHOOK_URL`）由使用者設定。
+- GitHub：可推送程式與 workflow、可手動觸發 workflow；**不能**建立 Release、不能設定 Actions secrets、讀不到 Actions 的 log（`gh run list` 看得到每次執行的結果），也看不到 Discord。secrets（`FINMIND_TOKEN`、`DISCORD_INVESTOR_WEBHOOK_URL`、`DISCORD_RESEARCH_WEBHOOK_URL`）由使用者設定。
 - 網路白名單：`api.finmindtrade.com`、`finmind.github.io`、`openapi.twse.com.tw`、`www.tpex.org.tw`。證交所 OpenAPI 會擋雲端 IP。
 - FinMind 免費註冊會員每小時 600 次，偶有暫時性 402；新聞、處置股、產業鏈需付費或無法批次查詢。
 - 背景工作最長 2 小時；容器閒置時可能重啟，未受追蹤的程序會消失（檔案會保留）。
@@ -71,7 +72,7 @@
 
 | 時間 | 事項 | 要確認什麼 |
 |---|---|---|
-| 2026-10-19（一）07:45 | 第一次自動推送盤前卡片 | 有台指期夜盤與美股資料；若常出現「資料尚未更新」，考慮換資料來源或改時間 |
+| 2026-10-19（一）07:45 | 第一次自動推送盤前卡片 | **排程沒觸發**，09:19 手動補送成功，之後加了備援時間。要看接下來幾天 `gh run list` 有沒有 `schedule` 的紀錄；若一直沒有，請使用者在 GitHub Actions 頁面把 workflow 停用再啟用，或用網頁改一次 workflow 檔（讓排程的最後修改者是使用者本人）；再不行就改用外部排程呼叫 `workflow_dispatch` |
 | 2026-10-19（一）18:30 | 第一筆模擬成交（正二分批買第 1 份、正二滿倉全部買進） | 成交價為 10/19 開盤價（含 0.1% 滑價），金額、股數合理 |
 | 每週最後一個交易日 | 週報 | 各策略是否在正常範圍內 |
 | 2026-11-02、12-01、2027-01-04 | 0050 定期定額三期 | 前一天的收盤卡片有列出，模擬帳戶有買進 |
