@@ -3,9 +3,8 @@
     python3 .github/scripts/already_ran_today.py <workflow 檔名>              # 印出 true／false
     python3 .github/scripts/already_ran_today.py <workflow 檔名> --manual     # 手動執行成功也算
 
-GitHub 的排程可能延遲或被跳過，所以每個 workflow 設兩個時間；第二次啟動時若第一次已成功，就略過，避免重複推送。
-手動執行（含外部排程 cron-job.org 的呼叫）預設不算：收盤卡片若在收盤資料公布前手動跑過，晚上的排程仍要執行；
-收盤卡片重複執行時由程式自己略過（狀態已是今天）。盤前卡片與回測資料加 --manual：手動或外部排程成功過就不再送。
+盤前卡片用：GitHub 的排程常延遲或漏掉，所以一個早上排好幾次；今天已經成功送出就略過後面的，避免重複推送。
+加 --manual 時手動執行的成功也算（手動補送過就不再送）。
 只用標準函式庫與 runner 內建的 gh。
 """
 

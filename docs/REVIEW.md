@@ -17,7 +17,7 @@
    ```bash
    gh run list --repo lee-nowadays/tw-swing-lab --limit 50 --json workflowName,conclusion,createdAt,event
    ```
-   本週每個交易日，「每日訊號」「盤前卡片」「回測資料更新」都應該各有至少一次成功的執行：外部排程 cron-job.org 是 `workflow_dispatch`（盤前約 07:45、收盤約 18:30、回測資料約 19:05），GitHub 自己的排程是 `schedule`（常延遲）。重複的那次會略過但也顯示成功。列出失敗、缺少，或盤前卡片 09:00 以後才執行的日子。`paper/d3_state.json` 的 `date` 應該是本週最後一個交易日。
+   本週每個交易日，「每日訊號」「盤前卡片」「回測資料更新」都應該各有至少一次成功的排程執行（event 為 `schedule`）。每個 workflow 一天排好幾個時間，已經做過的會略過但也顯示成功；收盤卡片可能在隔天早上 06:20、07:10 補送。列出失敗、整天都沒有排程執行，或盤前卡片 09:00 以後才執行、收盤卡片隔天早上才補送的日子（看 `paper/d3_state.json` 的 `sent_on` 是否晚於 `date`）。`paper/d3_state.json` 的 `date` 應該是本週最後一個交易日。
 
 3. **模擬帳戶**（`paper/d3_state.json`、`paper/d3_history.csv`、`paper/d6_history.csv`、`paper/d10_history.csv`）：
    - 正二分批：`d3_history.csv` 的 `equity`；正二滿倉：`d6_history.csv` 的 `equity`；正二交叉：`d10_history.csv` 的 `equity`；0050＋正二各半：`(d6 的 equity + d6 的 benchmark_0050) / 2`；0050 一直抱：`benchmark_0050`。

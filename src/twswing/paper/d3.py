@@ -15,6 +15,7 @@ import os
 import sys
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
+from datetime import time as clock
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -51,6 +52,8 @@ ETF, BENCHMARK, INDEX = "00631L", "0050", "TAIEX"
 DISPLAY_NAMES = {"D3": "正二分批", "D6": "正二滿倉", "D10": "正二交叉", "P1": "0050＋正二各半", "E2": "0050 定期定額"}
 # E2 前瞻模擬只觀察 3 個月，50 萬分 3 期（2026-10-17 使用者決定；回測的 E2 仍是 24 期）
 E2_PAPER_INSTALLMENTS = 3
+# GitHub 的排程常延遲或漏掉，所以晚上排好幾次、隔天早上再補：14:00 以前執行時，要處理的是前一個交易日的收盤
+CLOSE_READY = clock(14, 0)
 
 
 @dataclass
@@ -352,12 +355,13 @@ def account_rows(report: dict) -> list[list[str]]:
 def build_embeds(report: dict) -> list[dict]:
     lines, _, color = todo(report, include_e2=report["first_trading_day_of_month"])
     any_order = color != COLOR_IDLE
-    when = f"（{report['next_trading_day'][5:].replace('-', '/')}）" if report["next_trading_day"] else ""
+    when = day_label(report)
     gap = report["index_close"] / report["index_ma"] - 1
     above = "站上" if report["index_close"] > report["index_ma"] else "跌破"
+    late = [f"⏰ GitHub 排程延遲，{report['date'][5:].replace('-', '/')} 收盤的卡片現在才送出"] if sent_late(report) else []
     cards = [{
-        "title": f"📮 明天{when}開盤要做的事" if any_order else f"⚪ 明天{when}不用動作",
-        "description": "\n".join(lines + ([order_hint(report)] if any_order else [])),
+        "title": f"📮 {when}開盤要做的事" if any_order else f"⚪ {when}不用動作",
+        "description": "\n".join(late + lines + ([order_hint(report)] if any_order else [])),
         "color": color,
         "fields": [
             {"name": "🔍 今日複盤", "value": daily_review(report, above, gap)},
@@ -463,13 +467,28 @@ def format_message(report: dict) -> str:
     return "\n\n".join(embed_text(e) for e in build_embeds(report))
 
 
+def sent_late(report: dict) -> bool:
+    """排程延遲到收盤隔天才送出（早上補送）。"""
+    return report.get("sent_on", report["date"]) > report["date"]
+
+
+def day_label(report: dict, short: bool = False) -> str:
+    """「明天（10/20）」；隔天早上才補送時只寫日期，避免「明天」講錯。"""
+    nxt = (report["next_trading_day"] or "")[5:].replace("-", "/")
+    if sent_late(report):
+        label = nxt or "下個交易日"
+        return label if short else f"{label} "
+    return "明天" if short or not nxt else f"明天（{nxt}）"
+
+
 def notification_text(report: dict) -> str:
     """手機推播只會顯示這一行，所以寫上日期與明天每個策略的動作。"""
     _, shorts, color = todo(report, include_e2=report["first_trading_day_of_month"])
     date = report["date"][5:].replace("-", "/")
+    when = day_label(report, short=True)
     if color == COLOR_IDLE:
-        return f"{date} 收盤｜明天不用動作"
-    return f"{date} 收盤｜明天：" + "｜".join(x for x in shorts if not x.startswith("⚪"))
+        return f"{date} 收盤｜{when}不用動作"
+    return f"{date} 收盤｜{when}：" + "｜".join(x for x in shorts if not x.startswith("⚪"))
 
 
 def load_state(path: Path) -> dict:
@@ -489,9 +508,17 @@ def save_outputs(report: dict, state_path: Path, history_path: Path, d6_history_
     report["history"].to_csv(history_path, index_label="date")
 
 
-def already_done(state: dict, latest: str) -> bool:
-    """今天的收盤卡片已經產生過（例如手動補送後，延遲的排程才啟動）。再跑一次會把今天的狀態當成昨天的計畫來核對。"""
-    return state.get("date") == latest
+def target_day(calendar: list[str], now: datetime) -> str:
+    """現在應該已經有收盤資料的最近一個交易日：交易日 14:00 以後是今天，否則是前一個交易日（早上補送昨晚的卡片）。"""
+    today = now.date().isoformat()
+    if today in calendar and now.time() >= CLOSE_READY:
+        return today
+    return max(d for d in calendar if d < today)
+
+
+def already_done(state: dict, target: str) -> bool:
+    """這個交易日的收盤卡片已經產生過（例如手動補送後，延遲的排程才啟動）。再跑一次會把今天的狀態當成昨天的計畫來核對。"""
+    return state.get("date", "") >= target
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -508,7 +535,8 @@ def main(argv: list[str] | None = None) -> None:
     load_dotenv(find_dotenv(usecwd=True))
     cfg = Config()
     state_path, history_path = Path(args.state), Path(args.history)
-    today = datetime.now(TAIPEI).date().isoformat()
+    now = datetime.now(TAIPEI)
+    today = now.date().isoformat()
     state = load_state(state_path)
     start = args.start or state.get("start_date")
     fetch_from = (date.fromisoformat(start or today) - timedelta(days=WARMUP_DAYS)).isoformat()
@@ -518,23 +546,23 @@ def main(argv: list[str] | None = None) -> None:
     d10_start = (state.get("d10") or {}).get("start_date")
     data = fetch_market_data(FinMindClient(os.environ.get("FINMIND_TOKEN")), fetch_from, today)
     latest = data.index.close.dropna().index[-1]
-    if latest != today:
-        if today in data.trading_calendar:
-            message = f"⚠️ {today} 是交易日，但加權指數收盤資料還沒公布，今天的訊號沒有產生。"
+    if not args.force and not args.start:
+        target = target_day(data.trading_calendar, now)
+        if already_done(state, target):
+            print(f"{target} 的收盤卡片已經產生過，略過。")
+            return
+        if latest < target:
+            message = f"⚠️ {target} 的加權指數收盤資料還沒公布，訊號沒有產生。"
             print(message)
-            if args.notify:
-                warning = {"title": "⚠️ 今天的訊號沒有產生", "color": COLOR_WARNING,
-                           "description": f"{today} 是交易日，但加權指數收盤資料還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
+            if target == today:
+                return  # 晚上：等下一個排程再試
+            if args.notify:  # 隔天早上補送時還是沒有資料，才通知
+                warning = {"title": "⚠️ 昨天的訊號沒有產生", "color": COLOR_WARNING,
+                           "description": f"{target} 的加權指數收盤資料到現在還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
                 post_discord(webhook_url(INVESTOR_WEBHOOK), message, [warning])
                 if runner_temp := os.environ.get("RUNNER_TEMP"):  # 已經通知過，workflow 的失敗通知不用再送
                     (Path(runner_temp) / "discord-notified").touch()
             sys.exit(1)
-        if not args.start and start and not args.force:
-            print(f"{today} 不是交易日，略過。")
-            return
-    if already_done(state, latest) and not args.force:
-        print(f"{latest} 的收盤卡片已經產生過，略過。")
-        return
     start = start or latest
     d6_start = d6_start or max(start, D6_START)
     d10_start = d10_start or max(start, D10_START)
@@ -542,6 +570,7 @@ def main(argv: list[str] | None = None) -> None:
     report = build_report(data, start, cfg, load_expectations(EXPECTATIONS_PATH), e2_start,
                           d6_start, load_expectations(D6_EXPECTATIONS_PATH), prev_state=state,
                           d10_start=d10_start, d10_expectations=load_expectations(D10_EXPECTATIONS_PATH))
+    report["sent_on"] = today
     print(format_message(report))
     save_outputs(report, state_path, history_path, Path(args.d6_history), Path(args.d10_history))
     if args.notify:
