@@ -3,6 +3,7 @@ name: 回測資料更新
 on:
   schedule:
     - cron: "5 11 * * 1-5"  # 台灣時間週一至週五 19:05（收盤卡片之後）
+    - cron: "50 11 * * 1-5" # 備援：19:50。19:05 已成功就略過
   workflow_dispatch:
     inputs:
       report:
@@ -12,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: market-data
@@ -24,19 +26,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 今天是否已經執行過（備援排程）
+        id: dedup
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "done=$(python3 .github/scripts/already_ran_today.py market-data.yml)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v5
+        if: steps.dedup.outputs.done != 'true'
         with:
           python-version: "3.12"
 
       - name: 安裝
+        if: steps.dedup.outputs.done != 'true'
         run: pip install -e .
 
       - name: 更新加權指數、0050、00631L 與美股資料
+        if: steps.dedup.outputs.done != 'true'
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
         run: python -m twswing.data.market
 
       - name: 寫回 data/market
+        if: steps.dedup.outputs.done != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,6 +59,7 @@ jobs:
           git push
 
       - name: 月初推送回測成效
+        if: steps.dedup.outputs.done != 'true'
         env:
           DISCORD_RESEARCH_WEBHOOK_URL: ${{ secrets.DISCORD_RESEARCH_WEBHOOK_URL }}
         run: python -m twswing.paper.monthly --notify ${{ inputs.report && '--force' || '' }}

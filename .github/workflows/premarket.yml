@@ -3,10 +3,12 @@ name: 盤前卡片
 on:
   schedule:
     - cron: "45 23 * * 0-4"  # 台灣時間週一至週五 07:45（非交易日程式會自動略過）
+    - cron: "5 0 * * 1-5"    # 備援：08:05。07:45 已成功就略過
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: premarket
@@ -19,14 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 今天是否已經執行過（備援排程）
+        id: dedup
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "done=$(python3 .github/scripts/already_ran_today.py premarket.yml)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@v5
+        if: steps.dedup.outputs.done != 'true'
         with:
           python-version: "3.12"
 
       - name: 安裝
+        if: steps.dedup.outputs.done != 'true'
         run: pip install -e .
 
       - name: 產生盤前卡片並推送 Discord
+        if: steps.dedup.outputs.done != 'true'
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_INVESTOR_WEBHOOK_URL: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}
