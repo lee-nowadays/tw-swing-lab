@@ -58,7 +58,7 @@ GitHub repo 的 **Settings → Secrets and variables → Actions** 需要三個 
 | `DISCORD_INVESTOR_WEBHOOK_URL` | 投資頻道的 webhook 網址 |
 | `DISCORD_RESEARCH_WEBHOOK_URL` | 研究頻道的 webhook 網址 |
 
-排程都在 GitHub Actions 上執行，不需要開電腦，也不會用到 Claude 的額度。每次執行都會從 FinMind 抓最新資料；每天 19:05 也會把回測用的資料（加權指數、0050、00631L、美股）更新到 `data/market/`。如果執行失敗，Discord 會收到一張 ⚠️ 卡片。想手動重送卡片時，到 GitHub 的 **Actions**，選「每日訊號」或「盤前卡片」，按 **Run workflow**。
+排程都在 GitHub Actions 上執行，不需要開電腦，也不會用到 Claude 的額度。每次執行都會從 FinMind 抓最新資料；每天 19:05 也會把回測用的資料（加權指數、0050、00631L、美股）更新到 `data/market/`。如果執行失敗，Discord 會收到一張 ⚠️ 卡片。GitHub 的排程偶爾會延遲或漏掉，所以每個排程都有備援時間（盤前 08:05、收盤 19:20、回測資料 19:50），第一次已經成功時備援會自動略過，不會收到兩張。想手動重送卡片時，到 GitHub 的 **Actions**，選「每日訊號」或「盤前卡片」，按 **Run workflow**。
 
 ## 在自己的電腦上執行（選用）
 
