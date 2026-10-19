@@ -26,11 +26,13 @@ def test_save_refuses_to_shrink_and_builds_backtest_db(tmp_path):
     assert len(bars.close) == 5 and bars.close.iloc[0] == pytest.approx(9.0)  # 除息前的價格往前還原
 
 
-def test_monthly_report_only_on_first_trading_day_of_month():
-    dates = pd.Index(["2026-10-29", "2026-10-30", "2026-11-02"])
-    assert report_cutoff(dates, force=False) == "2026-10-30"   # 11/2 是月初：結算到 10/30
-    assert report_cutoff(dates[:2], force=False) is None
-    assert report_cutoff(dates[:2], force=True) == "2026-10-30"
+def test_monthly_report_is_sent_once_per_month():
+    dates = pd.Index(["2026-09-30", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03"])
+    assert report_cutoff(dates[:4], False, "2026-09-30") == "2026-10-30"   # 11/2 有資料：結算到 10/30
+    assert report_cutoff(dates, False, "2026-09-30") == "2026-10-30"       # 月初排程全漏掉，11/3 補推
+    assert report_cutoff(dates, False, "2026-10-30") is None               # 已經推過
+    assert report_cutoff(dates[:3], False, "2026-09-30") is None           # 還在 10 月：9 月的已經推過
+    assert report_cutoff(dates[:3], True) == "2026-10-30"
 
 
 def test_period_return_uses_close_before_period():

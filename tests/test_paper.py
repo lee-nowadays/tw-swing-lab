@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 
 import numpy as np
 import pandas as pd
@@ -7,8 +8,8 @@ import pytest
 from twswing.backtest.etf import Bars
 from twswing.config import Config
 from twswing.paper.d3 import (
-    COLOR_BUY, COLOR_IDLE, COLOR_SELL, COLOR_WARNING, MarketData, already_done, build_embeds, build_report, combine_actions, format_message,
-    notification_text, save_outputs,
+    COLOR_BUY, COLOR_IDLE, COLOR_SELL, COLOR_WARNING, TAIPEI, MarketData, already_done, build_embeds, build_report, combine_actions, format_message,
+    notification_text, save_outputs, target_day,
 )
 
 DATES = pd.Index(pd.bdate_range("2026-05-01", "2026-09-30").strftime("%Y-%m-%d"))
@@ -242,3 +243,21 @@ def test_same_day_rerun_is_skipped():
     assert already_done({"date": "2026-10-19"}, "2026-10-19")
     assert not already_done({"date": "2026-10-16"}, "2026-10-19")
     assert not already_done({}, "2026-10-19")
+
+
+def test_target_day_is_previous_trading_day_until_two_pm():
+    cal = ["2026-10-16", "2026-10-19", "2026-10-20"]
+    at = lambda d, h: datetime.fromisoformat(f"{d}T{h:02d}:00").replace(tzinfo=TAIPEI)
+    assert target_day(cal, at("2026-10-19", 19)) == "2026-10-19"   # 晚上：今天
+    assert target_day(cal, at("2026-10-20", 6)) == "2026-10-19"    # 隔天早上補送：昨天
+    assert target_day(cal, at("2026-10-18", 19)) == "2026-10-16"   # 週末：上週五
+    assert already_done({"date": "2026-10-19"}, "2026-10-16")      # 狀態比要處理的日子新，也略過
+
+
+def test_card_sent_next_morning_says_it_is_late():
+    r = report_for(RISING, d6_start=DATES[-1])
+    r["sent_on"] = "2026-10-01"
+    card = build_embeds(r)[0]
+    assert card["title"] == "📮 10/01 開盤要做的事"
+    assert card["description"].startswith("⏰ GitHub 排程延遲，09/30 收盤的卡片現在才送出")
+    assert notification_text(r).startswith("09/30 收盤｜10/01：🟢 正二分批")

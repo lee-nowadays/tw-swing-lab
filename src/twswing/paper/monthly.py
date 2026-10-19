@@ -1,8 +1,11 @@
-"""每月回測更新：每月第一個交易日，用 data/market/ 的最新資料重跑現在策略的回測，推到 Discord 研究頻道。
+"""每月回測更新：資料進到新的月份後，用 data/market/ 的最新資料重跑現在策略的回測，推到 Discord 研究頻道。
 
-    python -m twswing.paper.monthly                    # 不是月初就略過；是月初就印出卡片
-    python -m twswing.paper.monthly --notify           # 同時推送（需要 DISCORD_RESEARCH_WEBHOOK_URL）
-    python -m twswing.paper.monthly --force            # 不管是不是月初，都用最新資料產生（手動測試用）
+上個月已經推過就略過（記在 data/market/monthly_sent.txt），所以回測資料的排程一天跑幾次都只會推一次；
+月初那天的排程全部延遲或漏掉，隔天補跑時也會推。
+
+    python -m twswing.paper.monthly                    # 上個月還沒推過就印出卡片
+    python -m twswing.paper.monthly --notify           # 同時推送（需要 DISCORD_RESEARCH_WEBHOOK_URL），並記錄已推送
+    python -m twswing.paper.monthly --force            # 不管推過沒有，都用最新資料產生（手動測試用，不記錄）
 """
 
 from __future__ import annotations
@@ -10,9 +13,7 @@ from __future__ import annotations
 import argparse
 import tempfile
 from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 from dotenv import find_dotenv, load_dotenv
@@ -26,15 +27,16 @@ from twswing.discord import COLOR_REMINDER, RESEARCH_WEBHOOK, code_table, embed_
 from twswing.paper.d3 import DISPLAY_NAMES
 
 START = "2015-04-09"  # 與回測相同：加權指數累積滿 60 日之後
+SENT_NAME = "monthly_sent.txt"  # 最後一次推送結算到哪一天
 
 
-def report_cutoff(dates: pd.Index, force: bool) -> str | None:
-    """資料最新的一天若是當月第一個交易日，就結算到上個月最後一個交易日；否則不產生（force 時結算到最新一天）。"""
+def report_cutoff(dates: pd.Index, force: bool, last_sent: str = "") -> str | None:
+    """結算到「最新資料所在月份」的上個月最後一個交易日；那天已經推過就不產生（force 時結算到最新一天）。"""
     latest = dates[-1]
     if force:
         return latest
-    before = dates[dates < latest]
-    if len(before) and before[-1][:7] != latest[:7]:
+    before = dates[dates < latest[:7] + "-01"]
+    if len(before) and before[-1] > last_sent:
         return before[-1]
     return None
 
@@ -94,14 +96,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     load_dotenv(find_dotenv(usecwd=True))
+    sent_path = Path(args.market_dir) / SENT_NAME
+    last_sent = sent_path.read_text().strip() if sent_path.exists() else ""
     with tempfile.TemporaryDirectory() as tmp:
         store = build_db(Path(tmp) / "market.sqlite", Path(args.market_dir))
         dates = pd.Index(store.trading_days("2015-01-01", "9999-12-31"))
-        today = datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat()
-        # 連假時資料不會更新：只在今天有新資料時才判斷，避免同一個月初重複發送
-        cutoff = report_cutoff(dates, args.force) if args.force or dates[-1] == today else None
+        cutoff = report_cutoff(dates, args.force, last_sent)
         if cutoff is None:
-            print(f"資料最新到 {dates[-1]}，不是今天的月初，略過。")
+            print(f"資料最新到 {dates[-1]}，結算到 {last_sent} 的卡片已經推過，略過。")
             store.close()
             return
         card = build_card(strategy_curves(store, cutoff, Config()), cutoff)
@@ -109,6 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     print(embed_text(card))
     if args.notify:
         post_discord(webhook_url(RESEARCH_WEBHOOK), f"每月回測更新｜到 {cutoff}", [card])
+        if not args.force:
+            sent_path.write_text(cutoff + "\n")
 
 
 if __name__ == "__main__":
