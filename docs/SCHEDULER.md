@@ -21,25 +21,22 @@ GitHub 自己的排程常常延遲一兩個小時，甚至沒有觸發（2026-10
 1. 到 <https://console.cron-job.org/signup> 免費註冊並登入。
 2. 按 **CREATE CRONJOB**，每個排程填法如下（只有標題、網址、時間不同）：
 
-| 標題 | 網址最後一段 | 時間（週一至週五） |
-|---|---|---|
-| 盤前卡片 | `premarket.yml/dispatches` | 07:45 |
-| 收盤卡片 | `daily-signal.yml/dispatches` | 18:30 |
-| 回測資料 | `market-data.yml/dispatches` | 19:05 |
-| 收盤卡片備援 | `daily-signal.yml/dispatches` | 19:20 |
+| 標題 | 網址最後一段 | 時間（週一至週五） | Crontab expression |
+|---|---|---|---|
+| 盤前卡片 | `premarket.yml/dispatches` | 07:45 | `45 7 * * 1-5` |
+| 收盤卡片 | `daily-signal.yml/dispatches` | 18:30 | `30 18 * * 1-5` |
+| 回測資料 | `market-data.yml/dispatches` | 19:05 | `5 19 * * 1-5` |
+| 收盤卡片備援 | `daily-signal.yml/dispatches` | 19:20 | `20 19 * * 1-5` |
 
 **COMMON 分頁**
 
 - **Title**：上表的標題
 - **URL**：`https://api.github.com/repos/lee-nowadays/tw-swing-lab/actions/workflows/` 加上表的「網址最後一段」，例如盤前卡片是
   `https://api.github.com/repos/lee-nowadays/tw-swing-lab/actions/workflows/premarket.yml/dispatches`
-- **Execution schedule**：選 **Custom**
-  - Days of month：每天（Every day of month）
-  - Days of week：只勾 Monday～Friday
-  - Months：每個月（Every month）
-  - Hours、Minutes：上表的時間（例如 7 和 45）
-- **Time zone**：`Asia/Taipei`
-- **Notify me when execution fails**：打開（token 到期或設定錯誤時會寄信給你）
+- **Save responses in job history**：打開（出錯時可以看到 GitHub 回了什麼）
+- **Execution schedule**：選 **Custom**，在下面的 **Crontab expression** 填上表最後一欄（分 時 日 月 星期；`1-5` 是週一到週五）。右邊的 Next executions 應該只出現週一到週五的那個時間
+- 時區：Next executions 下面要寫 `Asia/Taipei`，不是的話到帳號設定改
+- **NOTIFICATIONS 分頁**：打開執行失敗時通知（token 到期或設定錯誤時會寄信給你）
 
 **ADVANCED 分頁**
 
