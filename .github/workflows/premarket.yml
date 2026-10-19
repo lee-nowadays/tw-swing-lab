@@ -5,6 +5,11 @@ on:
     - cron: "45 23 * * 0-4"  # 台灣時間週一至週五 07:45（非交易日程式會自動略過）
     - cron: "5 0 * * 1-5"    # 備援：08:05。今天已成功送出（含手動）就略過；開盤後才啟動時卡片會註明延遲，收盤後不送
   workflow_dispatch:
+    inputs:
+      scheduled:
+        description: "外部排程呼叫（cron-job.org）：當成排程處理，非交易日與今天已執行過就略過"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
 
       - name: 今天是否已經執行過（備援排程）
         id: dedup
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event.inputs.scheduled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: echo "done=$(python3 .github/scripts/already_ran_today.py premarket.yml --manual)" >> "$GITHUB_OUTPUT"
@@ -42,8 +47,8 @@ jobs:
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           DISCORD_INVESTOR_WEBHOOK_URL: ${{ secrets.DISCORD_INVESTOR_WEBHOOK_URL }}
-        # 夜盤或美股資料還沒更新時每 5 分鐘重查，最晚等到 08:20。手動觸發時加上 --force：非交易日也推送，方便確認設定
-        run: python -m twswing.paper.premarket --notify ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        # 夜盤或美股資料還沒更新時每 5 分鐘重查，最晚等到 08:20。手動觸發時加上 --force：非交易日也推送，方便確認設定（外部排程不加）
+        run: python -m twswing.paper.premarket --notify ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.scheduled != 'true' && '--force' || '' }}
 
       - name: 失敗時通知 Discord
         if: failure()

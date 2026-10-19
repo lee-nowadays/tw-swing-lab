@@ -17,12 +17,12 @@
    ```bash
    gh run list --repo lee-nowadays/tw-swing-lab --limit 50 --json workflowName,conclusion,createdAt,event
    ```
-   本週每個交易日，「每日訊號」「盤前卡片」「回測資料更新」都應該各有至少一次成功的排程執行（event 為 `schedule`；每個排程有備援時間，第一次成功時備援那次會略過但也顯示成功）。列出失敗或缺少的日子；當天只有手動執行（`workflow_dispatch`）也算排程沒觸發。`paper/d3_state.json` 的 `date` 應該是本週最後一個交易日。
+   本週每個交易日，「每日訊號」「盤前卡片」「回測資料更新」都應該各有至少一次成功的執行：外部排程 cron-job.org 是 `workflow_dispatch`（盤前約 07:45、收盤約 18:30、回測資料約 19:05），GitHub 自己的排程是 `schedule`（常延遲）。重複的那次會略過但也顯示成功。列出失敗、缺少，或盤前卡片 09:00 以後才執行的日子。`paper/d3_state.json` 的 `date` 應該是本週最後一個交易日。
 
-3. **模擬帳戶**（`paper/d3_state.json`、`paper/d3_history.csv`、`paper/d6_history.csv`）：
-   - 正二分批：`d3_history.csv` 的 `equity`；正二滿倉：`d6_history.csv` 的 `equity`；0050＋正二各半：`(d6 的 equity + d6 的 benchmark_0050) / 2`；0050 一直抱：`benchmark_0050`。
+3. **模擬帳戶**（`paper/d3_state.json`、`paper/d3_history.csv`、`paper/d6_history.csv`、`paper/d10_history.csv`）：
+   - 正二分批：`d3_history.csv` 的 `equity`；正二滿倉：`d6_history.csv` 的 `equity`；正二交叉：`d10_history.csv` 的 `equity`；0050＋正二各半：`(d6 的 equity + d6 的 benchmark_0050) / 2`；0050 一直抱：`benchmark_0050`。
    - 算每個帳戶的本週報酬、自 10/16 起的累計報酬、期間最大回撤。
-   - 正常範圍：`paper/d3_expectations.csv`、`paper/d6_expectations.csv`，天數 = history 筆數 − 1，報酬在 `ret_p10`～`ret_p90` 之間、最大回撤不低於 `mdd_p10` 才算正常。
+   - 正常範圍：`paper/d3_expectations.csv`、`paper/d6_expectations.csv`、`paper/d10_expectations.csv`，天數 = history 筆數 − 1，報酬在 `ret_p10`～`ret_p90` 之間、最大回撤不低於 `mdd_p10` 才算正常。
    - 本週的買賣：賣出看狀態檔 `trades`（`exit_date` 在本週）；買進從 `holding` 由 0 變 1、或持股份數增加判斷。
 
 4. **成交核對**：本週有買賣時，模擬成交價應約等於當天 00631L 開盤價 × (1 ± 0.1%)（`data/market/prices.csv` 的原始開盤價；狀態檔的 `entry_price` 是含手續費的平均成本，只能大略比對）。對不上就列出來。
@@ -31,6 +31,7 @@
 
 6. **下週注意**：
    - 加權指數離 40 日均線不到 2%：可能觸發買進或全部賣出。
+   - 月線（20 日均線）離季線（60 日均線）不到 1%：正二交叉可能買進或全部賣出。
    - 持股離停損（平均成本 −30%）的距離。
    - 下週有沒有月初（0050 定期定額）、有沒有休市。
 

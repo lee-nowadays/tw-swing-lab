@@ -3,9 +3,13 @@ name: 回測資料更新
 on:
   schedule:
     - cron: "5 11 * * 1-5"  # 台灣時間週一至週五 19:05（收盤卡片之後）
-    - cron: "50 11 * * 1-5" # 備援：19:50。19:05 已成功就略過
+    - cron: "50 11 * * 1-5" # 備援：19:50。今天已成功（含手動、外部排程）就略過，避免月初卡片重複
   workflow_dispatch:
     inputs:
+      scheduled:
+        description: "外部排程呼叫（cron-job.org）：當成排程處理，非交易日與今天已執行過就略過"
+        type: boolean
+        default: false
       report:
         description: "不管是不是月初，都推送一張回測成效卡片（測試用）"
         type: boolean
@@ -28,10 +32,10 @@ jobs:
 
       - name: 今天是否已經執行過（備援排程）
         id: dedup
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event.inputs.scheduled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "done=$(python3 .github/scripts/already_ran_today.py market-data.yml)" >> "$GITHUB_OUTPUT"
+        run: echo "done=$(python3 .github/scripts/already_ran_today.py market-data.yml --manual)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         if: steps.dedup.outputs.done != 'true'

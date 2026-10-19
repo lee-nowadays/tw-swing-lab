@@ -1,4 +1,4 @@
-"""前瞻模擬：每個交易日收盤後，從起始日重新跑一次 D3（主要觀察）、D6（候選）與 E2，產生明日動作並推送到 Discord。
+"""前瞻模擬：每個交易日收盤後，從起始日重新跑一次 D3、D6、D10 與 E2，產生明日動作並推送到 Discord。
 
 每天都用和回測同一套 run_leveraged，前瞻模擬與回測的邏輯不會分家。
 
@@ -41,10 +41,14 @@ HISTORY_PATH = Path("paper/d3_history.csv")
 D6_HISTORY_PATH = Path("paper/d6_history.csv")
 D6_EXPECTATIONS_PATH = Path("paper/d6_expectations.csv")
 D6_START = "2026-10-16"  # 2026-10-17 加入，與 D3 同一天起算
+D10_HISTORY_PATH = Path("paper/d10_history.csv")
+D10_EXPECTATIONS_PATH = Path("paper/d10_expectations.csv")
+D10_START = "2026-10-16"  # 2026-10-19 收盤後加入，與其他帳戶同一天起算（10/19 開盤的買進與 D6 相同，是補算的）
+SIDE_KEYS = ("d6", "d10")  # D3 報告裡另外帶著的模擬帳戶
 WARMUP_DAYS = 200  # 日曆天，足夠 40 日均線與 RSI 暖身
 ETF, BENCHMARK, INDEX = "00631L", "0050", "TAIEX"
 # Discord 上一律用中文名稱、不用代號（2026-10-18 使用者要求）
-DISPLAY_NAMES = {"D3": "正二分批", "D6": "正二滿倉", "P1": "0050＋正二各半", "E2": "0050 定期定額"}
+DISPLAY_NAMES = {"D3": "正二分批", "D6": "正二滿倉", "D10": "正二交叉", "P1": "0050＋正二各半", "E2": "0050 定期定額"}
 # E2 前瞻模擬只觀察 3 個月，50 萬分 3 期（2026-10-17 使用者決定；回測的 E2 仍是 24 期）
 E2_PAPER_INSTALLMENTS = 3
 
@@ -164,6 +168,7 @@ def strategy_report(data: MarketData, start: str, cfg: Config, key: str, expecta
         "date": result.equity.index[-1],
         "next_trading_day": next_day,
         "ma_days": rules.ma_days,
+        "fast_ma": rules.fast_ma,
         "etf_close": float(data.etf.close.dropna().iloc[-1]),
         "etf_open": float(data.etf.open.dropna().iloc[-1]),
         "pending": result.pending,
@@ -181,8 +186,9 @@ def strategy_report(data: MarketData, start: str, cfg: Config, key: str, expecta
 
 def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.DataFrame | None = None,
                  e2_start: str | None = None, d6_start: str | None = None,
-                 d6_expectations: pd.DataFrame | None = None, prev_state: dict | None = None) -> dict:
-    """D3 的報告，另外帶著 E2 與 D6（有給 d6_start 時）的模擬帳戶。"""
+                 d6_expectations: pd.DataFrame | None = None, prev_state: dict | None = None,
+                 d10_start: str | None = None, d10_expectations: pd.DataFrame | None = None) -> dict:
+    """D3 的報告，另外帶著 E2、D6、D10（有給起始日時）的模擬帳戶。"""
     idx = data.index.close.dropna()
     today = idx.index[-1]
     later = [d for d in data.trading_calendar if d > today]
@@ -205,8 +211,13 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
         "etf_change": float(etf_closes.iloc[-1] / etf_closes.iloc[-2] - 1) if len(etf_closes) > 1 else 0.0,
         "e2": e2,
         "d6": strategy_report(data, d6_start, cfg, "D6", d6_expectations, next_day, week_end) if d6_start else None,
+        "d10": strategy_report(data, d10_start, cfg, "D10", d10_expectations, next_day, week_end) if d10_start else None,
         "history": history.round(2),
     }
+    if report["d10"]:
+        rules = LEVERAGED["D10"][1]
+        fast, slow = (float(sma(idx.to_frame(), n).iloc[-1, 0]) for n in (rules.fast_ma, rules.ma_days))
+        report["cross_gap"] = fast / slow - 1
     report["p1_weekly"] = p1_summary(report["d6"]) if week_end and report["d6"] else None
     report["executions"] = execution_lines(report, prev_state or {}, cfg)
     return report
@@ -215,7 +226,7 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
 def execution_lines(report: dict, prev_state: dict, cfg: Config) -> list[str]:
     """核對昨天說今天開盤要做的事，今天有沒有照做（行為與回測一致）。"""
     lines = []
-    pairs = [(report, prev_state), (report.get("d6"), prev_state.get("d6") or {})]
+    pairs = [(report, prev_state)] + [(report.get(k), prev_state.get(k) or {}) for k in SIDE_KEYS]
     for now, prev in pairs:
         if not now or prev.get("next_trading_day") != now["date"]:
             continue  # 昨天的狀態不是前一個交易日（第一天、手動測試）就不核對
@@ -258,6 +269,17 @@ def p1_summary(d6: dict) -> dict:
 ORDER_HINT = "08:30–09:00 掛市價單"
 
 
+def accounts(report: dict) -> list[dict]:
+    """有開的模擬帳戶，依卡片上的順序：正二分批、正二滿倉、正二交叉。"""
+    return [report] + [report[k] for k in SIDE_KEYS if report.get(k)]
+
+
+def wait_text(report: dict) -> str:
+    if report.get("fast_ma"):
+        return "等月線站上季線"
+    return f"等站上 {report['ma_days']} 日均線"
+
+
 def man(amount: float) -> str:
     """166,667 → 16.7 萬。"""
     return f"{amount / 10_000:.1f}".rstrip("0").rstrip(".") + " 萬"
@@ -281,7 +303,7 @@ def action_line(report: dict) -> tuple[str, str, int]:
         return f"🟢 **{name}**：{what}，約 {shares:,} 股（約 {man(amount)}元）", f"🟢 {name} {what}", COLOR_BUY
     if report["position"]:
         return f"⚪ **{name}**：不動作（續抱）", f"⚪ {name} 不動作", COLOR_IDLE
-    return f"⚪ **{name}**：不動作（空手，等站上 {report['ma_days']} 日均線）", f"⚪ {name} 不動作", COLOR_IDLE
+    return f"⚪ **{name}**：不動作（空手，{wait_text(report)}）", f"⚪ {name} 不動作", COLOR_IDLE
 
 
 def e2_action_line(e2: dict) -> tuple[str, str, int] | None:
@@ -294,7 +316,7 @@ def e2_action_line(e2: dict) -> tuple[str, str, int] | None:
 
 def todo(report: dict, include_e2: bool) -> tuple[list[str], list[str], int]:
     """所有策略的動作：（卡片行、推播短句、整張卡的顏色）。"""
-    items = [action_line(r) for r in (report, report.get("d6")) if r]
+    items = [action_line(r) for r in accounts(report)]
     if include_e2 and (e2 := e2_action_line(report["e2"])):
         items.append(e2)
     lines, shorts, colors = (list(x) for x in zip(*items))
@@ -321,6 +343,8 @@ def account_rows(report: dict) -> list[list[str]]:
     rows = [(report["equity"], DISPLAY_NAMES["D3"])]
     if d6 := report.get("d6"):
         rows += [(d6["equity"], DISPLAY_NAMES["D6"]), ((d6["equity"] + d6["benchmark_equity"]) / 2, DISPLAY_NAMES["P1"])]
+    if d10 := report.get("d10"):
+        rows.append((d10["equity"], DISPLAY_NAMES["D10"]))
     rows.append((report["benchmark_equity"], "0050 一直抱"))
     return [[f"{eq:,.0f}", f"{eq / cap - 1:+.1%}", name] for eq, name in rows]
 
@@ -337,7 +361,7 @@ def build_embeds(report: dict) -> list[dict]:
         "color": color,
         "fields": [
             {"name": "🔍 今日複盤", "value": daily_review(report, above, gap)},
-            {"name": "📋 持倉", "value": "\n".join(position_line(r) for r in (report, report.get("d6")) if r)},
+            {"name": "📋 持倉", "value": "\n".join(position_line(r) for r in accounts(report))},
             {"name": f"💰 模擬帳戶（自 {report['start_date'][5:].replace('-', '/')} 起）",
              "value": code_table(account_rows(report), "rrl")},
         ],
@@ -357,6 +381,8 @@ def daily_pnl_rows(report: dict) -> list[list[str]]:
     if d6 := report.get("d6"):
         h6 = d6["history"]
         curves += [(h6["equity"], DISPLAY_NAMES["D6"]), ((h6["equity"] + h6["benchmark_0050"]) / 2, DISPLAY_NAMES["P1"])]
+    if d10 := report.get("d10"):
+        curves.append((d10["history"]["equity"], DISPLAY_NAMES["D10"]))
     curves.append((h["benchmark_0050"], "0050 一直抱"))
     return [[f"{eq.iloc[-1] / eq.iloc[-2] - 1:+.1%}", f"{eq.iloc[-1] - eq.iloc[-2]:+,.0f}", name]
             for eq, name in curves if len(eq) > 1]
@@ -365,6 +391,9 @@ def daily_pnl_rows(report: dict) -> list[list[str]]:
 def daily_review(report: dict, above: str, gap: float) -> str:
     lines = [f"加權 {report['index_close']:,.0f}（{report['index_change']:+.1%}）｜{above} {report['ma_days']} 日均線"
              f"（{gap:+.1%}）｜00631L {report['etf_change']:+.1%}"]
+    if "cross_gap" in report:
+        g = report["cross_gap"]
+        lines.append(f"月線{'高於' if g > 0 else '低於'}季線 {g:+.1%}")
     lines += report.get("executions", [])
     if rows := daily_pnl_rows(report):
         lines.append(code_table(rows, "rrl"))
@@ -374,8 +403,8 @@ def daily_review(report: dict, above: str, gap: float) -> str:
 
 def verdict_lines(report: dict) -> list[str]:
     normal, lines = [], []
-    for r in (report, report.get("d6")):
-        j = r and r.get("judgment")
+    for r in accounts(report):
+        j = r.get("judgment")
         if not j:
             continue
         name = DISPLAY_NAMES[r["key"]]
@@ -392,8 +421,8 @@ def verdict_lines(report: dict) -> list[str]:
 
 def weekly_card(report: dict) -> dict:
     w, e2 = report["weekly"], report["e2"]
-    d6, p1 = report.get("d6"), report.get("p1_weekly")
-    subs = [r for r in (report, d6) if r and r.get("weekly")]
+    p1 = report.get("p1_weekly")
+    subs = [r for r in accounts(report) if r.get("weekly")]
     returns = [[f"{r['weekly']['return']:+.1%}", f"{r['weekly']['week_return']:+.1%}", DISPLAY_NAMES[r["key"]]] for r in subs]
     drawdowns = [[f"{r['weekly']['max_drawdown']:.1%}", DISPLAY_NAMES[r["key"]]] for r in subs]
     if p1:
@@ -447,12 +476,14 @@ def load_state(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def save_outputs(report: dict, state_path: Path, history_path: Path, d6_history_path: Path = D6_HISTORY_PATH) -> None:
+def save_outputs(report: dict, state_path: Path, history_path: Path, d6_history_path: Path = D6_HISTORY_PATH,
+                 d10_history_path: Path = D10_HISTORY_PATH) -> None:
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state = {k: v for k, v in report.items() if k != "history"}
-    if report.get("d6"):
-        state["d6"] = {k: v for k, v in report["d6"].items() if k != "history"}
-        report["d6"]["history"].round(2).to_csv(d6_history_path, index_label="date")
+    for key, path in (("d6", d6_history_path), ("d10", d10_history_path)):
+        if report.get(key):
+            state[key] = {k: v for k, v in report[key].items() if k != "history"}
+            report[key]["history"].round(2).to_csv(path, index_label="date")
     to_plain = lambda o: o.item() if hasattr(o, "item") else str(o)  # numpy 純量轉成一般數字
     state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2, default=to_plain) + "\n", encoding="utf-8")
     report["history"].to_csv(history_path, index_label="date")
@@ -464,13 +495,14 @@ def already_done(state: dict, latest: str) -> bool:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="每日前瞻模擬：D3、D6、E2")
+    parser = argparse.ArgumentParser(description="每日前瞻模擬：D3、D6、D10、E2")
     parser.add_argument("--notify", action="store_true", help="推送到 Discord")
     parser.add_argument("--force", action="store_true", help="非交易日也產生最近一個交易日的訊息（手動測試用）")
     parser.add_argument("--start", help="模擬起始日（預設沿用狀態檔；第一次執行時為最新交易日）")
     parser.add_argument("--state", default=str(STATE_PATH))
     parser.add_argument("--history", default=str(HISTORY_PATH))
     parser.add_argument("--d6-history", default=str(D6_HISTORY_PATH))
+    parser.add_argument("--d10-history", default=str(D10_HISTORY_PATH))
     args = parser.parse_args(argv)
 
     load_dotenv(find_dotenv(usecwd=True))
@@ -483,6 +515,7 @@ def main(argv: list[str] | None = None) -> None:
 
     e2_start = state.get("e2", {}).get("start")
     d6_start = (state.get("d6") or {}).get("start_date")
+    d10_start = (state.get("d10") or {}).get("start_date")
     data = fetch_market_data(FinMindClient(os.environ.get("FINMIND_TOKEN")), fetch_from, today)
     latest = data.index.close.dropna().index[-1]
     if latest != today:
@@ -504,11 +537,13 @@ def main(argv: list[str] | None = None) -> None:
         return
     start = start or latest
     d6_start = d6_start or max(start, D6_START)
+    d10_start = d10_start or max(start, D10_START)
 
     report = build_report(data, start, cfg, load_expectations(EXPECTATIONS_PATH), e2_start,
-                          d6_start, load_expectations(D6_EXPECTATIONS_PATH), prev_state=state)
+                          d6_start, load_expectations(D6_EXPECTATIONS_PATH), prev_state=state,
+                          d10_start=d10_start, d10_expectations=load_expectations(D10_EXPECTATIONS_PATH))
     print(format_message(report))
-    save_outputs(report, state_path, history_path, Path(args.d6_history))
+    save_outputs(report, state_path, history_path, Path(args.d6_history), Path(args.d10_history))
     if args.notify:
         post_discord(webhook_url(INVESTOR_WEBHOOK), notification_text(report), build_embeds(report))
 

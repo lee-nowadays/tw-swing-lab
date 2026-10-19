@@ -65,6 +65,12 @@ class LeveragedRules:
     limit_threshold: float = 0.19     # 00631L 漲跌幅 ±20%
     us_block: float | None = None     # D4：隔夜美股跌幅達此門檻，當天暫停買進
     us_exit: float | None = None      # D5：持有中隔夜美股跌幅達此門檻，當天開盤全部賣出
+    fast_ma: int | None = None        # D10：用短均線（而不是收盤價）和 ma_days 日均線比，例如月線 20 × 季線 60
+
+
+def trend_line(index_close: pd.Series, rules: LeveragedRules) -> pd.Series:
+    """和 ma_days 日均線比較的那條線：加權指數收盤價，或 D10 的短均線。"""
+    return sma(index_close.to_frame(), rules.fast_ma).iloc[:, 0] if rules.fast_ma else index_close
 
 
 def entry_units(rules: LeveragedRules, shares: int) -> int:
@@ -90,8 +96,9 @@ def run_leveraged(
     up_locked, down_locked = locked(etf, rules.limit_threshold)
     idx = index_close.to_frame()
     ma = sma(idx, rules.ma_days).iloc[:, 0]
-    above_ma = (index_close > ma).to_numpy()
-    below_exit = index_close < ma * (1 - rules.exit_buffer)
+    line = trend_line(index_close, rules)
+    above_ma = (line > ma).to_numpy()
+    below_exit = line < ma * (1 - rules.exit_buffer)
     if rules.exit_confirm > 1:
         below_exit = below_exit.astype(float).rolling(rules.exit_confirm).sum() == rules.exit_confirm
     below_ma = below_exit.to_numpy()

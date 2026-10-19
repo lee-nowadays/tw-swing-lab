@@ -29,9 +29,10 @@ def market(index_close, etf_close=None, calendar_extra=("2026-10-01",)):
     )
 
 
-def report_for(index_close, start=None, expectations=None, d6_start=None, prev_state=None, **kw):
+def report_for(index_close, start=None, expectations=None, d6_start=None, prev_state=None, d10_start=None, **kw):
     return build_report(market(index_close, **kw), start or DATES[-1], Config(), expectations, d6_start=d6_start,
-                        d6_expectations=expectations, prev_state=prev_state)
+                        d6_expectations=expectations, prev_state=prev_state, d10_start=d10_start,
+                        d10_expectations=expectations)
 
 
 def test_save_outputs_writes_plain_json_and_history(tmp_path):
@@ -180,6 +181,26 @@ def test_without_d6_start_there_is_no_d6():
     r = report_for(RISING)
     assert r["d6"] is None and len(build_embeds(r)) == 1
     assert "正二滿倉" not in build_embeds(r)[0]["fields"][2]["value"]
+
+
+def test_d10_crossover_account_is_listed_after_d6(tmp_path):
+    r = report_for(RISING, start=DATES[-1], d6_start=DATES[-1], d10_start=DATES[-1])
+    card = build_embeds(r)[0]
+    assert card["description"].splitlines()[2] == "🟢 **正二交叉**：全部資金買進，約 25,000 股（約 50 萬元）"
+    review = card["fields"][0]["value"]
+    assert review.splitlines()[1].startswith("月線高於季線 +")
+    assert "正二交叉" in card["fields"][2]["value"]
+    check_discord_limits(build_embeds(r))
+    save_outputs(r, tmp_path / "s.json", tmp_path / "d3.csv", tmp_path / "d6.csv", tmp_path / "d10.csv")
+    state = json.loads((tmp_path / "s.json").read_text(encoding="utf-8"))
+    assert state["d10"]["fast_ma"] == 20 and (tmp_path / "d10.csv").exists()
+
+
+def test_d10_waits_for_crossover_when_flat():
+    falling = list(np.linspace(130, 100, N))
+    r = report_for(falling, d10_start=DATES[-1])
+    assert "⚪ **正二交叉**：不動作（空手，等月線站上季線）" in build_embeds(r)[0]["description"]
+    assert "月線低於季線" in build_embeds(r)[0]["fields"][0]["value"]
 
 
 # ---------- 今日複盤：核對昨天的計畫今天有沒有照做 ----------

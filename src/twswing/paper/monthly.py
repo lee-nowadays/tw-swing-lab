@@ -49,9 +49,11 @@ def strategy_curves(store, cutoff: str, cfg: Config) -> dict[str, pd.Series]:
     half = replace(ecfg, account=replace(ecfg.account, initial_capital=capital / 2))
     d6_half = run_leveraged(etf, index.close, LEVERAGED["D6"][1], half, START, cutoff).equity
     d3 = run_leveraged(etf, index.close, LEVERAGED["D3"][1], ecfg, START, cutoff).equity
+    d10 = run_leveraged(etf, index.close, LEVERAGED["D10"][1], ecfg, START, cutoff).equity
     return {
         DISPLAY_NAMES["D6"]: d6,
         DISPLAY_NAMES["P1"]: d6_half + benchmark_equity(b50.close, d6_half.index, capital / 2),
+        DISPLAY_NAMES["D10"]: d10,
         DISPLAY_NAMES["D3"]: d3,
         "0050 一直抱": benchmark_equity(b50.close, d6.index, capital),
     }

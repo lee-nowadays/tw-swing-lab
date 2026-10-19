@@ -39,6 +39,19 @@ def test_trend_buys_all_in_and_exits_below_ma():
     assert t["pnl"] == pytest.approx(proceeds * (1 - 0.001425 * 0.6 - 0.001) - t["entry_price"] * t["shares"])
 
 
+def test_crossover_ignores_brief_dips_below_slow_ma():
+    # D10：月線在季線之上才持有。指數上漲後收盤跌破長均線 2 天又回來，短均線仍在長均線之上，所以不賣；
+    # 之後持續下跌，短均線跌破長均線才全部賣出
+    up = list(np.linspace(100, 130, 60))
+    index = series(up + [124.0, 124] + [130.0] * 10 + list(np.linspace(130, 90, N - 72)))
+    etf = bars([10.0] * N)
+    cross = LeveragedRules(mode="trend", ma_days=20, fast_ma=5, stop_loss=None)
+    res = run_leveraged(etf, index, cross, CFG, DATES[0], DATES[-1])
+    plain = run_leveraged(etf, index, replace(cross, fast_ma=None), CFG, DATES[0], DATES[-1])
+    assert len(res.trades) == 1 and res.trades.iloc[0]["exit_date"] > DATES[72]
+    assert plain.trades.iloc[0]["exit_date"] == DATES[61]  # 收盤價跌破長均線，隔天開盤就賣
+
+
 # 指數上漲 70 天後急跌：第 70 天收盤 RSI(2) 超賣，第 71 天開盤買第 1 份
 PULLBACK_INDEX = list(np.linspace(100, 130, 70)) + [120.0, 121, 122, 123, 124, 125, 135]
 D2 = LeveragedRules(mode="pullback", ma_days=60, tranches=3, add_step=0.10, stop_loss=0.30)
