@@ -1,7 +1,11 @@
+from datetime import datetime
+
 import pandas as pd
 
-from twswing.paper.d3 import COLOR_REMINDER, COLOR_WARNING
-from twswing.paper.premarket import build_premarket_embeds, night_session, notification_text, us_summary, vix_label
+from twswing.paper.d3 import COLOR_REMINDER, COLOR_WARNING, TAIPEI
+from twswing.paper.premarket import (
+    build_premarket_embeds, late_note, night_session, notification_text, us_summary, vix_label,
+)
 from twswing.data.us import US_SYMBOLS
 
 STATE = {
@@ -123,3 +127,13 @@ def test_d6_action_is_listed_after_d3():
     assert card["description"].index("**正二分批**：買第 1 份") < card["description"].index("**正二滿倉**：全部資金買進")
     assert notification_text("2026-10-19", summary, NIGHT, state).startswith(
         "盤前｜10/19（一）：🟢 正二分批 買第 1 份｜🟢 正二滿倉 全部資金買進")
+
+
+def test_card_sent_after_open_says_schedule_was_late():
+    assert late_note(datetime(2026, 10, 19, 8, 59, tzinfo=TAIPEI)) == ""
+    late = late_note(datetime(2026, 10, 19, 9, 40, tzinfo=TAIPEI))
+    assert late == "⏰ GitHub 排程延遲，09:40 才送出，今天已經開盤，僅供參考"
+    summary = us_summary(frames(WEEK), "2026-10-16", "2026-10-19")
+    card = build_premarket_embeds("2026-10-19", summary, NIGHT, STATE, late)[0]
+    assert card["description"].startswith(late) and card["color"] == COLOR_WARNING
+    assert "⏰ 排程延遲，已開盤" in notification_text("2026-10-19", summary, NIGHT, STATE, late)

@@ -1,8 +1,10 @@
 """備援排程用：這個 workflow 今天（台灣時間）是否已經有一次成功的排程執行。
 
-    python3 .github/scripts/already_ran_today.py <workflow 檔名>   # 印出 true／false
+    python3 .github/scripts/already_ran_today.py <workflow 檔名>              # 印出 true／false
+    python3 .github/scripts/already_ran_today.py <workflow 檔名> --manual     # 手動執行成功也算
 
 GitHub 的排程可能延遲或被跳過，所以每個 workflow 設兩個時間；第二次啟動時若第一次已成功，就略過，避免重複推送。
+手動執行預設不算：收盤卡片若在收盤資料公布前手動跑過，晚上的排程仍要執行。盤前卡片手動補送過就不必再送，加 --manual。
 只用標準函式庫與 runner 內建的 gh。
 """
 
@@ -13,6 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 workflow = sys.argv[1]
+events = {"schedule", "workflow_dispatch"} if "--manual" in sys.argv[2:] else {"schedule"}
 taipei = timezone(timedelta(hours=8))
 today = datetime.now(taipei).date()
 out = subprocess.run(
@@ -22,7 +25,7 @@ out = subprocess.run(
 ).stdout
 current = int(os.environ.get("GITHUB_RUN_ID", "0"))
 done = any(
-    r["event"] == "schedule" and r["conclusion"] == "success" and r["databaseId"] != current
+    r["event"] in events and r["conclusion"] == "success" and r["databaseId"] != current
     and datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")).astimezone(taipei).date() == today
     for r in json.loads(out)
 )
