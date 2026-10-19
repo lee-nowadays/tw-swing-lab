@@ -7,7 +7,7 @@ import pytest
 from twswing.backtest.etf import Bars
 from twswing.config import Config
 from twswing.paper.d3 import (
-    COLOR_BUY, COLOR_IDLE, COLOR_SELL, COLOR_WARNING, MarketData, build_embeds, build_report, combine_actions, format_message,
+    COLOR_BUY, COLOR_IDLE, COLOR_SELL, COLOR_WARNING, MarketData, already_done, build_embeds, build_report, combine_actions, format_message,
     notification_text, save_outputs,
 )
 
@@ -215,3 +215,9 @@ def test_review_confirms_sale_with_trade_return():
 def test_review_skips_check_when_state_is_not_from_previous_trading_day():
     stale = {**yesterday(BUY_PLAN), "next_trading_day": DATES[-2]}
     assert report_for(RISING, start=DATES[-2], prev_state=stale)["executions"] == []
+
+
+def test_same_day_rerun_is_skipped():
+    assert already_done({"date": "2026-10-19"}, "2026-10-19")
+    assert not already_done({"date": "2026-10-16"}, "2026-10-19")
+    assert not already_done({}, "2026-10-19")
