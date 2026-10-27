@@ -1,6 +1,6 @@
 # 專案現況（交接用）
 
-> 給接手的 Claude 或開發者看。使用說明在 [README](../README.md)，規則細節與所有研究紀錄在 [SPEC.md](SPEC.md)。最後更新：2026-10-19（晚上）。
+> 給接手的 Claude 或開發者看。使用說明在 [README](../README.md)，規則細節與所有研究紀錄在 [SPEC.md](SPEC.md)。最後更新：2026-10-27。
 
 ## 與使用者協作的約定
 
@@ -44,18 +44,18 @@
 | 收盤卡片 | `python -m twswing.paper.d3 [--notify] [--force]`：一次跑 D3、D6、D10、E2（P1 由 D6 與 0050 算出）；狀態檔已是今天就略過（`--force` 除外）。`.github/workflows/daily-signal.yml`，週一至週五台灣 18:30 起（見「排程」），結果寫回 `paper/` |
 | 狀態檔 | `paper/d3_state.json`（D6 在 `d6`、D10 在 `d10`、E2 在 `e2`），每日資產 `paper/d3_history.csv`、`paper/d6_history.csv`、`paper/d10_history.csv` |
 | 盤前卡片 | `python -m twswing.paper.premarket [--notify] [--force]`；`.github/workflows/premarket.yml`，週一至週五 07:45 起（見「排程」）。讀狀態檔列出今天的動作，加上台指期夜盤（FinMind `TaiwanFuturesDaily`）與美股；資料未更新時每 5 分鐘重查到 08:20 |
-| 週報 | 收盤工作在本週最後一個交易日加發。正常範圍表 `paper/d3_expectations.csv`、`paper/d6_expectations.csv`、`paper/d10_expectations.csv`（`python -m twswing.paper.expectations [--strategy D6] [--db data/market.sqlite]`，小資料庫即可） |
+| 週報 | 收盤工作在本週最後一個交易日加發。最後一個交易日之後臨時休市（颱風假：前一天收盤時日曆還列成交易日）會漏掉，下週第一張收盤卡片補上（狀態檔 `weekly_through` 記錄週報送到哪一天；沒有這個欄位就不補）。正常範圍表 `paper/d3_expectations.csv`、`paper/d6_expectations.csv`、`paper/d10_expectations.csv`（`python -m twswing.paper.expectations [--strategy D6] [--db data/market.sqlite]`，小資料庫即可） |
 | 回測資料 | `data/market/*.csv`（加權指數、0050、00631L、除權息與分割、5 項美股），`python -m twswing.data.market` 每次整段重抓（約 12 次查詢），新資料比舊的少時不覆蓋。`.github/workflows/market-data.yml` 週一至週五 19:05 起（見「排程」）更新並 commit；`--build-db` 轉成回測用 SQLite，和完整資料庫的結果相同 |
 | 每月回測 | `python -m twswing.paper.monthly`：資料進到新的月份、上個月還沒推過（`data/market/monthly_sent.txt`）時，結算到上個月底，推到研究頻道（`--force` 測試用、不記錄） |
 | 每日複盤 | 18:30 收盤卡片的「🔍 今日複盤」：加權與 00631L 漲跌、核對昨天計畫的買賣今天有沒有照做（讀上一份狀態檔）、各帳戶今日損益、是否在正常範圍內 |
 | 每週複盤 | 每週五 19:40 由排程（trigger `trig_01LAXi7VeAZy3gvhKxUew1tj`，`CRON_TZ=Asia/Taipei 40 19 * * 5`）喚醒專門的複盤對話（session `session_017pHZGP9yGyEo369JacdL2y`，Sonnet 5.5，連著這個 repo），照 `docs/REVIEW.md` 檢查一週，寫 `research/<日期>-weekly-review.json` 推到研究頻道。會用到使用者的 Claude 額度 |
 | 研究結論 | `research/<日期>-<主題>.json` 推上 main 後，`.github/workflows/research.yml` 自動推到研究頻道（只送新增的檔案；手動觸發可重送） |
 | Discord | 投資頻道 `DISCORD_INVESTOR_WEBHOOK_URL`、研究頻道 `DISCORD_RESEARCH_WEBHOOK_URL`；共用程式在 `src/twswing/discord.py`，送出前檢查長度限制 |
-| 排程 | GitHub 的排程常延遲一兩個小時、甚至整晚都沒觸發（2026-10-19 盤前 09:40 才執行，晚上 4 個排程到 22:38 都沒來）。使用者不想維護外部排程（cron-job.org 要管 token），所以每個 workflow 排好幾個時間：盤前 07:45／08:05／08:25／08:45（`already_ran_today.py --manual`：今天成功過就略過；09:00 後送出註明延遲、13:30 後不送）；收盤 18:30／19:20／20:20／21:20／22:40，隔天 06:20／07:10 補送（`d3.target_day`：14:00 前處理前一個交易日；狀態已是那天就略過；資料沒公布晚上安靜等下一次、隔天早上才警告；補送的卡片註明延遲）；回測資料 19:05／19:50／21:50／23:20（每次整段重抓，每月回測卡片記在 `data/market/monthly_sent.txt`，一個月只推一次）。`workflow_dispatch` 的 `scheduled=true` 保留給自動觸發用（當成排程處理，不加 `--force`）。估計每月約 800 分鐘 Actions 時間（私人 repo 免費 2,000 分鐘） |
+| 排程 | GitHub 的排程常延遲一兩個小時、甚至整晚都沒觸發（2026-10-19 盤前 09:40 才執行，晚上 4 個排程到 22:38 都沒來）。使用者不想維護外部排程（cron-job.org 要管 token），所以每個 workflow 排好幾個時間：盤前 07:45／08:05／08:25／08:45（`already_ran_today.py --manual`：今天成功過就略過；09:00 後送出註明延遲、13:30 後不送）；收盤 18:30／19:20／20:20／21:20／22:40，隔天 06:20／07:10 補送（`d3.target_day`：14:00 前處理前一個交易日；狀態已是那天就略過；資料沒公布晚上安靜等下一次、隔天早上才警告，同一天只警告一次（狀態檔記 `missing_warned` 並 commit，之後的排程安靜結束）；補送的卡片註明延遲）；回測資料 19:05／19:50／21:50／23:20（每次整段重抓，每月回測卡片記在 `data/market/monthly_sent.txt`，一個月只推一次）。`workflow_dispatch` 的 `scheduled=true` 保留給自動觸發用（當成排程處理，不加 `--force`）。估計每月約 800 分鐘 Actions 時間（私人 repo 免費 2,000 分鐘） |
 | 失敗通知 | 四個 workflow 失敗時，`.github/scripts/notify_failure.py`（只用標準函式庫）推一張 ⚠️ 卡片到對應頻道；程式自己已推送警告時會留下 `$RUNNER_TEMP/discord-notified`，避免重複通知 |
 | 回測 | `python -m twswing.backtest.run --strategies <代號>`，一份報告最多 3 個策略；2022 年以後的結果加 `--out-of-sample --confirm-frozen` |
 | 完整資料庫 | `data/twswing.sqlite`（不進 git，約 420 MB，資料至 2026-10-16，含個股日K、三大法人、除權息、美股、月營收；壓縮檔已直接傳給使用者）。只有個股研究需要；增量更新一次約 4,100 次查詢、7 小時，使用者選擇不排程（2026-10-18） |
-| 測試 | `python -m pytest`（123 個） |
+| 測試 | `python -m pytest`（126 個） |
 
 ## 研究原則
 
@@ -77,6 +77,8 @@
 | 2026-10-19（一）07:45 | 第一次自動推送盤前卡片 | **排程延遲約 2 小時**，09:40 才執行（09:19 已手動補送，所以使用者收到兩張），之後改成一個早上排 4 次（見「排程」），並加上延遲註記 |
 | 2026-10-19（一）18:30 | 第一筆模擬成交（正二分批買第 1 份、正二滿倉全部買進） | 成交價為 10/19 開盤價（含 0.1% 滑價），金額、股數合理。**18:30、19:20 的排程到 19:48 都沒觸發，19:49 手動補送成功**；兩個帳戶都以開盤價 36.08 × 1.001 成交，正確。當天加權收在 40 日均線下 0.7%，隔天全部賣出；收盤卡片加上「今天已產生過就略過」，延遲的排程晚到也不會重送 |
 | 2026-10-20（二） | 多時段排程第一天；正二分批、正二滿倉全部賣出，正二交叉續抱 | `gh run list` 每天至少有一次成功的 `schedule`；盤前卡片在 09:00 前送出；兩個賣出的成交價為開盤價 × 0.999。若 GitHub 排程連續幾天整晚都沒觸發，考慮用 Claude 排程每天檢查一次（會用到 Claude 額度） |
+| 2026-10-23～27 | 10/23（五）颱風停市、10/26（一）光復節補假 | FinMind 交易日曆一度把休市日列成交易日：10/22 以為隔天要開盤，週報漏掉；10/23 早上仍送出盤前卡片；10/26 早上到 10/27 早上收盤工作失敗 9 次，每次都推了 ⚠️ 卡片。日曆更新後自動恢復，10/27 手動觸發補送成功。改成同一天只警告一次、警告註明颱風假可忽略，週報漏掉時下週補送 |
+| 2026-10-28（三）收盤 | 補送上週（10/19～10/22）週報 | 收盤卡片後面附上週報，標題「📊 週報｜10/19～10/22」，數字與 10/23 週複盤相同（−0.2%、−0.5%、−1.5%…） |
 | 每週最後一個交易日 | 週報 | 各策略是否在正常範圍內 |
 | 2026-11-02、12-01、2027-01-04 | 0050 定期定額三期 | 前一天的收盤卡片有列出，模擬帳戶有買進 |
 | 2026-12 下旬 | FinMind 2027 年交易日曆 | 目前只到 2026 年底；12/31 的月初提醒與週報靠它判斷下一個交易日 |

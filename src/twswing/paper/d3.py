@@ -99,6 +99,19 @@ def fetch_market_data(client: FinMindClient, start: str, end: str) -> MarketData
     )
 
 
+def missed_weekly_day(days: pd.Index, start: str, today: str, weekly_through: str | None) -> tuple[str | None, str | None]:
+    """上週的週報漏掉時，回傳（要補送的上週最後一個交易日, 週報已送到哪一天）。
+
+    週報在「下一個交易日是下週」的那天送出；週五臨時休市（颱風假）時，週四收盤還以為週五要開盤，週報就漏掉了。
+    weekly_through 是狀態檔記錄的最後一次週報日期；沒有記錄時（舊的狀態檔）不補送。
+    """
+    week = date.fromisoformat(today).isocalendar()[:2]
+    earlier = [d for d in days if start <= d < today and date.fromisoformat(d).isocalendar()[:2] != week]
+    if weekly_through and earlier and earlier[-1] > weekly_through:
+        return earlier[-1], earlier[-1]
+    return None, weekly_through
+
+
 def simulate(data: MarketData, start: str, cfg: Config, key: str = "D3") -> tuple[BacktestResult, pd.Series]:
     """從 start 跑到最新一天，回傳策略結果與同期 0050 買進持有的資產。"""
     _, rules = LEVERAGED[key]
@@ -132,20 +145,25 @@ def simulate_e2(data: MarketData, e2_start: str | None, today: str, cfg: Config)
     return summary, res.equity
 
 
-def weekly_summary(result: BacktestResult, bench: pd.Series, cfg: Config, expectations: pd.DataFrame | None) -> dict:
-    """本週最後一個交易日的週報：和回測中「同樣經過幾個交易日」的結果比較。"""
-    eq = result.equity
+def weekly_summary(result: BacktestResult, bench: pd.Series, cfg: Config, expectations: pd.DataFrame | None,
+                   day: str) -> dict:
+    """day（該週最後一個交易日）那週的週報：和回測中「同樣經過幾個交易日」的結果比較。
+
+    day 通常是今天；週末前的交易日臨時休市（颱風假）時，是下週補送的上週最後一個交易日。
+    """
+    eq, bench = result.equity[result.equity.index <= day], bench[bench.index <= day]
     capital = cfg.account.initial_capital
-    today = eq.index[-1]
-    week = date.fromisoformat(today).isocalendar()[:2]
+    week = date.fromisoformat(day).isocalendar()[:2]
     this_week = [d for d in eq.index if date.fromisoformat(d).isocalendar()[:2] == week]
     before = eq[eq.index < this_week[0]]
     days = len(eq) - 1
     ret = float(eq.iloc[-1] / capital - 1)
     mdd = float((eq / eq.cummax() - 1).min())
     trades = result.trades
+    if len(trades):
+        trades = trades[trades["exit_date"] <= day]
     return {
-        "week_start": this_week[0], "days": days, "return": ret,
+        "week_start": this_week[0], "week_end": day, "days": days, "return": ret,
         "week_return": float(eq.iloc[-1] / (before.iloc[-1] if len(before) else capital) - 1),
         "drawdown": float(eq.iloc[-1] / eq.max() - 1), "max_drawdown": mdd,
         "benchmark_return": float(bench.iloc[-1] / capital - 1),
@@ -159,7 +177,7 @@ def weekly_summary(result: BacktestResult, bench: pd.Series, cfg: Config, expect
 
 
 def strategy_report(data: MarketData, start: str, cfg: Config, key: str, expectations: pd.DataFrame | None,
-                    next_day: str | None, week_end: bool) -> dict:
+                    next_day: str | None, weekly_day: str | None) -> dict:
     """單一策略的模擬帳戶：動作卡片、盤前卡片與週報都只需要這些欄位。"""
     name, rules = LEVERAGED[key]
     result, bench = simulate(data, start, cfg, key)
@@ -181,7 +199,7 @@ def strategy_report(data: MarketData, start: str, cfg: Config, key: str, expecta
         "initial_capital": cfg.account.initial_capital,
         "start_date": start,
         "trades": result.trades.to_dict("records"),
-        "weekly": weekly_summary(result, bench, cfg, expectations) if week_end else None,
+        "weekly": weekly_summary(result, bench, cfg, expectations, weekly_day) if weekly_day and weekly_day >= start else None,
         "judgment": judge(expectations, len(eq) - 1, ret, mdd) if expectations is not None else None,
         "history": pd.DataFrame({"equity": result.equity, "benchmark_0050": bench, "holding": result.positions}),
     }
@@ -198,7 +216,10 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
     next_day = later[0] if later else None
     week_end = bool(next_day) and (date.fromisoformat(next_day).isocalendar()[:2]
                                    != date.fromisoformat(today).isocalendar()[:2])
-    report = strategy_report(data, start, cfg, "D3", expectations, next_day, week_end)
+    weekly_day, weekly_through = missed_weekly_day(idx.index, start, today, (prev_state or {}).get("weekly_through"))
+    if week_end:
+        weekly_day = weekly_through = today
+    report = strategy_report(data, start, cfg, "D3", expectations, next_day, weekly_day)
     ma = sma(idx.to_frame(), report["ma_days"]).iloc[:, 0]
     etf_closes = data.etf.close.dropna()
     e2, e2_equity = simulate_e2(data, e2_start or first_day_of_next_month(data.trading_calendar, start), today, cfg)
@@ -213,15 +234,16 @@ def build_report(data: MarketData, start: str, cfg: Config, expectations: pd.Dat
         "index_change": float(idx.iloc[-1] / idx.iloc[-2] - 1) if len(idx) > 1 else 0.0,
         "etf_change": float(etf_closes.iloc[-1] / etf_closes.iloc[-2] - 1) if len(etf_closes) > 1 else 0.0,
         "e2": e2,
-        "d6": strategy_report(data, d6_start, cfg, "D6", d6_expectations, next_day, week_end) if d6_start else None,
-        "d10": strategy_report(data, d10_start, cfg, "D10", d10_expectations, next_day, week_end) if d10_start else None,
+        "d6": strategy_report(data, d6_start, cfg, "D6", d6_expectations, next_day, weekly_day) if d6_start else None,
+        "d10": strategy_report(data, d10_start, cfg, "D10", d10_expectations, next_day, weekly_day) if d10_start else None,
+        "weekly_through": weekly_through,
         "history": history.round(2),
     }
     if report["d10"]:
         rules = LEVERAGED["D10"][1]
         fast, slow = (float(sma(idx.to_frame(), n).iloc[-1, 0]) for n in (rules.fast_ma, rules.ma_days))
         report["cross_gap"] = fast / slow - 1
-    report["p1_weekly"] = p1_summary(report["d6"]) if week_end and report["d6"] else None
+    report["p1_weekly"] = p1_summary(report["d6"]) if weekly_day and report["d6"] else None
     report["executions"] = execution_lines(report, prev_state or {}, cfg)
     return report
 
@@ -261,6 +283,8 @@ def p1_summary(d6: dict) -> dict:
     """P1：一半資金 0050 買進持有、一半跑 D6。兩者不再平衡，等於 D6 與同期 0050 各佔一半。"""
     h = d6["history"]
     eq = (h["equity"] + h["benchmark_0050"]) / 2
+    if d6.get("weekly"):
+        eq = eq[eq.index <= d6["weekly"]["week_end"]]
     before = eq[eq.index < d6["weekly"]["week_start"]] if d6.get("weekly") else eq.iloc[:0]
     capital = d6["initial_capital"]
     return {"return": float(eq.iloc[-1] / capital - 1), "max_drawdown": float((eq / eq.cummax() - 1).min()),
@@ -405,10 +429,11 @@ def daily_review(report: dict, above: str, gap: float) -> str:
     return "\n".join(lines)
 
 
-def verdict_lines(report: dict) -> list[str]:
+def verdict_lines(report: dict, weekly: bool = False) -> list[str]:
+    """各帳戶是否在正常範圍內；weekly 時用週報那天的判斷（補送上週週報時和今天不同）。"""
     normal, lines = [], []
     for r in accounts(report):
-        j = r.get("judgment")
+        j = (r.get("weekly") or {}).get("judgment") if weekly else r.get("judgment")
         if not j:
             continue
         name = DISPLAY_NAMES[r["key"]]
@@ -444,6 +469,8 @@ def weekly_card(report: dict) -> dict:
     trades = [f"{DISPLAY_NAMES[r['key']]}：{t['exit_date'][5:].replace('-', '/')} 賣出 {t['return']:+.1%}（{t['exit_reason']}）"
               for r in subs for t in r["weekly"]["trades_week"]]
     days = f"模擬第 {w['days']} 個交易日" if w["days"] else "模擬今天開始"
+    late = ([f"⏰ {w['week_end'][5:].replace('-', '/')} 之後臨時休市，上週的週報現在補上"]
+            if w["week_end"] != report["date"] else [])
     fields = [
         {"name": "💰 累計報酬｜本週", "value": code_table(returns, "rrl")},
         {"name": "📉 最慘時從高點跌多少", "value": code_table(drawdowns, "rl")},
@@ -454,10 +481,11 @@ def weekly_card(report: dict) -> dict:
         {"name": "🪙 0050 定期定額", "value": e2_text},
         {"name": "🔁 本週賣出", "value": "\n".join(trades) or "沒有"},
     ]
-    warn = any(line.startswith("⚠️") for line in verdict_lines(report))
+    verdicts = verdict_lines(report, weekly=True)
+    warn = any(line.startswith("⚠️") for line in verdicts)
     return {
-        "title": f"📊 週報｜{w['week_start'][5:].replace('-', '/')}～{report['date'][5:].replace('-', '/')}",
-        "description": "\n".join([f"{days}（自 {report['start_date'][5:].replace('-', '/')} 起）", *verdict_lines(report)]),
+        "title": f"📊 週報｜{w['week_start'][5:].replace('-', '/')}～{w['week_end'][5:].replace('-', '/')}",
+        "description": "\n".join([*late, f"{days}（自 {report['start_date'][5:].replace('-', '/')} 起）", *verdicts]),
         "color": COLOR_WARNING if warn else COLOR_REMINDER,
         "fields": fields,
     }
@@ -556,12 +584,17 @@ def main(argv: list[str] | None = None) -> None:
             print(message)
             if target == today:
                 return  # 晚上：等下一個排程再試
+            if state.get("missing_warned") == target:
+                return  # 已經警告過這一天，之後的排程不再重複推送；資料公布後照常產生卡片
             if args.notify:  # 隔天早上補送時還是沒有資料，才通知
                 warning = {"title": "⚠️ 昨天的訊號沒有產生", "color": COLOR_WARNING,
-                           "description": f"{target} 的加權指數收盤資料到現在還沒公布。可以稍後到 GitHub Actions 手動重新執行。"}
+                           "description": f"{target} 的加權指數收盤資料到現在還沒公布。如果那天是颱風假或臨時休市，"
+                                          "可以忽略（交易日曆過一兩天就會更新）；否則可以稍後到 GitHub Actions 手動重新執行。"}
                 post_discord(webhook_url(INVESTOR_WEBHOOK), message, [warning])
-                if runner_temp := os.environ.get("RUNNER_TEMP"):  # 已經通知過，workflow 的失敗通知不用再送
-                    (Path(runner_temp) / "discord-notified").touch()
+                # 記在狀態檔（workflow 會 commit），同一天只警告一次；颱風假時 FinMind 的交易日曆可能好幾天才更新
+                state["missing_warned"] = target
+                state_path.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return
             sys.exit(1)
     start = start or latest
     d6_start = d6_start or max(start, D6_START)
