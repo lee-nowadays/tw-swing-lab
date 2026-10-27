@@ -160,6 +160,30 @@ def test_weekly_card_warns_when_worse_than_backtest():
     assert card["color"] == COLOR_WARNING and "⚠️ 正二分批" in card["description"]
 
 
+def test_weekly_card_is_sent_late_when_last_day_of_week_was_closed():
+    # 上週（09/21～09/25）的週報沒送出（例如週五颱風假，週四以為週五要開盤）：本週第一次產生卡片時補上
+    r = report_for(RISING, start=DATES[60], d6_start=DATES[60], expectations=EXPECT,
+                   prev_state={"date": "2026-09-29", "weekly_through": "2026-09-18"})
+    w = r["weekly"]
+    assert w["week_start"] == "2026-09-21" and w["week_end"] == "2026-09-25" and w["days"] == N - 64
+    assert r["weekly_through"] == "2026-09-25"
+    assert r["p1_weekly"]["return"] == pytest.approx(
+        (r["d6"]["history"].loc["2026-09-25", ["equity", "benchmark_0050"]].sum() / 2) / 500_000 - 1, abs=1e-6)
+    card = build_embeds(r)[-1]
+    assert card["title"] == "📊 週報｜09/21～09/25"
+    assert card["description"].startswith("⏰ 09/25 之後臨時休市，上週的週報現在補上")
+    check_discord_limits(build_embeds(r))
+    # 已經送過、或舊的狀態檔沒有記錄時，不補送
+    assert report_for(RISING, start=DATES[60], prev_state={"weekly_through": "2026-09-25"})["weekly"] is None
+    assert report_for(RISING, start=DATES[60], prev_state={"date": "2026-09-29"})["weekly"] is None
+
+
+def test_weekly_through_is_recorded_on_last_trading_day_of_week():
+    r = report_for(RISING, start=DATES[60], prev_state={"weekly_through": "2026-09-25"}, calendar_extra=("2026-10-05",))
+    assert r["weekly"]["week_end"] == "2026-09-30" and r["weekly_through"] == "2026-09-30"
+    assert report_for(RISING, start=DATES[60], prev_state={"weekly_through": "2026-09-25"})["weekly_through"] == "2026-09-25"
+
+
 # ---------- 正二滿倉（D6）與正二分批並行 ----------
 
 def test_d6_holding_and_weekly(tmp_path):
@@ -261,3 +285,31 @@ def test_card_sent_next_morning_says_it_is_late():
     assert card["title"] == "📮 10/01 開盤要做的事"
     assert card["description"].startswith("⏰ GitHub 排程延遲，09/30 收盤的卡片現在才送出")
     assert notification_text(r).startswith("09/30 收盤｜10/01：🟢 正二分批")
+
+
+def test_missing_close_is_warned_once(tmp_path, monkeypatch):
+    # 交易日曆把颱風假列成交易日：隔天早上第一次排程警告一次，之後的排程不再重複推送
+    import twswing.paper.d3 as d3
+
+    class Now(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 10, 2, 7, 10, tzinfo=TAIPEI)
+
+    sent = []
+    monkeypatch.setattr(d3, "datetime", Now)
+    monkeypatch.setattr(d3, "fetch_market_data", lambda *a: market(RISING, calendar_extra=("2026-10-01", "2026-10-02")))
+    monkeypatch.setattr(d3, "post_discord", lambda url, text, embeds: sent.append(embeds))
+    monkeypatch.setenv("DISCORD_INVESTOR_WEBHOOK_URL", "https://example.invalid/webhook")
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"date": "2026-09-30", "start_date": DATES[60]}), encoding="utf-8")
+    args = ["--notify", "--state", str(state), "--history", str(tmp_path / "h.csv"),
+            "--d6-history", str(tmp_path / "d6.csv"), "--d10-history", str(tmp_path / "d10.csv")]
+    d3.main(args)
+    assert len(sent) == 1 and "颱風假" in sent[0][0]["description"]
+    assert json.loads(state.read_text(encoding="utf-8"))["missing_warned"] == "2026-10-01"
+    d3.main(args)
+    assert len(sent) == 1
+    state.write_text(json.dumps({"date": "2026-09-30", "start_date": DATES[60]}), encoding="utf-8")
+    with pytest.raises(SystemExit):  # 沒有 --notify（本機）時照舊以失敗結束
+        d3.main(args[1:])
