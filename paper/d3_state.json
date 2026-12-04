@@ -1,12 +1,12 @@
 {
   "key": "D3",
   "name": "正二趨勢加碼",
-  "date": "2026-12-03",
-  "next_trading_day": "2026-12-04",
+  "date": "2026-12-04",
+  "next_trading_day": "2026-12-07",
   "ma_days": 40,
   "fast_ma": null,
-  "etf_close": 29.02,
-  "etf_open": 27.83,
+  "etf_close": 27.38,
+  "etf_open": 29.39,
   "pending": {
     "exit": "",
     "buy_amount": 0.0,
@@ -15,7 +15,7 @@
   },
   "position": null,
   "equity": 499170.7892107845,
-  "benchmark_equity": 455045.87155963306,
+  "benchmark_equity": 442201.83486238535,
   "initial_capital": 500000,
   "start_date": "2026-10-16",
   "trades": [
@@ -34,41 +34,64 @@
       "exit_reason": "跌破均線"
     }
   ],
-  "weekly": null,
+  "weekly": {
+    "week_start": "2026-11-30",
+    "week_end": "2026-12-04",
+    "days": 33,
+    "return": -0.0016584215784309908,
+    "week_return": 0.0,
+    "drawdown": -0.00498895808941191,
+    "max_drawdown": -0.00498895808941191,
+    "benchmark_return": -0.11559633027522931,
+    "benchmark_week_return": 0.043290043290043156,
+    "benchmark_max_drawdown": -0.2252293577981651,
+    "trades_total": 1,
+    "trades_week": [],
+    "judgment": {
+      "days": 33,
+      "ret_low": -0.042,
+      "ret_mid": 0.0017,
+      "ret_high": 0.1029,
+      "mdd_low": -0.0779,
+      "mdd_mid": -0.0307,
+      "ret_status": "normal",
+      "mdd_status": "normal"
+    }
+  },
   "judgment": {
-    "days": 32,
-    "ret_low": -0.0425,
-    "ret_mid": 0.0019,
-    "ret_high": 0.1001,
-    "mdd_low": -0.0777,
-    "mdd_mid": -0.0295,
+    "days": 33,
+    "ret_low": -0.042,
+    "ret_mid": 0.0017,
+    "ret_high": 0.1029,
+    "mdd_low": -0.0779,
+    "mdd_mid": -0.0307,
     "ret_status": "normal",
     "mdd_status": "normal"
   },
   "first_trading_day_of_month": false,
-  "index_close": 42043.09,
-  "index_ma": 43580.77525,
-  "rsi2": 86.80312637464307,
-  "index_change": 0.01917676253835854,
-  "etf_change": 0.038654259126700063,
+  "index_close": 40963.46,
+  "index_ma": 43359.298,
+  "rsi2": 33.732193125947546,
+  "index_change": -0.025679130625270385,
+  "etf_change": -0.056512749827705044,
   "e2": {
     "start": "2026-11-02",
     "installments": 3,
     "installment": 166666.66666666666,
     "installments_done": 2,
     "invested": 333349.538522981,
-    "stock_value": 329740.8,
-    "equity": 496391.26147701894
+    "stock_value": 320433.60000000003,
+    "equity": 487084.061477019
   },
   "d6": {
     "key": "D6",
     "name": "一次買滿",
-    "date": "2026-12-03",
-    "next_trading_day": "2026-12-04",
+    "date": "2026-12-04",
+    "next_trading_day": "2026-12-07",
     "ma_days": 40,
     "fast_ma": null,
-    "etf_close": 29.02,
-    "etf_open": 27.83,
+    "etf_close": 27.38,
+    "etf_open": 29.39,
     "pending": {
       "exit": "",
       "buy_amount": 0.0,
@@ -77,7 +100,7 @@
     },
     "position": null,
     "equity": 497512.0078879765,
-    "benchmark_equity": 455045.87155963306,
+    "benchmark_equity": 442201.83486238535,
     "initial_capital": 500000,
     "start_date": "2026-10-16",
     "trades": [
@@ -96,14 +119,37 @@
         "exit_reason": "跌破均線"
       }
     ],
-    "weekly": null,
+    "weekly": {
+      "week_start": "2026-11-30",
+      "week_end": "2026-12-04",
+      "days": 33,
+      "return": -0.004975984224046992,
+      "week_return": 0.0,
+      "drawdown": -0.014869803767535217,
+      "max_drawdown": -0.014869803767535217,
+      "benchmark_return": -0.11559633027522931,
+      "benchmark_week_return": 0.043290043290043156,
+      "benchmark_max_drawdown": -0.2252293577981651,
+      "trades_total": 1,
+      "trades_week": [],
+      "judgment": {
+        "days": 33,
+        "ret_low": -0.0845,
+        "ret_mid": 0.0167,
+        "ret_high": 0.2153,
+        "mdd_low": -0.1414,
+        "mdd_mid": -0.0661,
+        "ret_status": "normal",
+        "mdd_status": "normal"
+      }
+    },
     "judgment": {
-      "days": 32,
-      "ret_low": -0.0851,
-      "ret_mid": 0.0177,
-      "ret_high": 0.2121,
+      "days": 33,
+      "ret_low": -0.0845,
+      "ret_mid": 0.0167,
+      "ret_high": 0.2153,
       "mdd_low": -0.1414,
-      "mdd_mid": -0.0657,
+      "mdd_mid": -0.0661,
       "ret_status": "normal",
       "mdd_status": "normal"
     }
@@ -111,12 +157,12 @@
   "d10": {
     "key": "D10",
     "name": "月線×季線交叉",
-    "date": "2026-12-03",
-    "next_trading_day": "2026-12-04",
+    "date": "2026-12-04",
+    "next_trading_day": "2026-12-07",
     "ma_days": 60,
     "fast_ma": 20,
-    "etf_close": 29.02,
-    "etf_open": 27.83,
+    "etf_close": 27.38,
+    "etf_open": 29.39,
     "pending": {
       "exit": "",
       "buy_amount": 0.0,
@@ -125,7 +171,7 @@
     },
     "position": null,
     "equity": 383171.89026457205,
-    "benchmark_equity": 455045.87155963306,
+    "benchmark_equity": 442201.83486238535,
     "initial_capital": 500000,
     "start_date": "2026-10-16",
     "trades": [
@@ -144,21 +190,48 @@
         "exit_reason": "跌破均線"
       }
     ],
-    "weekly": null,
+    "weekly": {
+      "week_start": "2026-11-30",
+      "week_end": "2026-12-04",
+      "days": 33,
+      "return": -0.2336562194708559,
+      "week_return": 0.0,
+      "drawdown": -0.24888790106078496,
+      "max_drawdown": -0.2868677744858602,
+      "benchmark_return": -0.11559633027522931,
+      "benchmark_week_return": 0.043290043290043156,
+      "benchmark_max_drawdown": -0.2252293577981651,
+      "trades_total": 1,
+      "trades_week": [],
+      "judgment": {
+        "days": 33,
+        "ret_low": -0.0853,
+        "ret_mid": 0.0312,
+        "ret_high": 0.2367,
+        "mdd_low": -0.1527,
+        "mdd_mid": -0.0713,
+        "ret_status": "low",
+        "mdd_status": "low"
+      }
+    },
     "judgment": {
-      "days": 32,
-      "ret_low": -0.0846,
-      "ret_mid": 0.0306,
-      "ret_high": 0.2272,
+      "days": 33,
+      "ret_low": -0.0853,
+      "ret_mid": 0.0312,
+      "ret_high": 0.2367,
       "mdd_low": -0.1527,
-      "mdd_mid": -0.0707,
+      "mdd_mid": -0.0713,
       "ret_status": "low",
       "mdd_status": "low"
     }
   },
-  "weekly_through": "2026-11-27",
-  "cross_gap": -0.09584725126094884,
-  "p1_weekly": null,
+  "weekly_through": "2026-12-04",
+  "cross_gap": -0.09255388027627842,
+  "p1_weekly": {
+    "return": -0.06028615724963815,
+    "max_drawdown": -0.11609485198290392,
+    "week_return": 0.019914604411889858
+  },
   "executions": [],
-  "sent_on": "2026-12-03"
+  "sent_on": "2026-12-04"
 }
