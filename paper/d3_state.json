@@ -1,8 +1,8 @@
 {
   "key": "D3",
   "name": "正二趨勢加碼",
-  "date": "2026-12-08",
-  "next_trading_day": "2026-12-09",
+  "date": "2026-12-09",
+  "next_trading_day": "2026-12-10",
   "ma_days": 40,
   "fast_ma": null,
   "etf_close": 24.68,
@@ -36,20 +36,20 @@
   ],
   "weekly": null,
   "judgment": {
-    "days": 35,
+    "days": 36,
     "ret_low": -0.0419,
-    "ret_mid": 0.0,
-    "ret_high": 0.1118,
-    "mdd_low": -0.0789,
-    "mdd_mid": -0.0316,
+    "ret_mid": 0.0005,
+    "ret_high": 0.1138,
+    "mdd_low": -0.0797,
+    "mdd_mid": -0.0329,
     "ret_status": "normal",
     "mdd_status": "normal"
   },
   "first_trading_day_of_month": false,
-  "index_close": 38976.81,
-  "index_ma": 42827.880000000005,
-  "rsi2": 15.245613722813658,
-  "index_change": 0.0023280704659842666,
+  "index_close": 38633.29,
+  "index_ma": 42561.16325,
+  "rsi2": 10.606065922220054,
+  "index_change": -0.008813445738632741,
   "etf_change": -0.0008097165991902688,
   "e2": {
     "start": "2026-11-02",
@@ -63,8 +63,8 @@
   "d6": {
     "key": "D6",
     "name": "一次買滿",
-    "date": "2026-12-08",
-    "next_trading_day": "2026-12-09",
+    "date": "2026-12-09",
+    "next_trading_day": "2026-12-10",
     "ma_days": 40,
     "fast_ma": null,
     "etf_close": 24.68,
@@ -98,12 +98,12 @@
     ],
     "weekly": null,
     "judgment": {
-      "days": 35,
-      "ret_low": -0.0858,
-      "ret_mid": 0.0185,
-      "ret_high": 0.2272,
+      "days": 36,
+      "ret_low": -0.0867,
+      "ret_mid": 0.0192,
+      "ret_high": 0.2317,
       "mdd_low": -0.1436,
-      "mdd_mid": -0.0673,
+      "mdd_mid": -0.0678,
       "ret_status": "normal",
       "mdd_status": "normal"
     }
@@ -111,8 +111,8 @@
   "d10": {
     "key": "D10",
     "name": "月線×季線交叉",
-    "date": "2026-12-08",
-    "next_trading_day": "2026-12-09",
+    "date": "2026-12-09",
+    "next_trading_day": "2026-12-10",
     "ma_days": 60,
     "fast_ma": 20,
     "etf_close": 24.68,
@@ -146,19 +146,19 @@
     ],
     "weekly": null,
     "judgment": {
-      "days": 35,
-      "ret_low": -0.0882,
-      "ret_mid": 0.0352,
-      "ret_high": 0.2463,
-      "mdd_low": -0.1527,
+      "days": 36,
+      "ret_low": -0.0893,
+      "ret_mid": 0.0347,
+      "ret_high": 0.2516,
+      "mdd_low": -0.1528,
       "mdd_mid": -0.0766,
       "ret_status": "low",
       "mdd_status": "low"
     }
   },
   "weekly_through": "2026-12-04",
-  "cross_gap": -0.09423980717366054,
+  "cross_gap": -0.09767327632090439,
   "p1_weekly": null,
   "executions": [],
-  "sent_on": "2026-12-08"
+  "sent_on": "2026-12-09"
 }
