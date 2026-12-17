@@ -34,7 +34,7 @@ class EtfRule:
         return asdict(self)
 
     def describe(self) -> str:
-        off = "0050" if self.off == CORE else "現金"
+        off = "成 0050" if self.off == CORE else "成現金"
         if self.kind == "hold":
             return f"一直持有 {self.on}"
         if self.kind == "ma":
