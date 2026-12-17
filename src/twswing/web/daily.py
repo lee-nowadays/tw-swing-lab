@@ -1,0 +1,313 @@
+"""每天收盤後跑一次（GitHub Actions）：抓當天資料 → 寫進資料庫 → 算燈號、今天可以買的名單 → 更新 10 組模擬組合。
+
+    python -m twswing.web.daily                      # 今天（台北時間）
+    python -m twswing.web.daily --date 2026-12-16     # 指定日期（補跑）
+    python -m twswing.web.daily --bootstrap data/twswing.sqlite   # 第一次：從完整資料庫搬近兩年的資料進去
+
+需要環境變數 DATABASE_URL；FINMIND_TOKEN 只有交易所資料抓不到時才用。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+import traceback
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+from sqlalchemy import func, select
+
+from twswing.analysis.panel import ETF_IDS, MARKET_ID, build_panel
+from twswing.analysis.regime import LIGHT_TEXT
+from twswing.data.finmind import FinMindClient
+from twswing.sim.engine import State, Trade
+from twswing.sim.portfolios import CONFIG_PATH, Context, StrategyConfig, new_state, portfolio_defs, run_portfolio
+from twswing.universe import is_common_stock
+from twswing.web import db
+from twswing.web.sources import DayData, fetch_exchange, fetch_finmind
+
+TZ = ZoneInfo("Asia/Taipei")
+KEEP_DAYS = 760  # 資料庫留多少天（日曆天）的日K：200 日均線 + 52 週高點都夠用
+WINDOW_DAYS = 600  # 算訊號讀入多少天
+MAX_STOCK_PICKS = 5
+RESULTS_PATH = Path(__file__).resolve().parents[3] / "results" / "backtest.json"
+MARKET_DIR = Path(__file__).resolve().parents[3] / "data" / "market"
+
+
+def today_taipei() -> str:
+    return datetime.now(TZ).date().isoformat()
+
+
+# ---------- 寫入當天資料 ----------
+
+def latest_closes(engine, before: str) -> dict[str, float]:
+    p = db.prices
+    sub = select(p.c.stock_id, func.max(p.c.date).label("d")).where(p.c.date < before).group_by(p.c.stock_id).subquery()
+    stmt = select(p.c.stock_id, p.c.close).join(sub, (p.c.stock_id == sub.c.stock_id) & (p.c.date == sub.c.d))
+    df = db.read_df(engine, stmt)
+    return dict(zip(df["stock_id"], df["close"]))
+
+
+def liquid_ids(engine, day: str, n: int = 250) -> list[str]:
+    since = (date.fromisoformat(day) - timedelta(days=40)).isoformat()
+    p = db.prices
+    stmt = (select(p.c.stock_id, func.avg(p.c.turnover).label("t")).where(p.c.date >= since)
+            .group_by(p.c.stock_id).order_by(func.avg(p.c.turnover).desc()).limit(n))
+    df = db.read_df(engine, stmt)
+    return [s for s in df["stock_id"] if s not in (MARKET_ID, *ETF_IDS)]
+
+
+def store_day(engine, data: DayData) -> None:
+    db.upsert(engine, db.prices, data.prices)
+    if not data.institutional.empty:
+        db.upsert(engine, db.institutional, data.institutional)
+    if not data.actions.empty:
+        db.upsert(engine, db.corporate_actions, data.actions)
+    if not data.revenue.empty:
+        db.upsert(engine, db.month_revenue, data.revenue)
+    if not data.stocks.empty:
+        info = data.stocks.copy()
+        info["is_common"] = [is_common_stock(s, None, n) for s, n in zip(info["stock_id"], info["name"])]
+        info["industry"] = None
+        existing = set(db.read_df(engine, select(db.stocks.c.stock_id))["stock_id"])
+        # 已有的股票保留原本的產業別等資訊，只補新股票
+        db.upsert(engine, db.stocks, info[~info["stock_id"].isin(existing)])
+
+
+def fetch_day(engine, day: str, source: str = "auto") -> DayData:
+    prev = latest_closes(engine, day)
+    if source in ("auto", "exchange"):
+        try:
+            data = fetch_exchange(day, prev)
+            if not data.empty or source == "exchange":
+                return data
+        except Exception as exc:  # noqa: BLE001
+            if source == "exchange":
+                raise
+            print(f"交易所資料失敗，改用 FinMind：{exc}", flush=True)
+    client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
+    ids = liquid_ids(engine, day)
+    return fetch_finmind(day, ids, client, inst_ids=ids[:150])
+
+
+# ---------- 讀出計算用的資料 ----------
+
+def load_panel(engine, day: str):
+    since = (date.fromisoformat(day) - timedelta(days=WINDOW_DAYS)).isoformat()
+    q = lambda t: db.read_df(engine, select(t).where(t.c.date >= since).where(t.c.date <= day))  # noqa: E731
+    prices = q(db.prices)
+    actions = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date <= day))
+    inst = q(db.institutional)
+    rev_since = (date.fromisoformat(day) - timedelta(days=800)).isoformat()
+    revenue = db.read_df(engine, select(db.month_revenue).where(db.month_revenue.c.date >= rev_since))
+    stocks = db.read_df(engine, select(db.stocks))
+    return build_panel(prices, actions, inst if not inst.empty else None, revenue if not revenue.empty else None, stocks)
+
+
+# ---------- 今天的結論 ----------
+
+def etf_reason(ctx: Context, i: int) -> str:
+    r = ctx.cfg.etf_rule
+    m = ctx.panel.market.iloc[i]
+    if r.kind == "ma":
+        ma = ctx.panel.market.rolling(r.n).mean().iloc[i]
+        return f"加權 {m:,.0f} 在 {r.n} 日線 {ma:,.0f} 之{'上' if m >= ma else '下'}（{m / ma - 1:+.1%}）"
+    return r.describe()
+
+
+def build_today(ctx: Context) -> tuple[dict, list[dict]]:
+    i = len(ctx.panel.dates) - 1
+    day = str(ctx.panel.dates[i])
+    row = ctx.regime.iloc[i]
+    rule = ctx.cfg.etf_rule
+    target = ctx.etf_targets.iloc[i]
+    light = row["light"]
+    picks: list[dict] = []
+
+    if light != "red" and target:
+        close = float(ctx.panel.raw_close[target].iloc[i]) if target in ctx.panel.raw_close else None
+        picks.append({"stock_id": target, "kind": "etf", "pattern": "etf", "rank": 0, "close": close, "stop": None,
+                      "reason": f"ETF 新買點：{etf_reason(ctx, i)}。跌破就換{'0050' if rule.off == '0050' else '現金'}"})
+    if light != "red" and ctx.has_stocks and ctx.cfg.kept and row["stock_exposure"] > 0:
+        strat = ctx.stock_strategy(ctx.satellite_params())
+        n = max(1, int(MAX_STOCK_PICKS * row["stock_exposure"])) if light == "yellow" else MAX_STOCK_PICKS
+        for k, (sid, stop, reason) in enumerate(strat.candidates(i)[:n], start=1):
+            picks.append({"stock_id": sid, "kind": "stock", "pattern": reason, "rank": k,
+                          "close": float(ctx.panel.raw_close[sid].iloc[i]), "stop": round(stop, 2), "reason": reason})
+
+    detail = {k: (None if pd.isna(row.get(k)) else round(float(row[k]), 2))
+              for k in ("taiex", "ma_long", "ma_mid", "trend", "breadth", "uptrend", "breadth_momentum")
+              if k in row.index}
+    detail.update({
+        "etf_target": target or None,
+        "etf_rule": rule.describe(),
+        "light_text": LIGHT_TEXT[light],
+        "summary": summary_text(light, row, target, picks),
+        "patterns_kept": ctx.cfg.kept,
+    })
+    market = {"date": day, "light": light, "score": round(float(row["score"]), 1),
+              "exposure": round(float(row["exposure"]), 2), "stock_exposure": float(row["stock_exposure"]),
+              "etf_on": bool(row["etf_on"]), "detail": detail}
+    for p in picks:
+        p["date"] = day
+    return market, picks
+
+
+def summary_text(light: str, row, target: str, picks: list[dict]) -> str:
+    stocks = [p for p in picks if p["kind"] == "stock"]
+    if light == "red":
+        return "加權指數轉弱，今天不要新買。手上的 00631L 照規則換成 0050。"
+    if light == "yellow":
+        if stocks:
+            return f"大盤普通，ETF 可以買，個股最多 {len(stocks)} 檔、每檔小量。"
+        return "大盤普通，ETF 可以買，個股今天先不要。"
+    return f"大盤偏強，ETF 和個股都可以買。" if stocks else "大盤偏強，ETF 可以買；今天沒有符合條件的個股。"
+
+
+# ---------- 模擬組合 ----------
+
+def step_portfolios(engine, ctx: Context, day: str) -> None:
+    existing = {r["id"]: r for r in db.read_df(engine, select(db.portfolios)).to_dict("records")}
+    for d in portfolio_defs():
+        if d.needs_stocks and not ctx.has_stocks:
+            continue
+        row = existing.get(d.id)
+        if row is None:
+            states = new_state(d.id, ctx)
+            started = day
+        else:
+            raw = row["state"] if isinstance(row["state"], dict) else json.loads(row["state"])
+            states = [State.from_dict(s) for s in raw["sleeves"]]
+            started = row["started_on"]
+            if row["updated_on"] and row["updated_on"] >= day:
+                continue
+        curve, trades = run_portfolio(d.id, ctx, states, start=started)
+        db.upsert(engine, db.portfolios, [{
+            "id": d.id, "name": d.name, "description": d.description, "started_on": started,
+            "state": {"sleeves": [s.to_dict() for s in states]}, "updated_on": day,
+        }])
+        db.upsert(engine, db.portfolio_equity,
+                  [{"portfolio_id": d.id, "date": k, "equity": round(float(v), 2)} for k, v in curve.items()])
+        if trades:
+            with engine.begin() as conn:
+                conn.execute(db.portfolio_trades.insert(), [
+                    {"portfolio_id": d.id, "date": t.date, "stock_id": t.sid, "side": t.side, "shares": t.shares,
+                     "price": round(t.price, 4), "reason": t.reason, "pnl": None if t.pnl is None else round(t.pnl)}
+                    for t in trades])
+
+
+# ---------- 主流程 ----------
+
+def compute_and_store(engine, day: str) -> dict:
+    panel = load_panel(engine, day)
+    if len(panel.dates) == 0 or str(panel.dates[-1]) != day:
+        raise RuntimeError(f"資料庫沒有 {day} 的加權指數")
+    ctx = Context(panel, StrategyConfig.load(CONFIG_PATH))
+    market, picks = build_today(ctx)
+    db.upsert(engine, db.market_daily, [market])
+    with engine.begin() as conn:
+        conn.execute(db.picks.delete().where(db.picks.c.date == day))
+    db.upsert(engine, db.picks, picks)
+    step_portfolios(engine, ctx, day)
+    return market
+
+
+def publish_backtest(engine) -> None:
+    if RESULTS_PATH.exists():
+        db.set_kv(engine, "backtest", json.loads(RESULTS_PATH.read_text(encoding="utf-8")))
+
+
+def run(day: str | None = None, source: str = "auto", engine=None) -> int:
+    engine = engine or db.get_engine()
+    db.init_db(engine)
+    day = day or today_taipei()
+    data = fetch_day(engine, day, source)
+    if data.empty:
+        print(f"{day} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}")
+        db.set_kv(engine, "last_check", {"date": day, "status": "no_data", "notes": data.notes})
+        return 0
+    store_day(engine, data)
+    market = compute_and_store(engine, day)
+    db.prune(engine, (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat())
+    publish_backtest(engine)
+    db.set_kv(engine, "last_run", {"date": day, "source": data.source, "notes": data.notes,
+                                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                   "rows": len(data.prices)})
+    print(f"{day}：{market['light']} 分數 {market['score']}，資料來源 {data.source}，{len(data.prices)} 檔")
+    return 0
+
+
+def bootstrap(sqlite_path: str | None, engine=None, until: str | None = None) -> None:
+    """第一次建資料庫：從完整資料庫（或只用 data/market 的 CSV）搬近兩年的資料，再補算最近一天。"""
+    engine = engine or db.get_engine()
+    db.init_db(engine)
+    until = until or today_taipei()
+    since = (date.fromisoformat(until) - timedelta(days=KEEP_DAYS)).isoformat()
+    if sqlite_path:
+        conn = sqlite3.connect(sqlite_path)
+        q = lambda sql, *a: pd.read_sql_query(sql, conn, params=a)  # noqa: E731
+        stocks = q("SELECT stock_id, name, market, industry FROM stocks")
+        stocks["is_common"] = [is_common_stock(r.stock_id, r.industry, r.name) and r.market != "emerging"
+                               for r in stocks.itertuples(index=False)]
+        db.upsert(engine, db.stocks, stocks)
+        for table, sql in (
+            ("prices", "SELECT stock_id, date, open, high, low, close, volume, turnover FROM prices WHERE date >= ?"),
+            ("institutional", "SELECT stock_id, date, foreign_net, trust_net, dealer_net FROM institutional WHERE date >= ?"),
+            ("corporate_actions", "SELECT stock_id, date, kind, before_price, after_price FROM corporate_actions WHERE date >= ?"),
+        ):
+            df = q(sql, since)
+            print(f"{table}：{len(df)} 筆", flush=True)
+            db.upsert(engine, db.DATA_TABLES[table], df)
+        rev = q("SELECT stock_id, date, revenue_year, revenue_month, revenue FROM month_revenue WHERE date >= ?",
+                (date.fromisoformat(since) - timedelta(days=400)).isoformat())
+        db.upsert(engine, db.month_revenue, rev)
+        conn.close()
+    # 00631L（完整資料庫沒有）與加權、0050 用 data/market 的 CSV 補上
+    mp = pd.read_csv(MARKET_DIR / "prices.csv", dtype={"stock_id": str})
+    have = set(db.read_df(engine, select(db.prices.c.stock_id).distinct())["stock_id"])
+    db.upsert(engine, db.prices, mp[(mp["date"] >= since) & ~mp["stock_id"].isin(have)])
+    ma = pd.read_csv(MARKET_DIR / "corporate_actions.csv", dtype={"stock_id": str})
+    db.upsert(engine, db.corporate_actions, ma[ma["date"] >= since])
+    db.upsert(engine, db.stocks, [{"stock_id": "0050", "name": "元大台灣50", "market": "twse", "industry": "ETF",
+                                   "is_common": False},
+                                  {"stock_id": "00631L", "name": "元大台灣50正2", "market": "twse", "industry": "ETF",
+                                   "is_common": False}])
+    last = db.read_df(engine, select(func.max(db.prices.c.date).label("d")).where(db.prices.c.stock_id == MARKET_ID))
+    publish_backtest(engine)
+    print(f"搬好了，資料到 {last['d'].iloc[0]}", flush=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="每天收盤後更新網站資料")
+    ap.add_argument("--date")
+    ap.add_argument("--source", default="auto", choices=["auto", "exchange", "finmind"])
+    ap.add_argument("--bootstrap", nargs="?", const="", help="第一次建資料庫；後面接完整資料庫路徑（可省略）")
+    ap.add_argument("--recompute", action="store_true", help="不抓資料，只用資料庫裡的資料重算最後一天")
+    args = ap.parse_args(argv)
+    try:
+        if args.bootstrap is not None:
+            bootstrap(args.bootstrap or None)
+            engine = db.get_engine()
+            last = db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
+                              .where(db.prices.c.stock_id == MARKET_ID))["d"].iloc[0]
+            compute_and_store(engine, last)
+            return 0
+        if args.recompute:
+            engine = db.get_engine()
+            day = args.date or db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
+                                          .where(db.prices.c.stock_id == MARKET_ID))["d"].iloc[0]
+            print(compute_and_store(engine, day))
+            return 0
+        return run(args.date, args.source)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
