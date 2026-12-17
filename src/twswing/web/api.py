@@ -135,7 +135,7 @@ def holding_alerts(e, market: dict | None = None) -> list[dict]:
         msgs = []
         if sid in ("00631L", "0050"):
             if target and sid != target and sid == "00631L":
-                msgs.append(f"ETF 新買點轉弱：00631L 換成{'0050' if target == '0050' else '現金'}")
+                msgs.append(f"ETF 新買點轉弱：00631L 換成{' 0050' if target == '0050' else '現金'}")
         else:
             if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
                 msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")
