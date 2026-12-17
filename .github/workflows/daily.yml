@@ -59,10 +59,20 @@ jobs:
           restore-keys: web-mirror-
 
       - name: 下載完整資料庫
+        id: db
         if: ${{ inputs.bootstrap }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/get_full_db.sh
+        run: scripts/get_full_db.sh && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+
+      - name: 沒有 Artifact 就用「下載資料」存的進度
+        if: ${{ inputs.bootstrap && steps.db.outputs.ok != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/twswing.sqlite
+          key: twswing-db-none
+          restore-keys: twswing-db-
+          fail-on-cache-miss: true
 
       - name: 第一次建資料庫
         if: ${{ inputs.bootstrap }}
