@@ -75,7 +75,7 @@ jobs:
       - name: 壓縮
         if: ${{ steps.download.outputs.done == 'true' }}
         run: |
-          cd data && zip -q twswing.sqlite.zip twswing.sqlite
+          (cd data && zip -q twswing.sqlite.zip twswing.sqlite)
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import sqlite3
           c = sqlite3.connect("data/twswing.sqlite")

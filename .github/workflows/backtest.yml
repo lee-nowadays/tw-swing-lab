@@ -1,0 +1,86 @@
+name: 回測
+
+# 用完整資料庫（「下載資料」抓完的 Artifact）回測 ETF 規則和 6 種個股型態，
+# 把結果 results/backtest.json 和選好的參數 config/strategy.json 存回這個分支。
+# 「下載資料」抓完後會自動跑；也可以手動執行。
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["下載資料"]
+    types: [completed]
+  push:
+    branches: [web-app]
+    paths: [".github/workflows/backtest.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e ".[web]"
+
+      - name: 下載完整資料庫
+        id: db
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if scripts/get_full_db.sh; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 沒有 Artifact 就用「下載資料」存的進度
+        id: cache
+        if: ${{ steps.db.outputs.ok != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/twswing.sqlite
+          key: twswing-db-none
+          restore-keys: twswing-db-
+
+      - name: 確認有資料庫
+        id: have
+        run: |
+          if [ -f data/twswing.sqlite ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "### 完整資料庫還沒好，這次不回測" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 回測
+        if: ${{ steps.have.outputs.ok == 'true' }}
+        run: python -m twswing.research.backtest --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 存結果
+        if: ${{ steps.have.outputs.ok == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/backtest.json config/strategy.json
+          if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
+          git commit -m "更新回測結果"
+          git push
+
+      - name: 更新網站資料
+        if: ${{ steps.have.outputs.ok == 'true' && env.DATABASE_URL != '' }}
+        run: python -m twswing.web.daily --recompute
