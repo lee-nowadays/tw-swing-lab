@@ -70,14 +70,12 @@
     }
   },
   "kept": [
-    "vcp",
-    "revenue",
-    "institutional"
+    "revenue"
   ],
   "max_positions": 5,
   "core_weight": 0.7,
   "meta": {
-    "backtest_at": "2026-12-17T18:04:57+00:00",
+    "backtest_at": "2026-12-17T18:11:19+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
   }
