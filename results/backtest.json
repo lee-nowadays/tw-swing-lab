@@ -1,6 +1,6 @@
 {
- "generated_at": "2026-12-17T08:37:37+00:00",
- "data_through": "2026-12-16",
+ "generated_at": "2026-12-17T18:04:57+00:00",
+ "data_through": "2026-12-17",
  "periods": {
   "in_sample": [
    "2015-01-01",
@@ -8,10 +8,10 @@
   ],
   "out_of_sample": [
    "2022-01-01",
-   "2026-12-16"
+   "2026-12-17"
   ]
  },
- "has_stocks": false,
+ "has_stocks": true,
  "etf_search": [
   {
    "rule": {
@@ -38,10 +38,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1910922,
     "total_return": 2.8218,
-    "cagr": 0.3111,
+    "cagr": 0.3109,
     "max_drawdown": -0.4516,
     "sharpe": 0.89,
     "trades": 7,
@@ -74,10 +74,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1978471,
     "total_return": 2.9569,
-    "cagr": 0.3203,
+    "cagr": 0.3201,
     "max_drawdown": -0.4301,
     "sharpe": 0.95,
     "trades": 4,
@@ -110,159 +110,15 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1906155,
     "total_return": 2.8123,
-    "cagr": 0.3104,
+    "cagr": 0.3102,
     "max_drawdown": -0.4443,
     "sharpe": 0.89,
     "trades": 11,
     "win_rate": 0.545,
     "profit_factor": 6.14
-   }
-  },
-  {
-   "rule": {
-    "kind": "score",
-    "n": 40,
-    "fast": 0,
-    "band": 0.0,
-    "threshold": 40,
-    "on": "00631L",
-    "off": null
-   },
-   "label": "大盤分數 ≥ 40 拿 00631L，否則換成現金",
-   "in_sample": {
-    "start": "2015-01-05",
-    "end": "2021-12-30",
-    "final": 2647535,
-    "total_return": 4.2951,
-    "cagr": 0.2695,
-    "max_drawdown": -0.2682,
-    "sharpe": 1.12,
-    "trades": 23,
-    "win_rate": 0.348,
-    "profit_factor": 6.77
-   },
-   "out_of_sample": {
-    "start": "2022-01-03",
-    "end": "2026-12-16",
-    "final": 1826974,
-    "total_return": 2.6539,
-    "cagr": 0.2992,
-    "max_drawdown": -0.4784,
-    "sharpe": 0.89,
-    "trades": 10,
-    "win_rate": 0.3,
-    "profit_factor": 2.98
-   }
-  },
-  {
-   "rule": {
-    "kind": "score",
-    "n": 40,
-    "fast": 0,
-    "band": 0.0,
-    "threshold": 50,
-    "on": "00631L",
-    "off": null
-   },
-   "label": "大盤分數 ≥ 50 拿 00631L，否則換成現金",
-   "in_sample": {
-    "start": "2015-01-05",
-    "end": "2021-12-30",
-    "final": 2647535,
-    "total_return": 4.2951,
-    "cagr": 0.2695,
-    "max_drawdown": -0.2682,
-    "sharpe": 1.12,
-    "trades": 23,
-    "win_rate": 0.348,
-    "profit_factor": 6.77
-   },
-   "out_of_sample": {
-    "start": "2022-01-03",
-    "end": "2026-12-16",
-    "final": 1826974,
-    "total_return": 2.6539,
-    "cagr": 0.2992,
-    "max_drawdown": -0.4784,
-    "sharpe": 0.89,
-    "trades": 10,
-    "win_rate": 0.3,
-    "profit_factor": 2.98
-   }
-  },
-  {
-   "rule": {
-    "kind": "score",
-    "n": 40,
-    "fast": 0,
-    "band": 0.0,
-    "threshold": 40,
-    "on": "00631L",
-    "off": "0050"
-   },
-   "label": "大盤分數 ≥ 40 拿 00631L，否則換成 0050",
-   "in_sample": {
-    "start": "2015-01-05",
-    "end": "2021-12-30",
-    "final": 2595137,
-    "total_return": 4.1903,
-    "cagr": 0.2659,
-    "max_drawdown": -0.3626,
-    "sharpe": 1.04,
-    "trades": 47,
-    "win_rate": 0.447,
-    "profit_factor": 5.01
-   },
-   "out_of_sample": {
-    "start": "2022-01-03",
-    "end": "2026-12-16",
-    "final": 609090,
-    "total_return": 0.2182,
-    "cagr": 0.0407,
-    "max_drawdown": -0.4063,
-    "sharpe": 0.29,
-    "trades": 18,
-    "win_rate": 0.444,
-    "profit_factor": 1.44
-   }
-  },
-  {
-   "rule": {
-    "kind": "score",
-    "n": 40,
-    "fast": 0,
-    "band": 0.0,
-    "threshold": 50,
-    "on": "00631L",
-    "off": "0050"
-   },
-   "label": "大盤分數 ≥ 50 拿 00631L，否則換成 0050",
-   "in_sample": {
-    "start": "2015-01-05",
-    "end": "2021-12-30",
-    "final": 2595137,
-    "total_return": 4.1903,
-    "cagr": 0.2659,
-    "max_drawdown": -0.3626,
-    "sharpe": 1.04,
-    "trades": 47,
-    "win_rate": 0.447,
-    "profit_factor": 5.01
-   },
-   "out_of_sample": {
-    "start": "2022-01-03",
-    "end": "2026-12-16",
-    "final": 609090,
-    "total_return": 0.2182,
-    "cagr": 0.0407,
-    "max_drawdown": -0.4063,
-    "sharpe": 0.29,
-    "trades": 18,
-    "win_rate": 0.444,
-    "profit_factor": 1.44
    }
   },
   {
@@ -290,10 +146,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1686276,
     "total_return": 2.3726,
-    "cagr": 0.2784,
+    "cagr": 0.2782,
     "max_drawdown": -0.4884,
     "sharpe": 0.82,
     "trades": 18,
@@ -326,10 +182,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1227107,
     "total_return": 1.4542,
-    "cagr": 0.1989,
+    "cagr": 0.1987,
     "max_drawdown": -0.4276,
     "sharpe": 0.71,
     "trades": 53,
@@ -362,10 +218,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1615448,
     "total_return": 2.2309,
-    "cagr": 0.2673,
+    "cagr": 0.2672,
     "max_drawdown": -0.4784,
     "sharpe": 0.83,
     "trades": 10,
@@ -398,10 +254,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1888287,
     "total_return": 2.7766,
-    "cagr": 0.3079,
+    "cagr": 0.3077,
     "max_drawdown": -0.4548,
     "sharpe": 0.89,
     "trades": 9,
@@ -434,10 +290,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 2026794,
     "total_return": 3.0536,
-    "cagr": 0.3268,
+    "cagr": 0.3266,
     "max_drawdown": -0.4114,
     "sharpe": 0.93,
     "trades": 15,
@@ -470,10 +326,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1591823,
     "total_return": 2.1836,
-    "cagr": 0.2636,
+    "cagr": 0.2634,
     "max_drawdown": -0.4916,
     "sharpe": 0.81,
     "trades": 45,
@@ -506,10 +362,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1628158,
     "total_return": 2.2563,
-    "cagr": 0.2693,
+    "cagr": 0.2692,
     "max_drawdown": -0.4655,
     "sharpe": 0.86,
     "trades": 23,
@@ -542,15 +398,159 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1544328,
     "total_return": 2.0887,
-    "cagr": 0.2559,
+    "cagr": 0.2557,
     "max_drawdown": -0.3885,
     "sharpe": 0.95,
     "trades": 44,
     "win_rate": 0.477,
     "profit_factor": 1.67
+   }
+  },
+  {
+   "rule": {
+    "kind": "cross",
+    "n": 60,
+    "fast": 20,
+    "band": 0.0,
+    "threshold": 60,
+    "on": "00631L",
+    "off": "0050"
+   },
+   "label": "加權 20 日均線在 60 日均線之上拿 00631L，否則換成 0050",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2407656,
+    "total_return": 3.8153,
+    "cagr": 0.2524,
+    "max_drawdown": -0.3159,
+    "sharpe": 1.02,
+    "trades": 35,
+    "win_rate": 0.571,
+    "profit_factor": 4.09
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1864533,
+    "total_return": 2.7291,
+    "cagr": 0.3044,
+    "max_drawdown": -0.456,
+    "sharpe": 0.89,
+    "trades": 17,
+    "win_rate": 0.588,
+    "profit_factor": 2.72
+   }
+  },
+  {
+   "rule": {
+    "kind": "ma",
+    "n": 200,
+    "fast": 0,
+    "band": 0.01,
+    "threshold": 60,
+    "on": "00631L",
+    "off": null
+   },
+   "label": "加權站上 200 日均線（上下 1% 緩衝）拿 00631L，跌破換成現金",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2393478,
+    "total_return": 3.787,
+    "cagr": 0.2513,
+    "max_drawdown": -0.2916,
+    "sharpe": 1.07,
+    "trades": 9,
+    "win_rate": 0.333,
+    "profit_factor": 11.13
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1982520,
+    "total_return": 2.965,
+    "cagr": 0.3207,
+    "max_drawdown": -0.4141,
+    "sharpe": 0.95,
+    "trades": 6,
+    "win_rate": 0.333,
+    "profit_factor": 6.22
+   }
+  },
+  {
+   "rule": {
+    "kind": "ma",
+    "n": 120,
+    "fast": 0,
+    "band": 0.02,
+    "threshold": 60,
+    "on": "00631L",
+    "off": "0050"
+   },
+   "label": "加權站上 120 日均線（上下 2% 緩衝）拿 00631L，跌破換成 0050",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2377338,
+    "total_return": 3.7547,
+    "cagr": 0.2501,
+    "max_drawdown": -0.333,
+    "sharpe": 1.01,
+    "trades": 19,
+    "win_rate": 0.579,
+    "profit_factor": 4.46
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 598293,
+    "total_return": 0.1966,
+    "cagr": 0.0369,
+    "max_drawdown": -0.4439,
+    "sharpe": 0.28,
+    "trades": 11,
+    "win_rate": 0.636,
+    "profit_factor": 1.99
+   }
+  },
+  {
+   "rule": {
+    "kind": "score",
+    "n": 40,
+    "fast": 0,
+    "band": 0.0,
+    "threshold": 60,
+    "on": "00631L",
+    "off": null
+   },
+   "label": "大盤分數 ≥ 60 拿 00631L，否則換成現金",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2372684,
+    "total_return": 3.7454,
+    "cagr": 0.2498,
+    "max_drawdown": -0.2477,
+    "sharpe": 1.12,
+    "trades": 27,
+    "win_rate": 0.333,
+    "profit_factor": 4.48
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1188023,
+    "total_return": 1.376,
+    "cagr": 0.1909,
+    "max_drawdown": -0.4493,
+    "sharpe": 0.71,
+    "trades": 25,
+    "win_rate": 0.24,
+    "profit_factor": 2.44
    }
   },
   {
@@ -578,10 +578,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1623917,
     "total_return": 2.2478,
-    "cagr": 0.2687,
+    "cagr": 0.2685,
     "max_drawdown": -0.5514,
     "sharpe": 0.75,
     "trades": 0,
@@ -614,10 +614,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 1348913,
     "total_return": 1.6978,
-    "cagr": 0.222,
+    "cagr": 0.2219,
     "max_drawdown": -0.3395,
     "sharpe": 0.94,
     "trades": 0,
@@ -626,6 +626,2025 @@
    }
   }
  ],
+ "patterns": {
+  "vcp": {
+   "name": "VCP 波動收縮突破",
+   "best": {
+    "params": {
+     "pattern": "vcp",
+     "trail_ma": 50,
+     "max_stop": 0.1,
+     "opts": {
+      "tight": 0.12,
+      "window": 8
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 1268675,
+     "total_return": 1.5373,
+     "cagr": 0.1426,
+     "max_drawdown": -0.3168,
+     "sharpe": 0.69,
+     "trades": 192,
+     "win_rate": 0.286,
+     "profit_factor": 1.44
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 785037,
+     "total_return": 0.5701,
+     "cagr": 0.0954,
+     "max_drawdown": -0.391,
+     "sharpe": 0.48,
+     "trades": 146,
+     "win_rate": 0.322,
+     "profit_factor": 1.28
+    }
+   },
+   "kept": true,
+   "grid": [
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.12,
+       "window": 8
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1268675,
+      "total_return": 1.5373,
+      "cagr": 0.1426,
+      "max_drawdown": -0.3168,
+      "sharpe": 0.69,
+      "trades": 192,
+      "win_rate": 0.286,
+      "profit_factor": 1.44
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 785037,
+      "total_return": 0.5701,
+      "cagr": 0.0954,
+      "max_drawdown": -0.391,
+      "sharpe": 0.48,
+      "trades": 146,
+      "win_rate": 0.322,
+      "profit_factor": 1.28
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.08,
+       "window": 8
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 980554,
+      "total_return": 0.9611,
+      "cagr": 0.1012,
+      "max_drawdown": -0.2599,
+      "sharpe": 0.58,
+      "trades": 178,
+      "win_rate": 0.27,
+      "profit_factor": 1.33
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1204539,
+      "total_return": 1.4091,
+      "cagr": 0.1943,
+      "max_drawdown": -0.3021,
+      "sharpe": 0.86,
+      "trades": 132,
+      "win_rate": 0.303,
+      "profit_factor": 1.76
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.08,
+       "window": 8
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 717066,
+      "total_return": 0.4341,
+      "cagr": 0.053,
+      "max_drawdown": -0.2687,
+      "sharpe": 0.37,
+      "trades": 313,
+      "win_rate": 0.272,
+      "profit_factor": 1.12
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 828015,
+      "total_return": 0.656,
+      "cagr": 0.1072,
+      "max_drawdown": -0.2977,
+      "sharpe": 0.6,
+      "trades": 215,
+      "win_rate": 0.335,
+      "profit_factor": 1.26
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.08,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 673625,
+      "total_return": 0.3473,
+      "cagr": 0.0436,
+      "max_drawdown": -0.3215,
+      "sharpe": 0.34,
+      "trades": 158,
+      "win_rate": 0.329,
+      "profit_factor": 1.15
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 612344,
+      "total_return": 0.2247,
+      "cagr": 0.0418,
+      "max_drawdown": -0.4062,
+      "sharpe": 0.31,
+      "trades": 125,
+      "win_rate": 0.256,
+      "profit_factor": 1.12
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.12,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 667032,
+      "total_return": 0.3341,
+      "cagr": 0.0421,
+      "max_drawdown": -0.5231,
+      "sharpe": 0.31,
+      "trades": 183,
+      "win_rate": 0.295,
+      "profit_factor": 1.1
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1540755,
+      "total_return": 2.0815,
+      "cagr": 0.2551,
+      "max_drawdown": -0.3001,
+      "sharpe": 0.97,
+      "trades": 147,
+      "win_rate": 0.245,
+      "profit_factor": 1.68
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.12,
+       "window": 8
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 637426,
+      "total_return": 0.2749,
+      "cagr": 0.0354,
+      "max_drawdown": -0.4516,
+      "sharpe": 0.27,
+      "trades": 327,
+      "win_rate": 0.284,
+      "profit_factor": 1.06
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 555887,
+      "total_return": 0.1118,
+      "cagr": 0.0216,
+      "max_drawdown": -0.3919,
+      "sharpe": 0.21,
+      "trades": 269,
+      "win_rate": 0.297,
+      "profit_factor": 1.06
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.08,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 530728,
+      "total_return": 0.0615,
+      "cagr": 0.0086,
+      "max_drawdown": -0.4534,
+      "sharpe": 0.13,
+      "trades": 366,
+      "win_rate": 0.325,
+      "profit_factor": 0.99
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 518492,
+      "total_return": 0.037,
+      "cagr": 0.0074,
+      "max_drawdown": -0.2082,
+      "sharpe": 0.12,
+      "trades": 245,
+      "win_rate": 0.355,
+      "profit_factor": 1.02
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.12,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 514338,
+      "total_return": 0.0287,
+      "cagr": 0.0041,
+      "max_drawdown": -0.47,
+      "sharpe": 0.12,
+      "trades": 474,
+      "win_rate": 0.314,
+      "profit_factor": 1.01
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 787173,
+      "total_return": 0.5743,
+      "cagr": 0.096,
+      "max_drawdown": -0.3902,
+      "sharpe": 0.56,
+      "trades": 336,
+      "win_rate": 0.345,
+      "profit_factor": 1.16
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.12,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 473062,
+      "total_return": -0.0539,
+      "cagr": -0.0079,
+      "max_drawdown": -0.5904,
+      "sharpe": 0.05,
+      "trades": 315,
+      "win_rate": 0.289,
+      "profit_factor": 0.95
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 919351,
+      "total_return": 0.8387,
+      "cagr": 0.1309,
+      "max_drawdown": -0.357,
+      "sharpe": 0.64,
+      "trades": 227,
+      "win_rate": 0.322,
+      "profit_factor": 1.25
+     }
+    },
+    {
+     "params": {
+      "pattern": "vcp",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "tight": 0.08,
+       "window": 12
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 446095,
+      "total_return": -0.1078,
+      "cagr": -0.0162,
+      "max_drawdown": -0.4621,
+      "sharpe": -0.03,
+      "trades": 273,
+      "win_rate": 0.304,
+      "profit_factor": 0.89
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 878835,
+      "total_return": 0.7577,
+      "cagr": 0.1206,
+      "max_drawdown": -0.2257,
+      "sharpe": 0.75,
+      "trades": 169,
+      "win_rate": 0.343,
+      "profit_factor": 1.39
+     }
+    }
+   ]
+  },
+  "pullback": {
+   "name": "上升趨勢拉回",
+   "best": {
+    "params": {
+     "pattern": "pullback",
+     "trail_ma": 20,
+     "max_stop": 0.1,
+     "opts": {
+      "ma": 20,
+      "tol": 0.01
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 2545971,
+     "total_return": 4.0919,
+     "cagr": 0.2624,
+     "max_drawdown": -0.4732,
+     "sharpe": 0.85,
+     "trades": 472,
+     "win_rate": 0.275,
+     "profit_factor": 1.44
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 381352,
+     "total_return": -0.2373,
+     "cagr": -0.0532,
+     "max_drawdown": -0.5048,
+     "sharpe": 0.04,
+     "trades": 364,
+     "win_rate": 0.286,
+     "profit_factor": 0.94
+    }
+   },
+   "kept": false,
+   "grid": [
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 20,
+       "tol": 0.01
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2545971,
+      "total_return": 4.0919,
+      "cagr": 0.2624,
+      "max_drawdown": -0.4732,
+      "sharpe": 0.85,
+      "trades": 472,
+      "win_rate": 0.275,
+      "profit_factor": 1.44
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 381352,
+      "total_return": -0.2373,
+      "cagr": -0.0532,
+      "max_drawdown": -0.5048,
+      "sharpe": 0.04,
+      "trades": 364,
+      "win_rate": 0.286,
+      "profit_factor": 0.94
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.01
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2048352,
+      "total_return": 3.0967,
+      "cagr": 0.2237,
+      "max_drawdown": -0.5424,
+      "sharpe": 0.74,
+      "trades": 430,
+      "win_rate": 0.307,
+      "profit_factor": 1.28
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 809714,
+      "total_return": 0.6194,
+      "cagr": 0.1022,
+      "max_drawdown": -0.5626,
+      "sharpe": 0.45,
+      "trades": 333,
+      "win_rate": 0.351,
+      "profit_factor": 1.11
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 20,
+       "tol": 0.03
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1888765,
+      "total_return": 2.7775,
+      "cagr": 0.2096,
+      "max_drawdown": -0.5164,
+      "sharpe": 0.71,
+      "trades": 459,
+      "win_rate": 0.259,
+      "profit_factor": 1.37
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 529329,
+      "total_return": 0.0587,
+      "cagr": 0.0116,
+      "max_drawdown": -0.5011,
+      "sharpe": 0.22,
+      "trades": 360,
+      "win_rate": 0.311,
+      "profit_factor": 1.02
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.03
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1803943,
+      "total_return": 2.6079,
+      "cagr": 0.2017,
+      "max_drawdown": -0.5711,
+      "sharpe": 0.69,
+      "trades": 442,
+      "win_rate": 0.31,
+      "profit_factor": 1.24
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 793753,
+      "total_return": 0.5875,
+      "cagr": 0.0978,
+      "max_drawdown": -0.5587,
+      "sharpe": 0.44,
+      "trades": 332,
+      "win_rate": 0.352,
+      "profit_factor": 1.11
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 20,
+       "tol": 0.03
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1693527,
+      "total_return": 2.3871,
+      "cagr": 0.1909,
+      "max_drawdown": -0.5713,
+      "sharpe": 0.69,
+      "trades": 231,
+      "win_rate": 0.303,
+      "profit_factor": 1.43
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1197601,
+      "total_return": 1.3952,
+      "cagr": 0.1929,
+      "max_drawdown": -0.4648,
+      "sharpe": 0.67,
+      "trades": 166,
+      "win_rate": 0.307,
+      "profit_factor": 1.41
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.01
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1227724,
+      "total_return": 1.4554,
+      "cagr": 0.1373,
+      "max_drawdown": -0.5142,
+      "sharpe": 0.54,
+      "trades": 238,
+      "win_rate": 0.277,
+      "profit_factor": 1.25
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 855292,
+      "total_return": 0.7106,
+      "cagr": 0.1145,
+      "max_drawdown": -0.4905,
+      "sharpe": 0.48,
+      "trades": 173,
+      "win_rate": 0.289,
+      "profit_factor": 1.22
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.01
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1207560,
+      "total_return": 1.4151,
+      "cagr": 0.1346,
+      "max_drawdown": -0.7237,
+      "sharpe": 0.53,
+      "trades": 803,
+      "win_rate": 0.318,
+      "profit_factor": 1.15
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 299175,
+      "total_return": -0.4016,
+      "cagr": -0.0985,
+      "max_drawdown": -0.656,
+      "sharpe": -0.08,
+      "trades": 585,
+      "win_rate": 0.326,
+      "profit_factor": 0.92
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.03
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1129895,
+      "total_return": 1.2598,
+      "cagr": 0.1238,
+      "max_drawdown": -0.5501,
+      "sharpe": 0.51,
+      "trades": 250,
+      "win_rate": 0.268,
+      "profit_factor": 1.21
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 750873,
+      "total_return": 0.5017,
+      "cagr": 0.0856,
+      "max_drawdown": -0.5204,
+      "sharpe": 0.41,
+      "trades": 177,
+      "win_rate": 0.282,
+      "profit_factor": 1.17
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 20,
+       "tol": 0.01
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1102623,
+      "total_return": 1.2052,
+      "cagr": 0.1199,
+      "max_drawdown": -0.4891,
+      "sharpe": 0.51,
+      "trades": 243,
+      "win_rate": 0.276,
+      "profit_factor": 1.19
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1288934,
+      "total_return": 1.5779,
+      "cagr": 0.2107,
+      "max_drawdown": -0.4239,
+      "sharpe": 0.72,
+      "trades": 173,
+      "win_rate": 0.249,
+      "profit_factor": 1.42
+     }
+    },
+    {
+     "params": {
+      "pattern": "pullback",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "ma": 10,
+       "tol": 0.03
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1019909,
+      "total_return": 1.0398,
+      "cagr": 0.1075,
+      "max_drawdown": -0.7151,
+      "sharpe": 0.46,
+      "trades": 802,
+      "win_rate": 0.319,
+      "profit_factor": 1.12
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 328287,
+      "total_return": -0.3434,
+      "cagr": -0.0814,
+      "max_drawdown": -0.6575,
+      "sharpe": -0.03,
+      "trades": 583,
+      "win_rate": 0.328,
+      "profit_factor": 0.93
+     }
+    }
+   ]
+  },
+  "breakout": {
+   "name": "新高突破",
+   "best": {
+    "params": {
+     "pattern": "breakout",
+     "trail_ma": 10,
+     "max_stop": 0.1,
+     "opts": {
+      "n": 250,
+      "vol": 1.5
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 2988916,
+     "total_return": 4.9778,
+     "cagr": 0.2918,
+     "max_drawdown": -0.5963,
+     "sharpe": 0.89,
+     "trades": 690,
+     "win_rate": 0.359,
+     "profit_factor": 1.4
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 325642,
+     "total_return": -0.3487,
+     "cagr": -0.0829,
+     "max_drawdown": -0.5611,
+     "sharpe": -0.03,
+     "trades": 521,
+     "win_rate": 0.347,
+     "profit_factor": 0.91
+    }
+   },
+   "kept": false,
+   "grid": [
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 250,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2988916,
+      "total_return": 4.9778,
+      "cagr": 0.2918,
+      "max_drawdown": -0.5963,
+      "sharpe": 0.89,
+      "trades": 690,
+      "win_rate": 0.359,
+      "profit_factor": 1.4
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 325642,
+      "total_return": -0.3487,
+      "cagr": -0.0829,
+      "max_drawdown": -0.5611,
+      "sharpe": -0.03,
+      "trades": 521,
+      "win_rate": 0.347,
+      "profit_factor": 0.91
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 120,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2666208,
+      "total_return": 4.3324,
+      "cagr": 0.2708,
+      "max_drawdown": -0.5922,
+      "sharpe": 0.84,
+      "trades": 692,
+      "win_rate": 0.358,
+      "profit_factor": 1.36
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 318308,
+      "total_return": -0.3634,
+      "cagr": -0.0871,
+      "max_drawdown": -0.5617,
+      "sharpe": -0.04,
+      "trades": 523,
+      "win_rate": 0.348,
+      "profit_factor": 0.91
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 60,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2432645,
+      "total_return": 3.8653,
+      "cagr": 0.2542,
+      "max_drawdown": -0.5585,
+      "sharpe": 0.81,
+      "trades": 694,
+      "win_rate": 0.36,
+      "profit_factor": 1.31
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 287555,
+      "total_return": -0.4249,
+      "cagr": -0.1057,
+      "max_drawdown": -0.5976,
+      "sharpe": -0.09,
+      "trades": 526,
+      "win_rate": 0.338,
+      "profit_factor": 0.89
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 120,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1598494,
+      "total_return": 2.197,
+      "cagr": 0.1811,
+      "max_drawdown": -0.4409,
+      "sharpe": 0.66,
+      "trades": 386,
+      "win_rate": 0.35,
+      "profit_factor": 1.24
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 405889,
+      "total_return": -0.1882,
+      "cagr": -0.0412,
+      "max_drawdown": -0.5585,
+      "sharpe": 0.08,
+      "trades": 315,
+      "win_rate": 0.298,
+      "profit_factor": 0.94
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 120,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1594949,
+      "total_return": 2.1899,
+      "cagr": 0.1807,
+      "max_drawdown": -0.5827,
+      "sharpe": 0.66,
+      "trades": 218,
+      "win_rate": 0.257,
+      "profit_factor": 1.43
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 353585,
+      "total_return": -0.2928,
+      "cagr": -0.0676,
+      "max_drawdown": -0.5411,
+      "sharpe": -0.0,
+      "trades": 179,
+      "win_rate": 0.24,
+      "profit_factor": 0.8
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 250,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1554469,
+      "total_return": 2.1089,
+      "cagr": 0.1763,
+      "max_drawdown": -0.4458,
+      "sharpe": 0.64,
+      "trades": 382,
+      "win_rate": 0.353,
+      "profit_factor": 1.25
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 424259,
+      "total_return": -0.1515,
+      "cagr": -0.0326,
+      "max_drawdown": -0.5244,
+      "sharpe": 0.11,
+      "trades": 312,
+      "win_rate": 0.304,
+      "profit_factor": 0.95
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 60,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1547091,
+      "total_return": 2.0942,
+      "cagr": 0.1755,
+      "max_drawdown": -0.5302,
+      "sharpe": 0.64,
+      "trades": 218,
+      "win_rate": 0.261,
+      "profit_factor": 1.39
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 323175,
+      "total_return": -0.3537,
+      "cagr": -0.0843,
+      "max_drawdown": -0.5773,
+      "sharpe": -0.06,
+      "trades": 182,
+      "win_rate": 0.242,
+      "profit_factor": 0.77
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 60,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1524764,
+      "total_return": 2.0495,
+      "cagr": 0.1731,
+      "max_drawdown": -0.4182,
+      "sharpe": 0.64,
+      "trades": 387,
+      "win_rate": 0.351,
+      "profit_factor": 1.24
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 363954,
+      "total_return": -0.2721,
+      "cagr": -0.0621,
+      "max_drawdown": -0.5592,
+      "sharpe": 0.02,
+      "trades": 316,
+      "win_rate": 0.291,
+      "profit_factor": 0.91
+     }
+    },
+    {
+     "params": {
+      "pattern": "breakout",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "n": 250,
+       "vol": 1.5
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1362496,
+      "total_return": 1.725,
+      "cagr": 0.1543,
+      "max_drawdown": -0.5925,
+      "sharpe": 0.6,
+      "trades": 216,
+      "win_rate": 0.255,
+      "profit_factor": 1.35
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 353585,
+      "total_return": -0.2928,
+      "cagr": -0.0676,
+      "max_drawdown": -0.5411,
+      "sharpe": -0.0,
+      "trades": 179,
+      "win_rate": 0.24,
+      "profit_factor": 0.8
+     }
+    }
+   ]
+  },
+  "momentum": {
+   "name": "相對強勢動能",
+   "best": {
+    "params": {
+     "pattern": "momentum",
+     "trail_ma": 10,
+     "max_stop": 0.1,
+     "opts": {
+      "top": 0.95
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 1123435,
+     "total_return": 1.2469,
+     "cagr": 0.1229,
+     "max_drawdown": -0.5524,
+     "sharpe": 0.5,
+     "trades": 690,
+     "win_rate": 0.317,
+     "profit_factor": 1.13
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 309836,
+     "total_return": -0.3803,
+     "cagr": -0.0921,
+     "max_drawdown": -0.5835,
+     "sharpe": -0.06,
+     "trades": 513,
+     "win_rate": 0.341,
+     "profit_factor": 0.9
+    }
+   },
+   "kept": false,
+   "grid": [
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.95
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1123435,
+      "total_return": 1.2469,
+      "cagr": 0.1229,
+      "max_drawdown": -0.5524,
+      "sharpe": 0.5,
+      "trades": 690,
+      "win_rate": 0.317,
+      "profit_factor": 1.13
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 309836,
+      "total_return": -0.3803,
+      "cagr": -0.0921,
+      "max_drawdown": -0.5835,
+      "sharpe": -0.06,
+      "trades": 513,
+      "win_rate": 0.341,
+      "profit_factor": 0.9
+     }
+    },
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.9
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 853165,
+      "total_return": 0.7063,
+      "cagr": 0.0795,
+      "max_drawdown": -0.5909,
+      "sharpe": 0.4,
+      "trades": 737,
+      "win_rate": 0.315,
+      "profit_factor": 1.08
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 428338,
+      "total_return": -0.1433,
+      "cagr": -0.0308,
+      "max_drawdown": -0.4972,
+      "sharpe": 0.11,
+      "trades": 526,
+      "win_rate": 0.348,
+      "profit_factor": 0.97
+     }
+    },
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.95
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 628341,
+      "total_return": 0.2567,
+      "cagr": 0.0333,
+      "max_drawdown": -0.5688,
+      "sharpe": 0.27,
+      "trades": 346,
+      "win_rate": 0.286,
+      "profit_factor": 1.03
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 302215,
+      "total_return": -0.3956,
+      "cagr": -0.0967,
+      "max_drawdown": -0.5849,
+      "sharpe": -0.09,
+      "trades": 318,
+      "win_rate": 0.346,
+      "profit_factor": 0.85
+     }
+    },
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.9
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 600105,
+      "total_return": 0.2002,
+      "cagr": 0.0265,
+      "max_drawdown": -0.5675,
+      "sharpe": 0.25,
+      "trades": 348,
+      "win_rate": 0.296,
+      "profit_factor": 1.02
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 249456,
+      "total_return": -0.5011,
+      "cagr": -0.131,
+      "max_drawdown": -0.6392,
+      "sharpe": -0.19,
+      "trades": 327,
+      "win_rate": 0.336,
+      "profit_factor": 0.79
+     }
+    },
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.9
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 556319,
+      "total_return": 0.1126,
+      "cagr": 0.0154,
+      "max_drawdown": -0.5523,
+      "sharpe": 0.21,
+      "trades": 194,
+      "win_rate": 0.278,
+      "profit_factor": 1.0
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 285142,
+      "total_return": -0.4297,
+      "cagr": -0.1072,
+      "max_drawdown": -0.5682,
+      "sharpe": -0.14,
+      "trades": 185,
+      "win_rate": 0.259,
+      "profit_factor": 0.73
+     }
+    },
+    {
+     "params": {
+      "pattern": "momentum",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "top": 0.95
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 282897,
+      "total_return": -0.4342,
+      "cagr": -0.0783,
+      "max_drawdown": -0.6601,
+      "sharpe": -0.1,
+      "trades": 217,
+      "win_rate": 0.217,
+      "profit_factor": 0.84
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 260223,
+      "total_return": -0.4796,
+      "cagr": -0.1235,
+      "max_drawdown": -0.5879,
+      "sharpe": -0.19,
+      "trades": 185,
+      "win_rate": 0.259,
+      "profit_factor": 0.7
+     }
+    }
+   ]
+  },
+  "revenue": {
+   "name": "月營收新高",
+   "best": {
+    "params": {
+     "pattern": "revenue",
+     "trail_ma": 20,
+     "max_stop": 0.1,
+     "opts": {
+      "yoy": 0.0
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 4478536,
+     "total_return": 7.9571,
+     "cagr": 0.3688,
+     "max_drawdown": -0.4105,
+     "sharpe": 1.09,
+     "trades": 374,
+     "win_rate": 0.356,
+     "profit_factor": 1.59
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 1730940,
+     "total_return": 2.4619,
+     "cagr": 0.285,
+     "max_drawdown": -0.4119,
+     "sharpe": 0.87,
+     "trades": 298,
+     "win_rate": 0.342,
+     "profit_factor": 1.35
+    }
+   },
+   "kept": true,
+   "grid": [
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.0
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 4478536,
+      "total_return": 7.9571,
+      "cagr": 0.3688,
+      "max_drawdown": -0.4105,
+      "sharpe": 1.09,
+      "trades": 374,
+      "win_rate": 0.356,
+      "profit_factor": 1.59
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1730940,
+      "total_return": 2.4619,
+      "cagr": 0.285,
+      "max_drawdown": -0.4119,
+      "sharpe": 0.87,
+      "trades": 298,
+      "win_rate": 0.342,
+      "profit_factor": 1.35
+     }
+    },
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.2
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2886814,
+      "total_return": 4.7736,
+      "cagr": 0.2854,
+      "max_drawdown": -0.5087,
+      "sharpe": 0.93,
+      "trades": 672,
+      "win_rate": 0.329,
+      "profit_factor": 1.26
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1790006,
+      "total_return": 2.58,
+      "cagr": 0.2937,
+      "max_drawdown": -0.403,
+      "sharpe": 0.91,
+      "trades": 497,
+      "win_rate": 0.354,
+      "profit_factor": 1.35
+     }
+    },
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.0
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2539869,
+      "total_return": 4.0797,
+      "cagr": 0.262,
+      "max_drawdown": -0.4346,
+      "sharpe": 0.88,
+      "trades": 193,
+      "win_rate": 0.368,
+      "profit_factor": 1.77
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1341073,
+      "total_return": 1.6821,
+      "cagr": 0.2204,
+      "max_drawdown": -0.4275,
+      "sharpe": 0.74,
+      "trades": 153,
+      "win_rate": 0.327,
+      "profit_factor": 1.66
+     }
+    },
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.0
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2404647,
+      "total_return": 3.8093,
+      "cagr": 0.2522,
+      "max_drawdown": -0.5175,
+      "sharpe": 0.84,
+      "trades": 693,
+      "win_rate": 0.345,
+      "profit_factor": 1.24
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1535270,
+      "total_return": 2.0705,
+      "cagr": 0.2542,
+      "max_drawdown": -0.4338,
+      "sharpe": 0.83,
+      "trades": 511,
+      "win_rate": 0.339,
+      "profit_factor": 1.29
+     }
+    },
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.2
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 2035008,
+      "total_return": 3.07,
+      "cagr": 0.2226,
+      "max_drawdown": -0.4215,
+      "sharpe": 0.78,
+      "trades": 201,
+      "win_rate": 0.323,
+      "profit_factor": 1.58
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1422038,
+      "total_return": 1.8441,
+      "cagr": 0.235,
+      "max_drawdown": -0.4444,
+      "sharpe": 0.77,
+      "trades": 148,
+      "win_rate": 0.345,
+      "profit_factor": 1.53
+     }
+    },
+    {
+     "params": {
+      "pattern": "revenue",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "yoy": 0.2
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1949409,
+      "total_return": 2.8988,
+      "cagr": 0.2151,
+      "max_drawdown": -0.4285,
+      "sharpe": 0.76,
+      "trades": 393,
+      "win_rate": 0.31,
+      "profit_factor": 1.4
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 3172969,
+      "total_return": 5.3459,
+      "cagr": 0.4522,
+      "max_drawdown": -0.4005,
+      "sharpe": 1.23,
+      "trades": 276,
+      "win_rate": 0.37,
+      "profit_factor": 1.54
+     }
+    }
+   ]
+  },
+  "institutional": {
+   "name": "法人連續買超",
+   "best": {
+    "params": {
+     "pattern": "institutional",
+     "trail_ma": 20,
+     "max_stop": 0.1,
+     "opts": {
+      "days": 3,
+      "who": "both"
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 1621659,
+     "total_return": 2.2433,
+     "cagr": 0.1835,
+     "max_drawdown": -0.3844,
+     "sharpe": 0.68,
+     "trades": 415,
+     "win_rate": 0.342,
+     "profit_factor": 1.28
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "final": 577620,
+     "total_return": 0.1552,
+     "cagr": 0.0296,
+     "max_drawdown": -0.5619,
+     "sharpe": 0.27,
+     "trades": 317,
+     "win_rate": 0.344,
+     "profit_factor": 1.06
+    }
+   },
+   "kept": true,
+   "grid": [
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "both"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1621659,
+      "total_return": 2.2433,
+      "cagr": 0.1835,
+      "max_drawdown": -0.3844,
+      "sharpe": 0.68,
+      "trades": 415,
+      "win_rate": 0.342,
+      "profit_factor": 1.28
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 577620,
+      "total_return": 0.1552,
+      "cagr": 0.0296,
+      "max_drawdown": -0.5619,
+      "sharpe": 0.27,
+      "trades": 317,
+      "win_rate": 0.344,
+      "profit_factor": 1.06
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 5,
+       "who": "both"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1343028,
+      "total_return": 1.6861,
+      "cagr": 0.152,
+      "max_drawdown": -0.4911,
+      "sharpe": 0.63,
+      "trades": 401,
+      "win_rate": 0.342,
+      "profit_factor": 1.21
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 514527,
+      "total_return": 0.0291,
+      "cagr": 0.0058,
+      "max_drawdown": -0.4725,
+      "sharpe": 0.2,
+      "trades": 313,
+      "win_rate": 0.316,
+      "profit_factor": 1.01
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "trust"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1237562,
+      "total_return": 1.4751,
+      "cagr": 0.1386,
+      "max_drawdown": -0.4834,
+      "sharpe": 0.59,
+      "trades": 402,
+      "win_rate": 0.343,
+      "profit_factor": 1.28
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 332831,
+      "total_return": -0.3343,
+      "cagr": -0.0789,
+      "max_drawdown": -0.6315,
+      "sharpe": -0.06,
+      "trades": 337,
+      "win_rate": 0.294,
+      "profit_factor": 0.9
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "both"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1115206,
+      "total_return": 1.2304,
+      "cagr": 0.1217,
+      "max_drawdown": -0.4751,
+      "sharpe": 0.52,
+      "trades": 833,
+      "win_rate": 0.33,
+      "profit_factor": 1.11
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 462329,
+      "total_return": -0.0753,
+      "cagr": -0.0157,
+      "max_drawdown": -0.6615,
+      "sharpe": 0.15,
+      "trades": 591,
+      "win_rate": 0.318,
+      "profit_factor": 0.98
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 5,
+       "who": "both"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 1096178,
+      "total_return": 1.1924,
+      "cagr": 0.119,
+      "max_drawdown": -0.462,
+      "sharpe": 0.53,
+      "trades": 222,
+      "win_rate": 0.293,
+      "profit_factor": 1.22
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 960228,
+      "total_return": 0.9205,
+      "cagr": 0.1408,
+      "max_drawdown": -0.4755,
+      "sharpe": 0.56,
+      "trades": 166,
+      "win_rate": 0.253,
+      "profit_factor": 1.37
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 5,
+       "who": "trust"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 984002,
+      "total_return": 0.968,
+      "cagr": 0.1018,
+      "max_drawdown": -0.3769,
+      "sharpe": 0.5,
+      "trades": 408,
+      "win_rate": 0.336,
+      "profit_factor": 1.13
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 518083,
+      "total_return": 0.0362,
+      "cagr": 0.0072,
+      "max_drawdown": -0.6392,
+      "sharpe": 0.2,
+      "trades": 320,
+      "win_rate": 0.294,
+      "profit_factor": 1.01
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 5,
+       "who": "trust"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 979080,
+      "total_return": 0.9582,
+      "cagr": 0.101,
+      "max_drawdown": -0.4671,
+      "sharpe": 0.49,
+      "trades": 211,
+      "win_rate": 0.313,
+      "profit_factor": 1.24
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 323296,
+      "total_return": -0.3534,
+      "cagr": -0.0843,
+      "max_drawdown": -0.5388,
+      "sharpe": -0.11,
+      "trades": 183,
+      "win_rate": 0.235,
+      "profit_factor": 0.82
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "trust"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 887252,
+      "total_return": 0.7745,
+      "cagr": 0.0856,
+      "max_drawdown": -0.5082,
+      "sharpe": 0.42,
+      "trades": 224,
+      "win_rate": 0.286,
+      "profit_factor": 1.18
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1023638,
+      "total_return": 1.0473,
+      "cagr": 0.1557,
+      "max_drawdown": -0.5344,
+      "sharpe": 0.59,
+      "trades": 165,
+      "win_rate": 0.248,
+      "profit_factor": 1.31
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 50,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "both"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 780544,
+      "total_return": 0.5611,
+      "cagr": 0.0658,
+      "max_drawdown": -0.4491,
+      "sharpe": 0.37,
+      "trades": 194,
+      "win_rate": 0.263,
+      "profit_factor": 1.14
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 1162749,
+      "total_return": 1.3255,
+      "cagr": 0.1858,
+      "max_drawdown": -0.4797,
+      "sharpe": 0.65,
+      "trades": 161,
+      "win_rate": 0.286,
+      "profit_factor": 1.49
+     }
+    },
+    {
+     "params": {
+      "pattern": "institutional",
+      "trail_ma": 10,
+      "max_stop": 0.1,
+      "opts": {
+       "days": 3,
+       "who": "trust"
+      }
+     },
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "final": 506906,
+      "total_return": 0.0138,
+      "cagr": 0.002,
+      "max_drawdown": -0.557,
+      "sharpe": 0.16,
+      "trades": 809,
+      "win_rate": 0.311,
+      "profit_factor": 0.98
+     },
+     "out_of_sample": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "final": 267906,
+      "total_return": -0.4642,
+      "cagr": -0.1184,
+      "max_drawdown": -0.6451,
+      "sharpe": -0.18,
+      "trades": 589,
+      "win_rate": 0.307,
+      "profit_factor": 0.89
+     }
+    }
+   ]
+  }
+ },
  "portfolios": [
   {
    "id": "etf",
@@ -645,10 +2664,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 11890199,
     "total_return": 2.8864,
-    "cagr": 0.3155,
+    "cagr": 0.3153,
     "max_drawdown": -0.4516,
     "sharpe": 0.9,
     "trades": 7,
@@ -657,10 +2676,10 @@
    },
    "all": {
     "start": "2015-01-05",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 11890199,
     "total_return": 22.7804,
-    "cagr": 0.3038,
+    "cagr": 0.3037,
     "max_drawdown": -0.4516,
     "sharpe": 0.98,
     "trades": 14,
@@ -1247,6 +3266,4339 @@
    ]
   },
   {
+   "id": "core_satellite",
+   "name": "核心加衛星",
+   "description": "ETF 新買點七成、個股三成（只用留下來的型態）",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 3341463,
+    "total_return": 5.6829,
+    "cagr": 0.3126,
+    "max_drawdown": -0.2578,
+    "sharpe": 1.24,
+    "trades": 395,
+    "win_rate": 0.362,
+    "profit_factor": 1.68
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 9999003,
+    "total_return": 2.0022,
+    "cagr": 0.2485,
+    "max_drawdown": -0.4272,
+    "sharpe": 0.81,
+    "trades": 333,
+    "win_rate": 0.348,
+    "profit_factor": 2.55
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 9999003,
+    "total_return": 18.998,
+    "cagr": 0.285,
+    "max_drawdown": -0.4272,
+    "sharpe": 1.0,
+    "trades": 728,
+    "win_rate": 0.356,
+    "profit_factor": 2.33
+   },
+   "monthly": [
+    [
+     "2015-01",
+     511304
+    ],
+    [
+     "2015-02",
+     523522
+    ],
+    [
+     "2015-03",
+     516882
+    ],
+    [
+     "2015-04",
+     529631
+    ],
+    [
+     "2015-05",
+     527772
+    ],
+    [
+     "2015-06",
+     518741
+    ],
+    [
+     "2015-07",
+     501477
+    ],
+    [
+     "2015-08",
+     481025
+    ],
+    [
+     "2015-09",
+     481556
+    ],
+    [
+     "2015-10",
+     496314
+    ],
+    [
+     "2015-11",
+     485357
+    ],
+    [
+     "2015-12",
+     482892
+    ],
+    [
+     "2016-01",
+     476318
+    ],
+    [
+     "2016-02",
+     485631
+    ],
+    [
+     "2016-03",
+     501630
+    ],
+    [
+     "2016-04",
+     454492
+    ],
+    [
+     "2016-05",
+     449241
+    ],
+    [
+     "2016-06",
+     455459
+    ],
+    [
+     "2016-07",
+     500341
+    ],
+    [
+     "2016-08",
+     538057
+    ],
+    [
+     "2016-09",
+     559143
+    ],
+    [
+     "2016-10",
+     578286
+    ],
+    [
+     "2016-11",
+     573223
+    ],
+    [
+     "2016-12",
+     553512
+    ],
+    [
+     "2017-01",
+     584479
+    ],
+    [
+     "2017-02",
+     624414
+    ],
+    [
+     "2017-03",
+     662957
+    ],
+    [
+     "2017-04",
+     681261
+    ],
+    [
+     "2017-05",
+     692019
+    ],
+    [
+     "2017-06",
+     722870
+    ],
+    [
+     "2017-07",
+     795577
+    ],
+    [
+     "2017-08",
+     812861
+    ],
+    [
+     "2017-09",
+     776385
+    ],
+    [
+     "2017-10",
+     841045
+    ],
+    [
+     "2017-11",
+     813759
+    ],
+    [
+     "2017-12",
+     818401
+    ],
+    [
+     "2018-01",
+     885935
+    ],
+    [
+     "2018-02",
+     869012
+    ],
+    [
+     "2018-03",
+     934884
+    ],
+    [
+     "2018-04",
+     904231
+    ],
+    [
+     "2018-05",
+     1009008
+    ],
+    [
+     "2018-06",
+     1038180
+    ],
+    [
+     "2018-07",
+     1101548
+    ],
+    [
+     "2018-08",
+     1080598
+    ],
+    [
+     "2018-09",
+     1040203
+    ],
+    [
+     "2018-10",
+     911712
+    ],
+    [
+     "2018-11",
+     905753
+    ],
+    [
+     "2018-12",
+     896442
+    ],
+    [
+     "2019-01",
+     905043
+    ],
+    [
+     "2019-02",
+     930386
+    ],
+    [
+     "2019-03",
+     941472
+    ],
+    [
+     "2019-04",
+     968459
+    ],
+    [
+     "2019-05",
+     883268
+    ],
+    [
+     "2019-06",
+     941851
+    ],
+    [
+     "2019-07",
+     1048351
+    ],
+    [
+     "2019-08",
+     1024541
+    ],
+    [
+     "2019-09",
+     1048869
+    ],
+    [
+     "2019-10",
+     1200108
+    ],
+    [
+     "2019-11",
+     1225598
+    ],
+    [
+     "2019-12",
+     1339131
+    ],
+    [
+     "2020-01",
+     1255973
+    ],
+    [
+     "2020-02",
+     1271572
+    ],
+    [
+     "2020-03",
+     1090364
+    ],
+    [
+     "2020-04",
+     1166372
+    ],
+    [
+     "2020-05",
+     1157836
+    ],
+    [
+     "2020-06",
+     1294694
+    ],
+    [
+     "2020-07",
+     1496718
+    ],
+    [
+     "2020-08",
+     1754347
+    ],
+    [
+     "2020-09",
+     1582774
+    ],
+    [
+     "2020-10",
+     1634652
+    ],
+    [
+     "2020-11",
+     1746484
+    ],
+    [
+     "2020-12",
+     2082060
+    ],
+    [
+     "2021-01",
+     2154373
+    ],
+    [
+     "2021-02",
+     2491420
+    ],
+    [
+     "2021-03",
+     2792313
+    ],
+    [
+     "2021-04",
+     3256464
+    ],
+    [
+     "2021-05",
+     2931859
+    ],
+    [
+     "2021-06",
+     3640485
+    ],
+    [
+     "2021-07",
+     3147992
+    ],
+    [
+     "2021-08",
+     3273794
+    ],
+    [
+     "2021-09",
+     3090858
+    ],
+    [
+     "2021-10",
+     3082593
+    ],
+    [
+     "2021-11",
+     3215048
+    ],
+    [
+     "2021-12",
+     3341463
+    ],
+    [
+     "2022-01",
+     2942657
+    ],
+    [
+     "2022-02",
+     2970592
+    ],
+    [
+     "2022-03",
+     2836168
+    ],
+    [
+     "2022-04",
+     2684845
+    ],
+    [
+     "2022-05",
+     2699387
+    ],
+    [
+     "2022-06",
+     2505497
+    ],
+    [
+     "2022-07",
+     2561837
+    ],
+    [
+     "2022-08",
+     2556209
+    ],
+    [
+     "2022-09",
+     2357139
+    ],
+    [
+     "2022-10",
+     2295237
+    ],
+    [
+     "2022-11",
+     2538624
+    ],
+    [
+     "2022-12",
+     2452102
+    ],
+    [
+     "2023-01",
+     2625496
+    ],
+    [
+     "2023-02",
+     2831692
+    ],
+    [
+     "2023-03",
+     2911427
+    ],
+    [
+     "2023-04",
+     2808807
+    ],
+    [
+     "2023-05",
+     3228814
+    ],
+    [
+     "2023-06",
+     3385705
+    ],
+    [
+     "2023-07",
+     3298996
+    ],
+    [
+     "2023-08",
+     3045062
+    ],
+    [
+     "2023-09",
+     2892309
+    ],
+    [
+     "2023-10",
+     2651406
+    ],
+    [
+     "2023-11",
+     3082964
+    ],
+    [
+     "2023-12",
+     3134868
+    ],
+    [
+     "2024-01",
+     3301314
+    ],
+    [
+     "2024-02",
+     3700240
+    ],
+    [
+     "2024-03",
+     4378213
+    ],
+    [
+     "2024-04",
+     4387122
+    ],
+    [
+     "2024-05",
+     4546810
+    ],
+    [
+     "2024-06",
+     5093661
+    ],
+    [
+     "2024-07",
+     4938404
+    ],
+    [
+     "2024-08",
+     4682266
+    ],
+    [
+     "2024-09",
+     4556488
+    ],
+    [
+     "2024-10",
+     4594796
+    ],
+    [
+     "2024-11",
+     4464283
+    ],
+    [
+     "2024-12",
+     4879782
+    ],
+    [
+     "2025-01",
+     5058751
+    ],
+    [
+     "2025-02",
+     4747899
+    ],
+    [
+     "2025-03",
+     4136607
+    ],
+    [
+     "2025-04",
+     4060458
+    ],
+    [
+     "2025-05",
+     4265050
+    ],
+    [
+     "2025-06",
+     4516438
+    ],
+    [
+     "2025-07",
+     4952413
+    ],
+    [
+     "2025-08",
+     5499003
+    ],
+    [
+     "2025-09",
+     6082603
+    ],
+    [
+     "2025-10",
+     7048662
+    ],
+    [
+     "2025-11",
+     6568088
+    ],
+    [
+     "2025-12",
+     7258423
+    ],
+    [
+     "2026-01",
+     8834067
+    ],
+    [
+     "2026-02",
+     10585706
+    ],
+    [
+     "2026-03",
+     8774427
+    ],
+    [
+     "2026-04",
+     12291386
+    ],
+    [
+     "2026-05",
+     15578523
+    ],
+    [
+     "2026-06",
+     15972338
+    ],
+    [
+     "2026-07",
+     13642721
+    ],
+    [
+     "2026-08",
+     14894000
+    ],
+    [
+     "2026-09",
+     16034033
+    ],
+    [
+     "2026-10",
+     13894741
+    ],
+    [
+     "2026-11",
+     10999514
+    ],
+    [
+     "2026-12",
+     9999003
+    ]
+   ]
+  },
+  {
+   "id": "vcp",
+   "name": "VCP 波動收縮突破",
+   "description": "只做「VCP 波動收縮突破」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 1268675,
+    "total_return": 1.5373,
+    "cagr": 0.1426,
+    "max_drawdown": -0.3168,
+    "sharpe": 0.69,
+    "trades": 192,
+    "win_rate": 0.286,
+    "profit_factor": 1.44
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 2364656,
+    "total_return": 0.8838,
+    "cagr": 0.1364,
+    "max_drawdown": -0.3911,
+    "sharpe": 0.62,
+    "trades": 141,
+    "win_rate": 0.355,
+    "profit_factor": 1.45
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 2364656,
+    "total_return": 3.7293,
+    "cagr": 0.1389,
+    "max_drawdown": -0.3911,
+    "sharpe": 0.65,
+    "trades": 333,
+    "win_rate": 0.315,
+    "profit_factor": 1.45
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     483111
+    ],
+    [
+     "2016-04",
+     488606
+    ],
+    [
+     "2016-05",
+     485980
+    ],
+    [
+     "2016-06",
+     497483
+    ],
+    [
+     "2016-07",
+     553536
+    ],
+    [
+     "2016-08",
+     651078
+    ],
+    [
+     "2016-09",
+     662337
+    ],
+    [
+     "2016-10",
+     655912
+    ],
+    [
+     "2016-11",
+     627945
+    ],
+    [
+     "2016-12",
+     600056
+    ],
+    [
+     "2017-01",
+     657774
+    ],
+    [
+     "2017-02",
+     659520
+    ],
+    [
+     "2017-03",
+     754032
+    ],
+    [
+     "2017-04",
+     760075
+    ],
+    [
+     "2017-05",
+     772147
+    ],
+    [
+     "2017-06",
+     807126
+    ],
+    [
+     "2017-07",
+     842814
+    ],
+    [
+     "2017-08",
+     859821
+    ],
+    [
+     "2017-09",
+     898627
+    ],
+    [
+     "2017-10",
+     973054
+    ],
+    [
+     "2017-11",
+     917330
+    ],
+    [
+     "2017-12",
+     902762
+    ],
+    [
+     "2018-01",
+     884813
+    ],
+    [
+     "2018-02",
+     813935
+    ],
+    [
+     "2018-03",
+     881118
+    ],
+    [
+     "2018-04",
+     967520
+    ],
+    [
+     "2018-05",
+     1085987
+    ],
+    [
+     "2018-06",
+     1045523
+    ],
+    [
+     "2018-07",
+     1011677
+    ],
+    [
+     "2018-08",
+     998027
+    ],
+    [
+     "2018-09",
+     946525
+    ],
+    [
+     "2018-10",
+     906762
+    ],
+    [
+     "2018-11",
+     906762
+    ],
+    [
+     "2018-12",
+     906762
+    ],
+    [
+     "2019-01",
+     906762
+    ],
+    [
+     "2019-02",
+     906762
+    ],
+    [
+     "2019-03",
+     906762
+    ],
+    [
+     "2019-04",
+     903413
+    ],
+    [
+     "2019-05",
+     837228
+    ],
+    [
+     "2019-06",
+     851074
+    ],
+    [
+     "2019-07",
+     880696
+    ],
+    [
+     "2019-08",
+     906898
+    ],
+    [
+     "2019-09",
+     935692
+    ],
+    [
+     "2019-10",
+     1022900
+    ],
+    [
+     "2019-11",
+     899756
+    ],
+    [
+     "2019-12",
+     967428
+    ],
+    [
+     "2020-01",
+     878732
+    ],
+    [
+     "2020-02",
+     881771
+    ],
+    [
+     "2020-03",
+     844738
+    ],
+    [
+     "2020-04",
+     844738
+    ],
+    [
+     "2020-05",
+     844738
+    ],
+    [
+     "2020-06",
+     810124
+    ],
+    [
+     "2020-07",
+     837405
+    ],
+    [
+     "2020-08",
+     970177
+    ],
+    [
+     "2020-09",
+     934121
+    ],
+    [
+     "2020-10",
+     1124132
+    ],
+    [
+     "2020-11",
+     1023614
+    ],
+    [
+     "2020-12",
+     1048314
+    ],
+    [
+     "2021-01",
+     927919
+    ],
+    [
+     "2021-02",
+     1050911
+    ],
+    [
+     "2021-03",
+     1120228
+    ],
+    [
+     "2021-04",
+     1444961
+    ],
+    [
+     "2021-05",
+     1038043
+    ],
+    [
+     "2021-06",
+     1104096
+    ],
+    [
+     "2021-07",
+     1233463
+    ],
+    [
+     "2021-08",
+     1503630
+    ],
+    [
+     "2021-09",
+     1274318
+    ],
+    [
+     "2021-10",
+     1277773
+    ],
+    [
+     "2021-11",
+     1239939
+    ],
+    [
+     "2021-12",
+     1268675
+    ],
+    [
+     "2022-01",
+     1189069
+    ],
+    [
+     "2022-02",
+     1219973
+    ],
+    [
+     "2022-03",
+     1276628
+    ],
+    [
+     "2022-04",
+     1231412
+    ],
+    [
+     "2022-05",
+     1215020
+    ],
+    [
+     "2022-06",
+     1215020
+    ],
+    [
+     "2022-07",
+     1215020
+    ],
+    [
+     "2022-08",
+     1215020
+    ],
+    [
+     "2022-09",
+     1215020
+    ],
+    [
+     "2022-10",
+     1215020
+    ],
+    [
+     "2022-11",
+     1215020
+    ],
+    [
+     "2022-12",
+     1215020
+    ],
+    [
+     "2023-01",
+     1251709
+    ],
+    [
+     "2023-02",
+     1259178
+    ],
+    [
+     "2023-03",
+     1285899
+    ],
+    [
+     "2023-04",
+     1257121
+    ],
+    [
+     "2023-05",
+     1377214
+    ],
+    [
+     "2023-06",
+     1370847
+    ],
+    [
+     "2023-07",
+     1548749
+    ],
+    [
+     "2023-08",
+     1499140
+    ],
+    [
+     "2023-09",
+     1427963
+    ],
+    [
+     "2023-10",
+     1397699
+    ],
+    [
+     "2023-11",
+     1508436
+    ],
+    [
+     "2023-12",
+     1505448
+    ],
+    [
+     "2024-01",
+     1522032
+    ],
+    [
+     "2024-02",
+     1611859
+    ],
+    [
+     "2024-03",
+     1685830
+    ],
+    [
+     "2024-04",
+     1766111
+    ],
+    [
+     "2024-05",
+     1832064
+    ],
+    [
+     "2024-06",
+     1876785
+    ],
+    [
+     "2024-07",
+     1652859
+    ],
+    [
+     "2024-08",
+     1610924
+    ],
+    [
+     "2024-09",
+     1712507
+    ],
+    [
+     "2024-10",
+     1668673
+    ],
+    [
+     "2024-11",
+     1494876
+    ],
+    [
+     "2024-12",
+     1374255
+    ],
+    [
+     "2025-01",
+     1428566
+    ],
+    [
+     "2025-02",
+     1384092
+    ],
+    [
+     "2025-03",
+     1425689
+    ],
+    [
+     "2025-04",
+     1322997
+    ],
+    [
+     "2025-05",
+     1322997
+    ],
+    [
+     "2025-06",
+     1322997
+    ],
+    [
+     "2025-07",
+     1290534
+    ],
+    [
+     "2025-08",
+     1578292
+    ],
+    [
+     "2025-09",
+     1552477
+    ],
+    [
+     "2025-10",
+     1517444
+    ],
+    [
+     "2025-11",
+     1539493
+    ],
+    [
+     "2025-12",
+     1692006
+    ],
+    [
+     "2026-01",
+     1706496
+    ],
+    [
+     "2026-02",
+     2259239
+    ],
+    [
+     "2026-03",
+     2093684
+    ],
+    [
+     "2026-04",
+     2782931
+    ],
+    [
+     "2026-05",
+     3152604
+    ],
+    [
+     "2026-06",
+     3519245
+    ],
+    [
+     "2026-07",
+     2682242
+    ],
+    [
+     "2026-08",
+     2595457
+    ],
+    [
+     "2026-09",
+     2490810
+    ],
+    [
+     "2026-10",
+     2360028
+    ],
+    [
+     "2026-11",
+     2397954
+    ],
+    [
+     "2026-12",
+     2364656
+    ]
+   ]
+  },
+  {
+   "id": "pullback",
+   "name": "上升趨勢拉回",
+   "description": "只做「上升趨勢拉回」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2545971,
+    "total_return": 4.0919,
+    "cagr": 0.2624,
+    "max_drawdown": -0.4732,
+    "sharpe": 0.85,
+    "trades": 472,
+    "win_rate": 0.275,
+    "profit_factor": 1.44
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1621616,
+    "total_return": -0.3389,
+    "cagr": -0.0802,
+    "max_drawdown": -0.5073,
+    "sharpe": -0.04,
+    "trades": 373,
+    "win_rate": 0.284,
+    "profit_factor": 0.93
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 1621616,
+    "total_return": 2.2432,
+    "cagr": 0.1035,
+    "max_drawdown": -0.5353,
+    "sharpe": 0.46,
+    "trades": 845,
+    "win_rate": 0.279,
+    "profit_factor": 1.09
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     495263
+    ],
+    [
+     "2016-04",
+     439787
+    ],
+    [
+     "2016-05",
+     413317
+    ],
+    [
+     "2016-06",
+     416053
+    ],
+    [
+     "2016-07",
+     424623
+    ],
+    [
+     "2016-08",
+     517023
+    ],
+    [
+     "2016-09",
+     536465
+    ],
+    [
+     "2016-10",
+     529064
+    ],
+    [
+     "2016-11",
+     537142
+    ],
+    [
+     "2016-12",
+     463833
+    ],
+    [
+     "2017-01",
+     545041
+    ],
+    [
+     "2017-02",
+     570992
+    ],
+    [
+     "2017-03",
+     646001
+    ],
+    [
+     "2017-04",
+     657258
+    ],
+    [
+     "2017-05",
+     564315
+    ],
+    [
+     "2017-06",
+     534665
+    ],
+    [
+     "2017-07",
+     651206
+    ],
+    [
+     "2017-08",
+     693930
+    ],
+    [
+     "2017-09",
+     617855
+    ],
+    [
+     "2017-10",
+     745925
+    ],
+    [
+     "2017-11",
+     764080
+    ],
+    [
+     "2017-12",
+     724865
+    ],
+    [
+     "2018-01",
+     723071
+    ],
+    [
+     "2018-02",
+     763360
+    ],
+    [
+     "2018-03",
+     911226
+    ],
+    [
+     "2018-04",
+     848412
+    ],
+    [
+     "2018-05",
+     925181
+    ],
+    [
+     "2018-06",
+     987414
+    ],
+    [
+     "2018-07",
+     819976
+    ],
+    [
+     "2018-08",
+     743055
+    ],
+    [
+     "2018-09",
+     702997
+    ],
+    [
+     "2018-10",
+     644636
+    ],
+    [
+     "2018-11",
+     644636
+    ],
+    [
+     "2018-12",
+     644636
+    ],
+    [
+     "2019-01",
+     644636
+    ],
+    [
+     "2019-02",
+     644636
+    ],
+    [
+     "2019-03",
+     619523
+    ],
+    [
+     "2019-04",
+     712352
+    ],
+    [
+     "2019-05",
+     657834
+    ],
+    [
+     "2019-06",
+     659676
+    ],
+    [
+     "2019-07",
+     723465
+    ],
+    [
+     "2019-08",
+     742912
+    ],
+    [
+     "2019-09",
+     747104
+    ],
+    [
+     "2019-10",
+     821561
+    ],
+    [
+     "2019-11",
+     768537
+    ],
+    [
+     "2019-12",
+     699388
+    ],
+    [
+     "2020-01",
+     639587
+    ],
+    [
+     "2020-02",
+     583781
+    ],
+    [
+     "2020-03",
+     555287
+    ],
+    [
+     "2020-04",
+     555287
+    ],
+    [
+     "2020-05",
+     555287
+    ],
+    [
+     "2020-06",
+     731177
+    ],
+    [
+     "2020-07",
+     706754
+    ],
+    [
+     "2020-08",
+     1015643
+    ],
+    [
+     "2020-09",
+     872813
+    ],
+    [
+     "2020-10",
+     874087
+    ],
+    [
+     "2020-11",
+     944691
+    ],
+    [
+     "2020-12",
+     1008177
+    ],
+    [
+     "2021-01",
+     1105082
+    ],
+    [
+     "2021-02",
+     1387692
+    ],
+    [
+     "2021-03",
+     1719150
+    ],
+    [
+     "2021-04",
+     2014412
+    ],
+    [
+     "2021-05",
+     1678193
+    ],
+    [
+     "2021-06",
+     2989497
+    ],
+    [
+     "2021-07",
+     2736117
+    ],
+    [
+     "2021-08",
+     2268326
+    ],
+    [
+     "2021-09",
+     2102009
+    ],
+    [
+     "2021-10",
+     2194137
+    ],
+    [
+     "2021-11",
+     2265422
+    ],
+    [
+     "2021-12",
+     2545971
+    ],
+    [
+     "2022-01",
+     2011623
+    ],
+    [
+     "2022-02",
+     2031182
+    ],
+    [
+     "2022-03",
+     1842546
+    ],
+    [
+     "2022-04",
+     1842546
+    ],
+    [
+     "2022-05",
+     1842546
+    ],
+    [
+     "2022-06",
+     1842546
+    ],
+    [
+     "2022-07",
+     1842546
+    ],
+    [
+     "2022-08",
+     1842546
+    ],
+    [
+     "2022-09",
+     1842546
+    ],
+    [
+     "2022-10",
+     1842546
+    ],
+    [
+     "2022-11",
+     1842546
+    ],
+    [
+     "2022-12",
+     1842546
+    ],
+    [
+     "2023-01",
+     1849938
+    ],
+    [
+     "2023-02",
+     2252556
+    ],
+    [
+     "2023-03",
+     2137328
+    ],
+    [
+     "2023-04",
+     2116097
+    ],
+    [
+     "2023-05",
+     2408798
+    ],
+    [
+     "2023-06",
+     2427562
+    ],
+    [
+     "2023-07",
+     2851669
+    ],
+    [
+     "2023-08",
+     2667553
+    ],
+    [
+     "2023-09",
+     2606991
+    ],
+    [
+     "2023-10",
+     2467005
+    ],
+    [
+     "2023-11",
+     2360241
+    ],
+    [
+     "2023-12",
+     2158528
+    ],
+    [
+     "2024-01",
+     2362960
+    ],
+    [
+     "2024-02",
+     2377445
+    ],
+    [
+     "2024-03",
+     2044193
+    ],
+    [
+     "2024-04",
+     1807125
+    ],
+    [
+     "2024-05",
+     1790789
+    ],
+    [
+     "2024-06",
+     1780365
+    ],
+    [
+     "2024-07",
+     1736378
+    ],
+    [
+     "2024-08",
+     1954913
+    ],
+    [
+     "2024-09",
+     1658671
+    ],
+    [
+     "2024-10",
+     1744972
+    ],
+    [
+     "2024-11",
+     1767366
+    ],
+    [
+     "2024-12",
+     1733347
+    ],
+    [
+     "2025-01",
+     1760222
+    ],
+    [
+     "2025-02",
+     1501965
+    ],
+    [
+     "2025-03",
+     1511949
+    ],
+    [
+     "2025-04",
+     1514695
+    ],
+    [
+     "2025-05",
+     1514695
+    ],
+    [
+     "2025-06",
+     1514695
+    ],
+    [
+     "2025-07",
+     1518340
+    ],
+    [
+     "2025-08",
+     1654188
+    ],
+    [
+     "2025-09",
+     1695237
+    ],
+    [
+     "2025-10",
+     1829982
+    ],
+    [
+     "2025-11",
+     1676156
+    ],
+    [
+     "2025-12",
+     1967189
+    ],
+    [
+     "2026-01",
+     2410946
+    ],
+    [
+     "2026-02",
+     2582819
+    ],
+    [
+     "2026-03",
+     2643800
+    ],
+    [
+     "2026-04",
+     2853152
+    ],
+    [
+     "2026-05",
+     2697505
+    ],
+    [
+     "2026-06",
+     2821420
+    ],
+    [
+     "2026-07",
+     1754041
+    ],
+    [
+     "2026-08",
+     1893014
+    ],
+    [
+     "2026-09",
+     1793911
+    ],
+    [
+     "2026-10",
+     1666164
+    ],
+    [
+     "2026-11",
+     1621616
+    ],
+    [
+     "2026-12",
+     1621616
+    ]
+   ]
+  },
+  {
+   "id": "breakout",
+   "name": "新高突破",
+   "description": "只做「新高突破」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 2988916,
+    "total_return": 4.9778,
+    "cagr": 0.2918,
+    "max_drawdown": -0.5963,
+    "sharpe": 0.89,
+    "trades": 690,
+    "win_rate": 0.359,
+    "profit_factor": 1.4
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1975186,
+    "total_return": -0.3202,
+    "cagr": -0.075,
+    "max_drawdown": -0.5663,
+    "sharpe": -0.0,
+    "trades": 522,
+    "win_rate": 0.351,
+    "profit_factor": 0.94
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 1975186,
+    "total_return": 2.9504,
+    "cagr": 0.1219,
+    "max_drawdown": -0.5963,
+    "sharpe": 0.5,
+    "trades": 1212,
+    "win_rate": 0.356,
+    "profit_factor": 1.09
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     475479
+    ],
+    [
+     "2016-04",
+     442387
+    ],
+    [
+     "2016-05",
+     430644
+    ],
+    [
+     "2016-06",
+     402045
+    ],
+    [
+     "2016-07",
+     371301
+    ],
+    [
+     "2016-08",
+     426123
+    ],
+    [
+     "2016-09",
+     458881
+    ],
+    [
+     "2016-10",
+     464851
+    ],
+    [
+     "2016-11",
+     467142
+    ],
+    [
+     "2016-12",
+     431462
+    ],
+    [
+     "2017-01",
+     531648
+    ],
+    [
+     "2017-02",
+     587077
+    ],
+    [
+     "2017-03",
+     630792
+    ],
+    [
+     "2017-04",
+     705191
+    ],
+    [
+     "2017-05",
+     644011
+    ],
+    [
+     "2017-06",
+     547725
+    ],
+    [
+     "2017-07",
+     635852
+    ],
+    [
+     "2017-08",
+     644240
+    ],
+    [
+     "2017-09",
+     665213
+    ],
+    [
+     "2017-10",
+     780366
+    ],
+    [
+     "2017-11",
+     827097
+    ],
+    [
+     "2017-12",
+     798512
+    ],
+    [
+     "2018-01",
+     801731
+    ],
+    [
+     "2018-02",
+     711597
+    ],
+    [
+     "2018-03",
+     816027
+    ],
+    [
+     "2018-04",
+     721415
+    ],
+    [
+     "2018-05",
+     782802
+    ],
+    [
+     "2018-06",
+     728844
+    ],
+    [
+     "2018-07",
+     652142
+    ],
+    [
+     "2018-08",
+     675139
+    ],
+    [
+     "2018-09",
+     619334
+    ],
+    [
+     "2018-10",
+     572916
+    ],
+    [
+     "2018-11",
+     572916
+    ],
+    [
+     "2018-12",
+     572916
+    ],
+    [
+     "2019-01",
+     572916
+    ],
+    [
+     "2019-02",
+     572916
+    ],
+    [
+     "2019-03",
+     556525
+    ],
+    [
+     "2019-04",
+     517857
+    ],
+    [
+     "2019-05",
+     459138
+    ],
+    [
+     "2019-06",
+     449215
+    ],
+    [
+     "2019-07",
+     472283
+    ],
+    [
+     "2019-08",
+     489100
+    ],
+    [
+     "2019-09",
+     482421
+    ],
+    [
+     "2019-10",
+     542699
+    ],
+    [
+     "2019-11",
+     433867
+    ],
+    [
+     "2019-12",
+     404104
+    ],
+    [
+     "2020-01",
+     377535
+    ],
+    [
+     "2020-02",
+     388123
+    ],
+    [
+     "2020-03",
+     393805
+    ],
+    [
+     "2020-04",
+     393805
+    ],
+    [
+     "2020-05",
+     393805
+    ],
+    [
+     "2020-06",
+     533484
+    ],
+    [
+     "2020-07",
+     596245
+    ],
+    [
+     "2020-08",
+     864006
+    ],
+    [
+     "2020-09",
+     773638
+    ],
+    [
+     "2020-10",
+     817354
+    ],
+    [
+     "2020-11",
+     948524
+    ],
+    [
+     "2020-12",
+     1261751
+    ],
+    [
+     "2021-01",
+     1203075
+    ],
+    [
+     "2021-02",
+     1476334
+    ],
+    [
+     "2021-03",
+     1962513
+    ],
+    [
+     "2021-04",
+     2501589
+    ],
+    [
+     "2021-05",
+     2369246
+    ],
+    [
+     "2021-06",
+     3324448
+    ],
+    [
+     "2021-07",
+     2567523
+    ],
+    [
+     "2021-08",
+     2509368
+    ],
+    [
+     "2021-09",
+     2414808
+    ],
+    [
+     "2021-10",
+     2554237
+    ],
+    [
+     "2021-11",
+     2527596
+    ],
+    [
+     "2021-12",
+     2988916
+    ],
+    [
+     "2022-01",
+     2419476
+    ],
+    [
+     "2022-02",
+     2432728
+    ],
+    [
+     "2022-03",
+     2081711
+    ],
+    [
+     "2022-04",
+     2081711
+    ],
+    [
+     "2022-05",
+     2081711
+    ],
+    [
+     "2022-06",
+     2081711
+    ],
+    [
+     "2022-07",
+     2081711
+    ],
+    [
+     "2022-08",
+     2081711
+    ],
+    [
+     "2022-09",
+     2081711
+    ],
+    [
+     "2022-10",
+     2081711
+    ],
+    [
+     "2022-11",
+     2081711
+    ],
+    [
+     "2022-12",
+     2081711
+    ],
+    [
+     "2023-01",
+     2151808
+    ],
+    [
+     "2023-02",
+     2293022
+    ],
+    [
+     "2023-03",
+     2546858
+    ],
+    [
+     "2023-04",
+     2804333
+    ],
+    [
+     "2023-05",
+     2690997
+    ],
+    [
+     "2023-06",
+     2421895
+    ],
+    [
+     "2023-07",
+     2422443
+    ],
+    [
+     "2023-08",
+     1804822
+    ],
+    [
+     "2023-09",
+     1682909
+    ],
+    [
+     "2023-10",
+     1659653
+    ],
+    [
+     "2023-11",
+     1975189
+    ],
+    [
+     "2023-12",
+     2033890
+    ],
+    [
+     "2024-01",
+     2020662
+    ],
+    [
+     "2024-02",
+     2093147
+    ],
+    [
+     "2024-03",
+     2095260
+    ],
+    [
+     "2024-04",
+     1947214
+    ],
+    [
+     "2024-05",
+     2260232
+    ],
+    [
+     "2024-06",
+     2141965
+    ],
+    [
+     "2024-07",
+     2179232
+    ],
+    [
+     "2024-08",
+     2145005
+    ],
+    [
+     "2024-09",
+     2106473
+    ],
+    [
+     "2024-10",
+     1835318
+    ],
+    [
+     "2024-11",
+     1800535
+    ],
+    [
+     "2024-12",
+     1867290
+    ],
+    [
+     "2025-01",
+     1860282
+    ],
+    [
+     "2025-02",
+     1741961
+    ],
+    [
+     "2025-03",
+     1646958
+    ],
+    [
+     "2025-04",
+     1646958
+    ],
+    [
+     "2025-05",
+     1646958
+    ],
+    [
+     "2025-06",
+     1646958
+    ],
+    [
+     "2025-07",
+     1668915
+    ],
+    [
+     "2025-08",
+     2089359
+    ],
+    [
+     "2025-09",
+     1995546
+    ],
+    [
+     "2025-10",
+     2265802
+    ],
+    [
+     "2025-11",
+     2349612
+    ],
+    [
+     "2025-12",
+     2863267
+    ],
+    [
+     "2026-01",
+     2904036
+    ],
+    [
+     "2026-02",
+     3207595
+    ],
+    [
+     "2026-03",
+     2463658
+    ],
+    [
+     "2026-04",
+     2863492
+    ],
+    [
+     "2026-05",
+     2739623
+    ],
+    [
+     "2026-06",
+     2488560
+    ],
+    [
+     "2026-07",
+     1524266
+    ],
+    [
+     "2026-08",
+     1576217
+    ],
+    [
+     "2026-09",
+     2046680
+    ],
+    [
+     "2026-10",
+     2142235
+    ],
+    [
+     "2026-11",
+     1975186
+    ],
+    [
+     "2026-12",
+     1975186
+    ]
+   ]
+  },
+  {
+   "id": "momentum",
+   "name": "相對強勢動能",
+   "description": "只做「相對強勢動能」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 1123435,
+    "total_return": 1.2469,
+    "cagr": 0.1229,
+    "max_drawdown": -0.5524,
+    "sharpe": 0.5,
+    "trades": 690,
+    "win_rate": 0.317,
+    "profit_factor": 1.13
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 710146,
+    "total_return": -0.3448,
+    "cagr": -0.0818,
+    "max_drawdown": -0.5845,
+    "sharpe": -0.04,
+    "trades": 515,
+    "win_rate": 0.342,
+    "profit_factor": 0.91
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 710146,
+    "total_return": 0.4203,
+    "cagr": 0.0298,
+    "max_drawdown": -0.7753,
+    "sharpe": 0.27,
+    "trades": 1205,
+    "win_rate": 0.328,
+    "profit_factor": 1.02
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     492071
+    ],
+    [
+     "2016-04",
+     445338
+    ],
+    [
+     "2016-05",
+     421535
+    ],
+    [
+     "2016-06",
+     402280
+    ],
+    [
+     "2016-07",
+     391316
+    ],
+    [
+     "2016-08",
+     420625
+    ],
+    [
+     "2016-09",
+     404097
+    ],
+    [
+     "2016-10",
+     400991
+    ],
+    [
+     "2016-11",
+     390359
+    ],
+    [
+     "2016-12",
+     354997
+    ],
+    [
+     "2017-01",
+     445199
+    ],
+    [
+     "2017-02",
+     520282
+    ],
+    [
+     "2017-03",
+     601643
+    ],
+    [
+     "2017-04",
+     625185
+    ],
+    [
+     "2017-05",
+     503839
+    ],
+    [
+     "2017-06",
+     463178
+    ],
+    [
+     "2017-07",
+     537153
+    ],
+    [
+     "2017-08",
+     585702
+    ],
+    [
+     "2017-09",
+     593423
+    ],
+    [
+     "2017-10",
+     620929
+    ],
+    [
+     "2017-11",
+     659437
+    ],
+    [
+     "2017-12",
+     586391
+    ],
+    [
+     "2018-01",
+     582599
+    ],
+    [
+     "2018-02",
+     535577
+    ],
+    [
+     "2018-03",
+     612799
+    ],
+    [
+     "2018-04",
+     559371
+    ],
+    [
+     "2018-05",
+     634240
+    ],
+    [
+     "2018-06",
+     692227
+    ],
+    [
+     "2018-07",
+     584597
+    ],
+    [
+     "2018-08",
+     551586
+    ],
+    [
+     "2018-09",
+     511920
+    ],
+    [
+     "2018-10",
+     469781
+    ],
+    [
+     "2018-11",
+     469781
+    ],
+    [
+     "2018-12",
+     469781
+    ],
+    [
+     "2019-01",
+     469781
+    ],
+    [
+     "2019-02",
+     469781
+    ],
+    [
+     "2019-03",
+     469771
+    ],
+    [
+     "2019-04",
+     437845
+    ],
+    [
+     "2019-05",
+     406738
+    ],
+    [
+     "2019-06",
+     411126
+    ],
+    [
+     "2019-07",
+     491796
+    ],
+    [
+     "2019-08",
+     454268
+    ],
+    [
+     "2019-09",
+     471101
+    ],
+    [
+     "2019-10",
+     525024
+    ],
+    [
+     "2019-11",
+     496481
+    ],
+    [
+     "2019-12",
+     452518
+    ],
+    [
+     "2020-01",
+     443640
+    ],
+    [
+     "2020-02",
+     401010
+    ],
+    [
+     "2020-03",
+     392586
+    ],
+    [
+     "2020-04",
+     392586
+    ],
+    [
+     "2020-05",
+     392586
+    ],
+    [
+     "2020-06",
+     495568
+    ],
+    [
+     "2020-07",
+     568106
+    ],
+    [
+     "2020-08",
+     788891
+    ],
+    [
+     "2020-09",
+     586197
+    ],
+    [
+     "2020-10",
+     508671
+    ],
+    [
+     "2020-11",
+     601216
+    ],
+    [
+     "2020-12",
+     749482
+    ],
+    [
+     "2021-01",
+     700077
+    ],
+    [
+     "2021-02",
+     999600
+    ],
+    [
+     "2021-03",
+     1265207
+    ],
+    [
+     "2021-04",
+     1560366
+    ],
+    [
+     "2021-05",
+     1585209
+    ],
+    [
+     "2021-06",
+     2230571
+    ],
+    [
+     "2021-07",
+     1634310
+    ],
+    [
+     "2021-08",
+     1408676
+    ],
+    [
+     "2021-09",
+     1156851
+    ],
+    [
+     "2021-10",
+     1166604
+    ],
+    [
+     "2021-11",
+     1175583
+    ],
+    [
+     "2021-12",
+     1123435
+    ],
+    [
+     "2022-01",
+     840856
+    ],
+    [
+     "2022-02",
+     877955
+    ],
+    [
+     "2022-03",
+     814796
+    ],
+    [
+     "2022-04",
+     814796
+    ],
+    [
+     "2022-05",
+     814796
+    ],
+    [
+     "2022-06",
+     814796
+    ],
+    [
+     "2022-07",
+     814796
+    ],
+    [
+     "2022-08",
+     814796
+    ],
+    [
+     "2022-09",
+     814796
+    ],
+    [
+     "2022-10",
+     814796
+    ],
+    [
+     "2022-11",
+     814796
+    ],
+    [
+     "2022-12",
+     814796
+    ],
+    [
+     "2023-01",
+     834089
+    ],
+    [
+     "2023-02",
+     946072
+    ],
+    [
+     "2023-03",
+     897625
+    ],
+    [
+     "2023-04",
+     874073
+    ],
+    [
+     "2023-05",
+     780252
+    ],
+    [
+     "2023-06",
+     737413
+    ],
+    [
+     "2023-07",
+     897023
+    ],
+    [
+     "2023-08",
+     698661
+    ],
+    [
+     "2023-09",
+     643815
+    ],
+    [
+     "2023-10",
+     596493
+    ],
+    [
+     "2023-11",
+     650576
+    ],
+    [
+     "2023-12",
+     638264
+    ],
+    [
+     "2024-01",
+     728057
+    ],
+    [
+     "2024-02",
+     703421
+    ],
+    [
+     "2024-03",
+     615241
+    ],
+    [
+     "2024-04",
+     559806
+    ],
+    [
+     "2024-05",
+     640875
+    ],
+    [
+     "2024-06",
+     677388
+    ],
+    [
+     "2024-07",
+     787685
+    ],
+    [
+     "2024-08",
+     810254
+    ],
+    [
+     "2024-09",
+     754133
+    ],
+    [
+     "2024-10",
+     672863
+    ],
+    [
+     "2024-11",
+     773175
+    ],
+    [
+     "2024-12",
+     787820
+    ],
+    [
+     "2025-01",
+     741435
+    ],
+    [
+     "2025-02",
+     661732
+    ],
+    [
+     "2025-03",
+     643331
+    ],
+    [
+     "2025-04",
+     643331
+    ],
+    [
+     "2025-05",
+     643331
+    ],
+    [
+     "2025-06",
+     643331
+    ],
+    [
+     "2025-07",
+     649158
+    ],
+    [
+     "2025-08",
+     705069
+    ],
+    [
+     "2025-09",
+     645076
+    ],
+    [
+     "2025-10",
+     689880
+    ],
+    [
+     "2025-11",
+     615768
+    ],
+    [
+     "2025-12",
+     739008
+    ],
+    [
+     "2026-01",
+     894919
+    ],
+    [
+     "2026-02",
+     1131980
+    ],
+    [
+     "2026-03",
+     1160486
+    ],
+    [
+     "2026-04",
+     1384904
+    ],
+    [
+     "2026-05",
+     1396479
+    ],
+    [
+     "2026-06",
+     1204309
+    ],
+    [
+     "2026-07",
+     724345
+    ],
+    [
+     "2026-08",
+     881306
+    ],
+    [
+     "2026-09",
+     816708
+    ],
+    [
+     "2026-10",
+     772386
+    ],
+    [
+     "2026-11",
+     710146
+    ],
+    [
+     "2026-12",
+     710146
+    ]
+   ]
+  },
+  {
+   "id": "revenue",
+   "name": "月營收新高",
+   "description": "只做「月營收新高」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 4478536,
+    "total_return": 7.9571,
+    "cagr": 0.3688,
+    "max_drawdown": -0.4105,
+    "sharpe": 1.09,
+    "trades": 374,
+    "win_rate": 0.356,
+    "profit_factor": 1.59
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 14545914,
+    "total_return": 2.2969,
+    "cagr": 0.2724,
+    "max_drawdown": -0.4119,
+    "sharpe": 0.85,
+    "trades": 301,
+    "win_rate": 0.342,
+    "profit_factor": 1.35
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 14545914,
+    "total_return": 28.0918,
+    "cagr": 0.3259,
+    "max_drawdown": -0.452,
+    "sharpe": 0.98,
+    "trades": 675,
+    "win_rate": 0.35,
+    "profit_factor": 1.39
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     486733
+    ],
+    [
+     "2016-04",
+     469894
+    ],
+    [
+     "2016-05",
+     457640
+    ],
+    [
+     "2016-06",
+     428289
+    ],
+    [
+     "2016-07",
+     440159
+    ],
+    [
+     "2016-08",
+     496465
+    ],
+    [
+     "2016-09",
+     489457
+    ],
+    [
+     "2016-10",
+     513492
+    ],
+    [
+     "2016-11",
+     555013
+    ],
+    [
+     "2016-12",
+     514813
+    ],
+    [
+     "2017-01",
+     516635
+    ],
+    [
+     "2017-02",
+     568000
+    ],
+    [
+     "2017-03",
+     610131
+    ],
+    [
+     "2017-04",
+     542259
+    ],
+    [
+     "2017-05",
+     540391
+    ],
+    [
+     "2017-06",
+     513673
+    ],
+    [
+     "2017-07",
+     582662
+    ],
+    [
+     "2017-08",
+     678456
+    ],
+    [
+     "2017-09",
+     667515
+    ],
+    [
+     "2017-10",
+     786199
+    ],
+    [
+     "2017-11",
+     810084
+    ],
+    [
+     "2017-12",
+     772277
+    ],
+    [
+     "2018-01",
+     740685
+    ],
+    [
+     "2018-02",
+     806371
+    ],
+    [
+     "2018-03",
+     944529
+    ],
+    [
+     "2018-04",
+     946109
+    ],
+    [
+     "2018-05",
+     1170089
+    ],
+    [
+     "2018-06",
+     1299820
+    ],
+    [
+     "2018-07",
+     1291788
+    ],
+    [
+     "2018-08",
+     1194803
+    ],
+    [
+     "2018-09",
+     1133224
+    ],
+    [
+     "2018-10",
+     1022724
+    ],
+    [
+     "2018-11",
+     1022724
+    ],
+    [
+     "2018-12",
+     1022724
+    ],
+    [
+     "2019-01",
+     1022724
+    ],
+    [
+     "2019-02",
+     1022724
+    ],
+    [
+     "2019-03",
+     1033491
+    ],
+    [
+     "2019-04",
+     1054722
+    ],
+    [
+     "2019-05",
+     1036997
+    ],
+    [
+     "2019-06",
+     1078276
+    ],
+    [
+     "2019-07",
+     1282731
+    ],
+    [
+     "2019-08",
+     1248289
+    ],
+    [
+     "2019-09",
+     1149028
+    ],
+    [
+     "2019-10",
+     1273046
+    ],
+    [
+     "2019-11",
+     1313376
+    ],
+    [
+     "2019-12",
+     1329607
+    ],
+    [
+     "2020-01",
+     1312841
+    ],
+    [
+     "2020-02",
+     1361978
+    ],
+    [
+     "2020-03",
+     1262509
+    ],
+    [
+     "2020-04",
+     1262509
+    ],
+    [
+     "2020-05",
+     1262509
+    ],
+    [
+     "2020-06",
+     1338569
+    ],
+    [
+     "2020-07",
+     1492026
+    ],
+    [
+     "2020-08",
+     2538630
+    ],
+    [
+     "2020-09",
+     2060686
+    ],
+    [
+     "2020-10",
+     2111894
+    ],
+    [
+     "2020-11",
+     2238516
+    ],
+    [
+     "2020-12",
+     2580784
+    ],
+    [
+     "2021-01",
+     2314268
+    ],
+    [
+     "2021-02",
+     3345912
+    ],
+    [
+     "2021-03",
+     4383943
+    ],
+    [
+     "2021-04",
+     4985900
+    ],
+    [
+     "2021-05",
+     4446678
+    ],
+    [
+     "2021-06",
+     5928805
+    ],
+    [
+     "2021-07",
+     4716124
+    ],
+    [
+     "2021-08",
+     4383335
+    ],
+    [
+     "2021-09",
+     3962333
+    ],
+    [
+     "2021-10",
+     4189491
+    ],
+    [
+     "2021-11",
+     4353423
+    ],
+    [
+     "2021-12",
+     4478536
+    ],
+    [
+     "2022-01",
+     3711698
+    ],
+    [
+     "2022-02",
+     3834716
+    ],
+    [
+     "2022-03",
+     3412869
+    ],
+    [
+     "2022-04",
+     3412869
+    ],
+    [
+     "2022-05",
+     3412869
+    ],
+    [
+     "2022-06",
+     3412869
+    ],
+    [
+     "2022-07",
+     3412869
+    ],
+    [
+     "2022-08",
+     3412869
+    ],
+    [
+     "2022-09",
+     3412869
+    ],
+    [
+     "2022-10",
+     3412869
+    ],
+    [
+     "2022-11",
+     3412869
+    ],
+    [
+     "2022-12",
+     3412869
+    ],
+    [
+     "2023-01",
+     3460392
+    ],
+    [
+     "2023-02",
+     3737780
+    ],
+    [
+     "2023-03",
+     3809323
+    ],
+    [
+     "2023-04",
+     4078265
+    ],
+    [
+     "2023-05",
+     4672766
+    ],
+    [
+     "2023-06",
+     5008784
+    ],
+    [
+     "2023-07",
+     5008195
+    ],
+    [
+     "2023-08",
+     4471729
+    ],
+    [
+     "2023-09",
+     4437699
+    ],
+    [
+     "2023-10",
+     4148520
+    ],
+    [
+     "2023-11",
+     4585645
+    ],
+    [
+     "2023-12",
+     4332872
+    ],
+    [
+     "2024-01",
+     5613836
+    ],
+    [
+     "2024-02",
+     6596661
+    ],
+    [
+     "2024-03",
+     8213314
+    ],
+    [
+     "2024-04",
+     7335040
+    ],
+    [
+     "2024-05",
+     7482368
+    ],
+    [
+     "2024-06",
+     7153151
+    ],
+    [
+     "2024-07",
+     7898902
+    ],
+    [
+     "2024-08",
+     6229473
+    ],
+    [
+     "2024-09",
+     5635358
+    ],
+    [
+     "2024-10",
+     5305794
+    ],
+    [
+     "2024-11",
+     5891415
+    ],
+    [
+     "2024-12",
+     6590781
+    ],
+    [
+     "2025-01",
+     7059951
+    ],
+    [
+     "2025-02",
+     6537166
+    ],
+    [
+     "2025-03",
+     6195803
+    ],
+    [
+     "2025-04",
+     6195803
+    ],
+    [
+     "2025-05",
+     6195803
+    ],
+    [
+     "2025-06",
+     6195803
+    ],
+    [
+     "2025-07",
+     6907986
+    ],
+    [
+     "2025-08",
+     8464457
+    ],
+    [
+     "2025-09",
+     7229802
+    ],
+    [
+     "2025-10",
+     9053020
+    ],
+    [
+     "2025-11",
+     9809319
+    ],
+    [
+     "2025-12",
+     12590381
+    ],
+    [
+     "2026-01",
+     15655102
+    ],
+    [
+     "2026-02",
+     16518951
+    ],
+    [
+     "2026-03",
+     15995899
+    ],
+    [
+     "2026-04",
+     20321164
+    ],
+    [
+     "2026-05",
+     23491827
+    ],
+    [
+     "2026-06",
+     21541291
+    ],
+    [
+     "2026-07",
+     15543561
+    ],
+    [
+     "2026-08",
+     17879261
+    ],
+    [
+     "2026-09",
+     18456092
+    ],
+    [
+     "2026-10",
+     15187265
+    ],
+    [
+     "2026-11",
+     14545914
+    ],
+    [
+     "2026-12",
+     14545914
+    ]
+   ]
+  },
+  {
+   "id": "institutional",
+   "name": "法人連續買超",
+   "description": "只做「法人連續買超」型態，最多 5 檔，看大盤燈號",
+   "in_sample": {
+    "start": "2015-01-05",
+    "end": "2021-12-30",
+    "final": 1621659,
+    "total_return": 2.2433,
+    "cagr": 0.1835,
+    "max_drawdown": -0.3844,
+    "sharpe": 0.68,
+    "trades": 415,
+    "win_rate": 0.342,
+    "profit_factor": 1.28
+   },
+   "out_of_sample": {
+    "start": "2022-01-03",
+    "end": "2026-12-17",
+    "final": 1931674,
+    "total_return": 0.2314,
+    "cagr": 0.0429,
+    "max_drawdown": -0.5638,
+    "sharpe": 0.31,
+    "trades": 319,
+    "win_rate": 0.348,
+    "profit_factor": 1.11
+   },
+   "all": {
+    "start": "2015-01-05",
+    "end": "2026-12-17",
+    "final": 1931674,
+    "total_return": 2.8633,
+    "cagr": 0.1198,
+    "max_drawdown": -0.6419,
+    "sharpe": 0.5,
+    "trades": 734,
+    "win_rate": 0.345,
+    "profit_factor": 1.18
+   },
+   "monthly": [
+    [
+     "2015-01",
+     500000
+    ],
+    [
+     "2015-02",
+     500000
+    ],
+    [
+     "2015-03",
+     500000
+    ],
+    [
+     "2015-04",
+     500000
+    ],
+    [
+     "2015-05",
+     500000
+    ],
+    [
+     "2015-06",
+     500000
+    ],
+    [
+     "2015-07",
+     500000
+    ],
+    [
+     "2015-08",
+     500000
+    ],
+    [
+     "2015-09",
+     500000
+    ],
+    [
+     "2015-10",
+     500000
+    ],
+    [
+     "2015-11",
+     500000
+    ],
+    [
+     "2015-12",
+     500000
+    ],
+    [
+     "2016-01",
+     500000
+    ],
+    [
+     "2016-02",
+     500000
+    ],
+    [
+     "2016-03",
+     494936
+    ],
+    [
+     "2016-04",
+     451417
+    ],
+    [
+     "2016-05",
+     419551
+    ],
+    [
+     "2016-06",
+     378097
+    ],
+    [
+     "2016-07",
+     368899
+    ],
+    [
+     "2016-08",
+     425278
+    ],
+    [
+     "2016-09",
+     419196
+    ],
+    [
+     "2016-10",
+     433567
+    ],
+    [
+     "2016-11",
+     427254
+    ],
+    [
+     "2016-12",
+     388608
+    ],
+    [
+     "2017-01",
+     437574
+    ],
+    [
+     "2017-02",
+     475280
+    ],
+    [
+     "2017-03",
+     530894
+    ],
+    [
+     "2017-04",
+     553781
+    ],
+    [
+     "2017-05",
+     521468
+    ],
+    [
+     "2017-06",
+     501154
+    ],
+    [
+     "2017-07",
+     625859
+    ],
+    [
+     "2017-08",
+     619903
+    ],
+    [
+     "2017-09",
+     636651
+    ],
+    [
+     "2017-10",
+     634971
+    ],
+    [
+     "2017-11",
+     698914
+    ],
+    [
+     "2017-12",
+     721401
+    ],
+    [
+     "2018-01",
+     756697
+    ],
+    [
+     "2018-02",
+     639428
+    ],
+    [
+     "2018-03",
+     753748
+    ],
+    [
+     "2018-04",
+     768735
+    ],
+    [
+     "2018-05",
+     819291
+    ],
+    [
+     "2018-06",
+     918792
+    ],
+    [
+     "2018-07",
+     954914
+    ],
+    [
+     "2018-08",
+     852359
+    ],
+    [
+     "2018-09",
+     816419
+    ],
+    [
+     "2018-10",
+     749208
+    ],
+    [
+     "2018-11",
+     749208
+    ],
+    [
+     "2018-12",
+     749208
+    ],
+    [
+     "2019-01",
+     749208
+    ],
+    [
+     "2019-02",
+     749208
+    ],
+    [
+     "2019-03",
+     751432
+    ],
+    [
+     "2019-04",
+     731063
+    ],
+    [
+     "2019-05",
+     666020
+    ],
+    [
+     "2019-06",
+     716101
+    ],
+    [
+     "2019-07",
+     833330
+    ],
+    [
+     "2019-08",
+     873993
+    ],
+    [
+     "2019-09",
+     885362
+    ],
+    [
+     "2019-10",
+     949311
+    ],
+    [
+     "2019-11",
+     977674
+    ],
+    [
+     "2019-12",
+     1062374
+    ],
+    [
+     "2020-01",
+     1075108
+    ],
+    [
+     "2020-02",
+     1073772
+    ],
+    [
+     "2020-03",
+     1044098
+    ],
+    [
+     "2020-04",
+     1044098
+    ],
+    [
+     "2020-05",
+     1044098
+    ],
+    [
+     "2020-06",
+     1062647
+    ],
+    [
+     "2020-07",
+     972967
+    ],
+    [
+     "2020-08",
+     1062176
+    ],
+    [
+     "2020-09",
+     941542
+    ],
+    [
+     "2020-10",
+     970469
+    ],
+    [
+     "2020-11",
+     909338
+    ],
+    [
+     "2020-12",
+     1039436
+    ],
+    [
+     "2021-01",
+     1083274
+    ],
+    [
+     "2021-02",
+     1197405
+    ],
+    [
+     "2021-03",
+     1407092
+    ],
+    [
+     "2021-04",
+     1862779
+    ],
+    [
+     "2021-05",
+     1535166
+    ],
+    [
+     "2021-06",
+     2213374
+    ],
+    [
+     "2021-07",
+     1750714
+    ],
+    [
+     "2021-08",
+     1735979
+    ],
+    [
+     "2021-09",
+     1502461
+    ],
+    [
+     "2021-10",
+     1623765
+    ],
+    [
+     "2021-11",
+     1683600
+    ],
+    [
+     "2021-12",
+     1621659
+    ],
+    [
+     "2022-01",
+     1371214
+    ],
+    [
+     "2022-02",
+     1423806
+    ],
+    [
+     "2022-03",
+     1351167
+    ],
+    [
+     "2022-04",
+     1322726
+    ],
+    [
+     "2022-05",
+     1322726
+    ],
+    [
+     "2022-06",
+     1322726
+    ],
+    [
+     "2022-07",
+     1322726
+    ],
+    [
+     "2022-08",
+     1322726
+    ],
+    [
+     "2022-09",
+     1322726
+    ],
+    [
+     "2022-10",
+     1322726
+    ],
+    [
+     "2022-11",
+     1322726
+    ],
+    [
+     "2022-12",
+     1322726
+    ],
+    [
+     "2023-01",
+     1373651
+    ],
+    [
+     "2023-02",
+     1626413
+    ],
+    [
+     "2023-03",
+     1569731
+    ],
+    [
+     "2023-04",
+     1527904
+    ],
+    [
+     "2023-05",
+     1775983
+    ],
+    [
+     "2023-06",
+     1767148
+    ],
+    [
+     "2023-07",
+     1747486
+    ],
+    [
+     "2023-08",
+     1602225
+    ],
+    [
+     "2023-09",
+     1638988
+    ],
+    [
+     "2023-10",
+     1409696
+    ],
+    [
+     "2023-11",
+     1581094
+    ],
+    [
+     "2023-12",
+     1348155
+    ],
+    [
+     "2024-01",
+     1367368
+    ],
+    [
+     "2024-02",
+     1436193
+    ],
+    [
+     "2024-03",
+     1170689
+    ],
+    [
+     "2024-04",
+     1156398
+    ],
+    [
+     "2024-05",
+     1102901
+    ],
+    [
+     "2024-06",
+     1088877
+    ],
+    [
+     "2024-07",
+     1233265
+    ],
+    [
+     "2024-08",
+     1070494
+    ],
+    [
+     "2024-09",
+     935437
+    ],
+    [
+     "2024-10",
+     850465
+    ],
+    [
+     "2024-11",
+     848223
+    ],
+    [
+     "2024-12",
+     967618
+    ],
+    [
+     "2025-01",
+     981765
+    ],
+    [
+     "2025-02",
+     934067
+    ],
+    [
+     "2025-03",
+     870900
+    ],
+    [
+     "2025-04",
+     870900
+    ],
+    [
+     "2025-05",
+     870900
+    ],
+    [
+     "2025-06",
+     870900
+    ],
+    [
+     "2025-07",
+     907194
+    ],
+    [
+     "2025-08",
+     1345428
+    ],
+    [
+     "2025-09",
+     1280927
+    ],
+    [
+     "2025-10",
+     1371399
+    ],
+    [
+     "2025-11",
+     1196101
+    ],
+    [
+     "2025-12",
+     1297792
+    ],
+    [
+     "2026-01",
+     1461594
+    ],
+    [
+     "2026-02",
+     1739940
+    ],
+    [
+     "2026-03",
+     1824985
+    ],
+    [
+     "2026-04",
+     2051343
+    ],
+    [
+     "2026-05",
+     1977231
+    ],
+    [
+     "2026-06",
+     2164942
+    ],
+    [
+     "2026-07",
+     1671220
+    ],
+    [
+     "2026-08",
+     2067034
+    ],
+    [
+     "2026-09",
+     2098952
+    ],
+    [
+     "2026-10",
+     2082228
+    ],
+    [
+     "2026-11",
+     1931674
+    ],
+    [
+     "2026-12",
+     1931674
+    ]
+   ]
+  },
+  {
    "id": "hold_0050",
    "name": "0050 一直抱",
    "description": "第一天全部買 0050 一直抱（比較基準）",
@@ -1264,10 +7616,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 3742863,
     "total_return": 1.7271,
-    "cagr": 0.2247,
+    "cagr": 0.2245,
     "max_drawdown": -0.3395,
     "sharpe": 0.95,
     "trades": 0,
@@ -1276,10 +7628,10 @@
    },
    "all": {
     "start": "2015-01-05",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 3742863,
     "total_return": 6.4857,
-    "cagr": 0.1836,
+    "cagr": 0.1835,
     "max_drawdown": -0.3395,
     "sharpe": 0.94,
     "trades": 0,
@@ -1883,10 +8235,10 @@
    },
    "out_of_sample": {
     "start": "2022-01-03",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 7523527,
     "total_return": 2.849,
-    "cagr": 0.313,
+    "cagr": 0.3128,
     "max_drawdown": -0.3246,
     "sharpe": 1.08,
     "trades": 39,
@@ -1895,10 +8247,10 @@
    },
    "all": {
     "start": "2015-01-05",
-    "end": "2026-12-16",
+    "end": "2026-12-17",
     "final": 7523527,
     "total_return": 14.0471,
-    "cagr": 0.2548,
+    "cagr": 0.2547,
     "max_drawdown": -0.3246,
     "sharpe": 1.03,
     "trades": 97,
@@ -2486,9 +8838,9 @@
   }
  ],
  "light_share": {
-  "green": 0.653,
+  "green": 0.624,
   "red": 0.271,
-  "yellow": 0.076
+  "yellow": 0.104
  },
  "config": {
   "regime": {
@@ -2510,10 +8862,10 @@
   "patterns": {
    "vcp": {
     "pattern": "vcp",
-    "trail_ma": 20,
+    "trail_ma": 50,
     "max_stop": 0.1,
     "opts": {
-     "tight": 0.08,
+     "tight": 0.12,
      "window": 8
     }
    },
@@ -2522,25 +8874,25 @@
     "trail_ma": 20,
     "max_stop": 0.1,
     "opts": {
-     "ma": 10,
+     "ma": 20,
      "tol": 0.01
     }
    },
    "breakout": {
     "pattern": "breakout",
-    "trail_ma": 20,
+    "trail_ma": 10,
     "max_stop": 0.1,
     "opts": {
-     "n": 60,
+     "n": 250,
      "vol": 1.5
     }
    },
    "momentum": {
     "pattern": "momentum",
-    "trail_ma": 20,
+    "trail_ma": 10,
     "max_stop": 0.1,
     "opts": {
-     "top": 0.9
+     "top": 0.95
     }
    },
    "revenue": {
@@ -2557,15 +8909,19 @@
     "max_stop": 0.1,
     "opts": {
      "days": 3,
-     "who": "trust"
+     "who": "both"
     }
    }
   },
-  "kept": [],
+  "kept": [
+   "vcp",
+   "revenue",
+   "institutional"
+  ],
   "max_positions": 5,
   "core_weight": 0.7,
   "meta": {
-   "backtest_at": "2026-12-17T08:24:54+00:00",
+   "backtest_at": "2026-12-17T08:37:37+00:00",
    "data_through": "2026-12-16",
    "stocks_tested": false
   }
