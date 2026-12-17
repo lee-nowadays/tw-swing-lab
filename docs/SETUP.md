@@ -7,7 +7,7 @@
 - **GitHub Actions**：每天收盤後（台灣時間 18:30）抓資料、算燈號和買點，寫進資料庫。
 - **Neon**：放網站要用的資料（近兩年行情和每天算好的結果，約 250 MB）。每天的更新在 GitHub 快取留一份近兩年的資料，只從 Neon 拿新的一天，免費方案每月 5 GB 的傳輸量用不完。完整的 2015 年起資料還是留在 `data/twswing.sqlite`，只給回測用。
 - **Render**：後端 API（Python）。免費版 15 分鐘沒人用會睡著，第一次打開要等 30～60 秒。
-- **Cloudflare Pages**：網頁（Vue），外面再包一層 **Cloudflare Access**，只有你的信箱登入得了。
+- **Cloudflare Pages**：網頁（Vue），要輸入你設的密碼才進得去。
 
 需要準備三個值，下面會一一拿到：
 
@@ -65,17 +65,15 @@
    - `API_KEY` = 第 3 步的亂碼
 5. 按 **Save and Deploy**。完成後會給你網址，像 `https://tw-swing-lab.pages.dev`。
 
-## 6. Cloudflare Access：只讓你自己進得去
+## 6. 網站密碼：只讓你自己進得去
 
-1. Cloudflare 左邊選 **Zero Trust**。第一次會請你取一個團隊名稱、選 **Free** 方案（50 人以下免費；Cloudflare 有時會要求填付款方式，選免費方案不會收費，要不要填由你決定）。
-2. **Access → Applications → Add an application → Self-hosted**。
-   - Application name：`tw-swing-lab`
-   - Domain：填 Pages 的網址，例如 `tw-swing-lab.pages.dev`
-   - 再加一筆 Domain：`*.tw-swing-lab.pages.dev`（擋住預覽版網址）
-3. Policy：名稱 `只有我`，Action **Allow**，Include → **Emails** → 填你的 Gmail。
-4. 登入方式用預設的 **One-time PIN** 就好：打開網站時輸入 Gmail，Cloudflare 寄驗證碼到信箱，登入一次可以用一段時間。
-   （想改成按「用 Google 登入」，要另外在 Zero Trust 的 Settings → Authentication 加 Google，需要到 Google Cloud 建 OAuth 憑證，比較麻煩，不做也一樣安全。）
-5. 存檔後用無痕視窗打開 Pages 網址，應該先看到 Cloudflare 的登入頁。
+1. 自己想一個密碼（建議 12 個字以上），不用告訴任何人，也不要寫進 repo。
+2. Cloudflare Pages 專案 → **Settings → Variables and Secrets → Add**：
+   名稱 `SITE_PASSWORD`，值填你的密碼，類型選 **Secret**（Encrypt），Production 和 Preview 都加。
+3. 到 **Deployments**，最新一筆右邊「⋯」→ **Retry deployment**（環境變數要重新部署才生效）。
+4. 打開 Pages 網址會先看到密碼頁，輸入後 90 天內不用再輸入。想換密碼就改 `SITE_PASSWORD` 再重新部署，所有裝置都會被登出。
+
+沒設 `SITE_PASSWORD` 時網站只會顯示「還沒設定密碼」，不會把資料露出去。Render 那邊沒設 `API_KEY` 也會整個擋掉。
 
 ## 7. 打開每天自動更新
 
