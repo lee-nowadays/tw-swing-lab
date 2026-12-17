@@ -18,10 +18,10 @@
   "patterns": {
     "vcp": {
       "pattern": "vcp",
-      "trail_ma": 20,
+      "trail_ma": 50,
       "max_stop": 0.1,
       "opts": {
-        "tight": 0.08,
+        "tight": 0.12,
         "window": 8
       }
     },
@@ -30,25 +30,25 @@
       "trail_ma": 20,
       "max_stop": 0.1,
       "opts": {
-        "ma": 10,
+        "ma": 20,
         "tol": 0.01
       }
     },
     "breakout": {
       "pattern": "breakout",
-      "trail_ma": 20,
+      "trail_ma": 10,
       "max_stop": 0.1,
       "opts": {
-        "n": 60,
+        "n": 250,
         "vol": 1.5
       }
     },
     "momentum": {
       "pattern": "momentum",
-      "trail_ma": 20,
+      "trail_ma": 10,
       "max_stop": 0.1,
       "opts": {
-        "top": 0.9
+        "top": 0.95
       }
     },
     "revenue": {
@@ -65,16 +65,20 @@
       "max_stop": 0.1,
       "opts": {
         "days": 3,
-        "who": "trust"
+        "who": "both"
       }
     }
   },
-  "kept": [],
+  "kept": [
+    "vcp",
+    "revenue",
+    "institutional"
+  ],
   "max_positions": 5,
   "core_weight": 0.7,
   "meta": {
-    "backtest_at": "2026-12-17T08:37:37+00:00",
-    "data_through": "2026-12-16",
-    "stocks_tested": false
+    "backtest_at": "2026-12-17T18:04:57+00:00",
+    "data_through": "2026-12-17",
+    "stocks_tested": true
   }
 }
