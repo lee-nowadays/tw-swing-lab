@@ -1,12 +1,11 @@
 name: 每日更新
 
 # 收盤後抓當天行情、算燈號和買點、推進 10 組模擬組合，寫進 Neon 資料庫。
-# 排程先關著：等 Neon、Render、Cloudflare 都設好（見 docs/SETUP.md）再把下面 schedule 兩行前面的 # 拿掉。
 # 第一次用請手動執行一次並勾「第一次建資料庫」。
 
 on:
-  # schedule:
-  #   - cron: "30 10 * * 1-5"   # 台灣時間週一到週五 18:30
+  schedule:
+    - cron: "30 10 * * 1-5"   # 台灣時間週一到週五 18:30
   workflow_dispatch:
     inputs:
       date:
