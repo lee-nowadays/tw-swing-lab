@@ -311,8 +311,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.recompute:
             engine = db.get_engine()
+            db.init_db(engine)
             day = args.date or db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
                                           .where(db.prices.c.stock_id == MARKET_ID))["d"].iloc[0]
+            if not day:
+                print("資料庫還是空的：先跑一次「每日更新」並勾「第一次建資料庫」")
+                return 0
             print(compute_and_store(engine, day))
             return 0
         return run(args.date, args.source)
