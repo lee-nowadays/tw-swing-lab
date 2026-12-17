@@ -1,0 +1,64 @@
+name: 每日更新
+
+# 收盤後抓當天行情、算燈號和買點、推進 10 組模擬組合，寫進 Neon 資料庫。
+# 排程先關著：等 Neon、Render、Cloudflare 都設好（見 docs/SETUP.md）再把下面 schedule 兩行前面的 # 拿掉。
+# 第一次用請手動執行一次並勾「第一次建資料庫」。
+
+on:
+  # schedule:
+  #   - cron: "30 10 * * 1-5"   # 台灣時間週一到週五 18:30
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "指定日期 YYYY-MM-DD（空白＝今天）"
+        required: false
+      bootstrap:
+        description: "第一次建資料庫（從完整資料庫搬近兩年資料）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e ".[web]"
+
+      - name: 檢查設定
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "### 還沒設定 DATABASE_URL（見 docs/SETUP.md）" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: 下載完整資料庫
+        if: ${{ inputs.bootstrap }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/get_full_db.sh
+
+      - name: 第一次建資料庫
+        if: ${{ inputs.bootstrap }}
+        run: python -m twswing.web.daily --bootstrap data/twswing.sqlite
+
+      - name: 更新
+        if: ${{ !inputs.bootstrap }}
+        run: python -m twswing.web.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

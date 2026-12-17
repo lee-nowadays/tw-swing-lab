@@ -302,7 +302,7 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
         notes.append(str(exc))
     try:
         tpex = parse_tpex_quotes(http.json(
-            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQ?date={slash}&id=&response=json"), day)
+            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), day)
     except RuntimeError as exc:
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")

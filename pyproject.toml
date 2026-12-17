@@ -1,7 +1,7 @@
 [project]
 name = "twswing"
 version = "0.1.0"
-description = "台股歷史資料下載（FinMind → SQLite）"
+description = "台股每日買點網站：資料下載、回測、每日更新與 API"
 requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.2",
@@ -11,7 +11,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+web = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.1",
+]
+dev = ["pytest>=8", "httpx>=0.27", "twswing[web]"]
 
 [build-system]
 requires = ["setuptools>=68"]
