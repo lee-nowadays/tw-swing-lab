@@ -5,6 +5,10 @@ async function request(method, path, body) {
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (resp.status === 401 && (resp.headers.get("content-type") || "").includes("json")) {
+    const detail = await resp.clone().json().catch(() => ({}));
+    if (detail.detail === "需要登入") window.location.reload(); // 登入過期，回到密碼頁
+  }
   if (!resp.ok) {
     let msg = `${resp.status}`;
     try { msg = (await resp.json()).detail || msg; } catch { /* 不是 JSON */ }
