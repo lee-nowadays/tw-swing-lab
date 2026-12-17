@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, String, Table, Text,
+    JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, Table, Text,
     create_engine, delete, func, select,
 )
 from sqlalchemy.dialects import postgresql, sqlite
@@ -25,48 +25,48 @@ metadata = MetaData()
 
 stocks = Table(
     "stocks", metadata,
-    Column("stock_id", String(16), primary_key=True),
-    Column("name", String(64)),
-    Column("market", String(16)),
-    Column("industry", String(64)),
+    Column("stock_id", Text, primary_key=True),
+    Column("name", Text),
+    Column("market", Text),
+    Column("industry", Text),
     Column("is_common", Boolean, default=True),
 )
 
 prices = Table(
     "prices", metadata,
-    Column("stock_id", String(16), primary_key=True),
-    Column("date", String(10), primary_key=True),
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
     Column("open", Float), Column("high", Float), Column("low", Float), Column("close", Float),
     Column("volume", BigInteger), Column("turnover", BigInteger),
 )
 
 corporate_actions = Table(
     "corporate_actions", metadata,
-    Column("stock_id", String(16), primary_key=True),
-    Column("date", String(10), primary_key=True),
-    Column("kind", String(24), primary_key=True),
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
+    Column("kind", Text, primary_key=True),
     Column("before_price", Float), Column("after_price", Float),
 )
 
 institutional = Table(
     "institutional", metadata,
-    Column("stock_id", String(16), primary_key=True),
-    Column("date", String(10), primary_key=True),
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
     Column("foreign_net", BigInteger), Column("trust_net", BigInteger), Column("dealer_net", BigInteger),
 )
 
 month_revenue = Table(
     "month_revenue", metadata,
-    Column("stock_id", String(16), primary_key=True),
-    Column("date", String(10), primary_key=True),
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
     Column("revenue_year", Integer), Column("revenue_month", Integer), Column("revenue", Float),
 )
 
 # 每天收盤後算出的結果
 market_daily = Table(
     "market_daily", metadata,
-    Column("date", String(10), primary_key=True),
-    Column("light", String(8)),
+    Column("date", Text, primary_key=True),
+    Column("light", Text),
     Column("score", Float),
     Column("exposure", Float),
     Column("stock_exposure", Float),
@@ -76,11 +76,11 @@ market_daily = Table(
 
 picks = Table(
     "picks", metadata,
-    Column("date", String(10), primary_key=True),
-    Column("stock_id", String(16), primary_key=True),
+    Column("date", Text, primary_key=True),
+    Column("stock_id", Text, primary_key=True),
     Column("rank", Integer),
-    Column("kind", String(8)),  # etf / stock
-    Column("pattern", String(24)),
+    Column("kind", Text),  # etf / stock
+    Column("pattern", Text),
     Column("reason", Text),
     Column("close", Float),
     Column("stop", Float),
@@ -89,10 +89,10 @@ picks = Table(
 holdings = Table(
     "holdings", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("stock_id", String(16), nullable=False),
+    Column("stock_id", Text, nullable=False),
     Column("shares", Integer, nullable=False),
     Column("cost", Float),  # 每股成本
-    Column("bought_on", String(10)),
+    Column("bought_on", Text),
     Column("stop", Float),  # 自己設的停損價（空白就用系統建議）
     Column("note", Text),
     Column("created_at", DateTime(timezone=True)),
@@ -100,28 +100,28 @@ holdings = Table(
 
 portfolios = Table(
     "portfolios", metadata,
-    Column("id", String(24), primary_key=True),
-    Column("name", String(64)),
+    Column("id", Text, primary_key=True),
+    Column("name", Text),
     Column("description", Text),
-    Column("started_on", String(10)),
+    Column("started_on", Text),
     Column("state", JSON),
-    Column("updated_on", String(10)),
+    Column("updated_on", Text),
 )
 
 portfolio_equity = Table(
     "portfolio_equity", metadata,
-    Column("portfolio_id", String(24), primary_key=True),
-    Column("date", String(10), primary_key=True),
+    Column("portfolio_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
     Column("equity", Float),
 )
 
 portfolio_trades = Table(
     "portfolio_trades", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
-    Column("portfolio_id", String(24), index=True),
-    Column("date", String(10)),
-    Column("stock_id", String(16)),
-    Column("side", String(4)),
+    Column("portfolio_id", Text, index=True),
+    Column("date", Text),
+    Column("stock_id", Text),
+    Column("side", Text),
     Column("shares", Integer),
     Column("price", Float),
     Column("reason", Text),
@@ -130,7 +130,7 @@ portfolio_trades = Table(
 
 kv = Table(  # 回測結果、上次更新時間等
     "kv", metadata,
-    Column("key", String(64), primary_key=True),
+    Column("key", Text, primary_key=True),
     Column("value", JSON),
     Column("updated_at", DateTime(timezone=True)),
 )
@@ -153,6 +153,16 @@ def get_engine(url: str | None = None) -> Engine:
 
 def init_db(engine: Engine) -> None:
     metadata.create_all(engine)
+    if engine.dialect.name == "postgresql":
+        # 舊版用 VARCHAR(n) 建的表（資料裡有超過長度的名稱），一律改成 TEXT
+        with engine.begin() as conn:
+            rows = conn.exec_driver_sql(
+                "SELECT table_name, column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND data_type = 'character varying'"
+            ).all()
+            for table, column in rows:
+                if table in metadata.tables:
+                    conn.exec_driver_sql(f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE TEXT')
 
 
 def _insert(engine: Engine, table: Table):
