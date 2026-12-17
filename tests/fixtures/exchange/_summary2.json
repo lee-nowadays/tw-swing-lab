@@ -1,0 +1,28 @@
+{
+ "twse_quotes_rwd": {
+  "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&date=20261216&type=ALLBUT0999",
+  "status": 200,
+  "bytes": 248443
+ },
+ "tpex_quotes": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=2026/12/16&type=EW&id=&response=json",
+  "status": 200,
+  "bytes": 146924
+ },
+ "tpex_quotes_old": {
+  "url": "https://www.tpex.org.tw/web/stock/aftertrading/daily_close_quotes/stk_quote_result.php?l=zh-tw&d=115/12/16&o=json",
+  "status": 525,
+  "bytes": 7741,
+  "text": "<!DOCTYPE html>\n<!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if IE 7]>    <html class=\"no-js ie7 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if IE 8]>    <html class=\"no-js ie8 oldie\" lang=\"en-US\"> <![endif]-->\n<!--[if gt IE 8]><!--> <html class=\"no-js\" lang=\"en-US\"> <!--<![endif]-->\n<head>\n\n<title>tpex.org.tw | 525: SSL handshake failed</title>\n<meta charset=\"UTF-8\" />\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\" />\n<meta http-equiv=\"X-UA-Comp"
+ },
+ "tpex_quotes_openapi": {
+  "url": "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes",
+  "status": 200,
+  "bytes": 5351846
+ },
+ "twse_index_ohlc": {
+  "url": "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date=20261216&response=json",
+  "status": 200,
+  "bytes": 999
+ }
+}

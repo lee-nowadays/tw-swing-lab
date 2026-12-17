@@ -1,0 +1,134 @@
+import json
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from synthetic import fake_universe
+from twswing.data.store import Store
+from twswing.web import api, daily, db
+
+
+@pytest.fixture(scope="module")
+def full_sqlite(tmp_path_factory):
+    """假的完整資料庫（和 data/twswing.sqlite 同結構），日期到 2026-12-16。"""
+    path = tmp_path_factory.mktemp("db") / "twswing.sqlite"
+    prices, inst, rev, info = fake_universe(90, start="2024-01-01")
+    store = Store(path)
+    store.upsert("prices", prices[prices["stock_id"] != "00631L"])
+    store.upsert("institutional", inst)
+    store.upsert("month_revenue", rev)
+    store.upsert("stocks", info.assign(market="twse", industry="半導體業", delisted_on=None)
+                 [["stock_id", "name", "market", "industry", "delisted_on"]])
+    store.close()
+    return str(path)
+
+
+@pytest.fixture(scope="module")
+def engine(full_sqlite, tmp_path_factory):
+    url = f"sqlite:///{tmp_path_factory.mktemp('web') / 'web.sqlite'}"
+    eng = db.get_engine(url)
+    daily.bootstrap(full_sqlite, engine=eng, until="2026-12-16")
+    daily.compute_and_store(eng, "2026-12-15")
+    daily.compute_and_store(eng, "2026-12-16")
+    return eng
+
+
+def test_bootstrap_loads_two_years(engine):
+    p = db.read_df(engine, select(db.prices.c.date))
+    assert p["date"].min() >= "2024-11-01"
+    ids = set(db.read_df(engine, select(db.prices.c.stock_id).distinct())["stock_id"])
+    assert {"TAIEX", "0050", "00631L"} <= ids
+
+
+def test_daily_results(engine):
+    md = db.read_df(engine, select(db.market_daily))
+    assert list(md["date"]) == ["2026-12-15", "2026-12-16"]
+    assert set(md["light"]) <= {"green", "yellow", "red"}
+    picks = db.read_df(engine, select(db.picks).where(db.picks.c.date == "2026-12-16"))
+    assert (picks["kind"] == "stock").sum() <= daily.MAX_STOCK_PICKS
+    pf = db.read_df(engine, select(db.portfolios))
+    assert len(pf) == 10
+    eq = db.read_df(engine, select(db.portfolio_equity))
+    assert eq.groupby("portfolio_id")["date"].max().eq("2026-12-16").all()
+
+
+def test_rerun_same_day_is_idempotent(engine):
+    before = len(db.read_df(engine, select(db.portfolio_equity)))
+    daily.compute_and_store(engine, "2026-12-16")
+    assert len(db.read_df(engine, select(db.portfolio_equity))) == before
+
+
+@pytest.fixture()
+def client(engine, monkeypatch):
+    monkeypatch.setattr(api, "_engine", engine)
+    monkeypatch.setenv("API_KEY", "secret")
+    return TestClient(api.app)
+
+
+def test_api_requires_key(client):
+    assert client.get("/api/today").status_code == 401
+    assert client.get("/api/health").status_code == 200
+
+
+def test_today_and_holdings(client):
+    h = {"X-Api-Key": "secret"}
+    t = client.get("/api/today", headers=h).json()
+    assert t["ready"] and t["light"] in ("green", "yellow", "red")
+    if t["light"] == "red":
+        assert t["picks"] == []
+    sid = "1101"
+    r = client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000, "cost": 10, "stop": 1e6})
+    hid = r.json()["id"]
+    alerts = client.get("/api/today", headers=h).json()["alerts"]
+    assert any(a["holding_id"] == hid and "停損" in a["messages"][0] for a in alerts)
+    assert client.get("/api/holdings", headers=h).json()[0]["stock_id"] == sid
+    client.put(f"/api/holdings/{hid}", headers=h, json={"stock_id": sid, "shares": 2000})
+    assert client.get("/api/holdings", headers=h).json()[0]["shares"] == 2000
+    client.delete(f"/api/holdings/{hid}", headers=h)
+    assert client.get("/api/holdings", headers=h).json() == []
+
+
+def test_details_endpoints(client):
+    h = {"X-Api-Key": "secret"}
+    pf = client.get("/api/portfolios", headers=h).json()
+    assert len(pf["portfolios"]) >= 10
+    d = client.get("/api/portfolios/etf", headers=h).json()
+    assert d["equity"]
+    c = client.get("/api/chart/1101", headers=h).json()
+    assert c["bars"] and "ma20" in c["bars"][-1]
+    assert client.get("/api/stocks?q=11", headers=h).json()
+    assert client.get("/api/market", headers=h).json()
+
+
+def test_stock_picks_when_patterns_kept(engine, monkeypatch, tmp_path):
+    from twswing.sim.portfolios import StrategyConfig
+    cfg = StrategyConfig.load()
+    cfg.kept = ["momentum", "breakout", "pullback"]
+    cfg.regime = cfg.regime.__class__(green_at=0, red_below=0)  # 燈號永遠綠，確定會選股
+    from twswing.analysis.etf import EtfRule
+    cfg.etf_rule = EtfRule("hold")
+    path = tmp_path / "strategy.json"
+    cfg.save(path)
+    monkeypatch.setattr(daily, "CONFIG_PATH", path)
+    market = daily.compute_and_store(engine, "2026-12-16")
+    picks = db.read_df(engine, select(db.picks).where(db.picks.c.date == "2026-12-16"))
+    assert market["light"] == "green"
+    assert (picks["kind"] == "etf").sum() == 1
+    stocks = picks[picks["kind"] == "stock"]
+    assert 0 < len(stocks) <= 5
+    assert (stocks["stop"] < stocks["close"]).all()
+
+
+def test_mirror_matches_database(engine, monkeypatch, tmp_path):
+    direct = daily.load_panel(engine, "2026-12-16")
+    monkeypatch.setenv("MIRROR_DB", str(tmp_path / "mirror.sqlite"))
+    mirrored = daily.load_panel(engine, "2026-12-16")
+    pd.testing.assert_frame_equal(direct.close, mirrored.close)
+    pd.testing.assert_frame_equal(direct.foreign_net, mirrored.foreign_net)
+    # 第二次只會重抓最後一天
+    mirror = db.get_engine(f"sqlite:///{tmp_path / 'mirror.sqlite'}")
+    n = len(db.read_df(mirror, select(db.prices)))
+    daily.load_panel(engine, "2026-12-16")
+    assert len(db.read_df(mirror, select(db.prices))) == n

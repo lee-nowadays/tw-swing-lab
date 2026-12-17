@@ -1,0 +1,19 @@
+# Render 的設定（Blueprint）。在 Render 選 New → Blueprint、連這個 repo 就會照這裡建好後端。
+services:
+  - type: web
+    name: tw-swing-lab-api
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -e ".[web]"
+    startCommand: uvicorn twswing.web.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: API_KEY
+        sync: false

@@ -1,0 +1,52 @@
+{
+ "twse_quotes": {
+  "url": "https://www.twse.com.tw/exchangeReport/MI_INDEX?response=json&date=20261216&type=ALLBUT0999",
+  "status": 200,
+  "bytes": 248443
+ },
+ "twse_quotes_rwd": {
+  "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&date=20261216&type=ALLBUT0999",
+  "status": 200,
+  "bytes": 248443
+ },
+ "twse_insti": {
+  "url": "https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date=20261216&selectType=ALLBUT0999",
+  "status": 200,
+  "bytes": 199454
+ },
+ "twse_exright": {
+  "url": "https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate=20260701&endDate=20260731",
+  "status": 200,
+  "bytes": 84966
+ },
+ "tpex_quotes": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQ?date=2026/12/16&id=&response=json",
+  "status": 200,
+  "bytes": 11068,
+  "text": "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - è­å¸æ«æª¯è²·è³£ä¸­å¿</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no\"><meta name=\"author\" content=\"\"><meta name=\"description\" content=\"æ«è²·ä¸­å¿æ¯åå§ç¬¬ä¸åå½æ´åå§å¤éè¦ç¶ è²ç¸éæ¨ç« ï¼ä¸¦æ­ç¤ºä¸å¸æ«å¬å¸åå¾æ¨ç« æå½¢ä¹å¹³å°ï¼å¯ä½çºéèæ©æ§åæè³äººé²è¡æèè³æåèè³è¨ä¹éè¦ä¾æºã\"><meta nam"
+ },
+ "tpex_quotes_old": {
+  "url": "https://www.tpex.org.tw/web/stock/aftertrading/daily_close_quotes/stk_quote_result.php?l=zh-tw&d=115/12/16&o=json",
+  "error": "Response ended prematurely"
+ },
+ "tpex_insti": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/16&id=&response=json",
+  "status": 200,
+  "bytes": 144650
+ },
+ "tpex_exright": {
+  "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2026/07/01&endDate=2026/07/31&id=&response=json",
+  "status": 200,
+  "bytes": 64595
+ },
+ "twse_revenue": {
+  "url": "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
+  "status": 200,
+  "bytes": 611240
+ },
+ "tpex_revenue": {
+  "url": "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O",
+  "status": 200,
+  "bytes": 502811
+ }
+}
