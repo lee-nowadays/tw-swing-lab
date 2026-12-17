@@ -97,7 +97,19 @@ def fetch_day(engine, day: str, source: str = "auto") -> DayData:
 
 # ---------- 讀出計算用的資料 ----------
 
+def panel_engine(engine, day: str):
+    """有設 MIRROR_DB（本機 SQLite 路徑）就先同步鏡像、從鏡像讀，省 Neon 的傳輸量。"""
+    path = os.environ.get("MIRROR_DB")
+    if not path:
+        return engine
+    mirror = db.get_engine(f"sqlite:///{path}")
+    since = (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat()
+    db.sync_mirror(engine, mirror, since)
+    return mirror
+
+
 def load_panel(engine, day: str):
+    engine = panel_engine(engine, day)
     since = (date.fromisoformat(day) - timedelta(days=WINDOW_DAYS)).isoformat()
     q = lambda t: db.read_df(engine, select(t).where(t.c.date >= since).where(t.c.date <= day))  # noqa: E731
     prices = q(db.prices)

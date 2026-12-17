@@ -15,8 +15,8 @@ from datetime import datetime, timezone
 
 import pandas as pd
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, Column, Date, DateTime, Float, Integer, MetaData, String, Table, Text,
-    create_engine, delete, select,
+    JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, String, Table, Text,
+    create_engine, delete, func, select,
 )
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
@@ -202,3 +202,22 @@ def prune(engine: Engine, before: str) -> None:
         for t in (prices, institutional, corporate_actions):
             conn.execute(delete(t).where(t.c.date < before))
         conn.execute(delete(month_revenue).where(month_revenue.c.date < str(int(before[:4]) - 2) + before[4:]))
+
+
+def sync_mirror(src: Engine, mirror: Engine, since: str) -> None:
+    """把 src（Neon）裡 since 之後的行情等資料補進本機 SQLite 鏡像，只抓鏡像還沒有的日子。
+
+    每天算訊號要讀近兩年全部個股；直接從 Neon 讀一次約一百多 MB，免費方案每月只有 5 GB 傳輸，
+    所以 GitHub Actions 把鏡像存在快取裡，每天只從 Neon 拿新的一兩天。
+    """
+    init_db(mirror)
+    for t in (prices, institutional, corporate_actions, month_revenue):
+        have = read_df(mirror, select(func.max(t.c.date).label("d")))["d"].iloc[0]
+        # 重抓鏡像最後一天，那天的資料可能被補跑改過
+        start = since if have is None or (t is not month_revenue and have < since) else have
+        if t is month_revenue and have is None:
+            start = str(int(since[:4]) - 2) + since[4:]
+        df = read_df(src, select(t).where(t.c.date >= start))
+        upsert(mirror, t, df)
+    upsert(mirror, stocks, read_df(src, select(stocks)))
+    prune(mirror, since)
