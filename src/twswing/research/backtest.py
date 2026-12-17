@@ -107,14 +107,29 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     return PatternParams.from_dict(ok[0]["params"]), sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
 
 
-def is_good(result: dict) -> bool:
-    """留下來的條件：兩段期間都賺錢、獲利因子 > 1.05，而且交易筆數夠。"""
+def bench_0050(panel: Panel) -> dict:
+    """0050 一直抱在兩段期間的成績，個股型態要贏它才留下。"""
+    book = Book(panel)
+
+    def go(start, end):
+        eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)))
+        curve, trades = eng.run(State(cash=INITIAL_CAPITAL), start, end)
+        return summarize(curve, trades)
+    return both_periods(go)
+
+
+def is_good(result: dict, bench: dict | None = None) -> bool:
+    """留下來的條件：兩段期間都賺錢、獲利因子 > 1.05、交易筆數夠，
+    而且兩段期間的年化報酬都贏 0050 一直抱（贏不了就不如多買 0050）。"""
     a, b = result["in_sample"], result["out_of_sample"]
-    return (
+    ok = (
         a["cagr"] > 0 and b["cagr"] > 0
         and (a.get("profit_factor") or 0) > 1.05 and (b.get("profit_factor") or 0) > 1.05
         and (a.get("trades") or 0) >= MIN_TRADES
     )
+    if ok and bench:
+        ok = a["cagr"] > bench["in_sample"]["cagr"] and b["cagr"] > bench["out_of_sample"]["cagr"]
+    return ok
 
 
 def monthly(curve: pd.Series) -> list[list]:
@@ -153,11 +168,13 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print) -> tu
     if has_stocks and search:
         patterns_out = {}
         kept = []
+        bench = bench_0050(panel)
+        result["bench_0050"] = bench
         for key in PATTERNS:
             best_p, rows = search_pattern(key, ctx)
             cfg.patterns[key] = best_p
             best_row = next(r for r in rows if r["params"] == best_p.to_dict())
-            good = is_good(best_row)
+            good = is_good(best_row, bench)
             if good:
                 kept.append(key)
             patterns_out[key] = {"name": PATTERNS[key][1], "best": best_row, "kept": good, "grid": rows[:10]}
