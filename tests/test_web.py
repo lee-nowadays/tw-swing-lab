@@ -72,6 +72,12 @@ def test_api_requires_key(client):
     assert client.get("/api/health").status_code == 200
 
 
+def test_render_without_key_is_closed(client, monkeypatch):
+    monkeypatch.delenv("API_KEY")
+    monkeypatch.setenv("RENDER", "true")
+    assert client.get("/api/today").status_code == 503
+
+
 def test_today_and_holdings(client):
     h = {"X-Api-Key": "secret"}
     t = client.get("/api/today", headers=h).json()

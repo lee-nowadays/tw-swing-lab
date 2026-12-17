@@ -6,7 +6,7 @@
 - **持倉**：自己輸入手上的股票。
 - **細節**：10 組各 50 萬的模擬組合比較、個股走勢和買點。
 
-上線步驟見 [docs/SETUP.md](docs/SETUP.md)（Neon 資料庫、Render 後端、Cloudflare Pages 網頁＋Access，全部免費方案）。
+上線步驟見 [docs/SETUP.md](docs/SETUP.md)（Neon 資料庫、Render 後端、Cloudflare Pages 網頁＋密碼，全部免費方案）。
 
 ## 怎麼判斷
 

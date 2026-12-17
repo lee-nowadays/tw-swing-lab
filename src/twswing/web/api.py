@@ -4,7 +4,7 @@
 
 環境變數：
 - DATABASE_URL：Neon 的連線字串
-- API_KEY：前端（Cloudflare Pages）轉送請求時帶的密碼；沒設就不檢查（只在自己電腦測試時）
+- API_KEY：前端（Cloudflare Pages）轉送請求時帶的密碼；沒設就不檢查（只在自己電腦測試時，Render 上沒設會全部擋掉）
 """
 
 from __future__ import annotations
@@ -40,6 +40,9 @@ def engine():
 
 def check_key(x_api_key: str | None = Header(default=None)):
     expected = os.environ.get("API_KEY")
+    if not expected and os.environ.get("RENDER"):
+        # 在 Render 上一定要有 API_KEY，忘了設就整個擋掉，不讓外人直接讀
+        raise HTTPException(503, "伺服器還沒設定 API_KEY")
     if expected and not (x_api_key and hmac.compare_digest(x_api_key, expected)):
         raise HTTPException(401, "需要 API key")
 
