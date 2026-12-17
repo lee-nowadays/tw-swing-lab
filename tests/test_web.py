@@ -119,3 +119,16 @@ def test_stock_picks_when_patterns_kept(engine, monkeypatch, tmp_path):
     stocks = picks[picks["kind"] == "stock"]
     assert 0 < len(stocks) <= 5
     assert (stocks["stop"] < stocks["close"]).all()
+
+
+def test_mirror_matches_database(engine, monkeypatch, tmp_path):
+    direct = daily.load_panel(engine, "2026-12-16")
+    monkeypatch.setenv("MIRROR_DB", str(tmp_path / "mirror.sqlite"))
+    mirrored = daily.load_panel(engine, "2026-12-16")
+    pd.testing.assert_frame_equal(direct.close, mirrored.close)
+    pd.testing.assert_frame_equal(direct.foreign_net, mirrored.foreign_net)
+    # 第二次只會重抓最後一天
+    mirror = db.get_engine(f"sqlite:///{tmp_path / 'mirror.sqlite'}")
+    n = len(db.read_df(mirror, select(db.prices)))
+    daily.load_panel(engine, "2026-12-16")
+    assert len(db.read_df(mirror, select(db.prices))) == n
