@@ -1,0 +1,204 @@
+"""網站用的資料庫（正式環境是 Neon Postgres，測試用 SQLite）。
+
+只放網頁要用的：近兩年的日K（算訊號要用）、每天算出的燈號與名單、你的持倉、10 組模擬組合。
+2015 年起的完整歷史留在 data/twswing.sqlite，只有回測才用。
+
+連線字串放在環境變數 DATABASE_URL，例如
+    postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/neondb?sslmode=require
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+
+import pandas as pd
+from sqlalchemy import (
+    JSON, BigInteger, Boolean, Column, Date, DateTime, Float, Integer, MetaData, String, Table, Text,
+    create_engine, delete, select,
+)
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Engine
+
+metadata = MetaData()
+
+stocks = Table(
+    "stocks", metadata,
+    Column("stock_id", String(16), primary_key=True),
+    Column("name", String(64)),
+    Column("market", String(16)),
+    Column("industry", String(64)),
+    Column("is_common", Boolean, default=True),
+)
+
+prices = Table(
+    "prices", metadata,
+    Column("stock_id", String(16), primary_key=True),
+    Column("date", String(10), primary_key=True),
+    Column("open", Float), Column("high", Float), Column("low", Float), Column("close", Float),
+    Column("volume", BigInteger), Column("turnover", BigInteger),
+)
+
+corporate_actions = Table(
+    "corporate_actions", metadata,
+    Column("stock_id", String(16), primary_key=True),
+    Column("date", String(10), primary_key=True),
+    Column("kind", String(24), primary_key=True),
+    Column("before_price", Float), Column("after_price", Float),
+)
+
+institutional = Table(
+    "institutional", metadata,
+    Column("stock_id", String(16), primary_key=True),
+    Column("date", String(10), primary_key=True),
+    Column("foreign_net", BigInteger), Column("trust_net", BigInteger), Column("dealer_net", BigInteger),
+)
+
+month_revenue = Table(
+    "month_revenue", metadata,
+    Column("stock_id", String(16), primary_key=True),
+    Column("date", String(10), primary_key=True),
+    Column("revenue_year", Integer), Column("revenue_month", Integer), Column("revenue", Float),
+)
+
+# 每天收盤後算出的結果
+market_daily = Table(
+    "market_daily", metadata,
+    Column("date", String(10), primary_key=True),
+    Column("light", String(8)),
+    Column("score", Float),
+    Column("exposure", Float),
+    Column("stock_exposure", Float),
+    Column("etf_on", Boolean),
+    Column("detail", JSON),  # 各分項、ETF 目標、說明文字
+)
+
+picks = Table(
+    "picks", metadata,
+    Column("date", String(10), primary_key=True),
+    Column("stock_id", String(16), primary_key=True),
+    Column("rank", Integer),
+    Column("kind", String(8)),  # etf / stock
+    Column("pattern", String(24)),
+    Column("reason", Text),
+    Column("close", Float),
+    Column("stop", Float),
+)
+
+holdings = Table(
+    "holdings", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("stock_id", String(16), nullable=False),
+    Column("shares", Integer, nullable=False),
+    Column("cost", Float),  # 每股成本
+    Column("bought_on", String(10)),
+    Column("stop", Float),  # 自己設的停損價（空白就用系統建議）
+    Column("note", Text),
+    Column("created_at", DateTime(timezone=True)),
+)
+
+portfolios = Table(
+    "portfolios", metadata,
+    Column("id", String(24), primary_key=True),
+    Column("name", String(64)),
+    Column("description", Text),
+    Column("started_on", String(10)),
+    Column("state", JSON),
+    Column("updated_on", String(10)),
+)
+
+portfolio_equity = Table(
+    "portfolio_equity", metadata,
+    Column("portfolio_id", String(24), primary_key=True),
+    Column("date", String(10), primary_key=True),
+    Column("equity", Float),
+)
+
+portfolio_trades = Table(
+    "portfolio_trades", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("portfolio_id", String(24), index=True),
+    Column("date", String(10)),
+    Column("stock_id", String(16)),
+    Column("side", String(4)),
+    Column("shares", Integer),
+    Column("price", Float),
+    Column("reason", Text),
+    Column("pnl", Float),
+)
+
+kv = Table(  # 回測結果、上次更新時間等
+    "kv", metadata,
+    Column("key", String(64), primary_key=True),
+    Column("value", JSON),
+    Column("updated_at", DateTime(timezone=True)),
+)
+
+DATA_TABLES = {"prices": prices, "corporate_actions": corporate_actions, "institutional": institutional,
+               "month_revenue": month_revenue, "stocks": stocks}
+
+
+def get_engine(url: str | None = None) -> Engine:
+    url = url or os.environ.get("DATABASE_URL")
+    if not url:
+        raise RuntimeError("沒有設定 DATABASE_URL")
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2) if "postgresql" in url \
+        else create_engine(url)
+
+
+def init_db(engine: Engine) -> None:
+    metadata.create_all(engine)
+
+
+def _insert(engine: Engine, table: Table):
+    return (postgresql.insert(table) if engine.dialect.name == "postgresql" else sqlite.insert(table))
+
+
+def upsert(engine: Engine, table: Table, rows: list[dict] | pd.DataFrame, chunk: int = 2000) -> int:
+    if isinstance(rows, pd.DataFrame):
+        cols = [c for c in rows.columns if c in table.c]
+        rows = [{k: (None if pd.isna(v) else (v.item() if hasattr(v, "item") else v)) for k, v in r.items()}
+                for r in rows[cols].to_dict("records")]
+    if not rows:
+        return 0
+    pk = [c.name for c in table.primary_key.columns]
+    with engine.begin() as conn:
+        for i in range(0, len(rows), chunk):
+            part = rows[i:i + chunk]
+            stmt = _insert(engine, table).values(part)
+            update = {c: stmt.excluded[c] for c in part[0] if c not in pk}
+            stmt = stmt.on_conflict_do_update(index_elements=pk, set_=update) if update \
+                else stmt.on_conflict_do_nothing(index_elements=pk)
+            conn.execute(stmt)
+    return len(rows)
+
+
+def read_df(engine: Engine, stmt) -> pd.DataFrame:
+    with engine.connect() as conn:
+        return pd.read_sql(stmt, conn)
+
+
+def set_kv(engine: Engine, key: str, value) -> None:
+    upsert(engine, kv, [{"key": key, "value": value, "updated_at": datetime.now(timezone.utc)}])
+
+
+def get_kv(engine: Engine, key: str, default=None):
+    with engine.connect() as conn:
+        row = conn.execute(select(kv.c.value).where(kv.c.key == key)).first()
+    if row is None:
+        return default
+    v = row[0]
+    return json.loads(v) if isinstance(v, str) else v
+
+
+def prune(engine: Engine, before: str) -> None:
+    """刪掉 before 之前的日K等資料，資料庫才不會超過 Neon 免費版的 1 GB。"""
+    with engine.begin() as conn:
+        for t in (prices, institutional, corporate_actions):
+            conn.execute(delete(t).where(t.c.date < before))
+        conn.execute(delete(month_revenue).where(month_revenue.c.date < str(int(before[:4]) - 2) + before[4:]))

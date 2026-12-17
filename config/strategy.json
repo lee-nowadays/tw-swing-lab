@@ -1,0 +1,80 @@
+{
+  "regime": {
+    "long_ma": 200,
+    "mid_ma": 50,
+    "green_at": 60,
+    "red_below": 40,
+    "min_liquidity": 50000000
+  },
+  "etf_rule": {
+    "kind": "ma",
+    "n": 200,
+    "fast": 0,
+    "band": 0.02,
+    "threshold": 60,
+    "on": "00631L",
+    "off": "0050"
+  },
+  "patterns": {
+    "vcp": {
+      "pattern": "vcp",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "tight": 0.08,
+        "window": 8
+      }
+    },
+    "pullback": {
+      "pattern": "pullback",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "ma": 10,
+        "tol": 0.01
+      }
+    },
+    "breakout": {
+      "pattern": "breakout",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "n": 60,
+        "vol": 1.5
+      }
+    },
+    "momentum": {
+      "pattern": "momentum",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "top": 0.9
+      }
+    },
+    "revenue": {
+      "pattern": "revenue",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "yoy": 0.0
+      }
+    },
+    "institutional": {
+      "pattern": "institutional",
+      "trail_ma": 20,
+      "max_stop": 0.1,
+      "opts": {
+        "days": 3,
+        "who": "trust"
+      }
+    }
+  },
+  "kept": [],
+  "max_positions": 5,
+  "core_weight": 0.7,
+  "meta": {
+    "backtest_at": "2026-12-17T08:24:54+00:00",
+    "data_through": "2026-12-16",
+    "stocks_tested": false
+  }
+}
