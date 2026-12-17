@@ -1,0 +1,95 @@
+name: 下載資料
+
+# 只能手動執行（Actions → 下載資料 → Run workflow），沒有排程。
+# 免費版 FinMind 每小時 600 次，完整下載約 6～7 小時；GitHub 一次最多 6 小時，
+# 所以每次最多跑 5 小時 20 分，沒抓完就把進度存起來，再按一次會從斷點繼續。
+# 抓完時把資料庫壓縮後放在這次執行的 Artifacts（保留 90 天）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      fresh:
+        description: "從頭重抓（不接上次的進度）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: download-data
+  cancel-in-progress: false
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e .
+
+      - name: 接上次的進度
+        if: ${{ !inputs.fresh }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/twswing.sqlite
+          key: twswing-db-${{ github.run_id }}
+          restore-keys: twswing-db-
+
+      - name: 下載
+        id: download
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          set +e
+          timeout --signal=INT 320m python -m twswing.data.download
+          code=$?
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" -eq 124 ] || [ "$code" -eq 130 ]; then
+            echo "done=false" >> "$GITHUB_OUTPUT"
+            echo "### 還沒抓完，進度已存起來，再按一次 Run workflow 會接著抓" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+            exit "$code"
+          fi
+
+      - name: 整理資料庫
+        if: ${{ always() && hashFiles('data/twswing.sqlite') != '' }}
+        run: python -c "import sqlite3; c = sqlite3.connect('data/twswing.sqlite'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.execute('PRAGMA journal_mode=DELETE'); c.close()"
+
+      - name: 存進度
+        if: ${{ always() && hashFiles('data/twswing.sqlite') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: data/twswing.sqlite
+          key: twswing-db-${{ github.run_id }}
+
+      - name: 壓縮
+        if: ${{ steps.download.outputs.done == 'true' }}
+        run: |
+          cd data && zip -q twswing.sqlite.zip twswing.sqlite
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import sqlite3
+          c = sqlite3.connect("data/twswing.sqlite")
+          print("### 下載完成")
+          for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"):
+              n = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
+              print(f"- {t}: {n:,} 筆")
+          PY
+
+      - name: 上傳資料庫
+        if: ${{ steps.download.outputs.done == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: twswing-sqlite
+          path: data/twswing.sqlite.zip
+          retention-days: 90
+          compression-level: 0
