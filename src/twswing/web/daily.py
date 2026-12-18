@@ -234,6 +234,9 @@ def compute_and_store(engine, day: str) -> dict:
     with engine.begin() as conn:
         conn.execute(db.picks.delete().where(db.picks.c.date == day))
     db.upsert(engine, db.picks, picks)
+    stocks = [p["stock_id"] for p in picks if p["kind"] == "stock"]
+    rev_last = None if panel.revenue_high is None else str(panel.revenue_high.dropna(how="all").index.max())
+    print(f"個股候選 {len(stocks)} 檔 {' '.join(stocks)}（月營收資料到 {rev_last}）", flush=True)
     step_portfolios(engine, ctx, day)
     return market
 
