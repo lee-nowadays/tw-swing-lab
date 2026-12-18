@@ -7,7 +7,6 @@
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
       <p v-if="alerts" class="banner"><RouterLink to="/holdings">持倉有 {{ alerts }} 檔該賣，去看 →</RouterLink></p>
-      <p v-if="sample" class="banner">預覽版：用的是 12/17 收盤的資料，正式上線後每天收盤後自動更新。</p>
     </header>
 
     <nav class="seg" role="tablist" aria-label="儀表板分頁">
@@ -232,16 +231,12 @@ const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
 const loading = ref(true);
 const error = ref("");
 const D = ref(null);
-const sample = ref(false);
 async function load() {
   loading.value = true; error.value = "";
   try {
     D.value = await api.get("/dashboard");
   } catch (e) {
-    // 預覽版：後端還沒更新時，用分支裡附的 12/17 資料（合併前會拿掉）
-    const r = await fetch("/dashboard-sample.json").catch(() => null);
-    if (r && r.ok && (r.headers.get("content-type") || "").includes("json")) { D.value = await r.json(); sample.value = true; }
-    else error.value = e.message;
+    error.value = e.message;
   } finally { loading.value = false; }
 }
 const alerts = ref(0);
