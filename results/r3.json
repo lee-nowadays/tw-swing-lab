@@ -1,0 +1,3330 @@
+{
+ "generated_at": "2026-12-18T16:59:01+00:00",
+ "data_through": "2026-12-17",
+ "registration": {
+  "file": "config/r3_registration.json",
+  "sha256": "f6a08a60606abb4f8ed509717553ed46713f366993081a140c5a7d780d709df0",
+  "doc": "docs/r3_registration.md",
+  "registered_on": "2026-12-18"
+ },
+ "periods": {
+  "tw": {
+   "in_sample": [
+    "2015-01-01",
+    "2021-12-31"
+   ],
+   "halves": {
+    "first": [
+     "2015-01-01",
+     "2018-12-31"
+    ],
+    "second": [
+     "2019-01-01",
+     "2021-12-31"
+    ]
+   },
+   "out_of_sample_start": "2022-01-01"
+  },
+  "us": {
+   "data_start": "1998-01-01",
+   "in_sample": [
+    "2000-01-01",
+    "2021-12-31"
+   ],
+   "halves": {
+    "first": [
+     "2000-01-01",
+     "2010-12-31"
+    ],
+    "second": [
+     "2011-01-01",
+     "2021-12-31"
+    ]
+   },
+   "out_of_sample_start": "2022-01-01"
+  }
+ },
+ "costs": {
+  "tw": {
+   "commission_rate": 0.001425,
+   "commission_discount": 1.0,
+   "min_commission": 20,
+   "stock_tax": 0.003,
+   "etf_tax": 0.001,
+   "slippage": 0.001,
+   "odd_lot_extra_slippage": 0.002,
+   "board_lot": 1000
+  },
+  "tw_stress_slippage": {
+   "stock": 0.003,
+   "etf": 0.0015
+  },
+  "us_per_side": 0.002,
+  "us_stress_per_side": 0.004,
+  "short_term_extra_per_side": 0.005
+ },
+ "execution": {
+  "tw_buy_limit_mult": 1.04,
+  "us_buy_limit_mult": 1.01,
+  "us_sell_limit_mult": 0.97,
+  "max_adv_fraction": 0.01,
+  "adv_days": 20
+ },
+ "capital": 500000,
+ "has_stocks": true,
+ "strategies": {
+  "S1": {
+   "name": "台股槓桿 ETF 波動度控管",
+   "data_through": "2026-12-16",
+   "bench_0050": {
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "total_return": 1.7262,
+     "cagr": 0.1544,
+     "max_drawdown": -0.2822,
+     "sharpe": 0.98
+    },
+    "halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "total_return": 0.2771,
+      "cagr": 0.0634,
+      "max_drawdown": -0.2096,
+      "sharpe": 0.5
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "total_return": 1.1765,
+      "cagr": 0.2968,
+      "max_drawdown": -0.2822,
+      "sharpe": 1.55
+     }
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-16",
+     "total_return": 1.7272,
+     "cagr": 0.2247,
+     "max_drawdown": -0.3396,
+     "sharpe": 0.95
+    },
+    "oos_new": {
+     "start": "2022-01-03",
+     "end": "2026-12-16",
+     "total_return": 1.6959,
+     "cagr": 0.2218,
+     "max_drawdown": -0.3395,
+     "sharpe": 0.94
+    },
+    "rebalances": 1,
+    "rebalances_per_year": 0.1
+   },
+   "versions": {
+    "conservative": {
+     "residual": "cash",
+     "rule": {
+      "in_sample": {
+       "start": "2015-01-05",
+       "end": "2021-12-30",
+       "total_return": 4.8353,
+       "cagr": 0.2873,
+       "max_drawdown": -0.2475,
+       "sharpe": 1.17
+      },
+      "halves": {
+       "first": {
+        "start": "2015-01-05",
+        "end": "2018-12-28",
+        "total_return": 0.6914,
+        "cagr": 0.1412,
+        "max_drawdown": -0.1556,
+        "sharpe": 0.79
+       },
+       "second": {
+        "start": "2019-01-02",
+        "end": "2021-12-30",
+        "total_return": 2.4499,
+        "cagr": 0.5126,
+        "max_drawdown": -0.2475,
+        "sharpe": 1.57
+       }
+      },
+      "oos_continuous": {
+       "start": "2022-01-03",
+       "end": "2026-12-16",
+       "total_return": 3.0074,
+       "cagr": 0.3237,
+       "max_drawdown": -0.4308,
+       "sharpe": 0.96
+      },
+      "oos_new": {
+       "start": "2022-01-03",
+       "end": "2026-12-16",
+       "total_return": 2.9323,
+       "cagr": 0.3187,
+       "max_drawdown": -0.4308,
+       "sharpe": 0.94
+      },
+      "rebalances": 15,
+      "rebalances_per_year": 1.3,
+      "stress": {
+       "start": "2015-01-05",
+       "end": "2021-12-30",
+       "total_return": 4.8149,
+       "cagr": 0.2867,
+       "max_drawdown": -0.2482,
+       "sharpe": 1.17
+      }
+     },
+     "grid": [
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 2.8405,
+        "cagr": 0.2125,
+        "max_drawdown": -0.1805,
+        "sharpe": 1.06
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.4363,
+         "cagr": 0.0953,
+         "max_drawdown": -0.1729,
+         "sharpe": 0.6
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 1.6739,
+         "cagr": 0.3891,
+         "max_drawdown": -0.1805,
+         "sharpe": 1.55
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 1.671,
+        "cagr": 0.2195,
+        "max_drawdown": -0.1705,
+        "sharpe": 1.13
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 1.5396,
+        "cagr": 0.2072,
+        "max_drawdown": -0.1745,
+        "sharpe": 1.08
+       },
+       "rebalances": 210,
+       "rebalances_per_year": 18.2,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 2.778,
+        "cagr": 0.2096,
+        "max_drawdown": -0.1817,
+        "sharpe": 1.05
+       },
+       "params": {
+        "target_vol": 0.25
+       },
+       "label": "目標波動 25%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 1.18 < 現行規則的 1.1 倍 1.28",
+        "樣本內 Sharpe 1.06 < 現行規則 1.17"
+       ],
+       "oos_reasons": [],
+       "drawdown_caps": {
+        "25%": true,
+        "35%": true
+       },
+       "main": false
+      },
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.5603,
+        "cagr": 0.2427,
+        "max_drawdown": -0.2267,
+        "sharpe": 1.11
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.5349,
+         "cagr": 0.1137,
+         "max_drawdown": -0.1766,
+         "sharpe": 0.68
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 1.9712,
+         "cagr": 0.4389,
+         "max_drawdown": -0.2267,
+         "sharpe": 1.57
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 1.922,
+        "cagr": 0.2419,
+        "max_drawdown": -0.2718,
+        "sharpe": 1.04
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 1.8053,
+        "cagr": 0.2317,
+        "max_drawdown": -0.2778,
+        "sharpe": 1.01
+       },
+       "rebalances": 120,
+       "rebalances_per_year": 10.4,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.5161,
+        "cagr": 0.2409,
+        "max_drawdown": -0.2282,
+        "sharpe": 1.11
+       },
+       "params": {
+        "target_vol": 0.3
+       },
+       "label": "目標波動 30%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 1.07 < 現行規則的 1.1 倍 1.28",
+        "樣本內 Sharpe 1.11 < 現行規則 1.17"
+       ],
+       "oos_reasons": [],
+       "drawdown_caps": {
+        "25%": true,
+        "35%": true
+       },
+       "main": true
+      },
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 4.0716,
+        "cagr": 0.2617,
+        "max_drawdown": -0.2193,
+        "sharpe": 1.15
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.5998,
+         "cagr": 0.1254,
+         "max_drawdown": -0.1745,
+         "sharpe": 0.72
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 2.1702,
+         "cagr": 0.4704,
+         "max_drawdown": -0.2193,
+         "sharpe": 1.58
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.1239,
+        "cagr": 0.2587,
+        "max_drawdown": -0.269,
+        "sharpe": 1.02
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.0044,
+        "cagr": 0.2489,
+        "max_drawdown": -0.269,
+        "sharpe": 0.99
+       },
+       "rebalances": 108,
+       "rebalances_per_year": 9.3,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 4.0356,
+        "cagr": 0.2604,
+        "max_drawdown": -0.2204,
+        "sharpe": 1.14
+       },
+       "params": {
+        "target_vol": 0.35
+       },
+       "label": "目標波動 35%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 1.19 < 現行規則的 1.1 倍 1.28",
+        "樣本內 Sharpe 1.15 < 現行規則 1.17"
+       ],
+       "oos_reasons": [],
+       "drawdown_caps": {
+        "25%": true,
+        "35%": true
+       },
+       "main": false
+      }
+     ],
+     "verdict": {
+      "pass": false,
+      "status": "不通過 → 移除",
+      "reasons": [
+       "樣本內 年化÷最大跌幅 1.07 < 現行規則的 1.1 倍 1.28",
+       "樣本內 Sharpe 1.11 < 現行規則 1.17",
+       "格點中位數那組（目標波動 30%）樣本內沒過",
+       "主選的鄰居只有 0/2 組過樣本內（要過半）"
+      ],
+      "notes": [
+       "第 3 題未答，跌幅上限只報告：25% 上限符合；35% 上限符合（樣本內最大跌幅 -23%）"
+      ]
+     }
+    },
+    "aggressive": {
+     "residual": "0050",
+     "rule": {
+      "in_sample": {
+       "start": "2015-01-05",
+       "end": "2021-12-30",
+       "total_return": 5.1391,
+       "cagr": 0.2967,
+       "max_drawdown": -0.3737,
+       "sharpe": 1.13
+      },
+      "halves": {
+       "first": {
+        "start": "2015-01-05",
+        "end": "2018-12-28",
+        "total_return": 0.5976,
+        "cagr": 0.125,
+        "max_drawdown": -0.2215,
+        "sharpe": 0.65
+       },
+       "second": {
+        "start": "2019-01-02",
+        "end": "2021-12-30",
+        "total_return": 2.9178,
+        "cagr": 0.5783,
+        "max_drawdown": -0.3737,
+        "sharpe": 1.64
+       }
+      },
+      "oos_continuous": {
+       "start": "2022-01-03",
+       "end": "2026-12-16",
+       "total_return": 2.8549,
+       "cagr": 0.3134,
+       "max_drawdown": -0.4535,
+       "sharpe": 0.89
+      },
+      "oos_new": {
+       "start": "2022-01-03",
+       "end": "2026-12-16",
+       "total_return": 2.7816,
+       "cagr": 0.3083,
+       "max_drawdown": -0.4536,
+       "sharpe": 0.88
+      },
+      "rebalances": 16,
+      "rebalances_per_year": 1.4,
+      "stress": {
+       "start": "2015-01-05",
+       "end": "2021-12-30",
+       "total_return": 5.0929,
+       "cagr": 0.2953,
+       "max_drawdown": -0.3743,
+       "sharpe": 1.12
+      }
+     },
+     "grid": [
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.314,
+        "cagr": 0.2328,
+        "max_drawdown": -0.3518,
+        "sharpe": 0.99
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.3912,
+         "cagr": 0.0865,
+         "max_drawdown": -0.2257,
+         "sharpe": 0.5
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 2.1617,
+         "cagr": 0.4691,
+         "max_drawdown": -0.3518,
+         "sharpe": 1.54
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.141,
+        "cagr": 0.2601,
+        "max_drawdown": -0.3784,
+        "sharpe": 0.9
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 1.9142,
+        "cagr": 0.2412,
+        "max_drawdown": -0.3807,
+        "sharpe": 0.85
+       },
+       "rebalances": 212,
+       "rebalances_per_year": 18.3,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.1734,
+        "cagr": 0.227,
+        "max_drawdown": -0.3532,
+        "sharpe": 0.97
+       },
+       "params": {
+        "target_vol": 0.25
+       },
+       "label": "目標波動 25%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 0.66 < 現行規則的 1.1 倍 0.87",
+        "樣本內 Sharpe 0.99 < 現行規則 1.13"
+       ],
+       "oos_reasons": [
+        "樣本外（2022 起新資金） 年化÷最大跌幅 0.63 < 現行規則 0.68",
+        "樣本外（一路跑切 2022 後） 年化÷最大跌幅 0.69 < 現行規則 0.69"
+       ],
+       "drawdown_caps": {
+        "25%": false,
+        "35%": false
+       },
+       "main": false
+      },
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.9227,
+        "cagr": 0.2563,
+        "max_drawdown": -0.3676,
+        "sharpe": 1.05
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.4747,
+         "cagr": 0.1026,
+         "max_drawdown": -0.2215,
+         "sharpe": 0.56
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 2.4034,
+         "cagr": 0.5057,
+         "max_drawdown": -0.3676,
+         "sharpe": 1.57
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.3828,
+        "cagr": 0.2792,
+        "max_drawdown": -0.3908,
+        "sharpe": 0.91
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.2239,
+        "cagr": 0.2668,
+        "max_drawdown": -0.3974,
+        "sharpe": 0.89
+       },
+       "rebalances": 121,
+       "rebalances_per_year": 10.5,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 3.8258,
+        "cagr": 0.2528,
+        "max_drawdown": -0.3692,
+        "sharpe": 1.03
+       },
+       "params": {
+        "target_vol": 0.3
+       },
+       "label": "目標波動 30%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 0.70 < 現行規則的 1.1 倍 0.87",
+        "樣本內 Sharpe 1.05 < 現行規則 1.13"
+       ],
+       "oos_reasons": [
+        "樣本外（2022 起新資金） 年化÷最大跌幅 0.67 < 現行規則 0.68"
+       ],
+       "drawdown_caps": {
+        "25%": false,
+        "35%": false
+       },
+       "main": true
+      },
+      {
+       "in_sample": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 4.4031,
+        "cagr": 0.2732,
+        "max_drawdown": -0.3651,
+        "sharpe": 1.08
+       },
+       "halves": {
+        "first": {
+         "start": "2015-01-05",
+         "end": "2018-12-28",
+         "total_return": 0.5343,
+         "cagr": 0.1136,
+         "max_drawdown": -0.2215,
+         "sharpe": 0.61
+        },
+        "second": {
+         "start": "2019-01-02",
+         "end": "2021-12-30",
+         "total_return": 2.5904,
+         "cagr": 0.5329,
+         "max_drawdown": -0.3651,
+         "sharpe": 1.6
+        }
+       },
+       "oos_continuous": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.3996,
+        "cagr": 0.2804,
+        "max_drawdown": -0.3918,
+        "sharpe": 0.9
+       },
+       "oos_new": {
+        "start": "2022-01-03",
+        "end": "2026-12-16",
+        "total_return": 2.2568,
+        "cagr": 0.2694,
+        "max_drawdown": -0.3936,
+        "sharpe": 0.87
+       },
+       "rebalances": 109,
+       "rebalances_per_year": 9.4,
+       "stress": {
+        "start": "2015-01-05",
+        "end": "2021-12-30",
+        "total_return": 4.3237,
+        "cagr": 0.2705,
+        "max_drawdown": -0.3663,
+        "sharpe": 1.07
+       },
+       "params": {
+        "target_vol": 0.35
+       },
+       "label": "目標波動 35%",
+       "is_reasons": [
+        "樣本內 年化÷最大跌幅 0.75 < 現行規則的 1.1 倍 0.87",
+        "樣本內 Sharpe 1.08 < 現行規則 1.13"
+       ],
+       "oos_reasons": [],
+       "drawdown_caps": {
+        "25%": false,
+        "35%": false
+       },
+       "main": false
+      }
+     ],
+     "verdict": {
+      "pass": false,
+      "status": "不通過 → 移除",
+      "reasons": [
+       "樣本內 年化÷最大跌幅 0.70 < 現行規則的 1.1 倍 0.87",
+       "樣本內 Sharpe 1.05 < 現行規則 1.13",
+       "樣本外（2022 起新資金） 年化÷最大跌幅 0.67 < 現行規則 0.68",
+       "格點中位數那組（目標波動 30%）樣本內沒過",
+       "主選的鄰居只有 0/2 組過樣本內（要過半）"
+      ],
+      "notes": [
+       "第 3 題未答，跌幅上限只報告：25% 上限不符；35% 上限不符（樣本內最大跌幅 -37%）"
+      ]
+     }
+    }
+   },
+   "main": {
+    "target_vol": 0.3,
+    "residual_version": "aggressive",
+    "residual": "0050",
+    "reason": "第 3 題（能接受跌多少）還沒答，依共識以 0050 版為主選；現金版照報"
+   },
+   "verdict": {
+    "pass": false,
+    "status": "不通過 → 移除",
+    "reasons": [
+     "樣本內 年化÷最大跌幅 0.70 < 現行規則的 1.1 倍 0.87",
+     "樣本內 Sharpe 1.05 < 現行規則 1.13",
+     "樣本外（2022 起新資金） 年化÷最大跌幅 0.67 < 現行規則 0.68",
+     "格點中位數那組（目標波動 30%）樣本內沒過",
+     "主選的鄰居只有 0/2 組過樣本內（要過半）"
+    ],
+    "notes": [
+     "第 3 題未答，跌幅上限只報告：25% 上限不符；35% 上限不符（樣本內最大跌幅 -37%）"
+    ]
+   }
+  },
+  "S2": {
+   "name": "指數 ETF 短線超跌",
+   "main": {
+    "rsi_below": 10,
+    "trend_ma": 200
+   },
+   "bench_0050": {
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "total_return": 1.7262,
+     "cagr": 0.1544,
+     "max_drawdown": -0.2822,
+     "sharpe": 0.98
+    },
+    "halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "total_return": 0.2771,
+      "cagr": 0.0634,
+      "max_drawdown": -0.2096,
+      "sharpe": 0.5
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "total_return": 1.1765,
+      "cagr": 0.2968,
+      "max_drawdown": -0.2822,
+      "sharpe": 1.55
+     }
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "total_return": 1.7272,
+     "cagr": 0.2245,
+     "max_drawdown": -0.3396,
+     "sharpe": 0.95
+    },
+    "oos_new": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "total_return": 1.6959,
+     "cagr": 0.2217,
+     "max_drawdown": -0.3395,
+     "sharpe": 0.94
+    }
+   },
+   "grid_0050": [
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.0411,
+      "cagr": 0.0058,
+      "max_drawdown": -0.0688,
+      "sharpe": 0.18,
+      "trades": 26,
+      "profit_factor": 1.306,
+      "avg_net": 0.00167,
+      "exposure_cagr": 0.1351,
+      "win_rate": 0.615,
+      "avg_hold": 3.08
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0194,
+       "cagr": -0.0049,
+       "max_drawdown": -0.039,
+       "sharpe": -0.15,
+       "trades": 13,
+       "profit_factor": 0.75,
+       "avg_net": -0.00143,
+       "exposure_cagr": -0.1187,
+       "win_rate": 0.538,
+       "avg_hold": 3.0
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.0616,
+       "cagr": 0.0202,
+       "max_drawdown": -0.0504,
+       "sharpe": 0.51,
+       "trades": 13,
+       "profit_factor": 2.062,
+       "avg_net": 0.00477,
+       "exposure_cagr": 0.4441,
+       "win_rate": 0.692,
+       "avg_hold": 3.15
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.0245,
+      "cagr": -0.005,
+      "max_drawdown": -0.1127,
+      "sharpe": -0.03,
+      "trades": 18,
+      "profit_factor": 0.874,
+      "avg_net": -0.00102,
+      "exposure_cagr": -0.1038,
+      "win_rate": 0.5,
+      "avg_hold": 3.17
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.0233,
+      "cagr": -0.0047,
+      "max_drawdown": -0.1117,
+      "sharpe": -0.02,
+      "trades": 18,
+      "profit_factor": 0.88,
+      "avg_net": -0.00095,
+      "exposure_cagr": -0.099,
+      "win_rate": 0.5,
+      "avg_hold": 3.17
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.0131,
+      "cagr": 0.0019,
+      "max_drawdown": -0.0826,
+      "sharpe": 0.07,
+      "trades": 26,
+      "profit_factor": 1.092,
+      "avg_net": 0.00062,
+      "exposure_cagr": 0.0419,
+      "win_rate": 0.615,
+      "avg_hold": 3.08
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.15,
+      "cagr": -0.023,
+      "max_drawdown": -0.1721,
+      "sharpe": -0.6,
+      "trades": 26,
+      "profit_factor": 0.306,
+      "avg_net": -0.00611,
+      "exposure_cagr": -0.4006,
+      "win_rate": 0.308,
+      "avg_hold": 3.08
+     },
+     "params": {
+      "rsi_below": 5,
+      "trend_ma": 100
+     },
+     "label": "RSI(2) < 5、100 日線",
+     "is_reasons": [
+      "樣本內只有 26 筆，少於 30",
+      "樣本內前半沒賺錢（-1.9%）",
+      "每筆平均淨報酬 0.17% < 0.3%",
+      "有部位時年化 13.5% 沒贏 0050 的 15.4%",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.61% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.88 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -9.9% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.02 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.87 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -10.4% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.03 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.0911,
+      "cagr": 0.0126,
+      "max_drawdown": -0.0824,
+      "sharpe": 0.33,
+      "trades": 29,
+      "profit_factor": 1.741,
+      "avg_net": 0.00312,
+      "exposure_cagr": 0.2766,
+      "win_rate": 0.655,
+      "avg_hold": 3.1
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0051,
+       "cagr": -0.0013,
+       "max_drawdown": -0.0312,
+       "sharpe": -0.03,
+       "trades": 13,
+       "profit_factor": 0.922,
+       "avg_net": -0.00034,
+       "exposure_cagr": -0.0316,
+       "win_rate": 0.538,
+       "avg_hold": 3.08
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.0967,
+       "cagr": 0.0313,
+       "max_drawdown": -0.0528,
+       "sharpe": 0.62,
+       "trades": 16,
+       "profit_factor": 2.668,
+       "avg_net": 0.00592,
+       "exposure_cagr": 0.5923,
+       "win_rate": 0.75,
+       "avg_hold": 3.12
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.0089,
+      "cagr": 0.0018,
+      "max_drawdown": -0.1441,
+      "sharpe": 0.07,
+      "trades": 24,
+      "profit_factor": 1.039,
+      "avg_net": 0.00068,
+      "exposure_cagr": 0.0266,
+      "win_rate": 0.542,
+      "avg_hold": 3.54
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.0069,
+      "cagr": 0.0014,
+      "max_drawdown": -0.1443,
+      "sharpe": 0.06,
+      "trades": 24,
+      "profit_factor": 1.03,
+      "avg_net": 0.0006,
+      "exposure_cagr": 0.0207,
+      "win_rate": 0.542,
+      "avg_hold": 3.54
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.0587,
+      "cagr": 0.0082,
+      "max_drawdown": -0.095,
+      "sharpe": 0.22,
+      "trades": 29,
+      "profit_factor": 1.444,
+      "avg_net": 0.00207,
+      "exposure_cagr": 0.1731,
+      "win_rate": 0.655,
+      "avg_hold": 3.1
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.133,
+      "cagr": -0.0202,
+      "max_drawdown": -0.1807,
+      "sharpe": -0.45,
+      "trades": 29,
+      "profit_factor": 0.376,
+      "avg_net": -0.0048,
+      "exposure_cagr": -0.3294,
+      "win_rate": 0.31,
+      "avg_hold": 3.1
+     },
+     "params": {
+      "rsi_below": 5,
+      "trend_ma": 200
+     },
+     "label": "RSI(2) < 5、200 日線",
+     "is_reasons": [
+      "樣本內只有 29 筆，少於 30",
+      "樣本內前半沒賺錢（-0.5%）",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.48% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 1.03 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 2.1% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe 0.06 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 1.04 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 2.7% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe 0.07 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1161,
+      "cagr": -0.0175,
+      "max_drawdown": -0.1678,
+      "sharpe": -0.34,
+      "trades": 47,
+      "profit_factor": 0.656,
+      "avg_net": -0.00249,
+      "exposure_cagr": -0.1737,
+      "win_rate": 0.596,
+      "avg_hold": 3.47
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0113,
+       "cagr": -0.0029,
+       "max_drawdown": -0.0543,
+       "sharpe": -0.05,
+       "trades": 23,
+       "profit_factor": 0.915,
+       "avg_net": -0.00039,
+       "exposure_cagr": -0.0345,
+       "win_rate": 0.652,
+       "avg_hold": 3.57
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.1059,
+       "cagr": -0.0367,
+       "max_drawdown": -0.1337,
+       "sharpe": -0.62,
+       "trades": 24,
+       "profit_factor": 0.488,
+       "avg_net": -0.0045,
+       "exposure_cagr": -0.2942,
+       "win_rate": 0.542,
+       "avg_hold": 3.38
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1239,
+      "cagr": 0.0239,
+      "max_drawdown": -0.0939,
+      "sharpe": 0.3,
+      "trades": 41,
+      "profit_factor": 1.442,
+      "avg_net": 0.0031,
+      "exposure_cagr": 0.2563,
+      "win_rate": 0.561,
+      "avg_hold": 3.15
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1216,
+      "cagr": 0.0234,
+      "max_drawdown": -0.0967,
+      "sharpe": 0.3,
+      "trades": 41,
+      "profit_factor": 1.435,
+      "avg_net": 0.00305,
+      "exposure_cagr": 0.2513,
+      "win_rate": 0.561,
+      "avg_hold": 3.15
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1556,
+      "cagr": -0.0239,
+      "max_drawdown": -0.1969,
+      "sharpe": -0.47,
+      "trades": 47,
+      "profit_factor": 0.55,
+      "avg_net": -0.00346,
+      "exposure_cagr": -0.2302,
+      "win_rate": 0.553,
+      "avg_hold": 3.47
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.3964,
+      "cagr": -0.0697,
+      "max_drawdown": -0.4007,
+      "sharpe": -1.33,
+      "trades": 47,
+      "profit_factor": 0.126,
+      "avg_net": -0.01055,
+      "exposure_cagr": -0.5419,
+      "win_rate": 0.234,
+      "avg_hold": 3.47
+     },
+     "params": {
+      "rsi_below": 10,
+      "trend_ma": 100
+     },
+     "label": "RSI(2) < 10、100 日線",
+     "is_reasons": [
+      "樣本內沒賺錢（-11.6%）",
+      "樣本內前半沒賺錢（-1.1%）",
+      "樣本內後半沒賺錢（-10.6%）",
+      "樣本內 PF 0.66 < 1.2",
+      "每筆平均淨報酬 -0.25% < 0.3%",
+      "有部位時年化 -17.4% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.55 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -1.05% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） Sharpe 0.30 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） Sharpe 0.30 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.0715,
+      "cagr": -0.0106,
+      "max_drawdown": -0.1386,
+      "sharpe": -0.17,
+      "trades": 57,
+      "profit_factor": 0.801,
+      "avg_net": -0.00117,
+      "exposure_cagr": -0.0932,
+      "win_rate": 0.596,
+      "avg_hold": 3.35
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0108,
+       "cagr": -0.0027,
+       "max_drawdown": -0.0538,
+       "sharpe": -0.05,
+       "trades": 26,
+       "profit_factor": 0.922,
+       "avg_net": -0.00032,
+       "exposure_cagr": -0.0305,
+       "win_rate": 0.615,
+       "avg_hold": 3.38
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.0613,
+       "cagr": -0.0209,
+       "max_drawdown": -0.0907,
+       "sharpe": -0.27,
+       "trades": 31,
+       "profit_factor": 0.723,
+       "avg_net": -0.00188,
+       "exposure_cagr": -0.1435,
+       "win_rate": 0.581,
+       "avg_hold": 3.32
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.2237,
+      "cagr": 0.0416,
+      "max_drawdown": -0.1442,
+      "sharpe": 0.44,
+      "trades": 46,
+      "profit_factor": 1.684,
+      "avg_net": 0.00466,
+      "exposure_cagr": 0.3885,
+      "win_rate": 0.587,
+      "avg_hold": 3.37
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.2217,
+      "cagr": 0.0413,
+      "max_drawdown": -0.1443,
+      "sharpe": 0.44,
+      "trades": 46,
+      "profit_factor": 1.678,
+      "avg_net": 0.00462,
+      "exposure_cagr": 0.3849,
+      "win_rate": 0.587,
+      "avg_hold": 3.37
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1202,
+      "cagr": -0.0182,
+      "max_drawdown": -0.1683,
+      "sharpe": -0.31,
+      "trades": 57,
+      "profit_factor": 0.673,
+      "avg_net": -0.00212,
+      "exposure_cagr": -0.1555,
+      "win_rate": 0.561,
+      "avg_hold": 3.35
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.414,
+      "cagr": -0.0737,
+      "max_drawdown": -0.4183,
+      "sharpe": -1.26,
+      "trades": 57,
+      "profit_factor": 0.162,
+      "avg_net": -0.00921,
+      "exposure_cagr": -0.506,
+      "win_rate": 0.211,
+      "avg_hold": 3.35
+     },
+     "params": {
+      "rsi_below": 10,
+      "trend_ma": 200
+     },
+     "label": "RSI(2) < 10、200 日線",
+     "is_reasons": [
+      "樣本內沒賺錢（-7.1%）",
+      "樣本內前半沒賺錢（-1.1%）",
+      "樣本內後半沒賺錢（-6.1%）",
+      "樣本內 PF 0.80 < 1.2",
+      "每筆平均淨報酬 -0.12% < 0.3%",
+      "有部位時年化 -9.3% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.67 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.92% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） Sharpe 0.44 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） Sharpe 0.44 < 0050 同期一半 0.47"
+     ],
+     "main": true
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1481,
+      "cagr": -0.0227,
+      "max_drawdown": -0.2082,
+      "sharpe": -0.35,
+      "trades": 60,
+      "profit_factor": 0.628,
+      "avg_net": -0.00254,
+      "exposure_cagr": -0.1773,
+      "win_rate": 0.617,
+      "avg_hold": 3.45
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": 0.001,
+       "cagr": 0.0002,
+       "max_drawdown": -0.067,
+       "sharpe": 0.03,
+       "trades": 28,
+       "profit_factor": 1.007,
+       "avg_net": 0.00013,
+       "exposure_cagr": 0.0025,
+       "win_rate": 0.714,
+       "avg_hold": 3.5
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.1489,
+       "cagr": -0.0524,
+       "max_drawdown": -0.1646,
+       "sharpe": -0.7,
+       "trades": 32,
+       "profit_factor": 0.419,
+       "avg_net": -0.00488,
+       "exposure_cagr": -0.3112,
+       "win_rate": 0.531,
+       "avg_hold": 3.41
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.0917,
+      "cagr": 0.0179,
+      "max_drawdown": -0.121,
+      "sharpe": 0.22,
+      "trades": 53,
+      "profit_factor": 1.221,
+      "avg_net": 0.00192,
+      "exposure_cagr": 0.1339,
+      "win_rate": 0.509,
+      "avg_hold": 3.32
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.0886,
+      "cagr": 0.0173,
+      "max_drawdown": -0.1239,
+      "sharpe": 0.22,
+      "trades": 53,
+      "profit_factor": 1.214,
+      "avg_net": 0.00186,
+      "exposure_cagr": 0.1293,
+      "win_rate": 0.509,
+      "avg_hold": 3.32
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1994,
+      "cagr": -0.0313,
+      "max_drawdown": -0.2471,
+      "sharpe": -0.5,
+      "trades": 60,
+      "profit_factor": 0.51,
+      "avg_net": -0.00358,
+      "exposure_cagr": -0.2372,
+      "win_rate": 0.583,
+      "avg_hold": 3.45
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.4786,
+      "cagr": -0.089,
+      "max_drawdown": -0.4811,
+      "sharpe": -1.4,
+      "trades": 60,
+      "profit_factor": 0.11,
+      "avg_net": -0.01067,
+      "exposure_cagr": -0.5474,
+      "win_rate": 0.167,
+      "avg_hold": 3.45
+     },
+     "params": {
+      "rsi_below": 15,
+      "trend_ma": 100
+     },
+     "label": "RSI(2) < 15、100 日線",
+     "is_reasons": [
+      "樣本內沒賺錢（-14.8%）",
+      "樣本內後半沒賺錢（-14.9%）",
+      "樣本內 PF 0.63 < 1.2",
+      "每筆平均淨報酬 -0.25% < 0.3%",
+      "有部位時年化 -17.7% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.51 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -1.07% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） Sharpe 0.22 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） Sharpe 0.22 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1659,
+      "cagr": -0.0256,
+      "max_drawdown": -0.2233,
+      "sharpe": -0.38,
+      "trades": 71,
+      "profit_factor": 0.622,
+      "avg_net": -0.00244,
+      "exposure_cagr": -0.1761,
+      "win_rate": 0.606,
+      "avg_hold": 3.32
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.034,
+       "cagr": -0.0087,
+       "max_drawdown": -0.1024,
+       "sharpe": -0.14,
+       "trades": 34,
+       "profit_factor": 0.812,
+       "avg_net": -0.00093,
+       "exposure_cagr": -0.0736,
+       "win_rate": 0.647,
+       "avg_hold": 3.35
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.1366,
+       "cagr": -0.0479,
+       "max_drawdown": -0.1487,
+       "sharpe": -0.6,
+       "trades": 37,
+       "profit_factor": 0.489,
+       "avg_net": -0.00383,
+       "exposure_cagr": -0.2617,
+       "win_rate": 0.568,
+       "avg_hold": 3.3
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1503,
+      "cagr": 0.0287,
+      "max_drawdown": -0.1598,
+      "sharpe": 0.3,
+      "trades": 58,
+      "profit_factor": 1.307,
+      "avg_net": 0.00269,
+      "exposure_cagr": 0.1859,
+      "win_rate": 0.517,
+      "avg_hold": 3.57
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1419,
+      "cagr": 0.0271,
+      "max_drawdown": -0.1596,
+      "sharpe": 0.29,
+      "trades": 58,
+      "profit_factor": 1.29,
+      "avg_net": 0.00257,
+      "exposure_cagr": 0.1753,
+      "win_rate": 0.517,
+      "avg_hold": 3.57
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.2304,
+      "cagr": -0.0368,
+      "max_drawdown": -0.2764,
+      "sharpe": -0.56,
+      "trades": 71,
+      "profit_factor": 0.493,
+      "avg_net": -0.00357,
+      "exposure_cagr": -0.2439,
+      "win_rate": 0.535,
+      "avg_hold": 3.32
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.5419,
+      "cagr": -0.1057,
+      "max_drawdown": -0.5443,
+      "sharpe": -1.58,
+      "trades": 71,
+      "profit_factor": 0.1,
+      "avg_net": -0.01082,
+      "exposure_cagr": -0.5655,
+      "win_rate": 0.155,
+      "avg_hold": 3.32
+     },
+     "params": {
+      "rsi_below": 15,
+      "trend_ma": 200
+     },
+     "label": "RSI(2) < 15、200 日線",
+     "is_reasons": [
+      "樣本內沒賺錢（-16.6%）",
+      "樣本內前半沒賺錢（-3.4%）",
+      "樣本內後半沒賺錢（-13.7%）",
+      "樣本內 PF 0.62 < 1.2",
+      "每筆平均淨報酬 -0.24% < 0.3%",
+      "有部位時年化 -17.6% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.49 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -1.08% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） Sharpe 0.29 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） Sharpe 0.30 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    }
+   ],
+   "account": {
+    "conservative": {
+     "fraction": 0.1,
+     "with_sleeve": {
+      "sharpe": 1.112,
+      "max_drawdown": -0.3451
+     },
+     "with_cash": {
+      "sharpe": 1.127,
+      "max_drawdown": -0.3425
+     },
+     "corr_vs_rule": -0.65,
+     "reasons": [
+      "放進帳戶（10%）Sharpe 1.11 沒高於放現金 1.13"
+     ],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": true
+     }
+    },
+    "aggressive": {
+     "fraction": 0.2,
+     "with_sleeve": {
+      "sharpe": 1.094,
+      "max_drawdown": -0.3154
+     },
+     "with_cash": {
+      "sharpe": 1.127,
+      "max_drawdown": -0.31
+     },
+     "corr_vs_rule": -0.65,
+     "reasons": [
+      "放進帳戶（20%）Sharpe 1.09 沒高於放現金 1.13"
+     ],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": true
+     }
+    }
+   },
+   "us_source": "yfinance（CI 下載，2026-12-18）",
+   "us": {
+    "SPY": {
+     "data": [
+      "1998-01-02",
+      "2026-12-18"
+     ],
+     "bench_hold": {
+      "in_sample": {
+       "start": "2000-01-03",
+       "end": "2021-12-31",
+       "total_return": 3.9583,
+       "cagr": 0.0755,
+       "max_drawdown": -0.5518,
+       "sharpe": 0.47
+      },
+      "halves": {
+       "first": {
+        "start": "2000-01-03",
+        "end": "2010-12-31",
+        "total_return": 0.0618,
+        "cagr": 0.0055,
+        "max_drawdown": -0.5518,
+        "sharpe": 0.13
+       },
+       "second": {
+        "start": "2011-01-03",
+        "end": "2021-12-31",
+        "total_return": 3.6219,
+        "cagr": 0.1494,
+        "max_drawdown": -0.3372,
+        "sharpe": 0.91
+       }
+      },
+      "oos_continuous": {
+       "start": "2022-01-03",
+       "end": "2026-12-18",
+       "total_return": 0.6228,
+       "cagr": 0.1026,
+       "max_drawdown": -0.245,
+       "sharpe": 0.64
+      },
+      "oos_new": {
+       "start": "2022-01-03",
+       "end": "2026-12-18",
+       "total_return": 0.6143,
+       "cagr": 0.1015,
+       "max_drawdown": -0.2488,
+       "sharpe": 0.64
+      }
+     },
+     "in_sample": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": 0.0791,
+      "cagr": 0.0035,
+      "max_drawdown": -0.2039,
+      "sharpe": 0.09,
+      "trades": 157,
+      "profit_factor": 1.089,
+      "avg_net": 0.00064,
+      "exposure_cagr": 0.0365,
+      "win_rate": 0.592,
+      "avg_hold": 3.41
+     },
+     "halves": {
+      "first": {
+       "start": "2000-01-03",
+       "end": "2010-12-31",
+       "total_return": 0.0715,
+       "cagr": 0.0063,
+       "max_drawdown": -0.1143,
+       "sharpe": 0.14,
+       "trades": 64,
+       "profit_factor": 1.242,
+       "avg_net": 0.00118,
+       "exposure_cagr": 0.0835,
+       "win_rate": 0.547,
+       "avg_hold": 3.39
+      },
+      "second": {
+       "start": "2011-01-03",
+       "end": "2021-12-31",
+       "total_return": 0.0072,
+       "cagr": 0.0007,
+       "max_drawdown": -0.2039,
+       "sharpe": 0.04,
+       "trades": 93,
+       "profit_factor": 1.013,
+       "avg_net": 0.00027,
+       "exposure_cagr": 0.0057,
+       "win_rate": 0.624,
+       "avg_hold": 3.42
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": -0.0667,
+      "cagr": -0.0138,
+      "max_drawdown": -0.1155,
+      "sharpe": -0.21,
+      "trades": 47,
+      "profit_factor": 0.743,
+      "avg_net": -0.00136,
+      "exposure_cagr": -0.1147,
+      "win_rate": 0.596,
+      "avg_hold": 3.04
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": -0.0667,
+      "cagr": -0.0138,
+      "max_drawdown": -0.1155,
+      "sharpe": -0.21,
+      "trades": 47,
+      "profit_factor": 0.743,
+      "avg_net": -0.00136,
+      "exposure_cagr": -0.1147,
+      "win_rate": 0.596,
+      "avg_hold": 3.04
+     },
+     "stress": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.4241,
+      "cagr": -0.0248,
+      "max_drawdown": -0.5168,
+      "sharpe": -0.37,
+      "trades": 157,
+      "profit_factor": 0.526,
+      "avg_net": -0.00336,
+      "exposure_cagr": -0.2289,
+      "win_rate": 0.414,
+      "avg_hold": 3.41
+     },
+     "extra": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.5792,
+      "cagr": -0.0386,
+      "max_drawdown": -0.6347,
+      "sharpe": -0.59,
+      "trades": 157,
+      "profit_factor": 0.363,
+      "avg_net": -0.00535,
+      "exposure_cagr": -0.3349,
+      "win_rate": 0.363,
+      "avg_hold": 3.41
+     },
+     "is_reasons": [
+      "樣本內 PF 1.09 < 1.2",
+      "每筆平均淨報酬 0.06% < 0.3%",
+      "有部位時年化 3.6% 沒贏 SPY 的 7.5%",
+      "壓力成本下樣本內 PF 0.53 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.53% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.74 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -11.5% < SPY 同期一半 5.1%",
+      "樣本外（2022 起新資金） Sharpe -0.21 < SPY 同期一半 0.32",
+      "樣本外（一路跑切 2022 後） PF 0.74 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -11.5% < SPY 同期一半 5.1%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.21 < SPY 同期一半 0.32"
+     ]
+    },
+    "QQQ": {
+     "data": [
+      "1999-03-10",
+      "2026-12-18"
+     ],
+     "bench_hold": {
+      "in_sample": {
+       "start": "2000-01-03",
+       "end": "2021-12-31",
+       "total_return": 3.9819,
+       "cagr": 0.0757,
+       "max_drawdown": -0.8295,
+       "sharpe": 0.4
+      },
+      "halves": {
+       "first": {
+        "start": "2000-01-03",
+        "end": "2010-12-31",
+        "total_return": -0.3864,
+        "cagr": -0.0435,
+        "max_drawdown": -0.8295,
+        "sharpe": 0.03
+       },
+       "second": {
+        "start": "2011-01-03",
+        "end": "2021-12-31",
+        "total_return": 6.9946,
+        "cagr": 0.2082,
+        "max_drawdown": -0.2856,
+        "sharpe": 1.06
+       }
+      },
+      "oos_continuous": {
+       "start": "2022-01-03",
+       "end": "2026-12-18",
+       "total_return": 0.7311,
+       "cagr": 0.1171,
+       "max_drawdown": -0.3483,
+       "sharpe": 0.58
+      },
+      "oos_new": {
+       "start": "2022-01-03",
+       "end": "2026-12-18",
+       "total_return": 0.7249,
+       "cagr": 0.1163,
+       "max_drawdown": -0.3503,
+       "sharpe": 0.58
+      }
+     },
+     "in_sample": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.047,
+      "cagr": -0.0022,
+      "max_drawdown": -0.2515,
+      "sharpe": 0.02,
+      "trades": 166,
+      "profit_factor": 0.96,
+      "avg_net": -0.00011,
+      "exposure_cagr": -0.0198,
+      "win_rate": 0.572,
+      "avg_hold": 3.66
+     },
+     "halves": {
+      "first": {
+       "start": "2000-01-03",
+       "end": "2010-12-31",
+       "total_return": 0.0523,
+       "cagr": 0.0047,
+       "max_drawdown": -0.1584,
+       "sharpe": 0.1,
+       "trades": 70,
+       "profit_factor": 1.096,
+       "avg_net": 0.00093,
+       "exposure_cagr": 0.0517,
+       "win_rate": 0.6,
+       "avg_hold": 3.64
+      },
+      "second": {
+       "start": "2011-01-03",
+       "end": "2021-12-31",
+       "total_return": -0.0944,
+       "cagr": -0.009,
+       "max_drawdown": -0.2158,
+       "sharpe": -0.07,
+       "trades": 96,
+       "profit_factor": 0.846,
+       "avg_net": -0.00086,
+       "exposure_cagr": -0.0684,
+       "win_rate": 0.552,
+       "avg_hold": 3.68
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": 0.0322,
+      "cagr": 0.0064,
+      "max_drawdown": -0.121,
+      "sharpe": 0.12,
+      "trades": 41,
+      "profit_factor": 1.118,
+      "avg_net": 0.00096,
+      "exposure_cagr": 0.0551,
+      "win_rate": 0.61,
+      "avg_hold": 3.63
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": 0.0322,
+      "cagr": 0.0064,
+      "max_drawdown": -0.121,
+      "sharpe": 0.12,
+      "trades": 41,
+      "profit_factor": 1.118,
+      "avg_net": 0.00096,
+      "exposure_cagr": 0.0551,
+      "win_rate": 0.61,
+      "avg_hold": 3.63
+     },
+     "stress": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.5094,
+      "cagr": -0.0319,
+      "max_drawdown": -0.5667,
+      "sharpe": -0.33,
+      "trades": 166,
+      "profit_factor": 0.541,
+      "avg_net": -0.0041,
+      "exposure_cagr": -0.2556,
+      "win_rate": 0.452,
+      "avg_hold": 3.66
+     },
+     "extra": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.6479,
+      "cagr": -0.0464,
+      "max_drawdown": -0.6732,
+      "sharpe": -0.5,
+      "trades": 166,
+      "profit_factor": 0.401,
+      "avg_net": -0.00609,
+      "exposure_cagr": -0.3513,
+      "win_rate": 0.404,
+      "avg_hold": 3.66
+     },
+     "is_reasons": [
+      "樣本內沒賺錢（-4.7%）",
+      "樣本內後半沒賺錢（-9.4%）",
+      "樣本內 PF 0.96 < 1.2",
+      "每筆平均淨報酬 -0.01% < 0.3%",
+      "有部位時年化 -2.0% 沒贏 QQQ 的 7.6%",
+      "壓力成本下樣本內 PF 0.54 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.61% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金）有部位時年化 5.5% < QQQ 同期一半 5.8%",
+      "樣本外（2022 起新資金） Sharpe 0.12 < QQQ 同期一半 0.29",
+      "樣本外（一路跑切 2022 後）有部位時年化 5.5% < QQQ 同期一半 5.9%",
+      "樣本外（一路跑切 2022 後） Sharpe 0.12 < QQQ 同期一半 0.29"
+     ]
+    }
+   },
+   "appendix_5day": {
+    "0050": {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.0385,
+      "cagr": -0.0056,
+      "max_drawdown": -0.1011,
+      "sharpe": -0.08,
+      "trades": 58,
+      "profit_factor": 0.888,
+      "avg_net": -0.00056,
+      "exposure_cagr": -0.0532,
+      "win_rate": 0.586,
+      "avg_hold": 3.12
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0087,
+       "cagr": -0.0022,
+       "max_drawdown": -0.0516,
+       "sharpe": -0.03,
+       "trades": 27,
+       "profit_factor": 0.936,
+       "avg_net": -0.00023,
+       "exposure_cagr": -0.0262,
+       "win_rate": 0.593,
+       "avg_hold": 3.07
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.03,
+       "cagr": -0.0101,
+       "max_drawdown": -0.0658,
+       "sharpe": -0.11,
+       "trades": 31,
+       "profit_factor": 0.857,
+       "avg_net": -0.00085,
+       "exposure_cagr": -0.0754,
+       "win_rate": 0.581,
+       "avg_hold": 3.16
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1529,
+      "cagr": 0.0291,
+      "max_drawdown": -0.1305,
+      "sharpe": 0.33,
+      "trades": 46,
+      "profit_factor": 1.434,
+      "avg_net": 0.00338,
+      "exposure_cagr": 0.2784,
+      "win_rate": 0.587,
+      "avg_hold": 3.17
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": 0.1506,
+      "cagr": 0.0287,
+      "max_drawdown": -0.1307,
+      "sharpe": 0.32,
+      "trades": 46,
+      "profit_factor": 1.427,
+      "avg_net": 0.00334,
+      "exposure_cagr": 0.274,
+      "win_rate": 0.587,
+      "avg_hold": 3.17
+     }
+    },
+    "SPY": {
+     "in_sample": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.0049,
+      "cagr": -0.0002,
+      "max_drawdown": -0.2301,
+      "sharpe": 0.03,
+      "trades": 159,
+      "profit_factor": 0.995,
+      "avg_net": 0.00011,
+      "exposure_cagr": -0.0024,
+      "win_rate": 0.585,
+      "avg_hold": 3.17
+     },
+     "halves": {
+      "first": {
+       "start": "2000-01-03",
+       "end": "2010-12-31",
+       "total_return": -0.0277,
+       "cagr": -0.0025,
+       "max_drawdown": -0.1519,
+       "sharpe": -0.02,
+       "trades": 65,
+       "profit_factor": 0.927,
+       "avg_net": -0.0003,
+       "exposure_cagr": -0.0341,
+       "win_rate": 0.538,
+       "avg_hold": 3.14
+      },
+      "second": {
+       "start": "2011-01-03",
+       "end": "2021-12-31",
+       "total_return": 0.0234,
+       "cagr": 0.0021,
+       "max_drawdown": -0.2042,
+       "sharpe": 0.07,
+       "trades": 94,
+       "profit_factor": 1.042,
+       "avg_net": 0.00039,
+       "exposure_cagr": 0.0197,
+       "win_rate": 0.617,
+       "avg_hold": 3.19
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": -0.0563,
+      "cagr": -0.0116,
+      "max_drawdown": -0.1147,
+      "sharpe": -0.17,
+      "trades": 47,
+      "profit_factor": 0.775,
+      "avg_net": -0.00114,
+      "exposure_cagr": -0.1033,
+      "win_rate": 0.596,
+      "avg_hold": 2.85
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": -0.0563,
+      "cagr": -0.0116,
+      "max_drawdown": -0.1148,
+      "sharpe": -0.17,
+      "trades": 47,
+      "profit_factor": 0.775,
+      "avg_net": -0.00114,
+      "exposure_cagr": -0.1033,
+      "win_rate": 0.596,
+      "avg_hold": 2.85
+     }
+    },
+    "QQQ": {
+     "in_sample": {
+      "start": "2000-01-03",
+      "end": "2021-12-31",
+      "total_return": -0.283,
+      "cagr": -0.015,
+      "max_drawdown": -0.3748,
+      "sharpe": -0.15,
+      "trades": 167,
+      "profit_factor": 0.783,
+      "avg_net": -0.00177,
+      "exposure_cagr": -0.1393,
+      "win_rate": 0.539,
+      "avg_hold": 3.35
+     },
+     "halves": {
+      "first": {
+       "start": "2000-01-03",
+       "end": "2010-12-31",
+       "total_return": -0.0733,
+       "cagr": -0.0069,
+       "max_drawdown": -0.1936,
+       "sharpe": -0.04,
+       "trades": 70,
+       "profit_factor": 0.881,
+       "avg_net": -0.00084,
+       "exposure_cagr": -0.0794,
+       "win_rate": 0.586,
+       "avg_hold": 3.31
+      },
+      "second": {
+       "start": "2011-01-03",
+       "end": "2021-12-31",
+       "total_return": -0.2262,
+       "cagr": -0.0231,
+       "max_drawdown": -0.2739,
+       "sharpe": -0.26,
+       "trades": 97,
+       "profit_factor": 0.695,
+       "avg_net": -0.00244,
+       "exposure_cagr": -0.1794,
+       "win_rate": 0.505,
+       "avg_hold": 3.37
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": 0.0117,
+      "cagr": 0.0023,
+      "max_drawdown": -0.1106,
+      "sharpe": 0.07,
+      "trades": 41,
+      "profit_factor": 1.04,
+      "avg_net": 0.00046,
+      "exposure_cagr": 0.0214,
+      "win_rate": 0.61,
+      "avg_hold": 3.37
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-18",
+      "total_return": 0.0116,
+      "cagr": 0.0023,
+      "max_drawdown": -0.1106,
+      "sharpe": 0.07,
+      "trades": 41,
+      "profit_factor": 1.04,
+      "avg_net": 0.00046,
+      "exposure_cagr": 0.0214,
+      "win_rate": 0.61,
+      "avg_hold": 3.37
+     }
+    }
+   },
+   "verdict": {
+    "pass": false,
+    "status": "不通過 → 移除",
+    "reasons": [
+     "樣本內沒賺錢（-7.1%）",
+     "樣本內前半沒賺錢（-1.1%）",
+     "樣本內後半沒賺錢（-6.1%）",
+     "樣本內 PF 0.80 < 1.2",
+     "每筆平均淨報酬 -0.12% < 0.3%",
+     "有部位時年化 -9.3% 沒贏 0050 的 15.4%",
+     "壓力成本下樣本內 PF 0.67 < 1.05",
+     "每邊 0.5% 成本下每筆平均淨報酬 -0.92% 不是正的",
+     "樣本外（2022 起新資金） Sharpe 0.44 < 0050 同期一半 0.47",
+     "樣本外（一路跑切 2022 後） Sharpe 0.44 < 0050 同期一半 0.47",
+     "格點中位數那組（RSI(2) < 10、100 日線）樣本內沒過",
+     "主選的鄰居只有 0/3 組過樣本內（要過半）",
+     "放進帳戶（20%）Sharpe 1.09 沒高於放現金 1.13",
+     "SPY：樣本內 PF 1.09 < 1.2",
+     "SPY：每筆平均淨報酬 0.06% < 0.3%",
+     "SPY：有部位時年化 3.6% 沒贏 SPY 的 7.5%",
+     "SPY：壓力成本下樣本內 PF 0.53 < 1.05",
+     "SPY：每邊 0.5% 成本下每筆平均淨報酬 -0.53% 不是正的",
+     "SPY：樣本外（2022 起新資金） PF 0.74 < 1.1",
+     "SPY：樣本外（2022 起新資金）有部位時年化 -11.5% < SPY 同期一半 5.1%",
+     "SPY：樣本外（2022 起新資金） Sharpe -0.21 < SPY 同期一半 0.32",
+     "SPY：樣本外（一路跑切 2022 後） PF 0.74 < 1.1",
+     "SPY：樣本外（一路跑切 2022 後）有部位時年化 -11.5% < SPY 同期一半 5.1%",
+     "SPY：樣本外（一路跑切 2022 後） Sharpe -0.21 < SPY 同期一半 0.32",
+     "QQQ：樣本內沒賺錢（-4.7%）",
+     "QQQ：樣本內後半沒賺錢（-9.4%）",
+     "QQQ：樣本內 PF 0.96 < 1.2",
+     "QQQ：每筆平均淨報酬 -0.01% < 0.3%",
+     "QQQ：有部位時年化 -2.0% 沒贏 QQQ 的 7.6%",
+     "QQQ：壓力成本下樣本內 PF 0.54 < 1.05",
+     "QQQ：每邊 0.5% 成本下每筆平均淨報酬 -0.61% 不是正的",
+     "QQQ：樣本外（2022 起新資金）有部位時年化 5.5% < QQQ 同期一半 5.8%",
+     "QQQ：樣本外（2022 起新資金） Sharpe 0.12 < QQQ 同期一半 0.29",
+     "QQQ：樣本外（一路跑切 2022 後）有部位時年化 5.5% < QQQ 同期一半 5.9%",
+     "QQQ：樣本外（一路跑切 2022 後） Sharpe 0.12 < QQQ 同期一半 0.29"
+    ],
+    "notes": [
+     "需要每天開盤前下單；不能每天下單時通過也只放模擬實驗",
+     "樣本外只拿來否決",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 10% 時最大跌幅 -35%，25% 上限不符；35% 上限符合",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 20% 時最大跌幅 -32%，25% 上限不符；35% 上限符合"
+    ]
+   }
+  },
+  "S3": {
+   "name": "台股大型股超跌反彈",
+   "main": {
+    "drop5_at_least": 0.12,
+    "slots": 10
+   },
+   "grid": [
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1978,
+      "cagr": -0.0311,
+      "max_drawdown": -0.4598,
+      "sharpe": -0.03,
+      "trades": 670,
+      "profit_factor": 0.932,
+      "avg_net": -0.00074,
+      "exposure_cagr": -0.1722,
+      "win_rate": 0.594,
+      "avg_hold": 3.8
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0674,
+       "cagr": -0.0174,
+       "max_drawdown": -0.2608,
+       "sharpe": 0.0,
+       "trades": 319,
+       "profit_factor": 0.952,
+       "avg_net": -0.0006,
+       "exposure_cagr": -0.1448,
+       "win_rate": 0.586,
+       "avg_hold": 3.94
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": -0.139,
+       "cagr": -0.0488,
+       "max_drawdown": -0.3486,
+       "sharpe": -0.07,
+       "trades": 351,
+       "profit_factor": 0.91,
+       "avg_net": -0.00087,
+       "exposure_cagr": -0.1981,
+       "win_rate": 0.601,
+       "avg_hold": 3.68
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.8224,
+      "cagr": -0.2946,
+      "max_drawdown": -0.8581,
+      "sharpe": -1.08,
+      "trades": 704,
+      "profit_factor": 0.538,
+      "avg_net": -0.01109,
+      "exposure_cagr": -0.5805,
+      "win_rate": 0.499,
+      "avg_hold": 4.13
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.8189,
+      "cagr": -0.2918,
+      "max_drawdown": -0.8552,
+      "sharpe": -1.06,
+      "trades": 705,
+      "profit_factor": 0.543,
+      "avg_net": -0.0109,
+      "exposure_cagr": -0.5758,
+      "win_rate": 0.498,
+      "avg_hold": 4.12
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.5497,
+      "cagr": -0.1079,
+      "max_drawdown": -0.5955,
+      "sharpe": -0.41,
+      "trades": 670,
+      "profit_factor": 0.771,
+      "avg_net": -0.00507,
+      "exposure_cagr": -0.3788,
+      "win_rate": 0.546,
+      "avg_hold": 3.8
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.7444,
+      "cagr": -0.1774,
+      "max_drawdown": -0.7603,
+      "sharpe": -0.78,
+      "trades": 670,
+      "profit_factor": 0.636,
+      "avg_net": -0.00929,
+      "exposure_cagr": -0.5315,
+      "win_rate": 0.51,
+      "avg_hold": 3.8
+     },
+     "params": {
+      "drop5_at_least": 0.08,
+      "slots": 5
+     },
+     "label": "5 日跌 ≥ 8%、最多 5 檔",
+     "is_reasons": [
+      "樣本內沒賺錢（-19.8%）",
+      "樣本內前半沒賺錢（-6.7%）",
+      "樣本內後半沒賺錢（-13.9%）",
+      "樣本內 PF 0.93 < 1.2",
+      "每筆平均淨報酬 -0.07% < 0.5%",
+      "有部位時年化 -17.2% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.77 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.93% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.54 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -57.6% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -1.06 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.54 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -58.1% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -1.08 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.108,
+      "cagr": 0.0148,
+      "max_drawdown": -0.2102,
+      "sharpe": 0.17,
+      "trades": 927,
+      "profit_factor": 1.052,
+      "avg_net": 0.00161,
+      "exposure_cagr": -0.0191,
+      "win_rate": 0.604,
+      "avg_hold": 3.72
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": 0.0273,
+       "cagr": 0.0068,
+       "max_drawdown": -0.1484,
+       "sharpe": 0.12,
+       "trades": 430,
+       "profit_factor": 1.025,
+       "avg_net": 0.00092,
+       "exposure_cagr": -0.0472,
+       "win_rate": 0.577,
+       "avg_hold": 3.85
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.0791,
+       "cagr": 0.0258,
+       "max_drawdown": -0.1926,
+       "sharpe": 0.23,
+       "trades": 497,
+       "profit_factor": 1.076,
+       "avg_net": 0.0022,
+       "exposure_cagr": 0.0076,
+       "win_rate": 0.628,
+       "avg_hold": 3.61
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.5541,
+      "cagr": -0.1505,
+      "max_drawdown": -0.6409,
+      "sharpe": -0.62,
+      "trades": 1021,
+      "profit_factor": 0.699,
+      "avg_net": -0.00707,
+      "exposure_cagr": -0.4651,
+      "win_rate": 0.527,
+      "avg_hold": 4.06
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.5573,
+      "cagr": -0.1517,
+      "max_drawdown": -0.6434,
+      "sharpe": -0.63,
+      "trades": 1021,
+      "profit_factor": 0.697,
+      "avg_net": -0.00709,
+      "exposure_cagr": -0.4659,
+      "win_rate": 0.526,
+      "avg_hold": 4.06
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.2473,
+      "cagr": -0.0399,
+      "max_drawdown": -0.344,
+      "sharpe": -0.19,
+      "trades": 927,
+      "profit_factor": 0.866,
+      "avg_net": -0.00259,
+      "exposure_cagr": -0.2619,
+      "win_rate": 0.558,
+      "avg_hold": 3.72
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.4883,
+      "cagr": -0.0915,
+      "max_drawdown": -0.5314,
+      "sharpe": -0.54,
+      "trades": 927,
+      "profit_factor": 0.708,
+      "avg_net": -0.00677,
+      "exposure_cagr": -0.4445,
+      "win_rate": 0.522,
+      "avg_hold": 3.72
+     },
+     "params": {
+      "drop5_at_least": 0.08,
+      "slots": 10
+     },
+     "label": "5 日跌 ≥ 8%、最多 10 檔",
+     "is_reasons": [
+      "樣本內 PF 1.05 < 1.2",
+      "每筆平均淨報酬 0.16% < 0.5%",
+      "有部位時年化 -1.9% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.87 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.68% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.70 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -46.6% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.63 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.70 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -46.5% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.62 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.0305,
+      "cagr": -0.0044,
+      "max_drawdown": -0.3821,
+      "sharpe": 0.08,
+      "trades": 511,
+      "profit_factor": 0.988,
+      "avg_net": 0.00078,
+      "exposure_cagr": -0.1001,
+      "win_rate": 0.585,
+      "avg_hold": 3.91
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.0449,
+       "cagr": -0.0115,
+       "max_drawdown": -0.2475,
+       "sharpe": 0.02,
+       "trades": 244,
+       "profit_factor": 0.96,
+       "avg_net": -0.00029,
+       "exposure_cagr": -0.1369,
+       "win_rate": 0.57,
+       "avg_hold": 4.11
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.0161,
+       "cagr": 0.0054,
+       "max_drawdown": -0.301,
+       "sharpe": 0.15,
+       "trades": 267,
+       "profit_factor": 1.017,
+       "avg_net": 0.00176,
+       "exposure_cagr": -0.0614,
+       "win_rate": 0.599,
+       "avg_hold": 3.72
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.7095,
+      "cagr": -0.2209,
+      "max_drawdown": -0.7702,
+      "sharpe": -0.77,
+      "trades": 581,
+      "profit_factor": 0.609,
+      "avg_net": -0.0092,
+      "exposure_cagr": -0.5375,
+      "win_rate": 0.52,
+      "avg_hold": 4.11
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.7085,
+      "cagr": -0.2203,
+      "max_drawdown": -0.7692,
+      "sharpe": -0.77,
+      "trades": 581,
+      "profit_factor": 0.61,
+      "avg_net": -0.00919,
+      "exposure_cagr": -0.5373,
+      "win_rate": 0.52,
+      "avg_hold": 4.11
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.3733,
+      "cagr": -0.0647,
+      "max_drawdown": -0.4939,
+      "sharpe": -0.22,
+      "trades": 511,
+      "profit_factor": 0.827,
+      "avg_net": -0.0035,
+      "exposure_cagr": -0.3177,
+      "win_rate": 0.562,
+      "avg_hold": 3.91
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.5906,
+      "cagr": -0.12,
+      "max_drawdown": -0.6315,
+      "sharpe": -0.52,
+      "trades": 511,
+      "profit_factor": 0.693,
+      "avg_net": -0.00769,
+      "exposure_cagr": -0.48,
+      "win_rate": 0.524,
+      "avg_hold": 3.91
+     },
+     "params": {
+      "drop5_at_least": 0.1,
+      "slots": 5
+     },
+     "label": "5 日跌 ≥ 10%、最多 5 檔",
+     "is_reasons": [
+      "樣本內沒賺錢（-3.0%）",
+      "樣本內前半沒賺錢（-4.5%）",
+      "樣本內 PF 0.99 < 1.2",
+      "每筆平均淨報酬 0.08% < 0.5%",
+      "有部位時年化 -10.0% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.83 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.77% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.61 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -53.7% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.77 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.61 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -53.8% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.77 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.1681,
+      "cagr": 0.0225,
+      "max_drawdown": -0.1772,
+      "sharpe": 0.23,
+      "trades": 662,
+      "profit_factor": 1.108,
+      "avg_net": 0.00296,
+      "exposure_cagr": 0.0497,
+      "win_rate": 0.606,
+      "avg_hold": 3.8
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": -0.018,
+       "cagr": -0.0046,
+       "max_drawdown": -0.1498,
+       "sharpe": 0.01,
+       "trades": 306,
+       "profit_factor": 0.971,
+       "avg_net": -0.00027,
+       "exposure_cagr": -0.1286,
+       "win_rate": 0.572,
+       "avg_hold": 3.94
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.1901,
+       "cagr": 0.0599,
+       "max_drawdown": -0.1772,
+       "sharpe": 0.43,
+       "trades": 356,
+       "profit_factor": 1.229,
+       "avg_net": 0.00573,
+       "exposure_cagr": 0.2461,
+       "win_rate": 0.635,
+       "avg_hold": 3.68
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.3967,
+      "cagr": -0.097,
+      "max_drawdown": -0.5229,
+      "sharpe": -0.37,
+      "trades": 820,
+      "profit_factor": 0.775,
+      "avg_net": -0.00532,
+      "exposure_cagr": -0.4148,
+      "win_rate": 0.549,
+      "avg_hold": 4.04
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.4017,
+      "cagr": -0.0985,
+      "max_drawdown": -0.5267,
+      "sharpe": -0.38,
+      "trades": 820,
+      "profit_factor": 0.771,
+      "avg_net": -0.00539,
+      "exposure_cagr": -0.4173,
+      "win_rate": 0.546,
+      "avg_hold": 4.04
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.1119,
+      "cagr": -0.0169,
+      "max_drawdown": -0.2685,
+      "sharpe": -0.05,
+      "trades": 662,
+      "profit_factor": 0.923,
+      "avg_net": -0.00122,
+      "exposure_cagr": -0.204,
+      "win_rate": 0.58,
+      "avg_hold": 3.8
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.323,
+      "cagr": -0.0543,
+      "max_drawdown": -0.3891,
+      "sharpe": -0.34,
+      "trades": 662,
+      "profit_factor": 0.765,
+      "avg_net": -0.00534,
+      "exposure_cagr": -0.395,
+      "win_rate": 0.538,
+      "avg_hold": 3.8
+     },
+     "params": {
+      "drop5_at_least": 0.1,
+      "slots": 10
+     },
+     "label": "5 日跌 ≥ 10%、最多 10 檔",
+     "is_reasons": [
+      "樣本內前半沒賺錢（-1.8%）",
+      "樣本內 PF 1.11 < 1.2",
+      "每筆平均淨報酬 0.30% < 0.5%",
+      "有部位時年化 5.0% 沒贏 0050 的 15.4%",
+      "壓力成本下樣本內 PF 0.92 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.53% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.77 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -41.7% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.38 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.78 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -41.5% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.37 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.4905,
+      "cagr": 0.0588,
+      "max_drawdown": -0.2151,
+      "sharpe": 0.41,
+      "trades": 369,
+      "profit_factor": 1.227,
+      "avg_net": 0.00626,
+      "exposure_cagr": 0.2804,
+      "win_rate": 0.648,
+      "avg_hold": 3.73
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": 0.2338,
+       "cagr": 0.0542,
+       "max_drawdown": -0.1691,
+       "sharpe": 0.43,
+       "trades": 165,
+       "profit_factor": 1.252,
+       "avg_net": 0.00686,
+       "exposure_cagr": 0.3498,
+       "win_rate": 0.648,
+       "avg_hold": 3.82
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.2106,
+       "cagr": 0.0659,
+       "max_drawdown": -0.1809,
+       "sharpe": 0.41,
+       "trades": 204,
+       "profit_factor": 1.211,
+       "avg_net": 0.00578,
+       "exposure_cagr": 0.2244,
+       "win_rate": 0.647,
+       "avg_hold": 3.66
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.4387,
+      "cagr": -0.11,
+      "max_drawdown": -0.5706,
+      "sharpe": -0.32,
+      "trades": 452,
+      "profit_factor": 0.777,
+      "avg_net": -0.00508,
+      "exposure_cagr": -0.4175,
+      "win_rate": 0.544,
+      "avg_hold": 4.08
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.4594,
+      "cagr": -0.1168,
+      "max_drawdown": -0.5859,
+      "sharpe": -0.35,
+      "trades": 452,
+      "profit_factor": 0.764,
+      "avg_net": -0.00549,
+      "exposure_cagr": -0.4319,
+      "win_rate": 0.542,
+      "avg_hold": 4.08
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.0894,
+      "cagr": 0.0123,
+      "max_drawdown": -0.2722,
+      "sharpe": 0.16,
+      "trades": 369,
+      "profit_factor": 1.046,
+      "avg_net": 0.00198,
+      "exposure_cagr": -0.0403,
+      "win_rate": 0.626,
+      "avg_hold": 3.73
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.2074,
+      "cagr": -0.0327,
+      "max_drawdown": -0.3681,
+      "sharpe": -0.1,
+      "trades": 369,
+      "profit_factor": 0.883,
+      "avg_net": -0.00234,
+      "exposure_cagr": -0.2835,
+      "win_rate": 0.593,
+      "avg_hold": 3.73
+     },
+     "params": {
+      "drop5_at_least": 0.12,
+      "slots": 5
+     },
+     "label": "5 日跌 ≥ 12%、最多 5 檔",
+     "is_reasons": [
+      "壓力成本下樣本內 PF 1.05 < 1.05",
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.23% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.76 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -43.2% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.35 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.78 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -41.8% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.32 < 0050 同期一半 0.47"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.3944,
+      "cagr": 0.0488,
+      "max_drawdown": -0.1543,
+      "sharpe": 0.46,
+      "trades": 463,
+      "profit_factor": 1.319,
+      "avg_net": 0.00781,
+      "exposure_cagr": 0.4407,
+      "win_rate": 0.654,
+      "avg_hold": 3.65
+     },
+     "halves": {
+      "first": {
+       "start": "2015-01-05",
+       "end": "2018-12-28",
+       "total_return": 0.1916,
+       "cagr": 0.0451,
+       "max_drawdown": -0.0956,
+       "sharpe": 0.55,
+       "trades": 201,
+       "profit_factor": 1.399,
+       "avg_net": 0.00896,
+       "exposure_cagr": 0.586,
+       "win_rate": 0.647,
+       "avg_hold": 3.68
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 0.1716,
+       "cagr": 0.0544,
+       "max_drawdown": -0.1543,
+       "sharpe": 0.42,
+       "trades": 262,
+       "profit_factor": 1.271,
+       "avg_net": 0.00693,
+       "exposure_cagr": 0.3367,
+       "win_rate": 0.66,
+       "avg_hold": 3.62
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.1853,
+      "cagr": -0.0405,
+      "max_drawdown": -0.3609,
+      "sharpe": -0.11,
+      "trades": 601,
+      "profit_factor": 0.878,
+      "avg_net": -0.00248,
+      "exposure_cagr": -0.3194,
+      "win_rate": 0.566,
+      "avg_hold": 4.03
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-17",
+      "total_return": -0.1969,
+      "cagr": -0.0433,
+      "max_drawdown": -0.3672,
+      "sharpe": -0.12,
+      "trades": 601,
+      "profit_factor": 0.87,
+      "avg_net": -0.0027,
+      "exposure_cagr": -0.3287,
+      "win_rate": 0.567,
+      "avg_hold": 4.03
+     },
+     "stress": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": 0.1543,
+      "cagr": 0.0208,
+      "max_drawdown": -0.1785,
+      "sharpe": 0.23,
+      "trades": 463,
+      "profit_factor": 1.13,
+      "avg_net": 0.00369,
+      "exposure_cagr": 0.0854,
+      "win_rate": 0.633,
+      "avg_hold": 3.65
+     },
+     "extra": {
+      "start": "2015-01-05",
+      "end": "2021-12-30",
+      "total_return": -0.0445,
+      "cagr": -0.0065,
+      "max_drawdown": -0.2084,
+      "sharpe": 0.01,
+      "trades": 463,
+      "profit_factor": 0.961,
+      "avg_net": -0.00041,
+      "exposure_cagr": -0.1818,
+      "win_rate": 0.585,
+      "avg_hold": 3.65
+     },
+     "params": {
+      "drop5_at_least": 0.12,
+      "slots": 10
+     },
+     "label": "5 日跌 ≥ 12%、最多 10 檔",
+     "is_reasons": [
+      "每邊 0.5% 成本下每筆平均淨報酬 -0.04% 不是正的"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金） PF 0.87 < 1.1",
+      "樣本外（2022 起新資金）有部位時年化 -32.9% < 0050 同期一半 11.1%",
+      "樣本外（2022 起新資金） Sharpe -0.12 < 0050 同期一半 0.47",
+      "樣本外（一路跑切 2022 後） PF 0.88 < 1.1",
+      "樣本外（一路跑切 2022 後）有部位時年化 -31.9% < 0050 同期一半 11.2%",
+      "樣本外（一路跑切 2022 後） Sharpe -0.11 < 0050 同期一半 0.47"
+     ],
+     "main": true
+    }
+   ],
+   "account": {
+    "conservative": {
+     "fraction": 0.1,
+     "with_sleeve": {
+      "sharpe": 1.128,
+      "max_drawdown": -0.3497
+     },
+     "with_cash": {
+      "sharpe": 1.127,
+      "max_drawdown": -0.3425
+     },
+     "corr_vs_rule": -0.655,
+     "reasons": [],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": true
+     }
+    },
+    "aggressive": {
+     "fraction": 0.2,
+     "with_sleeve": {
+      "sharpe": 1.126,
+      "max_drawdown": -0.3251
+     },
+     "with_cash": {
+      "sharpe": 1.127,
+      "max_drawdown": -0.31
+     },
+     "corr_vs_rule": -0.655,
+     "reasons": [
+      "放進帳戶（20%）Sharpe 1.13 沒高於放現金 1.13"
+     ],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": true
+     }
+    }
+   },
+   "path_test": {
+    "runs": 20,
+    "median": {
+     "in_sample": {
+      "cagr": 0.045700000000000005,
+      "max_drawdown": -0.1648,
+      "sharpe": 0.43,
+      "total_return": 0.36445000000000005,
+      "trades": 464.0,
+      "profit_factor": 1.2955,
+      "avg_net": 0.007275,
+      "exposure_cagr": 0.39275
+     },
+     "halves": {
+      "first": {
+       "cagr": 0.04075,
+       "max_drawdown": -0.09405,
+       "sharpe": 0.5,
+       "total_return": 0.1709,
+       "trades": 202.0,
+       "profit_factor": 1.3575,
+       "avg_net": 0.008005,
+       "exposure_cagr": 0.49815
+      },
+      "second": {
+       "cagr": 0.0516,
+       "max_drawdown": -0.1648,
+       "sharpe": 0.405,
+       "total_return": 0.16245,
+       "trades": 262.0,
+       "profit_factor": 1.254,
+       "avg_net": 0.006595,
+       "exposure_cagr": 0.3004
+      }
+     },
+     "oos_new": {
+      "cagr": -0.04425,
+      "max_drawdown": -0.37429999999999997,
+      "sharpe": -0.13,
+      "total_return": -0.2001,
+      "trades": 594.0,
+      "profit_factor": 0.867,
+      "avg_net": -0.002785,
+      "exposure_cagr": -0.33265
+     },
+     "oos_continuous": {
+      "cagr": -0.04185,
+      "max_drawdown": -0.36485,
+      "sharpe": -0.11499999999999999,
+      "total_return": -0.19095,
+      "trades": 603.0,
+      "profit_factor": 0.872,
+      "avg_net": -0.0026750000000000003,
+      "exposure_cagr": -0.32275
+     },
+     "stress": {
+      "cagr": 0.017750000000000002,
+      "max_drawdown": -0.19145,
+      "sharpe": 0.20500000000000002,
+      "total_return": 0.13035000000000002,
+      "trades": 464.0,
+      "profit_factor": 1.1095000000000002,
+      "avg_net": 0.003175,
+      "exposure_cagr": 0.05
+     },
+     "extra": {
+      "cagr": -0.00945,
+      "max_drawdown": -0.2358,
+      "sharpe": -0.02,
+      "total_return": -0.06415,
+      "trades": 464.0,
+      "profit_factor": 0.9435,
+      "avg_net": -0.00092,
+      "exposure_cagr": -0.20829999999999999
+     }
+    },
+    "pct10_pf": {
+     "in_sample": 1.255,
+     "oos_new": 0.848,
+     "oos_continuous": 0.85
+    },
+    "reasons": [
+     "路徑測試中位數：每邊 0.5% 成本下每筆平均淨報酬 -0.09% 不是正的",
+     "路徑測試中位數：樣本外（2022 起新資金） PF 0.87 < 1.1",
+     "路徑測試中位數：樣本外（2022 起新資金）有部位時年化 -33.3% < 0050 同期一半 11.1%",
+     "路徑測試中位數：樣本外（2022 起新資金） Sharpe -0.13 < 0050 同期一半 0.47",
+     "路徑測試中位數：樣本外（一路跑切 2022 後） PF 0.87 < 1.1",
+     "路徑測試中位數：樣本外（一路跑切 2022 後）有部位時年化 -32.3% < 0050 同期一半 11.2%",
+     "路徑測試中位數：樣本外（一路跑切 2022 後） Sharpe -0.11 < 0050 同期一半 0.47",
+     "路徑測試第 10 百分位（第 2 差）oos_new PF 0.85 < 1.0",
+     "路徑測試第 10 百分位（第 2 差）oos_continuous PF 0.85 < 1.0"
+    ],
+    "per_run": [
+     {
+      "seed": 0,
+      "offset": 0,
+      "in_sample_pf": 1.339,
+      "oos_new_pf": 0.858,
+      "oos_continuous_pf": 0.862,
+      "in_sample_trades": 466
+     },
+     {
+      "seed": 1,
+      "offset": 1,
+      "in_sample_pf": 1.333,
+      "oos_new_pf": 0.887,
+      "oos_continuous_pf": 0.898,
+      "in_sample_trades": 465
+     },
+     {
+      "seed": 2,
+      "offset": 2,
+      "in_sample_pf": 1.311,
+      "oos_new_pf": 0.855,
+      "oos_continuous_pf": 0.878,
+      "in_sample_trades": 465
+     },
+     {
+      "seed": 3,
+      "offset": 3,
+      "in_sample_pf": 1.293,
+      "oos_new_pf": 0.862,
+      "oos_continuous_pf": 0.856,
+      "in_sample_trades": 467
+     },
+     {
+      "seed": 4,
+      "offset": 4,
+      "in_sample_pf": 1.3,
+      "oos_new_pf": 0.865,
+      "oos_continuous_pf": 0.857,
+      "in_sample_trades": 463
+     },
+     {
+      "seed": 5,
+      "offset": 5,
+      "in_sample_pf": 1.282,
+      "oos_new_pf": 0.848,
+      "oos_continuous_pf": 0.879,
+      "in_sample_trades": 463
+     },
+     {
+      "seed": 6,
+      "offset": 6,
+      "in_sample_pf": 1.282,
+      "oos_new_pf": 0.866,
+      "oos_continuous_pf": 0.871,
+      "in_sample_trades": 462
+     },
+     {
+      "seed": 7,
+      "offset": 7,
+      "in_sample_pf": 1.294,
+      "oos_new_pf": 0.871,
+      "oos_continuous_pf": 0.878,
+      "in_sample_trades": 465
+     },
+     {
+      "seed": 8,
+      "offset": 8,
+      "in_sample_pf": 1.242,
+      "oos_new_pf": 0.913,
+      "oos_continuous_pf": 0.863,
+      "in_sample_trades": 463
+     },
+     {
+      "seed": 9,
+      "offset": 9,
+      "in_sample_pf": 1.299,
+      "oos_new_pf": 0.857,
+      "oos_continuous_pf": 0.856,
+      "in_sample_trades": 462
+     },
+     {
+      "seed": 10,
+      "offset": 10,
+      "in_sample_pf": 1.255,
+      "oos_new_pf": 0.856,
+      "oos_continuous_pf": 0.867,
+      "in_sample_trades": 462
+     },
+     {
+      "seed": 11,
+      "offset": 11,
+      "in_sample_pf": 1.335,
+      "oos_new_pf": 0.914,
+      "oos_continuous_pf": 0.865,
+      "in_sample_trades": 466
+     },
+     {
+      "seed": 12,
+      "offset": 12,
+      "in_sample_pf": 1.297,
+      "oos_new_pf": 0.842,
+      "oos_continuous_pf": 0.893,
+      "in_sample_trades": 464
+     },
+     {
+      "seed": 13,
+      "offset": 13,
+      "in_sample_pf": 1.271,
+      "oos_new_pf": 0.89,
+      "oos_continuous_pf": 0.897,
+      "in_sample_trades": 464
+     },
+     {
+      "seed": 14,
+      "offset": 14,
+      "in_sample_pf": 1.281,
+      "oos_new_pf": 0.889,
+      "oos_continuous_pf": 0.899,
+      "in_sample_trades": 463
+     },
+     {
+      "seed": 15,
+      "offset": 15,
+      "in_sample_pf": 1.335,
+      "oos_new_pf": 0.875,
+      "oos_continuous_pf": 0.873,
+      "in_sample_trades": 465
+     },
+     {
+      "seed": 16,
+      "offset": 16,
+      "in_sample_pf": 1.265,
+      "oos_new_pf": 0.889,
+      "oos_continuous_pf": 0.85,
+      "in_sample_trades": 462
+     },
+     {
+      "seed": 17,
+      "offset": 17,
+      "in_sample_pf": 1.261,
+      "oos_new_pf": 0.86,
+      "oos_continuous_pf": 0.907,
+      "in_sample_trades": 464
+     },
+     {
+      "seed": 18,
+      "offset": 18,
+      "in_sample_pf": 1.33,
+      "oos_new_pf": 0.892,
+      "oos_continuous_pf": 0.881,
+      "in_sample_trades": 465
+     },
+     {
+      "seed": 19,
+      "offset": 19,
+      "in_sample_pf": 1.361,
+      "oos_new_pf": 0.868,
+      "oos_continuous_pf": 0.836,
+      "in_sample_trades": 466
+     }
+    ]
+   },
+   "appendix_5day": {
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "total_return": 0.2485,
+     "cagr": 0.0323,
+     "max_drawdown": -0.1568,
+     "sharpe": 0.34,
+     "trades": 468,
+     "profit_factor": 1.191,
+     "avg_net": 0.00542,
+     "exposure_cagr": 0.2284,
+     "win_rate": 0.635,
+     "avg_hold": 3.3
+    },
+    "halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "total_return": 0.146,
+      "cagr": 0.0349,
+      "max_drawdown": -0.0968,
+      "sharpe": 0.47,
+      "trades": 202,
+      "profit_factor": 1.278,
+      "avg_net": 0.00697,
+      "exposure_cagr": 0.406,
+      "win_rate": 0.629,
+      "avg_hold": 3.34
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "total_return": 0.0908,
+      "cagr": 0.0295,
+      "max_drawdown": -0.1469,
+      "sharpe": 0.27,
+      "trades": 266,
+      "profit_factor": 1.136,
+      "avg_net": 0.00424,
+      "exposure_cagr": 0.106,
+      "win_rate": 0.639,
+      "avg_hold": 3.26
+     }
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "total_return": -0.2544,
+     "cagr": -0.0576,
+     "max_drawdown": -0.4047,
+     "sharpe": -0.21,
+     "trades": 619,
+     "profit_factor": 0.836,
+     "avg_net": -0.00376,
+     "exposure_cagr": -0.3996,
+     "win_rate": 0.544,
+     "avg_hold": 3.6
+    },
+    "oos_new": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "total_return": -0.2602,
+     "cagr": -0.059,
+     "max_drawdown": -0.4092,
+     "sharpe": -0.22,
+     "trades": 619,
+     "profit_factor": 0.832,
+     "avg_net": -0.00389,
+     "exposure_cagr": -0.4052,
+     "win_rate": 0.548,
+     "avg_hold": 3.6
+    }
+   },
+   "universe_250": "S3 沒通過，沒跑（只在通過後否決用）",
+   "pool_equal_weight": {
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "total_return": 1.3618,
+     "cagr": 0.1309,
+     "max_drawdown": -0.3538,
+     "sharpe": 0.68
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-17",
+     "total_return": 1.297,
+     "cagr": 0.1828,
+     "max_drawdown": -0.4382,
+     "sharpe": 0.69
+    },
+    "note": "前 100 名等權、每月第一個交易日換，不計成本，只參考"
+   },
+   "stock_count": 1326,
+   "verdict": {
+    "pass": false,
+    "status": "不通過 → 移除",
+    "reasons": [
+     "每邊 0.5% 成本下每筆平均淨報酬 -0.04% 不是正的",
+     "樣本外（2022 起新資金） PF 0.87 < 1.1",
+     "樣本外（2022 起新資金）有部位時年化 -32.9% < 0050 同期一半 11.1%",
+     "樣本外（2022 起新資金） Sharpe -0.12 < 0050 同期一半 0.47",
+     "樣本外（一路跑切 2022 後） PF 0.88 < 1.1",
+     "樣本外（一路跑切 2022 後）有部位時年化 -31.9% < 0050 同期一半 11.2%",
+     "樣本外（一路跑切 2022 後） Sharpe -0.11 < 0050 同期一半 0.47",
+     "格點中位數那組（5 日跌 ≥ 8%、最多 10 檔）樣本內沒過",
+     "主選的鄰居只有 0/2 組過樣本內（要過半）",
+     "放進帳戶（20%）Sharpe 1.13 沒高於放現金 1.13",
+     "路徑測試中位數：每邊 0.5% 成本下每筆平均淨報酬 -0.09% 不是正的",
+     "路徑測試中位數：樣本外（2022 起新資金） PF 0.87 < 1.1",
+     "路徑測試中位數：樣本外（2022 起新資金）有部位時年化 -33.3% < 0050 同期一半 11.1%",
+     "路徑測試中位數：樣本外（2022 起新資金） Sharpe -0.13 < 0050 同期一半 0.47",
+     "路徑測試中位數：樣本外（一路跑切 2022 後） PF 0.87 < 1.1",
+     "路徑測試中位數：樣本外（一路跑切 2022 後）有部位時年化 -32.3% < 0050 同期一半 11.2%",
+     "路徑測試中位數：樣本外（一路跑切 2022 後） Sharpe -0.11 < 0050 同期一半 0.47",
+     "路徑測試第 10 百分位（第 2 差）oos_new PF 0.85 < 1.0",
+     "路徑測試第 10 百分位（第 2 差）oos_continuous PF 0.85 < 1.0"
+    ],
+    "notes": [
+     "需要每天開盤前下單；不能每天下單時通過也只放模擬實驗",
+     "全額交割、處置股沒有歷史名單（已知偏差）",
+     "樣本外只拿來否決",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 10% 時最大跌幅 -35%，25% 上限不符；35% 上限符合",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 20% 時最大跌幅 -33%，25% 上限不符；35% 上限符合"
+    ]
+   }
+  },
+  "S4": {
+   "name": "營收加速每月換股",
+   "verdict": {
+    "pass": null,
+    "status": "資料補齊後才跑（全市場月營收補完、需使用者同意下載）",
+    "reasons": [],
+    "notes": []
+   }
+  }
+ },
+ "summary": {
+  "S1": "不通過 → 移除",
+  "S2": "不通過 → 移除",
+  "S3": "不通過 → 移除",
+  "S4": "資料補齊後才跑（全市場月營收補完、需使用者同意下載）"
+ },
+ "known_biases": [
+  "試驗次數：S1 6 次（主選事先固定）；S2 0050 格點 6 組（拿來挑）＋ SPY、QQQ 驗證 2 ＋ 5 天附錄 3；S3 格點 6 組（拿來挑）＋ 5 天附錄 1 ＋ 路徑測試 20 次＋（通過才跑）前 250 名 1。法人連續買超重驗另計",
+  "全額交割、處置股、注意股沒有歷史名單，S3 可能買到實際上要預收款券或分盤交易的股票",
+  "除權息只有「2015～2026 曾進成交值前 200 名」的股票；S3 的前 100 名大多在內，少數沒有的除息日會被當成下跌",
+  "限價成交只看開盤、最高、最低，不知道盤中先碰到哪個價；開盤之後才碰到限價也算成交",
+  "台股 ETF（0050、00631L）不檢查漲跌停；交割 T+2 不計，賣出的錢當天可以再買",
+  "停牌日的均線、RSI 用前一天收盤補；S3 路徑測試錯開起始日時，比較用的 0050 基準沒有跟著錯開",
+  "資料從 2015-01 開始，200 日線要到 2015 年 10 月才有，之前 S1、現行規則都是空方、S2、S3 沒有訊號",
+  "S2 美股資料：yfinance（CI 下載，2026-12-18）；美股成本只用每邊固定比例，沒算匯差、複委託低消和股息預扣稅",
+  "樣本外（2022 以後）的大盤走勢研究者已經看過，不是完全乾淨；這輪的規格是看過前兩輪結果後提的",
+  "E8 帳戶檢查用「每天固定比例」近似，實際帳戶的比例會飄",
+  "持有中下市或長期停牌的股票照最後收盤價估值，賣掉之前一直佔一格"
+ ],
+ "elapsed_seconds": 7
+}
