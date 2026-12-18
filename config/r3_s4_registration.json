@@ -1,0 +1,136 @@
+{
+ "round": 3,
+ "strategy": "S4",
+ "registered_on": "2026-12-18",
+ "note": "第三輪 S4（營收加速每月換股）事前登記。這份檔案在 S4 任何回測結果出來之前、研究用全市場資料還沒下載完的時候單獨 commit；跑完不能改。research/r3_s4.py 直接讀這份檔案的參數、格點和門檻，結果 results/r3_s4.json 會記下這份檔案的 sha256。說明見 docs/r3_s4_registration.md。",
+ "base_registration": {
+  "file": "config/r3_registration.json",
+  "sha256": "f6a08a60606abb4f8ed509717553ed46713f366993081a140c5a7d780d709df0",
+  "note": "原登記只寫了 S4 的格點 Y {10, 15%} × K {10, 20}；這份把其他細節寫死，格點不變，原檔不動"
+ },
+ "capital": 500000,
+ "periods": {
+  "in_sample": ["2015-12-01", "2021-12-31"],
+  "halves": {"first": ["2015-12-01", "2018-12-31"], "second": ["2019-01-01", "2021-12-31"]},
+  "out_of_sample_start": "2022-01-01",
+  "nominal_in_sample": ["2015-01-01", "2021-12-31"],
+  "start_reason": "完整資料庫的月營收從 2014-01 公布的那筆（2013 年 12 月營收）開始；g12 要連續 24 個月營收，最早算得出的是 2015 年 11 月營收（2015-12-11 才可用），所以樣本內從 2015-12 起算，0050 等基準用同一段比"
+ },
+ "costs": {
+  "commission_rate": 0.001425,
+  "commission_discount": 1.0,
+  "min_commission": 20,
+  "stock_tax": 0.003,
+  "etf_tax": 0.001,
+  "slippage": 0.001,
+  "odd_lot_extra_slippage": 0.002,
+  "board_lot": 1000,
+  "stress_stock_slippage": 0.003,
+  "stress_etf_slippage": 0.0015
+ },
+ "execution": {
+  "buy_limit_mult": 1.04,
+  "buy_fill": "開盤前掛限價＝訊號日原始收盤 × 1.04：開盤 ≤ 限價用開盤價；開盤 > 限價但當天最低 ≤ 限價用限價；都沒碰到不成交",
+  "no_buy_if_open_limit_up": true,
+  "sell": "限價＝跌停價（等於開盤市價賣）；一整天鎖跌停或停牌賣不掉，順延到下一個能賣的交易日開盤",
+  "unfilled_buy": "沒成交的那一格當月空著放現金，不追；下次換股日再說",
+  "max_adv_fraction": 0.01,
+  "adv_days": 20,
+  "adv_min_traded_days": 15,
+  "order": "先賣後買；新買照排名順序，每格預算＝訊號日收盤淨值 ÷ K，不超過當時現金和該檔訊號日 20 日平均成交值的 1%"
+ },
+ "S4": {
+  "name": "營收加速每月換股",
+  "signal_day_of_month_at_least": 11,
+  "revenue": {
+   "publish_lag_days": 10,
+   "known_on": "max(資料的公布月份 1 日 + 10 天, 營收月份的下個月 1 日 + 10 天)，訊號日 ≥ 可用日才算已知（沿用 download.py／panel.py 的「公布月份 1 日加 10 天」；第二項只是防呆，正常資料兩者相同）",
+   "latest_month": "只用「訊號日所在月份的前一個月」那筆營收當最新月份；那筆在訊號日還不可用（或沒有）就算這檔沒有營收資料，不往前找舊月份",
+   "duplicates": "同一檔同一個營收月份有多筆時，用公布月份最晚的那筆（數值和可用日都用它）",
+   "history_months_required": 24
+  },
+  "universe": {
+   "top_n": 250,
+   "rank_by": "近 20 個交易日（含訊號日）有成交那幾天的平均成交金額；有成交的天數 < 15 天不排名",
+   "among": "普通股（is_common_stock，排除 ETF、存託憑證、創新板、興櫃）",
+   "exclude_industry_contains": ["金融"],
+   "exclude_order": "先在全部普通股裡取前 250 名，再拿掉金融業（產業別含「金融」），所以標的池通常少於 250 檔；沒有營收資料的自然不符合條件"
+  },
+  "g3_months": 3,
+  "g12_months": 12,
+  "yoy_lag_months": 12,
+  "g3": "最新月份 m：g3 ＝ (m−2..m 營收合計) ÷ (m−14..m−12 營收合計) − 1",
+  "g12": "g12 ＝ (m−11..m 營收合計) ÷ (m−23..m−12 營收合計) − 1",
+  "growth_rules": "用日曆月份對齊（不是第幾筆資料）；24 個月要齊；分母 ≤ 0 就算不出來（不符合）",
+  "trend_ma": 60,
+  "trend_ma_rising_lookback": 20,
+  "conditions": [
+   "在標的池裡",
+   "g3 > g12（嚴格大於）",
+   "g3 > Y（嚴格大於）",
+   "收盤 > 60 日線（還原價，停牌日用前一天收盤補）",
+   "60 日線 > 20 個交易日前的 60 日線"
+  ],
+  "rank": "符合全部條件的股票依 g3 由大到小排一張名單，同分用股票代號",
+  "entry": "空位＝K − 留下的檔數；從名單由上往下補，跳過已持有的、訊號日沒有成交的",
+  "keep_rank_mult": 2,
+  "exit": "只在換股日判斷：持股不在名單前 2K 名（包括不再符合任何一個條件、掉出標的池）就在隔天開盤賣；月中不出場、不加碼、不減碼",
+  "sizing": "新買每格＝訊號日收盤淨值 ÷ K；留下的持股不調回等權",
+  "grid": {"g3_above": [0.10, 0.15], "top_k": [10, 20]},
+  "grid_order": "Y 在外層、K 在內層：(10%,10)、(10%,20)、(15%,10)、(15%,20)",
+  "rebalance_count": "換股次數＝樣本內「換股日隔天（預定成交日）至少有一筆買或賣成交」的次數；鎖跌停順延的賣單不另計",
+  "selection": "樣本內換股次數 ≥ 60 的格點中，樣本內 Sharpe 最高者；同分取格點順序在前者；都不到 60 次就取 Sharpe 最高者（必然不通過）——跟 S2、S3 同一個規則，只是把「筆數」換成「換股次數」",
+  "min_rebalances": 60
+ },
+ "coverage": {
+  "measure": "每個換股訊號日（樣本內起點到資料最後一天），標的池（拿掉金融業之後）裡「訊號月份前一個月的營收在訊號日已可用」的檔數比例",
+  "median_at_least": 0.97,
+  "min_at_least": 0.90,
+  "also_reported": ["標的池裡 g3、g12 都算得出來的比例", "全部有成交的普通股（不含金融）裡有前一個月營收的比例", "最低那天的日期"],
+  "insufficient": "中位數 < 97% 或任何一個換股日 < 90% 就是「覆蓋不足」：結果只標「初步」，不得通過（pass 為 null），也不算這份登記的正式結果",
+  "rerun": "results/r3_s4.json 已經是這份登記的結果、而且覆蓋足夠，就不重跑不覆寫（要 --force）；覆蓋不足的「初步」結果在資料補齊後可以直接重跑覆寫（初步結果由 workflow commit，留在 git 紀錄）"
+ },
+ "benchmarks": {
+  "0050": "0050 一直抱（同一個成交模型和基本成本），各段都跟 S4 同一段比",
+  "pool_equal_weight": "同標的池（拿掉金融業）等權：每個換股訊號日收盤照當時的標的池等權重新配置，持有到下一個換股日（中間不再平衡），用收盤價算、不計成本，只報告",
+  "breakout_corr": "扣掉 0050 後的月報酬，跟新高突破（results/backtest.json 的 breakout 組合月底淨值，main 的資料庫跑的）的相關係數，樣本內和全期各一個，只報告"
+ },
+ "thresholds": {
+  "E3a": {
+   "cagr_vs_0050_full_and_halves": ">",
+   "is_pf": 1.2,
+   "sharpe_vs_0050": ">=",
+   "min_rebalances": 60
+  },
+  "E3_grid": {"median_row_must_pass": true, "neighbors_pass_fraction_above": 0.5,
+              "median_row": "4 組依樣本內 Sharpe 由高到低（同分照格點順序）第 3 名（index 4 // 2）",
+              "neighbors": "跟主選只差一個參數一格的 2 組，要兩組都過樣本內（E3a＋E4）"},
+  "E4": {"stress_is_pf": 1.05, "note": "壓力成本：個股滑價每邊 0.3%（ETF 0.15%），其他照舊；持有超過 10 天，不另報每邊 0.5%"},
+  "E6": {"oos_pf": 1.1, "oos_cagr_vs_0050_ratio": 0.5, "oos_sharpe_vs_0050_ratio": 0.5,
+         "methods": ["oos_new：2022-01-01 起用新資金重跑", "oos_continuous：樣本內起點一路跑、切 2022 以後"]},
+  "E7": {"runs": 20, "only_when_main_top_k": 10, "pct10_pf": 1.0,
+         "run_i": "第 i 次（i＝0…19）：新買時只打亂剛好卡在第 K 名的同分候選（亂數種子 i），排名本身不動；樣本內起點和 2022 新資金起點都往後錯開 i 個交易日",
+         "pass": "20 次每個數字取中位數，中位數要過 E3a 和兩種樣本外 E6；第 10 百分位（20 次裡第 2 差）的 PF 在樣本內、兩種樣本外各自都要 ≥ 1.0",
+         "when_main_k20": "主選是 K＝20 時不跑（E7 只適用 ≤ 10 檔），結果寫「不適用」"},
+  "E8": {
+   "account": "（1 − s）× 現行 ETF 規則（0050 版）＋ s × S4，每天固定比例的近似，樣本內",
+   "fractions": {"conservative": 0.20, "aggressive": 0.30},
+   "main": "aggressive",
+   "main_reason": "第 3 題還沒答，判定用積極版 30%；保守版 20% 照報",
+   "compare": "同樣比例 s 放 0050（長期型）",
+   "sharpe_vs_compare": ">",
+   "max_extra_drawdown": 0.03,
+   "corr_limit": 0.7,
+   "corr_note": "扣掉 0050 後的月報酬跟現行 ETF 規則（已上線）相關 ≥ 0.7 就不通過（要逐項贏它，這裡不另判）"
+  },
+  "drawdown_caps_reported": [0.25, 0.35]
+ },
+ "status_names": {"pass": "通過 → 模擬實驗（6 個月）", "fail": "不通過 → 移除", "preliminary": "初步（月營收覆蓋不足，不得通過）"},
+ "trials": {
+  "grid": 4,
+  "path_test": "20（只有主選 K＝10 時）",
+  "not_counted": "同一組參數換壓力成本、換基準只是報告，不另算",
+  "history": "「月營收新高」在前兩輪用同一種資料試過（已移除）；S4 是這種資料在本輪唯一的候選"
+ },
+ "limits": "這一輪只准試這 4 組；失敗就不再改版（E11），下次要有新資料（再 6 個月前瞻或新的資料集）才能再測"
+}
