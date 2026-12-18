@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from twswing.analysis.panel import build_panel
+from twswing.analysis.patterns import PATTERNS
 from twswing.sim import paper
 from twswing.sim.engine import Book, Engine, Order, State
 from twswing.sim.portfolios import Context, StrategyConfig
@@ -130,3 +131,52 @@ def test_actions_by_date():
                         "after_price": 59.0}])
     assert paper.actions_by_date(df) == {"2026-07-01": [("0050", "dividend", 60.0, 59.0)]}
     assert paper.actions_by_date(df.iloc[0:0]) == {}
+
+
+def test_default_main_is_half():
+    assert paper.DEFAULT_MAIN == "half" and paper.DEFAULT_MAIN in paper.plans()
+
+
+def test_same_as_points_to_benchmark_first():
+    w = {"stocks": {"2330": 0.3, "0050": 0.7, "現金": 0.0}, "half": {"0050": 0.995, "現金": 0.005},
+         "seventy": {"0050": 1.0, "現金": 0.0}, "all": {"00631L": 0.99, "現金": 0.01},
+         "hold0050": {"0050": 0.999, "現金": 0.001}}
+    assert paper.same_as(w) == {"stocks": None, "half": "hold0050", "seventy": "hold0050", "all": None,
+                                "hold0050": None}
+    # 沒有比較基準時，指向排前面的；沒資料的帳戶是 None
+    w2 = {"a": {"0050": 1.0, "現金": 0.0}, "b": {"0050": 0.995, "現金": 0.005}, "c": None}
+    assert paper.same_as(w2, benchmark="x") == {"a": None, "b": "a", "c": None}
+    assert paper.same_as({"a": {"0050": 0.5, "現金": 0.5}, "b": {"0050": 0.52, "現金": 0.48}}, "x") == {"a": None, "b": None}
+
+
+def test_weights_from_positions():
+    w = paper.weights([{"stock_id": "0050", "value": 75.0}, {"stock_id": "2330", "value": 0}], 25.0)
+    assert w == {"0050": 0.75, "現金": 0.25}
+    assert paper.weights([], 0.0) is None
+
+
+def test_stock_trades_carry_pattern_and_signal_date_and_skips_are_listed():
+    ctx = _ctx()
+    plan = paper.plans(ctx.cfg.core_weight)["stocks"]
+    st = paper.new_states(plan, 1_000_000)
+    skipped: list = []
+    _, trades = paper.run_account(plan, ctx, st, start=ctx.book.dates[-250], skipped=skipped)
+    buys = [t for t in trades if t.side == "buy" and t.sleeve == "個股"]
+    assert buys
+    names = [name for _, name in PATTERNS.values()]
+    for t in buys:
+        assert any(n in t.reason for n in names) and "訊號日 " in t.reason
+        sig = t.reason.split("訊號日 ")[1][:10]
+        assert sig < t.date  # 訊號日收盤決定，之後的交易日開盤成交
+    held = [p for s in st for p in s.positions.values() if not p.sid.startswith("00")]
+    assert all(p.tag in ctx.cfg.patterns and p.trail_ma for p in held)
+    assert all({"date", "stock_id", "reason", "sleeve"} <= set(x) for x in skipped)
+    assert [x["date"] for x in skipped] == sorted(x["date"] for x in skipped)
+
+
+def test_fingerprint_changes_with_rules_not_meta():
+    import dataclasses
+    cfg = StrategyConfig.load()
+    a = cfg.fingerprint()
+    assert len(a) == 12 and a == dataclasses.replace(cfg, meta={"backtest_at": "x"}).fingerprint()
+    assert a != dataclasses.replace(cfg, kept=["revenue"]).fingerprint()

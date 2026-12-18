@@ -25,7 +25,7 @@ from twswing.sim.engine import Book, Engine, Order, State, Trade
 from twswing.sim.portfolios import Context, _run_rebalanced
 
 DEFAULT_CAPITAL = 1_000_000
-DEFAULT_MAIN = "stocks"
+DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
 BENCHMARK = "hold0050"
 
 SLEEVE_NAMES = {"rule": "跟規則", "0050": "固定 0050", "stocks": "個股", "cash": "現金"}
@@ -110,10 +110,12 @@ def new_states(plan: Plan, capital: float) -> list[State]:
 
 
 def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
-                actions: dict | None = None) -> tuple[pd.Series, list[Trade]]:
-    """往前跑一個模擬帳戶，回傳 (每日淨值, 成交紀錄)。states 會被更新。"""
+                actions: dict | None = None, skipped: list | None = None) -> tuple[pd.Series, list[Trade]]:
+    """往前跑一個模擬帳戶，回傳 (每日淨值, 成交紀錄)。states 會被更新。
+
+    skipped 有給的話，填入這段期間沒成交的單（日期、股票、原因、哪一份）。"""
     engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), stop_mode=ctx.cfg.stop_mode, actions=actions,
-                      label=SLEEVE_NAMES.get(kind, kind))
+                      label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped)
                for kind, _ in plan.parts]
     rebalance = ctx.cfg.rebalance if plan.rebalance == "config" else plan.rebalance
     if rebalance == "annual" and len(engines) > 1:
@@ -128,6 +130,10 @@ def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None
             curves.append(pd.Series(dict(c), dtype=float))
             trades += tr
         curve = pd.concat(curves, axis=1).ffill().sum(axis=1) if curves else pd.Series(dtype=float)
+    if skipped is not None:
+        for eng in engines:
+            skipped += eng.skip_log
+        skipped.sort(key=lambda x: x["date"])
     order = {"dividend": 0, "split": 0, "sell": 1, "buy": 2}
     return curve, sorted(trades, key=lambda t: (t.date, order.get(t.side, 3)))
 
@@ -179,4 +185,38 @@ def pending_orders(states: list[State], plan: Plan) -> list[dict]:
                         (None if o.value is None else round(o.value)),
                         "stop": None if o.stop is None or math.isnan(o.stop) else round(o.stop, 2),
                         "sleeve": SLEEVE_NAMES.get(kind, kind)})
+    return out
+
+
+SAME_TOL = 0.01  # 每檔和現金的比例差不到 1 個百分點，就當作一樣
+
+
+def weights(positions: list[dict], cash: float) -> dict[str, float] | None:
+    """持股和現金各佔多少（positions 要有 value）。總值不是正數就回傳 None。"""
+    vals = {p["stock_id"]: float(p.get("value") or 0) for p in positions}
+    total = sum(vals.values()) + cash
+    if total <= 0:
+        return None
+    out = {k: v / total for k, v in vals.items() if v > 0}
+    out["現金"] = cash / total
+    return out
+
+
+def same_as(by_account: dict[str, dict[str, float] | None], benchmark: str = BENCHMARK,
+            tol: float = SAME_TOL) -> dict[str, str | None]:
+    """持股和現金比例都一樣的帳戶，指到同一個代表帳戶（比較基準優先，其次是排前面的）；代表自己是 None。"""
+    order = sorted(by_account, key=lambda k: k != benchmark)  # 比較基準先當代表
+    reps: list[str] = []
+    out: dict[str, str | None] = {k: None for k in by_account}
+    for k in order:
+        w = by_account[k]
+        if w is None:
+            continue
+        for r in reps:
+            o = by_account[r]
+            if all(abs(w.get(s, 0.0) - o.get(s, 0.0)) <= tol for s in set(w) | set(o)):
+                out[k] = r
+                break
+        else:
+            reps.append(k)
     return out

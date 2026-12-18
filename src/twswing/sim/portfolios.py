@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,7 @@ class StrategyConfig:
     universe_top_n: int = UNIVERSE_TOP_N  # 個股候選只看當天成交值前 N 名（0 = 不限）
     stop_mode: str = "close"  # close：收盤跌破、隔天開盤賣（網站教的做法）；intraday：盤中觸價停損
     rebalance: str = "none"  # none / annual：核心加衛星每年 1 月第一個交易日調回 core_weight
+    skip_if_stop_capped: bool = False  # 型態算出的停損比 max_stop 還遠時不買（預設關，回測另外報告）
     meta: dict | None = None
 
     @classmethod
@@ -51,6 +53,7 @@ class StrategyConfig:
             universe_top_n=d.get("universe_top_n", UNIVERSE_TOP_N),
             stop_mode=d.get("stop_mode", "close"),
             rebalance=d.get("rebalance", "none"),
+            skip_if_stop_capped=d.get("skip_if_stop_capped", False),
             meta=d.get("meta"),
         )
 
@@ -66,8 +69,15 @@ class StrategyConfig:
             "universe_top_n": self.universe_top_n,
             "stop_mode": self.stop_mode,
             "rebalance": self.rebalance,
+            "skip_if_stop_capped": self.skip_if_stop_capped,
             "meta": self.meta or {},
         }
+
+    def fingerprint(self) -> str:
+        """設定指紋：規則部分（不含 meta 的回測時間）的短 hash，模擬帳戶記下每天用的是哪一版。"""
+        d = self.to_dict()
+        d.pop("meta", None)
+        return hashlib.sha256(json.dumps(d, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
 
     def save(self, path: str | Path = CONFIG_PATH) -> None:
         Path(path).write_text(json.dumps(self.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -146,7 +156,8 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
 
 
 def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None) -> Engine:
-    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions)
+    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions,
+                  skip_capped=ctx.cfg.skip_if_stop_capped)
 
 
 def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,

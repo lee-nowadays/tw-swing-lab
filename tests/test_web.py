@@ -255,7 +255,7 @@ def test_paper_accounts_run_every_day(engine):
 def test_paper_api(client):
     h = {"x-api-key": "secret"}
     d = client.get("/api/paper", headers=h).json()
-    assert d["config"]["main"] == "stocks" and d["config"]["capital"] == 1_000_000
+    assert d["config"]["main"] == "half" and d["config"]["capital"] == 1_000_000  # 預設先顯示一半一半
     acc = {a["id"]: a for a in d["accounts"]}
     assert acc["hold0050"]["benchmark"] and acc["half"]["curve"][0]["date"] == "2026-12-15"
     assert abs(acc["half"]["curve"][0]["equity"] - 1_000_000) < 1

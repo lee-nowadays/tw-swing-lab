@@ -9,6 +9,9 @@
 - 開盤已經漲停（比前一天收盤或除權息參考價高 9.5% 以上）不買：買不到，網站也不會叫人追
 - 一整天鎖跌停（最高 = 最低 = 跌停價附近）賣不掉，留到下一個交易日
 - 進場那天開盤就在停損價或更低：不買（網站：「開盤低於停損價就不要買」）
+- 個股開盤比訊號日收盤高 4% 以上：不追（MAX_GAP_UP，固定值，不調參）
+- skip_capped=True 時，型態算出的停損比 max_stop 還遠（被截到上限）的單不買（預設關，回測另外報告）
+沒成交的單記在 skipped（次數）和 skip_log（日期、股票、原因），模擬帳戶會存起來給網站看。
 還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
 2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
 """
@@ -63,6 +66,8 @@ class Order:
     tag: str = ""
     reason: str = ""
     add: bool = False  # True = 已經持有也加碼（年度再平衡用）
+    signal_date: str = ""  # 個股型態的訊號日
+    stop_capped: bool = False  # 型態算出的停損比上限還遠，停損價是截到上限的
     trail_ma: int | None = None  # 個股型態：出場均線，成交後存進持倉
     max_stop: float | None = None
 
@@ -137,6 +142,21 @@ def limit_pct(day: str) -> float:
     return 0.10 if day >= LIMIT_WIDENED_ON else 0.07
 
 
+MAX_GAP_UP = 0.04  # 個股開盤比訊號日收盤高超過這麼多就不買（固定值）
+
+SKIP_TEXT = {
+    "buy_no_open": "沒有開盤價（停牌），沒買",
+    "buy_stop_too_far": "型態算出的停損離收盤太遠（超過停損上限），沒買",
+    "buy_open_limit_up": "開盤漲停，買不到",
+    "buy_gap_up": "開盤比訊號日收盤高 4% 以上，不追",
+    "buy_open_below_stop": "開盤就在停損價或更低，沒買",
+    "buy_no_cash": "現金不夠買一股",
+    "sell_no_open": "沒有開盤價（停牌），明天再賣",
+    "sell_locked_limit_down": "鎖跌停賣不掉，明天再賣",
+    "stop_locked_limit_down": "鎖跌停，停損賣不掉，明天再看",
+}
+
+
 def has_price_limit(sid: str) -> bool:
     """個股有 ±10% 漲跌停；ETF（00 開頭，槓桿型漲跌幅不同）不檢查。"""
     return not sid.startswith("00") and sid not in ETF_IDS
@@ -152,7 +172,8 @@ class Strategy(Protocol):
 class Engine:
     def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs(),
                  stop_mode: str = "intraday", price_limits: bool = True,
-                 actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = ""):
+                 actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = "",
+                 skip_capped: bool = False):
         """actions：{日期: [(股票, 種類, 除權息前收盤, 參考價)]}，只有「每天往前跑」的模擬要給。
 
         回測用的是整段還原價，股利已經算在價格裡；每天往前跑時，持有的部位是用當時的價格買的，
@@ -167,7 +188,15 @@ class Engine:
         self.costs = costs
         self.stop_mode = stop_mode
         self.price_limits = price_limits
+        self.skip_capped = skip_capped
         self.skipped: Counter = Counter()  # 沒成交的原因（統計用）
+        self.skip_log: list[dict] = []  # 沒成交的明細：日期、股票、原因（模擬帳戶存起來給網站看）
+
+    def _skip(self, i: int, sid: str, key: str, detail: str = "") -> None:
+        self.skipped[key] += 1
+        text = SKIP_TEXT.get(key, key)
+        self.skip_log.append({"date": self.book.dates[i], "stock_id": sid, "reason": text + detail, "kind": key,
+                              "sleeve": self.label})
 
     # ---------- 漲跌停 ----------
     def _prev_close(self, i: int, sid: str) -> float:
@@ -180,6 +209,17 @@ class Engine:
         if math.isnan(op) or math.isnan(prev) or prev <= 0:
             return False
         return op >= prev * (1 + limit_pct(self.book.dates[i]) - LIMIT_MARGIN)
+
+    def gap_up(self, i: int, o: Order) -> float | None:
+        """個股買單：開盤比訊號日收盤高超過 MAX_GAP_UP 時回傳漲幅（不買），否則 None。ETF 不檢查。"""
+        if MAX_GAP_UP is None or not has_price_limit(o.sid) or o.add:
+            return None
+        # 買單只活一天，訊號日就是前一個交易日；用今天這份還原價裡的前一天收盤，除權息那天也對得上
+        op, ref = self.book.px(self.book.open, i, o.sid), self._prev_close(i, o.sid)
+        if math.isnan(op) or math.isnan(ref) or ref <= 0:
+            return None
+        gap = op / ref - 1
+        return gap if gap > MAX_GAP_UP + 1e-12 else None
 
     def locked_limit_down(self, i: int, sid: str) -> bool:
         """一整天都在跌停價（最高 = 最低），賣單排不到。"""
@@ -210,10 +250,11 @@ class Engine:
             op = self.book.px(self.book.open, i, o.sid)
             if math.isnan(op):
                 keep.append(o)  # 停牌，下一個交易日再賣
+                self._skip(i, o.sid, "sell_no_open")
                 continue
             if self.locked_limit_down(i, o.sid):
                 keep.append(o)  # 鎖跌停賣不掉，下一個交易日再賣
-                self.skipped["sell_locked_limit_down"] += 1
+                self._skip(i, o.sid, "sell_locked_limit_down")
                 continue
             self._sell(i, state, pos, op * (1 - slip), o.reason, trades)
         for o in [o for o in state.pending if o.side == "buy"]:
@@ -221,13 +262,22 @@ class Engine:
                 continue
             op = self.book.px(self.book.open, i, o.sid)
             if math.isnan(op) or op <= 0:
+                if not o.add:
+                    self._skip(i, o.sid, "buy_no_open")
+                continue
+            if self.skip_capped and o.stop_capped:
+                self._skip(i, o.sid, "buy_stop_too_far")
                 continue
             if self.opens_limit_up(i, o.sid):
-                self.skipped["buy_open_limit_up"] += 1
+                self._skip(i, o.sid, "buy_open_limit_up")
+                continue
+            gap = self.gap_up(i, o)
+            if gap is not None:
+                self._skip(i, o.sid, "buy_gap_up", f"（高 {gap:.1%}）")
                 continue
             if o.stop is not None and not math.isnan(o.stop) and op <= o.stop:
                 # 停損價是用訊號日的價格算的；開盤就在停損價或更低，不買
-                self.skipped["buy_open_below_stop"] += 1
+                self._skip(i, o.sid, "buy_open_below_stop")
                 continue
             price = op * (1 + slip)
             budget = state.cash if o.value is None else min(o.value, state.cash)
@@ -236,6 +286,8 @@ class Engine:
             if o.value is None:
                 shares = int((budget - self.costs.min_commission) / (price * 1.001))
             if shares <= 0:
+                if not o.add:
+                    self._skip(i, o.sid, "buy_no_cash")
                 continue
             value = shares * price
             fee = self.costs.commission(value)
@@ -244,6 +296,8 @@ class Engine:
                 value = shares * price
                 fee = self.costs.commission(value)
                 if shares <= 0:
+                    if not o.add:
+                        self._skip(i, o.sid, "buy_no_cash")
                     continue
             state.cash -= value + fee
             old = state.positions.get(o.sid)
@@ -275,7 +329,7 @@ class Engine:
             if math.isnan(low) or low > pos.stop:
                 continue
             if self.locked_limit_down(i, pos.sid):
-                self.skipped["stop_locked_limit_down"] += 1
+                self._skip(i, pos.sid, "stop_locked_limit_down")
                 continue  # 鎖跌停，停損單排不到；隔天再看
             op = self.book.px(self.book.open, i, pos.sid)
             price = min(op, pos.stop) if not math.isnan(op) else pos.stop

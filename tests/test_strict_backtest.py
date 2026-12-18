@@ -5,6 +5,7 @@ import pandas as pd
 
 from twswing.analysis.panel import build_panel
 from twswing.analysis.patterns import Features, PatternParams, signals, top_turnover
+from twswing.sim import engine as engine_mod
 from twswing.sim.engine import Book, Engine, Order, State
 from twswing.sim.portfolios import _run_rebalanced
 from twswing.analysis.etf import EtfStrategy
@@ -29,7 +30,8 @@ class Script:
         return self.orders.get(i, [])
 
 
-def test_no_buy_when_open_at_limit_up():
+def test_no_buy_when_open_at_limit_up(monkeypatch):
+    monkeypatch.setattr(engine_mod, "MAX_GAP_UP", None)  # 這裡只看漲停；跳空 4% 不追另外測
     stock = bars("1101", [10, 10, 11, 11, 11], opens=[10, 10, 10.98, 11, 11])
     book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 5), stock])))
     eng = Engine(book, Script({1: [Order("1101", "buy", value=50_000, stop=9.0)]}))
@@ -41,7 +43,8 @@ def test_no_buy_when_open_at_limit_up():
     assert [t.side for t in trades] == ["buy"]
 
 
-def test_limit_was_7pct_before_june_2015():
+def test_limit_was_7pct_before_june_2015(monkeypatch):
+    monkeypatch.setattr(engine_mod, "MAX_GAP_UP", None)  # 這裡只看漲停；跳空 4% 不追另外測
     # 2015 年 5 月：開盤 +6.9% 就是漲停，不買；同樣漲幅在 2015 年 7 月可以買
     for start, bought in (("2015-05-04", False), ("2015-07-01", True)):
         stock = bars("1101", [10, 10, 10.69, 10.7], opens=[10, 10, 10.69, 10.7], start=start)
@@ -152,3 +155,54 @@ def test_annual_rebalance_restores_weights():
     assert abs(core_v / (core_v + sat_v) - 0.7) < 0.01
     assert any(t.reason == "年度再平衡" and t.sid == "0050" and t.side == "sell" for t in trades)
     assert "0050" in states[0].positions and states[0].cash < 1000
+
+
+def test_no_chasing_gap_up_over_4pct():
+    # 訊號日收盤 10：隔天開盤 10.45（+4.5%）不買、記原因；開盤 10.35（+3.5%）照買；ETF 不檢查
+    for op, bought in ((10.45, False), (10.35, True)):
+        stock = bars("1101", [10, 10, 10.5, 10.5], opens=[10, 10, op, 10.5])
+        book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), stock])))
+        eng = Engine(book, Script({1: [Order("1101", "buy", value=50_000, stop=9.0, signal_date=book.dates[1])]}))
+        _, trades = eng.run(State(cash=100_000))
+        assert bool(trades) is bought
+        if not bought:
+            assert eng.skipped["buy_gap_up"] == 1
+            log = eng.skip_log[0]
+            assert log["date"] == book.dates[2] and log["stock_id"] == "1101" and "4%" in log["reason"]
+    etf = bars("0050", [10, 10, 10.5, 10.5], opens=[10, 10, 10.6, 10.5])
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), etf])))
+    _, trades = Engine(book, Script({1: [Order("0050", "buy", value=None)]})).run(State(cash=100_000))
+    assert [t.side for t in trades] == ["buy"]
+
+
+def test_skip_when_stop_was_capped_only_if_switched_on():
+    stock = bars("1101", [10, 10, 10.2, 10.3])
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), stock])))
+    order = lambda: {1: [Order("1101", "buy", value=50_000, stop=9.0, stop_capped=True)]}  # noqa: E731
+    _, trades = Engine(book, Script(order())).run(State(cash=100_000))
+    assert [t.side for t in trades] == ["buy"]  # 預設關：照買
+    eng = Engine(book, Script(order()), skip_capped=True)
+    _, trades = eng.run(State(cash=100_000))
+    assert trades == [] and eng.skipped["buy_stop_too_far"] == 1 and "停損" in eng.skip_log[0]["reason"]
+
+
+def test_no_open_price_is_recorded():
+    stock = bars("1101", [10, 10, 10, 10])
+    stock.loc[2, "open"] = np.nan
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), stock])))
+    eng = Engine(book, Script({1: [Order("1101", "buy", value=50_000)]}))
+    _, trades = eng.run(State(cash=100_000))
+    assert trades == [] and eng.skipped["buy_no_open"] == 1
+
+
+def test_capped_flag_marks_stops_cut_to_max_stop():
+    from twswing.analysis.patterns import Features
+    closes = np.r_[np.full(30, 100.0), 100.0]
+    lows = np.r_[np.full(30, 99.0), 99.0]
+    lows[22] = 80.0  # 10 日內最低 80：離收盤 20%，比上限 10% 遠
+    stock = bars("2330", closes, lows=lows, turnover=np.full(31, 1e8))
+    info = pd.DataFrame({"stock_id": ["2330"], "name": ["測試"], "is_common": [True]})
+    f = Features(build_panel(pd.concat([bars("TAIEX", closes), stock]), None, None, None, info))
+    raw = f.l.rolling(10).min()
+    assert bool(f.too_far(raw, 0.10)["2330"].iloc[-1]) and abs(f.cap_stop(raw, 0.10)["2330"].iloc[-1] - 90) < 1e-9
+    assert not bool(f.too_far(raw, 0.25)["2330"].iloc[-1])

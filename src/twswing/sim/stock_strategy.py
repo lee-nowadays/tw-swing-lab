@@ -132,8 +132,8 @@ class StockStrategy:
                 continue
             p = self.params[int(self.tag[i, j])]
             orders.append(Order(sid, "buy", value=value, stop=float(self.stop[i, j]), tag=p.pattern,
-                                reason=f"{self.reason(i, j)}（訊號日 {day}）",
-                                trail_ma=p.trail_ma, max_stop=p.max_stop))
+                                reason=f"{self.reason(i, j)}（訊號日 {day}）", trail_ma=p.trail_ma,
+                                max_stop=p.max_stop, signal_date=day, stop_capped=bool(self.capped[i, j])))
             slots -= 1
             if slots <= 0:
                 break
