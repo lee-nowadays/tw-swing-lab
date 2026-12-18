@@ -18,7 +18,7 @@
       <div class="tiles">
         <div class="tile"><div class="k">加權指數</div><div class="v" :class="cls(tchg)">{{ N(tx.at(-1), 0) }}</div>
           <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・200 日線 {{ N(last(D.taiex.ma200), 0) }}</div></div>
-        <div class="tile"><div class="k">成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
+        <div class="tile"><div class="k">普通股成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
           <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</div></div>
         <div class="tile"><div class="k">外資 / 投信（億元）</div>
           <div class="v"><span :class="cls(last(F.foreign))">{{ S(last(F.foreign), 0) }}</span> / <span :class="cls(last(F.trust))">{{ S(last(F.trust), 0) }}</span></div>
@@ -32,11 +32,21 @@
           <div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
       </div>
       <div class="card"><h3>加權指數 vs 一般股票</h3>
-        <p class="why">一般股票＝每天上市櫃股票漲跌的中位數。兩條線拉開，就是「指數漲、多數股票不漲」。一年前＝100。</p>
-        <Legend :items="[['加權指數', 'var(--c1)'], ['股票中位數', 'var(--c2)']]" />
-        <LineBars :dates="D.dates" :height="260" :refs="[100]"
-          :series="[{ n: '加權指數', c: 'var(--c1)', v: D.taiex_index }, { n: '股票中位數', c: 'var(--c2)', v: D.eq_median_index }]"
-          :extra="(i) => `加權指數點位 ${N(tx[i], 0)}`" /></div>
+        <template v-if="EV">
+          <div class="seg small">
+            <button v-for="o in evOpts" :key="o[0]" :aria-selected="evDays === o[0]" @click="evDays = o[0]">{{ o[1] }}</button>
+          </div>
+          <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
+          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)']]" />
+          <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
+            :series="[{ n: '加權指數', c: 'var(--c1)', v: EV.taiex }, { n: '一般股票（中位數）', c: 'var(--c2)', v: EV.median }, { n: '等權平均', c: 'var(--c5)', v: EV.mean, sw: 1.5, dash: '4 3' }]" />
+          <p class="muted small">{{ evOpts.find((o) => o[0] === evDays)[1] }}：加權 <span :class="cls(last(EV.taiex) - 100)">{{ S(last(EV.taiex) - 100, 1) }}%</span>、一般股票 <span :class="cls(last(EV.median) - 100)">{{ S(last(EV.median) - 100, 1) }}%</span>、等權平均 <span :class="cls(last(EV.mean) - 100)">{{ S(last(EV.mean) - 100, 1) }}%</span></p>
+        </template>
+        <template v-else>
+          <p class="why">一般股票的線換了算法（原本的算法會把一般股票算得太差），下一次每天更新後才會出現。一年前＝100。</p>
+          <LineBars :dates="D.dates" :height="260" :refs="[100]" :series="[{ n: '加權指數', c: 'var(--c1)', v: D.taiex_index }]"
+            :extra="(i) => `加權指數點位 ${N(tx[i], 0)}`" />
+        </template></div>
       <div class="grid2">
         <div class="card"><h3>站上均線的股票比例</h3>
           <p class="why">50 日線比例跌破 20% 通常是殺過頭，回到 50% 以上才算多數股票轉強。</p>
@@ -122,11 +132,13 @@
     <section v-if="tab === 'ch'">
       <div v-if="!C" class="card">期貨、選擇權、融資和借券的資料還沒進來，晚上抓完就會出現。</div>
       <template v-else>
-        <p class="muted small">期貨選擇權 {{ C.dates.at(-1) }}・融資借券 {{ C.credit_date || "—" }}（證交所晚上才公布，常會晚一天）</p>
+        <p class="muted small">期貨選擇權 {{ C.dates.at(-1) }}・融資借券 {{ C.credit_date || "—" }}（證交所晚上才公布，常會晚一天）
+          <template v-if="futDays < CHART_DAYS || creditRun < 21">・資料是最近才開始存的：期貨選擇權有 {{ futDays }} 天、融資借券連續 {{ creditRun }} 天，不夠的地方會寫「資料累積中」。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">外資台指期淨未平倉</div>
             <div class="v" :class="cls(last(C.fut_f))">{{ S(last(C.fut_f), 0) }} 口</div>
-            <div class="d">比前一天 <span :class="cls(dlt(C.fut_f, 1))">{{ S(dlt(C.fut_f, 1), 0) }}</span>・約 {{ S(last(C.fut_f_amt), 0) }} 億</div></div>
+            <div class="d">比前一天 <span :class="cls(dlt(C.fut_f, 1))">{{ S(dlt(C.fut_f, 1), 0) }}</span>・約 {{ S(last(C.fut_f_amt), 0) }} 億</div>
+            <div v-if="dlt(C.fut_f, 1) == null" class="d">{{ accum(C.fut_f, 2) || "前一個交易日沒資料" }}</div></div>
           <div class="tile"><div class="k">投信台指期淨未平倉</div>
             <div class="v" :class="cls(last(C.fut_t))">{{ S(last(C.fut_t), 0) }} 口</div>
             <div class="d">比前一天 <span :class="cls(dlt(C.fut_t, 1))">{{ S(dlt(C.fut_t, 1), 0) }}</span>・自營商 <span :class="cls(last(C.fut_d))">{{ S(last(C.fut_d), 0) }}</span> 口</div></div>
@@ -135,56 +147,68 @@
             <div class="d">淨未平倉金額，正＝買方</div></div>
           <div class="tile"><div class="k">買賣權未平倉比（P/C）</div>
             <div class="v">{{ N(last(C.pcr_oi), 0) }}%</div>
-            <div class="d">20 天前 {{ N(ago(C.pcr_oi, 20), 0) }}%・成交量比 {{ N(last(C.pcr_vol), 0) }}%</div></div>
+            <div class="d">20 天前 {{ ago(C.pcr_oi, 20) == null ? accum(C.pcr_oi, 21) || "—" : `${N(ago(C.pcr_oi, 20), 0)}%` }}・成交量比 {{ N(last(C.pcr_vol), 0) }}%</div></div>
           <div class="tile"><div class="k">上市融資餘額（億）</div>
             <div class="v">{{ N(last(C.margin_amt), 0) }}</div>
-            <div class="d">5 天 <span :class="cls(dlt(C.margin_amt, 5))">{{ S(dlt(C.margin_amt, 5), 0) }}</span> 億・20 天 <span :class="cls(dlt(C.margin_amt, 20))">{{ S(dlt(C.margin_amt, 20), 0) }}</span> 億</div></div>
+            <div class="d">5 天 <span :class="cls(dlt(C.margin_amt, 5))">{{ S(dlt(C.margin_amt, 5), 0) }}</span> 億・20 天 <span :class="cls(dlt(C.margin_amt, 20))">{{ S(dlt(C.margin_amt, 20), 0) }}</span> 億</div>
+            <div v-if="dlt(C.margin_amt, 20) == null" class="d">20 天變化：{{ accum(C.margin_amt, 21) || "那天沒資料" }}</div></div>
           <div v-if="C.sbl_total" class="tile"><div class="k">借券賣出餘額（萬張）</div>
             <div class="v">{{ N(last(C.sbl_total.v), 0) }}</div>
-            <div class="d">5 天 {{ S(dlt(C.sbl_total.v, 5), 1) }}・20 天 {{ S(dlt(C.sbl_total.v, 20), 1) }} 萬張</div></div>
+            <div class="d">5 天 {{ S(dlt(C.sbl_total.v, 5), 1) }}・20 天 {{ S(dlt(C.sbl_total.v, 20), 1) }} 萬張</div>
+            <div v-if="dlt(C.sbl_total.v, 20) == null" class="d">20 天變化：{{ accum(C.sbl_total.v, 21) || "那天沒資料" }}</div></div>
         </div>
         <div class="grid2">
           <div class="card"><h3>外資台指期淨未平倉（口）</h3>
             <p class="why">負數是淨空單。外資現貨買、期貨空單也加大，多半是避險；現貨賣、期貨空單一起加大，才是真的看壞。</p>
+            <Few :dates="C.dates" :values="[C.fut_f]" :names="['外資']" :fmt="(v) => `${S(v, 0)} 口`" :need="CHART_DAYS">
             <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 0)} 口`" :extra="(i) => `加權指數 ${N(C.taiex && C.taiex[i], 0)}`"
-              :series="[{ n: '外資', type: 'bar', c: upDown, v: C.fut_f }]" /></div>
+              :series="[{ n: '外資', type: 'bar', c: upDown, v: C.fut_f }]" /></Few></div>
           <div class="card"><h3>投信、自營商台指期淨未平倉（口）</h3>
             <p class="why">投信的期貨多半是基金避險；自營商部位小、方向變得快，常跟著當天盤勢。</p>
             <Legend :items="[['投信', 'var(--c1)'], ['自營商', 'var(--c2)']]" />
+            <Few :dates="C.dates" :values="[C.fut_t, C.fut_d]" :names="['投信', '自營商']" :fmt="(v) => `${S(v, 0)} 口`" :need="CHART_DAYS">
             <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 0)} 口`"
-              :series="[{ n: '投信', c: 'var(--c1)', v: C.fut_t }, { n: '自營商', c: 'var(--c2)', v: C.fut_d }]" /></div>
+              :series="[{ n: '投信', c: 'var(--c1)', v: C.fut_t }, { n: '自營商', c: 'var(--c2)', v: C.fut_d }]" /></Few></div>
           <div class="card"><h3>外資台指選擇權淨未平倉（億元）</h3>
             <p class="why">買權淨買、賣權淨賣偏多；賣權淨買（買保險）變大，代表外資在防下跌。</p>
             <Legend :items="[['買權', 'var(--up)'], ['賣權', 'var(--down)']]" />
+            <Few :dates="C.dates" :values="[C.opt_f_call, C.opt_f_put]" :names="['買權', '賣權']" :fmt="(v) => `${S(v, 1)} 億`" :need="CHART_DAYS">
             <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 1)} 億`"
-              :series="[{ n: '買權', c: 'var(--up)', v: C.opt_f_call }, { n: '賣權', c: 'var(--down)', v: C.opt_f_put }]" /></div>
+              :series="[{ n: '買權', c: 'var(--up)', v: C.opt_f_call }, { n: '賣權', c: 'var(--down)', v: C.opt_f_put }]" /></Few></div>
           <div class="card"><h3>買賣權未平倉比（%）</h3>
             <p v-if="pcr.dates.length < 40" class="why">期交所只給最近一個月，之後每天累積。結算日（每月第三個週三）未平倉會掉，比值常跳一下。</p>
             <p class="why">全市場賣權未平倉 ÷ 買權未平倉。台股習慣看成「賣權賣方多＝支撐強」，比值高偏多、急降偏空；要看變化，不看絕對值。</p>
+            <Few :dates="pcr.dates" :values="[pcr.v]" :names="['未平倉比']" :fmt="(v) => `${N(v, 1)}%`" :need="CHART_DAYS">
             <LineBars :dates="pcr.dates" :refs="[100]" :tfmt="(v) => `${N(v, 1)}%`"
-              :series="[{ n: '未平倉比', c: 'var(--c1)', v: pcr.v }]" /></div>
+              :series="[{ n: '未平倉比', c: 'var(--c1)', v: pcr.v }]" /></Few></div>
           <div class="card"><h3>上市融資餘額（億元）</h3>
             <p class="why">融資是散戶的槓桿。指數漲、融資跟著大增是散戶追高；指數跌、融資大減是斷頭，籌碼反而變乾淨。</p>
+            <Few :dates="C.dates" :values="[C.margin_amt]" :names="['融資餘額']" :fmt="(v) => `${N(v, 1)} 億`" :need="CHART_DAYS">
             <LineBars :dates="C.dates" :tfmt="(v) => `${N(v, 1)} 億`" :extra="(i) => `加權指數 ${N(C.taiex && C.taiex[i], 0)}`"
-              :series="[{ n: '融資餘額', c: 'var(--c1)', v: C.margin_amt }]" /></div>
+              :series="[{ n: '融資餘額', c: 'var(--c1)', v: C.margin_amt }]" /></Few></div>
           <div v-if="C.sbl_total" class="card"><h3>借券賣出餘額（萬張，上市櫃合計）</h3>
             <p class="why">借券賣出多是法人放空或避險。總量持續增加代表法人看壞的部位在累積；大幅回補常伴隨反彈。</p>
+            <Few :dates="C.sbl_total.dates" :values="[C.sbl_total.v]" :names="['借券賣出餘額']" :fmt="(v) => `${N(v, 1)} 萬張`" :need="CHART_DAYS">
             <LineBars :dates="C.sbl_total.dates" :tfmt="(v) => `${N(v, 1)} 萬張`"
-              :series="[{ n: '借券賣出餘額', c: 'var(--c5)', v: C.sbl_total.v }]" /></div>
+              :series="[{ n: '借券賣出餘額', c: 'var(--c5)', v: C.sbl_total.v }]" /></Few></div>
         </div>
         <div class="grid2">
           <div class="card"><h3>借券賣出 5 日增加最多（億元）</h3>
             <p class="why">法人在放空的股票。股價沒跌、空單卻一直加，要小心。</p>
-            <SortTable :cols="sblCols" :rows="C.sbl_up || []" /></div>
+            <p v-if="creditRun < 6" class="muted">5 日變化{{ accumText(creditRun, 6) }}。</p>
+            <SortTable v-else :cols="sblCols" :rows="C.sbl_up || []" /></div>
           <div class="card"><h3>借券賣出 5 日減少最多（億元）</h3>
             <p class="why">法人在回補空單的股票，常是看法轉變的訊號。</p>
-            <SortTable :cols="sblCols" :rows="C.sbl_down || []" /></div>
+            <p v-if="creditRun < 6" class="muted">5 日變化{{ accumText(creditRun, 6) }}。</p>
+            <SortTable v-else :cols="sblCols" :rows="C.sbl_down || []" /></div>
           <div class="card"><h3>融資 5 日增加最多（億元）</h3>
             <p class="why">散戶在加碼的股票。股價不漲、融資一直增加，是籌碼變亂的警訊。</p>
-            <SortTable :cols="mgCols" :rows="C.margin_up || []" /></div>
+            <p v-if="creditRun < 6" class="muted">5 日變化{{ accumText(creditRun, 6) }}。</p>
+            <SortTable v-else :cols="mgCols" :rows="C.margin_up || []" /></div>
           <div class="card"><h3>融資 5 日減少最多（億元）</h3>
             <p class="why">融資退場的股票。股價撐住、融資大減，代表浮額被洗掉。</p>
-            <SortTable :cols="mgCols" :rows="C.margin_down || []" /></div>
+            <p v-if="creditRun < 6" class="muted">5 日變化{{ accumText(creditRun, 6) }}。</p>
+            <SortTable v-else :cols="mgCols" :rows="C.margin_down || []" /></div>
         </div>
       </template>
     </section>
@@ -207,7 +231,7 @@
     <!-- 月營收 -->
     <section v-if="tab === 'rev'">
       <template v-if="R">
-        <p v-if="R.reported_common < 1500" class="banner">{{ ym(R.latest_month) }}營收目前只有 {{ N(R.reported_common, 0) }} 家（交易所每月 1–15 日陸續公布），家數比例先別當真。</p>
+        <p v-if="revCov" :class="revCov.complete === false ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revCov.complete === false">（還差的公司陸續公布、網站每天補抓），下面的家數比例先別當真。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">年增為正的公司</div><div class="v">{{ N(R.pos_yoy_pct, 0) }}%</div><div class="d">{{ ym(R.latest_month) }}・{{ N(R.with_yoy, 0) }} 家有去年同期</div></div>
           <div class="tile"><div class="k">年增率中位數</div><div class="v" :class="cls(R.median_yoy)">{{ S(R.median_yoy, 1) }}%</div></div>
@@ -262,8 +286,10 @@
           <li>全部從網站每天收盤後抓的資料算：上市櫃全部股票的價量（還原除權息）、三大法人、月營收、證交所類股指數、美股 QQQ 和 SPY。</li>
           <li>籌碼分頁：期交所的台指期、台指選擇權三大法人未平倉和買賣權比，證交所、櫃買中心的融資融券和借券賣出餘額。融資金額只有上市；借券、融資個股是上市櫃都有。</li>
           <li>寬度、類股、異常股只算普通股；流動性門檻是近 20 日平均成交值 5,000 萬以上。</li>
-          <li>類股用的是上市櫃原始產業別。上櫃的「電子工業」是很雜的大類，沒有產業別的股票歸在「未分類」。</li>
-          <li>三大法人從 2026-12-17 起才是全市場；月營收每月 1–15 日陸續公布，月中後才齊。</li>
+          <li>類股、同業、營收依產業用的是證交所、櫃買中心公開的公司基本資料裡的產業別（例如廣達是電腦及週邊設備業、欣興是電子零組件業）；公開資料裡沒有的才用原本的產業別，沒有產業別的歸在「未分類」。只影響顯示，哪些算普通股不受影響。</li>
+          <li>成交值、寬度、新高新低都只算普通股（不含 ETF）。52 週新高＝上市滿 250 個交易日、收盤（還原）創近 250 天新高，和選股表「距 52 週高」同一個算法。</li>
+          <li>「加權指數 vs 一般股票」：基期那天已上市、之前 20 天日均成交值 2,000 萬以上的普通股，每檔各自抱到今天的報酬取中位數；之後才上市的不算，中途下市的停在最後一天。</li>
+          <li>三大法人從 2026-12-17 起才是全市場；月營收每月 10 日前後陸續公布，網站每天補抓，收到的家數不到上個月的 95% 會標「還沒收齊」。</li>
           <li>這頁的數字算好時間：{{ D.computed_at ? D.computed_at.replace("T", " ").slice(0, 16) + " UTC" : "—" }}。</li>
         </ul></div>
       <div class="card"><h3>還沒有、之後可以加的資料</h3>
@@ -287,6 +313,8 @@ import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
+import Few from "../components/market/Few.vue";
+import { accumText, getFreshness, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 
@@ -309,10 +337,35 @@ async function load() {
   } finally { loading.value = false; }
 }
 const alerts = ref(0);
+const fresh = ref(null);
 onMounted(() => {
   load();
   getToday().then((t) => (alerts.value = (t.alerts || []).length)).catch(() => {});
+  getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
+
+// 加權 vs 一般股票：近 3 個月、半年、一年（基期不同，算進來的股票也不同）
+const evOpts = [["60", "近 3 個月"], ["120", "近半年"], ["250", "近一年"]];
+const evDays = ref("250");
+const EV = computed(() => {
+  const ps = D.value.eq_vs_index?.periods || {};
+  return ps[evDays.value] || ps[Object.keys(ps).at(-1)] || null;
+});
+// 月營收收了幾家：每日更新算的新鮮度優先，沒有就用儀表板自己算的
+const revCov = computed(() => {
+  const f = fresh.value?.datasets?.revenue;
+  if (f && f.reported != null) return f;
+  const r = R.value;
+  if (!r || r.prev_reported === undefined) return null;
+  const m = String(r.latest_month);
+  return { month: `${m.slice(0, 4)}-${m.slice(4)}`, reported: r.reported, prev_reported: r.prev_reported, complete: r.complete };
+});
+// 籌碼歷史還短：圖要 20 天才好看，5 日、20 日變化要 6 天、21 天
+const CHART_DAYS = 20;
+const pts = (a) => (a || []).filter((v) => v != null).length;
+const futDays = computed(() => pts(C.value?.fut_f));
+const creditRun = computed(() => C.value?.credit_run ?? (C.value?.sbl_up?.length ? 99 : 0));
+const accum = (a, need) => accumText(pts(a), need);
 
 const B = computed(() => D.value.breadth);
 const F = computed(() => D.value.flows);
@@ -346,7 +399,13 @@ const ym = (m) => `${String(m).slice(0, 4)} 年 ${+String(m).slice(4)} 月`;
 
 const flow = ref("foreign");
 const flowOpts = [["外資", "foreign"], ["投信", "trust"], ["自營商", "dealer"]];
-const ago = (a, k) => { if (!a) return null; const v = a.filter((x) => x != null); return v.length > k ? v[v.length - 1 - k] : null; };
+// 「k 天前」照日期找：最新一筆往前數 k 個交易日那天（陣列已經排到交易日上，沒資料的日子是 null），那天沒資料就是 null
+const ago = (a, k) => {
+  if (!a) return null;
+  let i = a.length - 1;
+  while (i >= 0 && a[i] == null) i--;
+  return i - k >= 0 ? a[i - k] ?? null : null;
+};
 const dlt = (a, k) => { const b = ago(a, k), l = last(a); return b == null || l == null ? null : l - b; };
 const sum5 = (a) => a.slice(-5).reduce((s, v) => s + (v || 0), 0);
 const neg = (a) => a.map((v) => (v == null ? null : -v));

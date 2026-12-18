@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from twswing.web.dashboard import _streak, norm_industry, r, revenue_metrics
+from twswing.web.dashboard import REVENUE_COMPLETE, _streak, display_industry, high_52w, r, revenue_metrics
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
 BETA_DAYS = 120
@@ -43,11 +43,24 @@ def _beta(R: pd.DataFrame, M: pd.Series, min_obs: int = 60) -> pd.Series:
     return beta.where(ok.sum() >= min_obs)
 
 
+def _corr(R: pd.DataFrame, M: pd.Series, min_obs: int = 60) -> pd.Series:
+    """每檔和加權指數日報酬的相關係數，和 beta 同一段期間、同樣的日子。相關低時 beta 沒什麼意義。"""
+    R = R.iloc[-BETA_DAYS:]
+    M = M.reindex(R.index)
+    ok = R.notna() & M.notna().to_numpy()[:, None]
+    Mm = pd.DataFrame(np.where(ok, M.to_numpy()[:, None], np.nan), index=R.index, columns=R.columns)
+    Rm = R.where(ok)
+    rc = Rm - Rm.mean()
+    mc = Mm - Mm.mean()
+    corr = (rc * mc).sum() / np.sqrt((rc ** 2).sum() * (mc ** 2).sum())
+    return corr.where(ok.sum() >= min_obs)
+
+
 def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenue: pd.DataFrame | None,
                   credit: pd.DataFrame | None = None) -> dict:
     stocks = stocks.copy()
     stocks["stock_id"] = stocks["stock_id"].astype(str)
-    ind = dict(zip(stocks["stock_id"], norm_industry(stocks["industry"])))
+    ind = dict(zip(stocks["stock_id"], display_industry(stocks)))
     mkt = dict(zip(stocks["stock_id"], stocks["market"].fillna("")))
     common = set(panel.stocks())
     cols = [c for c in panel.close.columns if c != "TAIEX" and (c in common or _is_etf(c))]
@@ -65,13 +78,14 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
 
     to20 = TO.iloc[-20:].mean()
     liquid = to20 >= LIQUID
-    hi = C.iloc[-250:].max()
+    hi = high_52w(C).iloc[-1]  # 和首頁 52 週新高同一個口徑：上市不滿 250 個交易日的是空的
     ma = {n: C.rolling(n, min_periods=n).mean().iloc[-1] for n in (20, 50, 200)}
     dret = C / C.shift(1) - 1
     lr = np.log(C / C.shift(1))
     vol20 = lr.iloc[-20:].std() * np.sqrt(252)
     m = panel.market
     beta = _beta(dret, m / m.shift(1) - 1)
+    corr = _corr(dret, m / m.shift(1) - 1)
     mom = Cf.iloc[-6] / Cf.iloc[-127] - 1 if len(Cf) > 127 else pd.Series(np.nan, index=cols)
     isc = pd.Series([c in common for c in cols], index=cols)
     rs = _rs(mom, liquid & isc)
@@ -89,13 +103,19 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
 
     rev = pd.DataFrame()
     rev_month = None
+    rev_cov = None
     if revenue is not None and not revenue.empty:
-        rev_month, _, rev, _ = revenue_metrics(revenue)
+        rev_month, prev_m, rev, w = revenue_metrics(revenue)
+        prev_n = int(w.loc[prev_m].notna().sum()) if prev_m is not None and prev_m in w.index else None
+        rev_cov = {"reported": int(len(rev)), "prev_reported": prev_n,
+                   "complete": prev_n is None or len(rev) >= prev_n * REVENUE_COMPLETE}
 
     cm = pd.DataFrame()
+    run = 0
     if credit is not None and not credit.empty:
-        from twswing.web.chips import stock_metrics
+        from twswing.web.chips import credit_run, stock_metrics
         cm = stock_metrics(credit, panel)
+        run = credit_run(credit, panel)
 
     def g(s, i, k=1, scale=1.0):
         v = s.get(i) if s is not None else None
@@ -112,7 +132,7 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
             "d20": g(last / ma[20] - 1, i, 1, 100), "d50": g(last / ma[50] - 1, i, 1, 100),
             "d200": g(last / ma[200] - 1, i, 1, 100),
             "rs": g(rs, i, 0), "to": g(to20, i, 2, 1e-8), "vr": g(vr, i, 1),
-            "vol": g(vol20, i, 0, 100), "beta": g(beta, i, 2),
+            "vol": g(vol20, i, 0, 100), "beta": g(beta, i, 2), "corr": g(corr, i, 2),
         }
         if flows:
             for k in ("f5", "f20", "t5", "t20"):
@@ -134,8 +154,9 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
         rows.append(row)
     keys = list(dict.fromkeys(k for row in rows for k in row))
     # 欄名只寫一次，兩千多檔省掉一半大小
-    return {"date": str(panel.dates[-1]), "rev_month": rev_month, "cols": keys,
+    return {"date": str(panel.dates[-1]), "rev_month": rev_month, "rev_coverage": rev_cov, "cols": keys,
             "credit_date": str(credit["date"].max()) if credit is not None and not credit.empty else None,
+            "credit_run": run,  # 融資券連續累積了幾個交易日：5 日變化要 6 天、20 日要 21 天
             "data": [[row.get(k) for k in keys] for row in rows]}
 
 
@@ -147,6 +168,34 @@ def screener_rows(scr: dict | None) -> list[dict]:
 
 
 # ---------- 個股頁 ----------
+
+CREDIT_KEYS = ("m", "s", "l")
+
+
+def credit_view(rows: list[dict], days: list[str], keep: int = 120) -> dict:
+    """個股的融資、融券、借券：排到交易日上（沒資料的日子值是空的，圖在那裡斷開，不會把前後連起來），
+    5 日變化照日期找「5 個交易日前那一天」，那天沒資料就是空的（網頁顯示「—」），不往回多數幾筆湊。
+    run：從最新一天往回連續有資料的交易日數。"""
+    by = {str(x["d"]): x for x in rows}
+    if not by:
+        return {"series": [], "chg5": None, "run": 0}
+    last = max(by)
+    cal = sorted({d for d in days if min(by) <= d <= last} | set(by))
+    i = cal.index(last)
+    run = 0
+    for d in reversed(cal[:i + 1]):
+        if d not in by:
+            break
+        run += 1
+    chg = None
+    if i >= 5 and cal[i - 5] in by:
+        a, b = by[last], by[cal[i - 5]]
+        chg = {"from": cal[i - 5], **{k: (a[k] - b[k] if a.get(k) is not None and b.get(k) is not None else None)
+                                      for k in CREDIT_KEYS}}
+    empty = dict.fromkeys((*CREDIT_KEYS, "mu"))
+    series = [by.get(d) or {"d": d, **empty} for d in cal][-keep:]
+    return {"series": series, "chg5": chg, "run": run}
+
 
 def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | None:
     from sqlalchemy import select
@@ -204,7 +253,7 @@ def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | 
 
     info = db.read_df(engine, select(db.stocks).where(db.stocks.c.stock_id == sid))
     name = info["name"].iloc[0] if not info.empty else ""
-    industry = norm_industry(info["industry"]).iloc[0] if not info.empty else ""
+    industry = display_industry(info).iloc[0] if not info.empty else ""
     picks = db.read_df(engine, select(db.picks.c.date, db.picks.c.reason, db.picks.c.close, db.picks.c.stop)
                        .where(db.picks.c.stock_id == sid).order_by(db.picks.c.date.desc()).limit(20))
 
@@ -221,11 +270,12 @@ def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | 
     bar_rows = [{k: cell(v) for k, v in row.items()}
                 for row in bars.rename_axis("d").reset_index().to_dict("records")]
     from twswing.web.chips import stock_series
-    credit = stock_series(store or engine, sid, str(bars.index[0]))[-120:]
+    cr = credit_view(stock_series(store or engine, sid, str(bars.index[0])), [str(d) for d in tx.index])
     return {
         "id": sid, "name": name, "ind": group, "date": str(bars.index[-1]),
         "screener_date": (screener or {}).get("date"),
         "bars": bar_rows,
-        "flows": flows, "credit": credit, "revenue": revenue, "metrics": me, "peers": peers,
+        "flows": flows, "credit": cr["series"], "credit_chg5": cr["chg5"], "credit_run": cr["run"],
+        "revenue": revenue, "metrics": me, "peers": peers,
         "picks": picks.astype(object).where(picks.notna(), None).to_dict("records"),
     }

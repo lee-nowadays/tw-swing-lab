@@ -6,6 +6,7 @@
     <header class="head">
       <h1>模擬帳戶</h1>
       <p class="muted">網站每天收盤後照策略自己下單，隔一個交易日開盤成交，扣手續費和稅。不動真錢。</p>
+      <p v-if="d.data_date" class="muted">資料日：{{ md(d.data_date) }} 收盤（帳戶最新用到的那天）<template v-if="behind">，最新應該是 {{ md(fresh.expected) }}，資料還沒更新或還沒收齊，帳戶先停在這天</template></p>
     </header>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
@@ -14,6 +15,7 @@
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === main }" :aria-pressed="a.id === main" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
         <span v-if="a.return != null" class="num" :class="sign(a.return)">{{ pct(a.return) }}</span>
+        <span v-if="a.same_as" class="twin">持股同「{{ nameOf(a.same_as) }}」</span>
       </button>
     </nav>
 
@@ -24,6 +26,7 @@
     </div>
 
     <template v-else>
+      <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），兩個帳戶的數字會一起動。</p>
       <div class="tiles">
         <div class="tile">
           <div class="k">現在淨值</div>
@@ -106,18 +109,40 @@
         </template>
         <button v-if="tradeDays.length > shownDays.length" class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</button>
       </div>
+
+      <template v-if="(det.skipped || []).length">
+        <h2>沒成交 <span class="count">{{ det.skipped.length }} 筆・排了單但沒買到或沒賣掉</span></h2>
+        <div class="card">
+          <div v-for="(x, k) in shownSkipped" :key="k" class="row">
+            <div class="line">
+              <span class="day-s">{{ md(x.date) }}</span>
+              <RouterLink :to="`/stock/${x.stock_id}`" class="sid">{{ x.stock_id }} {{ x.name }}</RouterLink>
+            </div>
+            <div class="why">{{ x.reason }}<span v-if="x.sleeve" class="sl">・{{ x.sleeve }}</span></div>
+          </div>
+          <button v-if="det.skipped.length > shownSkipped.length" class="more" @click="allSkipped = true">看全部 {{ det.skipped.length }} 筆</button>
+        </div>
+      </template>
     </template>
 
     <h2>四種配法一起跑 <span class="count">點一個看細節</span></h2>
     <div class="card list">
-      <button v-for="a in d.accounts" :key="a.id" class="prow" :class="{ sel: a.id === main }" :disabled="a.benchmark" @click="choose(a.id)">
-        <span class="pname">{{ a.name }}<span v-if="a.benchmark" class="muted">（對照）</span>
-          <span class="muted bt" v-if="plansBt[a.id]">回測年化 {{ pct(plansBt[a.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[a.id].all?.max_drawdown, 0) }}</span>
-        </span>
-        <span class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</span>
-      </button>
+      <div v-for="g in groups" :key="g.rep.id" class="grp">
+        <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
+          <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（對照）</span>
+            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}</span>
+          </span>
+          <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
+        </button>
+        <!-- 持股和現金比例一樣的帳戶併在一起，不另外畫一整列 -->
+        <div v-if="g.twins.length" class="twins">
+          <span class="muted">現在持股和它一樣：</span>
+          <button v-for="t in g.twins" :key="t.id" class="link" :class="{ on: t.id === main }" @click="choose(t.id)">
+            {{ t.name }}<template v-if="t.return != null">（<span :class="sign(t.return)">{{ pct(t.return, 2) }}</span>）</template></button>
+        </div>
+      </div>
     </div>
-    <p class="muted note">{{ acc?.description }}。回測數字是 2015 年到現在、扣過成本的結果，模擬帳戶跑一兩個月後可以拿來對照。</p>
+    <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，模擬帳戶跑一兩個月後可以拿來對照。</p>
 
     <h2>本金</h2>
     <div class="card">
@@ -149,19 +174,23 @@ import { computed, onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";
-import { api, money, pct, price, sign } from "../api.js";
+import { api, getToday, money, pct, price, sign } from "../api.js";
+import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import plansJson from "../plans.json";
 
 const d = ref(null);
 const loading = ref(true);
 const error = ref("");
-const main = ref("stocks");
+const main = ref("half");
 const capInput = ref("");
 const saving = ref(false);
 const saveMsg = ref("");
 const saveErr = ref(false);
 const allDays = ref(false);
+const allSkipped = ref(false);
+const fresh = ref(null);
+const patterns = ref([]);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
 const plansBt = plansJson.plans || {};
@@ -189,6 +218,26 @@ const tradeDays = computed(() => {
   return out;
 });
 const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
+const shownSkipped = computed(() => (allSkipped.value ? det.value?.skipped || [] : (det.value?.skipped || []).slice(0, 10)));
+const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
+// 持股相同的帳戶（same_as 指到代表帳戶）併到代表那一列
+const groups = computed(() => {
+  const accs = d.value?.accounts || [];
+  const known = new Set(accs.map((a) => a.id));
+  return accs.filter((a) => !a.same_as || !known.has(a.same_as))
+    .map((rep) => ({ rep, twins: accs.filter((a) => a.same_as === rep.id && a.id !== rep.id) }));
+});
+// 帳戶停在比「應該要有的那天」舊
+const behind = computed(() => !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
+// 個股只用回測「實際下單」的型態（status；舊的回測結果沒有 status 就照 kept，後端已經換好）
+const hasStocks = (a) => !!a && /個股/.test(`${a.name}${a.description || ""}`);
+const patternLine = computed(() => {
+  const live = patterns.value.filter((p) => p.status === "live").map((p) => p.name);
+  const watch = patterns.value.filter((p) => p.status === "watch").map((p) => p.name);
+  if (!patterns.value.length) return "";
+  const a = live.length ? `個股只買回測「實際下單」的型態：${live.join("、")}。` : "目前沒有實際下單的型態，個股那份先放現金。";
+  return a + (watch.length ? `觀察中的（${watch.join("、")}）只記錄不買。` : "");
+});
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -237,7 +286,11 @@ async function restart() {
   }
 }
 
-onMounted(load);
+onMounted(() => {
+  load();
+  getFreshness().then((f) => (fresh.value = f)).catch(() => {});
+  getToday().then((t) => (patterns.value = t.patterns || [])).catch(() => {});
+});
 </script>
 
 <style scoped>
@@ -286,5 +339,13 @@ onMounted(load);
 .cap input { flex: 1; min-width: 140px; }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.88rem; line-height: 1.6; }
+.twin { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.twin-note { font-size: 0.85rem; }
+.grp { border-bottom: 1px solid var(--line); }
+.grp:last-child { border-bottom: 0; }
+.grp .prow { border-bottom: 0; }
+.twins { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 0.82rem; padding: 0 0 10px; }
+.twins .link.on { font-weight: 700; }
+.day-s { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
 .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 </style>

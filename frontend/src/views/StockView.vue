@@ -84,13 +84,16 @@
         <div v-if="D.credit && D.credit.length" class="card">
           <h3>融資、融券、借券賣出</h3>
           <p class="why">{{ creditLine }}</p>
+          <p v-if="crGap" class="why">中間有一段日子沒抓到資料，圖上那段是空的（線斷開），不是融資突然變多或變少。</p>
           <div class="grid2">
             <div><Legend :items="[['融資（張）', 'var(--c1)'], ['融券（張）', 'var(--c2)']]" />
-              <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`" :extra="(i) => crExtra(i)"
-                :series="[{ n: '融資', c: 'var(--c1)', v: crCol('m') }, { n: '融券', c: 'var(--c2)', v: crCol('s') }]" /></div>
+              <Few :dates="crDates" :values="[crCol('m'), crCol('s')]" :names="['融資', '融券']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
+                <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`" :extra="(i) => crExtra(i)"
+                  :series="[{ n: '融資', c: 'var(--c1)', v: crCol('m') }, { n: '融券', c: 'var(--c2)', v: crCol('s') }]" /></Few></div>
             <div><Legend :items="[['借券賣出餘額（張）', 'var(--c5)']]" />
-              <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`"
-                :series="[{ n: '借券賣出', c: 'var(--c5)', v: crCol('l') }]" /></div>
+              <Few :dates="crDates" :values="[crCol('l')]" :names="['借券賣出']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
+                <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`"
+                  :series="[{ n: '借券賣出', c: 'var(--c5)', v: crCol('l') }]" /></Few></div>
           </div>
         </div>
 
@@ -129,6 +132,8 @@ import Loading from "../components/Loading.vue";
 import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import Legend from "../components/market/Legend.js";
+import Few from "../components/market/Few.vue";
+import { accumText } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 
@@ -185,12 +190,23 @@ const cum = (k) => { let s = 0; return D.value.flows.map((x) => (s += x[k] || 0)
 const crDates = computed(() => D.value.credit.map((x) => x.d));
 const crCol = (k) => D.value.credit.map((x) => x[k]);
 const crExtra = (i) => { const x = D.value.credit[i]; return x.mu == null ? "" : `融資使用率 ${N(x.mu, 1)}%`; };
+// 資料中間斷掉（後端已經把沒資料的交易日填成空的）
+const crGap = computed(() => {
+  const c = D.value.credit;
+  const first = c.findIndex((x) => x.m != null || x.l != null);
+  return first >= 0 && c.slice(first).some((x) => x.m == null && x.l == null);
+});
+// 5 天變化：後端照日期找「5 個交易日前那一天」，那天沒資料就是「—」，不會往回多數幾筆
 const creditLine = computed(() => {
-  const c = D.value.credit, a = c.at(-1), b = c.at(-6);
-  if (!b) return `${a.d} 融資 ${N(a.m, 0)} 張、借券賣出 ${N(a.l, 0)} 張。`;
-  const d = (k) => (a[k] == null || b[k] == null ? "—" : S(a[k] - b[k], 0));
+  const c = D.value.credit;
+  const a = [...c].reverse().find((x) => x.m != null || x.l != null);
+  if (!a) return "還沒有這檔的融資券資料。";
+  const g = D.value.credit_chg5;
+  const run = D.value.credit_run;
+  const d = (k) => (g && g[k] != null ? S(g[k], 0) : "—");
   const ssr = a.m >= 100 && a.s != null ? `，券資比 ${N(a.s / a.m * 100, 1)}%` : "";
-  return `${a.d}：融資 ${N(a.m, 0)} 張（5 天 ${d("m")}）、融券 ${N(a.s, 0)} 張${ssr}、借券賣出 ${N(a.l, 0)} 張（5 天 ${d("l")}）。融資增加、股價不漲是散戶套牢；借券賣出一直加是法人在放空。`;
+  const wait = !g && run != null && run < 6 ? `5 天變化${accumText(run, 6)}。` : "";
+  return `${a.d}：融資 ${N(a.m, 0)} 張（5 天 ${d("m")}）、融券 ${N(a.s, 0)} 張${ssr}、借券賣出 ${N(a.l, 0)} 張（5 天 ${d("l")}）。${wait}融資增加、股價不漲是散戶套牢；借券賣出一直加是法人在放空。`;
 });
 const revDates = computed(() => D.value.revenue.map((x) => x.ym));
 const revLatest = computed(() => D.value.revenue.at(-1));
@@ -201,10 +217,13 @@ const rsText = computed(() => {
   if (v == null) return "上市不到半年，還算不出來";
   return v >= 90 ? "近半年贏過九成股票" : v >= 70 ? "比七成股票強" : v >= 30 ? "跟大部分股票差不多" : "比七成股票弱";
 });
+// Beta 要搭配相關係數看：相關係數低（< 0.3），代表這檔漲跌和大盤關係不大，Beta 小不等於抗跌
 const betaText = computed(() => {
-  const b = M.value.beta;
+  const b = M.value.beta, c = M.value.corr;
   if (b == null) return "資料不夠";
-  return `大盤跌 10%，這檔平均約${b >= 0 ? "跌" : "漲"} ${N(Math.abs(b) * 10, 0)}%`;
+  const cc = c == null ? "" : `（和大盤的相關係數 ${N(c, 2)}）`;
+  if (c != null && Math.abs(c) < 0.3) return `和大盤關係弱${cc}，漲跌主要看自己，Beta 小不代表抗跌`;
+  return `大盤跌 10%，這檔平均約${b >= 0 ? "跌" : "漲"} ${N(Math.abs(b) * 10, 0)}%${cc}`;
 });
 
 const revCols = [

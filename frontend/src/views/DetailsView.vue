@@ -25,8 +25,9 @@
       <div class="card rules-list">
         <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
         <div><span class="chip">台股個股</span>
-          <template v-if="keptNames.length">{{ keptNames.join("、") }}，每天照自己的條件列出，跟大盤強弱無關。</template>
-          <template v-else>目前沒有留下來的型態。</template>
+          <template v-if="liveNames.length">只用實際下單的型態：{{ liveNames.join("、") }}，每天照自己的條件列出，跟大盤強弱無關。</template>
+          <template v-else>目前沒有實際下單的型態，個股那份先空著。</template>
+          <template v-if="watchNames.length">觀察中（只記錄，不下單）：{{ watchNames.join("、") }}。</template>
         </div>
         <div><span class="chip">美股</span>QQQ 收盤站上 200 日線 1% 以上持有，跌破 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
       </div>
@@ -39,7 +40,7 @@
           <span>年化：2015–21／2022 後</span><span>最大跌幅</span>
         </div>
         <button v-for="p in d.portfolios" :key="p.id" class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
-          <span class="pname">{{ p.name }}<span v-if="keptMark(p.id)" class="kept">留下</span>
+          <span class="pname">{{ p.name }}<span v-if="keptMark(p.id)" class="kept">實際下單</span>
             <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
           </span>
           <span class="num cagr">
@@ -109,15 +110,22 @@
 
     <section class="pats">
       <h2>台股個股型態回測</h2>
+      <div v-if="biases.length" class="card biases">
+        <strong>這些回測數字會偏樂觀的地方</strong>
+        <ul class="muted"><li v-for="b in biases" :key="b">{{ b }}</li></ul>
+      </div>
       <div class="card list">
+        <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 後</span></div>
         <div v-for="(p, k) in d.patterns" :key="k" class="prow static">
-          <span class="pname">{{ p.name }}<span v-if="p.kept" class="kept">留下</span><span v-else class="muted live">不用</span></span>
+          <span class="pname">{{ p.name }}<span class="kept" :class="statusOf(p)">{{ STATUS[statusOf(p)] }}</span>
+            <span v-if="(p.status_reasons || []).length" class="muted live">{{ p.status_reasons.join("；") }}</span></span>
           <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
           <span class="num dd">{{ pct(p.best.out_of_sample.max_drawdown, 0) }}</span>
         </div>
         <div v-if="!Object.keys(d.patterns || {}).length" class="muted prow static">還沒有完整資料的回測結果。</div>
       </div>
-      <p class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。兩段都要贏過 0050 一直抱才留下。</p>
+      <p v-if="hasStatus" class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。實際下單＝網站和模擬帳戶真的會買；觀察＝每天照樣算、記錄，但不下單；不用＝回測就沒過。狀態是回測程式照事先寫好的規則決定的，原因寫在每個型態下面。</p>
+      <p v-else class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。兩段都要贏過 0050 一直抱才實際下單。</p>
     </section>
   </div>
 </template>
@@ -152,8 +160,15 @@ const usSeries = computed(() => {
 });
 
 const bt = (p, period, key) => p.backtest?.[period]?.[key] ?? null;
-const keptNames = computed(() => Object.values(d.value?.patterns || {}).filter((p) => p.kept).map((p) => p.name));
-const keptMark = (id) => (d.value.patterns?.[id] ? (d.value.patterns[id].kept ? " ✓" : "") : "");
+// 型態狀態：live＝實際下單、watch＝觀察、out＝不用。舊的回測結果沒有 status，就照 kept（留下＝實際下單）
+const STATUS = { live: "實際下單", watch: "觀察", out: "不用" };
+const statusOf = (p) => (p && STATUS[p.status] ? p.status : p?.kept ? "live" : "out");
+const namesWith = (st) => Object.values(d.value?.patterns || {}).filter((p) => statusOf(p) === st).map((p) => p.name);
+const liveNames = computed(() => namesWith("live"));
+const watchNames = computed(() => namesWith("watch"));
+const hasStatus = computed(() => Object.values(d.value?.patterns || {}).some((p) => p.status));
+const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
+const keptMark = (id) => (d.value.patterns?.[id] ? (statusOf(d.value.patterns[id]) === "live" ? " ✓" : "") : "");
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
 const etfText = computed(() => {
   const r = d.value?.etf_rule;
@@ -211,6 +226,10 @@ onMounted(async () => {
 .dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
 .us .prow { grid-template-columns: 1fr auto; }
 .kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
+.kept.watch { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.kept.out { color: var(--muted); border-color: var(--line); }
+.biases { font-size: 0.88rem; line-height: 1.55; }
+.biases ul { margin: 6px 0 0; padding-left: 20px; }
 .note { margin: -4px 4px 12px; font-size: 0.82rem; line-height: 1.5; }
 .small { font-size: 0.82rem; }
 .sub { margin-top: 12px; }

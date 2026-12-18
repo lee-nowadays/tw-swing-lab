@@ -1,0 +1,39 @@
+// 資料新鮮度（/api/freshness）：全站共用，載入一次。讀不到就當作沒有，不影響其他東西。
+import { api } from "./api.js";
+
+let p = null;
+export function getFreshness(fresh = false) {
+  if (fresh || !p) p = api.get("/freshness").catch((e) => { p = null; throw e; });
+  return p;
+}
+
+const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
+
+// 價格資料比「現在應該要有的那天」舊：回傳一句話，沒過期回傳空字串
+export function staleText(f) {
+  if (!f) return "";
+  const got = f.datasets?.prices?.date;
+  if (!got) return f.expected ? `還沒有收盤資料，應該已有 ${md(f.expected)} 的收盤資料。` : "";
+  if (!(f.stale || (f.expected && got < f.expected))) return "";
+  return `資料停在 ${md(got)}，應該已有 ${md(f.expected)} 的收盤資料。每天的更新可能沒跑完，晚上 8 點以後再打開看看。`;
+}
+
+// 有哪幾天的資料還沒收齊（來源失敗或家數太少）
+export function incompleteText(f) {
+  const days = f?.incomplete_days || [];
+  if (!days.length) return "";
+  return `${days.map(md).join("、")} 的資料還沒收齊，燈號照算，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
+}
+
+// 月營收收了幾家：{ month: "2026-11", reported, prev_reported, complete }
+export function revenueText(rv) {
+  if (!rv || rv.reported == null) return "";
+  const m = rv.month ? `${Number(String(rv.month).slice(5, 7))} 月營收` : "營收";
+  const prev = rv.prev_reported != null ? `／上月 ${rv.prev_reported.toLocaleString("zh-TW")} 家` : "";
+  return `${m}已收 ${rv.reported.toLocaleString("zh-TW")} 家${prev}${rv.complete === false ? "，還沒收齊" : ""}`;
+}
+
+// 歷史資料天數不夠：「資料累積中（還差 N 天）」；夠了回傳空字串
+export function accumText(have, need) {
+  return have >= need ? "" : `資料累積中（還差 ${need - Math.max(0, have || 0)} 天）`;
+}

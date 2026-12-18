@@ -326,26 +326,58 @@ def _wide(credit: pd.DataFrame, col: str) -> pd.DataFrame:
     return credit.pivot_table(index="date", columns="stock_id", values=col, aggfunc="last").sort_index()
 
 
+def _on_calendar(W: pd.DataFrame, panel) -> pd.DataFrame:
+    """把融資券表排到交易日上（照加權指數有資料的日子）：中間整段沒抓到的日子是空的，不會把前後接起來。"""
+    if panel is None or not len(W):
+        return W
+    cal = [str(d) for d in panel.dates if str(d) >= str(W.index[0])]
+    days = sorted(set(cal) | {str(d) for d in W.index})
+    days = [d for d in days if d <= str(W.index[-1])]
+    return W.reindex(days)
+
+
+def credit_run(credit: pd.DataFrame, panel) -> int:
+    """融資券資料從最新一天往回連續有幾個交易日（中間斷掉就停）。5 日變化要連續 6 天才算得出來。"""
+    if credit is None or credit.empty:
+        return 0
+    have = set(str(d) for d in credit["date"].unique())
+    days = sorted(have | ({str(d) for d in panel.dates} if panel is not None else set()))
+    days = [d for d in days if d <= max(have)]
+    n = 0
+    for d in reversed(days):
+        if d not in have:
+            break
+        n += 1
+    return n
+
+
 def stock_metrics(credit: pd.DataFrame, panel) -> pd.DataFrame:
-    """每檔最新一天：融資餘額、5 日增減、使用率、券資比、借券賣出餘額和 5 日增減、借券回補天數。"""
+    """每檔最新一天：融資餘額、5 日增減、使用率、券資比、借券賣出餘額和 5 日增減、借券回補天數。
+    5 日、20 日變化照交易日曆找「5 個交易日前那一天」，那天沒資料就是空的（不往回多數幾筆湊）。"""
     if credit is None or credit.empty:
         return pd.DataFrame()
-    M, S, L = _wide(credit, "margin"), _wide(credit, "short"), _wide(credit, "sbl")
-    lim = _wide(credit, "margin_limit")
+    M, S, L = (_on_calendar(_wide(credit, c), panel) for c in ("margin", "short", "sbl"))
+    lim = _on_calendar(_wide(credit, "margin_limit"), panel)
     out = pd.DataFrame(index=M.columns.union(L.columns))
 
+    def filled(W):
+        # 個股某天沒列出來，用前幾天的補（最多 3 天）；整天沒抓到的日子維持空的
+        F = W.ffill(limit=3)
+        F.loc[~W.notna().any(axis=1)] = np.nan
+        return F
+
     def last(W):
-        return W.ffill(limit=3).iloc[-1] if len(W) else pd.Series(dtype=float)
+        return filled(W).iloc[-1] if len(W) else pd.Series(dtype=float)
+
+    def ago(W, k):
+        return filled(W).iloc[-1 - k] if len(W) > k else pd.Series(dtype=float)
 
     def chg(W, k):
-        if len(W) <= k:
-            return pd.Series(dtype=float)
-        W = W.ffill(limit=3)
-        return W.iloc[-1] - W.iloc[-1 - k]
+        return last(W) - ago(W, k) if len(W) > k else pd.Series(dtype=float)
 
     out["mb"] = last(M)
     out["md5"] = chg(M, 5)
-    prev5 = M.ffill(limit=3).iloc[-6] if len(M) > 5 else pd.Series(dtype=float)
+    prev5 = ago(M, 5)
     out["mp5"] = out["md5"] / prev5.where(prev5 >= 100) * 100  # 融資 100 張以下的不算百分比
     out["mu"] = last(M) / last(lim).where(last(lim) > 0) * 100
     out["sb"] = last(S)
@@ -368,8 +400,13 @@ def market_view(credit: pd.DataFrame, chips: dict[str, dict], panel, names: dict
     """首頁「籌碼」區：期貨、選擇權、買賣權比、融資餘額的走勢，加上借券和融資變化最大的個股。"""
     from twswing.web.dashboard import r
 
-    dates = sorted(chips)[-days:]
-    pick = lambda f: [f(chips[d]) for d in dates]  # noqa: E731
+    dates = sorted(chips)
+    if panel is not None and dates:
+        # 排到交易日上：中間沒抓到的日子是空的，圖會斷開、「5 天前」也照日期找
+        cal = {str(d) for d in panel.dates if dates[0] <= str(d) <= dates[-1]}
+        dates = sorted(cal | set(dates))
+    dates = dates[-days:]
+    pick = lambda f: [f(chips[d]) if d in chips else None for d in dates]  # noqa: E731
 
     def g(*path):
         def f(x):
@@ -396,7 +433,10 @@ def market_view(credit: pd.DataFrame, chips: dict[str, dict], panel, names: dict
     if not m.empty:
         if credit is not None and not credit.empty:
             out["credit_date"] = str(credit["date"].max())
-            L = _wide(credit, "sbl").ffill(limit=3)
+            out["credit_run"] = credit_run(credit, panel)
+            L0 = _on_calendar(_wide(credit, "sbl"), panel)
+            L = L0.ffill(limit=3)
+            L.loc[~L0.notna().any(axis=1)] = np.nan  # 整天沒抓到的日子維持空的，圖會斷開
             cnt = L.notna().sum(axis=1)
             tot = L.sum(axis=1).where(cnt >= cnt.max() * 0.8)  # 少一個市場（上櫃沒抓到）的日子不畫
             out["sbl_total"] = {"dates": [str(i) for i in tot.index[-days:]],

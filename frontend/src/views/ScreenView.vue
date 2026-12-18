@@ -12,6 +12,7 @@
         {{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></button>
     </nav>
     <p class="why">{{ current.why }}</p>
+    <p v-if="caveat" class="why warn">{{ caveat }}</p>
 
     <div class="filters">
       <input v-model.trim="q" type="search" placeholder="代號或名稱" aria-label="搜尋股票" />
@@ -32,7 +33,8 @@
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh"
         :row-key="(r) => r.id" />
     </div>
-    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格。
+    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
+      Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
       信用欄是 {{ S0.credit_date || "—" }} 的融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
   </div>
@@ -45,6 +47,7 @@ import Loading from "../components/Loading.vue";
 import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
+import { accumText, revenueText } from "../freshness.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -63,18 +66,29 @@ const presets = [
   { k: "watch", n: "★ 自選", why: "你加的自選股。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
-  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev" },
+  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
-  { k: "sbl", n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr" },
-  { k: "cover", n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr" },
+  { k: "sbl", n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
+  { k: "cover", n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr", need: 6 },
   { k: "squeeze", n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
-  { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr" },
+  { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
   { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20" },
 ];
 const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
 const current = computed(() => presets.find((p) => p.k === preset.value));
+// 資料還不夠或還沒收齊的篩選，先說一聲，免得以為「沒有股票符合」
+const caveat = computed(() => {
+  const p = current.value, s = S0.value;
+  if (p.need && s.credit_run != null && s.credit_run < p.need) {
+    return `融資券資料最近才開始存，連續 ${s.credit_run} 天，5 日變化${accumText(s.credit_run, p.need)}，這個篩選暫時會是空的。`;
+  }
+  if ((p.rev || view.value === "rev") && s.rev_coverage?.complete === false) {
+    return `${revenueText({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null })}，還沒公布的公司不會出現在這裡。`;
+  }
+  return "";
+});
 const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];
 const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
 function setQ(x) {
@@ -114,6 +128,7 @@ const colsBy = {
     { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
     { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr" },
     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0) }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2) },
+    { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2) },
   ],
   flow: [
     pc("f5", "外資 5 日", 2), pc("f20", "外資 20 日", 2), { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
@@ -152,4 +167,5 @@ const sortCol = computed(() => {
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }
 .small { font-size: 0.78rem; }
+.warn { color: var(--warn); }
 </style>

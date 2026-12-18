@@ -145,6 +145,7 @@ def test_screener_stock_and_watchlist_api(frames, tmp_path, monkeypatch):
     assert d["bars"][0]["rel"] == pytest.approx(100.0)
     assert d["flows"] and d["revenue"][-1]["yoy"] == pytest.approx(50.0, abs=0.1)
     assert all(x["ind"] == d["ind"] for x in d["peers"])
+    assert "corr" in d["metrics"] and "credit_run" in d and "credit_chg5" in d
     assert c.get("/api/stock/9999", headers=h).status_code == 404
     assert c.get("/api/watchlist", headers=h).json() == {"ids": []}
     assert c.put("/api/watchlist", json={"ids": ["2330", " 2330", "00631l"]}, headers=h).json() == {
@@ -159,3 +160,24 @@ def test_revenue_last_year_empty_column(frames):
     rev.loc[rev.index[rev["date"] == latest][:3], "revenue_last_year"] = 0.0
     out = dashboard.compute(**{**frames, "revenue": rev})
     assert "revenue_error" not in out and out["revenue"]["with_yoy"] > 0
+
+
+def test_pattern_status_and_biases_in_api(tmp_path, monkeypatch):
+    """型態狀態：新的回測結果有 status，舊的沒有（前端照 kept）；已知偏差列在 backtest_meta。"""
+    eng = db.get_engine(f"sqlite:///{tmp_path / 'p.sqlite'}")
+    db.init_db(eng)
+    best = {"in_sample": {"cagr": 0.1}, "out_of_sample": {"cagr": 0.05, "max_drawdown": -0.2}}
+    bt = {"patterns": {"old": {"name": "舊", "kept": True, "best": best},
+                       "w": {"name": "觀察的", "kept": False, "best": best, "status": "watch", "status_reasons": ["改過"]}},
+          "known_biases": ["存活者偏差"]}
+    db.set_kv(eng, "backtest", bt)
+    monkeypatch.setattr(api, "_engine", eng)
+    monkeypatch.setenv("API_KEY", "secret")
+    c = TestClient(api.app)
+    d = c.get("/api/portfolios", headers={"X-Api-Key": "secret"}).json()
+    assert d["patterns"]["old"]["status"] is None and d["patterns"]["old"]["kept"] is True
+    assert d["patterns"]["w"]["status"] == "watch" and d["patterns"]["w"]["status_reasons"] == ["改過"]
+    assert d["backtest_meta"]["known_biases"] == ["存活者偏差"]
+    assert api.pattern_list(bt) == [{"key": "old", "name": "舊", "status": "live", "status_reasons": []},
+                                    {"key": "w", "name": "觀察的", "status": "watch", "status_reasons": ["改過"]}]
+    assert api.pattern_list({}) == []

@@ -102,6 +102,7 @@
     <p v-if="!stocksOn && pickedStocks.length" class="muted note">
       今天有 {{ pickedStocks.length }} 檔個股候選，你選的配法不買個股（回測裡加上個股沒有比只拿 ETF 好）。想試可以在「我的錢」改成有個股的配法。
     </p>
+    <p v-if="patternLine && (stocksOn || pickedStocks.length)" class="muted note">{{ patternLine }}</p>
 
     <!-- 每年 1 月調回配法 -->
     <div v-if="rebal" class="card">
@@ -515,6 +516,15 @@ const sellCards = computed(() => {
 });
 
 // ---------- 要買 ----------
+// 個股候選只來自回測「實際下單」的型態（status；舊的回測結果沒有 status，後端照 kept 換好）
+const patternLine = computed(() => {
+  const ps = data.value?.patterns || [];
+  if (!ps.length) return "";
+  const live = ps.filter((p) => p.status === "live").map((p) => p.name);
+  const watch = ps.filter((p) => p.status === "watch").map((p) => p.name);
+  const a = live.length ? `個股候選只用回測「實際下單」的型態：${live.join("、")}。` : "目前沒有回測「實際下單」的型態，個股那份先不買。";
+  return a + (watch.length ? `觀察中的（${watch.join("、")}）只記錄，不列出來。` : "");
+});
 const pickedStocks = computed(() => (data.value?.picks || []).filter((p) => p.kind === "stock" && !heldStockIds.value.has(p.stock_id)));
 const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));
 

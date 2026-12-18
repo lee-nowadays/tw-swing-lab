@@ -16,8 +16,12 @@
               :height="Math.max(1, Math.abs(y(v) - y(0)))" :style="{ fill: color(s, v) }" />
           </template>
         </g>
-        <path v-else :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :stroke-width="s.sw || 2"
-          stroke-linejoin="round" :stroke-dasharray="s.dash || ''" />
+        <template v-else>
+          <path :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :stroke-width="s.sw || 2"
+            stroke-linejoin="round" :stroke-dasharray="s.dash || ''" />
+          <!-- 前後都沒資料的單獨一天畫不出線，畫一個小點 -->
+          <circle v-for="i in isolated(s.v)" :key="'p' + i" :cx="x(i)" :cy="y(s.v[i])" r="2.5" :style="{ fill: s.c }" />
+        </template>
       </template>
       <template v-if="hover != null">
         <line :x1="x(hover)" :x2="x(hover)" :y1="m.t" :y2="m.t + ih" class="cross" />
@@ -100,6 +104,7 @@ const path = (vals) => {
   });
   return d;
 };
+const isolated = (vals) => vals.map((v, i) => (v != null && vals[i - 1] == null && vals[i + 1] == null ? i : -1)).filter((i) => i >= 0);
 const color = (s, v) => (typeof s.c === "function" ? s.c(v) : s.c);
 function move(e) {
   const r = e.currentTarget.getBoundingClientRect();

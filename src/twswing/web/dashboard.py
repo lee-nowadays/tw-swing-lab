@@ -11,6 +11,8 @@ import argparse
 import json
 import sys
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,6 +22,13 @@ from twswing.analysis.regime import compute_regime
 
 SERIES_DAYS = 250
 LIQUID_TURNOVER = 50_000_000
+# 「加權指數 vs 一般股票」：基期前 20 日平均成交值 2,000 萬以上的普通股才算（排除幾乎沒成交的股票），固定值不調
+EQ_MIN_TURNOVER = 20_000_000
+EQ_PERIODS = (60, 120, 250)
+# 52 週新高：首頁家數和選股表「距 52 週高」同一個口徑：上市滿 250 個交易日，收盤（還原）≥ 近 250 天最高收盤
+H52_DAYS = 250
+REVENUE_COMPLETE = 0.95  # 最新月份家數不到上個月的 95% 算還沒收齊（和每日更新的 freshness 一樣）
+INDUSTRY_CSV = Path(__file__).resolve().parents[3] / "data" / "industry.csv"
 
 
 def r(x, n=4):
@@ -45,7 +54,7 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
                         revenue if revenue is not None and not revenue.empty else None, stocks)
     dates = [str(d) for d in panel.dates]
     out: dict = {"date": dates[-1], "dates": dates[-SERIES_DAYS:]}
-    ind = dict(zip(stocks["stock_id"], norm_industry(stocks["industry"])))
+    ind = dict(zip(stocks["stock_id"], display_industry(stocks)))
     common = panel.stocks()
     C = panel.close[common]
     H = panel.high[common]
@@ -64,10 +73,10 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
         "open": series(panel.open["TAIEX"], 2), "high": series(panel.high["TAIEX"], 2),
         "low": series(panel.low["TAIEX"], 2),
     }
-    med = ret.median(axis=1).fillna(0)
-    out["eq_median_index"] = series((1 + med.iloc[-SERIES_DAYS:]).cumprod() * 100, 2)
     tw_ret = m / m.shift(1) - 1
     out["taiex_index"] = series((1 + tw_ret.fillna(0).iloc[-SERIES_DAYS:]).cumprod() * 100, 2)
+    out["eq_vs_index"] = {"min_turnover": EQ_MIN_TURNOVER,
+                          "periods": {str(k): equal_vs_index(C, TO, m, k) for k in EQ_PERIODS if len(C) > k}}
 
     # ---------- 寬度 ----------
     br = {}
@@ -85,8 +94,8 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     br["ad_line"] = series(net.iloc[-SERIES_DAYS:].cumsum(), 0)
     ratio = net / traded.sum(axis=1).replace(0, np.nan) * 1000
     br["mcclellan"] = series(ratio.ewm(span=19, adjust=False).mean() - ratio.ewm(span=39, adjust=False).mean(), 1)
-    hi250 = C.rolling(250, min_periods=250).max()
-    lo250 = C.rolling(250, min_periods=250).min()
+    hi250 = high_52w(C)
+    lo250 = high_52w(-C).mul(-1)
     nh = ((C >= hi250) & hi250.notna()).sum(axis=1)
     nl = ((C <= lo250) & lo250.notna()).sum(axis=1)
     br["new_high"] = series(nh, 0)
@@ -316,6 +325,54 @@ def norm_industry(col: pd.Series) -> pd.Series:
     return raw.map(one)
 
 
+@lru_cache(maxsize=1)
+def industry_table(path: str | None = None) -> dict[str, str]:
+    """data/industry.csv（證交所、櫃買中心公開的上市櫃公司基本資料）：代號 → 產業別。讀不到就是空的。"""
+    try:
+        df = pd.read_csv(path or INDUSTRY_CSV, dtype=str).dropna(subset=["stock_id", "industry"])
+    except (OSError, ValueError, KeyError):
+        return {}
+    df["industry"] = df["industry"].str.strip()
+    df = df[df["industry"] != ""]
+    return dict(zip(df["stock_id"].str.strip(), df["industry"]))
+
+
+def display_industry(stocks: pd.DataFrame, table: dict[str, str] | None = None) -> pd.Series:
+    """顯示用的產業別（類股、法人依類股、同業、營收依產業、選股表）：data/industry.csv 優先，
+    沒有的才用資料庫的產業別。只給人看和同產業比較，普通股的判斷不看這個。"""
+    base = norm_industry(stocks["industry"])
+    t = industry_table() if table is None else table
+    fromcsv = stocks["stock_id"].astype(str).str.strip().map(t)
+    return fromcsv.where(fromcsv.notna(), base)
+
+
+def high_52w(C: pd.DataFrame) -> pd.Series:
+    """每天的近 250 個交易日最高收盤；上市不滿 250 個交易日的是 NaN（首頁新高家數、選股表距 52 週高共用）。"""
+    age = C.notna().cumsum().gt(0).cumsum()  # 第一次有收盤起算的交易日數
+    return C.rolling(H52_DAYS, min_periods=1).max().where(age >= H52_DAYS)
+
+
+def equal_vs_index(C: pd.DataFrame, TO: pd.DataFrame, market: pd.Series, days: int,
+                   min_turnover: float = EQ_MIN_TURNOVER) -> dict:
+    """「加權指數 vs 一般股票」：基期（days 個交易日前）那天有收盤、基期前 20 日平均成交值夠的普通股，
+    每檔各自從基期抱到每一天的累積報酬，取中位數；另算等權平均（每檔放一樣多的錢，每天調回一樣多）。
+    基期後才上市的不算；中途下市、停牌的停在最後一個收盤，不會突然把線拉上拉下。基期＝100。"""
+    b = len(C) - 1 - days
+    liquid = TO.iloc[max(0, b - 19):b + 1].mean() >= min_turnover
+    ids = C.columns[C.iloc[b].notna() & liquid.reindex(C.columns, fill_value=False)]
+    P = C[ids].iloc[b:]
+    cum = P.ffill() / P.iloc[0]
+    alive = P.notna().iloc[::-1].cummax().iloc[::-1]  # 之後還有收盤＝還沒下市
+    Pf = P.ffill().where(alive)  # 停牌那幾天當沒漲跌，復牌那天的漲跌照算；下市後不算
+    daily = (Pf / Pf.shift(1) - 1).iloc[1:]
+    ew = pd.concat([pd.Series([1.0], index=P.index[:1]), (1 + daily.mean(axis=1).fillna(0)).cumprod()])
+    mk = market.iloc[b:]
+    return {"start": str(P.index[0]), "n": int(len(ids)), "dates": [str(d) for d in P.index],
+            "taiex": series(mk / mk.iloc[0] * 100, 2, days + 1),
+            "median": series(cum.median(axis=1) * 100, 2, days + 1),
+            "mean": series(ew * 100, 2, days + 1)}
+
+
 def _wide_inst(inst, col, dates):
     i = inst.copy()
     i["stock_id"] = i["stock_id"].astype(str)
@@ -404,9 +461,11 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
                        "total_yoy": r(tot_yoy * 100, 1), "high12": int(sub["high12"].sum())})
     semi = df[(df["ind"] == "半導體業") & has_yoy]
     ex_tsmc = semi.drop(index="2330", errors="ignore")
+    prev_n = int(w.loc[prev].notna().sum()) if prev is not None and prev in w.index else None
     return {
         "latest_month": latest, "prev_month": prev,
         "reported": int(len(cur)), "reported_common": int(len(df)), "with_yoy": int(has_yoy.sum()),
+        "prev_reported": prev_n, "complete": prev_n is None or len(cur) >= prev_n * REVENUE_COMPLETE,
         "pos_yoy_pct": r((df.loc[has_yoy, "yoy"] > 0).mean() * 100, 1),
         "median_yoy": r(df.loc[has_yoy, "yoy"].median() * 100, 1),
         "high12_count": int(df["high12"].fillna(False).sum()),

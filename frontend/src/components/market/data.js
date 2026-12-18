@@ -7,7 +7,8 @@ export function getScreener() {
   if (!screenerPromise) {
     screenerPromise = api.get("/screener").then((s) => {
       const rows = s.data.map((v) => Object.fromEntries(s.cols.map((k, i) => [k, v[i]])));
-      return { date: s.date, rev_month: s.rev_month, rows, byId: new Map(rows.map((r) => [r.id, r])) };
+      return { date: s.date, rev_month: s.rev_month, rev_coverage: s.rev_coverage, credit_date: s.credit_date,
+        credit_run: s.credit_run, rows, byId: new Map(rows.map((r) => [r.id, r])) };
     }).catch((e) => { screenerPromise = null; throw e; });
   }
   return screenerPromise;

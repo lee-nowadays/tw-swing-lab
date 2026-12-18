@@ -107,7 +107,18 @@ def today():
         "core": core_info(e, day, (m["detail"] or {}).get("etf_target")),
         "calendar": calendar_info(holidays),
         "us": us_today(e),
+        "patterns": pattern_list(db.get_kv(e, "backtest", {}) or {}),
     }
+
+
+def pattern_list(bt: dict) -> list[dict]:
+    """回測裡每個個股型態的狀態：live＝實際下單、watch＝觀察、out＝不用。
+    舊的回測結果沒有 status，就照 kept 給（kept＝實際下單，其他＝不用），前端也是這樣處理。"""
+    out = []
+    for k, v in (bt.get("patterns") or {}).items():
+        status = v.get("status") or ("live" if v.get("kept") else "out")
+        out.append({"key": k, "name": v.get("name", k), "status": status, "status_reasons": v.get("status_reasons") or []})
+    return out
 
 
 # ---------- 資料新鮮度 ----------
@@ -591,8 +602,10 @@ def list_portfolios():
                          "live_return": None, "backtest": {k: p.get(k) for k in ("in_sample", "out_of_sample", "all")}})
     rows.sort(key=lambda r: order.get(r["id"], 99))
     return {"portfolios": rows, "backtest_meta": {k: bt.get(k) for k in ("generated_at", "data_through", "periods",
-                                                                         "has_stocks", "light_share")},
-            "patterns": {k: {"name": v["name"], "kept": v["kept"], "best": v["best"]}
+                                                                         "has_stocks", "light_share", "known_biases")},
+            # status／status_reasons：舊的回測結果沒有這兩個欄位，就是 None（前端照 kept 顯示）
+            "patterns": {k: {"name": v["name"], "kept": v.get("kept", False), "best": v["best"],
+                             "status": v.get("status"), "status_reasons": v.get("status_reasons")}
                          for k, v in (bt.get("patterns") or {}).items()},
             "etf_rule": (bt.get("config") or {}).get("etf_rule")}
 
