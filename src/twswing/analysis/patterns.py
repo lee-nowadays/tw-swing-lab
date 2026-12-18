@@ -62,6 +62,7 @@ class Signals:
     entry: pd.DataFrame
     stop: pd.DataFrame
     reason: str
+    capped: pd.DataFrame | None = None  # 型態算出的停損比 max_stop 還遠、被截到上限的格子
 
 
 class Features:

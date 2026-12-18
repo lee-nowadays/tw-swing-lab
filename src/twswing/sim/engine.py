@@ -48,8 +48,10 @@ class Position:
     entry_price: float
     entry_date: str
     stop: float | None = None
-    tag: str = ""  # 進場的型態或規則
+    tag: str = ""  # 進場的型態名稱（例如 "pullback"）或規則；舊資料是 "pullback:0"
     days: int = 0
+    trail_ma: int | None = None  # 進場時這個型態的出場均線（之後改設定也照這個出場）
+    max_stop: float | None = None  # 進場時這個型態的停損上限
 
 
 @dataclass
@@ -61,6 +63,8 @@ class Order:
     tag: str = ""
     reason: str = ""
     add: bool = False  # True = 已經持有也加碼（年度再平衡用）
+    trail_ma: int | None = None  # 個股型態：出場均線，成交後存進持倉
+    max_stop: float | None = None
 
 
 @dataclass
@@ -249,7 +253,8 @@ class Engine:
                 old.shares = total
             else:
                 stop = o.stop if o.stop is not None and not math.isnan(o.stop) else None
-                state.positions[o.sid] = Position(o.sid, shares, (value + fee) / shares, self.book.dates[i], stop, o.tag)
+                state.positions[o.sid] = Position(o.sid, shares, (value + fee) / shares, self.book.dates[i], stop, o.tag,
+                                                  trail_ma=o.trail_ma, max_stop=o.max_stop)
             trades.append(Trade(self.book.dates[i], o.sid, "buy", shares, price, o.reason, None, fee, self.label))
         state.pending = keep
 
