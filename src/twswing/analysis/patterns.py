@@ -120,15 +120,22 @@ def vcp(f: Features, p: PatternParams) -> Signals:
     return Signals(entry, stop, "波動收縮後帶量突破")
 
 
+PULLBACK_MAX_EXTENSION = 0.15  # 拉回型態：收盤離 20 日線最多 15%（固定值，不進參數格點）
+
+
 def pullback(f: Features, p: PatternParams) -> Signals:
     m = p.opt("ma", 20)
     tol = p.opt("tol", 0.02)
     c, h, l = f.c, f.h, f.l
     ma_p, ma50, ma200 = f.ma(m), f.ma(50), f.ma(200)
     trend = (c > ma200) & (ma50 > ma200) & (ma50 > ma50.shift(10))
-    touched = (l.rolling(5).min() <= ma_p * (1 + tol)) & (l.rolling(5).min() >= ma50 * 0.97)
+    # 逐日判斷：近 5 天內有一天的低點碰到「那一天」的均線（舊寫法拿 5 天最低點比今天的均線，
+    # 一路噴出、均線跟著往上時也會算成碰到）
+    touch_day = (l <= ma_p * (1 + tol)).astype(float).where(ma_p.notna())
+    touched = (touch_day.rolling(5).max() == 1) & (l.rolling(5).min() >= ma50 * 0.97)
+    not_extended = c <= f.ma(20) * (1 + PULLBACK_MAX_EXTENSION)
     turn = (c > h.shift(1)) & (c > ma_p)
-    entry = trend & touched & turn & f.liquid
+    entry = trend & touched & not_extended & turn & f.liquid
     stop = f.cap_stop(l.rolling(5).min() * 0.99, p.max_stop)
     return Signals(entry, stop, f"上升趨勢中拉回 {m} 日線後轉強")
 
