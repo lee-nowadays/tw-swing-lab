@@ -1,4 +1,4 @@
-"""六種個股型態。每種回傳收盤後的進場訊號（寬表 bool）與建議停損價（寬表）。
+"""六種個股型態（第三輪只剩新高突破在算，其他五種移除、程式留著給重驗，見 active_patterns）。每種回傳收盤後的進場訊號（寬表 bool）與建議停損價（寬表）。
 
 只看流動性夠的股票（20 日平均成交值 ≥ 5,000 萬）。訊號都只用當天收盤（含）以前的資料，
 隔天開盤才進場。價格是還原價，所以當天的停損價就是實際股價。
@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from twswing.analysis.panel import Panel
+from twswing.status import REMOVED_PATTERNS
 
 MIN_TURNOVER = 50_000_000
 UNIVERSE_TOP_N = 250  # 跟網站 web/daily.py liquid_ids 一樣：近 40 個日曆天平均成交值前 250 名
@@ -200,6 +201,13 @@ PATTERNS = {
     "revenue": (revenue, "月營收新高"),
     "institutional": (institutional, "法人連續買超"),
 }
+
+
+
+def active_patterns() -> list[str]:
+    """每天要算、回測要選的型態（第三輪移除的不算，程式留著給重驗，見 twswing.status.REMOVED_PATTERNS）。"""
+    return [k for k in PATTERNS if k not in REMOVED_PATTERNS]
+
 
 PATTERN_OPTS = {
     "vcp": {"window": [8, 12], "tight": [0.08, 0.12]},

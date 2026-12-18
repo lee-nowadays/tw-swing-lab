@@ -1,0 +1,109 @@
+"""策略狀態（第三輪共識）：實際下單／模擬實驗／基準／移除，沒有「觀察」。
+
+- live（實際下單）：網站叫你用真錢照做的（ETF 新買點、美股 QQQ 200 日線）。
+- paper（模擬實驗）：一定在模擬帳戶裡每天跑，從登記日起算 6 個月。期滿過 E9 才提出來談真錢；
+  沒過、或期中觸發 E10 就移除，不延期。實際下單的觸發 E10 會退回模擬實驗，重新計 6 個月。
+- benchmark（基準）：只拿來比的（0050 一直抱、舊正二滿倉、美股買進持有）。
+- removed（移除）：每天不算、網站拿掉；程式留著，有的只留一行歷史數字當對照。
+
+這個模組只放登記資料和小工具，不讀資料庫、不 import 重的東西，後端各處和測試都可以用。
+"""
+
+from __future__ import annotations
+
+import calendar
+from datetime import date
+
+STATUS_NAMES = {"live": "實際下單", "paper": "模擬實驗", "benchmark": "基準", "removed": "移除"}
+EXPERIMENT_MONTHS = 6
+
+# 模擬實驗登記：id → 登記日（期限從這天起算 EXPERIMENT_MONTHS 個月）
+EXPERIMENTS = {
+    "breakout": "2026-12-18",  # 新高突破（個股型態，核心加衛星的個股那三成也用它）
+    "core_satellite": "2026-12-18",  # 核心加衛星（模擬帳戶「七成跟規則＋個股」）
+    "qld_vol": "2026-12-18",  # 美股 QLD 波動度版
+}
+
+# 第三輪移除的個股型態：每天不算、不列候選、網站和 config 拿掉。程式（analysis/patterns.py）留著，
+# 法人連續買超等全市場法人資料補完後，用 RECHECK_PARAMS 的同一組參數重驗一次（backtest --recheck）。
+REMOVED_PATTERNS = {
+    "vcp": "樣本內不及格",
+    "pullback": "樣本內不及格",
+    "momentum": "樣本內不及格",
+    "revenue": "兩種樣本外的年化都約 8%，不到 0050 同期的一半",
+    "institutional": "樣本內的法人資料只有曾進前 200 名的股票；全市場法人補完後用同一組參數重驗一次，"
+                     "樣本內和兩種樣本外都過才進模擬實驗，沒過直接移除",
+}
+
+# 移除時設定檔裡各型態的參數（PatternParams.to_dict 的格式）。用途：
+# 1. 法人連續買超重驗只能用這一組（research/backtest.py 的 RECHECK_PARAMS）
+# 2. 手上已經有的持股（照當時的型態買的）出場提醒照舊用當時的出場均線，不因為移除就改掉
+REMOVED_PATTERN_PARAMS = {
+    "vcp": {"pattern": "vcp", "trail_ma": 50, "max_stop": 0.1, "opts": {"tight": 0.12, "window": 8}},
+    "pullback": {"pattern": "pullback", "trail_ma": 50, "max_stop": 0.1, "opts": {"ma": 20, "tol": 0.03}},
+    "momentum": {"pattern": "momentum", "trail_ma": 50, "max_stop": 0.1, "opts": {"top": 0.95}},
+    "revenue": {"pattern": "revenue", "trail_ma": 20, "max_stop": 0.1, "opts": {"yoy": 0.2}},
+    "institutional": {"pattern": "institutional", "trail_ma": 50, "max_stop": 0.1, "opts": {"days": 3, "who": "trust"}},
+}
+
+# 已移除、但研究頁留一行歷史數字當對照的（美股回測 results/us_backtest.json 的 id）
+REMOVED_REFERENCE = {
+    "tqqq_vol": "已移除，只留對照（跟 QLD 版同一個訊號只差槓桿，三倍的合成資料誤差更大、換手更多）",
+}
+
+# 10 組模擬組合（現在剩下的）各自的狀態；個股單一型態的組合照型態的狀態
+PORTFOLIO_STATUS = {
+    "etf": "live",
+    "core_satellite": "paper",
+    "hold_0050": "benchmark",
+    "old_d6": "benchmark",
+}
+
+# 模擬帳戶配法 → 對應的模擬實驗
+PLAN_EXPERIMENT = {"stocks": "core_satellite"}
+
+# 已拿掉的模擬帳戶配法：資料庫裡的舊帳戶不刪，網站略過；回測數字留成對照線（frontend/src/plans.json）
+REMOVED_PLANS = {"seventy": "core_satellite"}  # 配法 → 它是誰旁邊的對照線
+
+
+def add_months(d: str, months: int) -> str:
+    """YYYY-MM-DD 加幾個月；那個月沒有這一天就用月底。"""
+    y, m, day = (int(x) for x in d.split("-"))
+    m0 = m - 1 + months
+    y, m = y + m0 // 12, m0 % 12 + 1
+    return date(y, m, min(day, calendar.monthrange(y, m)[1])).isoformat()
+
+
+def experiment(key: str) -> dict | None:
+    """模擬實驗的登記日和到期日；不是模擬實驗就是 None。"""
+    since = EXPERIMENTS.get(key)
+    if not since:
+        return None
+    return {"since": since, "until": add_months(since, EXPERIMENT_MONTHS), "months": EXPERIMENT_MONTHS}
+
+
+def is_removed_pattern(key: str) -> bool:
+    return key in REMOVED_PATTERNS
+
+
+def normalize_pattern_status(key: str, status: str | None, kept: bool = False) -> str:
+    """把回測結果裡的型態狀態換成現在的四種（舊結果有 watch／out 或沒有 status）。
+
+    移除清單裡的一律 removed；舊的 watch／out 沒有對應（沒有「觀察」）→ removed；
+    live 但登記成模擬實驗的 → paper。"""
+    if key in REMOVED_PATTERNS:
+        return "removed"
+    s = status or ("live" if kept else "removed")
+    if s in ("watch", "out"):
+        return "removed"
+    if s == "live" and key in EXPERIMENTS:
+        return "paper"
+    return s if s in STATUS_NAMES else "removed"
+
+
+def portfolio_status(pid: str, pattern_statuses: dict[str, str] | None = None) -> str | None:
+    if pid in PORTFOLIO_STATUS:
+        return PORTFOLIO_STATUS[pid]
+    if pattern_statuses and pid in pattern_statuses:
+        return pattern_statuses[pid]
+    return "paper" if pid in EXPERIMENTS else None

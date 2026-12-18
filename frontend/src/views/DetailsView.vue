@@ -25,22 +25,25 @@
       <div class="card rules-list">
         <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
         <div><span class="chip">台股個股</span>
-          <template v-if="liveNames.length">只用實際下單的型態：{{ liveNames.join("、") }}，每天照自己的條件列出，跟大盤強弱無關。</template>
-          <template v-else>目前沒有實際下單的型態，個股那份先空著。</template>
-          <template v-if="watchNames.length">觀察中（只記錄，不下單）：{{ watchNames.join("、") }}。</template>
+          <template v-if="liveNames.length">實際下單的型態：{{ liveNames.join("、") }}。</template>
+          <template v-if="paperPats.length">模擬實驗中（模擬帳戶每天照跑，還不是真錢的建議）：<template v-for="(p, i) in paperPats" :key="p.name">{{ i ? "、" : "" }}{{ p.name }}<template v-if="p.experiment">（{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期）</template></template>，每天照自己的條件列出，跟大盤強弱無關。</template>
+          <template v-if="!liveNames.length && !paperPats.length">目前沒有在算的型態，個股那份先空著。</template>
+          <template v-if="removedNames.length">已移除（每天不算）：{{ removedNames.join("、") }}。</template>
         </div>
         <div><span class="chip">美股</span>QQQ 收盤站上 200 日線 1% 以上持有，跌破 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
       </div>
     </section>
 
     <section class="ports">
-      <h2>10 組模擬組合 <span class="count">各 50 萬</span></h2>
+      <h2>{{ d.portfolios.length }} 組模擬組合 <span class="count">各 50 萬</span></h2>
       <div class="card list">
         <div class="legend muted">
           <span>年化：2015–21／2022 後（一路跑、切開算）</span><span>最大跌幅</span>
         </div>
-        <button v-for="p in d.portfolios" :key="p.id" class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
-          <span class="pname">{{ p.name }}<span v-if="keptMark(p.id)" class="kept">實際下單</span>
+        <template v-for="p in d.portfolios" :key="p.id">
+        <button class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
+          <span class="pname">{{ p.name }}<span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span>
+            <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
             <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
           </span>
           <span class="num cagr">
@@ -50,6 +53,14 @@
           </span>
           <span class="num dd">{{ pct(bt(p, "all", "max_drawdown"), 0) }}</span>
         </button>
+        <!-- 「七成跟規則、三成 0050」的模擬帳戶拿掉了，留成核心加衛星旁邊的對照線（個股那三成改放 0050） -->
+        <div v-if="p.id === 'core_satellite' && refLine" class="prow static ref">
+          <span class="pname muted">對照線：{{ refLine.name }}<span class="kept st-removed">帳戶已拿掉</span>
+            <span class="muted live">個股那三成改放 0050，看個股有沒有加分；2015 到現在回測，資料到 {{ refLine.data_through }}</span></span>
+          <span class="num cagr muted">全期 {{ pct(refLine.all?.cagr) }}</span>
+          <span class="num dd">{{ pct(refLine.all?.max_drawdown, 0) }}</span>
+        </div>
+        </template>
       </div>
       <p class="muted note">
         點一組看走勢。回測已扣手續費、稅、滑價；2015–2021 用來找參數，2022 後用來驗證。
@@ -86,20 +97,22 @@
         <div class="card list">
           <div class="legend muted"><span>策略</span><span>年化：2000–21／2022 後</span></div>
           <div v-for="s in us.backtest.strategies || []" :key="s.id" class="prow static" :class="{ main: s.main }">
-            <span class="pname">{{ s.name }}
-              <span class="muted live">最大跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.id in us.today">・今天 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
+            <span class="pname">{{ s.name }}<span v-if="STATUS[s.status]" class="kept" :class="'st-' + s.status">{{ STATUS[s.status] }}</span>
+              <span class="muted live">最大跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.status !== 'removed' && s.id in us.today">・今天 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
+              <span v-if="s.removed_note" class="muted live">{{ s.removed_note }}</span>
+              <span v-else-if="s.experiment" class="muted live">{{ s.experiment.since }} 登記，{{ s.experiment.until }} 到期</span>
             </span>
             <span class="num cagr">
               <span :class="sign(s.in_sample.cagr)">{{ pct(s.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(s.out_of_sample.cagr)">{{ pct(s.out_of_sample.cagr) }}</span>
             </span>
           </div>
         </div>
-        <div v-for="s in (us.backtest.strategies || []).filter((x) => x.id.endsWith('vol') || x.main)" :key="s.id + 'd'" class="muted note">
+        <div v-for="s in (us.backtest.strategies || []).filter((x) => (x.id.endsWith('vol') || x.main) && x.status !== 'removed')" :key="s.id + 'd'" class="muted note">
           <strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。
         </div>
         <p class="muted note">
           「今天」是 {{ us.date || "—" }} 美股收盤算出的建議部位。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
-          網站只用 QQQ 200 日線，另外兩個只做對照。
+          實際下單只有 QQQ 200 日線；QLD 波動度版是模擬實驗；TQQQ 波動度版已移除，每天不算，只留這一行歷史數字對照。
         </p>
         <div v-if="usSeries.length" class="card">
           <div class="muted small">QQQ（藍）與 200 日線（琥珀）</div>
@@ -116,16 +129,17 @@
       </div>
       <div class="card list">
         <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 起新資金重跑</span></div>
-        <div v-for="(p, k) in d.patterns" :key="k" class="prow static">
+        <div v-for="(p, k) in shownPatterns" :key="k" class="prow static">
           <span class="pname">{{ p.name }}<span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span>
+            <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
             <span v-if="(p.status_reasons || []).length" class="muted live">{{ p.status_reasons.join("；") }}</span></span>
           <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
           <span class="num dd">{{ pct(p.best.out_of_sample.max_drawdown, 0) }}</span>
         </div>
-        <div v-if="!Object.keys(d.patterns || {}).length" class="muted prow static">還沒有完整資料的回測結果。</div>
+        <div v-if="!Object.keys(shownPatterns).length" class="muted prow static">還沒有完整資料的回測結果。</div>
       </div>
-      <p v-if="hasStatus" class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。實際下單＝網站和模擬帳戶真的會買；觀察＝每天照樣算、記錄，但不下單；不用＝回測就沒過。狀態是回測程式照事先寫好的規則決定的，原因寫在每個型態下面。</p>
-      <p v-else class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。兩段都要贏過 0050 一直抱才實際下單。</p>
+      <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
+      <p class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。狀態只有四種：實際下單＝用真錢照做；模擬實驗＝模擬帳戶每天照跑，從登記日起 6 個月，期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除、不延期；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
     </section>
   </div>
 </template>
@@ -138,6 +152,7 @@ import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";
 import StockChart from "../components/StockChart.vue";
 import { api, money, pct, price, sign } from "../api.js";
+import plansJson from "../plans.json";
 
 const route = useRoute();
 const fromStock = computed(() => !!route.query.stock);
@@ -160,15 +175,19 @@ const usSeries = computed(() => {
 });
 
 const bt = (p, period, key) => p.backtest?.[period]?.[key] ?? null;
-// 型態狀態：live＝實際下單、watch＝觀察、out＝不用。舊的回測結果沒有 status，就照 kept（留下＝實際下單）
-const STATUS = { live: "實際下單", watch: "觀察", out: "不用" };
-const statusOf = (p) => (p && STATUS[p.status] ? p.status : p?.kept ? "live" : "out");
-const namesWith = (st) => Object.values(d.value?.patterns || {}).filter((p) => statusOf(p) === st).map((p) => p.name);
-const liveNames = computed(() => namesWith("live"));
-const watchNames = computed(() => namesWith("watch"));
-const hasStatus = computed(() => Object.values(d.value?.patterns || {}).some((p) => p.status));
+// 狀態只有四種：live＝實際下單、paper＝模擬實驗（有登記日和 6 個月期限）、benchmark＝基準、removed＝移除。
+// 後端已經把舊的回測結果（live／watch／out 或只有 kept）換好，也把移除的型態拿掉；這裡再保險一次
+const STATUS = { live: "實際下單", paper: "模擬實驗", benchmark: "基準", removed: "移除" };
+const statusOf = (p) => (p && STATUS[p.status] ? p.status : p?.kept ? "live" : "removed");
+const shownPatterns = computed(() => Object.fromEntries(Object.entries(d.value?.patterns || {})
+  .filter(([, p]) => statusOf(p) !== "removed")));
+const patsWith = (st) => Object.values(shownPatterns.value).filter((p) => statusOf(p) === st);
+const liveNames = computed(() => patsWith("live").map((p) => p.name));
+const paperPats = computed(() => patsWith("paper"));
+const removedNames = computed(() => (d.value?.removed_patterns || []).map((p) => p.name));
 const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
-const keptMark = (id) => (d.value.patterns?.[id] ? (statusOf(d.value.patterns[id]) === "live" ? " ✓" : "") : "");
+// 「七成跟規則、三成 0050」：模擬帳戶拿掉了，回測數字（plans.json）留成核心加衛星旁邊的對照線
+const refLine = computed(() => plansJson.plans?.seventy || null);
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
 const etfText = computed(() => {
   const r = d.value?.etf_rule;
@@ -226,8 +245,9 @@ onMounted(async () => {
 .dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
 .us .prow { grid-template-columns: 1fr auto; }
 .kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
-.kept.st-watch { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
-.kept.st-out { color: var(--muted); border-color: var(--line); }
+.kept.st-paper { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.kept.st-benchmark, .kept.st-removed { color: var(--muted); border-color: var(--line); }
+.prow.ref { padding-left: 14px; font-size: 0.88rem; }
 .biases { font-size: 0.88rem; line-height: 1.55; }
 .biases ul { margin: 6px 0 0; padding-left: 20px; }
 .note { margin: -4px 4px 12px; font-size: 0.82rem; line-height: 1.5; }

@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from synthetic import fake_stocks, market_prices
 from twswing.web import api, dashboard, db
@@ -163,21 +164,53 @@ def test_revenue_last_year_empty_column(frames):
 
 
 def test_pattern_status_and_biases_in_api(tmp_path, monkeypatch):
-    """型態狀態：新的回測結果有 status，舊的沒有（前端照 kept）；已知偏差列在 backtest_meta。"""
+    """型態狀態換成四種（沒有觀察）：舊結果的 live／watch／out 或只有 kept 都換好；移除的型態和它們的組合不列，
+    資料庫裡的舊資料列留著；已知偏差列在 backtest_meta。"""
     eng = db.get_engine(f"sqlite:///{tmp_path / 'p.sqlite'}")
     db.init_db(eng)
     best = {"in_sample": {"cagr": 0.1}, "out_of_sample": {"cagr": 0.05, "max_drawdown": -0.2}}
-    bt = {"patterns": {"old": {"name": "舊", "kept": True, "best": best},
-                       "w": {"name": "觀察的", "kept": False, "best": best, "status": "watch", "status_reasons": ["改過"]}},
+    bt = {"patterns": {"breakout": {"name": "新高突破", "kept": True, "best": best, "status": "live",
+                                    "status_reasons": ["樣本內、兩種樣本外和成本壓力都過關"]},
+                       "revenue": {"name": "月營收新高", "kept": False, "best": best, "status": "watch",
+                                   "status_reasons": ["改過"]},
+                       "old": {"name": "舊", "kept": True, "best": best},
+                       "w": {"name": "觀察的", "kept": False, "best": best, "status": "watch"}},
+          "portfolios": [{"id": "breakout", "name": "新高突破", "description": "只做「新高突破」型態，最多 5 檔，看大盤燈號",
+                          "all": {"cagr": 0.28, "max_drawdown": -0.6568}},
+                         {"id": "vcp", "name": "VCP 波動收縮突破", "description": "x", "all": {"cagr": 0.1}},
+                         {"id": "hold_0050", "name": "0050 一直抱", "description": "基準", "all": {"cagr": 0.18}}],
           "known_biases": ["存活者偏差"]}
     db.set_kv(eng, "backtest", bt)
+    db.upsert(eng, db.portfolios, [{"id": "vcp", "name": "VCP 波動收縮突破", "description": "x", "started_on": "2026-01-02",
+                                    "state": {"sleeves": []}, "updated_on": "2026-12-10"}])
     monkeypatch.setattr(api, "_engine", eng)
     monkeypatch.setenv("API_KEY", "secret")
     c = TestClient(api.app)
     d = c.get("/api/portfolios", headers={"X-Api-Key": "secret"}).json()
-    assert d["patterns"]["old"]["status"] is None and d["patterns"]["old"]["kept"] is True
-    assert d["patterns"]["w"]["status"] == "watch" and d["patterns"]["w"]["status_reasons"] == ["改過"]
+    assert set(d["patterns"]) == {"breakout", "old"}  # revenue 移除、w 是舊的觀察 → 移除，都不列
+    assert d["patterns"]["breakout"]["status"] == "paper" and d["patterns"]["old"]["status"] == "live"
+    assert d["patterns"]["breakout"]["experiment"] == {"since": "2026-12-18", "until": "2027-06-18", "months": 6}
+    assert {p["key"] for p in d["removed_patterns"]} == {"vcp", "pullback", "momentum", "revenue", "institutional"}
+    port = {p["id"]: p for p in d["portfolios"]}
+    assert set(port) == {"breakout", "hold_0050"}  # vcp 的資料列還在資料庫，但不列
+    assert len(db.read_df(eng, select(db.portfolios))) == 1
+    assert port["breakout"]["status"] == "paper" and port["hold_0050"]["status"] == "benchmark"
+    assert port["breakout"]["description"] == ("只做「新高突破」型態，最多 5 檔，個股不看大盤燈號，只照型態自己的條件；"
+                                               "單獨照做最大跌幅約 −66%")
+    assert d["experiments"]["qld_vol"]["until"] == "2027-06-18"
     assert d["backtest_meta"]["known_biases"] == ["存活者偏差"]
-    assert api.pattern_list(bt) == [{"key": "old", "name": "舊", "status": "live", "status_reasons": []},
-                                    {"key": "w", "name": "觀察的", "status": "watch", "status_reasons": ["改過"]}]
+    assert [(p["key"], p["status"]) for p in api.pattern_list(bt)] == [("breakout", "paper"), ("old", "live")]
     assert api.pattern_list({}) == []
+
+
+def test_held_stock_from_removed_pattern_keeps_its_exit_ma(tmp_path):
+    """手上照「上升趨勢拉回」買的股票：型態移除後，出場提醒還是用當時的 50 日線（不是預設 20 日）。"""
+    eng = db.get_engine(f"sqlite:///{tmp_path / 't.sqlite'}")
+    db.init_db(eng)
+    db.upsert(eng, db.picks, [{"date": "2026-12-01", "stock_id": "1101", "kind": "stock", "pattern": "pullback",
+                               "rank": 1, "close": 40.0, "stop": 37.0, "reason": "x"},
+                              {"date": "2026-12-01", "stock_id": "2330", "kind": "stock", "pattern": "breakout",
+                               "rank": 2, "close": 1000.0, "stop": 950.0, "reason": "y"}])
+    h = pd.DataFrame([{"id": 1, "stock_id": "1101", "bought_on": "2026-12-02"},
+                      {"id": 2, "stock_id": "2330", "bought_on": "2026-12-02"}])
+    assert api.trail_days(eng, h) == {1: 50, 2: 50}

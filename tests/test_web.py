@@ -49,7 +49,7 @@ def test_daily_results(engine):
     picks = db.read_df(engine, select(db.picks).where(db.picks.c.date == "2026-12-16"))
     assert (picks["kind"] == "stock").sum() <= daily.MAX_STOCK_PICKS
     pf = db.read_df(engine, select(db.portfolios))
-    assert (~pf["id"].str.startswith("paper")).sum() == 10
+    assert (~pf["id"].str.startswith("paper")).sum() == 5  # 第三輪移除五種型態後剩 5 組
     eq = db.read_df(engine, select(db.portfolio_equity))
     assert eq.groupby("portfolio_id")["date"].max().eq("2026-12-16").all()
 
@@ -104,7 +104,9 @@ def test_today_and_holdings(client):
 def test_details_endpoints(client):
     h = {"X-Api-Key": "secret"}
     pf = client.get("/api/portfolios", headers=h).json()
-    assert len(pf["portfolios"]) >= 10
+    # results/backtest.json 可能還是舊的（10 組）：移除的型態組合不列
+    assert {p["id"] for p in pf["portfolios"]} == {"etf", "core_satellite", "breakout", "hold_0050", "old_d6"}
+    assert not set(pf["patterns"]) & {"vcp", "pullback", "momentum", "revenue", "institutional"}
     d = client.get("/api/portfolios/etf", headers=h).json()
     assert d["equity"]
     c = client.get("/api/chart/1101", headers=h).json()
@@ -114,14 +116,26 @@ def test_details_endpoints(client):
 
 
 def test_stock_picks_when_patterns_kept(engine, monkeypatch, tmp_path):
+    import json as _json
+    from twswing.analysis.patterns import PatternParams
     from twswing.sim.portfolios import StrategyConfig
     cfg = StrategyConfig.load()
-    cfg.kept = ["momentum", "breakout", "pullback"]
+    cfg.kept = ["breakout"]
+    # 新高突破放寬一點（20 日新高、量不用放大），確定假資料最後一天有候選
+    cfg.patterns = {"breakout": PatternParams.from_dict({"pattern": "breakout", "trail_ma": 50, "max_stop": 0.1,
+                                                         "opts": {"n": 20, "vol": 1.0}})}
     cfg.regime = cfg.regime.__class__(green_at=0, red_below=0)  # 燈號永遠綠，確定會選股
     from twswing.analysis.etf import EtfRule
     cfg.etf_rule = EtfRule("hold")
     path = tmp_path / "strategy.json"
     cfg.save(path)
+    # 舊設定檔還留著移除的型態（在 kept 裡、也有參數）：每天不算，候選只會是新高突破
+    d = _json.loads(path.read_text(encoding="utf-8"))
+    d["kept"] = ["momentum", "breakout", "pullback"]
+    d["patterns"]["momentum"] = {"pattern": "momentum", "trail_ma": 50, "max_stop": 0.1, "opts": {"top": 0.95}}
+    d["patterns"]["pullback"] = {"pattern": "pullback", "trail_ma": 50, "max_stop": 0.1,
+                                 "opts": {"ma": 20, "tol": 0.03}}
+    path.write_text(_json.dumps(d, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(daily, "CONFIG_PATH", path)
     market = daily.compute_and_store(engine, "2026-12-16")
     picks = db.read_df(engine, select(db.picks).where(db.picks.c.date == "2026-12-16"))
@@ -130,6 +144,7 @@ def test_stock_picks_when_patterns_kept(engine, monkeypatch, tmp_path):
     stocks = picks[picks["kind"] == "stock"]
     assert 0 < len(stocks) <= 5
     assert (stocks["stop"] < stocks["close"]).all()
+    assert set(stocks["pattern"]) == {"breakout"}
 
 
 def test_mirror_matches_database(engine, monkeypatch, tmp_path):
@@ -244,7 +259,7 @@ def test_stop_alert_follows_ex_dividend():
 def test_paper_accounts_run_every_day(engine):
     pf = db.read_df(engine, select(db.portfolios))
     acc = pf[pf["id"].str.startswith("paper1_")]
-    assert sorted(acc["id"]) == sorted(f"paper1_{k}" for k in ("stocks", "half", "seventy", "all", "hold0050"))
+    assert sorted(acc["id"]) == sorted(f"paper1_{k}" for k in ("stocks", "half", "all", "hold0050"))
     assert set(acc["started_on"]) == {"2026-12-15"} and set(acc["updated_on"]) == {"2026-12-16"}
     tr = db.read_df(engine, select(db.portfolio_trades).where(db.portfolio_trades.c.portfolio_id.like("paper1_%")))
     buys = tr[tr["side"] == "buy"]
@@ -263,7 +278,7 @@ def test_paper_api(client):
     assert det["positions"] and all(p["name"] and p["close"] for p in det["positions"])
     assert abs(sum(p["value"] for p in det["positions"]) + det["cash"] - det["equity"]) < 1
     assert det["fees_total"] > 0 and det["trades"][0]["name"]
-    # 「策略回測」的 10 組不包含模擬帳戶
+    # 「策略回測」的模擬組合不包含模擬帳戶
     assert not [p for p in client.get("/api/portfolios", headers=h).json()["portfolios"] if p["id"].startswith("paper")]
 
 
@@ -281,8 +296,8 @@ def test_paper_restart_and_main(client, engine):
     assert acc["half"]["started_on"] == "2026-12-16" and acc["half"]["equity"] == 500_000
     assert d["detail"]["half"]["orders"]  # 第一天收盤排好明天開盤的單
     assert not d["config"]["restart_pending"]
-    # 舊的一輪留在資料庫
-    assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 5
+    # 舊的一輪留在資料庫（四個帳戶：七成跟規則、三成 0050 已拿掉）
+    assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 4
     paper.set_config(engine, main="stocks")
 
 

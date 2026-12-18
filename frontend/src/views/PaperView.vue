@@ -22,7 +22,7 @@
     <!-- 還沒開始 -->
     <div v-if="!acc?.started_on" class="card">
       <strong>{{ d.config.restart_pending ? "新的一輪還沒開始" : "模擬帳戶還沒開始" }}</strong>
-      <p class="muted">下一次每天更新（交易日 18:30）會用那天收盤決定要買什麼，下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，四種配法同一天一起開始。</p>
+      <p class="muted">下一次每天更新（交易日 18:30）會用那天收盤決定要買什麼，下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，{{ d.accounts.length }} 個帳戶同一天一起開始。</p>
     </div>
 
     <template v-else>
@@ -125,12 +125,14 @@
       </template>
     </template>
 
-    <h2>四種配法一起跑 <span class="count">點一個看細節</span></h2>
+    <h2>{{ d.accounts.length }} 個帳戶一起跑 <span class="count">點一個看細節</span></h2>
     <div class="card list">
       <div v-for="g in groups" :key="g.rep.id" class="grp">
         <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
-          <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（對照）</span>
+          <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（基準）</span>
+            <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ g.rep.experiment.since }} 登記，{{ g.rep.experiment.until }} 到期</span>
             <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}</span>
+            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}</span>
           </span>
           <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
         </button>
@@ -151,7 +153,7 @@
         <input id="cap" v-model="capInput" inputmode="numeric" />
         <button :disabled="saving">用這個本金重新開始</button>
       </form>
-      <p class="muted small">重新開始時，四種配法都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示。只換上面看哪一種配法不會重來。</p>
+      <p class="muted small">重新開始時，每個帳戶都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示。只換上面看哪一種配法不會重來。</p>
       <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
     </div>
 
@@ -229,15 +231,16 @@ const groups = computed(() => {
 });
 // 帳戶停在比「應該要有的那天」舊
 const behind = computed(() => !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
-// 個股只用回測「實際下單」的型態（status；舊的回測結果沒有 status 就照 kept，後端已經換好）
+// 個股只買還在算的型態（實際下單或模擬實驗；移除的後端已經拿掉）
 const hasStocks = (a) => !!a && /個股/.test(`${a.name}${a.description || ""}`);
 const patternLine = computed(() => {
-  const live = patterns.value.filter((p) => p.status === "live").map((p) => p.name);
-  const watch = patterns.value.filter((p) => p.status === "watch").map((p) => p.name);
+  const ps = patterns.value.filter((p) => p.status === "live" || p.status === "paper");
   if (!patterns.value.length) return "";
-  const a = live.length ? `個股只買回測「實際下單」的型態：${live.join("、")}。` : "目前沒有實際下單的型態，個股那份先放現金。";
-  return a + (watch.length ? `觀察中的（${watch.join("、")}）只記錄不買。` : "");
+  if (!ps.length) return "目前沒有在算的個股型態，個股那份先放現金。";
+  return `個股只買這些型態：${ps.map((p) => `${p.name}（${p.status === "paper" ? "模擬實驗" : "實際下單"}）`).join("、")}。`;
 });
+// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字
+const refLines = (a) => (a?.reference_plans || []).map((k) => plansBt[k]).filter(Boolean);
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -331,7 +334,7 @@ onMounted(() => {
 .prow.sel .pname { font-weight: 700; }
 .prow:disabled { cursor: default; color: var(--text); }
 .pname { display: flex; flex-direction: column; gap: 2px; }
-.bt { font-size: 0.8rem; }
+.bt { display: block; font-size: 0.8rem; }
 .note { margin: 6px 4px 0; font-size: 0.82rem; }
 .small { font-size: 0.85rem; }
 .cap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -1,7 +1,7 @@
 """模擬帳戶的資料庫存取：每天更新時往前跑一天（daily.py 呼叫 step），網站讀出來（api.py 呼叫 view）。
 
 帳戶存在原本模擬組合的三張表（portfolios、portfolio_equity、portfolio_trades），id 是「paper{第幾輪}_{配法}」，
-「策略回測」頁的 10 組模擬組合不會列出它們。設定（本金、網站先顯示哪個配法、第幾輪）存在 kv 的 paper_config。
+「策略回測」頁的模擬組合不會列出它們。拿掉的配法（例如 seventy）舊帳戶留在資料庫，step 和 view 只看現在的配法，所以略過。設定（本金、網站先顯示哪個配法、第幾輪）存在 kv 的 paper_config。
 改本金就是重新開始一輪：舊的紀錄留著，新一輪在下次每天更新時從那天收盤開始。
 
 帳戶狀態（portfolios.state）除了各份資金的持股，還存：
@@ -21,6 +21,7 @@ from sqlalchemy import delete, func, select
 from twswing.sim import paper as sim
 from twswing.sim.engine import State
 from twswing.sim.portfolios import Context
+from twswing.status import PLAN_EXPERIMENT, REMOVED_PLANS, experiment
 from twswing.web import db
 
 CONFIG_KEY = "paper_config"
@@ -36,6 +37,8 @@ def default_config() -> dict:
 def get_config(engine) -> dict:
     cfg = default_config()
     cfg.update(db.get_kv(engine, CONFIG_KEY, {}) or {})
+    if cfg.get("main") not in sim.plans():  # 先顯示的配法已經拿掉了（例如七成跟規則、三成 0050）：改回預設
+        cfg["main"] = sim.DEFAULT_MAIN
     return cfg
 
 
@@ -185,6 +188,9 @@ def view(engine, core_weight: float = 0.7, trade_limit: int = 200) -> dict:
         capital = float(st.get("capital", cfg["capital"]))
         accounts.append({
             "id": key, "name": plan.name, "description": plan.description, "benchmark": key == sim.BENCHMARK,
+            # 模擬實驗的登記日和到期日（七成跟規則＋個股＝核心加衛星）；拿掉的配法留成它旁邊的對照線
+            "experiment": experiment(PLAN_EXPERIMENT.get(key, "")),
+            "reference_plans": [k for k, v in REMOVED_PLANS.items() if v == PLAN_EXPERIMENT.get(key)],
             "started_on": row["started_on"] if row else None, "updated_on": row["updated_on"] if row else None,
             "capital": capital, "equity": float(s["equity"].iloc[-1]) if len(s) else None,
             "return": float(s["equity"].iloc[-1] / capital - 1) if len(s) else None,

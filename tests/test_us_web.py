@@ -105,8 +105,13 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
 
     d = c.get("/api/us", headers=h).json()
     assert d["date"] == SESSION and d["today"]["qqq_200ma"] == 0
-    assert set(d["today"]) == {"qqq_200ma", "qld_vol", "tqqq_vol"}
-    assert len(d["backtest"]["strategies"]) == 5
+    assert set(d["today"]) == {"qqq_200ma", "qld_vol"}  # TQQQ 波動度版移除：每天不算
+    assert set(md.iloc[-1]["detail"]["alternatives"]) == {"QLD"}
+    st = {s["id"]: s for s in d["backtest"]["strategies"]}
+    assert len(st) == 5  # 研究頁還留 TQQQ 那一行歷史數字，標「已移除，只留對照」
+    assert st["tqqq_vol"]["status"] == "removed" and "只留對照" in st["tqqq_vol"]["removed_note"]
+    assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-18"
+    assert st["qqq_200ma"]["status"] == "live" and st["spy_bh"]["status"] == "benchmark"
     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]
     ch = c.get("/api/chart/qqq", headers=h).json()
     assert ch["stock_id"] == "QQQ" and "ma20" in ch["bars"][-1]

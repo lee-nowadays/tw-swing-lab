@@ -1,4 +1,4 @@
-"""10 組模擬組合，各 50 萬。回測和每天更新的模擬組合都從這裡建。
+"""模擬組合（原本 10 組，第三輪移除五種個股型態後剩 5 組），各 50 萬。回測和每天更新的模擬組合都從這裡建。
 
 組合可以有好幾個「袖子」（例如核心加衛星：ETF 七成、個股三成），各自獨立記帳，加總就是組合淨值。
 """
@@ -15,10 +15,11 @@ import pandas as pd
 
 from twswing.analysis.etf import EtfRule, EtfStrategy, on_signal, target_assets
 from twswing.analysis.panel import Panel
-from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams
+from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams, active_patterns
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
 from twswing.sim.engine import Book, Costs, Engine, Order, State, Trade
 from twswing.sim.stock_strategy import StockStrategy
+from twswing.status import is_removed_pattern
 
 INITIAL_CAPITAL = 500_000
 CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "strategy.json"
@@ -42,11 +43,12 @@ class StrategyConfig:
     @classmethod
     def load(cls, path: str | Path = CONFIG_PATH) -> "StrategyConfig":
         d = json.loads(Path(path).read_text(encoding="utf-8"))
+        # 第三輪移除的型態：舊設定檔裡就算還有也不讀（每天不算、模擬帳戶不買）；程式留著，重驗用 backtest --recheck
         return cls(
             regime=RegimeParams(**d["regime"]),
             etf_rule=EtfRule(**d["etf_rule"]),
-            patterns={k: PatternParams.from_dict(v) for k, v in d["patterns"].items()},
-            kept=list(d["kept"]),
+            patterns={k: PatternParams.from_dict(v) for k, v in d["patterns"].items() if not is_removed_pattern(k)},
+            kept=[k for k in d["kept"] if not is_removed_pattern(k)],
             max_positions=d.get("max_positions", 5),
             core_weight=d.get("core_weight", 0.7),
             stocks_follow_light=d.get("stocks_follow_light", False),
@@ -113,13 +115,29 @@ class PortfolioDef:
     needs_stocks: bool = False
 
 
-def portfolio_defs() -> list[PortfolioDef]:
+def pattern_description(name: str, follow_light: bool = False) -> str:
+    """單一型態組合的說明。個股看不看大盤燈號照設定檔 stocks_follow_light（預設不看）。"""
+    light = "個股照大盤燈號減碼" if follow_light else "個股不看大盤燈號，只照型態自己的條件"
+    return f"只做「{name}」型態，最多 5 檔，{light}"
+
+
+def with_drawdown(description: str, stats: dict | None) -> str:
+    """單一型態組合的說明加上「單獨照做最大跌幅約 −xx%」（數字從回測結果的 all.max_drawdown 讀）。"""
+    dd = (stats or {}).get("max_drawdown")
+    if dd is None or "單獨照做最大跌幅" in description:
+        return description
+    return f"{description}；單獨照做最大跌幅約 −{abs(dd):.0%}"
+
+
+def portfolio_defs(follow_light: bool = False) -> list[PortfolioDef]:
+    """模擬組合：ETF 新買點、核心加衛星、還在算的單一型態（第三輪移除的五種不列）、兩個比較基準。"""
     defs = [
         PortfolioDef("etf", "ETF 新買點", "照 ETF 新買點在 00631L 和 0050（或現金）之間切換"),
-        PortfolioDef("core_satellite", "核心加衛星", "ETF 新買點七成、個股三成（只用留下來的型態）", True),
+        PortfolioDef("core_satellite", "核心加衛星", "ETF 新買點七成、個股三成（只用設定檔 kept 的型態）", True),
     ]
-    for key, (_, name) in PATTERNS.items():
-        defs.append(PortfolioDef(key, name, f"只做「{name}」型態，最多 5 檔，看大盤燈號", True))
+    for key in active_patterns():
+        name = PATTERNS[key][1]
+        defs.append(PortfolioDef(key, name, pattern_description(name, follow_light), True))
     defs += [
         PortfolioDef("hold_0050", "0050 一直抱", "第一天全部買 0050 一直抱（比較基準）"),
         PortfolioDef("old_d6", "舊正二滿倉", "加權站上 40 日線全買 00631L、跌破全賣（舊策略，比較基準）"),

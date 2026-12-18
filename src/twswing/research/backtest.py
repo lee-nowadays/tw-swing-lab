@@ -4,21 +4,26 @@
 型態要整段和兩半都過關才算樣本內及格。
 個股候選每天只看當天成交值前 250 名（跟網站一樣），不用「事後才知道曾進前 200 名」的名單。
 
-每種型態的狀態（patterns[名稱].status）：
-- live（實際下單）：樣本內及格，而且
+狀態只有四種（twswing.status）：實際下單／模擬實驗／基準／移除，沒有「觀察」。
+回測只決定個股型態能不能進模擬實驗（patterns[名稱].status）：
+- paper（模擬實驗）：樣本內及格，而且
   ・樣本外否決沒擋下：兩種樣本外算法（2022 起用新資金重跑；2015 一路跑、切 2022 以後）都要
     獲利因子 ≥ 1.1、年化 ≥ 0050 同期年化的一半
   ・成本壓力：個股滑價每邊 0.3% 時，樣本內獲利因子仍 ≥ 1.05
-  ・這一輪沒有改過定義（CHANGED_THIS_ROUND）
-- watch（觀察）：樣本內及格但上面有一項沒過；這一輪改過定義的型態一律觀察
-- out（不用）：樣本內不及格
-樣本外只能把型態刪掉，不能拿來加回或調參數。config 的 kept 只放 live；沒有 live 時個股那份放現金。
+- removed（移除）：上面任何一項沒過
+實際下單要等模擬實驗期滿（登記日起 6 個月）過 E9 才談，不由回測決定。
+樣本外只能把型態刪掉，不能拿來加回或調參數。config 的 kept 放模擬實驗中的型態（模擬帳戶「七成跟規則＋個股」
+和今天頁的個股候選用它）；沒有時個股那份放現金。
+第三輪移除的五種型態（twswing.status.REMOVED_PATTERNS）不再選、不再報告；程式留著，
+法人連續買超可以用 --recheck institutional 以移除時的同一組參數單獨重驗（RECHECK_PARAMS，不重挑、不調）。
 ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，但沿用設定檔的規則（--search-etf 才會換）。
 個股型態也凍結：設定檔已經有實際下單的型態時，重跑只報告（searched_status），實際下單的型態和參數沿用設定檔
 （--reselect-patterns 才會換）。樣本外對小改動很敏感，換型態要靠上線後的模擬紀錄，不靠重跑回測。
 
-    python -m twswing.research.backtest --db data/twswing.sqlite      # 完整：ETF + 6 種個股型態 + 10 組組合
+    python -m twswing.research.backtest --db data/twswing.sqlite      # 完整：ETF + 還在算的個股型態 + 模擬組合
     python -m twswing.research.backtest --market-only                  # 只用 data/market/*.csv（ETF 與基準）
+    python -m twswing.research.backtest --db data/twswing.sqlite --recheck institutional
+                                                                       # 只重驗移除的型態（同一組參數），寫進 rechecks
 
 結果寫到 results/backtest.json（網頁「細節」頁用），選出來的參數寫到 config/strategy.json（每天的訊號用）。
 """
@@ -37,14 +42,19 @@ import pandas as pd
 
 from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
 from twswing.analysis.panel import MARKET_ID, Panel, build_panel
-from twswing.analysis.patterns import PATTERNS, PULLBACK_MAX_EXTENSION, UNIVERSE_DAYS, Features, PatternParams, grid
+from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, active_patterns, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
 from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, State
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import (
     CONFIG_PATH, INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, portfolio_defs, run_portfolio,
+    with_drawdown,
 )
 from twswing.sim.stock_strategy import StockStrategy
+from twswing.status import (
+    EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, STATUS_NAMES, experiment, is_removed_pattern, normalize_pattern_status,
+    portfolio_status,
+)
 from twswing.universe import is_common_stock
 
 IS_START, IS_END, OOS_START = "2015-01-01", "2021-12-31", "2022-01-01"
@@ -53,15 +63,14 @@ RESULTS_PATH = Path(__file__).resolve().parents[3] / "results" / "backtest.json"
 MARKET_DIR = Path(__file__).resolve().parents[3] / "data" / "market"
 MIN_TRADES = 30  # 2015～2021 少於這麼多筆交易的參數不採用（樣本太少）
 
-# 實際下單／觀察分流（事先寫死，不調）
+# 模擬實驗／移除分流（事先寫死，不調）
 OOS_MIN_PF = 1.1  # 樣本外獲利因子至少
 OOS_MIN_BENCH_RATIO = 0.5  # 樣本外年化至少是 0050 同期年化的幾成
 STRESS_SLIPPAGE = 0.003  # 成本壓力：個股滑價每邊 0.3%
 STRESS_MIN_PF = 1.05  # 成本壓力下樣本內獲利因子至少
-CHANGED_THIS_ROUND = {  # 這一輪改過定義的型態：樣本外已經看過，改完一律觀察
-    "pullback": f"這一輪改了拉回的判斷（逐日看有沒有碰到當天均線、收盤離 20 日線最多 {PULLBACK_MAX_EXTENSION:.0%}），"
-                "改過之後的樣本外已經不乾淨，先觀察",
-}
+
+# 移除的型態重驗用的參數：第三輪移除時設定檔裡的那一組，重驗只能用它（不重挑、不調，算進試驗次數）
+RECHECK_PARAMS = {k: PatternParams.from_dict(REMOVED_PATTERN_PARAMS[k]) for k in ("institutional",)}
 
 
 # ---------- 讀資料 ----------
@@ -239,12 +248,10 @@ def oos_reasons(name: str, a: dict | None, bench: dict | None) -> list[str]:
     return out
 
 
-STATUS_NAMES = {"live": "實際下單", "watch": "觀察", "out": "不用"}
-
-
 def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress_is: dict | None,
                    bench: dict | None) -> tuple[str, list[str]]:
-    """回傳 (live/watch/out, 原因)。只會因為樣本外或成本壓力把型態往下降，不會往上加。"""
+    """回傳 (paper/removed, 原因)。樣本內、兩種樣本外和成本壓力都過才進模擬實驗，有一項沒過就移除（沒有「觀察」）。
+    樣本外和成本壓力只能把型態刪掉，不能往上加；實際下單不由回測決定。"""
     bench = bench or {}
     reasons = in_sample_reasons(best_row, bench)
     in_ok = not reasons
@@ -255,13 +262,11 @@ def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress
     elif _pf(stress_is) < STRESS_MIN_PF:
         veto.append(f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {stress_is.get('profit_factor') or 0:.2f}，"
                     f"低於 {STRESS_MIN_PF}")
-    if not in_ok:  # 樣本內就沒過：不用（改過定義也一樣）
-        return "out", reasons
-    if key in CHANGED_THIS_ROUND:
-        return "watch", [CHANGED_THIS_ROUND[key], *veto]
+    if not in_ok:  # 樣本內就沒過：移除
+        return "removed", reasons
     if veto:
-        return "watch", veto
-    return "live", ["樣本內、兩種樣本外和成本壓力都過關"]
+        return "removed", veto
+    return "paper", ["樣本內、兩種樣本外和成本壓力都過關：進模擬實驗，期滿過前瞻檢驗才談真錢"]
 
 
 def known_biases(etf_rule_trades: int | None = None) -> list[str]:
@@ -278,6 +283,8 @@ def known_biases(etf_rule_trades: int | None = None) -> list[str]:
         "沒有算零股、限價買不到、處置股和注意股",
         "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，"
         "月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看",
+        "第三輪移除了 " + "、".join(PATTERNS[k][1] for k in REMOVED_PATTERNS) + "；留下的新高突破是在 6 種型態裡"
+        "挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數",
     ]
 
 
@@ -332,10 +339,13 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
     if has_stocks and search:
         patterns_out = {}
         kept = []
-        frozen_kept, frozen_params = list(cfg.kept), dict(cfg.patterns)
+        # 第三輪移除的型態：設定檔裡就算還有也丟掉（程式留著，--recheck 用同參數重驗）
+        frozen_kept = [k for k in cfg.kept if not is_removed_pattern(k)]
+        frozen_params = {k: v for k, v in cfg.patterns.items() if not is_removed_pattern(k)}
+        cfg.patterns = dict(frozen_params)
         bench = bench_0050(panel)
         result["bench_0050"] = bench
-        for key in PATTERNS:
+        for key in active_patterns():
             best_p, rows = search_pattern(key, ctx)
             cfg.patterns[key] = best_p
             best_row = next(r for r in rows if r["params"] == best_p.to_dict())
@@ -345,10 +355,10 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             continuous = cut_stats(curve, trades, OOS_START, None)
             stress = stress_in_sample(ctx, best_p)
             status, reasons = pattern_status(key, best_row, continuous, stress, bench)
-            if status == "live":
+            if status == "paper":
                 kept.append(key)
             patterns_out[key] = {"name": PATTERNS[key][1], "best": best_row, "status": status,
-                                 "status_reasons": reasons, "kept": status == "live",
+                                 "status_reasons": reasons, "kept": status == "paper", "experiment": experiment(key),
                                  "in_sample_pass": is_good(best_row, bench), "kept_by": "in_sample+oos_veto+cost_stress",
                                  "out_of_sample_continuous": continuous,
                                  "cost_stress": {"slippage": STRESS_SLIPPAGE, "in_sample": stress},
@@ -359,18 +369,19 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
         if reselect_patterns or not frozen_kept:
             cfg.kept = kept
         else:
-            # 型態清單和參數凍結：照樣重跑、報告重跑後的判斷，但實際下單沿用設定檔（--reselect-patterns 才會換）
+            # 型態清單和參數凍結：照樣重跑、報告重跑後的判斷，但個股那份用的型態沿用設定檔（--reselect-patterns 才會換）
             cfg.patterns, cfg.kept = frozen_params, frozen_kept
             for key, po in patterns_out.items():
                 po["searched_status"] = po["status"]
                 if key in frozen_kept:
-                    note = ["型態清單凍結：沿用設定檔的參數，繼續實際下單"]
-                    if po["status"] != "live":
+                    keep_as = normalize_pattern_status(key, "live")  # 登記成模擬實驗的是 paper
+                    note = [f"型態清單凍結：沿用設定檔的參數，繼續{STATUS_NAMES[keep_as]}"]
+                    if po["status"] != keep_as:
                         note.append(f"重跑後的判斷是「{STATUS_NAMES[po['status']]}」，只報告、不換")
-                    po["status"], po["status_reasons"] = "live", note + po["status_reasons"]
-                elif po["status"] == "live":
-                    po["status"] = "watch"
-                    po["status_reasons"] = ["重跑後過關，但型態清單凍結，這一輪不加進實際下單"] + po["status_reasons"]
+                    po["status"], po["status_reasons"] = keep_as, note + po["status_reasons"]
+                elif po["status"] == "paper":
+                    po["status"] = "removed"
+                    po["status_reasons"] = ["重跑後過關，但型態清單凍結，這一輪不加進模擬實驗"] + po["status_reasons"]
                 po["kept"] = key in frozen_kept
                 if key in frozen_params and frozen_params[key].to_dict() != po["best"]["params"]:
                     po["frozen_params"] = frozen_params[key].to_dict()  # 實際下單用的（和重跑挑出來的不同）
@@ -382,7 +393,8 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
         result["known_biases"] = known_biases(etf_is)
 
     portfolios = []
-    for d in portfolio_defs():
+    pattern_st = {k: p["status"] for k, p in (result.get("patterns") or {}).items()}
+    for d in portfolio_defs(cfg.stocks_follow_light):
         if d.needs_stocks and not has_stocks:
             continue
         if d.id in single:
@@ -391,10 +403,16 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             states = new_state(d.id, ctx)
             skipped = {}
             curve, trades = run_portfolio(d.id, ctx, states, IS_START, None, stats=skipped)
-        portfolios.append({"id": d.id, "name": d.name, "description": d.description,
-                           **period_stats(curve, trades), "monthly": monthly(curve), "fills_skipped": skipped})
+        stats = period_stats(curve, trades)
+        # 單一型態組合的說明加上「單獨照做最大跌幅約 −xx%」，數字就是這次回測的全期最大跌幅
+        desc = with_drawdown(d.description, stats["all"]) if d.id in PATTERNS else d.description
+        portfolios.append({"id": d.id, "name": d.name, "description": desc,
+                           "status": portfolio_status(d.id, pattern_st), "experiment": experiment(d.id),
+                           **stats, "monthly": monthly(curve), "fills_skipped": skipped})
         log(f"組合 {d.name}：全期年化 {portfolios[-1]['all']['cagr']:.1%}")
     result["portfolios"] = portfolios
+    result["experiments"] = {k: experiment(k) for k in EXPERIMENTS}
+    result["removed_patterns"] = {k: {"name": PATTERNS[k][1], "reason": why} for k, why in REMOVED_PATTERNS.items()}
     if has_stocks:
         result["core_satellite_variants"] = core_satellite_variants(panel, cfg, ctx, log)
         result["stop_capped_variants"] = stop_capped_variants(panel, cfg, log)
@@ -409,11 +427,11 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             "etf_rule": "凍結：沿用設定檔（這一輪不重挑）" if not search_etf_rule else "樣本內年化最高",
             "pattern_params": f"樣本內年化最高（樣本內交易 ≥ {MIN_TRADES} 筆）",
             "pattern_in_sample": "樣本內與前後兩半都賺錢、獲利因子 > 1.05、贏 0050 一直抱",
-            "pattern_kept": "實際下單（live）：樣本內及格，兩種樣本外都獲利因子 ≥ "
+            "pattern_kept": "模擬實驗（paper）：樣本內及格，兩種樣本外都獲利因子 ≥ "
                             f"{OOS_MIN_PF}、年化 ≥ 0050 同期的 {OOS_MIN_BENCH_RATIO:.0%}，"
-                            f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 ≥ {STRESS_MIN_PF}，而且這一輪沒有改過定義",
-            "pattern_watch": "觀察（watch）：樣本內及格但上面有一項沒過；這一輪改過定義的型態（"
-                             + "、".join(PATTERNS[k][1] for k in CHANGED_THIS_ROUND) + "）一律觀察",
+                            f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 ≥ {STRESS_MIN_PF}；"
+                            "期限 6 個月，期滿過前瞻檢驗才談真錢",
+            "pattern_removed": "移除（removed）：上面任何一項沒過；沒有「觀察」",
             "out_of_sample_used_for": "只能把型態刪掉（否決），不能加回或調參數",
             "light_compare_pick": "樣本內年化較高的一種",
             "fixed_by_hand": ["regime", "max_positions", "core_weight", "stocks_follow_light", "universe_top_n",
@@ -469,14 +487,13 @@ def core_satellite_variants(panel: Panel, cfg: StrategyConfig, ctx: Context, log
 
 
 def stop_capped_variants(panel: Panel, cfg: StrategyConfig, log=print) -> list[dict]:
-    """「型態算出的停損比上限還遠就不買」打開和關掉各跑一次：核心加衛星（只用 live 的型態）和營收型態。
-    設定預設關；這裡只報告數字，給要不要打開當依據。"""
+    """「型態算出的停損比上限還遠就不買」打開和關掉各跑一次：核心加衛星（只用 kept 的型態）和 kept 的單一型態
+    （月營收新高第三輪移除了，不再跑）。設定預設關；這裡只報告數字，給要不要打開當依據。"""
     out = []
+    singles = [k for k in cfg.kept if k in cfg.patterns and not is_removed_pattern(k)]
     for on in (False, True):
         c = Context(panel, dataclasses.replace(cfg, skip_if_stop_capped=on))
-        for pid in ("core_satellite", "revenue"):
-            if pid not in cfg.patterns and pid != "core_satellite":
-                continue
+        for pid in ("core_satellite", *singles):
             skipped: dict = {}
             curve, trades = run_portfolio(pid, c, new_state(pid, c), IS_START, None, stats=skipped)
             row = {"id": pid, "name": next(d.name for d in portfolio_defs() if d.id == pid),
@@ -507,6 +524,41 @@ def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) ->
     return out
 
 
+def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> dict:
+    """移除的型態用 RECHECK_PARAMS 的同一組參數重驗（不搜尋、不調參數），判斷規則和 pattern_status 一樣：
+    樣本內和兩種樣本外、成本壓力都過才回 paper（可以進模擬實驗，要另外登記），沒過就 removed。
+    不改設定檔、不改 kept。"""
+    unknown = [k for k in keys if k not in RECHECK_PARAMS]
+    if unknown:
+        raise ValueError(f"沒有重驗參數：{'、'.join(unknown)}（只有 {'、'.join(RECHECK_PARAMS)}）")
+    cfg = dataclasses.replace(cfg, patterns={**cfg.patterns, **{k: RECHECK_PARAMS[k] for k in keys}})
+    ctx = Context(panel, cfg)
+    bench = bench_0050(panel)
+    out = {}
+    for key in keys:
+        p = RECHECK_PARAMS[key]
+
+        def go(start, end):
+            strat = StockStrategy(ctx.book, ctx.features, [p], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
+            return engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), start, end)
+        curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法
+        row = {"params": p.to_dict(), "in_sample": summarize(curve, trades), "in_sample_halves": halves(curve, trades)}
+        row["out_of_sample"] = summarize(*go(OOS_START, None))
+        curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None)
+        continuous = cut_stats(curve, trades, OOS_START, None)
+        stress = stress_in_sample(ctx, p)
+        status, reasons = pattern_status(key, row, continuous, stress, bench)
+        out[key] = {"name": PATTERNS[key][1], "best": row, "status": status, "status_reasons": reasons,
+                    "out_of_sample_continuous": continuous,
+                    "cost_stress": {"slippage": STRESS_SLIPPAGE, "in_sample": stress},
+                    "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）",
+                    "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "data_through": str(panel.dates[-1])}
+        log(f"重驗 {key}：IS {row['in_sample']['cagr']:.1%} OOS {row['out_of_sample']['cagr']:.1%}／"
+            f"{continuous['cagr']:.1%} → {STATUS_NAMES[status]}（{'；'.join(reasons)}）")
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="回測並選出參數")
     ap.add_argument("--db", help="完整資料庫 data/twswing.sqlite")
@@ -515,9 +567,25 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--search-etf", action="store_true", help="重新挑 ETF 規則（預設凍結，沿用設定檔）")
     ap.add_argument("--reselect-patterns", action="store_true",
                     help="重新挑實際下單的型態和參數（預設凍結，沿用設定檔；設定檔沒有型態時照規則挑）")
+    ap.add_argument("--recheck", nargs="+", choices=sorted(RECHECK_PARAMS), metavar="型態",
+                    help=f"只用同一組參數重驗移除的型態（{'、'.join(RECHECK_PARAMS)}），結果寫進 rechecks，"
+                         "不跑其他回測、不改設定檔；要 --db")
     ap.add_argument("--out", default=str(RESULTS_PATH))
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
+
+    if args.recheck:
+        if not args.db:
+            ap.error("--recheck 要用完整資料庫（--db）")
+        panel = load_sqlite(args.db)
+        out = recheck(panel, StrategyConfig.load(args.config), args.recheck, log=lambda m: print(m, flush=True))
+        path = Path(args.out)
+        result = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        result.setdefault("rechecks", {}).update(out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"重驗結果寫進 {path} 的 rechecks（設定檔沒動）")
+        return
 
     t0 = time.monotonic()
     panel = load_market_only() if args.market_only or not args.db else load_sqlite(args.db)
@@ -525,18 +593,18 @@ def main(argv: list[str] | None = None) -> None:
     cfg = StrategyConfig.load(args.config)
     cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True),
                       search_etf_rule=args.search_etf, reselect_patterns=args.reselect_patterns)
-    if not result["has_stocks"]:
-        # 只有市場資料時，保留設定檔裡原本的個股參數與型態結果
-        old = Path(args.out)
-        if old.exists():
-            prev = json.loads(old.read_text(encoding="utf-8"))
-            if prev.get("has_stocks"):
-                result["patterns"] = prev.get("patterns")
-                for k in ("core_satellite_variants", "light_compare", "bench_0050", "known_biases",
-                          "stop_capped_variants"):
-                    if k in prev:
-                        result[k] = prev[k]
-                result["portfolios"] += [p for p in prev["portfolios"] if p["id"] not in {x["id"] for x in result["portfolios"]}]
+    old = Path(args.out)
+    prev = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+    if not result["has_stocks"] and prev.get("has_stocks"):
+        # 只有市場資料時，保留設定檔裡原本的個股參數與型態結果；第三輪移除的型態和它們的組合不帶過來
+        result["patterns"] = {k: v for k, v in (prev.get("patterns") or {}).items() if not is_removed_pattern(k)}
+        for k in ("core_satellite_variants", "light_compare", "bench_0050", "known_biases", "stop_capped_variants"):
+            if k in prev:
+                result[k] = prev[k]
+        keep = {d.id for d in portfolio_defs()} - {x["id"] for x in result["portfolios"]}
+        result["portfolios"] += [p for p in prev["portfolios"] if p["id"] in keep]
+    if "rechecks" in prev:  # 重驗結果（--recheck）另外跑，一般回測不蓋掉
+        result["rechecks"] = prev["rechecks"]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     cfg.save(args.config)

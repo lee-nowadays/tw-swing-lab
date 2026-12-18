@@ -516,14 +516,15 @@ const sellCards = computed(() => {
 });
 
 // ---------- 要買 ----------
-// 個股候選只來自回測「實際下單」的型態（status；舊的回測結果沒有 status，後端照 kept 換好）
+// 個股候選只來自還在算的型態（狀態四種：實際下單／模擬實驗／基準／移除；移除的後端已經拿掉，這裡不會出現）
 const patternLine = computed(() => {
-  const ps = data.value?.patterns || [];
+  const ps = (data.value?.patterns || []).filter((p) => p.status === "live" || p.status === "paper");
   if (!ps.length) return "";
   const live = ps.filter((p) => p.status === "live").map((p) => p.name);
-  const watch = ps.filter((p) => p.status === "watch").map((p) => p.name);
-  const a = live.length ? `個股候選只用回測「實際下單」的型態：${live.join("、")}。` : "目前沒有回測「實際下單」的型態，個股那份先不買。";
-  return a + (watch.length ? `觀察中的（${watch.join("、")}）在策略回測頁的模擬組合裡照樣跟著跑，不列進今天要買的。` : "");
+  const paper = ps.filter((p) => p.status === "paper")
+    .map((p) => (p.experiment ? `${p.name}（${p.experiment.since} 登記，${p.experiment.until} 到期）` : p.name));
+  const a = live.length ? `個股候選用實際下單的型態：${live.join("、")}。` : "";
+  return a + (paper.length ? `${live.length ? "另外" : "個股候選"}來自模擬實驗中的型態：${paper.join("、")}；還沒過 6 個月的前瞻檢驗，不是實際下單建議，要照做請自己斟酌。` : "");
 });
 const pickedStocks = computed(() => (data.value?.picks || []).filter((p) => p.kind === "stock" && !heldStockIds.value.has(p.stock_id)));
 const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));

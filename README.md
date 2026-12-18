@@ -4,7 +4,7 @@
 
 - **今天**：一顆燈（綠＝可以買、黃＝小量就好、紅＝今天不要買）和建議持股比例；「今天可以買」列出 ETF 和最多 5 檔個股，每檔一句理由和停損價；你的持倉該賣時提醒。
 - **持倉**：自己輸入手上的股票。
-- **細節**：10 組各 50 萬的模擬組合比較、個股走勢和買點。
+- **細節**：各 50 萬的模擬組合比較（第三輪後剩 5 組）、個股走勢和買點。
 
 上線步驟見 [docs/SETUP.md](docs/SETUP.md)（Neon 資料庫、Render 後端、Cloudflare Pages 網頁＋密碼，全部免費方案）。
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | 大盤燈號 | 加權趨勢（200／50 日線）、普通股站上 200 日線的比例與其動能、成交值 5,000 萬以上個股多頭排列的比例，合成 0～100 分 | `analysis/regime.py` |
 | ETF 新買點 | 在 2015–2021 年找報酬最高的規則，2022 年後驗證；目前是「加權站上 200 日線（上下 2% 緩衝）拿 00631L，跌破換 0050」 | `analysis/etf.py` |
-| 個股型態 | VCP、上升趨勢拉回、新高突破、相對強勢動能、月營收新高、法人連續買超，只看日均成交值 5,000 萬以上；各自回測，好的才留下 | `analysis/patterns.py` |
+| 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、6 個月期限）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著，法人之後用同參數重驗）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
 | 持股比例 | ETF 七成＋個股三成（綠燈全開、黃燈一半、紅燈不買個股） | `analysis/regime.py` |
 
 回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在下載完整資料後自動跑）。
@@ -27,7 +27,7 @@
 |---|---|
 | `src/twswing/data/` | FinMind 下載完整資料庫（SQLite） |
 | `src/twswing/analysis/` | 燈號、ETF 規則、個股型態 |
-| `src/twswing/sim/` | 模擬交易引擎、10 組組合 |
+| `src/twswing/sim/` | 模擬交易引擎、模擬組合 |
 | `src/twswing/research/` | 回測與找參數 |
 | `src/twswing/web/` | 每日更新（交易所公開資料，抓不到才用 FinMind）、Postgres 資料表、FastAPI |
 | `frontend/` | Vue 網頁與 Cloudflare Pages 轉送 |

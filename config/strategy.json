@@ -16,24 +16,6 @@
     "off": "0050"
   },
   "patterns": {
-    "vcp": {
-      "pattern": "vcp",
-      "trail_ma": 50,
-      "max_stop": 0.1,
-      "opts": {
-        "tight": 0.12,
-        "window": 8
-      }
-    },
-    "pullback": {
-      "pattern": "pullback",
-      "trail_ma": 50,
-      "max_stop": 0.1,
-      "opts": {
-        "ma": 20,
-        "tol": 0.03
-      }
-    },
     "breakout": {
       "pattern": "breakout",
       "trail_ma": 50,
@@ -41,31 +23,6 @@
       "opts": {
         "n": 60,
         "vol": 1.5
-      }
-    },
-    "momentum": {
-      "pattern": "momentum",
-      "trail_ma": 50,
-      "max_stop": 0.1,
-      "opts": {
-        "top": 0.95
-      }
-    },
-    "revenue": {
-      "pattern": "revenue",
-      "trail_ma": 20,
-      "max_stop": 0.1,
-      "opts": {
-        "yoy": 0.2
-      }
-    },
-    "institutional": {
-      "pattern": "institutional",
-      "trail_ma": 50,
-      "max_stop": 0.1,
-      "opts": {
-        "days": 3,
-        "who": "trust"
       }
     }
   },

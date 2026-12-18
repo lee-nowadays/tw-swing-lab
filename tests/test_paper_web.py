@@ -40,7 +40,7 @@ def _trades(eng, pid=None):
 def test_state_keeps_ledger_fields(setup):
     eng, ctx, days = setup
     rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
-    assert len(rows) == 5 and {r["updated_on"] for r in rows} == {days[-1]}
+    assert len(rows) == 4 and {r["updated_on"] for r in rows} == {days[-1]}  # 七成跟規則、三成 0050 已拿掉
     for r in rows:
         st = paper._state(r)
         assert st["config_hash"] == ctx.cfg.fingerprint()
@@ -114,3 +114,21 @@ def test_ledger_state_keeps_last_30_and_tracks_config_changes():
     assert out["config_history"] == [{"from": "2026-01-01", "hash": "aaa"}, {"from": "2026-02-04", "hash": "bbb"}]
     # 同一批再寫一次不會重複
     assert paper.ledger_state(out, new, "bbb", "2026-02-04") == out
+
+
+def test_removed_plan_account_is_kept_but_skipped(setup):
+    """拿掉的配法（七成跟規則、三成 0050）：資料庫裡的舊帳戶不刪，每天更新和網站略過；先顯示它的設定改回預設。"""
+    eng, ctx, days = setup
+    row = db.read_df(eng, select(db.portfolios).where(db.portfolios.c.id == "paper1_half")).to_dict("records")[0]
+    db.upsert(eng, db.portfolios, [{**row, "id": "paper1_seventy", "name": "七成跟規則、三成 0050",
+                                    "state": {**paper._state(row), "plan": "seventy"}, "updated_on": days[-2]}])
+    db.set_kv(eng, paper.CONFIG_KEY, {**paper.get_config(eng), "main": "seventy"})
+    assert paper.get_config(eng)["main"] == sim.DEFAULT_MAIN
+    paper.step(eng, ctx, days[-1])  # 不會去動舊帳戶，也不會壞
+    old = db.read_df(eng, select(db.portfolios).where(db.portfolios.c.id == "paper1_seventy")).to_dict("records")
+    assert len(old) == 1 and old[0]["updated_on"] == days[-2]
+    v = paper.view(eng, ctx.cfg.core_weight)
+    assert v["config"]["main"] == sim.DEFAULT_MAIN and "seventy" not in {a["id"] for a in v["accounts"]}
+    acc = {a["id"]: a for a in v["accounts"]}
+    assert acc["stocks"]["experiment"]["until"] == "2027-06-18" and acc["stocks"]["reference_plans"] == ["seventy"]
+    assert acc["half"]["experiment"] is None and acc["half"]["reference_plans"] == []

@@ -2,8 +2,9 @@
 
 規則（研究見 research/us 分支）：QQQ 收盤站上 200 日線 ×1.01 就持有 QQQ，跌破 200 日線 ×0.99 就賣出放現金，
 中間維持原狀。訊號用當天收盤算，下一個美股交易日照做。
-另外兩個對照：QLD、TQQQ 在 QQQ 站上 200 日線時，部位 = 30% ÷（槓桿 × QQQ 近 20 日波動度），
-取 0／25／50／75／100%，跨一格才調整。
+另外一個模擬實驗：QLD 在 QQQ 站上 200 日線時，部位 = 30% ÷（2 × QQQ 近 20 日波動度），
+取 0／25／50／75／100%，跨一格才調整。TQQQ 波動度版第三輪移除，每天不算（回測頁只留一行歷史數字當對照）；
+TQQQ 的日K照樣抓，持倉有 TQQQ 時賣出提醒和搜尋要用。
 
     python -m twswing.web.us_daily                 # 抓最新資料並算到最後一天
     python -m twswing.web.us_daily --recompute     # 不抓資料，用資料庫裡的重算
@@ -177,7 +178,7 @@ def compute(px: pd.DataFrame) -> list[dict]:
         raise RuntimeError(f"QQQ 只有 {len(qqq)} 天資料，不夠算 200 日線")
     ma = qqq.rolling(200).mean()
     on = band_trend(qqq)
-    alts = {"QLD": vol_target(qqq, 2), "TQQQ": vol_target(qqq, 3)}
+    alts = {"QLD": vol_target(qqq, 2)}  # TQQQ 版已移除，不算
     vol = qqq.pct_change().rolling(20).std() * np.sqrt(252)
     spy = px["SPY"].reindex(qqq.index) if "SPY" in px else pd.Series(np.nan, index=qqq.index)
     spy_ma = spy.rolling(200).mean()

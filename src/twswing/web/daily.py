@@ -1,8 +1,8 @@
-"""每天收盤後跑一次（GitHub Actions）：抓當天資料 → 寫進資料庫 → 算燈號、今天可以買的名單 → 更新 10 組模擬組合。
+"""每天收盤後跑一次（GitHub Actions）：抓當天資料 → 寫進資料庫 → 算燈號、今天可以買的名單 → 更新模擬組合。
 
 資料庫最後一天之後如果有漏掉的交易日（排程沒跑、當天失敗），會先照順序一天一天補抓補算。
 某天資料不完整（上櫃行情或法人沒抓到、家數太少、用了 FinMind 備援）時，燈號照算，
-但模擬帳戶和 10 組組合先不往前跑（單留著），之後重抓補齊了再跑。
+但模擬帳戶和模擬組合先不往前跑（單留著），之後重抓補齊了再跑。
 
     python -m twswing.web.daily                      # 今天（台北時間）；今天已經完整跑過就直接結束
     python -m twswing.web.daily --force              # 今天，已經跑過也再跑一次
@@ -263,12 +263,14 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
 # ---------- 模擬組合 ----------
 
 def step_portfolios(engine, ctx: Context, day: str) -> None:
+    defs = portfolio_defs(ctx.cfg.stocks_follow_light)  # 第三輪移除的型態不在裡面：舊資料列留著，不再往前跑
+    ids = {d.id for d in defs}
     existing = {r["id"]: r for r in db.read_df(engine, select(db.portfolios)).to_dict("records")}
-    last = [r["updated_on"] for r in existing.values() if r["updated_on"] and not paper_account.is_paper(r["id"])]
+    last = [r["updated_on"] for r in existing.values() if r["updated_on"] and r["id"] in ids]
     acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > min(last or [day]))
                       .where(db.corporate_actions.c.date <= day))
     actions = actions_by_date(acts)
-    for d in portfolio_defs():
+    for d in defs:
         if d.needs_stocks and not ctx.has_stocks:
             continue
         row = existing.get(d.id)
@@ -301,7 +303,7 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
 
 def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list[str] | None = None,
                       refetch_since: str | None = None) -> dict:
-    """算燈號和買點；step_accounts=False（資料不完整）時模擬帳戶和 10 組組合不往前跑。
+    """算燈號和買點；step_accounts=False（資料不完整）時模擬帳戶和模擬組合不往前跑。
     後段（組合、模擬帳戶）出錯只記下來（errors），不影響燈號和買點。"""
     errors = errors if errors is not None else []
     panel = load_panel(engine, day, refetch_since)
@@ -317,16 +319,16 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     rev_last = None if panel.revenue_high is None else str(panel.revenue_high.dropna(how="all").index.max())
     print(f"個股候選 {len(stocks)} 檔 {' '.join(stocks)}（月營收資料到 {rev_last}）", flush=True)
     if not step_accounts:
-        print(f"{day} 資料不完整：模擬帳戶和 10 組組合先不往前跑，單留著，補齊後再跑", flush=True)
+        print(f"{day} 資料不完整：模擬帳戶和模擬組合先不往前跑，單留著，補齊後再跑", flush=True)
         return market
-    try:  # 10 組組合出錯不影響燈號、買點和模擬帳戶
+    try:  # 模擬組合出錯不影響燈號、買點和模擬帳戶
         step_portfolios(engine, ctx, day)
         db.set_kv(engine, "portfolios_error", None)
     except Exception:  # noqa: BLE001
-        print(f"10 組模擬組合沒更新：{traceback.format_exc()}", flush=True)
+        print(f"模擬組合沒更新：{traceback.format_exc()}", flush=True)
         db.set_kv(engine, "portfolios_error", {"date": day, "error": _last_line()})
-        errors.append(f"{day} 10 組模擬組合沒更新：{_last_line()}")
-    try:  # 模擬帳戶出錯不影響燈號、買點和 10 組模擬組合；錯誤記下來，網站會顯示
+        errors.append(f"{day} 模擬組合沒更新：{_last_line()}")
+    try:  # 模擬帳戶出錯不影響燈號、買點和模擬組合；錯誤記下來，網站會顯示
         paper_account.step(engine, ctx, day)
         db.set_kv(engine, "paper_error", None)
     except Exception:  # noqa: BLE001
@@ -417,7 +419,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         hold = sorted(x for x in pending if x <= d)
         market = compute_and_store(engine, d, step_accounts=not hold, errors=errors, refetch_since=days[0])
         if hold and not reasons:
-            notes.append(f"{d}：{'、'.join(hold)} 資料還沒補齊，模擬帳戶和 10 組組合先不往前跑")
+            notes.append(f"{d}：{'、'.join(hold)} 資料還沒補齊，模擬帳戶和模擬組合先不往前跑")
         done.append((d, data, market))
         print(f"{d}：{market['light']} 分數 {market['score']}，資料來源 {data.source}，{len(data.prices)} 檔", flush=True)
     db.set_kv(engine, "incomplete_days", {"days": pending})

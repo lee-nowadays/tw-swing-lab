@@ -21,12 +21,15 @@ from synthetic import fake_universe  # noqa: E402
 from twswing.analysis.panel import build_panel  # noqa: E402
 from twswing.sim import engine as engine_mod  # noqa: E402
 from twswing.sim.portfolios import Context, StrategyConfig, new_state, run_portfolio  # noqa: E402
+from twswing.status import REMOVED_PATTERN_PARAMS  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "backtest_baseline.json"
 # 兩種順序：清單順序不同時，同一天符合好幾種型態的股票取第一個，出場均線跟著不同
 KEPT = {"a": ["breakout", "revenue", "institutional", "momentum"],
         "b": ["momentum", "institutional", "revenue", "breakout"]}
 PIDS = ["core_satellite", "breakout", "revenue"]
+# 第三輪把月營收、法人、動能從 config/strategy.json 拿掉了（程式還在）：這裡固定用拿掉之前設定檔裡的參數
+REMOVED_PARAMS = {k: REMOVED_PATTERN_PARAMS[k] for k in ("momentum", "revenue", "institutional")}
 
 
 def _digest(curve, trades) -> str:
@@ -40,6 +43,9 @@ def scenario() -> dict:
     prices, inst, rev, info = fake_universe(40, start="2016-01-01")
     panel = build_panel(prices, None, inst, rev, info)
     base = StrategyConfig.load(Path(__file__).resolve().parents[1] / "config" / "strategy.json")
+    from twswing.analysis.patterns import PatternParams
+    base = dataclasses.replace(base, patterns={**{k: PatternParams.from_dict(v) for k, v in REMOVED_PARAMS.items()},
+                                               **base.patterns})
     out = {}
     for name, kept in KEPT.items():
         ctx = Context(panel, dataclasses.replace(base, kept=list(kept)))

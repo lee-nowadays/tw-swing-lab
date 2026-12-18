@@ -24,7 +24,13 @@ from sqlalchemy import delete, select, update
 
 from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
+from twswing.analysis.patterns import PATTERNS
 from twswing.analysis.regime import LIGHT_TEXT
+from twswing.sim.portfolios import portfolio_defs, with_drawdown
+from twswing.status import (
+    EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, REMOVED_REFERENCE, experiment, is_removed_pattern,
+    normalize_pattern_status, portfolio_status,
+)
 from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
@@ -112,12 +118,16 @@ def today():
 
 
 def pattern_list(bt: dict) -> list[dict]:
-    """回測裡每個個股型態的狀態：live＝實際下單、watch＝觀察、out＝不用。
-    舊的回測結果沒有 status，就照 kept 給（kept＝實際下單，其他＝不用），前端也是這樣處理。"""
+    """回測裡每個還在算的個股型態的狀態：live＝實際下單、paper＝模擬實驗（附登記日、到期日）。
+    第三輪移除的型態不列；舊的回測結果（live／watch／out，或沒有 status 就照 kept）換成現在的四種，
+    換完是 removed 的也不列。"""
     out = []
     for k, v in (bt.get("patterns") or {}).items():
-        status = v.get("status") or ("live" if v.get("kept") else "out")
-        out.append({"key": k, "name": v.get("name", k), "status": status, "status_reasons": v.get("status_reasons") or []})
+        status = normalize_pattern_status(k, v.get("status"), v.get("kept", False))
+        if status == "removed":
+            continue
+        out.append({"key": k, "name": v.get("name", k), "status": status,
+                    "status_reasons": v.get("status_reasons") or [], "experiment": experiment(k)})
     return out
 
 
@@ -324,9 +334,12 @@ def trail_days(e, h: pd.DataFrame) -> dict[int, int]:
             rows = rows[rows["date"] <= r.bought_on] if (rows["date"] <= r.bought_on).any() else rows
         if rows.empty:
             continue
-        pat = cfg.patterns.get(str(rows["pattern"].iloc[-1]))
+        name = str(rows["pattern"].iloc[-1])
+        pat = cfg.patterns.get(name)
         if pat is not None:
             out[int(r.id)] = int(pat.trail_ma)
+        elif name in REMOVED_PATTERN_PARAMS:  # 第三輪移除的型態：手上的持股照買進時的出場均線，不改
+            out[int(r.id)] = int(REMOVED_PATTERN_PARAMS[name]["trail_ma"])
     return out
 
 
@@ -586,7 +599,14 @@ def list_portfolios():
     eq = db.read_df(e, select(db.portfolio_equity).order_by(db.portfolio_equity.c.date))
     bt = db.get_kv(e, "backtest", {}) or {}
     bt_by_id = {p["id"]: p for p in bt.get("portfolios", [])}
-    rows = [r for r in rows if not paper_account.is_paper(r["id"])]  # 模擬帳戶在「我的」另外顯示
+    # 模擬帳戶在「我的」另外顯示；第三輪移除的型態組合，資料庫裡的舊資料列留著但不再列出
+    try:
+        follow = bool(json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get("stocks_follow_light", False))
+    except (OSError, ValueError):
+        follow = False
+    defs = {d.id: d for d in portfolio_defs(follow)}
+    current = set(defs)
+    rows = [r for r in rows if not paper_account.is_paper(r["id"]) and r["id"] in current]
     for r in rows:
         s = eq[eq["portfolio_id"] == r["id"]]
         r["equity"] = float(s["equity"].iloc[-1]) if not s.empty else None
@@ -597,16 +617,28 @@ def list_portfolios():
     known = {r["id"] for r in rows}
     # 還沒開始的組合（例如資料庫只有市場資料時）也列出回測結果
     for p in bt.get("portfolios", []):
-        if p["id"] not in known:
+        if p["id"] not in known and p["id"] in current:
             rows.append({"id": p["id"], "name": p["name"], "description": p["description"], "equity": None,
                          "live_return": None, "backtest": {k: p.get(k) for k in ("in_sample", "out_of_sample", "all")}})
     rows.sort(key=lambda r: order.get(r["id"], 99))
+    # 狀態：舊的回測結果（live／watch／out 或只有 kept）換成現在的四種；移除的型態不列，只在 removed_patterns 列名字
+    pats = {k: {"name": v["name"], "kept": v.get("kept", False), "best": v["best"],
+                "status": normalize_pattern_status(k, v.get("status"), v.get("kept", False)),
+                "status_reasons": v.get("status_reasons") or [], "experiment": experiment(k)}
+            for k, v in (bt.get("patterns") or {}).items() if not is_removed_pattern(k)}
+    pats = {k: v for k, v in pats.items() if v["status"] != "removed"}
+    for r in rows:
+        r["status"] = portfolio_status(r["id"], {k: v["status"] for k, v in pats.items()})
+        r["experiment"] = experiment(r["id"])
+        r["description"] = defs[r["id"]].description  # 說明照程式現在的（舊回測結果裡的說明可能過時）
+        if r["id"] in PATTERNS:  # 單一型態組合：說明加上單獨照做的最大跌幅（從回測結果讀）
+            r["description"] = with_drawdown(r["description"], (r["backtest"] or {}).get("all"))
     return {"portfolios": rows, "backtest_meta": {k: bt.get(k) for k in ("generated_at", "data_through", "periods",
                                                                          "has_stocks", "light_share", "known_biases")},
-            # status／status_reasons：舊的回測結果沒有這兩個欄位，就是 None（前端照 kept 顯示）
-            "patterns": {k: {"name": v["name"], "kept": v.get("kept", False), "best": v["best"],
-                             "status": v.get("status"), "status_reasons": v.get("status_reasons")}
-                         for k, v in (bt.get("patterns") or {}).items()},
+            "patterns": pats,
+            "removed_patterns": [{"key": k, "name": PATTERNS[k][1], "reason": why}
+                                 for k, why in REMOVED_PATTERNS.items()],
+            "experiments": {k: experiment(k) for k in EXPERIMENTS},
             "etf_rule": (bt.get("config") or {}).get("etf_rule")}
 
 
@@ -752,9 +784,20 @@ def us_chart(e, sid: str, since: str):
 
 @app.get("/api/us", dependencies=[Depends(check_key)])
 def us_details(days: int = 260):
-    """美股細節：三個策略的回測對照、今天各自的建議部位、QQQ 與 200 日線走勢。"""
+    """美股細節：策略的回測對照、今天各自的建議部位、QQQ 與 200 日線走勢。
+    TQQQ 波動度版第三輪移除：每天不算，回測只留一行數字標「已移除，只留對照」（status＝removed）。"""
     e = engine()
     bt = json.loads(US_BACKTEST_PATH.read_text(encoding="utf-8")) if US_BACKTEST_PATH.exists() else {}
+    for s in bt.get("strategies") or []:
+        sid = s.get("id", "")
+        if sid in REMOVED_REFERENCE:
+            s["status"], s["removed_note"] = "removed", REMOVED_REFERENCE[sid]
+        elif s.get("main"):
+            s["status"] = "live"
+        elif sid in EXPERIMENTS:
+            s["status"], s["experiment"] = "paper", experiment(sid)
+        elif sid.endswith("_bh"):
+            s["status"] = "benchmark"
     md = db.read_df(e, select(db.us_daily).order_by(db.us_daily.c.date.desc()).limit(days))
     history = []
     for r in records(md.iloc[::-1]):
@@ -764,5 +807,5 @@ def us_details(days: int = 260):
     today_w = {}
     if latest:
         alt = latest["detail"].get("alternatives") or {}
-        today_w = {"qqq_200ma": latest["exposure"], "qld_vol": alt.get("QLD"), "tqqq_vol": alt.get("TQQQ")}
+        today_w = {"qqq_200ma": latest["exposure"], "qld_vol": alt.get("QLD")}  # TQQQ 版已移除，不算今天的部位
     return {"backtest": bt, "today": today_w, "date": latest["date"] if latest else None, "history": history}
