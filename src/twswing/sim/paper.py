@@ -191,9 +191,21 @@ def pending_orders(states: list[State], plan: Plan) -> list[dict]:
 SAME_TOL = 0.01  # 每檔和現金的比例差不到 1 個百分點，就當作一樣
 
 
-def weights(positions: list[dict], cash: float) -> dict[str, float] | None:
-    """持股和現金各佔多少（positions 要有 value）。總值不是正數就回傳 None。"""
-    vals = {p["stock_id"]: float(p.get("value") or 0) for p in positions}
+def weights(positions: list[dict], cash: float, orders: list[dict] | None = None) -> dict[str, float] | None:
+    """持股和現金各佔多少（positions 要有 value）。總值不是正數就回傳 None。
+    有排好的單（orders，pending_orders 的格式）時，算成交之後的比例：例如剛開始全是現金，
+    一個帳戶明天要買 0050、另一個要買個股，兩個就不算一樣。"""
+    vals: dict[str, float] = {}
+    for p in positions:
+        vals[p["stock_id"]] = vals.get(p["stock_id"], 0.0) + float(p.get("value") or 0)
+    for o in orders or []:
+        sid = o["stock_id"]
+        if o.get("side") == "sell":
+            cash += vals.pop(sid, 0.0)
+        elif o.get("side") == "buy":
+            v = min(float(o.get("value") or 0), max(cash, 0.0))
+            vals[sid] = vals.get(sid, 0.0) + v
+            cash -= v
     total = sum(vals.values()) + cash
     if total <= 0:
         return None

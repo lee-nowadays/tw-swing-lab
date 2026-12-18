@@ -203,7 +203,7 @@ def view(engine, core_weight: float = 0.7, trade_limit: int = 200) -> dict:
     # 持股和現金比例一樣的帳戶（例如規則拿 0050 時，一半一半和一直拿 0050 一樣），網站可以合併顯示
     by = {k: None for k in ids.values()}
     for k, d in out["detail"].items():
-        by[k] = sim.weights(d["positions"], d["cash"])
+        by[k] = sim.weights(d["positions"], d["cash"], d.get("orders"))
     same = sim.same_as(by)
     for a in accounts:
         a["same_as"] = same.get(a["id"])

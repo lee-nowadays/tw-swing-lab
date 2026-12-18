@@ -155,6 +155,21 @@ def test_weights_from_positions():
     assert paper.weights([], 0.0) is None
 
 
+def test_weights_count_pending_orders():
+    # 剛開始全是現金：明天要買 0050 的帳戶和要買個股的帳戶，不能算成一樣
+    only_0050 = paper.weights([], 100.0, [{"stock_id": "0050", "side": "buy", "value": 100.0}])
+    half = paper.weights([], 100.0, [{"stock_id": "0050", "side": "buy", "value": 50.0},
+                                     {"stock_id": "0050", "side": "buy", "value": 50.0}])
+    stocks = paper.weights([], 100.0, [{"stock_id": "0050", "side": "buy", "value": 70.0},
+                                       {"stock_id": "2330", "side": "buy", "value": 6.0}])
+    assert only_0050 == half == {"0050": 1.0, "現金": 0.0}
+    same = paper.same_as({"hold0050": only_0050, "half": half, "stocks": stocks})
+    assert same == {"hold0050": None, "half": "hold0050", "stocks": None}
+    # 賣單：成交後那檔變現金
+    assert paper.weights([{"stock_id": "2330", "value": 40.0}], 60.0,
+                         [{"stock_id": "2330", "side": "sell", "value": None}]) == {"現金": 1.0}
+
+
 def test_stock_trades_carry_pattern_and_signal_date_and_skips_are_listed():
     ctx = _ctx()
     plan = paper.plans(ctx.cfg.core_weight)["stocks"]
