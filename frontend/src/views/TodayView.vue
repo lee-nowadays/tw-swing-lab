@@ -103,6 +103,23 @@
       今天有 {{ pickedStocks.length }} 檔個股候選，你選的配法不買個股（回測裡加上個股沒有比只拿 ETF 好）。想試可以在「我的錢」改成有個股的配法。
     </p>
     <p v-if="patternLine && (stocksOn || pickedStocks.length)" class="muted note">{{ patternLine }}</p>
+    <p v-if="unknownPicks.length" class="muted note">另外 {{ unknownPicks.length }} 檔個股候選讀不到型態的狀態，先不列成要買的。</p>
+
+    <!-- 模擬實驗型態的訊號：只是模擬帳戶今天照跑的，不是買進建議（不給股數、沒有「我買了」） -->
+    <template v-if="paperSignals.length">
+      <h2>模擬帳戶今天照跑的訊號（不是買進建議）</h2>
+      <p class="muted note">{{ paperNote }}</p>
+      <div class="card list">
+        <div v-for="p in paperSignals" :key="`paper-${p.stock_id}`" class="item">
+          <RouterLink :to="`/details?stock=${p.stock_id}`" class="line1">
+            <span class="chip">模擬</span>
+            <strong>{{ p.stock_id }}</strong><span class="name">{{ p.name }}</span>
+            <span class="chip mk">{{ p.pattern_name }}</span>
+          </RouterLink>
+          <div class="reason">{{ p.reason }}</div>
+        </div>
+      </div>
+    </template>
 
     <!-- 每年 1 月調回配法 -->
     <div v-if="rebal" class="card">
@@ -252,6 +269,7 @@ import { addDays, todayTaipei, twDay, twSession, usSession } from "../when.js";
 import { loadSettings, netSale, normDiscount, settings, sharesFor } from "../settings.js";
 import { addPnl, recordSale } from "../sell.js";
 import { buyLimit, stockLimit, buySteps, lotsText, sellSteps } from "../orders.js";
+import { paperPatternText, splitStockPicks } from "../picks.js";
 import PLAN_STATS from "../plans.json";
 
 const ETFS = new Set(["0050", "00631L"]);
@@ -290,7 +308,7 @@ const stocksOn = computed(() => plan.value === "stocks");
 const months = (days) => Math.round(days / 30.4);
 const planText = computed(() => {
   const w = W.value;
-  if (plan.value === "stocks") return "台股的錢：七成跟規則；個股每檔約 6%，最多 5 檔；沒用到的放著。";
+  if (plan.value === "stocks") return `台股的錢：七成跟規則；個股每檔約 6%，最多 5 檔；沒用到的放著。${liveStockPatterns.value ? "" : "現在沒有實際下單的個股型態，網站不會叫你買個股，個股那份先放著。"}`;
   if (!w.base) return "台股的錢：全部跟規則。";
   return `台股的錢：${Math.round(w.rule * 10)} 成跟規則、${Math.round(w.base * 10)} 成一直拿 0050，每年 1 月調回。`;
 });
@@ -516,17 +534,21 @@ const sellCards = computed(() => {
 });
 
 // ---------- 要買 ----------
-// 個股候選只來自還在算的型態（狀態四種：實際下單／模擬實驗／基準／移除；移除的後端已經拿掉，這裡不會出現）
+// 個股候選照型態的狀態分開（狀態從 API 的 patterns 來，後端照 status.py 算）：
+// 實際下單的才做成買進卡片；模擬實驗的只列在「模擬帳戶今天照跑的訊號」，不論選哪個配法都不給股數和「我買了」
+const stockSplit = computed(() => splitStockPicks(data.value?.picks, data.value?.patterns));
+const liveStockPatterns = computed(() => (data.value?.patterns || []).some((p) => p.status === "live"));
+const paperSignals = computed(() => stockSplit.value.paper);
+const unknownPicks = computed(() => stockSplit.value.unknown);
 const patternLine = computed(() => {
-  const ps = (data.value?.patterns || []).filter((p) => p.status === "live" || p.status === "paper");
-  if (!ps.length) return "";
-  const live = ps.filter((p) => p.status === "live").map((p) => p.name);
-  const paper = ps.filter((p) => p.status === "paper")
-    .map((p) => (p.experiment ? `${p.name}（${p.experiment.since} 登記，${p.experiment.until} 到期）` : p.name));
-  const a = live.length ? `個股候選用實際下單的型態：${live.join("、")}。` : "";
-  return a + (paper.length ? `${live.length ? "另外" : "個股候選"}來自模擬實驗中的型態：${paper.join("、")}；還沒過 6 個月的前瞻檢驗，不是實際下單建議，要照做請自己斟酌。` : "");
+  const live = (data.value?.patterns || []).filter((p) => p.status === "live").map((p) => p.name);
+  return live.length ? `個股候選用實際下單的型態：${live.join("、")}。` : "";
 });
-const pickedStocks = computed(() => (data.value?.picks || []).filter((p) => p.kind === "stock" && !heldStockIds.value.has(p.stock_id)));
+const paperNote = computed(() => {
+  const what = paperPatternText(data.value?.patterns);
+  return `${what ? `這些來自模擬實驗中的型態：${what}。` : ""}只在模擬帳戶裡照跑，還沒過 6 個月的前瞻檢驗，網站不叫你買，所以不算股數。你手上已經有的持股，該賣的時候上面「要賣」照樣會提醒。`;
+});
+const pickedStocks = computed(() => stockSplit.value.live.filter((p) => !heldStockIds.value.has(p.stock_id)));
 const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));
 
 // 還沒買滿的 ETF（照買進成本算，不會因為漲跌一直加碼或減碼；比例跑掉等 1 月調回）
