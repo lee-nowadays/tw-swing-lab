@@ -39,22 +39,20 @@
     <!-- 可以買 -->
     <template v-if="buys.length">
       <h2>可以買 <span class="count">{{ buys.length }} 檔・{{ twWhen }}</span></h2>
+      <p v-if="sharedReason" class="shared">{{ sharedReason.n }} 檔個股都是：{{ sharedReason.text }}</p>
       <div class="card list">
-        <RouterLink v-for="b in shownBuys" :key="b.key" :to="b.to" class="item">
+        <RouterLink v-for="b in buys" :key="b.key" :to="b.to" class="item">
           <div class="line1">
             <span class="chip buy">買進</span>
             <strong>{{ b.stock_id }}</strong><span class="name">{{ b.name }}</span>
             <span class="chip mk">{{ b.market === "us" ? "美股" : b.kind === "etf" ? "ETF" : "個股" }}</span>
           </div>
-          <div class="reason">{{ b.reason }}</div>
+          <div v-if="!(sharedReason && b.kind === 'stock' && b.market === 'tw')" class="reason">{{ b.reason }}</div>
           <div class="muted foot">
             <span v-if="b.market === 'us'">{{ b.when }}</span>
             <span v-if="b.close != null">收盤 {{ price(b.close) }}<template v-if="b.stop">・停損 {{ price(b.stop) }}（{{ pct(b.stop / b.close - 1) }}）</template></span>
           </div>
         </RouterLink>
-        <button v-if="buys.length > shownBuys.length" class="link more" @click="showAll = true">
-          再看 {{ buys.length - shownBuys.length }} 檔
-        </button>
       </div>
       <p v-if="buys.some((b) => b.kind === 'stock')" class="muted note">
         個股照{{ keptNames }}挑，跟燈號無關。每檔約總資金 6%，最多 5 檔；跌破停損價或收盤跌破 20 日線就賣。
@@ -98,7 +96,6 @@ const data = ref(null);
 const holdings = ref([]);
 const loading = ref(true);
 const error = ref("");
-const showAll = ref(false);
 const open = ref("");
 
 async function load(fresh = false) {
@@ -148,7 +145,11 @@ const buys = computed(() => {
   }
   return rows;
 });
-const shownBuys = computed(() => (showAll.value ? buys.value : buys.value.slice(0, 3)));
+// 個股理由都一樣時（通常是同一個型態），寫一次就好，清單短一點
+const sharedReason = computed(() => {
+  const st = buys.value.filter((b) => b.kind === "stock" && b.market === "tw");
+  return st.length > 1 && st.every((b) => b.reason === st[0].reason) ? { n: st.length, text: st[0].reason } : null;
+});
 
 const headline = computed(() => {
   const d = data.value;
@@ -160,6 +161,7 @@ const headline = computed(() => {
 });
 const subline = computed(() => {
   if (!data.value.ready) return data.value.message;
+  if (twStale.value) return "下面的清單是舊的，先別照著下單";
   if (sells.value.length && buys.value.length) return `另外有 ${buys.value.length} 檔可以買`;
   return "";
 });
@@ -209,7 +211,8 @@ const markets = computed(() => {
 .item { display: block; color: var(--text); padding: 14px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
 .reason { margin: 6px 0 0; line-height: 1.45; font-size: 0.95rem; }
-.more { display: block; width: 100%; padding: 12px 0; text-align: center; }
+.shared { margin: -2px 4px 8px; font-size: 0.92rem; line-height: 1.45; }
+.item .foot { margin-top: 4px; }
 .note { margin: -4px 4px 0; line-height: 1.5; font-size: 0.82rem; }
 .mrow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; text-align: left; min-height: 24px; }
 .mname { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
