@@ -9,13 +9,14 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from twswing.analysis.etf import EtfRule, EtfStrategy, on_signal, target_assets
 from twswing.analysis.panel import Panel
-from twswing.analysis.patterns import PATTERNS, Features, PatternParams
+from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import Book, Engine, State
+from twswing.sim.engine import Book, Engine, Order, State, Trade
 from twswing.sim.stock_strategy import StockStrategy
 
 INITIAL_CAPITAL = 500_000
@@ -31,6 +32,9 @@ class StrategyConfig:
     max_positions: int = 5
     core_weight: float = 0.7
     stocks_follow_light: bool = False  # 個股買點要不要看大盤燈號（預設不看）
+    universe_top_n: int = UNIVERSE_TOP_N  # 個股候選只看當天成交值前 N 名（0 = 不限）
+    stop_mode: str = "close"  # close：收盤跌破、隔天開盤賣（網站教的做法）；intraday：盤中觸價停損
+    rebalance: str = "none"  # none / annual：核心加衛星每年 1 月第一個交易日調回 core_weight
     meta: dict | None = None
 
     @classmethod
@@ -44,6 +48,9 @@ class StrategyConfig:
             max_positions=d.get("max_positions", 5),
             core_weight=d.get("core_weight", 0.7),
             stocks_follow_light=d.get("stocks_follow_light", False),
+            universe_top_n=d.get("universe_top_n", UNIVERSE_TOP_N),
+            stop_mode=d.get("stop_mode", "close"),
+            rebalance=d.get("rebalance", "none"),
             meta=d.get("meta"),
         )
 
@@ -56,6 +63,9 @@ class StrategyConfig:
             "max_positions": self.max_positions,
             "core_weight": self.core_weight,
             "stocks_follow_light": self.stocks_follow_light,
+            "universe_top_n": self.universe_top_n,
+            "stop_mode": self.stop_mode,
+            "rebalance": self.rebalance,
             "meta": self.meta or {},
         }
 
@@ -75,7 +85,7 @@ class Context:
         self.regime = combine_with_etf(regime, self.etf_on, cfg.regime, cfg.core_weight, cfg.stocks_follow_light)
         self.etf_targets = target_assets(cfg.etf_rule, panel.market, regime["score"])
         self.has_stocks = len(panel.stocks()) > 0
-        self.features = Features(panel) if self.has_stocks else None
+        self.features = Features(panel, universe_top_n=cfg.universe_top_n) if self.has_stocks else None
 
     def stock_strategy(self, params: list[PatternParams]) -> StockStrategy:
         return StockStrategy(self.book, self.features, params, self.regime["stock_exposure"], self.cfg.max_positions)
@@ -135,14 +145,103 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
     return [State(cash=capital * w, equity=capital * w) for w, _ in sleeves(pid, ctx)]
 
 
-def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None):
-    """跑一個組合，回傳 (每日淨值 Series, 成交紀錄)。states 會被更新。"""
-    curves, trades = [], []
-    for (w, strat), st in zip(sleeves(pid, ctx), states):
-        curve, tr = Engine(ctx.book, strat).run(st, start, end)
-        curves.append(pd.Series(dict(curve), dtype=float))
-        trades += tr
-    if not curves:
-        return pd.Series(dtype=float), []
-    total = pd.concat(curves, axis=1).ffill().sum(axis=1)
-    return total, sorted(trades, key=lambda t: (t.date, t.side != "sell"))
+def engine_for(ctx: Context, strat, stop_mode: str | None = None) -> Engine:
+    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode)
+
+
+def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
+                  stop_mode: str | None = None, rebalance: str | None = None, stats: dict | None = None):
+    """跑一個組合，回傳 (每日淨值 Series, 成交紀錄)。states 會被更新。
+
+    stop_mode、rebalance 沒給就用 ctx.cfg 的設定。stats 有給的話，會填入沒成交的次數統計。
+    """
+    rebalance = rebalance or ctx.cfg.rebalance
+    sl = sleeves(pid, ctx)
+    engines = [engine_for(ctx, strat, stop_mode) for _, strat in sl]
+    if rebalance == "annual" and len(sl) > 1:
+        curve, trades = _run_rebalanced(engines, [w for w, _ in sl], states, start, end)
+    else:
+        curves, trades = [], []
+        for eng, st in zip(engines, states):
+            c, tr = eng.run(st, start, end)
+            curves.append(pd.Series(dict(c), dtype=float))
+            trades += tr
+        if not curves:
+            return pd.Series(dtype=float), []
+        curve = pd.concat(curves, axis=1).ffill().sum(axis=1)
+    if stats is not None:
+        for eng in engines:
+            for k, v in eng.skipped.items():
+                stats[k] = stats.get(k, 0) + v
+    return curve, sorted(trades, key=lambda t: (t.date, t.side != "sell"))
+
+
+REBALANCE_MIN_DRIFT = 0.01  # 偏離目標不到總資產 1% 就不動（省手續費）
+
+
+def _run_rebalanced(engines: list[Engine], weights: list[float], states: list[State],
+                    start: str | None, end: str | None) -> tuple[pd.Series, list[Trade]]:
+    """各袖子一起逐日跑；每年第一個交易日開盤（先做完前一天排好的單），把各袖子調回 weights。
+
+    多的那邊：先拿現金，不夠就每個部位按比例賣一部分。少的那邊：收到現金；
+    ETF 袖子把錢加碼到手上的 ETF（手上沒有就放現金，等訊號），個股袖子放現金、之後新部位用新的總資產算。
+    """
+    book = engines[0].book
+    dates = book.dates
+    lo = 0 if start is None else int(np.searchsorted(dates, start))
+    hi = len(dates) if end is None else int(np.searchsorted(dates, end, side="right"))
+    last = [st.last_date for st in states if st.last_date is not None]
+    if last:
+        lo = max(lo, int(np.searchsorted(dates, max(last), side="right")))
+    curve, trades = [], []
+    for i in range(lo, hi):
+        started = all(st.last_date is not None for st in states)  # 第一天建倉不算再平衡
+        for eng, st in zip(engines, states):
+            eng.open_phase(i, st, trades)
+        if started and i > 0 and dates[i][:4] != dates[i - 1][:4]:
+            _rebalance(i, engines, weights, states, trades)
+        total = sum(eng.close_phase(i, st, trades) for eng, st in zip(engines, states))
+        curve.append((dates[i], total))
+    return pd.Series(dict(curve), dtype=float), trades
+
+
+def _rebalance(i: int, engines: list[Engine], weights: list[float], states: list[State], trades: list[Trade]) -> None:
+    values = [eng.open_value(i, st) for eng, st in zip(engines, states)]
+    total = sum(values)
+    if total <= 0:
+        return
+    wsum = sum(weights)
+    excess = [v - total * w / wsum for v, w in zip(values, weights)]
+    if max(abs(e) for e in excess) < total * REBALANCE_MIN_DRIFT:
+        return
+    pool = 0.0
+    for eng, st, v, e in zip(engines, states, values, excess):
+        if e <= 0:
+            continue
+        need = e - st.cash
+        if need > 0:
+            invested = v - st.cash
+            if invested > 0:
+                eng.trim(i, st, need / invested, "年度再平衡", trades)
+        give = min(e, st.cash)
+        st.cash -= give
+        pool += give
+    deficits = [max(-e, 0.0) for e in excess]
+    dsum = sum(deficits)
+    if dsum <= 0:
+        return
+    for eng, st, d in zip(engines, states, deficits):
+        if d <= 0:
+            continue
+        st.cash += pool * d / dsum
+        if isinstance(eng.strategy, EtfStrategy):
+            for sid in list(st.positions):
+                _buy_more(eng, i, st, sid, trades)
+
+
+def _buy_more(eng: Engine, i: int, st: State, sid: str, trades: list[Trade]) -> None:
+    """用 ETF 袖子的現金在今天開盤加碼手上的 ETF。"""
+    saved = st.pending
+    st.pending = [Order(sid, "buy", value=None, reason="年度再平衡", add=True)]
+    eng._execute_open(i, st, trades)
+    st.pending = saved

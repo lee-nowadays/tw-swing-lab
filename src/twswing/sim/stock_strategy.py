@@ -2,7 +2,7 @@
 
 - 進場：當天收盤出現型態訊號，隔天開盤買；同時有多檔時，半年相對強度高的優先
 - 每格金額 = 當天總資產 ÷ N；黃燈只用一半的格子，紅燈不開新倉
-- 出場：盤中跌破停損價、收盤跌破移動均線（隔天開盤賣）
+- 出場：跌破停損價（盤中或收盤，看 Engine 的 stop_mode）、收盤跌破移動均線（隔天開盤賣）
 """
 
 from __future__ import annotations
@@ -68,14 +68,18 @@ class StockStrategy:
     def decide(self, i: int, book: Book, state: State) -> list[Order]:
         orders: list[Order] = []
         holding = dict(state.positions)
+        # 已經排好要賣的（收盤跌破停損價、停牌或鎖跌停沒賣掉的），不重複下單，也不佔格子
+        selling = {o.sid for o in state.pending if o.side == "sell"} & set(holding)
         for sid, pos in holding.items():
+            if sid in selling:
+                continue
             j = book.col.get(sid)
             p = self.params[self._tag_index(pos.tag)] if self.params else None
             if j is None or p is None:
                 continue
             if self.trail[p.trail_ma][i, j]:
                 orders.append(Order(sid, "sell", reason=f"收盤跌破 {p.trail_ma} 日線"))
-        remaining = len(holding) - len(orders)
+        remaining = len(holding) - len(orders) - len(selling)
         slots = math.floor(self.max_positions * self.exposure[i] + 1e-9) - remaining
         if slots <= 0:
             return orders

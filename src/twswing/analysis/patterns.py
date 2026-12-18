@@ -15,6 +15,26 @@ import pandas as pd
 from twswing.analysis.panel import Panel
 
 MIN_TURNOVER = 50_000_000
+UNIVERSE_TOP_N = 250  # 跟網站 web/daily.py liquid_ids 一樣：近 40 個日曆天平均成交值前 250 名
+UNIVERSE_DAYS = 40
+
+
+def top_turnover(panel: Panel, n: int = UNIVERSE_TOP_N, days: int = UNIVERSE_DAYS) -> pd.DataFrame:
+    """每天收盤後（只用當天和以前的資料）近 days 個日曆天平均成交值前 n 名的個股（寬表 bool）。
+
+    平均只算有成交的日子（跟資料庫 AVG(turnover) 一樣）。回測用它取代「2015～2026 曾進前 200 名」
+    這個事後才知道的名單，讓每天的候選股只來自當天已知的成交值排名。
+    """
+    stocks = panel.stocks()
+    t = panel.turnover[stocks].astype(float)
+    traded = panel.volume[stocks] > 0
+    idx = pd.DatetimeIndex(pd.to_datetime(pd.Index([str(d) for d in t.index])))
+    window = f"{days + 1}D"  # 資料庫是 date >= 當天 - days（含頭尾）
+    total = t.where(traded, 0.0).set_axis(idx).rolling(window, min_periods=1).sum()
+    count = traded.astype(float).set_axis(idx).rolling(window, min_periods=1).sum()
+    avg = (total / count.where(count > 0)).set_axis(t.index)
+    rank = avg.rank(axis=1, ascending=False, method="first")
+    return (rank <= n) & avg.gt(0)
 
 
 @dataclass(frozen=True)
@@ -47,9 +67,11 @@ class Signals:
 class Features:
     """各型態共用的指標，一次算好。"""
 
-    def __init__(self, panel: Panel, min_turnover: float = MIN_TURNOVER):
+    def __init__(self, panel: Panel, min_turnover: float = MIN_TURNOVER, universe_top_n: int | None = None):
         stocks = panel.stocks()
         self.panel = panel
+        # 每天的成交值前 N 名才可以進場（None 或 0 = 不限制）。相對強度照舊在所有流動性夠的股票裡排。
+        self.universe = top_turnover(panel, universe_top_n) if universe_top_n else None
         self.c = panel.close[stocks]
         self.h = panel.high[stocks]
         self.l = panel.low[stocks]
@@ -191,4 +213,7 @@ def grid(pattern: str, trail=(10, 20, 50)) -> list[PatternParams]:
 
 
 def signals(f: Features, p: PatternParams) -> Signals:
-    return PATTERNS[p.pattern][0](f, p)
+    s = PATTERNS[p.pattern][0](f, p)
+    if f.universe is not None:
+        s.entry = s.entry & f.universe.reindex(index=s.entry.index, columns=s.entry.columns, fill_value=False)
+    return s

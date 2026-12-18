@@ -79,5 +79,6 @@
     "backtest_at": "2026-12-18T00:35:03+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
-  }
+  },
+  "stop_mode": "close"
 }

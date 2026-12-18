@@ -1,12 +1,22 @@
-"""逐日模擬：收盤後決定，隔天開盤成交；盤中跌破停損價就停損。
+"""逐日模擬：收盤後決定，隔天開盤成交；停損有兩種做法（stop_mode）：
+- "intraday"：盤中跌到停損價就賣（券商的觸價停損單）
+- "close"：收盤跌破停損價，隔天開盤賣
 
 回測與每天更新的模擬組合用同一套程式：State 可以存成 JSON，隔天接著跑。
 成本：手續費 0.1425% 打 6 折（最低 20 元）、證交稅（個股 0.3%、ETF 0.1%）、滑價 0.1%。
+
+漲跌停（只對個股，price_limits=True）：
+- 開盤已經漲停（比前一天收盤或除權息參考價高 9.5% 以上）不買：買不到，網站也不會叫人追
+- 一整天鎖跌停（最高 = 最低 = 跌停價附近）賣不掉，留到下一個交易日
+- 進場那天開盤就在停損價或更低：不買（網站：「開盤低於停損價就不要買」）
+還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
+2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
 """
 
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Protocol
 
@@ -50,6 +60,7 @@ class Order:
     stop: float | None = None
     tag: str = ""
     reason: str = ""
+    add: bool = False  # True = 已經持有也加碼（年度再平衡用）
 
 
 @dataclass
@@ -112,15 +123,58 @@ class Book:
         return float("nan") if j is None else float(arr[i, j])
 
 
+LIMIT_WIDENED_ON = "2015-06-01"  # 這天起漲跌幅 7% → 10%
+LIMIT_MARGIN = 0.005  # 跳動單位讓實際漲跌停價略小於 10%，差 0.5% 以內就當作漲跌停
+
+
+def limit_pct(day: str) -> float:
+    return 0.10 if day >= LIMIT_WIDENED_ON else 0.07
+
+
+def has_price_limit(sid: str) -> bool:
+    """個股有 ±10% 漲跌停；ETF（00 開頭，槓桿型漲跌幅不同）不檢查。"""
+    return not sid.startswith("00") and sid not in ETF_IDS
+
+
+STOP_MODES = ("intraday", "close")
+
+
 class Strategy(Protocol):
     def decide(self, i: int, book: Book, state: State) -> list[Order]: ...
 
 
 class Engine:
-    def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs()):
+    def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs(),
+                 stop_mode: str = "intraday", price_limits: bool = True):
+        if stop_mode not in STOP_MODES:
+            raise ValueError(stop_mode)
         self.book = book
         self.strategy = strategy
         self.costs = costs
+        self.stop_mode = stop_mode
+        self.price_limits = price_limits
+        self.skipped: Counter = Counter()  # 沒成交的原因（統計用）
+
+    # ---------- 漲跌停 ----------
+    def _prev_close(self, i: int, sid: str) -> float:
+        return float("nan") if i <= 0 else self.book.px(self.book.close_ffill, i - 1, sid)
+
+    def opens_limit_up(self, i: int, sid: str) -> bool:
+        if not self.price_limits or not has_price_limit(sid):
+            return False
+        op, prev = self.book.px(self.book.open, i, sid), self._prev_close(i, sid)
+        if math.isnan(op) or math.isnan(prev) or prev <= 0:
+            return False
+        return op >= prev * (1 + limit_pct(self.book.dates[i]) - LIMIT_MARGIN)
+
+    def locked_limit_down(self, i: int, sid: str) -> bool:
+        """一整天都在跌停價（最高 = 最低），賣單排不到。"""
+        if not self.price_limits or not has_price_limit(sid):
+            return False
+        hi, lo, prev = self.book.px(self.book.high, i, sid), self.book.px(self.book.low, i, sid), self._prev_close(i, sid)
+        if math.isnan(hi) or math.isnan(lo) or math.isnan(prev) or prev <= 0:
+            return False
+        return hi <= lo * (1 + 1e-6) and hi <= prev * (1 - limit_pct(self.book.dates[i]) + LIMIT_MARGIN)
 
     # ---------- 成交 ----------
     def _sell(self, i: int, state: State, pos: Position, price: float, reason: str, trades: list[Trade]) -> None:
@@ -142,12 +196,23 @@ class Engine:
             if math.isnan(op):
                 keep.append(o)  # 停牌，下一個交易日再賣
                 continue
+            if self.locked_limit_down(i, o.sid):
+                keep.append(o)  # 鎖跌停賣不掉，下一個交易日再賣
+                self.skipped["sell_locked_limit_down"] += 1
+                continue
             self._sell(i, state, pos, op * (1 - slip), o.reason, trades)
         for o in [o for o in state.pending if o.side == "buy"]:
-            if o.sid in state.positions:
+            if o.sid in state.positions and not o.add:
                 continue
             op = self.book.px(self.book.open, i, o.sid)
             if math.isnan(op) or op <= 0:
+                continue
+            if self.opens_limit_up(i, o.sid):
+                self.skipped["buy_open_limit_up"] += 1
+                continue
+            if o.stop is not None and not math.isnan(o.stop) and op <= o.stop:
+                # 停損價是用訊號日的價格算的；開盤就在停損價或更低，不買
+                self.skipped["buy_open_below_stop"] += 1
                 continue
             price = op * (1 + slip)
             budget = state.cash if o.value is None else min(o.value, state.cash)
@@ -166,22 +231,81 @@ class Engine:
                 if shares <= 0:
                     continue
             state.cash -= value + fee
-            # 停損價是用訊號日的價格算的；開盤跳空到停損價之下就不設（隔天收盤規則會處理）
-            stop = o.stop if o.stop is not None and o.stop < price else None
-            state.positions[o.sid] = Position(o.sid, shares, (value + fee) / shares, self.book.dates[i], stop, o.tag)
+            old = state.positions.get(o.sid)
+            if old is not None:  # 加碼：平均成本
+                total = old.shares + shares
+                old.entry_price = (old.shares * old.entry_price + value + fee) / total
+                old.shares = total
+            else:
+                stop = o.stop if o.stop is not None and not math.isnan(o.stop) else None
+                state.positions[o.sid] = Position(o.sid, shares, (value + fee) / shares, self.book.dates[i], stop, o.tag)
             trades.append(Trade(self.book.dates[i], o.sid, "buy", shares, price, o.reason))
         state.pending = keep
 
     def _check_stops(self, i: int, state: State, trades: list[Trade]) -> None:
+        if self.stop_mode == "close":
+            selling = {o.sid for o in state.pending if o.side == "sell"}
+            for pos in state.positions.values():
+                if pos.stop is None or pos.sid in selling:
+                    continue
+                close = self.book.px(self.book.close, i, pos.sid)
+                if not math.isnan(close) and close < pos.stop:
+                    state.pending.append(Order(pos.sid, "sell", reason="收盤跌破停損價"))
+            return
         for pos in list(state.positions.values()):
             if pos.stop is None:
                 continue
             low = self.book.px(self.book.low, i, pos.sid)
             if math.isnan(low) or low > pos.stop:
                 continue
+            if self.locked_limit_down(i, pos.sid):
+                self.skipped["stop_locked_limit_down"] += 1
+                continue  # 鎖跌停，停損單排不到；隔天再看
             op = self.book.px(self.book.open, i, pos.sid)
             price = min(op, pos.stop) if not math.isnan(op) else pos.stop
             self._sell(i, state, pos, price * (1 - self.costs.slippage), "停損", trades)
+
+    # ---------- 再平衡用：開盤賣掉一部分／加碼 ----------
+    def open_value(self, i: int, state: State) -> float:
+        total = state.cash
+        for pos in state.positions.values():
+            px = self.book.px(self.book.open, i, pos.sid)
+            if math.isnan(px):
+                px = self._prev_close(i, pos.sid)
+            total += pos.shares * (px if not math.isnan(px) else pos.entry_price)
+        return total
+
+    def trim(self, i: int, state: State, fraction: float, reason: str, trades: list[Trade]) -> None:
+        """每個部位在今天開盤賣掉 fraction（無條件進位到整股）。停牌或鎖跌停的不賣。"""
+        fraction = min(max(fraction, 0.0), 1.0)
+        for pos in list(state.positions.values()):
+            op = self.book.px(self.book.open, i, pos.sid)
+            if math.isnan(op) or self.locked_limit_down(i, pos.sid):
+                continue
+            n = min(pos.shares, math.ceil(pos.shares * fraction - 1e-9))
+            if n <= 0:
+                continue
+            if n == pos.shares:
+                self._sell(i, state, pos, op * (1 - self.costs.slippage), reason, trades)
+                continue
+            price = op * (1 - self.costs.slippage)
+            value = n * price
+            fee = self.costs.commission(value) + self.costs.tax(pos.sid, value)
+            state.cash += value - fee
+            trades.append(Trade(self.book.dates[i], pos.sid, "sell", n, price, reason, value - fee - n * pos.entry_price))
+            pos.shares -= n
+
+    def open_phase(self, i: int, state: State, trades: list[Trade]) -> None:
+        self._execute_open(i, state, trades)
+
+    def close_phase(self, i: int, state: State, trades: list[Trade]) -> float:
+        self._check_stops(i, state, trades)
+        for pos in state.positions.values():
+            pos.days += 1
+        state.equity = self.equity(i, state)
+        state.pending = state.pending + self.strategy.decide(i, self.book, state)
+        state.last_date = self.book.dates[i]
+        return state.equity
 
     def equity(self, i: int, state: State) -> float:
         total = state.cash
@@ -191,14 +315,8 @@ class Engine:
         return total
 
     def step(self, i: int, state: State, trades: list[Trade]) -> float:
-        self._execute_open(i, state, trades)
-        self._check_stops(i, state, trades)
-        for pos in state.positions.values():
-            pos.days += 1
-        state.equity = self.equity(i, state)
-        state.pending = state.pending + self.strategy.decide(i, self.book, state)
-        state.last_date = self.book.dates[i]
-        return state.equity
+        self.open_phase(i, state, trades)
+        return self.close_phase(i, state, trades)
 
     def run(self, state: State, start: str | None = None, end: str | None = None) -> tuple[list[tuple[str, float]], list[Trade]]:
         """從 start 跑到 end（含），回傳 (每日淨值, 成交紀錄)。state 會被更新。"""
