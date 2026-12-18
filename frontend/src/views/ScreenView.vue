@@ -132,6 +132,8 @@ const sortCol = computed(() => {
 <style scoped>
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: 0.88rem; }
 .filters input[type="search"] { width: 150px; }
+.filters select { width: auto; max-width: 220px; }
+.filters input[type="checkbox"] { width: auto; margin: 0; }
 .filters label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }

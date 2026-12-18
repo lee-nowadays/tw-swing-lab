@@ -32,7 +32,7 @@
 
         <div class="tiles">
           <div class="tile"><div class="k">報酬 20 / 60 / 120 日</div>
-            <div class="v"><span :class="cls(M.r20)">{{ S(M.r20, 0) }}</span> / <span :class="cls(M.r60)">{{ S(M.r60, 0) }}</span> / <span :class="cls(M.r120)">{{ S(M.r120, 0) }}</span><small>%</small></div>
+            <div class="v"><span :class="cls(M.r20)">{{ R(M.r20) }}</span> / <span :class="cls(M.r60)">{{ R(M.r60) }}</span> / <span :class="cls(M.r120)">{{ R(M.r120) }}</span><small>%</small></div>
             <div class="d">5 日 <span :class="cls(M.r5)">{{ S(M.r5, 1) }}%</span></div></div>
           <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div>
             <div class="d">{{ rsText }}</div></div>
@@ -119,6 +119,8 @@ import Legend from "../components/market/Legend.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 
+// 報酬：10% 以內留一位小數，免得 -0.1 變成 -0
+const R = (x) => S(x, x != null && Math.abs(x) < 10 ? 1 : 0);
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => route.params.id || "");
@@ -211,6 +213,7 @@ const watchCols = [
 </script>
 
 <style scoped>
+.tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .find { display: flex; gap: 8px; margin: 4px 0 12px; }
 .find input { flex: 1; min-width: 0; }
 .head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
