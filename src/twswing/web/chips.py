@@ -397,7 +397,7 @@ def market_view(credit: pd.DataFrame, chips: dict[str, dict], panel, names: dict
             cnt = L.notna().sum(axis=1)
             tot = L.sum(axis=1).where(cnt >= cnt.max() * 0.8)  # 少一個市場（上櫃沒抓到）的日子不畫
             out["sbl_total"] = {"dates": [str(i) for i in tot.index[-days:]],
-                                "v": [r(v / 10, 1) if pd.notna(v) else None for v in tot.iloc[-days:]]}  # 張 → 萬張
+                                "v": [r(v / 1e4, 1) if pd.notna(v) else None for v in tot.iloc[-days:]]}  # 張 → 萬張
         common = set(panel.stocks()) if panel is not None else set(m.index)
 
         def top(col, asc, n=10, extra=()):

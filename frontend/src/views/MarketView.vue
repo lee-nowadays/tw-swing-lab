@@ -159,9 +159,10 @@
             <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 1)} 億`"
               :series="[{ n: '買權', c: 'var(--up)', v: C.opt_f_call }, { n: '賣權', c: 'var(--down)', v: C.opt_f_put }]" /></div>
           <div class="card"><h3>買賣權未平倉比（%）</h3>
+            <p v-if="pcr.dates.length < 40" class="muted small">期交所只給最近一個月，之後每天累積。結算日（每月第三個週三）未平倉會掉，比值常跳一下。</p>
             <p class="why">全市場賣權未平倉 ÷ 買權未平倉。台股習慣看成「賣權賣方多＝支撐強」，比值高偏多、急降偏空；要看變化，不看絕對值。</p>
-            <LineBars :dates="C.dates" :refs="[100]" :tfmt="(v) => `${N(v, 1)}%`"
-              :series="[{ n: '未平倉比', c: 'var(--c1)', v: C.pcr_oi }]" /></div>
+            <LineBars :dates="pcr.dates" :refs="[100]" :tfmt="(v) => `${N(v, 1)}%`"
+              :series="[{ n: '未平倉比', c: 'var(--c1)', v: pcr.v }]" /></div>
           <div class="card"><h3>上市融資餘額（億元）</h3>
             <p class="why">融資是散戶的槓桿。指數漲、融資跟著大增是散戶追高；指數跌、融資大減是斷頭，籌碼反而變乾淨。</p>
             <LineBars :dates="C.dates" :tfmt="(v) => `${N(v, 1)} 億`" :extra="(i) => `加權指數 ${N(C.taiex && C.taiex[i], 0)}`"
@@ -316,6 +317,10 @@ onMounted(() => {
 const B = computed(() => D.value.breadth);
 const F = computed(() => D.value.flows);
 const C = computed(() => D.value.chips);
+const pcr = computed(() => {
+  const i = C.value.pcr_oi.findIndex((v) => v != null);
+  return i < 0 ? { dates: [], v: [] } : { dates: C.value.dates.slice(i), v: C.value.pcr_oi.slice(i) };
+});
 const M = computed(() => D.value.movers);
 const R = computed(() => D.value.revenue);
 const U = computed(() => D.value.us);
