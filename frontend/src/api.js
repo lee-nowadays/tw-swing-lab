@@ -24,6 +24,19 @@ export const api = {
   del: (p) => request("DELETE", p),
 };
 
-export const pct = (x, digits = 1) => (x == null ? "—" : `${x >= 0 ? "+" : ""}${(x * 100).toFixed(digits)}%`);
+// /today 一次載入給分頁列和今天頁共用；出錯就丟掉快取，下次重抓
+let todayPromise = null;
+export function getToday(fresh = false) {
+  if (fresh || !todayPromise) todayPromise = api.get("/today").catch((e) => { todayPromise = null; throw e; });
+  return todayPromise;
+}
+
+export const pct = (x, digits = 1) => {
+  if (x == null) return "—";
+  const s = (x * 100).toFixed(digits);
+  return Number(s) === 0 ? `${(0).toFixed(digits)}%` : `${x > 0 ? "+" : ""}${s}%`;
+};
+// 漲跌顏色：0 不上色
+export const sign = (x, digits = 1) => (x == null || Number((x * 100).toFixed(digits)) === 0 ? "zero" : x > 0 ? "pos" : "neg");
 export const money = (x) => (x == null ? "—" : Math.round(x).toLocaleString("zh-TW"));
 export const price = (x) => (x == null ? "—" : Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 }));

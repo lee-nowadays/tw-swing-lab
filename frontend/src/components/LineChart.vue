@@ -1,28 +1,30 @@
 <template><div ref="el" class="chart" /></template>
 
 <script setup>
-import { createChart } from "lightweight-charts";
+import { createChart, PriceScaleMode } from "lightweight-charts";
 import { onMounted, onUnmounted, ref, watch } from "vue";
+import { baseOptions, cssColor, wan } from "./chartTheme.js";
 
-// series: [{ name, color, data: [{ time: "2024-01-02", value }] }]
-const props = defineProps({ series: { type: Array, required: true }, height: { type: Number, default: 260 } });
+// series: [{ name, color, data: [{ time: "2024-01-02", value }] }]；color 可以是 CSS 變數名，例如 "--on"
+const props = defineProps({
+  series: { type: Array, required: true },
+  height: { type: Number, default: 260 },
+  log: { type: Boolean, default: false },   // 複利曲線用對數刻度，早年的起伏才看得到
+  money: { type: Boolean, default: false }, // 刻度寫成「萬」
+});
 const el = ref(null);
 let chart;
 
 function draw() {
   if (chart) chart.remove();
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  chart = createChart(el.value, {
-    height: props.height,
-    layout: { background: { color: "transparent" }, textColor: dark ? "#9aa0a6" : "#6b7280" },
-    grid: { vertLines: { visible: false }, horzLines: { color: dark ? "#2a2f3a" : "#eef0f3" } },
-    rightPriceScale: { borderVisible: false },
-    timeScale: { borderVisible: false },
-    handleScroll: false,
-    handleScale: false,
-  });
+  const opts = baseOptions(props.height);
+  opts.handleScroll = false;
+  opts.handleScale = false;
+  if (props.log) opts.rightPriceScale.mode = PriceScaleMode.Logarithmic;
+  if (props.money) opts.localization = { priceFormatter: wan };
+  chart = createChart(el.value, opts);
   for (const s of props.series) {
-    const line = chart.addLineSeries({ color: s.color, lineWidth: 2, title: s.name, priceLineVisible: false });
+    const line = chart.addLineSeries({ color: cssColor(s.color), lineWidth: 2, title: s.name, priceLineVisible: false });
     line.setData(s.data);
   }
   chart.timeScale().fitContent();

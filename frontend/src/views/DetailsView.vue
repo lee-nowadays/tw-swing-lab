@@ -1,106 +1,124 @@
 <template>
+  <header class="head"><h1>細節</h1></header>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
-  <template v-else>
-    <h2>10 組模擬組合（各 50 萬）</h2>
-    <div class="card scroll">
-      <table>
-        <thead>
-          <tr><th>組合</th><th>上線後</th><th>2015–21 年化</th><th>2022 後年化</th><th>最大跌幅</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in d.portfolios" :key="p.id" :class="{ sel: p.id === selected }" @click="pick(p.id)">
-            <td>{{ p.name }}<span v-if="keptMark(p.id)" class="kept">{{ keptMark(p.id) }}</span></td>
-            <td :class="sign(p.live_return)">{{ pct(p.live_return) }}</td>
-            <td :class="sign(bt(p, 'in_sample', 'cagr'))">{{ pct(bt(p, "in_sample", "cagr")) }}</td>
-            <td :class="sign(bt(p, 'out_of_sample', 'cagr'))">{{ pct(bt(p, "out_of_sample", "cagr")) }}</td>
-            <td>{{ pct(bt(p, "all", "max_drawdown"), 0) }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="muted">
-        點一列看走勢。年化與最大跌幅是回測（已扣手續費、稅、滑價），2015–2021 用來找參數、2022 後用來驗證。
-        <template v-if="d.backtest_meta?.data_through">回測資料到 {{ d.backtest_meta.data_through }}。</template>
+  <div v-else class="stack" :class="{ 'stock-first': fromStock }">
+    <section class="stock">
+      <h2>個股走勢</h2>
+      <div class="card">
+        <form class="search" @submit.prevent="loadChart(stockInput)">
+          <input v-model.trim="stockInput" placeholder="股票代號，例如 2330 或 QQQ" />
+          <button class="primary">看圖</button>
+        </form>
+        <div v-if="chartError" class="error sub">{{ chartError }}</div>
+        <template v-if="chart">
+          <div class="sub"><strong>{{ chart.stock_id }} {{ chart.name }}</strong></div>
+          <div class="muted small">藍線 20 日線、琥珀線 60 日線，箭頭是系統列出的買點。K 線紅漲綠跌。</div>
+          <StockChart :data="chart" />
+        </template>
+      </div>
+    </section>
+
+    <section class="rules">
+      <h2>現在用的規則</h2>
+      <div class="card rules-list">
+        <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
+        <div><span class="chip">台股個股</span>
+          <template v-if="keptNames.length">{{ keptNames.join("、") }}，每天照自己的條件列出，跟燈號無關。</template>
+          <template v-else>目前沒有留下來的型態。</template>
+        </div>
+        <div><span class="chip">美股</span>QQQ 收盤站上 200 日線 1% 以上持有，跌破 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
+      </div>
+    </section>
+
+    <section class="ports">
+      <h2>10 組模擬組合 <span class="count">各 50 萬</span></h2>
+      <div class="card list">
+        <div class="legend muted">
+          <span>年化：2015–21／2022 後</span><span>最大跌幅</span>
+        </div>
+        <button v-for="p in d.portfolios" :key="p.id" class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
+          <span class="pname">{{ p.name }}<span v-if="keptMark(p.id)" class="kept">留下</span>
+            <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
+          </span>
+          <span class="num cagr">
+            <span :class="sign(bt(p, 'in_sample', 'cagr'))">{{ pct(bt(p, "in_sample", "cagr")) }}</span>
+            <span class="sep">／</span>
+            <span :class="sign(bt(p, 'out_of_sample', 'cagr'))">{{ pct(bt(p, "out_of_sample", "cagr")) }}</span>
+          </span>
+          <span class="num dd">{{ pct(bt(p, "all", "max_drawdown"), 0) }}</span>
+        </button>
+      </div>
+      <p class="muted note">
+        點一組看走勢。回測已扣手續費、稅、滑價；2015–2021 用來找參數，2022 後用來驗證。
+        <template v-if="d.backtest_meta?.data_through">資料到 {{ d.backtest_meta.data_through }}。</template>
         <template v-if="d.backtest_meta && !d.backtest_meta.has_stocks">個股型態還沒用完整資料回測。</template>
       </p>
-    </div>
 
-    <div v-if="detail" class="card">
-      <strong>{{ current?.name }}</strong>
-      <span class="muted">　{{ current?.description }}</span>
-      <LineChart v-if="backtestSeries.length" :series="backtestSeries" />
-      <template v-if="detail.equity.length > 1">
-        <div class="muted sub">上線後每天的模擬淨值</div>
-        <LineChart :series="liveSeries" :height="180" />
-      </template>
-      <div v-if="detail.positions.length" class="sub">
-        <div class="muted">現在持有</div>
-        <div v-for="p in detail.positions" :key="p.sid">{{ p.sid }}・{{ money(p.shares) }} 股・成本 {{ price(p.entry_price) }}・{{ p.entry_date }} 買</div>
+      <div v-if="detail" class="card">
+        <strong>{{ current?.name }}</strong>
+        <div class="muted small">{{ current?.description }}</div>
+        <template v-if="backtestSeries.length">
+          <div class="muted small sub">回測淨值（對數刻度，起始 50 萬）</div>
+          <LineChart :series="backtestSeries" log money />
+        </template>
+        <template v-if="detail.equity.length > 1">
+          <div class="muted small sub">上線後每天的模擬淨值</div>
+          <LineChart :series="liveSeries" :height="180" money />
+        </template>
+        <div v-if="detail.positions.length" class="sub">
+          <div class="muted small">現在持有</div>
+          <div v-for="p in detail.positions" :key="p.sid">{{ p.sid }}・{{ money(p.shares) }} 股・成本 {{ price(p.entry_price) }}・{{ p.entry_date }} 買</div>
+        </div>
+        <div v-if="detail.trades.length" class="sub">
+          <div class="muted small">最近成交</div>
+          <div v-for="t in detail.trades.slice(0, 8)" :key="t.id">{{ t.date }} {{ t.side === "buy" ? "買" : "賣" }} {{ t.stock_id }} {{ price(t.price) }}・{{ t.reason }}</div>
+        </div>
       </div>
-      <div v-if="detail.trades.length" class="sub">
-        <div class="muted">最近成交</div>
-        <div v-for="t in detail.trades.slice(0, 8)" :key="t.id">{{ t.date }} {{ t.side === "buy" ? "買" : "賣" }} {{ t.stock_id }} {{ price(t.price) }}・{{ t.reason }}</div>
-      </div>
-    </div>
+    </section>
 
-    <h2>美股策略對照</h2>
-    <div class="card scroll">
-      <div v-if="!us" class="muted">讀不到美股資料。</div>
+    <section class="us">
+      <h2>美股策略對照</h2>
+      <div v-if="!us" class="card muted">讀不到美股資料。</div>
       <template v-else>
-        <table>
-          <thead>
-            <tr><th>策略</th><th>今天</th><th>2000–21 年化</th><th>最大跌幅</th><th>2022 後年化</th><th>最大跌幅</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in us.backtest.strategies || []" :key="s.id" :class="{ main: s.main }">
-              <td>{{ s.name }}</td>
-              <td>{{ s.id in us.today ? `${Math.round((us.today[s.id] ?? 0) * 100)}%` : "—" }}</td>
-              <td :class="sign(s.in_sample.cagr)">{{ pct(s.in_sample.cagr) }}</td>
-              <td>{{ pct(s.in_sample.max_drawdown, 0) }}</td>
-              <td :class="sign(s.out_of_sample.cagr)">{{ pct(s.out_of_sample.cagr) }}</td>
-              <td>{{ pct(s.out_of_sample.max_drawdown, 0) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div v-for="s in (us.backtest.strategies || []).filter((x) => x.id.endsWith('vol') || x.main)" :key="s.id + 'd'" class="muted sub">
+        <div class="card list">
+          <div class="legend muted"><span>策略</span><span>年化：2000–21／2022 後</span></div>
+          <div v-for="s in us.backtest.strategies || []" :key="s.id" class="prow static" :class="{ main: s.main }">
+            <span class="pname">{{ s.name }}
+              <span class="muted live">最大跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.id in us.today">・今天 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
+            </span>
+            <span class="num cagr">
+              <span :class="sign(s.in_sample.cagr)">{{ pct(s.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(s.out_of_sample.cagr)">{{ pct(s.out_of_sample.cagr) }}</span>
+            </span>
+          </div>
+        </div>
+        <div v-for="s in (us.backtest.strategies || []).filter((x) => x.id.endsWith('vol') || x.main)" :key="s.id + 'd'" class="muted note">
           <strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。
         </div>
-        <p class="muted">
+        <p class="muted note">
           「今天」是 {{ us.date || "—" }} 美股收盤算出的建議部位。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
           網站只用 QQQ 200 日線，另外兩個只做對照。
         </p>
-        <template v-if="usSeries.length">
-          <div class="muted sub">QQQ（藍）與 200 日線（橘）</div>
+        <div v-if="usSeries.length" class="card">
+          <div class="muted small">QQQ（藍）與 200 日線（琥珀）</div>
           <LineChart :series="usSeries" :height="220" />
-        </template>
+        </div>
       </template>
-    </div>
+    </section>
 
-    <h2>規則</h2>
-    <div class="card">
-      <div v-if="d.etf_rule"><strong>ETF 新買點：</strong>{{ etfText }}</div>
-      <div class="sub"><strong>美股：</strong>QQQ 收盤站上 200 日線 1% 以上持有 QQQ，跌破 200 日線 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
-      <div class="sub"><strong>個股型態：</strong></div>
-      <div v-for="(p, k) in d.patterns" :key="k" class="muted">
-        {{ p.kept ? "✓ 留下" : "✗ 不用" }}・{{ p.name }}
-        （2015–21 年化 {{ pct(p.best.in_sample.cagr) }}，2022 後 {{ pct(p.best.out_of_sample.cagr) }}）
+    <section class="pats">
+      <h2>台股個股型態回測</h2>
+      <div class="card list">
+        <div v-for="(p, k) in d.patterns" :key="k" class="prow static">
+          <span class="pname">{{ p.name }}<span v-if="p.kept" class="kept">留下</span><span v-else class="muted live">不用</span></span>
+          <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
+          <span class="num dd">{{ pct(p.best.out_of_sample.max_drawdown, 0) }}</span>
+        </div>
+        <div v-if="!Object.keys(d.patterns || {}).length" class="muted prow static">還沒有完整資料的回測結果。</div>
       </div>
-      <div v-if="!Object.keys(d.patterns || {}).length" class="muted">還沒有完整資料的回測結果。</div>
-    </div>
-
-    <h2>個股走勢</h2>
-    <div class="card">
-      <form class="search" @submit.prevent="loadChart(stockInput)">
-        <input v-model.trim="stockInput" placeholder="股票代號，例如 2330 或 QQQ" />
-        <button class="primary">看圖</button>
-      </form>
-      <div v-if="chartError" class="error">{{ chartError }}</div>
-      <template v-if="chart">
-        <div class="sub"><strong>{{ chart.stock_id }} {{ chart.name }}</strong> <span class="muted">藍線 20 日線、橘線 60 日線，箭頭是系統列出的買點</span></div>
-        <StockChart :data="chart" />
-      </template>
-    </div>
-  </template>
+      <p class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。兩段都要贏過 0050 一直抱才留下。</p>
+    </section>
+  </div>
 </template>
 
 <script setup>
@@ -109,9 +127,10 @@ import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import LineChart from "../components/LineChart.vue";
 import StockChart from "../components/StockChart.vue";
-import { api, money, pct, price } from "../api.js";
+import { api, money, pct, price, sign } from "../api.js";
 
 const route = useRoute();
+const fromStock = computed(() => !!route.query.stock);
 const d = ref(null);
 const loading = ref(true);
 const error = ref("");
@@ -125,13 +144,13 @@ const usSeries = computed(() => {
   const h = us.value?.history || [];
   if (!h.length) return [];
   return [
-    { name: "QQQ", color: "#2563eb", data: h.filter((x) => x.qqq != null).map((x) => ({ time: x.date, value: x.qqq })) },
-    { name: "200 日線", color: "#ea580c", data: h.filter((x) => x.ma200 != null).map((x) => ({ time: x.date, value: x.ma200 })) },
+    { name: "QQQ", color: "--on", data: h.filter((x) => x.qqq != null).map((x) => ({ time: x.date, value: x.qqq })) },
+    { name: "200 日線", color: "--warn", data: h.filter((x) => x.ma200 != null).map((x) => ({ time: x.date, value: x.ma200 })) },
   ];
 });
 
 const bt = (p, period, key) => p.backtest?.[period]?.[key] ?? null;
-const sign = (x) => (x == null ? "" : x >= 0 ? "pos" : "neg");
+const keptNames = computed(() => Object.values(d.value?.patterns || {}).filter((p) => p.kept).map((p) => p.name));
 const keptMark = (id) => (d.value.patterns?.[id] ? (d.value.patterns[id].kept ? " ✓" : "") : "");
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
 const etfText = computed(() => {
@@ -144,9 +163,9 @@ const etfText = computed(() => {
 });
 const backtestSeries = computed(() => {
   const m = detail.value?.backtest_monthly || [];
-  return m.length ? [{ name: "回測", color: "#2563eb", data: m.map(([k, v]) => ({ time: `${k}-01`, value: v })) }] : [];
+  return m.length ? [{ name: "回測", color: "--on", data: m.map(([k, v]) => ({ time: `${k}-01`, value: v })) }] : [];
 });
-const liveSeries = computed(() => [{ name: "模擬", color: "#16a34a",
+const liveSeries = computed(() => [{ name: "模擬", color: "--on",
   data: (detail.value?.equity || []).map((e) => ({ time: e.date, value: e.equity })) }]);
 
 async function pick(id) {
@@ -171,12 +190,30 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.scroll { overflow-x: auto; }
-tbody tr { cursor: pointer; }
-tr.sel td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.kept { color: var(--green); }
-tr.main td { font-weight: 600; }
+.head { padding: 8px 4px 0; }
+.head h1 { font-size: 1.45rem; margin: 0; }
+.stack { display: flex; flex-direction: column; }
+.stack .stock { order: 9; }
+.stack.stock-first .stock { order: -1; }
+.list { padding: 4px 16px; }
+.legend { display: flex; justify-content: space-between; font-size: 0.78rem; padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+.prow { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: center; width: 100%; text-align: left;
+  border: 0; border-radius: 0; background: none; color: var(--text); padding: 12px 0; border-bottom: 1px solid var(--line); }
+.prow:last-child { border-bottom: 0; }
+.prow.sel { box-shadow: inset 3px 0 0 var(--on); padding-left: 10px; }
+.prow.main .pname { font-weight: 700; }
+.pname { min-width: 0; line-height: 1.35; }
+.live { display: block; font-size: 0.78rem; }
+.cagr { font-size: 0.9rem; white-space: nowrap; }
+.sep { color: var(--muted); margin: 0 2px; }
+.dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
+.us .prow { grid-template-columns: 1fr auto; }
+.kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
+.note { margin: -4px 4px 12px; font-size: 0.82rem; line-height: 1.5; }
+.small { font-size: 0.82rem; }
 .sub { margin-top: 12px; }
+.rules-list { display: grid; gap: 10px; line-height: 1.55; font-size: 0.92rem; }
+.rules-list .chip { margin-right: 8px; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; }
 </style>
