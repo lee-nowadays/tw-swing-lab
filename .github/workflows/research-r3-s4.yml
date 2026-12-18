@@ -1,0 +1,118 @@
+name: 研究回測 S4 與法人重驗（第三輪，只給研究用）
+
+# 只能手動執行。輸入「研究資料下載」（research-data-r3.yml）那次 run 的 id，下載它的 Artifact
+# twswing-sqlite-research（zip 裡是 twswing.sqlite.zip，再解壓成 data/twswing.sqlite），然後：
+# - S4 營收加速每月換股：research/r3_s4.py，照 config/r3_s4_registration.json（事前登記），結果 results/r3_s4.json。
+#   同一份登記的正式結果已經在分支上就不重跑不覆寫（r3_s4.py 自己擋）；月營收覆蓋不足的「初步」結果可以重跑。
+# - 法人連續買超重驗：research/backtest.py --recheck institutional（同一組參數、已簽核的判準），
+#   結果另存 results/recheck_institutional.json（不寫進網站用的 results/backtest.json，也不改 config/strategy.json）。
+#   重驗只做一次：檔案已經在分支上就不重跑。
+# 兩個結果 commit 回執行的分支。不在 main 跑；不帶正式資料庫的連線字串，不寫正式資料庫；artifact 名稱跟「下載資料」不同，
+# main 的回測和 scripts/get_full_db.sh 都拿不到這份研究庫。
+
+on:
+  workflow_dispatch:
+    inputs:
+      research_run_id:
+        description: "「研究資料下載」那次 run 的 id（Artifact twswing-sqlite-research）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: research-r3-s4
+  cancel-in-progress: false
+
+jobs:
+  research:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      RUN_ID: ${{ inputs.research_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e .
+
+      - name: 下載研究用資料庫
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$RUN_ID" in
+            ''|*[!0-9]*) echo "research_run_id 要是 run 的數字 id：$RUN_ID"; exit 1 ;;
+          esac
+          mkdir -p data
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D data
+          (cd data && unzip -o -q twswing.sqlite.zip && rm twswing.sqlite.zip)
+          echo "### 研究用資料庫：來自執行 $RUN_ID（$(du -h data/twswing.sqlite | cut -f1)）" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import sqlite3
+          c = sqlite3.connect("file:data/twswing.sqlite?mode=ro", uri=True)
+          for t in ("month_revenue", "institutional", "corporate_actions"):
+              try:
+                  n, k = c.execute(f"SELECT COUNT(*), COUNT(DISTINCT stock_id) FROM {t}").fetchone()
+                  print(f"- {t}: {n:,} 筆、{k:,} 檔")
+              except Exception as e:
+                  print(f"- {t}: {e}")
+          PY
+
+      - name: S4 營收加速每月換股（照 config/r3_s4_registration.json）
+        id: s4
+        continue-on-error: true
+        shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
+        run: |
+          python -m twswing.research.r3_s4 --db data/twswing.sqlite \
+            --data-source "研究資料下載 run $RUN_ID（Artifact twswing-sqlite-research）" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 法人連續買超重驗（backtest.py --recheck institutional）
+        id: recheck
+        continue-on-error: true
+        shell: bash
+        run: |
+          out=results/recheck_institutional.json
+          if [ -f "$out" ]; then
+            echo "### 法人重驗：$out 已經在分支上，只做一次，不重跑" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python -m twswing.research.backtest --db data/twswing.sqlite --recheck institutional --out "$out" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          python - "$out" <<'PY'
+          import json, os, sys
+          path = sys.argv[1]
+          d = json.load(open(path, encoding="utf-8"))
+          d["data_source"] = f"研究資料下載 run {os.environ['RUN_ID']}（Artifact twswing-sqlite-research）"
+          open(path, "w", encoding="utf-8").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+          PY
+
+      - name: 存結果
+        if: ${{ always() }}
+        env:
+          S4_OK: ${{ steps.s4.outcome == 'success' }}
+          RECHECK_OK: ${{ steps.recheck.outcome == 'success' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$S4_OK" = "true" ] && [ -f results/r3_s4.json ]; then git add results/r3_s4.json; fi
+          if [ "$RECHECK_OK" = "true" ] && [ -f results/recheck_institutional.json ]; then
+            git add results/recheck_institutional.json
+          fi
+          if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
+          git commit -m "研究回測：S4 與法人重驗結果（研究資料 run $RUN_ID）"
+          # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推；沒加入的改動先收起來
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push
+
+      - name: 有一步失敗就讓這次執行變紅
+        if: ${{ steps.s4.outcome == 'failure' || steps.recheck.outcome == 'failure' }}
+        run: |
+          echo "S4：${{ steps.s4.outcome }}；法人重驗：${{ steps.recheck.outcome }}（成功的那個已經存了）"
+          exit 1
