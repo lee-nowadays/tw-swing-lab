@@ -160,6 +160,7 @@
           <span>
             <strong>{{ l.name }}</strong><span v-if="l.key === 'half'" class="chip rec">建議</span><span v-if="l.key === 'stocks'" class="chip">實驗</span>
             <span class="muted stat">回測每年平均 {{ pct(l.cagr, 0) }}；最慘從高點跌 {{ (Math.abs(l.dd) * 100).toFixed(0) }}%，{{ l.worst.year }} 年整年 {{ pct(l.worst.return, 0) }}，最久 {{ l.under }} 個月沒回到高點</span>
+            <span v-if="l.key === 'stocks' && stocksNote" class="muted stat">{{ stocksNote }}</span>
           </span>
         </label>
         <p v-if="PLAN_STATS.plans.hold0050" class="muted stat">對照：一直拿 0050，回測每年平均 {{ pct(PLAN_STATS.plans.hold0050.all.cagr, 0) }}，最慘跌 {{ (Math.abs(PLAN_STATS.plans.hold0050.all.max_drawdown) * 100).toFixed(0) }}%。回測資料到 {{ PLAN_STATS.plans.half?.data_through }}。</p>
@@ -269,7 +270,7 @@ import { addDays, todayTaipei, twDay, twSession, usSession } from "../when.js";
 import { loadSettings, netSale, normDiscount, settings, sharesFor } from "../settings.js";
 import { addPnl, recordSale } from "../sell.js";
 import { buyLimit, stockLimit, buySteps, lotsText, sellSteps } from "../orders.js";
-import { paperPatternText, splitStockPicks } from "../picks.js";
+import { paperPatternText, splitStockPicks, stocksPlanNote } from "../picks.js";
 import PLAN_STATS from "../plans.json";
 
 const ETFS = new Set(["0050", "00631L"]);
@@ -538,6 +539,7 @@ const sellCards = computed(() => {
 // 實際下單的才做成買進卡片；模擬實驗的只列在「模擬帳戶今天照跑的訊號」，不論選哪個配法都不給股數和「我買了」
 const stockSplit = computed(() => splitStockPicks(data.value?.picks, data.value?.patterns));
 const liveStockPatterns = computed(() => (data.value?.patterns || []).some((p) => p.status === "live"));
+const stocksNote = computed(() => stocksPlanNote(data.value?.patterns));
 const paperSignals = computed(() => stockSplit.value.paper);
 const unknownPicks = computed(() => stockSplit.value.unknown);
 const patternLine = computed(() => {

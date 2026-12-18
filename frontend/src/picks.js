@@ -21,3 +21,13 @@ export function paperPatternText(patterns) {
   const ps = (patterns || []).filter((p) => p.status === "paper");
   return ps.map((p) => (p.experiment ? `${p.name}（${p.experiment.since} 登記，${p.experiment.until} 到期）` : p.name)).join("、");
 }
+
+// 「我的錢」配法「七成跟規則＋個股（實驗）」底下的說明：回測數字含個股型態的交易，但沒有實際下單（live）的個股型態時，
+// 個股那份實際上是放現金。狀態從 API 的 patterns 判斷（不寫死型態名稱）；還沒讀到 patterns 時不顯示，有 live 型態時也不顯示。
+export function stocksPlanNote(patterns) {
+  if (!Array.isArray(patterns)) return "";
+  if (patterns.some((p) => p.status === "live")) return "";
+  const names = patterns.filter((p) => p.status === "paper").map((p) => p.name || p.key).filter(Boolean);
+  const which = names.length ? `${names.join("、")}現在是模擬實驗` : "現在沒有實際下單的個股型態";
+  return `上面的回測數字含個股的交易，但${which}，網站不會叫你買個股；選這個配法，個股那份實際上先放現金。`;
+}
