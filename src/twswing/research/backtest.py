@@ -16,7 +16,7 @@
 和今天頁的個股候選用它）；沒有時個股那份放現金。
 第三輪移除的五種型態（twswing.status.REMOVED_PATTERNS）不再選、不再報告；程式留著，
 法人連續買超可以用 --recheck institutional 以移除時的同一組參數單獨重驗（RECHECK_PARAMS，不重挑、不調）。
-重驗的判準照第三輪共識（recheck_judgement，比上面一般回測的分流嚴）：手續費不打折；樣本內 E3a 事件型、
+重驗的判準照第三輪共識（recheck_judgement，比上面一般回測的分流嚴）：手續費不打折、零股（股數 ÷ 1000 的餘數）每邊另加 0.2%；樣本內 E3a 事件型、
 兩種樣本外 E6、E4 成本壓力都過才回 paper（可以登記進模擬實驗），沒過就 removed。
 ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，但沿用設定檔的規則（--search-etf 才會換）。
 個股型態也凍結：設定檔已經有實際下單的型態時，重跑只報告（searched_status），實際下單的型態和參數沿用設定檔
@@ -76,7 +76,10 @@ STRESS_MIN_PF = 1.05  # 成本壓力下樣本內獲利因子至少
 RECHECK_PARAMS = {k: PatternParams.from_dict(REMOVED_PATTERN_PARAMS[k]) for k in ("institutional",)}
 
 # 重驗判準（第三輪共識，analyst-discuss 第 4 節 E3a／E4／E6，重驗前寫死，不調）
-RECHECK_COSTS = Costs(commission_discount=1.0)  # E4 基本成本：手續費 0.1425% 不打折（engine 預設打 6 折，重驗不用）
+# E4 基本成本：手續費 0.1425% 不打折（engine 預設打 6 折，重驗不用）；零股（股數 ÷ 1000 的餘數）那部分每邊另加 0.2%。
+# 壓力測試（滑價 0.3%）和只報告的 0.5% 都是 dataclasses.replace 這組成本改滑價，所以零股加收也疊在上面。
+RECHECK_ODD_LOT_EXTRA = 0.002
+RECHECK_COSTS = Costs(commission_discount=1.0, odd_lot_extra=RECHECK_ODD_LOT_EXTRA)
 RECHECK_IS_MIN_PF = 1.2  # E3a：樣本內獲利因子至少
 RECHECK_MIN_TRADES = 100  # E3a 事件型：樣本內至少幾筆
 RECHECK_MIN_TRADES_HALF = 25  # E3a 事件型：樣本內每一半至少幾筆
@@ -331,13 +334,14 @@ def recheck_judgement(row: dict, continuous_oos: dict | None, stress_is: dict | 
 
     row：{"in_sample", "in_sample_halves": {"first", "second"}, "out_of_sample"}（2022 起新資金重跑）；
     continuous_oos：2015 一路跑、切 2022 以後；stress_is：E4 成本壓力（個股滑價每邊 0.3%）下的樣本內；
-    bench：bench_0050 的格式（同樣成本）。數字有 "raw" 就用不四捨五入的。全部用手續費不打折的成本跑。
+    bench：bench_0050 的格式（同樣成本）。數字有 "raw" 就用不四捨五入的。全部用手續費不打折、
+    零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2% 的成本跑（RECHECK_COSTS）。
 
     - E3a 樣本內（事件型）：全期和兩半（2015–18、2019–21）的年化都贏 0050 同期；全期獲利因子 ≥ 1.2；
       全期 Sharpe ≥ 0050 同期；≥ 100 筆，而且每一半 ≥ 25 筆。
     - E6 兩種樣本外各自：獲利因子 ≥ 1.1、年化 ≥ 0050 同期年化的一半、Sharpe ≥ 0050 同期 Sharpe 的一半；
       任一種獲利因子 < 1.0 直接淘汰。
-    - E4 成本壓力：個股滑價每邊 0.3% 時樣本內獲利因子 ≥ 1.05。
+    - E4 成本壓力：個股滑價每邊 0.3%（零股加收照疊）時樣本內獲利因子 ≥ 1.05。
     全部都過才 paper（可以登記進模擬實驗，還要另外登記、照 6 個月期限跑），有一條沒過就 removed。
     """
     bench = bench or {}
@@ -403,11 +407,12 @@ def recheck_judgement(row: dict, continuous_oos: dict | None, stress_is: dict | 
     else:
         spf = _pf_exact(stress_is)
         check("e4_stress_pf", spf >= STRESS_MIN_PF,
-              f"E4：個股滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {_fmt_pf(spf)}，要 ≥ {STRESS_MIN_PF}")
+              f"E4：個股滑價每邊 {STRESS_SLIPPAGE:.1%}（零股部分另加每邊 {RECHECK_ODD_LOT_EXTRA:.1%}）時"
+              f"樣本內獲利因子 {_fmt_pf(spf)}，要 ≥ {STRESS_MIN_PF}")
 
     if reasons:
         return "removed", reasons, checks
-    return "paper", ["樣本內 E3a、兩種樣本外 E6、E4 成本壓力都過關（手續費不打折）：可以登記進模擬實驗，"
+    return "paper", ["樣本內 E3a、兩種樣本外 E6、E4 成本壓力都過關（手續費不打折、零股部分每邊加 0.2%）：可以登記進模擬實驗，"
                      "期滿過 E9 才談真錢"], checks
 
 
@@ -422,12 +427,12 @@ def known_biases(etf_rule_trades: int | None = None) -> list[str]:
         "個股回測偏樂觀（存活者偏差）",
         etf + "，樣本內數字偏樂觀；這一輪凍結不重挑",
         "樣本外（2022 以後）的數字已經看過、拿來刪型態，不再是乾淨的樣本外，看起來會比實際好",
-        "沒有算零股、限價買不到、處置股和注意股",
+        "一般回測沒有算零股的額外成本（法人重驗有算：零股部分每邊另加 0.2%）；也沒有算限價買不到、處置股和注意股",
         "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，"
         "月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看",
         "第三輪移除了 " + "、".join(PATTERNS[k][1] for k in REMOVED_PATTERNS) + "；留下的新高突破是在 6 種型態裡"
         "挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數（判準照第三輪共識：樣本內 E3a、"
-        "兩種樣本外 E6、E4 成本壓力，手續費不打折）",
+        "兩種樣本外 E6、E4 成本壓力，手續費不打折，零股部分每邊另加 0.2%）",
     ]
 
 
@@ -670,8 +675,8 @@ def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) ->
 
 def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> dict:
     """移除的型態用 RECHECK_PARAMS 的同一組參數重驗（不搜尋、不調參數），判準是 recheck_judgement
-    （第三輪共識：樣本內 E3a 事件型、兩種樣本外 E6、E4 成本壓力），所有回測（含 0050 基準）都用手續費不打折的
-    RECHECK_COSTS。全部過才回 paper（可以登記進模擬實驗），沒過就 removed。不改設定檔、不改 kept。"""
+    （第三輪共識：樣本內 E3a 事件型、兩種樣本外 E6、E4 成本壓力），所有回測（含 0050 基準、壓力測試、只報告的
+    0.5%）都用手續費不打折、零股部分每邊另加 0.2% 的 RECHECK_COSTS。全部過才回 paper（可以登記進模擬實驗），沒過就 removed。不改設定檔、不改 kept。"""
     unknown = [k for k in keys if k not in RECHECK_PARAMS]
     if unknown:
         raise ValueError(f"沒有重驗參數：{'、'.join(unknown)}（只有 {'、'.join(RECHECK_PARAMS)}）")
@@ -696,11 +701,14 @@ def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> di
         extra = stress_in_sample(ctx, p, base=costs, slippage=RECHECK_EXTRA_SLIPPAGE, raw=True)  # 只報告
         status, reasons, checks = recheck_judgement(row, continuous, stress, bench)
         out[key] = {"name": PATTERNS[key][1], "best": row, "status": status, "status_reasons": reasons,
-                    "checks": checks, "criteria": "第三輪共識：E3a 事件型＋兩種樣本外 E6＋E4 成本壓力；手續費不打折",
+                    "checks": checks, "criteria": "第三輪共識：E3a 事件型＋兩種樣本外 E6＋E4 成本壓力；手續費不打折，"
+                                                     "零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%（含壓力測試和只報告的 0.5%）",
                     "costs": dataclasses.asdict(costs), "bench_0050": bench,
                     "out_of_sample_continuous": continuous,
-                    "cost_stress": {"slippage": STRESS_SLIPPAGE, "in_sample": stress},
-                    "cost_extra_report_only": {"slippage": RECHECK_EXTRA_SLIPPAGE, "in_sample": extra},
+                    "cost_stress": {"slippage": STRESS_SLIPPAGE, "odd_lot_extra": costs.odd_lot_extra,
+                                    "in_sample": stress},
+                    "cost_extra_report_only": {"slippage": RECHECK_EXTRA_SLIPPAGE, "odd_lot_extra": costs.odd_lot_extra,
+                                               "in_sample": extra},
                     "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）",
                     "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "data_through": str(panel.dates[-1])}

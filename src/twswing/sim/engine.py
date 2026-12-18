@@ -4,6 +4,8 @@
 
 回測與每天更新的模擬組合用同一套程式：State 可以存成 JSON，隔天接著跑。
 成本：手續費 0.1425% 打 6 折（最低 20 元）、證交稅（個股 0.3%、ETF 0.1%）、滑價 0.1%。
+零股加收（odd_lot_extra，預設 0）：買賣時只對「股數 ÷ 1000 的餘數」那部分的成交金額另外加收，
+跟 research/r3.py 的 _odd 同一個算法；法人重驗照 E4 設每邊 0.2%，一般回測不加（結果不變）。
 
 漲跌停（只對個股，price_limits=True）：
 - 開盤已經漲停（比前一天收盤或除權息參考價高 9.5% 以上）不買：買不到，網站也不會叫人追
@@ -36,6 +38,14 @@ class Costs:
     stock_tax: float = 0.003
     etf_tax: float = 0.001
     slippage: float = 0.001
+    odd_lot_extra: float = 0.0  # 零股那部分的成交金額每邊另加（E4：0.2%）；0 = 不加
+    board_lot: int = 1000  # 一張幾股；股數除以它的餘數是零股
+
+    def odd_lot(self, shares: int, price: float) -> float:
+        """零股加收：只算「股數 ÷ 一張的餘數」那部分的成交金額。整張（或沒設 odd_lot_extra）是 0。"""
+        if self.odd_lot_extra <= 0 or self.board_lot <= 0:
+            return 0  # 整數 0：加上去不會把最低手續費 20 變成 20.0，存出來的 JSON 跟以前一字不差
+        return (shares % self.board_lot) * price * self.odd_lot_extra
 
     def commission(self, value: float) -> float:
         return max(self.min_commission, value * self.commission_rate * self.commission_discount)
@@ -233,7 +243,7 @@ class Engine:
     # ---------- 成交 ----------
     def _sell(self, i: int, state: State, pos: Position, price: float, reason: str, trades: list[Trade]) -> None:
         value = pos.shares * price
-        fee = self.costs.commission(value) + self.costs.tax(pos.sid, value)
+        fee = self.costs.commission(value) + self.costs.tax(pos.sid, value) + self.costs.odd_lot(pos.shares, price)
         state.cash += value - fee
         cost_basis = pos.shares * pos.entry_price
         trades.append(Trade(self.book.dates[i], pos.sid, "sell", pos.shares, price, reason, value - fee - cost_basis,
@@ -281,20 +291,26 @@ class Engine:
                 continue
             price = op * (1 + slip)
             budget = state.cash if o.value is None else min(o.value, state.cash)
-            # 預留手續費
-            shares = int(budget / (price * (1 + self.costs.commission_rate * self.costs.commission_discount)))
+            # 預留手續費（和零股加收：先當全部都是零股估，偏保守）
+            odd = self.costs.odd_lot_extra
+            shares = int(budget / (price * (1 + self.costs.commission_rate * self.costs.commission_discount + odd)))
             if o.value is None:
-                shares = int((budget - self.costs.min_commission) / (price * 1.001))
+                shares = int((budget - self.costs.min_commission) / (price * (1.001 + odd)))
             if shares <= 0:
                 if not o.add:
                     self._skip(i, o.sid, "buy_no_cash")
                 continue
             value = shares * price
-            fee = self.costs.commission(value)
+            fee = self.costs.commission(value) + self.costs.odd_lot(shares, price)
             if value + fee > state.cash:
                 shares -= 1
                 value = shares * price
-                fee = self.costs.commission(value)
+                fee = self.costs.commission(value) + self.costs.odd_lot(shares, price)
+                # 有零股加收時往下扣到現金付得起為止（odd_lot_extra=0 時照舊只扣一股，既有結果不變）
+                while odd > 0 and shares > 0 and value + fee > state.cash:
+                    shares -= 1
+                    value = shares * price
+                    fee = self.costs.commission(value) + self.costs.odd_lot(shares, price)
                 if shares <= 0:
                     if not o.add:
                         self._skip(i, o.sid, "buy_no_cash")
@@ -360,7 +376,7 @@ class Engine:
                 continue
             price = op * (1 - self.costs.slippage)
             value = n * price
-            fee = self.costs.commission(value) + self.costs.tax(pos.sid, value)
+            fee = self.costs.commission(value) + self.costs.tax(pos.sid, value) + self.costs.odd_lot(n, price)
             state.cash += value - fee
             trades.append(Trade(self.book.dates[i], pos.sid, "sell", n, price, reason, value - fee - n * pos.entry_price,
                                 fee, self.label))

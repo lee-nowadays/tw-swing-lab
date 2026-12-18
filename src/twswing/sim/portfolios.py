@@ -187,7 +187,7 @@ def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None
 
     stop_mode、rebalance 沒給就用 ctx.cfg 的設定。stats 有給的話，會填入沒成交的次數統計。
     actions：每天往前跑時才給（除權息、分割），回測不用，見 Engine。
-    costs：沒給用 engine 預設（手續費打 6 折）；法人重驗用不打折的。
+    costs：沒給用 engine 預設（手續費打 6 折）；法人重驗用不打折、零股另加 0.2% 的。
     """
     rebalance = rebalance or ctx.cfg.rebalance
     sl = sleeves(pid, ctx)
