@@ -22,7 +22,12 @@ from twswing.data.finmind import FinMindClient
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; tw-swing-lab daily)"}
 MARKET_IDS = ("TAIEX", "0050", "00631L")
 MIN_ROWS_RATIO = 0.9  # 家數少於上一個交易日的 90% 算不完整
-REVENUE_COVERAGE = 0.95  # 最新月營收家數不到上個月的 95% 算還沒收齊
+REVENUE_COVERAGE = 0.95  # 最新月營收家數不到普通股家數的 95% 算還沒收齊
+REVENUE_DEADLINE_DAY = 10
+# 參考價推出的除權息一天超過行情檔數的 20%（而且超過 50 筆）就當資料異常：
+# 除權息旺季一天約一兩百檔（5～8%），漏一天造成的假事件會是幾乎每一檔
+REF_EVENT_MAX_SHARE = 0.20
+REF_EVENT_MIN = 50  # 公司要在次月 10 日前公布上個月營收
 # 月營收公開資料（上市、上櫃各一個，只有最新一個月）
 REVENUE_URLS = ("https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
                 "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")
@@ -274,15 +279,27 @@ def parse_revenue(items: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def revenue_coverage(counts: dict[tuple[int, int], int]) -> dict | None:
-    """counts：{(年, 月): 家數}。最新月份已收幾家、上個月幾家，不到 95% 算還沒收齊。"""
+def revenue_coverage(counts: dict[tuple[int, int], int], expected: int | None = None,
+                     today: str | None = None) -> dict | None:
+    """counts：{(年, 月): 家數}。expected：上市櫃普通股家數（應該要公布的大約家數）。
+
+    公司要在次月 10 日前公布上個月營收，所以：
+    - 還沒過次月 10 日：status "publishing"（公布中），complete 是 None
+    - 過了：已收家數 ≥ expected 的 95% 才算收齊（只跟上個月比的話，長期少一半也看不出來）
+    沒有 expected 時退回跟上個月比。"""
     if not counts:
         return None
     y, m = max(counts)
     prev = counts.get((y - (m == 1), 12 if m == 1 else m - 1))
     n = counts[(y, m)]
-    return {"month": f"{y:04d}-{m:02d}", "reported": n, "prev_reported": prev,
-            "complete": prev is None or n >= prev * REVENUE_COVERAGE}
+    deadline = date(y + (m == 12), m % 12 + 1, REVENUE_DEADLINE_DAY).isoformat()
+    base = expected if expected else prev
+    out = {"month": f"{y:04d}-{m:02d}", "reported": n, "prev_reported": prev, "expected": expected,
+           "deadline": deadline}
+    if today is not None and today <= deadline and (base is None or n < base * REVENUE_COVERAGE):
+        return {**out, "status": "publishing", "complete": None}
+    ok = base is None or n >= base * REVENUE_COVERAGE
+    return {**out, "status": "complete" if ok else "incomplete", "complete": ok}
 
 
 def roc_to_iso(s: str) -> str | None:
@@ -403,6 +420,11 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     # 除權息表沒列到的（減資、分割等），用參考價和前一天收盤的差判斷
     listed = set(actions["stock_id"]) if not actions.empty else set()
     other = actions_from_ref(quotes[~quotes["stock_id"].isin(listed)], prev_close, prev_day)
+    if len(other) > max(REF_EVENT_MIN, REF_EVENT_MAX_SHARE * len(quotes)):
+        # 安全檢查：一天推出這麼多除權息，多半是「上一個交易日」算錯（例如漏了一天），不是真的除權息
+        notes.append(f"參考價推出 {len(other)} 筆除權息，異常多，這天先不記、標成不完整")
+        missing.append("除權息（參考價比對異常）")
+        other = other.iloc[0:0]
     actions = pd.concat([a for a in (actions, other) if not a.empty], ignore_index=True) if (
         not actions.empty or not other.empty) else other
 

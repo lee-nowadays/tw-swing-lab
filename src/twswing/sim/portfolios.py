@@ -98,7 +98,8 @@ class Context:
         self.features = Features(panel, universe_top_n=cfg.universe_top_n) if self.has_stocks else None
 
     def stock_strategy(self, params: list[PatternParams]) -> StockStrategy:
-        return StockStrategy(self.book, self.features, params, self.regime["stock_exposure"], self.cfg.max_positions)
+        return StockStrategy(self.book, self.features, params, self.regime["stock_exposure"], self.cfg.max_positions,
+                             skip_capped=self.cfg.skip_if_stop_capped)
 
     def satellite_params(self) -> list[PatternParams]:
         return [self.cfg.patterns[k] for k in self.cfg.kept if k in self.cfg.patterns]

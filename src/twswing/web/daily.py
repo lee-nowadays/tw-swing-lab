@@ -144,6 +144,22 @@ def mark_closed(engine, day: str) -> None:
     db.set_kv(engine, "tw_holidays", {**saved, "days": sorted(set(saved.get("days", [])) | {day})})
 
 
+def seen_empty_before(engine, day: str, today: str) -> bool:
+    """這個平日在「今天以前」的某一次執行也抓到沒行情，才當休市。
+
+    只抓到一次空的（交易所維護、暫時異常）不記：記錯成休市，下一天的「上一個交易日」就會算錯，
+    參考價比對會把幾乎每檔都記成除權息。第一次只記下日期，隔天再抓還是空的才算。"""
+    seen = db.get_kv(engine, "empty_days", {}) or {}
+    seen = seen if isinstance(seen, dict) else {}
+    first = seen.get(day)
+    if first is not None and first < today:
+        return True
+    if first is None:
+        keep = {k: v for k, v in seen.items() if k >= (date.fromisoformat(today) - timedelta(days=30)).isoformat()}
+        db.set_kv(engine, "empty_days", {**keep, day: today})
+    return False
+
+
 def already_done(engine, target: str) -> bool:
     """target 這天已經完整跑過（資料完整、後段都沒出錯、沒有等著補的日子）。"""
     last_run = db.get_kv(engine, "last_run", {}) or {}
@@ -386,8 +402,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         data = fetch(engine, d, source, prev_tw_day(d, holidays))
         if data.empty:
             print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
-            if data.source == "exchange" and d < today and d not in pending:
-                mark_closed(engine, d)  # 過去的平日卻沒行情：颱風假等臨時休市
+            if data.source == "exchange" and d < today and d not in pending and seen_empty_before(engine, d, today):
+                mark_closed(engine, d)  # 過去的平日、隔天再抓還是沒行情：颱風假等臨時休市
                 holidays.add(d)
             continue
         reasons = incomplete_reasons(data, rows_on(engine, last_market_day(engine, before=d)))
@@ -476,6 +492,24 @@ def _latest_days(engine, table) -> dict | None:
     return {"date": str(d), "days": int(_scalar(engine, select(func.count(func.distinct(table.c.date)))) or 0)}
 
 
+def common_listed(engine, day: str | None) -> int | None:
+    """那天有成交的上市櫃普通股家數：月營收「應該要有幾家公布」的分母。"""
+    if not day:
+        return None
+    try:
+        ids = set(db.read_df(engine, select(db.prices.c.stock_id).where(db.prices.c.date == day))["stock_id"].astype(str))
+        st = db.read_df(engine, select(db.stocks.c.stock_id, db.stocks.c.name, db.stocks.c.market, db.stocks.c.industry))
+    except Exception:  # noqa: BLE001
+        return None
+    n = sum(1 for r in st.itertuples(index=False) if str(r.stock_id) in ids and r.market in ("twse", "tpex")
+            and is_common_stock(str(r.stock_id), r.industry, r.name))
+    return n or None
+
+
+def _taipei_date(now: datetime | None) -> str:
+    return (now.astimezone(TZ) if now else datetime.now(TZ)).date().isoformat()
+
+
 def build_freshness(engine, holidays: set[str], pending: dict, notes: list[str], last_run: dict | None = None,
                     dashboard_date: str | None = None, now: datetime | None = None) -> dict:
     """每個資料集的最新日期和覆蓋，存在 kv "freshness"，網站用來顯示「資料停在哪天」。"""
@@ -502,7 +536,7 @@ def build_freshness(engine, holidays: set[str], pending: dict, notes: list[str],
         "datasets": {
             "prices": prices,
             "institutional": _latest_rows(engine, db.institutional),
-            "revenue": revenue_coverage(counts),
+            "revenue": revenue_coverage(counts, common_listed(engine, day), _taipei_date(now)),
             "credit": _latest_days(engine, db.credit),
             "chips": _latest_days(engine, db.market_chips),
             "dashboard": {"date": dashboard_date} if dashboard_date else None,

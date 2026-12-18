@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from twswing.web.dashboard import REVENUE_COMPLETE, _streak, display_industry, high_52w, r, revenue_metrics
+from twswing.web.dashboard import _rev_cov, _streak, display_industry, high_52w, r, revenue_metrics
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
 BETA_DAYS = 120
@@ -107,8 +107,11 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     if revenue is not None and not revenue.empty:
         rev_month, prev_m, rev, w = revenue_metrics(revenue)
         prev_n = int(w.loc[prev_m].notna().sum()) if prev_m is not None and prev_m in w.index else None
-        rev_cov = {"reported": int(len(rev)), "prev_reported": prev_n,
-                   "complete": prev_n is None or len(rev) >= prev_n * REVENUE_COMPLETE}
+        common = panel.stocks()
+        n_rep = int(rev.index.isin(common).sum())
+        rev_cov = {"reported": n_rep, "prev_reported": prev_n,
+                   **_rev_cov(rev_month, n_rep, prev_n, int(panel.close[common].iloc[-1].notna().sum()),
+                              str(panel.dates[-1]))}
 
     cm = pd.DataFrame()
     run = 0

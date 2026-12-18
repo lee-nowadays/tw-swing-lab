@@ -14,6 +14,8 @@
 - out（不用）：樣本內不及格
 樣本外只能把型態刪掉，不能拿來加回或調參數。config 的 kept 只放 live；沒有 live 時個股那份放現金。
 ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，但沿用設定檔的規則（--search-etf 才會換）。
+個股型態也凍結：設定檔已經有實際下單的型態時，重跑只報告（searched_status），實際下單的型態和參數沿用設定檔
+（--reselect-patterns 才會換）。樣本外對小改動很敏感，換型態要靠上線後的模擬紀錄，不靠重跑回測。
 
     python -m twswing.research.backtest --db data/twswing.sqlite      # 完整：ETF + 6 種個股型態 + 10 組組合
     python -m twswing.research.backtest --market-only                  # 只用 data/market/*.csv（ETF 與基準）
@@ -237,6 +239,9 @@ def oos_reasons(name: str, a: dict | None, bench: dict | None) -> list[str]:
     return out
 
 
+STATUS_NAMES = {"live": "實際下單", "watch": "觀察", "out": "不用"}
+
+
 def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress_is: dict | None,
                    bench: dict | None) -> tuple[str, list[str]]:
     """回傳 (live/watch/out, 原因)。只會因為樣本外或成本壓力把型態往下降，不會往上加。"""
@@ -250,10 +255,10 @@ def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress
     elif _pf(stress_is) < STRESS_MIN_PF:
         veto.append(f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {stress_is.get('profit_factor') or 0:.2f}，"
                     f"低於 {STRESS_MIN_PF}")
-    if key in CHANGED_THIS_ROUND:
-        return "watch", [CHANGED_THIS_ROUND[key], *reasons, *veto]
-    if not in_ok:
+    if not in_ok:  # 樣本內就沒過：不用（改過定義也一樣）
         return "out", reasons
+    if key in CHANGED_THIS_ROUND:
+        return "watch", [CHANGED_THIS_ROUND[key], *veto]
     if veto:
         return "watch", veto
     return "live", ["樣本內、兩種樣本外和成本壓力都過關"]
@@ -271,6 +276,8 @@ def known_biases(etf_rule_trades: int | None = None) -> list[str]:
         etf + "，樣本內數字偏樂觀；這一輪凍結不重挑",
         "樣本外（2022 以後）的數字已經看過、拿來刪型態，不再是乾淨的樣本外，看起來會比實際好",
         "沒有算零股、限價買不到、處置股和注意股",
+        "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，"
+        "月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看",
     ]
 
 
@@ -297,7 +304,7 @@ def stress_in_sample(ctx: Context, p: PatternParams) -> dict:
 
 
 def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
-        search_etf_rule: bool = False) -> tuple[StrategyConfig, dict]:
+        search_etf_rule: bool = False, reselect_patterns: bool = False) -> tuple[StrategyConfig, dict]:
     """search_etf_rule=False（預設）：ETF 規則凍結，照樣報告搜尋結果，但沿用 cfg.etf_rule。"""
     t0 = time.monotonic()
     regime = compute_regime(panel, cfg.regime)
@@ -325,6 +332,7 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
     if has_stocks and search:
         patterns_out = {}
         kept = []
+        frozen_kept, frozen_params = list(cfg.kept), dict(cfg.patterns)
         bench = bench_0050(panel)
         result["bench_0050"] = bench
         for key in PATTERNS:
@@ -348,7 +356,25 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             log(f"{key}：IS {best_row['in_sample']['cagr']:.1%} OOS {best_row['out_of_sample']['cagr']:.1%}／"
                 f"{continuous['cagr']:.1%} 滑價 {STRESS_SLIPPAGE:.1%} PF {stress.get('profit_factor')} → {status}"
                 f"（{'；'.join(reasons)}）（{time.monotonic() - t0:.0f} 秒）")
-        cfg.kept = kept
+        if reselect_patterns or not frozen_kept:
+            cfg.kept = kept
+        else:
+            # 型態清單和參數凍結：照樣重跑、報告重跑後的判斷，但實際下單沿用設定檔（--reselect-patterns 才會換）
+            cfg.patterns, cfg.kept = frozen_params, frozen_kept
+            for key, po in patterns_out.items():
+                po["searched_status"] = po["status"]
+                if key in frozen_kept:
+                    note = ["型態清單凍結：沿用設定檔的參數，繼續實際下單"]
+                    if po["status"] != "live":
+                        note.append(f"重跑後的判斷是「{STATUS_NAMES[po['status']]}」，只報告、不換")
+                    po["status"], po["status_reasons"] = "live", note + po["status_reasons"]
+                elif po["status"] == "live":
+                    po["status"] = "watch"
+                    po["status_reasons"] = ["重跑後過關，但型態清單凍結，這一輪不加進實際下單"] + po["status_reasons"]
+                po["kept"] = key in frozen_kept
+                if key in frozen_params and frozen_params[key].to_dict() != po["best"]["params"]:
+                    po["frozen_params"] = frozen_params[key].to_dict()  # 實際下單用的（和重跑挑出來的不同）
+        result["patterns_frozen"] = not reselect_patterns and bool(frozen_kept)
         result["patterns"] = patterns_out
         ctx = Context(panel, cfg)
     if has_stocks:
@@ -487,6 +513,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--market-only", action="store_true", help="只用 data/market 的 CSV（ETF 與基準）")
     ap.add_argument("--no-search", action="store_true", help="不找參數，用 config/strategy.json 現有的")
     ap.add_argument("--search-etf", action="store_true", help="重新挑 ETF 規則（預設凍結，沿用設定檔）")
+    ap.add_argument("--reselect-patterns", action="store_true",
+                    help="重新挑實際下單的型態和參數（預設凍結，沿用設定檔；設定檔沒有型態時照規則挑）")
     ap.add_argument("--out", default=str(RESULTS_PATH))
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
@@ -496,7 +524,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股（{time.monotonic() - t0:.0f} 秒）", flush=True)
     cfg = StrategyConfig.load(args.config)
     cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True),
-                      search_etf_rule=args.search_etf)
+                      search_etf_rule=args.search_etf, reselect_patterns=args.reselect_patterns)
     if not result["has_stocks"]:
         # 只有市場資料時，保留設定檔裡原本的個股參數與型態結果
         old = Path(args.out)

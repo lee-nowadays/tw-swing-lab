@@ -358,7 +358,7 @@ const revCov = computed(() => {
   const r = R.value;
   if (!r || r.prev_reported === undefined) return null;
   const m = String(r.latest_month);
-  return { month: `${m.slice(0, 4)}-${m.slice(4)}`, reported: r.reported, prev_reported: r.prev_reported, complete: r.complete };
+  return { month: `${m.slice(0, 4)}-${m.slice(4)}`, reported: r.reported_common ?? r.reported, prev_reported: r.prev_reported, complete: r.complete, status: r.status, expected: r.expected, deadline: r.deadline };
 });
 // 籌碼歷史還短：圖要 20 天才好看，5 日、20 日變化要 6 天、21 天
 const CHART_DAYS = 20;

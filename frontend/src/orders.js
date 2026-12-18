@@ -18,6 +18,9 @@ export function onTick(id, px) {
   return Number((Math.floor(px / t + 1e-9) * t).toFixed(2));
 }
 export const buyLimit = (id, close) => onTick(id, close * 1.02);
+// 個股：開盤比訊號日收盤高超過 4% 就不買（和模擬帳戶、回測同一條），所以限價就填收盤價加 4%
+export const MAX_GAP_UP = 0.04;
+export const stockLimit = (id, close) => onTick(id, close * (1 + MAX_GAP_UP));
 export const sellLimit = (id, close) => onTick(id, close * 0.98);
 
 export function lotsText(n) {
@@ -32,14 +35,14 @@ const fmt = (x) => Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 
 // same：要等今天賣出成交後才買（換檔、1 月調回），當天 13:30 收盤前買
 // fixed：價格和股數已經定好不會重算（1 月調回）
 export function buySteps({ id, shares, close, etf, day, same, stop, fixed }) {
-  const lim = fmt(buyLimit(id, close));
+  const lim = fmt(etf ? buyLimit(id, close) : stockLimit(id, close));
   const lots = Math.floor(shares / 1000), odd = shares % 1000;
   const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算）。";
   const out = [];
-  if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價已經在停損價 ${fmt(stop)} 以下就不買，今天到這裡就好。`);
+  if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價高於 ${lim}（收盤價加 4%；除權息那天改用參考價加 4%），或已經在停損價 ${fmt(stop)} 以下，就不買，今天到這裡就好。模擬帳戶也是照這條規則。`);
   if (lots) {
     const when = same ? "賣出成交後（當天 13:30 收盤前）" : etf ? `${day} 8:30–9:00 ` : "9:00 後";
-    out.push(`整股：${when}下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價加約 2%）。${etf ? again : "當天沒買到就算了，隔天再看網站。"}`);
+    out.push(`整股：${when}下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價加${etf ? "約 2%" : " 4%"}）。${etf ? again : "當天沒買到就算了，隔天再看網站。"}`);
   }
   if (odd) {
     const when = same ? "賣出成交後（當天 13:30 前）" : `${day} 9:00 後`;

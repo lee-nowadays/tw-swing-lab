@@ -83,10 +83,14 @@ def test_old_tag_format_still_readable():
     from twswing.sim.engine import Position
     s = _strategy(["breakout", "revenue"], {"breakout": 50, "revenue": 20})
     old = lambda tag: Position("1101", 1000, 50.0, "2024-01-02", 45.0, tag)  # noqa: E731
-    assert s.exit_params(old("revenue:1")) == (20, "revenue")  # 用名稱
-    assert s.exit_params(old("revenue:0")) == (20, "revenue")  # 名稱優先於位置
-    assert s.exit_params(old("vcp:1")) == (20, "revenue")  # 名稱找不到：照舊用清單位置
-    assert s.exit_params(old("vcp:9")) == (50, "breakout")  # 位置超出：不會 IndexError
+    # 舊格式是改版前買的：照當時設定的出場均線，不看現在的設定或保留清單
+    s3 = _strategy(["breakout"], {"breakout": 10})
+    assert s3.exit_params(old("revenue:2")) == (20, "revenue")
+    assert s3.exit_params(old("pullback:0")) == (20, "pullback")  # 現在拉回的最佳參數是 50 日，也不跟著變
+    assert s3.exit_params(old("breakout:1")) == (50, "breakout")
+    assert s.exit_params(old("revenue:0")) == (20, "revenue")
+    assert s.exit_params(old("vcp:9")) == (50, "vcp")  # 位置超出也不會 IndexError
+    assert s.exit_params(old("xyz:1")) == (20, "revenue")  # 不認得的名稱：照舊用清單位置
     assert s.exit_params(old("")) == (50, "breakout")
     # 舊狀態 JSON（沒有 trail_ma 欄位）讀得回來
     from twswing.sim.engine import State
@@ -125,3 +129,14 @@ if __name__ == "__main__":
     engine_mod.MAX_GAP_UP = None
     FIXTURE.write_text(json.dumps(scenario(), indent=1) + "\n", encoding="utf-8")
     print("寫入", FIXTURE)
+
+
+def test_skip_capped_drops_candidate_at_selection():
+    import pandas as pd
+    from twswing.sim.stock_strategy import StockStrategy
+    base = _strategy(["breakout", "revenue"])
+    assert base.capped.any(), "合成資料裡應該有停損被截到上限的候選"
+    on = StockStrategy(base.book, base.features, base.params, pd.Series(1.0, index=base.book.panel.dates),
+                       skip_capped=True)
+    assert not (on.entry & on.capped).any()
+    assert (on.entry == (base.entry & ~base.capped)).all()

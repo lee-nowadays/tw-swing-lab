@@ -196,4 +196,6 @@ def test_revenue_coverage():
                             None, rev, stocks, None)
     r = out["revenue"]
     assert r["reported"] == 20 and r["prev_reported"] == 40 and r["complete"] is False
-    assert out["_screener"]["rev_coverage"] == {"reported": 20, "prev_reported": 40, "complete": False}
+    cov = out["_screener"]["rev_coverage"]
+    assert {k: cov[k] for k in ("reported", "prev_reported", "complete", "expected")} == \
+        {"reported": 20, "prev_reported": 40, "complete": False, "expected": 40}  # 跟普通股家數比

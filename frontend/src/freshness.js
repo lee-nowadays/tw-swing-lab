@@ -25,12 +25,17 @@ export function incompleteText(f) {
   return `${days.map(md).join("、")} 的資料還沒收齊，燈號照算，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
 }
 
-// 月營收收了幾家：{ month: "2026-11", reported, prev_reported, complete }
+// 月營收收了幾家：{ month: "2026-11", reported, prev_reported, expected, deadline, status, complete }
+// expected 是上市櫃普通股家數；公司要在次月 10 日前公布，之前算「公布中」
 export function revenueText(rv) {
   if (!rv || rv.reported == null) return "";
+  const n = (x) => Number(x).toLocaleString("zh-TW");
   const m = rv.month ? `${Number(String(rv.month).slice(5, 7))} 月營收` : "營收";
-  const prev = rv.prev_reported != null ? `／上月 ${rv.prev_reported.toLocaleString("zh-TW")} 家` : "";
-  return `${m}已收 ${rv.reported.toLocaleString("zh-TW")} 家${prev}${rv.complete === false ? "，還沒收齊" : ""}`;
+  const base = rv.expected != null ? `（上市櫃普通股約 ${n(rv.expected)} 家）` : rv.prev_reported != null ? `／上月 ${n(rv.prev_reported)} 家` : "";
+  const tail = rv.status === "publishing" || rv.complete == null && rv.deadline
+    ? `，公布中（${md(rv.deadline)} 前公布完）`
+    : rv.complete === false ? "，還沒收齊" : "";
+  return `${m}已收 ${n(rv.reported)} 家${base}${tail}`;
 }
 
 // 歷史資料天數不夠：「資料累積中（還差 N 天）」；夠了回傳空字串

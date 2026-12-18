@@ -206,7 +206,7 @@
         <li>買賣訊號都用收盤價算，<b>隔天才下單</b>。每張卡片都寫好了要下哪幾張單、什麼時間、價格填多少，照著做就好。</li>
         <li><b>整股</b>（1,000 股的倍數）8:30 到 9:00 就能先掛單；<b>零股</b>（不到 1,000 股的部分）要 9:00 以後用「盤中零股」下，只能掛限價。例如「2 張＋零股 692 股」就是兩張單。</li>
         <li><b>買 ETF</b>：限價填「收盤價加約 2%」（已經對齊券商能填的價格）。當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算），不要自己往上追。</li>
-        <li><b>買個股</b>（只有選了有個股的配法才有）：等 9:00 開盤後再下單。開盤價已經在停損價以下就不買；不然一樣限價，當天沒買到就算了。</li>
+        <li><b>買個股</b>（只有選了有個股的配法才有）：等 9:00 開盤後再下單。開盤價比收盤價高超過 4%（追高），或已經在停損價以下，就不買；不然限價填收盤價加 4%，當天沒買到就算了。模擬帳戶和回測也是這條規則。</li>
         <li><b>賣</b>：限價填「收盤價減約 2%」，確保賣掉，成交還是照當時的市價。開盤後還沒賣掉，整股改市價、零股改成當時的買價。</li>
         <li><b>換檔那天</b>（0050 和 00631L 互換）：先賣，賣出成交後同一天就用拿回的錢買另一檔。要賣多少在換檔那天就算好，之後不會變。</li>
         <li>停損是看「收盤價」：收盤跌破，網站隔天提醒你賣。隔天開盤如果跳空大跌，實際虧的會比停損價多。</li>
@@ -251,7 +251,7 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { addDays, todayTaipei, twDay, twSession, usSession } from "../when.js";
 import { loadSettings, netSale, normDiscount, settings, sharesFor } from "../settings.js";
 import { addPnl, recordSale } from "../sell.js";
-import { buyLimit, buySteps, lotsText, sellSteps } from "../orders.js";
+import { buyLimit, stockLimit, buySteps, lotsText, sellSteps } from "../orders.js";
 import PLAN_STATS from "../plans.json";
 
 const ETFS = new Set(["0050", "00631L"]);
@@ -603,7 +603,7 @@ const buys = computed(() => {
   }
   for (const p of pickedStocks.value.slice(0, slotsLeft.value)) {
     rows.push({ key: `p${p.stock_id}`, stock_id: p.stock_id, name: p.name, market: "tw", kind: "stock",
-      reason: p.reason, close: p.close, stop: p.stop, shares: cap.value > 0 && p.close ? sharesFor(cap.value * STOCK_W, buyLimit(p.stock_id, p.close)) : null,
+      reason: p.reason, close: p.close, stop: p.stop, shares: cap.value > 0 && p.close ? sharesFor(cap.value * STOCK_W, stockLimit(p.stock_id, p.close)) : null,
       to: `/details?stock=${p.stock_id}` });
   }
   return rows;

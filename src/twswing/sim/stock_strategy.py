@@ -18,6 +18,11 @@ from twswing.analysis.patterns import PATTERNS, Features, PatternParams, signals
 from twswing.sim.engine import Book, Order, Position, State
 
 
+# 改用型態名稱之前（tag 是 "pullback:0" 這種舊格式）買的持倉和掛單，沒有存出場均線。
+# 這是當時 config/strategy.json（main addecee）裡各型態的出場均線，舊持倉照買進時的規則出場。
+LEGACY_TRAIL_MA = {"vcp": 50, "pullback": 20, "breakout": 50, "momentum": 50, "revenue": 20, "institutional": 50}
+
+
 class StockStrategy:
     def __init__(
         self,
@@ -26,6 +31,7 @@ class StockStrategy:
         params: list[PatternParams],
         exposure: pd.Series,
         max_positions: int = 5,
+        skip_capped: bool = False,
     ):
         cols = list(book.panel.close.columns)
         self.book = book
@@ -57,6 +63,10 @@ class StockStrategy:
             self.match[e] |= 1 << k
             self.entry |= e
             self.reasons.append(s.reason)
+        if skip_capped:
+            # 停損比上限還遠的不當候選：選股時就跳過、格子讓給下一檔（不是排了單再丟掉、讓格子空著）
+            self.entry &= ~self.capped
+            self.match[~self.entry] = 0
         self.rs = features.rs.reindex(index=book.panel.dates, columns=cols).fillna(0).to_numpy()
         self._trail: dict[int, np.ndarray] = {}
         for p in params:
@@ -75,9 +85,12 @@ class StockStrategy:
 
         先用持倉自己存的出場均線；舊持倉沒有存，就用型態名稱找現在的設定；
         舊格式 "pullback:0" 取冒號前的名稱，名稱找不到再照舊用清單位置。"""
-        name, _, idx = (pos.tag or "").partition(":")
+        name, colon, idx = (pos.tag or "").partition(":")
         if pos.trail_ma:
             return int(pos.trail_ma), name
+        if colon and name in LEGACY_TRAIL_MA:
+            # 舊格式是改版前買的：用當時設定裡這個型態的出場均線，不跟著新設定或新的保留清單變
+            return LEGACY_TRAIL_MA[name], name
         p = self.by_name.get(name)
         if p is None and self.params:
             try:

@@ -168,6 +168,29 @@ def test_incomplete_reasons_rows_and_finmind():
 def test_revenue_coverage():
     assert s.revenue_coverage({}) is None
     c = s.revenue_coverage({(2026, 10): 1900, (2026, 11): 1064})
-    assert c == {"month": "2026-11", "reported": 1064, "prev_reported": 1900, "complete": False}
+    assert c["reported"] == 1064 and c["prev_reported"] == 1900 and c["complete"] is False  # 沒有分母時跟上個月比
     assert s.revenue_coverage({(2026, 12): 1900, (2027, 1): 1810})["complete"] is True  # 跨年、95% 以上
     assert s.revenue_coverage({(2026, 11): 5})["complete"] is True  # 沒有上個月可比
+    # 跟普通股家數比：上個月也只有一半時，只跟上個月比會誤判成收齊
+    half = {(2026, 10): 1065, (2026, 11): 1064}
+    assert s.revenue_coverage(half)["complete"] is True
+    c = s.revenue_coverage(half, expected=1950, today="2026-12-18")
+    assert c["complete"] is False and c["status"] == "incomplete" and c["expected"] == 1950
+    # 次月 10 日前還在公布：不算沒收齊
+    c = s.revenue_coverage({(2026, 11): 800}, expected=1950, today="2026-12-10")
+    assert c["status"] == "publishing" and c["complete"] is None and c["deadline"] == "2026-12-10"
+    c = s.revenue_coverage({(2026, 12): 1900}, expected=1950, today="2027-01-11")
+    assert c["status"] == "complete" and c["complete"] is True and c["deadline"] == "2027-01-10"
+
+def test_too_many_reference_events_is_treated_as_bad_data(monkeypatch):
+    # 上一個交易日算錯時，參考價比對會把幾乎每一檔都記成除權息：當資料異常，不記、標不完整
+    base = s.fetch_exchange(DAY, {}, FakeHttp())
+    prev = {r.stock_id: float(r.close) * 1.5 for r in base.prices.itertuples(index=False) if r.close}
+    monkeypatch.setattr(s, "REF_EVENT_MIN", 1)
+    data = s.fetch_exchange(DAY, prev, FakeHttp())
+    assert data.actions.empty
+    assert "除權息（參考價比對異常）" in data.missing and s.incomplete_reasons(data, None)
+    # 少數幾檔是正常的除權息，照記
+    few = dict(list(prev.items())[:2])
+    ok = s.fetch_exchange(DAY, few, FakeHttp())
+    assert "除權息（參考價比對異常）" not in ok.missing

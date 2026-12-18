@@ -432,6 +432,17 @@ def revenue_metrics(revenue: pd.DataFrame) -> tuple[int, int | None, pd.DataFram
     return latest, prev, df[df["rev"].notna()], w
 
 
+def _rev_cov(latest, reported_common: int, prev_n, expected: int, today: str) -> dict:
+    """月營收收齊沒：跟當天有成交的普通股家數比，次月 10 日前算公布中（同 sources.revenue_coverage）。"""
+    from twswing.web.sources import revenue_coverage
+    try:
+        y, m = int(str(latest)[:4]), int(str(latest)[-2:])
+    except (TypeError, ValueError):
+        return {"complete": prev_n is None or reported_common >= prev_n * REVENUE_COMPLETE}
+    c = revenue_coverage({(y, m): reported_common}, expected or None, today)
+    return {"complete": c["complete"], "status": c["status"], "expected": c["expected"], "deadline": c["deadline"]}
+
+
 def revenue_view(revenue, stocks, ind, panel, C) -> dict:
     latest, prev, df, w = revenue_metrics(revenue)
     cur = df["rev"]
@@ -465,7 +476,7 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
     return {
         "latest_month": latest, "prev_month": prev,
         "reported": int(len(cur)), "reported_common": int(len(df)), "with_yoy": int(has_yoy.sum()),
-        "prev_reported": prev_n, "complete": prev_n is None or len(cur) >= prev_n * REVENUE_COMPLETE,
+        "prev_reported": prev_n, **_rev_cov(latest, len(df), prev_n, int(C.iloc[-1].notna().sum()), str(panel.dates[-1])),
         "pos_yoy_pct": r((df.loc[has_yoy, "yoy"] > 0).mean() * 100, 1),
         "median_yoy": r(df.loc[has_yoy, "yoy"].median() * 100, 1),
         "high12_count": int(df["high12"].fillna(False).sum()),
