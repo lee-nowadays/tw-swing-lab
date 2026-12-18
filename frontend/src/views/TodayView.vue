@@ -192,6 +192,7 @@
       <summary>第一次下單要準備什麼？</summary>
       <ul>
         <li>要先開<b>證券戶</b>（在券商開，例如用手機 App 開戶）和<b>交割戶</b>（綁定的銀行帳戶，買股票的錢從這裡扣）。開好通常要幾天。</li>
+        <li>00631L 是槓桿型 ETF：第一次買之前，要先在券商簽<b>槓桿型 ETF 風險預告書</b>，券商可能還會確認你的交易經驗。一開戶就先辦好、問券商確定買得了，不要等換檔那天賣了 0050 才發現買不了。</li>
         <li>在券商 App 下單時選：<b>現股</b>（不要選融資、融券）、<b>限價</b>、<b>ROD</b>（當天有效）。</li>
         <li>1,000 股以上用「整股」下單；不到 1,000 股的部分用「零股」另外下一張單。例如「買 2 張＋零股 692 股」就是兩張單。</li>
         <li>美股 QQQ 要另外開複委託或美股券商帳戶，是選做的，沒有也沒關係。</li>
@@ -202,7 +203,7 @@
       <ul>
         <li>買賣訊號都用收盤價算，<b>隔天才下單</b>。每張卡片都寫好了要下哪幾張單、什麼時間、價格填多少，照著做就好。</li>
         <li><b>整股</b>（1,000 股的倍數）8:30 到 9:00 就能先掛單；<b>零股</b>（不到 1,000 股的部分）要 9:00 以後用「盤中零股」下，只能掛限價。例如「2 張＋零股 692 股」就是兩張單。</li>
-        <li><b>買 ETF</b>：限價填「收盤價加約 2%」（已經對齊券商能填的價格）。當天沒買到，隔天開盤整股改用市價、零股照當時的賣價買，不再往上追。回測就是照這樣算的。</li>
+        <li><b>買 ETF</b>：限價填「收盤價加約 2%」（已經對齊券商能填的價格）。當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算），不要自己往上追。</li>
         <li><b>買個股</b>（只有選了有個股的配法才有）：等 9:00 開盤後再下單。開盤價已經在停損價以下就不買；不然一樣限價，當天沒買到就算了。</li>
         <li><b>賣</b>：限價填「收盤價減約 2%」，確保賣掉，成交還是照當時的市價。開盤後還沒賣掉，整股改市價、零股改成當時的買價。</li>
         <li><b>換檔那天</b>（0050 和 00631L 互換）：先賣，賣出成交後同一天就用拿回的錢買另一檔。要賣多少在換檔那天就算好，之後不會變。</li>
@@ -224,7 +225,7 @@
         <dt>緩衝帶</dt><dd>離 200 日線台股 2%、美股 1% 以內，訊號先不換，避免來回買賣。</dd>
         <dt>20 日線</dt><dd>過去 20 個交易日（大約一個月）的平均價。個股收盤跌破就賣（有些買點用 50 日線，該賣時的提醒會寫是哪一條）。</dd>
         <dt>0050</dt><dd>元大台灣50，一次買進台灣市值最大的 50 家公司。</dd>
-        <dt>00631L</dt><dd>元大台灣50正2，每天漲跌約是 0050 的兩倍（兩倍槓桿）。賺得快也虧得快，一天跌 20% 發生過；連續上下震盪時還會慢慢虧損。</dd>
+        <dt>00631L</dt><dd>元大台灣50正2，每天漲跌約是 0050 的兩倍（兩倍槓桿）。賺得快也虧得快，一天跌 20% 發生過；連續上下震盪時還會慢慢虧損。第一次買要先在券商簽風險預告書。</dd>
         <dt>QQQ</dt><dd>追蹤美國那斯達克 100 指數的 ETF，主要是大型科技股。</dd>
         <dt>停損價</dt><dd>收盤跌到這裡就賣，用來限制一檔大約虧多少。隔天跳空大跌時，實際會虧得更多。</dd>
         <dt>張、零股</dt><dd>1 張＝1,000 股；不到 1,000 股叫零股。</dd>
@@ -267,6 +268,7 @@ const error = ref("");
 const open = ref("");
 const busy = ref(false);
 const trades = ref([]);
+const tradesFailed = ref("");
 const sellForm = ref({}); // 每張賣出卡片自己的「賣了幾股、多少錢」，一開始是空的，照券商成交回報填
 
 // 本金、配法、換檔紀錄：存在網站上（settings.js），換裝置也一樣
@@ -303,6 +305,8 @@ async function load(fresh = false) {
   error.value = "";
   const [t, h, tr] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), api.get("/trades"), loadSettings(fresh)]);
   trades.value = tr.status === "fulfilled" ? tr.value : [];
+  // 換檔和調回賣了多少是看賣出紀錄算的：讀不到就不能當成「還沒賣」，不然會叫人再賣一次
+  tradesFailed.value = tr.status !== "fulfilled" ? tr.reason.message : "";
   if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
   // 讀不到持倉時不能當成空手，不然會叫人把已經買的再買一次
   if (h.status === "fulfilled") holdings.value = h.value;
@@ -338,6 +342,7 @@ const banners = computed(() => {
   if (d?.ready && d.core?.target && !pricesOk.value) {
     out.push(`這次更新沒抓到 0050 或 00631L 的價格（資料 ${shortDate(d.date)}），今天 ETF 先不要動，晚上 8 點以後再打開看看。`);
   }
+  if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），換檔和 1 月調回先不要動，過幾分鐘重新整理。`);
   const u = d?.us;
   if (u && (u.stale || usFailed.value)) {
     out.push(`美股${usFailed.value ? `的更新沒跑完（${timeOf(usFailed.value)}）` : "的更新好像停了"}：現在看到的是 ${shortDate(u.date)} 收盤的資料，最新應該是 ${shortDate(u.expected)}。要買的先等；已經該賣的照樣賣。早上 7 點以後再打開看看。`);
@@ -392,7 +397,11 @@ const swapSold = computed(() => (swap.value ? sum(soldSince(swap.value.from, swa
 // 換檔拿回的錢（扣掉手續費和證交稅）；carry 是規則換回去時，上一次換檔還沒用掉的錢
 const swapAmount = computed(() => {
   const sw = swap.value;
-  return sw ? Math.round((sw.carry || 0) + sum(soldSince(sw.from, sw.day).map((t) => netSale(t.stock_id, t.shares, t.price)))) : 0;
+  if (!sw) return 0;
+  const got = sum(soldSince(sw.from, sw.day).map((t) => netSale(t.stock_id, t.shares, t.price)));
+  // 多賣的（例如把一直拿的那份也賣了）不算進換檔要買回的錢，留給你自己決定
+  const k = swapSold.value > (sw.plan || 0) && sw.plan > 0 ? sw.plan / swapSold.value : 1;
+  return Math.round((sw.carry || 0) + got * k);
 });
 const swapPending = computed(() => {
   const sw = swap.value;
@@ -407,7 +416,7 @@ const swapLeft = computed(() => {
 // 回傳要改的設定（沒有要改就是 null），下面的 watch 套上去
 const coreUpdate = computed(() => {
   const d = data.value;
-  if (!d || loading.value || !settings.synced || !pricesOk.value) return null;
+  if (!d || loading.value || !settings.synced || !pricesOk.value || tradesFailed.value) return null;
   const t = T.value, w = W.value, sw = swap.value, today = todayTaipei();
   if (!sw) {
     const holdsEtf = sharesOf("0050") + sharesOf("00631L") > 0;
@@ -451,7 +460,7 @@ watch(coreUpdate, (u) => { if (u) Object.assign(settings, u); });
 
 const rebal = computed(() => {
   const r = settings.rebal;
-  if (!r || r.year !== thisYear.value || todayTaipei().slice(5, 7) !== "01" || settings.rebalanced === r.year || swap.value || T.value !== "00631L") return null;
+  if (!r || tradesFailed.value || r.year !== thisYear.value || todayTaipei().slice(5, 7) !== "01" || settings.rebalanced === r.year || swap.value || T.value !== "00631L") return null;
   const [s, b] = r.rows;
   const boughtCost = sum(since(b.id, r.day).map(costOf));
   return { ...r, sellLeft: Math.max(0, Math.min(s.shares - sum(soldSince(s.id, r.day).map((t) => t.shares)), sharesOf(s.id))), buyDone: boughtCost >= b.value * 0.9, s, b };
@@ -466,7 +475,7 @@ const sellCards = computed(() => {
   if (!d) return [];
   const out = [];
   const sw = swap.value;
-  if (sw && pricesOk.value && swapPending.value > 0) {
+  if (sw && pricesOk.value && !tradesFailed.value && swapPending.value > 0) {
     const n = swapPending.value, close = px.value[sw.from];
     const backPx = px.value[sw.to];
     const est = swapAmount.value + netSale(sw.from, n, close);
@@ -518,8 +527,8 @@ const etfPlan = computed(() => {
   }
   const want = { "0050": w.base * cap.value, "00631L": 0 };
   want[t] += w.rule * cap.value;
-  // 成本和市值取大的：賠了不會叫你補（除非你選了本金不變），漲了或剛調回也不會叫你再買
-  const avail = cap.value - sum(twHold.value.map((h) => Math.max(costOf(h), valueOf(h))));
+  // 還有多少錢可以買照買進成本算（加了本金就能照常買）；每一檔還差多少用成本和市值取大的（賠了不叫你補，漲了不叫你再買）
+  const avail = cap.value - sum(twHold.value.map(costOf));
   if (avail <= cap.value * 0.05) return out;
   const gaps = ["00631L", "0050"].map((id) => ({ id, want: want[id], have: sum(lotsOf(id).map((h) => Math.max(costOf(h), valueOf(h)))) }))
     .map((g) => ({ ...g, gap: g.want - g.have })).filter((g) => g.want > 0 && g.gap > g.want * 0.05);
@@ -547,10 +556,10 @@ const buys = computed(() => {
   const rows = [];
   const t = T.value;
   const etfRow = (id, shares, extra) => ({ key: `core-${id}`, stock_id: id, name: ETF_NAMES[id], market: "tw", kind: "etf", etf: true,
-    close: px.value[id], shares, warn: id === "00631L" ? "00631L 是兩倍槓桿：漲跌大約是 0050 的兩倍，一天跌 20% 發生過。" : "",
+    close: px.value[id], shares, warn: id === "00631L" ? `00631L 是兩倍槓桿：漲跌大約是 0050 的兩倍，一天跌 20% 發生過。${sharesOf("00631L") > 0 ? "" : "第一次買之前，要先在券商簽好槓桿型 ETF 的風險預告書，券商可能還會確認你的交易經驗；先問券商確定買得了再下單。"}` : "",
     to: `/details?stock=${id}`, ...extra });
   const sw = swap.value;
-  if (sw && pricesOk.value && swapAmount.value > 0 && swapLeft.value > Math.max(swapAmount.value * 0.05, px.value[sw.to])) {
+  if (sw && pricesOk.value && !tradesFailed.value && swapAmount.value > 0 && swapLeft.value > Math.max(swapAmount.value * 0.05, px.value[sw.to])) {
     rows.push(etfRow(sw.to, sharesFor(swapLeft.value, buyLimit(sw.to, px.value[sw.to])), { same: swapPending.value > 0 || soldToday(sw.from), funded: true,
       reason: `換檔：用賣掉拿回的錢買 ${sw.to}，一次買回不分批（還有約 NT$${money(swapLeft.value)} 要買）。` }));
   }
@@ -613,10 +622,11 @@ const twLeft = computed(() => {
   const invested = sum(twHold.value.map(costOf));
   const now = sum(buys.value.filter((b) => b.market === "tw" && b.shares > 0 && !b.funded).map((b) => b.shares * b.close));
   const left = cap.value - invested - now;
-  if (left < 0) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），加上這次要買的，超過本金約 NT$${money(-left)}。超過的部分先不要買。`;
+  if (left < 0) return now ? `台股：已經買進約 NT$${money(invested)}（照買進成本算），加上這次要買的，超過本金約 NT$${money(-left)}。超過的部分先不要買。` : `台股：已經買進約 NT$${money(invested)}（照買進成本算），比本金多，不用再買。`;
   const funded = buys.value.find((b) => b.funded && b.shares > 0);
   if (funded && !now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。上面買 ${funded.stock_id} 的錢是賣掉換來的，不用另外拿錢。`;
   if (!now && left <= cap.value * 0.05) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），本金差不多都用上了。`;
+  if (!now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），剩約 NT$${money(left)} 先放著${coreWaits.value.length ? "，等 ETF 下一批" : ""}。`;
   return `台股：已經買進約 NT$${money(invested)}（照買進成本算），這次要另外拿錢買約 NT$${money(now)}，剩約 NT$${money(left)} 先放著${stocksOn.value ? "，等有新的個股候選" : ""}${coreWaits.value.length ? "，等 ETF 下一批" : ""}。`;
 });
 const usLeft = computed(() => {
@@ -724,6 +734,7 @@ const headline = computed(() => {
   const n = taskCount.value;
   if (!(cap.value > 0) && !n) return "先填台股本金，今天先不要下單";
   const sw = swap.value;
+  if ((sw || settings.rebal) && tradesFailed.value) return "讀不到你的賣出紀錄，換檔先暫停，過幾分鐘重新整理";
   if (sw && swapPending.value > 0) return `今天換檔：先賣 ${sw.from}，成交後同一天買 ${sw.to}`;
   if (rebal.value?.sellLeft > 0) return `1 月調回：先賣 ${rebal.value.s.id}，成交後同一天買 ${rebal.value.b.id}`;
   return n ? `今天要做 ${n} 件事` : "今天不用動";
