@@ -199,9 +199,12 @@ def build_today(ctx: Context) -> tuple[dict, list[dict]]:
     if (light != "red" or not follow) and ctx.has_stocks and ctx.cfg.kept and row["stock_exposure"] > 0:
         strat = ctx.stock_strategy(ctx.satellite_params())
         n = max(1, int(MAX_STOCK_PICKS * row["stock_exposure"])) if (light == "yellow" and follow) else MAX_STOCK_PICKS
-        for k, (sid, stop, reason) in enumerate(strat.candidates(i)[:n], start=1):
-            picks.append({"stock_id": sid, "kind": "stock", "pattern": reason, "rank": k,
-                          "close": float(ctx.panel.raw_close[sid].iloc[i]), "stop": round(stop, 2), "reason": reason})
+        # pattern 存型態名稱（例如 pullback），首頁持股的出場提醒用它查那個型態的出場均線
+        for k, c in enumerate(strat.candidate_details(i)[:n], start=1):
+            sid = c["stock_id"]
+            picks.append({"stock_id": sid, "kind": "stock", "pattern": c["pattern"], "rank": k,
+                          "close": float(ctx.panel.raw_close[sid].iloc[i]), "stop": round(c["stop"], 2),
+                          "reason": c["reason"]})
 
     detail = {k: (None if pd.isna(row.get(k)) else round(float(row[k]), 2))
               for k in ("taiex", "ma_long", "ma_mid", "trend", "breadth", "uptrend", "breadth_momentum")
