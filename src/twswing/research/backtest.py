@@ -1,9 +1,19 @@
 """回測：2015～2021 找參數，2022 到現在驗證。
 
-所有選擇（ETF 規則、每種型態的參數、型態留不留）只看 2015～2021（樣本內），
-2022 以後（樣本外）只拿來報告，不參與挑選。樣本內再切成 2015～2018、2019～2021 兩半，
-型態要兩半都過關才留下（原本是要樣本內、樣本外都過關，等於偷看了樣本外）。
+參數（每種型態的參數）只看 2015～2021（樣本內）挑。樣本內再切成 2015～2018、2019～2021 兩半，
+型態要整段和兩半都過關才算樣本內及格。
 個股候選每天只看當天成交值前 250 名（跟網站一樣），不用「事後才知道曾進前 200 名」的名單。
+
+每種型態的狀態（patterns[名稱].status）：
+- live（實際下單）：樣本內及格，而且
+  ・樣本外否決沒擋下：兩種樣本外算法（2022 起用新資金重跑；2015 一路跑、切 2022 以後）都要
+    獲利因子 ≥ 1.1、年化 ≥ 0050 同期年化的一半
+  ・成本壓力：個股滑價每邊 0.3% 時，樣本內獲利因子仍 ≥ 1.05
+  ・這一輪沒有改過定義（CHANGED_THIS_ROUND）
+- watch（觀察）：樣本內及格但上面有一項沒過；這一輪改過定義的型態一律觀察
+- out（不用）：樣本內不及格
+樣本外只能把型態刪掉，不能拿來加回或調參數。config 的 kept 只放 live；沒有 live 時個股那份放現金。
+ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，但沿用設定檔的規則（--search-etf 才會換）。
 
     python -m twswing.research.backtest --db data/twswing.sqlite      # 完整：ETF + 6 種個股型態 + 10 組組合
     python -m twswing.research.backtest --market-only                  # 只用 data/market/*.csv（ETF 與基準）
@@ -25,9 +35,9 @@ import pandas as pd
 
 from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
 from twswing.analysis.panel import MARKET_ID, Panel, build_panel
-from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, grid
+from twswing.analysis.patterns import PATTERNS, PULLBACK_MAX_EXTENSION, UNIVERSE_DAYS, Features, PatternParams, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import Book, Engine, State
+from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, State
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import (
     CONFIG_PATH, INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, portfolio_defs, run_portfolio,
@@ -40,6 +50,16 @@ IS_HALVES = {"first": (IS_START, "2018-12-31"), "second": ("2019-01-01", IS_END)
 RESULTS_PATH = Path(__file__).resolve().parents[3] / "results" / "backtest.json"
 MARKET_DIR = Path(__file__).resolve().parents[3] / "data" / "market"
 MIN_TRADES = 30  # 2015～2021 少於這麼多筆交易的參數不採用（樣本太少）
+
+# 實際下單／觀察分流（事先寫死，不調）
+OOS_MIN_PF = 1.1  # 樣本外獲利因子至少
+OOS_MIN_BENCH_RATIO = 0.5  # 樣本外年化至少是 0050 同期年化的幾成
+STRESS_SLIPPAGE = 0.003  # 成本壓力：個股滑價每邊 0.3%
+STRESS_MIN_PF = 1.05  # 成本壓力下樣本內獲利因子至少
+CHANGED_THIS_ROUND = {  # 這一輪改過定義的型態：樣本外已經看過，改完一律觀察
+    "pullback": f"這一輪改了拉回的判斷（逐日看有沒有碰到當天均線、收盤離 20 日線最多 {PULLBACK_MAX_EXTENSION:.0%}），"
+                "改過之後的樣本外已經不乾淨，先觀察",
+}
 
 
 # ---------- 讀資料 ----------
@@ -143,6 +163,8 @@ def bench_0050(panel: Panel) -> dict:
         out[key] = summarize(curve, trades)
         if key == "in_sample":
             out["in_sample_halves"] = halves(curve, trades)
+    curve, trades = go(IS_START, None)
+    out["out_of_sample_continuous"] = cut_stats(curve, trades, OOS_START, None)  # 2015 一路跑、切 2022 以後
     return out
 
 
@@ -175,6 +197,83 @@ def oos_would_pass(result: dict, bench: dict | None = None) -> bool | None:
     return _passes(b, bench and bench.get("out_of_sample"))
 
 
+def _pf(a: dict) -> float:
+    """獲利因子；有交易但沒有虧損的當成無限大，沒有交易當成 0。"""
+    pf = a.get("profit_factor")
+    if pf is None:
+        return float("inf") if (a.get("trades") or 0) > 0 else 0.0
+    return float(pf)
+
+
+def in_sample_reasons(result: dict, bench: dict | None = None) -> list[str]:
+    """樣本內沒過的原因（中文一句一條）；空的就是及格。條件和 is_good 一樣。"""
+    out = []
+    labels = {"in_sample": "樣本內（2015～2021）", "first": "樣本內前半（2015～2018）", "second": "樣本內後半（2019～2021）"}
+    parts = [("in_sample", result["in_sample"], (bench or {}).get("in_sample"), MIN_TRADES)]
+    parts += [(k, h, (bench or {}).get("in_sample_halves", {}).get(k), 0)
+              for k, h in (result.get("in_sample_halves") or {}).items()]
+    for key, a, b, n in parts:
+        name = labels.get(key, key)
+        if a["cagr"] <= 0:
+            out.append(f"{name}虧錢（年化 {a['cagr']:.1%}）")
+        if (a.get("profit_factor") or 0) <= 1.05:
+            out.append(f"{name}獲利因子 {a.get('profit_factor') or 0:.2f}，沒有高於 1.05")
+        if (a.get("trades") or 0) < n:
+            out.append(f"{name}只有 {a.get('trades') or 0} 筆交易，少於 {n} 筆")
+        if b and a["cagr"] <= b["cagr"]:
+            out.append(f"{name}年化 {a['cagr']:.1%}，沒贏 0050 一直抱的 {b['cagr']:.1%}")
+    return out
+
+
+def oos_reasons(name: str, a: dict | None, bench: dict | None) -> list[str]:
+    """樣本外否決：獲利因子 ≥ 1.1 且年化 ≥ 0050 同期年化的一半。"""
+    if not a:
+        return [f"{name}沒有數字"]
+    out = []
+    if _pf(a) < OOS_MIN_PF:
+        out.append(f"{name}獲利因子 {a.get('profit_factor') or 0:.2f}，低於 {OOS_MIN_PF}")
+    if bench is not None and a["cagr"] < bench["cagr"] * OOS_MIN_BENCH_RATIO:
+        out.append(f"{name}年化 {a['cagr']:.1%}，不到 0050 同期 {bench['cagr']:.1%} 的一半")
+    return out
+
+
+def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress_is: dict | None,
+                   bench: dict | None) -> tuple[str, list[str]]:
+    """回傳 (live/watch/out, 原因)。只會因為樣本外或成本壓力把型態往下降，不會往上加。"""
+    bench = bench or {}
+    reasons = in_sample_reasons(best_row, bench)
+    in_ok = not reasons
+    veto = oos_reasons("樣本外（2022 起新資金重跑）", best_row.get("out_of_sample"), bench.get("out_of_sample"))
+    veto += oos_reasons("樣本外（2015 一路跑、切 2022 以後）", continuous_oos, bench.get("out_of_sample_continuous"))
+    if stress_is is None:
+        veto.append("沒有成本壓力的數字")
+    elif _pf(stress_is) < STRESS_MIN_PF:
+        veto.append(f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {stress_is.get('profit_factor') or 0:.2f}，"
+                    f"低於 {STRESS_MIN_PF}")
+    if key in CHANGED_THIS_ROUND:
+        return "watch", [CHANGED_THIS_ROUND[key], *reasons, *veto]
+    if not in_ok:
+        return "out", reasons
+    if veto:
+        return "watch", veto
+    return "live", ["樣本內、兩種樣本外和成本壓力都過關"]
+
+
+def known_biases(etf_rule_trades: int | None = None) -> list[str]:
+    """回測已知會偏樂觀的地方（網站一行列出）。"""
+    n = len(ETF_GRID())
+    etf = f"ETF 規則是從 {n} 條規則裡挑樣本內年化最高的"
+    if etf_rule_trades is not None:
+        etf += f"（樣本內只有 {etf_rule_trades} 筆交易）"
+    return [
+        "營收、法人、除權息的歷史資料只下載了 2015～2026 曾進成交值前 200 名的股票，後來掉出去或下市的資料比較少，"
+        "個股回測偏樂觀（存活者偏差）",
+        etf + "，樣本內數字偏樂觀；這一輪凍結不重挑",
+        "樣本外（2022 以後）的數字已經看過、拿來刪型態，不再是乾淨的樣本外，看起來會比實際好",
+        "沒有算零股、限價買不到、處置股和注意股",
+    ]
+
+
 def monthly(curve: pd.Series) -> list[list]:
     if curve.empty:
         return []
@@ -189,7 +288,17 @@ def period_stats(curve: pd.Series, trades) -> dict:
             "out_of_sample": cut_stats(curve, trades, OOS_START, None), "all": summarize(curve, trades)}
 
 
-def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print) -> tuple[StrategyConfig, dict]:
+def stress_in_sample(ctx: Context, p: PatternParams) -> dict:
+    """成本壓力：個股滑價每邊 STRESS_SLIPPAGE，其他成本照舊，樣本內重跑一次。"""
+    strat = ctx.stock_strategy([p])
+    eng = engine_for(ctx, strat, costs=dataclasses.replace(Costs(), slippage=STRESS_SLIPPAGE))
+    curve, trades = eng.run(State(cash=INITIAL_CAPITAL), IS_START, IS_END)
+    return summarize(curve, trades)
+
+
+def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
+        search_etf_rule: bool = False) -> tuple[StrategyConfig, dict]:
+    """search_etf_rule=False（預設）：ETF 規則凍結，照樣報告搜尋結果，但沿用 cfg.etf_rule。"""
     t0 = time.monotonic()
     regime = compute_regime(panel, cfg.regime)
     has_stocks = len(panel.stocks()) > 0
@@ -200,11 +309,19 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print) -> tu
 
     if search:
         best, etf_rows = search_etf(panel, regime)
-        cfg.etf_rule = best
+        current = cfg.etf_rule.to_dict()
+        if search_etf_rule:
+            cfg.etf_rule = best
+        for r in etf_rows:
+            r["current"] = r["rule"] == cfg.etf_rule.to_dict()
         result["etf_search"] = etf_rows
-        log(f"ETF：{best.describe()}（{time.monotonic() - t0:.0f} 秒）")
+        result["etf_frozen"] = not search_etf_rule
+        log(f"ETF：{cfg.etf_rule.describe()}（{'沿用設定檔' if not search_etf_rule else '樣本內最高'}；"
+            f"樣本內最高是 {best.describe()}{'，同一條' if best.to_dict() == current else ''}）"
+            f"（{time.monotonic() - t0:.0f} 秒）")
 
     ctx = Context(panel, cfg)
+    single: dict[str, tuple] = {}  # 單一型態組合（2015 一路跑），算狀態時跑過的，組合那邊直接用
     if has_stocks and search:
         patterns_out = {}
         kept = []
@@ -214,44 +331,68 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print) -> tu
             best_p, rows = search_pattern(key, ctx)
             cfg.patterns[key] = best_p
             best_row = next(r for r in rows if r["params"] == best_p.to_dict())
-            good = is_good(best_row, bench)
-            if good:
+            skipped: dict = {}
+            curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, stats=skipped)
+            single[key] = (curve, trades, skipped)
+            continuous = cut_stats(curve, trades, OOS_START, None)
+            stress = stress_in_sample(ctx, best_p)
+            status, reasons = pattern_status(key, best_row, continuous, stress, bench)
+            if status == "live":
                 kept.append(key)
-            patterns_out[key] = {"name": PATTERNS[key][1], "best": best_row, "kept": good, "kept_by": "in_sample",
+            patterns_out[key] = {"name": PATTERNS[key][1], "best": best_row, "status": status,
+                                 "status_reasons": reasons, "kept": status == "live",
+                                 "in_sample_pass": is_good(best_row, bench), "kept_by": "in_sample+oos_veto+cost_stress",
+                                 "out_of_sample_continuous": continuous,
+                                 "cost_stress": {"slippage": STRESS_SLIPPAGE, "in_sample": stress},
                                  "oos_would_pass": oos_would_pass(best_row, bench), "grid": rows[:10]}
-            log(f"{key}：IS {best_row['in_sample']['cagr']:.1%} OOS {best_row['out_of_sample']['cagr']:.1%} "
-                f"{'留下' if good else '不用'}（{time.monotonic() - t0:.0f} 秒）")
+            log(f"{key}：IS {best_row['in_sample']['cagr']:.1%} OOS {best_row['out_of_sample']['cagr']:.1%}／"
+                f"{continuous['cagr']:.1%} 滑價 {STRESS_SLIPPAGE:.1%} PF {stress.get('profit_factor')} → {status}"
+                f"（{'；'.join(reasons)}）（{time.monotonic() - t0:.0f} 秒）")
         cfg.kept = kept
         result["patterns"] = patterns_out
         ctx = Context(panel, cfg)
+    if has_stocks:
+        etf_is = next((r["in_sample"].get("trades") for r in result.get("etf_search", []) if r.get("current")), None)
+        result["known_biases"] = known_biases(etf_is)
 
     portfolios = []
     for d in portfolio_defs():
         if d.needs_stocks and not has_stocks:
             continue
-        states = new_state(d.id, ctx)
-        skipped: dict = {}
-        curve, trades = run_portfolio(d.id, ctx, states, IS_START, None, stats=skipped)
+        if d.id in single:
+            curve, trades, skipped = single[d.id]
+        else:
+            states = new_state(d.id, ctx)
+            skipped = {}
+            curve, trades = run_portfolio(d.id, ctx, states, IS_START, None, stats=skipped)
         portfolios.append({"id": d.id, "name": d.name, "description": d.description,
                            **period_stats(curve, trades), "monthly": monthly(curve), "fills_skipped": skipped})
         log(f"組合 {d.name}：全期年化 {portfolios[-1]['all']['cagr']:.1%}")
     result["portfolios"] = portfolios
     if has_stocks:
         result["core_satellite_variants"] = core_satellite_variants(panel, cfg, ctx, log)
+        result["stop_capped_variants"] = stop_capped_variants(panel, cfg, log)
     if has_stocks and cfg.kept:
         result["light_compare"] = light_compare(panel, cfg, ctx, log)
     result["selection"] = {
         "based_on": "in_sample",
         "in_sample": [IS_START, IS_END],
         "in_sample_halves": {k: list(v) for k, v in IS_HALVES.items()},
-        "out_of_sample_used_for": "reporting_only",
+        "out_of_sample_used_for": "veto_only",
         "choices": {
-            "etf_rule": "樣本內年化最高",
+            "etf_rule": "凍結：沿用設定檔（這一輪不重挑）" if not search_etf_rule else "樣本內年化最高",
             "pattern_params": f"樣本內年化最高（樣本內交易 ≥ {MIN_TRADES} 筆）",
-            "pattern_kept": "樣本內與前後兩半都賺錢、獲利因子 > 1.05、贏 0050 一直抱",
+            "pattern_in_sample": "樣本內與前後兩半都賺錢、獲利因子 > 1.05、贏 0050 一直抱",
+            "pattern_kept": "實際下單（live）：樣本內及格，兩種樣本外都獲利因子 ≥ "
+                            f"{OOS_MIN_PF}、年化 ≥ 0050 同期的 {OOS_MIN_BENCH_RATIO:.0%}，"
+                            f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 ≥ {STRESS_MIN_PF}，而且這一輪沒有改過定義",
+            "pattern_watch": "觀察（watch）：樣本內及格但上面有一項沒過；這一輪改過定義的型態（"
+                             + "、".join(PATTERNS[k][1] for k in CHANGED_THIS_ROUND) + "）一律觀察",
+            "out_of_sample_used_for": "只能把型態刪掉（否決），不能加回或調參數",
             "light_compare_pick": "樣本內年化較高的一種",
             "fixed_by_hand": ["regime", "max_positions", "core_weight", "stocks_follow_light", "universe_top_n",
-                              "stop_mode", "rebalance"],
+                              "stop_mode", "rebalance", "max_gap_up", "skip_if_stop_capped"],
+            "max_gap_up": MAX_GAP_UP,
         },
     }
     result["universe"] = {"top_n": cfg.universe_top_n, "days": UNIVERSE_DAYS, "point_in_time": bool(cfg.universe_top_n),
@@ -301,6 +442,26 @@ def core_satellite_variants(panel: Panel, cfg: StrategyConfig, ctx: Context, log
     return out
 
 
+def stop_capped_variants(panel: Panel, cfg: StrategyConfig, log=print) -> list[dict]:
+    """「型態算出的停損比上限還遠就不買」打開和關掉各跑一次：核心加衛星（只用 live 的型態）和營收型態。
+    設定預設關；這裡只報告數字，給要不要打開當依據。"""
+    out = []
+    for on in (False, True):
+        c = Context(panel, dataclasses.replace(cfg, skip_if_stop_capped=on))
+        for pid in ("core_satellite", "revenue"):
+            if pid not in cfg.patterns and pid != "core_satellite":
+                continue
+            skipped: dict = {}
+            curve, trades = run_portfolio(pid, c, new_state(pid, c), IS_START, None, stats=skipped)
+            row = {"id": pid, "name": next(d.name for d in portfolio_defs() if d.id == pid),
+                   "skip_if_stop_capped": on, "same_as_portfolio": on == cfg.skip_if_stop_capped,
+                   **period_stats(curve, trades), "fills_skipped": skipped}
+            out.append(row)
+            log(f"{row['name']}（停損太遠{'不買' if on else '照買'}）：樣本內 {row['in_sample']['cagr']:.1%} "
+                f"樣本外 {row['out_of_sample']['cagr']:.1%} 最大跌幅 {row['all']['max_drawdown']:.0%}")
+    return out
+
+
 def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) -> dict:
     """同一組參數，個股看燈號和不看燈號各跑一次，給「今天」頁要不要看燈號當依據。
     in_sample_pick 只看樣本內（2015～2021）年化；樣本外只報告。"""
@@ -325,6 +486,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--db", help="完整資料庫 data/twswing.sqlite")
     ap.add_argument("--market-only", action="store_true", help="只用 data/market 的 CSV（ETF 與基準）")
     ap.add_argument("--no-search", action="store_true", help="不找參數，用 config/strategy.json 現有的")
+    ap.add_argument("--search-etf", action="store_true", help="重新挑 ETF 規則（預設凍結，沿用設定檔）")
     ap.add_argument("--out", default=str(RESULTS_PATH))
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
@@ -333,7 +495,8 @@ def main(argv: list[str] | None = None) -> None:
     panel = load_market_only() if args.market_only or not args.db else load_sqlite(args.db)
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股（{time.monotonic() - t0:.0f} 秒）", flush=True)
     cfg = StrategyConfig.load(args.config)
-    cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True))
+    cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True),
+                      search_etf_rule=args.search_etf)
     if not result["has_stocks"]:
         # 只有市場資料時，保留設定檔裡原本的個股參數與型態結果
         old = Path(args.out)
@@ -341,7 +504,8 @@ def main(argv: list[str] | None = None) -> None:
             prev = json.loads(old.read_text(encoding="utf-8"))
             if prev.get("has_stocks"):
                 result["patterns"] = prev.get("patterns")
-                for k in ("core_satellite_variants", "light_compare", "bench_0050"):
+                for k in ("core_satellite_variants", "light_compare", "bench_0050", "known_biases",
+                          "stop_capped_variants"):
                     if k in prev:
                         result[k] = prev[k]
                 result["portfolios"] += [p for p in prev["portfolios"] if p["id"] not in {x["id"] for x in result["portfolios"]}]

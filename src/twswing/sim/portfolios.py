@@ -17,7 +17,7 @@ from twswing.analysis.etf import EtfRule, EtfStrategy, on_signal, target_assets
 from twswing.analysis.panel import Panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import Book, Engine, Order, State, Trade
+from twswing.sim.engine import Book, Costs, Engine, Order, State, Trade
 from twswing.sim.stock_strategy import StockStrategy
 
 INITIAL_CAPITAL = 500_000
@@ -155,8 +155,9 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
     return [State(cash=capital * w, equity=capital * w) for w, _ in sleeves(pid, ctx)]
 
 
-def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None) -> Engine:
-    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions,
+def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None,
+               costs: Costs | None = None) -> Engine:
+    return Engine(ctx.book, strat, costs or Costs(), stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions,
                   skip_capped=ctx.cfg.skip_if_stop_capped)
 
 

@@ -107,6 +107,9 @@ def test_candidates_list_every_matching_pattern():
     assert s.params[int(s.tag[i, j])].pattern == s.params[s.matched(i, j)[0]].pattern  # 出場規則取第一個
     cand = dict((sid, r) for sid, _, r in s.candidates(i))
     assert cand[s.cols[j]] == reason
+    det = {d["stock_id"]: d for d in s.candidate_details(i)}[s.cols[j]]
+    assert det["reason"] == reason and det["pattern"] == det["patterns"][0] and len(det["patterns"]) >= 2
+    assert [d["stock_id"] for d in s.candidate_details(i)] == [c[0] for c in s.candidates(i)]
 
 
 def test_same_results_as_before(monkeypatch):

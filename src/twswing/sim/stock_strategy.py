@@ -105,6 +105,19 @@ class StockStrategy:
         idx = idx[np.argsort(-self.rs[i, idx])]
         return [(self.cols[j], float(self.stop[i, j]), self.reason(i, j)) for j in idx]
 
+    def candidate_details(self, i: int) -> list[dict]:
+        """和 candidates 一樣的順序，多給型態名稱：pattern 是決定出場規則的那一個（清單第一個符合的），
+        patterns 是所有符合的；stop_capped 表示型態算出的停損比上限還遠、被截到上限。"""
+        idx = np.flatnonzero(self.entry[i])
+        idx = idx[np.argsort(-self.rs[i, idx])]
+        out = []
+        for j in idx:
+            p = self.params[int(self.tag[i, j])]
+            out.append({"stock_id": self.cols[j], "stop": float(self.stop[i, j]), "reason": self.reason(i, j),
+                        "pattern": p.pattern, "patterns": [self.params[k].pattern for k in self.matched(i, j)],
+                        "trail_ma": p.trail_ma, "stop_capped": bool(self.capped[i, j])})
+        return out
+
     def decide(self, i: int, book: Book, state: State) -> list[Order]:
         orders: list[Order] = []
         holding = dict(state.positions)
@@ -117,9 +130,10 @@ class StockStrategy:
             ex = self.exit_params(pos)
             if j is None or ex is None:
                 continue
-            n, _ = ex
+            n, name = ex
             if self.below_trail(n)[i, j]:
-                orders.append(Order(sid, "sell", reason=f"收盤跌破 {n} 日線"))
+                label = PATTERNS[name][1] if name in PATTERNS else ""
+                orders.append(Order(sid, "sell", reason=f"收盤跌破 {n} 日線" + (f"（{label}的出場規則）" if label else "")))
         remaining = len(holding) - len(orders) - len(selling)
         slots = math.floor(self.max_positions * self.exposure[i] + 1e-9) - remaining
         if slots <= 0:
