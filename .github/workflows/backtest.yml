@@ -3,6 +3,7 @@ name: 回測
 # 用完整資料庫（「下載資料」抓完的 Artifact）回測 ETF 規則和 6 種個股型態，
 # 把結果 results/backtest.json 和選好的參數 config/strategy.json 存回這個分支。
 # 「下載資料」抓完後會自動跑；也可以手動執行。
+# 另外跑第三輪新策略（research/r3.py，事前登記在 config/r3_registration.json），結果存 results/r3.json。
 
 on:
   workflow_dispatch:
@@ -77,12 +78,23 @@ jobs:
         shell: bash
         run: python -m twswing.research.allocations | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: 第三輪新策略（S1～S3，照 config/r3_registration.json 事前登記）
+        # S2 的 SPY、QQQ 長歷史要用 yfinance 下載（pyproject 的 us 選用套件）；抓不到時 S2 美股部分標待定
+        # 這一步失敗不擋住上面既有回測的結果存檔
+        if: ${{ steps.have.outputs.ok == 'true' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          pip install -e ".[us]" || echo "yfinance 裝不起來，S2 美股部分會標成沒有資料"
+          python -m twswing.research.r3 --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: 存結果
         if: ${{ steps.have.outputs.ok == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add results/backtest.json config/strategy.json results/allocations.json frontend/src/plans.json
+          if [ -f results/r3.json ]; then git add results/r3.json; fi
           if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
           git commit -m "更新回測結果"
           # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推
