@@ -1,0 +1,48 @@
+name: 美股每日更新
+
+# 美股收盤後抓 QQQ、SPY、QLD、TQQQ 和你持有的美股，算 QQQ 對 200 日線的燈號，寫進 Neon 資料庫。
+# 和台股的「每日更新」分開跑，互不影響。
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # 台灣時間週二到週六 06:30（美東收盤後 1.5～2.5 小時）
+  workflow_dispatch:
+    inputs:
+      recompute:
+        description: "不抓資料，只用資料庫裡的資料重算"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: us-daily
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e ".[web,us]"
+
+      - name: 檢查設定
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "### 還沒設定 DATABASE_URL（見 docs/SETUP.md）" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: 更新
+        shell: bash
+        run: python -m twswing.web.us_daily ${{ inputs.recompute && '--recompute' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

@@ -17,6 +17,8 @@ web = [
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.1",
 ]
+# 美股每日更新（GitHub Actions）才需要；Render 上的後端不用
+us = ["yfinance>=0.2.40"]
 dev = ["pytest>=8", "httpx>=0.27", "twswing[web]"]
 
 [build-system]

@@ -1,7 +1,9 @@
 <template>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到資料：{{ error }} <button @click="load">再試一次</button></div>
-  <div v-else-if="!data.ready" class="card">{{ data.message }}</div>
+  <template v-else>
+  <h2 class="market">台股</h2>
+  <div v-if="!data.ready" class="card">{{ data.message }}</div>
   <template v-else>
     <section class="card light" :class="data.light">
       <div class="dot" />
@@ -35,8 +37,31 @@
       </p>
     </template>
 
+  </template>
+
+  <h2 class="market">美股</h2>
+  <div v-if="!data.us" class="card muted">還沒有美股資料：美股收盤後的更新還沒跑過。</div>
+  <template v-else>
+    <section class="card light" :class="data.us.on ? 'green' : 'red'">
+      <div class="dot" />
+      <div>
+        <div class="big">{{ data.us.on ? "可以持有 QQQ" : "QQQ 先放現金" }}</div>
+        <div class="exp">QQQ 建議 {{ Math.round(data.us.exposure * 10) }} 成</div>
+        <div class="sum">{{ data.us.summary }}</div>
+        <div class="muted">
+          QQQ {{ price(data.us.detail.qqq) }}・200 日線 {{ price(data.us.detail.ma200) }}
+          <template v-if="data.us.detail.since">・{{ data.us.detail.since }} 起{{ data.us.on ? "轉強" : "轉弱" }}</template>
+        </div>
+      </div>
+    </section>
+    <p class="muted date">
+      美股 {{ data.us.date }} 收盤後更新（台灣時間隔天清晨）
+      <span v-if="data.us.stale" class="error">・美股資料超過 4 天沒更新，美股的每日更新可能停了</span>
+    </p>
+  </template>
+
     <h2>你的持倉</h2>
-    <div v-if="data.alerts.length">
+    <div v-if="data.alerts && data.alerts.length">
       <div v-for="a in data.alerts" :key="a.holding_id" class="card alert">
         <div class="row"><strong>{{ a.stock_id }} {{ a.name }}</strong><span class="sell">該賣了</span></div>
         <div v-for="m in a.messages" :key="m">{{ m }}</div>
@@ -73,6 +98,7 @@ onMounted(load);
 .exp { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
 .sum { color: var(--text); margin-top: 6px; line-height: 1.5; }
 .date { margin: -4px 4px 0; }
+.market { font-size: 1.2rem; margin-top: 18px; }
 .pick { display: block; color: var(--text); }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .tag { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }

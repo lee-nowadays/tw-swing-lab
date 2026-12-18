@@ -1,0 +1,32 @@
+name: 美股更新試跑（暫時）
+on:
+  push:
+    branches: [feature/us-site]
+    paths: [".github/workflows/us-daily-dryrun.yml", "src/twswing/web/us_daily.py"]
+permissions:
+  contents: read
+jobs:
+  dry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[web,us]"
+      - name: 用本機 SQLite 試跑（不碰正式資料庫）
+        shell: bash
+        env:
+          DATABASE_URL: sqlite:////tmp/us.sqlite
+        run: |
+          python -m twswing.web.us_daily
+          python - <<'PY'
+          from twswing.web import us_daily, db
+          import pandas as pd
+          e = db.get_engine()
+          print(db.read_df(e, "SELECT stock_id, count(*) n, min(date) a, max(date) b FROM us_prices GROUP BY stock_id"))
+          print(db.read_df(e, "SELECT date, \"on\", exposure FROM us_daily ORDER BY date DESC LIMIT 3"))
+          # FinMind 備援也試一次
+          df = us_daily.fetch_finmind(["QQQ"], "2026-12-01")
+          print("FinMind", len(df), df.tail(2).to_dict("records"))
+          PY

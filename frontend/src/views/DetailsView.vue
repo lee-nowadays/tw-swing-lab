@@ -43,9 +43,43 @@
       </div>
     </div>
 
+    <h2>美股策略對照</h2>
+    <div class="card scroll">
+      <div v-if="!us" class="muted">讀不到美股資料。</div>
+      <template v-else>
+        <table>
+          <thead>
+            <tr><th>策略</th><th>今天</th><th>2000–21 年化</th><th>最大跌幅</th><th>2022 後年化</th><th>最大跌幅</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in us.backtest.strategies || []" :key="s.id" :class="{ main: s.main }">
+              <td>{{ s.name }}</td>
+              <td>{{ s.id in us.today ? `${Math.round((us.today[s.id] ?? 0) * 100)}%` : "—" }}</td>
+              <td :class="sign(s.in_sample.cagr)">{{ pct(s.in_sample.cagr) }}</td>
+              <td>{{ pct(s.in_sample.max_drawdown, 0) }}</td>
+              <td :class="sign(s.out_of_sample.cagr)">{{ pct(s.out_of_sample.cagr) }}</td>
+              <td>{{ pct(s.out_of_sample.max_drawdown, 0) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-for="s in (us.backtest.strategies || []).filter((x) => x.id.endsWith('vol') || x.main)" :key="s.id + 'd'" class="muted sub">
+          <strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。
+        </div>
+        <p class="muted">
+          「今天」是 {{ us.date || "—" }} 美股收盤算出的建議部位。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
+          網站只用 QQQ 200 日線，另外兩個只做對照。
+        </p>
+        <template v-if="usSeries.length">
+          <div class="muted sub">QQQ（藍）與 200 日線（橘）</div>
+          <LineChart :series="usSeries" :height="220" />
+        </template>
+      </template>
+    </div>
+
     <h2>規則</h2>
     <div class="card">
       <div v-if="d.etf_rule"><strong>ETF 新買點：</strong>{{ etfText }}</div>
+      <div class="sub"><strong>美股：</strong>QQQ 收盤站上 200 日線 1% 以上持有 QQQ，跌破 200 日線 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
       <div class="sub"><strong>個股型態：</strong></div>
       <div v-for="(p, k) in d.patterns" :key="k" class="muted">
         {{ p.kept ? "✓ 留下" : "✗ 不用" }}・{{ p.name }}
@@ -57,7 +91,7 @@
     <h2>個股走勢</h2>
     <div class="card">
       <form class="search" @submit.prevent="loadChart(stockInput)">
-        <input v-model.trim="stockInput" placeholder="股票代號，例如 2330" />
+        <input v-model.trim="stockInput" placeholder="股票代號，例如 2330 或 QQQ" />
         <button class="primary">看圖</button>
       </form>
       <div v-if="chartError" class="error">{{ chartError }}</div>
@@ -86,6 +120,15 @@ const detail = ref(null);
 const chart = ref(null);
 const chartError = ref("");
 const stockInput = ref("");
+const us = ref(null);
+const usSeries = computed(() => {
+  const h = us.value?.history || [];
+  if (!h.length) return [];
+  return [
+    { name: "QQQ", color: "#2563eb", data: h.filter((x) => x.qqq != null).map((x) => ({ time: x.date, value: x.qqq })) },
+    { name: "200 日線", color: "#ea580c", data: h.filter((x) => x.ma200 != null).map((x) => ({ time: x.date, value: x.ma200 })) },
+  ];
+});
 
 const bt = (p, period, key) => p.backtest?.[period]?.[key] ?? null;
 const sign = (x) => (x == null ? "" : x >= 0 ? "pos" : "neg");
@@ -121,6 +164,7 @@ onMounted(async () => {
     d.value = await api.get("/portfolios");
     if (d.value.portfolios.length) pick(route.query.p || d.value.portfolios[0].id);
   } catch (e) { error.value = e.message; }
+  try { us.value = await api.get("/us"); } catch { us.value = null; }
   loading.value = false;
   if (route.query.stock) { stockInput.value = route.query.stock; loadChart(route.query.stock); }
 });
@@ -131,6 +175,7 @@ onMounted(async () => {
 tbody tr { cursor: pointer; }
 tr.sel td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .kept { color: var(--green); }
+tr.main td { font-weight: 600; }
 .sub { margin-top: 12px; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; }
