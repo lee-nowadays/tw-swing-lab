@@ -19,6 +19,7 @@ results/r3.json）、自己的結果檔（results/r3_s4.json，不能動 results
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
 import sys
@@ -315,6 +316,17 @@ class S4Data:
     traded_full: np.ndarray | None = None
     rule_excluded: list[dict] = field(default_factory=list)  # 因產業別空白規則被排除的股票（只報告）
     blank_in_pool: list[dict] = field(default_factory=list)  # 產業別空白、曾進標的池的股票（只報告）
+    stock_count_with_shifts: int = 0  # 加上「只在 E7 錯開之後那天進過標的池」的股票
+
+
+def e7_shifts(reg: dict) -> list[int]:
+    """E7 第 i 次（i＝0…runs−1）的換股日錯開天數 (i mod 10)。"""
+    return [i % 10 for i in range(reg["thresholds"]["E7"]["runs"])]
+
+
+def shifted_positions(sig_pos: list[int], shifts, n_dates: int) -> list[int]:
+    """原換股日加上每種錯開之後那天（超出資料的不算）的位置，排好、不重複。"""
+    return sorted({i + sh for i in sig_pos for sh in {0, *shifts} if i + sh < n_dates})
 
 
 def shifted_rotation(d: S4Data, shift: int) -> Rotation:
@@ -394,9 +406,16 @@ def prepare_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], re
     sig_pos = [i for i in signal_days_from_reg(dates, cfg) if dates[i] >= reg["periods"]["in_sample"][0]]
     sig_dates = [dates[i] for i in sig_pos]
     top_sig = top.iloc[sig_pos].to_numpy(bool)
-    ids = sorted(np.array(nonfin)[top_sig.any(axis=0)].tolist()) if sig_pos else []
-    log(f"S4 標的池：{len(sig_pos)} 個換股日、曾進標的池的非金融普通股 {len(ids)} 檔"
-        f"（普通股 {len(all_stocks)} 檔，排除金融業 {len(stocks) - len(nonfin)} 檔、91xx {len(dr)} 檔）")
+    ids_sig = sorted(np.array(nonfin)[top_sig.any(axis=0)].tolist()) if sig_pos else []
+    # E7 錯開換股日時標的池用錯開之後那天的：要算營收、建 Market 的股票是原換股日和錯開 1～9 個交易日那些日子
+    # 曾進標的池的聯集（只在錯開之後那天進前 N 名的股票也要選得到）。原換股日不在標的池的股票 pool 是 False，
+    # 不錯開的主結果不受影響；覆蓋率、產業別空白清單照舊只看原換股日。
+    all_pos = shifted_positions(sig_pos, e7_shifts(reg), len(dates))
+    top_any = top.iloc[all_pos].to_numpy(bool).any(axis=0) if all_pos else np.zeros(len(nonfin), bool)
+    ids = sorted(np.array(nonfin)[top_any].tolist()) if sig_pos else []
+    log(f"S4 標的池：{len(sig_pos)} 個換股日、曾進標的池的非金融普通股 {len(ids_sig)} 檔"
+        f"（加上只在 E7 錯開之後那天進過的共 {len(ids)} 檔；普通股 {len(all_stocks)} 檔，"
+        f"排除金融業 {len(stocks) - len(nonfin)} 檔、91xx {len(dr)} 檔）")
     # 只報告：因產業別空白規則被排除的股票；沒有這條規則時（91xx 也一起排名）會進標的池的換股日數
     top_norule = r3.top_n_mask(avg_all, uni["top_n"]).iloc[sig_pos] if sig_pos else None
     rule_excluded = []
@@ -406,7 +425,7 @@ def prepare_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], re
                               "reason": reason[sid], "pool_signal_days_without_rule": days})
     blank_in_pool = [{"stock_id": sid, "name": panel.names.get(sid),
                       "pool_signal_days": int(top_sig[:, nonfin.index(sid)].sum())}
-                     for sid in ids if is_blank_industry(industry.get(sid))]
+                     for sid in ids_sig if is_blank_industry(industry.get(sid))]
     table = revenue_table(revenue, nonfin, cfg["revenue"]["publish_lag_days"])
     col_all = {s: j for j, s in enumerate(nonfin)}
     pick = np.array([col_all[s] for s in ids], dtype=int)
@@ -434,7 +453,8 @@ def prepare_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], re
     rot = Rotation(mkt, {i: s for s, i in enumerate(sig_pos)}, g3, g12, pool_full[sig_pos], ma_full[sig_pos],
                    traded_full[sig_pos])
     ew = pool_equal_weight(mkt.close_ffill, rot.pool, rot.signals, mkt.dates)
-    return S4Data(rot, coverage, ew, len(ids), sig_pos, pool_full, ma_full, traded_full, rule_excluded, blank_in_pool)
+    return S4Data(rot, coverage, ew, len(ids_sig), sig_pos, pool_full, ma_full, traded_full, rule_excluded,
+                  blank_in_pool, len(ids))
 
 
 # ---------- 回測、成績 ----------
@@ -691,13 +711,15 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
     e7 = th["E7"]
     if k_main == e7["only_when_main_top_k"]:
         # 判定用：換股日往後錯開 (i mod 10) 個交易日，營收用原換股日的，種子 i；起點不錯開
-        shifts = [i % 10 for i in range(e7["runs"])]
+        shifts = e7_shifts(reg)
         rots = {sh: shifted_rotation(d, sh) for sh in sorted(set(shifts))}
         runs = [strip(evaluate_s4(runner(y_main, k_main, cm["tw"], seed=i, rot_=rots[shifts[i]]), mkt, per))
                 for i in range(e7["runs"])]
         path = path_summary(runs, bench, th, e7["pct10_pf"],
                             [{"seed": i, "signal_shift": shifts[i]} for i in range(e7["runs"])])
         path["method"] = e7["run_i"]
+        path["note"] = ("因為 i mod 10，每條路徑（signal_shift 0～9）出現兩次（同一種錯開的兩次只差亂數種子，只打亂剛好卡在"
+                        "第 K 名的同分候選）：中位數＝10 種錯開的中位數，第 2 差＝10 種錯開裡最差的那種")
         reasons += path["reasons"]
         log(f"S4 路徑測試（換股日錯開）：樣本內 PF 中位數 {path['median']['in_sample']['profit_factor']}，"
             f"第 2 差 {path['pct10_pf']['in_sample']}，不同路徑 {path['distinct_paths']['in_sample']} 條")
@@ -729,6 +751,7 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
             "breakout_corr": breakout_corr(main["_curve"], bench_curve, per, backtest_path),
             "account": acct, "path_test": path, "path_test_start_offset_reported_only": path_start,
             "stock_count": d.stock_count,
+            "stock_count_with_e7_shifts": d.stock_count_with_shifts,
             "universe_rule_excluded": {"rule": cfg["universe"]["blank_industry_rules"]["rule"],
                                        "stocks": d.rule_excluded, "note": "只報告，給人核對"},
             "blank_industry_in_pool": {"stocks": d.blank_in_pool,
@@ -778,11 +801,25 @@ def load_inputs(db: str) -> tuple[Panel, pd.DataFrame, dict[str, str]]:
     return panel, revenue, {str(k): v for k, v in industry.items()}
 
 
+def file_fingerprint(path: str | Path) -> dict:
+    """研究資料庫檔案的 sha256 和大小（記在結果裡，之後核對是哪一份資料）。讀不到就記 None 和原因。"""
+    p = Path(path)
+    try:
+        h = hashlib.sha256()
+        with p.open("rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return {"path": str(path), "sha256": h.hexdigest(), "size_bytes": p.stat().st_size}
+    except OSError as e:
+        return {"path": str(path), "sha256": None, "size_bytes": None, "error": type(e).__name__}
+
+
 def run_all(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: dict, sha: str, base_reg: dict,
-            data_source: str | None = None, backtest_path: Path = BACKTEST_PATH, log=print) -> dict:
+            data_source: str | None = None, backtest_path: Path = BACKTEST_PATH, log=print,
+            data_file: dict | None = None) -> dict:
     t0 = time.monotonic()
     result = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "data_through": str(panel.dates[-1]), "data_source": data_source,
+              "data_through": str(panel.dates[-1]), "data_source": data_source, "data_file": data_file,
               "registration": {"file": "config/r3_s4_registration.json", "sha256": sha,
                                "doc": "docs/r3_s4_registration.md", "registered_on": reg["registered_on"],
                                "base_registration": reg["base_registration"]},
@@ -907,11 +944,13 @@ def main(argv: list[str] | None = None) -> None:
     base_reg, base_sha = r3.load_registration(ROOT / reg["base_registration"]["file"])
     if base_sha != reg["base_registration"]["sha256"]:
         print(f"注意：{reg['base_registration']['file']} 的 sha256 跟 S4 登記記的不一樣（{base_sha[:12]}…）", flush=True)
+    data_file = file_fingerprint(args.db)  # 讀資料之前先記下是哪一份研究資料庫
+    print(f"研究資料庫 {args.db}：sha256 {data_file['sha256']}、{data_file['size_bytes']} bytes", flush=True)
     panel, revenue, industry = load_inputs(args.db)
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股、月營收 {len(revenue)} 筆"
           f"（{time.monotonic() - t0:.0f} 秒）", flush=True)
     result = run_all(panel, revenue, industry, reg, sha, base_reg, args.data_source, Path(args.backtest_json),
-                     log=lambda m: print(m, flush=True))
+                     log=lambda m: print(m, flush=True), data_file=data_file)
     try:
         result = attach_first_result(result, ex["first_result"], sha)
     except ValueError as e:

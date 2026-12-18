@@ -222,6 +222,82 @@ def test_shifted_rotation_uses_original_revenue_and_shifted_day():
     assert reb[0] == m.dates[9]  # 錯開 3 天的換股日隔天成交
 
 
+def test_prepare_s4_includes_stocks_only_in_pool_on_shifted_day():
+    """某檔只在錯開之後那天進前 N 名（11 年來沒有任何一個原換股日進過）：錯開版要選得到；不錯開的主結果不變。"""
+    import copy
+    import sys
+    sys.path.insert(0, str(ROOT / "tests"))
+    from synthetic import fake_revenue, fake_stocks, market_prices
+
+    from twswing.analysis.panel import build_panel
+
+    mp = market_prices()
+    dates = sorted(mp.loc[mp["stock_id"] == "TAIEX", "date"].unique())
+    T = len(dates)
+    fs = fake_stocks(dates, n=12)
+    ids = sorted(fs["stock_id"].unique())
+    reg, _ = r3_s4.load_registration()
+    reg = copy.deepcopy(reg)
+    reg["S4"]["universe"]["top_n"] = 5  # 讓排名有作用（合成資料只有十幾檔）
+    sig = [i for i in r3_s4.signal_days_from_reg(dates, reg["S4"]) if dates[i] >= reg["periods"]["in_sample"][0]]
+    sh = min(3, T - 2 - sig[-1])
+    assert sh >= 1 and sh in r3_s4.e7_shifts(reg)
+    j = sig[-1] + sh  # 最後一個換股日錯開 sh 天：之後沒有原換股日，爆量只影響錯開那天
+    # X：穩定上漲（均線條件符合）、平常成交值極小（排最後），只在第 j 天爆量
+    close = 50 * np.exp(0.002 * np.arange(T))
+    turnover = np.ones(T)
+    turnover[j] = 1e15
+    x = pd.DataFrame({"stock_id": "1600", "date": dates, "open": close, "high": close * 1.01, "low": close * 0.99,
+                      "close": close, "volume": 1, "turnover": turnover})
+    # X 的營收越長越快：g3 > g12 > 15%
+    months = pd.date_range("2014-01-01", "2026-12-01", freq="MS")
+    rev_x = pd.DataFrame([("1600", m.strftime("%Y-%m-%d"), (m - pd.DateOffset(months=1)).year,
+                           (m - pd.DateOffset(months=1)).month, 1e9 * math.exp(1e-4 * t * t))
+                          for t, m in enumerate(months)],
+                         columns=["stock_id", "date", "revenue_year", "revenue_month", "revenue"])
+    revenue = pd.concat([fake_revenue(ids), rev_x], ignore_index=True)
+
+    def prepare(with_x):
+        sids = ids + (["1600"] if with_x else [])
+        stocks = pd.DataFrame({"stock_id": sids, "name": sids, "market": "twse", "industry": "半導體業",
+                               "is_common": True})
+        panel = build_panel(pd.concat([mp, fs] + ([x] if with_x else [])), stocks=stocks)
+        return r3_s4.prepare_s4(panel, revenue, dict(zip(sids, stocks["industry"])), reg, log=lambda m: None)
+
+    d, d0 = prepare(True), prepare(False)
+    mkt = d.rot.mkt
+    jx = mkt.ids.index("1600")  # 原本只收原換股日進過標的池的股票時，X 根本不在 ids 裡
+    assert d.sig_pos == sig and not d.rot.pool[:, jx].any()  # 原換股日從沒進過標的池
+    assert d.pool_full[j, jx] and d.stock_count == d0.stock_count  # 只在錯開之後那天進過；主結果的檔數不變
+    assert d.stock_count_with_shifts == d.stock_count + 1
+    s = len(sig) - 1
+    assert jx in r3_s4.rebalance_plan(r3_s4.shifted_rotation(d, sh), s, 0.15, 100, [])[2]  # 錯開版選得到
+    assert jx not in r3_s4.rebalance_plan(r3_s4.shifted_rotation(d, 0), s, 0.15, 100, [])[2]
+    # 不錯開的主結果：跟沒有 X 的時候一模一樣（淨值、交易、換股日、標的池覆蓋率、等權基準）
+    def pool_cov(c):  # 全市場那兩欄會多算 X（多了一檔股票），標的池的欄位要一樣
+        return ({k: v for k, v in c.items() if not k.startswith("market") and k != "per_signal"},
+                [{k: v for k, v in r.items() if not k.startswith("market")} for r in c["per_signal"]])
+    assert pool_cov(d.coverage) == pool_cov(d0.coverage) and d.pool_ew.equals(d0.pool_ew)
+    cm = r3_s4.cost_models(reg)["tw"]
+    a = mkt.index_from(reg["periods"]["in_sample"][0])
+    for y, k in ((0.10, 10), (0.15, 3)):
+        c1, t1, r1 = r3_s4.run_rotation(d.rot, y, k, costs=cm, exe=reg["execution"], start=a, end=T - 1,
+                                        capital=500_000)
+        c0, t0, r0 = r3_s4.run_rotation(d0.rot, y, k, costs=cm, exe=reg["execution"], start=a, end=T - 1,
+                                        capital=500_000)
+        assert c1.equals(c0) and t1 == t0 and r1 == r0 and len(t1) > 0
+
+
+def test_file_fingerprint(tmp_path):
+    import hashlib
+    p = tmp_path / "twswing.sqlite"
+    p.write_bytes(b"x" * 3_000_000)
+    fp = r3_s4.file_fingerprint(p)
+    assert fp == {"path": str(p), "sha256": hashlib.sha256(b"x" * 3_000_000).hexdigest(), "size_bytes": 3_000_000}
+    missing = r3_s4.file_fingerprint(tmp_path / "none.sqlite")
+    assert missing["sha256"] is None and missing["size_bytes"] is None and missing["error"]
+
+
 # ---------- 換股模擬 ----------
 
 def make_market(close, open_=None, high=None, low=None, ids=("1101",), start="2024-01-01"):
@@ -432,6 +508,7 @@ def test_run_all_synthetic_end_to_end(tmp_path):
     pt, p0 = s47["path_test"], s47["path_test_start_offset_reported_only"]
     assert pt["runs"] == 20 and [r["signal_shift"] for r in pt["per_run"]] == [i % 10 for i in range(20)]
     assert [r["seed"] for r in pt["per_run"]] == list(range(20)) and "start_offset" not in pt["per_run"][0]
+    assert "第 2 差＝10 種錯開裡最差的那種" in pt["note"] and s47["stock_count_with_e7_shifts"] >= s47["stock_count"]
     assert 1 <= pt["distinct_paths"]["in_sample"] <= 20 and set(pt["pct10_pf"]) == {"in_sample", "oos_new",
                                                                                     "oos_continuous"}
     assert p0["runs"] == 20 and [r["start_offset"] for r in p0["per_run"]] == list(range(20))
@@ -524,14 +601,19 @@ def test_main_records_first_preliminary_sha(tmp_path, monkeypatch):
     def run_all(panel, revenue, industry, reg_, sha_, *a, **k):
         state["n"] += 1
         status = "正式" if state["sufficient"] else "初步"
-        return {"generated_at": f"t{state['n']}", "registration": {"sha256": sha_},
+        return {"generated_at": f"t{state['n']}", "registration": {"sha256": sha_}, "data_file": k.get("data_file"),
                 "coverage": {"sufficient": state["sufficient"]}, "summary": {"S4": status},
                 "strategies": {"S4": {"verdict": {"reasons": []}}}}
 
     monkeypatch.setattr(r3_s4, "load_inputs", load_inputs)
     monkeypatch.setattr(r3_s4, "run_all", run_all)
-    args = ["--db", "x", "--registration", str(reg), "--out", str(out)]
+    db = tmp_path / "twswing.sqlite"
+    db.write_bytes(b"research db")
+    args = ["--db", str(db), "--registration", str(reg), "--out", str(out)]
     r3_s4.main(args)
+    import hashlib
+    assert json.loads(out.read_text(encoding="utf-8"))["data_file"] == {
+        "path": str(db), "sha256": hashlib.sha256(b"research db").hexdigest(), "size_bytes": 11}  # 研究資料庫是哪一份
     first = json.loads(out.read_text(encoding="utf-8"))["registration"]
     assert first["first_result"] == {"sha256": sha, "generated_at": "t1", "status": "初步", "sufficient": False}
     assert first["first_preliminary_sha256"] == sha and first["first_preliminary_sha256_matches"] is True
