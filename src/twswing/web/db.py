@@ -135,6 +135,37 @@ kv = Table(  # 回測結果、上次更新時間等
     Column("updated_at", DateTime(timezone=True)),
 )
 
+# ---------- 美股（每天美股收盤後另外跑 twswing.web.us_daily） ----------
+
+us_prices = Table(
+    "us_prices", metadata,
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),  # 美股日期（美東）
+    Column("open", Float), Column("high", Float), Column("low", Float), Column("close", Float),
+    Column("adj_close", Float),  # 還原股息的收盤，算漲跌和 20 日線用
+    Column("volume", BigInteger),
+)
+
+us_symbols = Table(
+    "us_symbols", metadata,
+    Column("stock_id", Text, primary_key=True),
+    Column("name", Text),
+)
+
+us_daily = Table(  # 每天的美股燈號：QQQ 對 200 日線
+    "us_daily", metadata,
+    Column("date", Text, primary_key=True),
+    Column("on", Boolean),
+    Column("exposure", Float),
+    Column("detail", JSON),
+)
+
+
+def is_us(stock_id: str) -> bool:
+    """美股代號以英文字母開頭（QQQ、BRK-B），台股代號一律以數字開頭（2330、00631L）。"""
+    return bool(stock_id) and stock_id[0].isalpha()
+
+
 DATA_TABLES = {"prices": prices, "corporate_actions": corporate_actions, "institutional": institutional,
                "month_revenue": month_revenue, "stocks": stocks}
 
@@ -212,6 +243,12 @@ def prune(engine: Engine, before: str) -> None:
         for t in (prices, institutional, corporate_actions):
             conn.execute(delete(t).where(t.c.date < before))
         conn.execute(delete(month_revenue).where(month_revenue.c.date < str(int(before[:4]) - 2) + before[4:]))
+
+
+def prune_us(engine: Engine, before: str) -> None:
+    with engine.begin() as conn:
+        conn.execute(delete(us_prices).where(us_prices.c.date < before))
+        conn.execute(delete(us_daily).where(us_daily.c.date < before))
 
 
 def sync_mirror(src: Engine, mirror: Engine, since: str) -> None:
