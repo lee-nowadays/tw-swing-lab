@@ -22,7 +22,7 @@
       "max_stop": 0.1,
       "opts": {
         "tight": 0.12,
-        "window": 8
+        "window": 12
       }
     },
     "pullback": {
@@ -30,16 +30,16 @@
       "trail_ma": 20,
       "max_stop": 0.1,
       "opts": {
-        "ma": 20,
-        "tol": 0.01
+        "ma": 10,
+        "tol": 0.03
       }
     },
     "breakout": {
       "pattern": "breakout",
-      "trail_ma": 10,
+      "trail_ma": 50,
       "max_stop": 0.1,
       "opts": {
-        "n": 250,
+        "n": 60,
         "vol": 1.5
       }
     },
@@ -74,8 +74,9 @@
   ],
   "max_positions": 5,
   "core_weight": 0.7,
+  "stocks_follow_light": false,
   "meta": {
-    "backtest_at": "2026-12-17T18:11:19+00:00",
+    "backtest_at": "2026-12-18T00:28:13+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
   }
