@@ -9,8 +9,11 @@ results/r3.json）、自己的結果檔（results/r3_s4.json，不能動 results
 結果可以重跑）。放進 r3.py 要讓它的 main 同時認兩套登記和兩個結果檔，S1～S3 已經凍結的程式路徑也會被改到。
 這裡只 import r3.py 的共用零件（成本模型、限價成交、Market、成績、現行 ETF 規則的淨值），不改它。
 
-results/r3_s4.json 已經存在、記的登記 sha256 跟現在的登記檔一樣、而且月營收覆蓋足夠（正式結果）時，不重跑、不覆寫，
-印一行說明就結束（E0／E11）；要重跑得加 --force。覆蓋不足的「初步」結果不算正式結果，資料補齊後直接重跑會覆寫。
+凍結（登記的 freeze）：results/r3_s4.json 已經存在（不論初步或正式）時
+- 記的登記 sha256 跟現在的登記檔不同（或讀不懂）→ 拒絕執行、非 0 結束（--force 也不行：結果出來之後登記一字不改）；
+- sha256 相同而且是正式結果（月營收覆蓋足夠）→ 不重跑、不覆寫，印一行說明就結束（要重跑得加 --force）；
+- sha256 相同而且是初步結果 → 資料補齊後可以直接重跑覆寫。
+每次寫結果都帶上第一次結果（registration.first_result）的登記 sha256；正式結果要確認它跟現在的登記相同。
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import sys
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -57,15 +61,25 @@ def r3_exe(reg: dict) -> dict:
 
 # ---------- 換股日 ----------
 
-def signal_days(dates: list[str], min_day: int = 11) -> list[int]:
-    """每月 min_day 日（含）以後第一個交易日的位置。"""
+def signal_days(dates: list[str], anchor_day: int = 10, after: int = 1) -> list[int]:
+    """每月 anchor_day 日（含）以後第一個交易日，再往後 after 個交易日的位置（登記：10 日以後第一個交易日的下一個）。
+
+    申報期限 10 日遇假日順延到下一個上班日；「10 日以後第一個交易日」可能就是延後的期限當天，所以再晚一個交易日。
+    資料到不了那一天的月份沒有換股日。
+    """
     out, seen = [], set()
     for i, d in enumerate(dates):
         ym = d[:7]
-        if ym not in seen and int(d[8:10]) >= min_day:
-            out.append(i)
+        if ym not in seen and int(d[8:10]) >= anchor_day:
             seen.add(ym)
+            if i + after < len(dates):
+                out.append(i + after)
     return out
+
+
+def signal_days_from_reg(dates: list[str], cfg: dict) -> list[int]:
+    sd = cfg["signal_day"]
+    return signal_days(dates, sd["anchor_day_of_month_at_least"], sd["trading_days_after_anchor"])
 
 
 # ---------- 月營收 ----------
@@ -270,12 +284,56 @@ def is_excluded_industry(industry, words: list[str]) -> bool:
     return isinstance(industry, str) and any(w in industry for w in words)
 
 
+def is_blank_industry(industry) -> bool:
+    return not (isinstance(industry, str) and industry.strip())
+
+
+def blank_rule_reason(stock_id: str, industry, rules: dict) -> str | None:
+    """下市股產業別空白的補充規則（登記 S4.universe.blank_industry_rules）。回傳排除原因，不排除回 None。
+
+    - 代號 91xx：存託憑證，不管產業別寫什麼都排除（排名前就拿掉，不是普通股）
+    - 產業別空白而代號 28xx：當金融業排除（跟金融業一樣，取前 N 名之後拿掉）
+    """
+    sid = str(stock_id)
+    if sid.startswith(tuple(rules["always_exclude_prefixes"])):
+        return "代號 91xx：存託憑證，一律排除"
+    if is_blank_industry(industry) and sid.startswith(tuple(rules["blank_industry_financial_prefixes"])):
+        return "產業別空白、代號 28xx：當金融業排除"
+    return None
+
+
 @dataclass
 class S4Data:
     rot: Rotation
     coverage: dict
     pool_ew: pd.Series  # 同標的池等權（只報告）
     stock_count: int
+    sig_pos: list[int] = field(default_factory=list)
+    # 每個交易日 × 股票（E7 換股日錯開時用錯開之後那天的）
+    pool_full: np.ndarray | None = None
+    ma_full: np.ndarray | None = None
+    traded_full: np.ndarray | None = None
+    rule_excluded: list[dict] = field(default_factory=list)  # 因產業別空白規則被排除的股票（只報告）
+    blank_in_pool: list[dict] = field(default_factory=list)  # 產業別空白、曾進標的池的股票（只報告）
+
+
+def shifted_rotation(d: S4Data, shift: int) -> Rotation:
+    """E7：每個換股訊號日往後錯開 shift 個交易日。g3、g12 沿用原換股日的（原換股日已知的營收，錯開之後那天一定也已知，
+    不會用到更晚才公布的）；標的池、均線條件、有沒有成交用錯開之後那天的。錯開之後超出資料的換股日拿掉。"""
+    rot = d.rot
+    if shift == 0:
+        return Rotation(rot.mkt, dict(rot.signals), rot.g3, rot.g12, rot.pool, rot.ma_ok, rot.traded)
+    T = len(rot.mkt.dates)
+    S, N = rot.g3.shape
+    pool, ma_ok, traded = np.zeros((S, N), bool), np.zeros((S, N), bool), np.zeros((S, N), bool)
+    signals = {}
+    for s, i in enumerate(d.sig_pos):
+        j = i + shift
+        if j >= T:
+            continue
+        signals[j] = s
+        pool[s], ma_ok[s], traded[s] = d.pool_full[j], d.ma_full[j], d.traded_full[j]
+    return Rotation(rot.mkt, signals, rot.g3, rot.g12, pool, ma_ok, traded)
 
 
 def coverage_summary(rows: list[dict], cfg: dict) -> dict:
@@ -321,18 +379,34 @@ def prepare_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], re
     cfg, uni = reg["S4"], reg["S4"]["universe"]
     exe = reg["execution"]
     dates = [str(d) for d in panel.dates]
-    stocks = panel.stocks()
-    nonfin = [s for s in stocks if not is_excluded_industry(industry.get(s), uni["exclude_industry_contains"])]
-    traded_all = panel.close[stocks].notna()
-    avg = r3.avg_turnover(panel.turnover[stocks].fillna(0.0), traded_all, exe["adv_days"], exe["adv_min_traded_days"])
-    top = r3.top_n_mask(avg, uni["top_n"])[nonfin]  # 先在全部普通股取前 N，再拿掉金融業
-    sig_pos = [i for i in signal_days(dates, cfg["signal_day_of_month_at_least"])
-               if dates[i] >= reg["periods"]["in_sample"][0]]
+    rules = uni["blank_industry_rules"]
+    all_stocks = panel.stocks()
+    reason = {s: blank_rule_reason(s, industry.get(s), rules) for s in all_stocks}
+    dr = {s for s in all_stocks if s.startswith(tuple(rules["always_exclude_prefixes"]))}
+    stocks = [s for s in all_stocks if s not in dr]  # 91xx 存託憑證：排名前就拿掉
+    nonfin = [s for s in stocks if not is_excluded_industry(industry.get(s), uni["exclude_industry_contains"])
+              and reason[s] is None]
+    traded_all = panel.close[all_stocks].notna()
+    avg_all = r3.avg_turnover(panel.turnover[all_stocks].fillna(0.0), traded_all, exe["adv_days"],
+                              exe["adv_min_traded_days"])
+    top_raw = r3.top_n_mask(avg_all[stocks], uni["top_n"])  # 先在全部普通股（不含 91xx）取前 N
+    top = top_raw[nonfin]  # 再拿掉金融業（含產業別空白的 28xx）
+    sig_pos = [i for i in signal_days_from_reg(dates, cfg) if dates[i] >= reg["periods"]["in_sample"][0]]
     sig_dates = [dates[i] for i in sig_pos]
     top_sig = top.iloc[sig_pos].to_numpy(bool)
     ids = sorted(np.array(nonfin)[top_sig.any(axis=0)].tolist()) if sig_pos else []
     log(f"S4 標的池：{len(sig_pos)} 個換股日、曾進標的池的非金融普通股 {len(ids)} 檔"
-        f"（普通股 {len(stocks)} 檔，排除金融業 {len(stocks) - len(nonfin)} 檔）")
+        f"（普通股 {len(all_stocks)} 檔，排除金融業 {len(stocks) - len(nonfin)} 檔、91xx {len(dr)} 檔）")
+    # 只報告：因產業別空白規則被排除的股票；沒有這條規則時（91xx 也一起排名）會進標的池的換股日數
+    top_norule = r3.top_n_mask(avg_all, uni["top_n"]).iloc[sig_pos] if sig_pos else None
+    rule_excluded = []
+    for sid in sorted(s for s in all_stocks if reason[s]):
+        days = int(top_norule[sid].sum()) if top_norule is not None else 0
+        rule_excluded.append({"stock_id": sid, "name": panel.names.get(sid), "industry": industry.get(sid),
+                              "reason": reason[sid], "pool_signal_days_without_rule": days})
+    blank_in_pool = [{"stock_id": sid, "name": panel.names.get(sid),
+                      "pool_signal_days": int(top_sig[:, nonfin.index(sid)].sum())}
+                     for sid in ids if is_blank_industry(industry.get(sid))]
     table = revenue_table(revenue, nonfin, cfg["revenue"]["publish_lag_days"])
     col_all = {s: j for j, s in enumerate(nonfin)}
     pick = np.array([col_all[s] for s in ids], dtype=int)
@@ -354,12 +428,13 @@ def prepare_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], re
     mkt = r3.market_from_panel(panel, ids, exe["adv_days"])
     c = panel.close[ids].ffill()
     ma = r3.sma(c, cfg["trend_ma"])
-    ma_ok = ((c > ma) & (ma > ma.shift(cfg["trend_ma_rising_lookback"]))).to_numpy(bool)[sig_pos]
-    traded = panel.close[ids].notna().to_numpy(bool)[sig_pos]
-    pool = top[ids].to_numpy(bool)[sig_pos] if ids else np.zeros((S, 0), bool)
-    rot = Rotation(mkt, {i: s for s, i in enumerate(sig_pos)}, g3, g12, pool, ma_ok, traded)
-    ew = pool_equal_weight(mkt.close_ffill, pool, rot.signals, mkt.dates)
-    return S4Data(rot, coverage, ew, len(ids))
+    ma_full = ((c > ma) & (ma > ma.shift(cfg["trend_ma_rising_lookback"]))).to_numpy(bool)
+    traded_full = panel.close[ids].notna().to_numpy(bool)
+    pool_full = top[ids].to_numpy(bool) if ids else np.zeros((len(dates), 0), bool)
+    rot = Rotation(mkt, {i: s for s, i in enumerate(sig_pos)}, g3, g12, pool_full[sig_pos], ma_full[sig_pos],
+                   traded_full[sig_pos])
+    ew = pool_equal_weight(mkt.close_ffill, rot.pool, rot.signals, mkt.dates)
+    return S4Data(rot, coverage, ew, len(ids), sig_pos, pool_full, ma_full, traded_full, rule_excluded, blank_in_pool)
 
 
 # ---------- 回測、成績 ----------
@@ -490,8 +565,18 @@ def breakout_corr(s4_curve: pd.Series, bench_curve: pd.Series, per: Periods, pat
             "source": "results/backtest.json 的 breakout、hold_0050 月底淨值（main 資料庫跑的）", "note": "只報告，不判定"}
 
 
-def path_summary(runs: list[dict], bench: dict, th: dict, pct10_pf: float) -> dict:
-    """20 次每個數字取中位數，中位數過 E3a 和兩種樣本外；第 2 差那次的 PF（樣本內、兩種樣本外各自）≥ pct10_pf。"""
+def distinct_paths(runs: list[dict], part: str) -> int:
+    """part 那一段交易路徑不同的次數：用已平倉交易的 PF、筆數、換股次數一起比（四捨五入到 1e-9）。
+    不用年化、Sharpe：起始日錯開時，光是前面多放幾天現金就會讓它們不同，但交易其實一樣。"""
+    def val(v):
+        return round(float(v), 9) if isinstance(v, (int, float)) else str(v)
+
+    return len({tuple(val(r[part].get(k)) for k in ("profit_factor", "trades", "rebalances")) for r in runs})
+
+
+def path_summary(runs: list[dict], bench: dict, th: dict, pct10_pf: float, meta: list[dict] | None = None) -> dict:
+    """20 次每個數字取中位數，中位數過 E3a 和兩種樣本外；第 2 差那次的 PF（樣本內、兩種樣本外各自）≥ pct10_pf。
+    meta：每次的 seed、錯開方式（寫進 per_run）。"""
     keys = ["cagr", "max_drawdown", "sharpe", "total_return", "trades", "profit_factor", "rebalances"]
 
     def med_dict(*path):
@@ -517,8 +602,10 @@ def path_summary(runs: list[dict], bench: dict, th: dict, pct10_pf: float) -> di
         pct10[part] = v[1] if len(v) > 1 else v[0]
         if pct10[part] < pct10_pf:
             reasons.append(f"路徑測試第 10 百分位（第 2 差）{part} PF {pct10[part]:.2f} < {pct10_pf}")
+    meta = meta or [{"seed": i} for i in range(len(runs))]
     return {"runs": len(runs), "median": json_safe(median), "pct10_pf": json_safe(pct10), "reasons": reasons,
-            "per_run": [{"seed": i, "offset": i, "in_sample_pf": json_safe(pf_value(r["in_sample"])),
+            "distinct_paths": {p: distinct_paths(runs, p) for p in ("in_sample", "oos_new", "oos_continuous")},
+            "per_run": [{**meta[i], "in_sample_pf": json_safe(pf_value(r["in_sample"])),
                          "oos_new_pf": json_safe(pf_value(r["oos_new"])),
                          "oos_continuous_pf": json_safe(pf_value(r["oos_continuous"])),
                          "in_sample_rebalances": r["in_sample"]["rebalances"]} for i, r in enumerate(runs)]}
@@ -562,10 +649,12 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
     rot, mkt = d.rot, d.rot.mkt
     keep_mult = cfg["keep_rank_mult"]
 
-    def runner(y, k, costs, seed=None):
+    def runner(y, k, costs, seed=None, rot_=None):
+        r_ = rot if rot_ is None else rot_
+
         def go(a, b):
             rng = None if seed is None else np.random.default_rng(seed)
-            return run_rotation(rot, y, k, costs=costs, exe=exe, start=a, end=b, capital=cap, keep_mult=keep_mult,
+            return run_rotation(r_, y, k, costs=costs, exe=exe, start=a, end=b, capital=cap, keep_mult=keep_mult,
                                 rng=rng)
         return go
 
@@ -601,14 +690,29 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
 
     e7 = th["E7"]
     if k_main == e7["only_when_main_top_k"]:
-        runs = [strip(evaluate_s4(runner(y_main, k_main, cm["tw"], seed=i), mkt, per, offset=i))
+        # 判定用：換股日往後錯開 (i mod 10) 個交易日，營收用原換股日的，種子 i；起點不錯開
+        shifts = [i % 10 for i in range(e7["runs"])]
+        rots = {sh: shifted_rotation(d, sh) for sh in sorted(set(shifts))}
+        runs = [strip(evaluate_s4(runner(y_main, k_main, cm["tw"], seed=i, rot_=rots[shifts[i]]), mkt, per))
                 for i in range(e7["runs"])]
-        path = path_summary(runs, bench, th, e7["pct10_pf"])
+        path = path_summary(runs, bench, th, e7["pct10_pf"],
+                            [{"seed": i, "signal_shift": shifts[i]} for i in range(e7["runs"])])
+        path["method"] = e7["run_i"]
         reasons += path["reasons"]
-        log(f"S4 路徑測試：樣本內 PF 中位數 {path['median']['in_sample']['profit_factor']}，"
-            f"第 2 差 {path['pct10_pf']['in_sample']}")
+        log(f"S4 路徑測試（換股日錯開）：樣本內 PF 中位數 {path['median']['in_sample']['profit_factor']}，"
+            f"第 2 差 {path['pct10_pf']['in_sample']}，不同路徑 {path['distinct_paths']['in_sample']} 條")
+        # 只報告：原本的「起始日錯開 i」（種子 i、起點錯開 i、換股日不動），不判定
+        runs0 = [strip(evaluate_s4(runner(y_main, k_main, cm["tw"], seed=i), mkt, per, offset=i))
+                 for i in range(e7["runs"])]
+        p0 = path_summary(runs0, bench, th, e7["pct10_pf"],
+                          [{"seed": i, "start_offset": i} for i in range(e7["runs"])])
+        would_fail = p0.pop("reasons")  # 只報告：不加進判定的 reasons
+        path_start = {**p0, "would_fail_reasons": would_fail, "method": e7["reported_only"]["start_offset"],
+                      "note": "只報告、不判定；0050 基準沒有跟著錯開"}
+        log(f"S4 路徑測試（起始日錯開，只報告）：不同路徑 {path_start['distinct_paths']['in_sample']} 條")
     else:
         path = {"runs": 0, "note": f"不適用：主選是 K＝{k_main}（E7 只對 K＝{e7['only_when_main_top_k']}）", "reasons": []}
+        path_start = {"runs": 0, "note": "不適用（主選不是 K＝10）"}
 
     ew = d.pool_ew
     pool_ref = {"in_sample": stats(ew, None, per.is_start, per.is_end),
@@ -623,7 +727,12 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
     return {"name": cfg["name"], "main": main["params"], "selection_rule": cfg["selection"],
             "grid": [strip(r) for r in rows], "bench_0050": strip(bench), "pool_equal_weight": pool_ref,
             "breakout_corr": breakout_corr(main["_curve"], bench_curve, per, backtest_path),
-            "account": acct, "path_test": path, "stock_count": d.stock_count,
+            "account": acct, "path_test": path, "path_test_start_offset_reported_only": path_start,
+            "stock_count": d.stock_count,
+            "universe_rule_excluded": {"rule": cfg["universe"]["blank_industry_rules"]["rule"],
+                                       "stocks": d.rule_excluded, "note": "只報告，給人核對"},
+            "blank_industry_in_pool": {"stocks": d.blank_in_pool,
+                                       "note": "產業別空白（多半是已下市）、曾進標的池的股票；不是 28xx 的下市金融股抓不到，給人核對"},
             "verdict": verdict(reasons, notes, reg, cov["sufficient"])}, cov
 
 
@@ -631,15 +740,22 @@ def run_s4(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: d
 
 def known_biases(reg: dict) -> list[str]:
     return [
-        "試驗次數：S4 格點 4 組（拿來挑）＋ 路徑測試 20 次（只有主選 K＝10 時）；同參數換成本、換基準只是報告。"
-        "「月營收新高」前兩輪用同一種資料試過（已移除）",
-        "樣本內從 2015-12 起算（g12 要 24 個月營收，資料庫的月營收從 2013 年 12 月開始），比 E1 的 2015-01 短 11 個月",
-        "營收可用日用「公布月份 1 日 + 10 天」：多數公司更早公布（保守）；FinMind 的數值可能是事後更正過的，不一定是當時第一次公布的數字",
-        "金融業用現在的產業別判斷，不是當時的",
+        "試驗次數：S4 格點 4 組（拿來挑）＋ 路徑測試 20 次（只有主選 K＝10 時，換股日錯開）＋ 原本起始日錯開的路徑測試 "
+        "20 次（同參數，只報告）；同參數換成本、換基準只是報告。「月營收新高」前兩輪用同一種資料試過（已移除）",
+        "登記在任何結果出來之前修訂過一次（原登記 179e276，兩位審查後改換股日、E7、下市股產業別、凍結；修訂時沒有任何結果）",
+        "樣本內從 2015-12 起算（g12 要 24 個月營收，資料庫的月營收從 2013 年 12 月開始），比 E1 的 2015-01 短 11 個月，"
+        "也少了 2015 年 4～8 月那段下跌",
+        "營收可用日用「公布月份 1 日 + 10 天」：多數公司更早公布（保守）；但 FinMind 的公布月份是整理過的（營收月份＋1 個月），"
+        "不是實際申報日，遲報的公司也會被當成 11 日就知道；數值可能是事後更正過的，不一定是當時第一次公布的數字",
+        "金融業用現在的產業別判斷，不是當時的；已下市股票的產業別是空的，只靠代號 28xx 當金融業、91xx 當存託憑證排除，"
+        "不是 28xx 的下市金融股（例如 58xx）抓不到（結果裡列了產業別空白、曾進標的池的股票）",
+        "50 萬、10～20 檔，每格 2.5～5 萬，幾乎每一筆都是零股：2020-10-26 以前零股只有盤後（14:30 撮合），之後的盤中零股"
+        "也是 09:10 才第一次撮合，「零股用開盤價成交」本來就做不到，每邊加 0.2% 只是共識用來近似的估計",
         "全額交割、處置股、注意股沒有歷史名單，可能買到實際上要預收款券或分盤交易的股票",
         "限價成交只看開盤、最高、最低，不知道盤中先碰到哪個價；交割 T+2 不計，賣出的錢當天可以再買",
         "持有中下市或長期停牌的股票照最後收盤價估值，賣掉之前一直佔一格",
-        "停牌日的均線用前一天收盤補；路徑測試錯開起始日時，比較用的 0050 基準沒有跟著錯開",
+        "停牌日的均線用前一天收盤補；只報告的「起始日錯開」路徑測試，比較用的 0050 基準沒有跟著錯開（判定用的換股日錯開"
+        "版本起點不動，0050 同一段）；E7 錯開換股日時營收沿用原換股日的（不更新）",
         "同標的池等權基準用收盤價、不計成本；新高突破的相關係數用 results/backtest.json（main 資料庫跑的）",
         "樣本外（2022 以後）的大盤走勢研究者已經看過，不是完全乾淨；這輪的規格是看過前兩輪結果後提的",
         "E8 帳戶檢查用「每天固定比例」近似，實際帳戶的比例會飄；現行 ETF 規則的模擬含「被 1% 成交值上限截掉的買單隔天補買」"
@@ -692,18 +808,65 @@ def run_all(panel: Panel, revenue: pd.DataFrame, industry: dict[str, str], reg: 
     return json_safe(r3._drop_private(result))
 
 
-def frozen_result(out: str | Path, sha: str) -> bool:
-    """out 已經是同一份登記（sha256 一樣）的**正式**結果（月營收覆蓋足夠）就回 True（不該覆寫）。
-    檔案不在、讀不懂、別的登記、或覆蓋不足的初步結果都回 False。"""
+def check_existing(out: str | Path, sha: str) -> dict:
+    """看輸出檔決定能不能跑（登記的 freeze）。回傳 {"action": "run"|"skip"|"refuse", "message", "first_result"}。
+
+    - 檔案不在 → run（這次就是第一次結果）
+    - 讀不懂、記的登記 sha256 跟現在不同、或記的第一次結果的 sha256 跟現在不同 → refuse（--force 也不行）
+    - sha256 相同、正式結果（月營收覆蓋足夠）→ skip（要 --force 才重跑）
+    - sha256 相同、初步結果 → run（資料補齊後重跑），first_result 沿用舊檔記的（舊檔沒記就是舊檔本身）
+    """
     path = Path(out)
-    if not path.is_file():
-        return False
+    if not path.exists():
+        return {"action": "run", "message": None, "first_result": None}
     try:
         old = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return (isinstance(old, dict) and (old.get("registration") or {}).get("sha256") == sha
-            and (old.get("coverage") or {}).get("sufficient") is True)
+        if not isinstance(old, dict):
+            raise TypeError("不是 JSON 物件")
+    except (OSError, ValueError, TypeError) as e:
+        return {"action": "refuse", "first_result": None,
+                "message": f"{out} 已經存在但讀不懂（{type(e).__name__}），無法確認是哪一份登記的結果；"
+                           "登記在任何結果出來之後一字不改，拒絕執行"}
+    reg = old.get("registration") or {}
+    old_sha = reg.get("sha256")
+    if old_sha != sha:
+        return {"action": "refuse", "first_result": None,
+                "message": f"{out} 已經有結果，記的登記 sha256 是 {str(old_sha)[:12]}…，跟現在的登記 {sha[:12]}… 不同。"
+                           "任何 S4 結果（包括初步）出來之後登記一字不改；要改就算新候選、下一輪再測，拒絕執行（--force 也不行）"}
+    first = reg.get("first_result") or {"sha256": old_sha, "generated_at": old.get("generated_at"),
+                                        "status": (old.get("summary") or {}).get("S4"),
+                                        "sufficient": (old.get("coverage") or {}).get("sufficient") is True}
+    if first.get("sha256") != sha:
+        return {"action": "refuse", "first_result": first,
+                "message": f"{out} 記的第一次結果的登記 sha256（{str(first.get('sha256'))[:12]}…）跟現在的登記 "
+                           f"{sha[:12]}… 不同，拒絕執行"}
+    if (old.get("coverage") or {}).get("sufficient") is True:
+        return {"action": "skip", "first_result": first,
+                "message": f"{out} 已經是這份登記（sha256 {sha[:12]}…）的正式結果，不重跑也不覆寫（同一份登記跑完不能改；"
+                           "真的要重跑請加 --force）"}
+    return {"action": "run", "first_result": first, "message": f"{out} 是這份登記的初步結果，用同一份登記重跑"}
+
+
+def frozen_result(out: str | Path, sha: str) -> bool:
+    """out 已經是同一份登記的正式結果（不該覆寫）就回 True。"""
+    return check_existing(out, sha)["action"] == "skip"
+
+
+def attach_first_result(result: dict, first: dict | None, sha: str) -> dict:
+    """結果記下第一次結果（第一次就是這次）的登記 sha256；正式結果另記第一次初步結果的 sha256（若有）並確認相同。"""
+    final = (result.get("coverage") or {}).get("sufficient") is True
+    if first is None:
+        first = {"sha256": sha, "generated_at": result.get("generated_at"),
+                 "status": (result.get("summary") or {}).get("S4"), "sufficient": final}
+    reg = result["registration"]
+    reg["first_result"] = first
+    reg["first_result_sha256_matches"] = first.get("sha256") == sha
+    prelim = None if first.get("sufficient") else first.get("sha256")
+    reg["first_preliminary_sha256"] = prelim
+    reg["first_preliminary_sha256_matches"] = None if prelim is None else prelim == sha
+    if final and not reg["first_result_sha256_matches"]:
+        raise ValueError(f"第一次結果的登記 sha256 {str(first.get('sha256'))[:12]}… 跟現在的 {sha[:12]}… 不同")
+    return result
 
 
 def print_summary(result: dict) -> None:
@@ -726,15 +889,21 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--backtest-json", default=str(BACKTEST_PATH), help="新高突破相關係數用（只報告）")
     ap.add_argument("--data-source", help="記在結果裡的資料來源說明（例如研究資料下載的 run id）")
     ap.add_argument("--force", action="store_true",
-                    help="輸出檔已經是同一份登記的正式結果也重跑覆寫（預設拒絕：同一份登記跑完不能改）")
+                    help="輸出檔已經是同一份登記的正式結果也重跑覆寫（預設拒絕：同一份登記跑完不能改）；"
+                         "登記 sha256 不同時 --force 也不執行")
     args = ap.parse_args(argv)
 
     t0 = time.monotonic()
     reg, sha = load_registration(args.registration)
-    if not args.force and frozen_result(args.out, sha):
-        print(f"{args.out} 已經是這份登記（sha256 {sha[:12]}…）的正式結果，不重跑也不覆寫（同一份登記跑完不能改；"
-              "真的要重跑請加 --force）", flush=True)
+    ex = check_existing(args.out, sha)
+    if ex["action"] == "refuse":
+        print(f"拒絕執行：{ex['message']}", flush=True)
+        sys.exit(2)
+    if ex["action"] == "skip" and not args.force:
+        print(ex["message"], flush=True)
         return
+    if ex["message"]:
+        print(ex["message"] if ex["action"] == "run" else f"--force：{ex['message']}", flush=True)
     base_reg, base_sha = r3.load_registration(ROOT / reg["base_registration"]["file"])
     if base_sha != reg["base_registration"]["sha256"]:
         print(f"注意：{reg['base_registration']['file']} 的 sha256 跟 S4 登記記的不一樣（{base_sha[:12]}…）", flush=True)
@@ -743,6 +912,11 @@ def main(argv: list[str] | None = None) -> None:
           f"（{time.monotonic() - t0:.0f} 秒）", flush=True)
     result = run_all(panel, revenue, industry, reg, sha, base_reg, args.data_source, Path(args.backtest_json),
                      log=lambda m: print(m, flush=True))
+    try:
+        result = attach_first_result(result, ex["first_result"], sha)
+    except ValueError as e:
+        print(f"拒絕寫入：{e}", flush=True)
+        sys.exit(2)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print_summary(result)

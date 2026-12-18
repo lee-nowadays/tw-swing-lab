@@ -25,21 +25,36 @@ def test_registration_matches_base_and_limits():
     g = reg["S4"]["grid"]
     assert len(g) <= 2 and math.prod(len(v) for v in g.values()) == 4
     assert reg["costs"]["commission_discount"] == 1.0 and reg["costs"]["odd_lot_extra_slippage"] == 0.002
-    assert reg["S4"]["signal_day_of_month_at_least"] == 11 and reg["S4"]["keep_rank_mult"] == 2
+    assert reg["S4"]["signal_day"]["anchor_day_of_month_at_least"] == 10
+    assert reg["S4"]["signal_day"]["trading_days_after_anchor"] == 1 and reg["S4"]["keep_rank_mult"] == 2
+    rules = reg["S4"]["universe"]["blank_industry_rules"]
+    assert rules["always_exclude_prefixes"] == ["91"] and rules["blank_industry_financial_prefixes"] == ["28"]
+    assert "97%" in reg["freeze"]["rule"] and "一字不改" in reg["limits"]
+    assert reg["revisions"][0]["replaces_commit"] == "179e276"
     assert reg["S4"]["revenue"]["publish_lag_days"] == 10
     assert reg["thresholds"]["E8"]["fractions"] == {"conservative": 0.20, "aggressive": 0.30}
-    assert reg["thresholds"]["E7"]["only_when_main_top_k"] == 10
-    assert "## 開發者的解讀" in (ROOT / "docs" / "r3_s4_registration.md").read_text(encoding="utf-8")
+    e7 = reg["thresholds"]["E7"]
+    assert e7["only_when_main_top_k"] == 10 and e7["runs"] == 20 and e7["pct10_pf"] == 1.0
+    assert "i mod 10" in e7["run_i"] and "start_offset" in e7["reported_only"]
+    doc = (ROOT / "docs" / "r3_s4_registration.md").read_text(encoding="utf-8")
+    assert "## 開發者的解讀" in doc and "## 登記修訂紀錄" in doc and "179e276" in doc
 
 
 # ---------- 換股日 ----------
 
-def test_signal_days_first_trading_day_on_or_after_11th():
-    dates = ["2024-02-08", "2024-02-15", "2024-02-16",  # 2/11 是週日、2/12～14 春節：2/15
-             "2024-03-08", "2024-03-11", "2024-03-12",  # 剛好 11 日
-             "2024-05-10", "2024-05-13", "2024-05-14"]  # 5/11 是週六：5/13
-    assert r3_s4.signal_days(dates) == [1, 4, 7]
-    assert r3_s4.signal_days(["2024-06-03", "2024-06-10"]) == []  # 當月資料沒到 11 日就沒有換股日
+def test_signal_days_next_trading_day_after_first_on_or_after_10th():
+    dates = ["2024-02-08", "2024-02-15", "2024-02-16", "2024-02-19",  # 2/10 週六＋春節：期限延到 2/15 → 換股 2/16
+             "2024-03-08", "2024-03-11", "2024-03-12",  # 3/10 週日：期限延到 3/11 → 3/12
+             "2024-04-09", "2024-04-10", "2024-04-11",  # 4/10 有開盤：4/11（跟原本「11 日以後第一個」一樣）
+             "2024-10-09", "2024-10-11", "2024-10-14"]  # 10/10 國慶：期限延到 10/11 → 10/14
+    assert r3_s4.signal_days(dates) == [2, 6, 9, 12]
+    reg, _ = r3_s4.load_registration()
+    assert r3_s4.signal_days_from_reg(dates, reg["S4"]) == [2, 6, 9, 12]
+    assert [dates[i] for i in r3_s4.signal_days(dates)][:1] == ["2024-02-16"]
+    assert r3_s4.signal_days(["2024-06-03", "2024-06-07"]) == []  # 當月資料沒到 10 日
+    assert r3_s4.signal_days(["2024-06-07", "2024-06-11"]) == []  # 資料停在 10 日以後第一個交易日：還沒有換股日
+    # 換股日的營收：1 月營收 2/11 可用，換股日 2/16 一定已知（換股日最早是 11 日）
+    assert all(int(dates[i][8:10]) >= 11 for i in r3_s4.signal_days(dates))
 
 
 # ---------- 月營收 ----------
@@ -163,6 +178,48 @@ def test_rebalance_plan_keeps_top_2k_only():
     rot = make_rotation(g3, pool=[True, False, True, True, True, True], traded=[False, True, True, True, True, True])
     keep, sell, buy = r3_s4.rebalance_plan(rot, 0, 0.1, 2, held=[1])
     assert sell == [1] and buy == [2, 3]
+
+
+def test_blank_industry_rule():
+    reg, _ = r3_s4.load_registration()
+    rules = reg["S4"]["universe"]["blank_industry_rules"]
+    assert r3_s4.blank_rule_reason("2823", None, rules).startswith("產業別空白")  # 已下市的金控／壽險
+    assert r3_s4.blank_rule_reason("2823", "  ", rules).startswith("產業別空白")
+    assert r3_s4.blank_rule_reason("2823", "", rules)
+    assert r3_s4.blank_rule_reason("2823", "金融保險業", rules) is None  # 有產業別：照原本的金融業規則處理
+    assert r3_s4.blank_rule_reason("2801", "其他業", rules) is None  # 有產業別就不靠代號猜
+    assert r3_s4.blank_rule_reason("9105", None, rules).startswith("代號 91xx")
+    assert r3_s4.blank_rule_reason("9105", "其他業", rules).startswith("代號 91xx")  # 91xx 一律
+    assert r3_s4.blank_rule_reason("2330", None, rules) is None and r3_s4.blank_rule_reason("1101", None, rules) is None
+    assert r3_s4.blank_rule_reason("5880", None, rules) is None  # 不是 28xx 的下市金融股抓不到（已知偏差）
+
+
+def test_shifted_rotation_uses_original_revenue_and_shifted_day():
+    T = 30
+    m = make_market(np.full((T, 2), 10.0), ids=("1101", "1102"))
+    g3 = np.array([[0.5, 0.3], [0.2, 0.6]])
+    g12 = np.zeros((2, 2))
+    pool_full = np.ones((T, 2), bool)
+    pool_full[8, 0] = False  # 第 1 個換股日（第 5 天）錯開 3 天後 1101 掉出標的池
+    ma_full = np.ones((T, 2), bool)
+    traded_full = np.ones((T, 2), bool)
+    traded_full[22, 1] = False  # 第 2 個換股日（第 19 天）錯開 3 天後 1102 沒成交
+    sig = [5, 19]
+    rot = r3_s4.Rotation(m, {5: 0, 19: 1}, g3, g12, pool_full[sig], ma_full[sig], traded_full[sig])
+    d = r3_s4.S4Data(rot, {}, pd.Series(dtype=float), 2, sig, pool_full, ma_full, traded_full)
+    r0 = r3_s4.shifted_rotation(d, 0)
+    assert r0.signals == {5: 0, 19: 1} and r0.pool.all()
+    r3_ = r3_s4.shifted_rotation(d, 3)
+    assert r3_.signals == {8: 0, 22: 1}
+    assert r3_.g3 is rot.g3 and r3_.g12 is rot.g12  # 營收不因錯開而更新（只用原換股日已知的）
+    assert r3_.pool[0].tolist() == [False, True] and r3_.traded[1].tolist() == [True, False]
+    assert r3_s4.rebalance_plan(r3_, 0, 0.1, 1, [])[2] == [1]  # 1101 掉出標的池
+    assert r3_s4.rebalance_plan(rot, 0, 0.1, 1, [])[2] == [0]
+    r12 = r3_s4.shifted_rotation(d, 12)  # 第 2 個換股日錯開後超出資料：拿掉
+    assert r12.signals == {17: 0}
+    _, _, reb = r3_s4.run_rotation(r3_, 0.1, 1, costs=r3.CostModel(), exe=EXE, start=0, end=T - 1,
+                                   capital=1_000_000)
+    assert reb[0] == m.dates[9]  # 錯開 3 天的換股日隔天成交
 
 
 # ---------- 換股模擬 ----------
@@ -340,21 +397,46 @@ def test_run_all_synthetic_end_to_end(tmp_path):
     dates = sorted(mp.loc[mp["stock_id"] == "TAIEX", "date"].unique())
     fs = fake_stocks(dates, n=30)
     ids = sorted(fs["stock_id"].unique())
-    stocks = pd.DataFrame({"stock_id": ids, "name": ids, "market": "twse",
-                           "industry": ["金融保險業"] * 2 + ["半導體業"] * (len(ids) - 2), "is_common": True})
-    panel = build_panel(pd.concat([mp, fs]), stocks=stocks)
+    # 下市股（產業別空白）：2809 當金融業、9105 當存託憑證排除；1599 產業別空白但不是 28xx，照常進標的池
+    extra = fake_stocks(dates, n=3, seed=5)
+    extra["stock_id"] = extra["stock_id"].map(dict(zip(sorted(extra["stock_id"].unique()), ["2809", "9105", "1599"])))
+    blank_ids = ["1599", "2809", "9105"]
+    stocks = pd.DataFrame({"stock_id": ids + blank_ids, "name": ids + ["甲", "乙", "丙"], "market": "twse",
+                           "industry": ["金融保險業"] * 2 + ["半導體業"] * (len(ids) - 2) + [None, None, None],
+                           "is_common": True})
+    panel = build_panel(pd.concat([mp, fs, extra]), stocks=stocks)
     reg, sha = r3_s4.load_registration()
     base, _ = r3.load_registration()
     industry = dict(zip(stocks["stock_id"], stocks["industry"]))
-    res = r3_s4.run_all(panel, fake_revenue(ids), industry, reg, sha, base, "測試", log=lambda m: None)
+    rev_all = fake_revenue(ids + blank_ids)
+    res = r3_s4.run_all(panel, rev_all, industry, reg, sha, base, "測試", log=lambda m: None)
     s4 = res["strategies"]["S4"]
     assert res["registration"]["sha256"] == sha and res["coverage"]["sufficient"]
     assert len(s4["grid"]) == 4 and sum(r["main"] for r in s4["grid"]) == 1
-    assert s4["stock_count"] == len(ids) - 2  # 金融業不在標的池
+    assert s4["stock_count"] == len(ids) - 2 + 1  # 金融業、2809、9105 不在標的池；1599 在
+    excl = {x["stock_id"]: x for x in s4["universe_rule_excluded"]["stocks"]}
+    assert set(excl) == {"2809", "9105"}
+    assert excl["2809"]["reason"].startswith("產業別空白") and excl["9105"]["reason"].startswith("代號 91xx")
+    assert excl["2809"]["pool_signal_days_without_rule"] > 0 and excl["2809"]["name"] == "乙"
+    assert [x["stock_id"] for x in s4["blank_industry_in_pool"]["stocks"]] == ["1599"]
     assert s4["grid"][0]["in_sample"]["start"] >= "2015-12-01"
     assert s4["verdict"]["pass"] in (True, False)
     assert s4["path_test"]["runs"] in (0, 20)
     json.dumps(res, ensure_ascii=False, allow_nan=False)  # 能寫成 JSON
+    # E7：主選是幾檔就讓 E7 對那個 K 跑（測試用），檢查換股日錯開版本和只報告的起始日錯開版本
+    import copy
+    k_main = s4["main"]["top_k"]
+    reg7 = copy.deepcopy(reg)
+    reg7["thresholds"]["E7"]["only_when_main_top_k"] = k_main
+    s47 = r3_s4.run_all(panel, rev_all, industry, reg7, sha, base, log=lambda m: None)["strategies"]["S4"]
+    pt, p0 = s47["path_test"], s47["path_test_start_offset_reported_only"]
+    assert pt["runs"] == 20 and [r["signal_shift"] for r in pt["per_run"]] == [i % 10 for i in range(20)]
+    assert [r["seed"] for r in pt["per_run"]] == list(range(20)) and "start_offset" not in pt["per_run"][0]
+    assert 1 <= pt["distinct_paths"]["in_sample"] <= 20 and set(pt["pct10_pf"]) == {"in_sample", "oos_new",
+                                                                                    "oos_continuous"}
+    assert p0["runs"] == 20 and [r["start_offset"] for r in p0["per_run"]] == list(range(20))
+    assert "reasons" not in p0 and "would_fail_reasons" in p0  # 只報告、不判定
+    assert all(not x.startswith("路徑測試") or x in pt["reasons"] for x in s47["verdict"]["reasons"])
     # 覆蓋不足（一半的股票沒有營收）：只能初步
     res2 = r3_s4.run_all(panel, fake_revenue(ids[:15]), industry, reg, sha, base, log=lambda m: None)
     assert not res2["coverage"]["sufficient"] and res2["strategies"]["S4"]["verdict"]["pass"] is None
@@ -364,7 +446,7 @@ def test_run_all_synthetic_end_to_end(tmp_path):
     assert res3["summary"]["S4"].startswith("待定")
 
 
-# ---------- 不覆寫 ----------
+# ---------- 不覆寫、凍結 ----------
 
 class _Ran(Exception):
     pass
@@ -376,7 +458,8 @@ def _guard(tmp_path, monkeypatch, old):
     out = tmp_path / "r3_s4.json"
     _, sha = r3_s4.load_registration(reg)
     if old is not None:
-        out.write_text(json.dumps(old(sha), ensure_ascii=False), encoding="utf-8")
+        out.write_text(old(sha) if callable(old) and isinstance(old(sha), str)
+                       else json.dumps(old(sha), ensure_ascii=False), encoding="utf-8")
 
     def load_inputs(db):
         raise _Ran
@@ -397,11 +480,81 @@ def test_main_refuses_to_overwrite_final_result(tmp_path, monkeypatch, capsys):
 
 @pytest.mark.parametrize("old", [None,
                                  lambda sha: {"registration": {"sha256": sha}, "coverage": {"sufficient": False}},
-                                 lambda sha: {"registration": {"sha256": "別的登記"}, "coverage": {"sufficient": True}}])
-def test_main_reruns_preliminary_or_other_registration(tmp_path, monkeypatch, old):
+                                 lambda sha: {"registration": {"sha256": sha, "first_result": {"sha256": sha}},
+                                              "coverage": {"sufficient": False}}])
+def test_main_reruns_missing_or_same_registration_preliminary(tmp_path, monkeypatch, old):
     args, _ = _guard(tmp_path, monkeypatch, old)
     with pytest.raises(_Ran):
         r3_s4.main(args)
+
+
+@pytest.mark.parametrize("old", [
+    lambda sha: {"registration": {"sha256": "別的登記"}, "coverage": {"sufficient": False}},  # 初步也一樣
+    lambda sha: {"registration": {"sha256": "別的登記"}, "coverage": {"sufficient": True}},
+    lambda sha: {"coverage": {"sufficient": False}},  # 沒記登記
+    lambda sha: {"registration": {"sha256": sha, "first_result": {"sha256": "別的登記"}},
+                 "coverage": {"sufficient": False}},  # 第一次結果是別的登記
+    lambda sha: "{讀不懂",
+    lambda sha: "[]",
+])
+def test_main_refuses_when_registration_changed_after_any_result(tmp_path, monkeypatch, capsys, old):
+    args, out = _guard(tmp_path, monkeypatch, old)
+    before = out.read_text(encoding="utf-8")
+    for extra in ([], ["--force"]):  # --force 也不行
+        with pytest.raises(SystemExit) as e:
+            r3_s4.main(args + extra)
+        assert e.value.code not in (0, None)
+        assert "拒絕執行" in capsys.readouterr().out
+    assert out.read_text(encoding="utf-8") == before
+
+
+def test_main_records_first_preliminary_sha(tmp_path, monkeypatch):
+    """初步 → 同一份登記重跑成正式：正式結果記下第一次初步結果的 sha256 而且相同；再跑就不覆寫。"""
+    from types import SimpleNamespace
+
+    reg = tmp_path / "reg.json"
+    reg.write_bytes(r3_s4.REG_PATH.read_bytes())
+    out = tmp_path / "r3_s4.json"
+    _, sha = r3_s4.load_registration(reg)
+    state = {"sufficient": False, "n": 0}
+
+    def load_inputs(db):
+        return SimpleNamespace(dates=["2026-12-01"], stocks=list), pd.DataFrame(), {}
+
+    def run_all(panel, revenue, industry, reg_, sha_, *a, **k):
+        state["n"] += 1
+        status = "正式" if state["sufficient"] else "初步"
+        return {"generated_at": f"t{state['n']}", "registration": {"sha256": sha_},
+                "coverage": {"sufficient": state["sufficient"]}, "summary": {"S4": status},
+                "strategies": {"S4": {"verdict": {"reasons": []}}}}
+
+    monkeypatch.setattr(r3_s4, "load_inputs", load_inputs)
+    monkeypatch.setattr(r3_s4, "run_all", run_all)
+    args = ["--db", "x", "--registration", str(reg), "--out", str(out)]
+    r3_s4.main(args)
+    first = json.loads(out.read_text(encoding="utf-8"))["registration"]
+    assert first["first_result"] == {"sha256": sha, "generated_at": "t1", "status": "初步", "sufficient": False}
+    assert first["first_preliminary_sha256"] == sha and first["first_preliminary_sha256_matches"] is True
+    r3_s4.main(args)  # 同一份登記的初步：可以重跑，第一次結果照舊
+    assert json.loads(out.read_text(encoding="utf-8"))["registration"]["first_result"]["generated_at"] == "t1"
+    state["sufficient"] = True
+    r3_s4.main(args)  # 資料補齊 → 正式
+    final = json.loads(out.read_text(encoding="utf-8"))["registration"]
+    assert final["first_result"]["generated_at"] == "t1" and final["first_preliminary_sha256"] == sha
+    assert final["first_preliminary_sha256_matches"] is True and final["first_result_sha256_matches"] is True
+    before = out.read_text(encoding="utf-8")
+    r3_s4.main(args)  # 正式：不覆寫
+    assert out.read_text(encoding="utf-8") == before and state["n"] == 3
+
+
+def test_attach_first_result():
+    res = {"generated_at": "t", "registration": {"sha256": "a"}, "coverage": {"sufficient": True},
+           "summary": {"S4": "通過"}}
+    out = r3_s4.attach_first_result(json.loads(json.dumps(res)), None, "a")["registration"]
+    assert out["first_result"]["sha256"] == "a" and out["first_preliminary_sha256"] is None
+    assert out["first_preliminary_sha256_matches"] is None
+    with pytest.raises(ValueError):  # 正式結果的第一次結果是別的登記
+        r3_s4.attach_first_result(json.loads(json.dumps(res)), {"sha256": "b", "sufficient": False}, "a")
 
 
 def test_r3_results_untouched():
