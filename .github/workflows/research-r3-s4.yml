@@ -1,22 +1,23 @@
 name: 研究回測 S4 與法人重驗（第三輪，只給研究用）
 
-# 只能手動執行。輸入「研究資料下載」（research-data-r3.yml）那次 run 的 id，下載它的 Artifact
-# twswing-sqlite-research（zip 裡是 twswing.sqlite.zip，再解壓成 data/twswing.sqlite），然後：
+# 只在推到專用分支 research-r3-s4 時執行（workflow_dispatch 只認預設分支上的檔案，這個檔不放 main，所以改用 push）。
+# 「研究資料下載」（research-data-r3.yml）那次 run 的 id 寫在那個分支上的 config/research_run_id.txt（只有數字；
+# 讀不到或不是數字就失敗），下載它的 Artifact twswing-sqlite-research（zip 裡是 twswing.sqlite.zip，
+# 再解壓成 data/twswing.sqlite），然後：
 # - S4 營收加速每月換股：research/r3_s4.py，照 config/r3_s4_registration.json（事前登記），結果 results/r3_s4.json。
-#   同一份登記的正式結果已經在分支上就不重跑不覆寫（r3_s4.py 自己擋）；月營收覆蓋不足的「初步」結果可以重跑。
+#   同一份登記的正式結果已經在分支上就不重跑不覆寫、結果檔記的登記 sha256 跟現在不同就拒絕執行（r3_s4.py 自己擋）；
+#   月營收覆蓋不足的「初步」結果可以用同一份登記重跑。
 # - 法人連續買超重驗：research/backtest.py --recheck institutional（同一組參數、已簽核的判準），
 #   結果另存 results/recheck_institutional.json（不寫進網站用的 results/backtest.json，也不改 config/strategy.json）。
 #   重驗只做一次：檔案已經在分支上就不重跑。
-# 兩個結果 commit 回執行的分支。不在 main 跑；不帶正式資料庫的連線字串，不寫正式資料庫；artifact 名稱跟「下載資料」不同，
+# 兩個結果 commit 回 research-r3-s4 分支（用 GITHUB_TOKEN 推的 commit 不會再觸發 workflow，不會繞圈）。
+# 這個檔也留在 strategy-review 等其他分支上，但只聽 research-r3-s4，推那些分支不會觸發。
+# 不在 main 跑；不帶正式資料庫的連線字串，不寫正式資料庫；artifact 名稱跟「下載資料」不同，
 # main 的回測和 scripts/get_full_db.sh 都拿不到這份研究庫。
 
 on:
-  workflow_dispatch:
-    inputs:
-      research_run_id:
-        description: "「研究資料下載」那次 run 的 id（Artifact twswing-sqlite-research）"
-        required: true
-        type: string
+  push:
+    branches: [research-r3-s4]
 
 permissions:
   contents: write
@@ -31,10 +32,19 @@ jobs:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 330
-    env:
-      RUN_ID: ${{ inputs.research_run_id }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: 讀研究資料下載的 run id（config/research_run_id.txt）
+        run: |
+          f=config/research_run_id.txt
+          if [ ! -f "$f" ]; then echo "讀不到 $f（要在 research-r3-s4 分支上加，內容只有 run 的數字 id）"; exit 1; fi
+          RUN_ID=$(tr -d '[:space:]' < "$f")
+          case "$RUN_ID" in
+            ''|*[!0-9]*) echo "$f 要只有 run 的數字 id，現在是：$(head -c 80 "$f")"; exit 1 ;;
+          esac
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          echo "研究資料下載 run id：$RUN_ID"
 
       - uses: actions/setup-python@v5
         with:
@@ -47,9 +57,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          case "$RUN_ID" in
-            ''|*[!0-9]*) echo "research_run_id 要是 run 的數字 id：$RUN_ID"; exit 1 ;;
-          esac
           mkdir -p data
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D data
           (cd data && unzip -o -q twswing.sqlite.zip && rm twswing.sqlite.zip)
@@ -108,8 +115,8 @@ jobs:
           if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
           git commit -m "研究回測：S4 與法人重驗結果（研究資料 run $RUN_ID）"
           # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推；沒加入的改動先收起來
-          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
-          git push
+          git pull --rebase --autostash origin research-r3-s4
+          git push origin HEAD:research-r3-s4
 
       - name: 有一步失敗就讓這次執行變紅
         if: ${{ steps.s4.outcome == 'failure' || steps.recheck.outcome == 'failure' }}
