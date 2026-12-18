@@ -23,11 +23,11 @@
     <div v-if="form.id" class="full sellbox">
       <strong>賣掉一部分或全部</strong>
       <div class="sellrow">
-        <label>賣了幾股<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
+        <label>賣了幾股（1 張＝1,000 股）<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
         <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
-      <label v-if="swapFrom" class="check"><input v-model="sell.swap" type="checkbox" /> 這是照「今天」頁換檔賣的（賣得的錢要拿去買 {{ settings.core_swap.to }}）</label>
+      <span v-if="swapFrom" class="muted small">{{ form.stock_id }} 正在換檔：在這裡記的賣出也會算進去，賣得的錢「今天」頁會叫你拿去買 {{ settings.core_swap.to }}。</span>
       <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
@@ -115,7 +115,7 @@ const empty = () => ({ id: null, stock_id: "", shares: null, cost: null, bought_
 const form = ref(empty());
 const trades = ref([]);
 const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
-const sell = ref({ shares: null, price: null, sold_on: "", swap: false });
+const sell = ref({ shares: null, price: null, sold_on: "" });
 const swapFrom = computed(() => !!(form.value.id && settings.core_swap?.from === form.value.stock_id));
 // 記完賣出（或刪掉記錯的）之後，問要不要把賺賠算進本金
 const pnlDone = ref(null);
@@ -130,7 +130,7 @@ const pnlAsk = computed(() => {
   const label = x.market === "us" ? "美股本金" : "台股本金";
   return x.undo
     ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
-    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}，之後照新的本金算要買多少。`, yes: "算進去（建議）" };
+    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？算進去：本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}，網站照你實際有的錢算。不要：本金不變，${x.pnl < 0 ? `之後網站會叫你另外拿 ${unit}${money(Math.abs(x.pnl))} 補回去買` : "多賺的錢網站不會拿去買"}。`, yes: "算進去（建議）" };
 });
 function takePnl(yes) {
   const x = pnlDone.value;
@@ -158,7 +158,7 @@ function search() {
 }
 async function openForm(h) {
   form.value = h ? { ...empty(), ...h, bought_on: h.bought_on || "" } : empty();
-  sell.value = { shares: null, price: null, sold_on: todayTaipei(), swap: false };
+  sell.value = { shares: null, price: null, sold_on: todayTaipei() };
   formOpen.value = true;
   msg.value = "";
   await nextTick();
@@ -179,10 +179,12 @@ async function save() {
   saving.value = false;
 }
 async function doSell() {
+  const close = form.value.close;
+  if (close && Math.abs(sell.value.price / close - 1) > 0.1 && !confirm(`成交價 ${sell.value.price} 和最近收盤價 ${close} 差了一成以上，確定沒打錯？`)) return;
   saving.value = true;
   try {
     const r = await recordSale({ holdingId: form.value.id, stockId: form.value.stock_id, shares: sell.value.shares,
-      price: sell.value.price, soldOn: sell.value.sold_on, swap: swapFrom.value && sell.value.swap });
+      price: sell.value.price, soldOn: sell.value.sold_on });
     msg.value = r.text;
     pnlDone.value = { pnl: r.pnl, market: r.market };
     closeForm();

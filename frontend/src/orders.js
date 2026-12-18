@@ -28,23 +28,29 @@ export function lotsText(n) {
 
 const fmt = (x) => Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 });
 
-// 一筆台股買單要下的單，一行一張。day：哪一天（例如「12/18（五）」）；same：賣掉後同一天就買
+// 一筆台股買單要下的單，一行一張。day：哪一天（例如「12/18（五）」）
+// same：要等今天賣出成交後才買（換檔、1 月調回），當天 13:30 收盤前買
 export function buySteps({ id, shares, close, etf, day, same, stop }) {
-  const lim = buyLimit(id, close);
+  const lim = fmt(buyLimit(id, close));
   const lots = Math.floor(shares / 1000), odd = shares % 1000;
   const out = [];
   if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價已經在停損價 ${fmt(stop)} 以下就不買，今天到這裡就好。`);
-  const when = same ? "賣出成交後" : etf ? `${day} 8:30–9:00 ` : "9:00 後";
-  if (lots) out.push(`整股 ${lots} 張：${when}掛「整股、現股、限價」${fmt(lim)}（收盤價加約 2%）。${etf ? "當天沒買到，隔天開盤改用市價買。" : "當天沒買到就算了，隔天再看網站。"}`);
-  if (odd) out.push(`零股 ${odd} 股：${same ? "賣出成交後" : `${day} 9:00 後`}掛「盤中零股」限價 ${fmt(lim)}。${etf ? "當天沒買到，隔天 9:00 後再掛，限價填當時最低的賣價（委賣價）。" : "當天沒買到就算了。"}`);
+  if (lots) {
+    const when = same ? "賣出成交後（當天 13:30 收盤前）" : etf ? `${day} 8:30–9:00 ` : "9:00 後";
+    out.push(`整股：${when}下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價加約 2%）。${etf ? "當天沒買到，隔天開盤改下「市價」單買。" : "當天沒買到就算了，隔天再看網站。"}`);
+  }
+  if (odd) {
+    const when = same ? "賣出成交後（當天 13:30 前）" : `${day} 9:00 後`;
+    out.push(`零股：${when}下單，選「盤中零股、現股、限價」，數量填 ${odd}（單位是股），價格填 ${lim}。${etf ? "當天沒買到，隔天 9:00 後再下一次，價格填當時最低的賣價（委賣價）。" : "當天沒買到就算了。"}`);
+  }
   return out;
 }
 
 export function sellSteps({ id, shares, close, day }) {
-  const lim = sellLimit(id, close);
+  const lim = fmt(sellLimit(id, close));
   const lots = Math.floor(shares / 1000), odd = shares % 1000;
   const out = [];
-  if (lots) out.push(`整股 ${lots} 張：${day} 8:30–9:00 掛「整股、現股、限價」${fmt(lim)}（收盤價減約 2%，確保賣掉，成交還是照當時的市價）。開盤後還沒賣掉，改用市價賣。`);
-  if (odd) out.push(`零股 ${odd} 股：${day} 9:00 後掛「盤中零股」限價 ${fmt(lim)}。還沒賣掉，就把限價改成當時最高的買價（委買價）。`);
+  if (lots) out.push(`整股：${day} 8:30–9:00 下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價減約 2%）。掛低一點只是確保一開盤就賣掉，實際多半照開盤價成交，不會真的用這麼低的價錢賣。9:05 還沒成交，就在券商 App 的「委託查詢」刪掉這張單，改下一張「市價」單。`);
+  if (odd) out.push(`零股：${day} 9:00 後下單，選「盤中零股、現股、限價」，數量填 ${odd}（單位是股），價格填 ${lim}。9:10 還沒成交，就刪單重下，價格填當時最高的買價（委買價）。`);
   return out;
 }
