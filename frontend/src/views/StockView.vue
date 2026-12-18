@@ -213,7 +213,7 @@ const watchCols = [
 </script>
 
 <style scoped>
-.tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .find { display: flex; gap: 8px; margin: 4px 0 12px; }
 .find input { flex: 1; min-width: 0; }
 .head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
