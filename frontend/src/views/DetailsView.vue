@@ -37,7 +37,7 @@
       <h2>10 組模擬組合 <span class="count">各 50 萬</span></h2>
       <div class="card list">
         <div class="legend muted">
-          <span>年化：2015–21／2022 後</span><span>最大跌幅</span>
+          <span>年化：2015–21／2022 後（一路跑、切開算）</span><span>最大跌幅</span>
         </div>
         <button v-for="p in d.portfolios" :key="p.id" class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
           <span class="pname">{{ p.name }}<span v-if="keptMark(p.id)" class="kept">實際下單</span>
@@ -115,9 +115,9 @@
         <ul class="muted"><li v-for="b in biases" :key="b">{{ b }}</li></ul>
       </div>
       <div class="card list">
-        <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 後</span></div>
+        <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 起新資金重跑</span></div>
         <div v-for="(p, k) in d.patterns" :key="k" class="prow static">
-          <span class="pname">{{ p.name }}<span class="kept" :class="statusOf(p)">{{ STATUS[statusOf(p)] }}</span>
+          <span class="pname">{{ p.name }}<span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span>
             <span v-if="(p.status_reasons || []).length" class="muted live">{{ p.status_reasons.join("；") }}</span></span>
           <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
           <span class="num dd">{{ pct(p.best.out_of_sample.max_drawdown, 0) }}</span>
@@ -226,8 +226,8 @@ onMounted(async () => {
 .dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
 .us .prow { grid-template-columns: 1fr auto; }
 .kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
-.kept.watch { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
-.kept.out { color: var(--muted); border-color: var(--line); }
+.kept.st-watch { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.kept.st-out { color: var(--muted); border-color: var(--line); }
 .biases { font-size: 0.88rem; line-height: 1.55; }
 .biases ul { margin: 6px 0 0; padding-left: 20px; }
 .note { margin: -4px 4px 12px; font-size: 0.82rem; line-height: 1.5; }

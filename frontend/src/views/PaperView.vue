@@ -26,7 +26,7 @@
     </div>
 
     <template v-else>
-      <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），兩個帳戶的數字會一起動。</p>
+      <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
       <div class="tiles">
         <div class="tile">
           <div class="k">現在淨值</div>

@@ -523,7 +523,7 @@ const patternLine = computed(() => {
   const live = ps.filter((p) => p.status === "live").map((p) => p.name);
   const watch = ps.filter((p) => p.status === "watch").map((p) => p.name);
   const a = live.length ? `個股候選只用回測「實際下單」的型態：${live.join("、")}。` : "目前沒有回測「實際下單」的型態，個股那份先不買。";
-  return a + (watch.length ? `觀察中的（${watch.join("、")}）只記錄，不列出來。` : "");
+  return a + (watch.length ? `觀察中的（${watch.join("、")}）在策略回測頁的模擬組合裡照樣跟著跑，不列進今天要買的。` : "");
 });
 const pickedStocks = computed(() => (data.value?.picks || []).filter((p) => p.kind === "stock" && !heldStockIds.value.has(p.stock_id)));
 const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));
