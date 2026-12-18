@@ -24,21 +24,21 @@
       <strong>賣掉一部分或全部</strong>
       <div class="sellrow">
         <label>賣了幾股<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" /></label>
-        <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" /></label>
+        <label>成交價（照券商 App 上的）<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
       <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
-      <span class="muted small">會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
+      <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
     <p v-if="!form.id" class="muted full help">
       買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
     </p>
     <p class="muted full help">
-      個股收盤跌破 20 日線、或跌破停損價，隔天會提醒賣。00631L 在加權跌破 200 日線下 2% 時提醒換成 0050；0050 在加權站回 200 日線上 2% 時提醒換成 00631L。
+      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。00631L 在加權跌破 200 日線下 2% 時提醒換成 0050；加權站回 200 日線上 2% 時，提醒把 0050 超出你配法的部分換成 00631L。
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
-  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg === '存好了'" to="/" class="back">回今天</RouterLink></p>
+  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/" class="back">回今天</RouterLink></p>
 
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
@@ -86,6 +86,8 @@ import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
+import { loadSettings } from "../settings.js";
+import { recordSale, undoSale } from "../sell.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -146,16 +148,18 @@ async function save() {
 async function doSell() {
   saving.value = true;
   try {
-    const r = await api.post(`/holdings/${form.value.id}/sell`, { ...sell.value, sold_on: sell.value.sold_on || null });
-    msg.value = r.pnl == null ? "記好了" : `記好了：${r.pnl >= 0 ? "賺" : "賠"} ${money(Math.abs(r.pnl))}${r.market === "us" ? " 美元" : " 元（已扣手續費和稅）"}`;
+    await loadSettings();
+    const r = await recordSale({ holdingId: form.value.id, stockId: form.value.stock_id, shares: sell.value.shares,
+      price: sell.value.price, soldOn: sell.value.sold_on });
+    msg.value = r.text;
     closeForm();
     await load();
   } catch (e) { msg.value = `沒記成功：${e.message}`; }
   saving.value = false;
 }
 async function removeTrade(t) {
-  if (!confirm(`刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？持倉不會改回來。`)) return;
-  await api.del(`/trades/${t.id}`);
+  if (!confirm(`刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`)) return;
+  try { await loadSettings(); await undoSale(t); } catch (e) { msg.value = `沒刪成功：${e.message}`; }
   await load();
 }
 async function remove(h) {

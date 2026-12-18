@@ -11,7 +11,11 @@ async function request(method, path, body) {
   }
   if (!resp.ok) {
     let msg = `${resp.status}`;
-    try { msg = (await resp.json()).detail || msg; } catch { /* 不是 JSON */ }
+    try {
+      const d = (await resp.json()).detail;
+      // 422 時 detail 是一串欄位錯誤，挑出看得懂的那句
+      msg = Array.isArray(d) ? d.map((x) => `${(x.loc || []).at(-1) ?? ""} ${x.msg ?? ""}`.trim()).join("；") : d || msg;
+    } catch { /* 不是 JSON */ }
     throw new Error(msg);
   }
   return resp.json();

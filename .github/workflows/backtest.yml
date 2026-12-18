@@ -72,12 +72,17 @@ jobs:
         shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
         run: python -m twswing.research.backtest --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: 配法比較（網站「我的錢」選配法時看的數字）
+        if: ${{ steps.have.outputs.ok == 'true' }}
+        shell: bash
+        run: python -m twswing.research.allocations | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: 存結果
         if: ${{ steps.have.outputs.ok == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results/backtest.json config/strategy.json
+          git add results/backtest.json config/strategy.json results/allocations.json frontend/src/plans.json
           if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
           git commit -m "更新回測結果"
           # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推

@@ -18,14 +18,17 @@ from pathlib import Path
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select, update
 
+from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.web import db
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
+
+CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "strategy.json"
 
 US_BACKTEST_PATH = Path(__file__).resolve().parents[3] / "results" / "us_backtest.json"
 
@@ -126,10 +129,25 @@ def run_health(last_run: dict, last_error: dict | None) -> dict:
 
 
 def core_info(e, day: str, target: str | None) -> dict:
-    """核心 ETF：現在應該拿哪一檔，和兩檔當天的收盤價（算股數用）。"""
+    """核心 ETF：現在應該拿哪一檔、兩檔當天的實際收盤價（算股數用，分割後也對），
+    最近 30 個交易日換了幾次（來回換就是在界線附近打轉），和規則的指紋。"""
     px = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close).where(db.prices.c.date == day)
                     .where(db.prices.c.stock_id.in_(["0050", "00631L"])))
-    return {"target": target or None, "prices": {r.stock_id: float(r.close) for r in px.itertuples(index=False)}}
+    hist = db.read_df(e, select(db.market_daily.c.date, db.market_daily.c.detail)
+                      .order_by(db.market_daily.c.date.desc()).limit(31)).iloc[::-1]
+    switches, prev = [], None
+    for r in hist.itertuples(index=False):
+        d = json.loads(r.detail) if isinstance(r.detail, str) else (r.detail or {})
+        t = d.get("etf_target")
+        if prev is not None and t and t != prev:
+            switches.append({"date": r.date, "to": t})
+        prev = t or prev
+    try:
+        rule = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["etf_rule"]
+    except (OSError, KeyError, ValueError):
+        rule = None
+    return {"target": target or None, "prices": {r.stock_id: float(r.close) for r in px.itertuples(index=False)},
+            "switches_30d": switches, "rule": rule, "rule_id": rule_id(rule) if rule else None}
 
 
 def us_latest(e) -> dict | None:
@@ -208,6 +226,7 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
     detail = (market or {}).get("detail") or {}
     target = detail.get("etf_target")
     names = dict(db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.name)).values)
+    trails = trail_days(e, h)
     alerts = []
     for r in h.itertuples(index=False):
         sid = r.stock_id
@@ -226,16 +245,57 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
             elif target == "00631L" and sid == "0050":
                 msgs.append("加權站上 200 日線上 2%：0050 換成 00631L")
         else:
-            if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
-                msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")
-            ma20 = c.rolling(20).mean().iloc[-1]
-            if not pd.isna(ma20) and last < ma20:
-                msgs.append(f"收盤跌破 20 日線（{ma20 * last_raw / last:,.2f}）")
+            if r.stop is not None and not pd.isna(r.stop):
+                # 停損價是買進那天的價格；之後除息、除權，股價會掉一截但沒有真的跌，
+                # 所以用還原股價比：停損價也跟著除息往下調
+                stop_now = r.stop * adj_ratio(c, raw, r.bought_on) / (last / last_raw)
+                if last_raw <= stop_now:
+                    adj = "" if abs(stop_now - r.stop) < 0.005 else f"（除息後相當於 {stop_now:,.2f}）"
+                    msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}{adj}")
+            n = trails.get(sid, 20)
+            ma = c.rolling(n).mean().iloc[-1]
+            if not pd.isna(ma) and last < ma:
+                msgs.append(f"收盤跌破 {n} 日線（{ma * last_raw / last:,.2f}）")
         if msgs:
             pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
             alerts.append({"holding_id": int(r.id), "stock_id": sid, "name": name, "action": "賣出",
                            "messages": msgs, "close": last_raw, "pnl": pnl})
     return alerts
+
+
+def adj_ratio(c: pd.Series, raw: pd.Series, day) -> float:
+    """還原價對實際價的比例，取買進那天（或之前最近一天）的；沒有日期就用最早那天。"""
+    ratio = (c / raw).dropna()
+    if ratio.empty:
+        return 1.0
+    if isinstance(day, str) and day:
+        before = ratio[ratio.index <= pd.Timestamp(day)]
+        if not before.empty:
+            return float(before.iloc[-1])
+    return float(ratio.iloc[0])
+
+
+def trail_days(e, h: pd.DataFrame) -> dict[str, int]:
+    """每檔用幾日線出場：看買進前最近一次被選上是哪個型態，用那個型態的設定（回測也是這樣）；找不到就 20 日。"""
+    try:
+        from twswing.sim.portfolios import StrategyConfig
+        cfg = StrategyConfig.load()
+        ids = list(h["stock_id"])
+        p = db.read_df(e, select(db.picks.c.date, db.picks.c.stock_id, db.picks.c.pattern)
+                       .where(db.picks.c.stock_id.in_(ids)).order_by(db.picks.c.date))
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for r in h.itertuples(index=False):
+        rows = p[p["stock_id"] == r.stock_id]
+        if isinstance(r.bought_on, str) and r.bought_on:
+            rows = rows[rows["date"] <= r.bought_on] if (rows["date"] <= r.bought_on).any() else rows
+        if rows.empty:
+            continue
+        pat = cfg.patterns.get(str(rows["pattern"].iloc[-1]))
+        if pat is not None:
+            out[r.stock_id] = int(pat.trail_ma)
+    return out
 
 
 def us_names(e) -> dict[str, str]:
@@ -353,7 +413,8 @@ def sell_holding(hid: int, body: SellIn):
     e = engine()
     settings = get_settings(e)
     with e.begin() as conn:
-        h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid)).mappings().first()
+        # 鎖住這筆，兩台裝置同時按「我賣了」也不會扣兩次
+        h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
         if h is None:
             raise HTTPException(404, "找不到這筆持倉")
         if body.shares > h["shares"]:
@@ -385,27 +446,65 @@ def list_trades():
 
 @app.delete("/api/trades/{tid}", dependencies=[Depends(check_key)])
 def delete_trade(tid: int):
+    """記錯了要刪：賣掉的股數放回持倉（同一筆買進就加回去），回傳當時的賺賠，讓前端問要不要把本金改回來。"""
     with engine().begin() as conn:
+        t = conn.execute(select(db.trades).where(db.trades.c.id == tid).with_for_update()).mappings().first()
+        if t is None:
+            raise HTTPException(404, "找不到這筆賣出紀錄")
+        same = conn.execute(select(db.holdings).where(db.holdings.c.stock_id == t["stock_id"])
+                            .where(db.holdings.c.bought_on == t["bought_on"])
+                            .where(db.holdings.c.cost == t["cost"]).with_for_update()).mappings().first()
+        if same is not None:
+            conn.execute(update(db.holdings).where(db.holdings.c.id == same["id"])
+                         .values(shares=same["shares"] + t["shares"]))
+        else:
+            conn.execute(db.holdings.insert().values(
+                stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
+                note=t["note"], created_at=datetime.now(timezone.utc)))
         conn.execute(delete(db.trades).where(db.trades.c.id == tid))
-    return {"ok": True}
+    return {"ok": True, "pnl": t["pnl"], "market": "us" if db.is_us(t["stock_id"]) else "tw"}
 
 
 # ---------- 設定：本金等，存在資料庫，換裝置也一樣 ----------
 
-DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None}
+DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None,
+                    "plan": "half", "stocks_on": False, "rebalanced": None}
+PLANS = ("half", "seventy", "all")
 
 
 class SettingsIn(BaseModel):
     capital: float | None = Field(default=None, ge=0)
     capital_us: float | None = Field(default=None, ge=0)
     stage4: bool = True
-    fee_discount: float = Field(default=0.6, gt=0, le=1)
+    fee_discount: float = Field(default=0.6, gt=0, le=100)
     core_swap: dict | None = None
+    plan: str = "half"
+    stocks_on: bool = False
+    rebalanced: str | None = Field(default=None, max_length=10)
+
+    @field_validator("fee_discount")
+    @classmethod
+    def _discount(cls, v: float) -> float:
+        """6 折有人填 6、60 或 0.6，都當 0.6。"""
+        if v > 10:
+            v /= 100
+        elif v > 1:
+            v /= 10
+        return min(1.0, max(0.1, round(v, 3)))
+
+    @field_validator("plan")
+    @classmethod
+    def _plan(cls, v: str) -> str:
+        if v not in PLANS:
+            raise ValueError(f"配法只能是 {'、'.join(PLANS)}")
+        return v
 
 
 def get_settings(e) -> dict:
     saved = db.get_kv(e, "settings", {}) or {}
-    return {**DEFAULT_SETTINGS, **(saved if isinstance(saved, dict) else {})}
+    saved = saved if isinstance(saved, dict) else {}
+    # _stored：網站上真的存過哪些欄位，前端才知道哪些要從舊裝置搬上來
+    return {**DEFAULT_SETTINGS, **saved, "_stored": sorted(saved)}
 
 
 @app.get("/api/settings", dependencies=[Depends(check_key)])

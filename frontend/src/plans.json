@@ -1,0 +1,102 @@
+{
+  "rule_id": "43dd47e0",
+  "plans": {
+    "half": {
+      "name": "一半跟規則、一半 0050",
+      "all": {
+        "cagr": 0.245,
+        "max_drawdown": -0.3781
+      },
+      "out_of_sample": {
+        "cagr": 0.2712,
+        "max_drawdown": -0.3781
+      },
+      "worst_year": {
+        "year": 2022,
+        "return": -0.2432
+      },
+      "longest_underwater_days": 708,
+      "recent_drop": -0.3781,
+      "data_through": "2026-12-16"
+    },
+    "seventy": {
+      "name": "七成跟規則、三成 0050",
+      "all": {
+        "cagr": 0.269,
+        "max_drawdown": -0.4102
+      },
+      "out_of_sample": {
+        "cagr": 0.2892,
+        "max_drawdown": -0.4102
+      },
+      "worst_year": {
+        "year": 2022,
+        "return": -0.2551
+      },
+      "longest_underwater_days": 695,
+      "recent_drop": -0.4102,
+      "data_through": "2026-12-16"
+    },
+    "all": {
+      "name": "全部跟規則",
+      "all": {
+        "cagr": 0.3038,
+        "max_drawdown": -0.4516
+      },
+      "out_of_sample": {
+        "cagr": 0.3155,
+        "max_drawdown": -0.4516
+      },
+      "worst_year": {
+        "year": 2022,
+        "return": -0.2732
+      },
+      "longest_underwater_days": 672,
+      "recent_drop": -0.4516,
+      "data_through": "2026-12-16"
+    },
+    "hold0050": {
+      "name": "一直拿 0050",
+      "all": {
+        "cagr": 0.1836,
+        "max_drawdown": -0.3395
+      },
+      "out_of_sample": {
+        "cagr": 0.2247,
+        "max_drawdown": -0.3395
+      },
+      "worst_year": {
+        "year": 2022,
+        "return": -0.2137
+      },
+      "longest_underwater_days": 749,
+      "recent_drop": -0.2751,
+      "data_through": "2026-12-16"
+    },
+    "stocks": {
+      "name": "七成跟規則＋個股（實驗）",
+      "all": {
+        "cagr": 0.2725,
+        "max_drawdown": -0.4437
+      },
+      "out_of_sample": {
+        "cagr": 0.2942,
+        "max_drawdown": -0.4437
+      },
+      "worst_year": {
+        "year": 2022,
+        "return": -0.3039
+      },
+      "longest_underwater_days": 546,
+      "recent_drop": -0.388,
+      "data_through": "2026-12-31"
+    }
+  },
+  "fill_rule": {
+    "cagr": 0.3004,
+    "max_drawdown": -0.4688,
+    "switches": 15,
+    "late_days_max": 1,
+    "filled_next_day": 14
+  }
+}

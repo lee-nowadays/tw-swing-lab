@@ -99,3 +99,10 @@ def ETF_GRID() -> list[EtfRule]:
         for th in (40, 50, 60, 70):
             rules.append(EtfRule("score", threshold=th, off=off))
     return rules
+
+
+def rule_id(rule: dict) -> str:
+    """規則的指紋：網站每天用的規則和回測（results/allocations.json）是不是同一條。"""
+    import hashlib  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    return hashlib.sha1(json.dumps(rule, sort_keys=True).encode()).hexdigest()[:8]

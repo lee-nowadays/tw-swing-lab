@@ -203,8 +203,12 @@ def test_partial_sell_records_trade(client):
     assert hid not in {x["id"] for x in client.get("/api/holdings", headers=h).json()}
     trades = client.get("/api/trades", headers=h).json()
     assert [t["shares"] for t in trades[:2]] == [1000, 500]
-    for t in trades[:2]:
-        client.delete(f"/api/trades/{t['id']}", headers=h)
+    # 記錯了刪掉：股數放回持倉，回傳當時的賺賠
+    back = [client.delete(f"/api/trades/{t['id']}", headers=h).json() for t in trades[:2]]
+    assert back[0]["pnl"] == trades[0]["pnl"] and back[0]["market"] == "tw"
+    again = [x for x in client.get("/api/holdings", headers=h).json() if x["stock_id"] == "2330"]
+    assert [x["shares"] for x in again] == [1500]
+    client.delete(f"/api/holdings/{again[0]['id']}", headers=h)
 
 
 def test_settings_round_trip(client):
@@ -215,4 +219,20 @@ def test_settings_round_trip(client):
     assert client.put("/api/settings", headers=h, json=body).json()["capital"] == 1000000
     got = client.get("/api/settings", headers=h).json()
     assert got["stage4"] is False and got["core_swap"]["to"] == "0050"
+    assert "stage4" in got["_stored"] and got["plan"] == "half"
+    # 6 折填成 6 或 60 都當 0.6；不認得的配法擋掉
+    assert client.put("/api/settings", headers=h, json={**body, "fee_discount": 6}).json()["fee_discount"] == 0.6
+    assert client.put("/api/settings", headers=h, json={**body, "fee_discount": 60}).json()["fee_discount"] == 0.6
+    assert client.put("/api/settings", headers=h, json={**body, "plan": "yolo"}).status_code == 422
     client.put("/api/settings", headers=h, json={})
+
+
+def test_stop_alert_follows_ex_dividend():
+    """停損價是買進那天的價格；除息後股價掉一截不算跌破。"""
+    from twswing.web.api import adj_ratio
+    c = pd.Series([95.0, 95.0, 96.0], index=pd.to_datetime(["2026-01-02", "2026-01-05", "2026-01-06"]))
+    raw = pd.Series([100.0, 100.0, 96.0], index=c.index)  # 1/6 除息 5 元：還原價 96、實際價 96
+    # 1/2 買在 100、停損 97：除息後相當於 97×0.95=92.15，收盤 96 沒有跌破
+    stop_now = 97 * adj_ratio(c, raw, "2026-01-02") / (96 / 96)
+    assert stop_now == pytest.approx(92.15)
+    assert adj_ratio(c, raw, None) == pytest.approx(0.95)
