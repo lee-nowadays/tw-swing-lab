@@ -259,7 +259,8 @@ def update(store, days: list[str], http: Http | None = None, verbose: bool = Tru
         if not sbl.empty:
             db.upsert(store, db.credit, sbl)
         if total:
-            updates.setdefault(d, {})["margin"] = total
+            _save_chips(store, {d: {"margin": total}})  # 每天存一次，中途停掉也不用從頭補
+            chips.setdefault(d, {})["margin"] = total
         notes += [f"{d} {x}" for x in n]
         if verbose:
             print(f"籌碼 {d}：融資券 {len(margin)} 檔、借券 {len(sbl)} 檔", flush=True)
