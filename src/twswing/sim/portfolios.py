@@ -145,19 +145,21 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
     return [State(cash=capital * w, equity=capital * w) for w, _ in sleeves(pid, ctx)]
 
 
-def engine_for(ctx: Context, strat, stop_mode: str | None = None) -> Engine:
-    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode)
+def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None) -> Engine:
+    return Engine(ctx.book, strat, stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions)
 
 
 def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
-                  stop_mode: str | None = None, rebalance: str | None = None, stats: dict | None = None):
+                  stop_mode: str | None = None, rebalance: str | None = None, stats: dict | None = None,
+                  actions: dict | None = None):
     """跑一個組合，回傳 (每日淨值 Series, 成交紀錄)。states 會被更新。
 
     stop_mode、rebalance 沒給就用 ctx.cfg 的設定。stats 有給的話，會填入沒成交的次數統計。
+    actions：每天往前跑時才給（除權息、分割），回測不用，見 Engine。
     """
     rebalance = rebalance or ctx.cfg.rebalance
     sl = sleeves(pid, ctx)
-    engines = [engine_for(ctx, strat, stop_mode) for _, strat in sl]
+    engines = [engine_for(ctx, strat, stop_mode, actions) for _, strat in sl]
     if rebalance == "annual" and len(sl) > 1:
         curve, trades = _run_rebalanced(engines, [w for w, _ in sl], states, start, end)
     else:

@@ -29,7 +29,9 @@ from twswing.data.finmind import FinMindClient
 from twswing.sim.engine import State, Trade
 from twswing.sim.portfolios import CONFIG_PATH, Context, StrategyConfig, new_state, portfolio_defs, run_portfolio
 from twswing.universe import is_common_stock
+from twswing.sim.paper import actions_by_date, rule_reason
 from twswing.web import db
+from twswing.web import paper as paper_account
 from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind
 from twswing.web.trading_calendar import fetch_tw_holidays
 
@@ -128,12 +130,7 @@ def load_panel(engine, day: str):
 # ---------- 今天的結論 ----------
 
 def etf_reason(ctx: Context, i: int) -> str:
-    r = ctx.cfg.etf_rule
-    m = ctx.panel.market.iloc[i]
-    if r.kind == "ma":
-        ma = ctx.panel.market.rolling(r.n).mean().iloc[i]
-        return f"加權 {m:,.0f} 在 {r.n} 日線 {ma:,.0f} 之{'上' if m >= ma else '下'}（{m / ma - 1:+.1%}）"
-    return r.describe()
+    return rule_reason(ctx, i)
 
 
 def build_today(ctx: Context) -> tuple[dict, list[dict]]:
@@ -199,6 +196,10 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
 
 def step_portfolios(engine, ctx: Context, day: str) -> None:
     existing = {r["id"]: r for r in db.read_df(engine, select(db.portfolios)).to_dict("records")}
+    last = [r["updated_on"] for r in existing.values() if r["updated_on"] and not paper_account.is_paper(r["id"])]
+    acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > min(last or [day]))
+                      .where(db.corporate_actions.c.date <= day))
+    actions = actions_by_date(acts)
     for d in portfolio_defs():
         if d.needs_stocks and not ctx.has_stocks:
             continue
@@ -212,7 +213,7 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
             started = row["started_on"]
             if row["updated_on"] and row["updated_on"] >= day:
                 continue
-        curve, trades = run_portfolio(d.id, ctx, states, start=started)
+        curve, trades = run_portfolio(d.id, ctx, states, start=started, actions=actions)
         db.upsert(engine, db.portfolios, [{
             "id": d.id, "name": d.name, "description": d.description, "started_on": started,
             "state": {"sleeves": [s.to_dict() for s in states]}, "updated_on": day,
@@ -223,7 +224,8 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
             with engine.begin() as conn:
                 conn.execute(db.portfolio_trades.insert(), [
                     {"portfolio_id": d.id, "date": t.date, "stock_id": t.sid, "side": t.side, "shares": t.shares,
-                     "price": round(t.price, 4), "reason": t.reason, "pnl": None if t.pnl is None else round(t.pnl)}
+                     "price": round(t.price, 4), "reason": t.reason, "pnl": None if t.pnl is None else round(t.pnl),
+                     "fee": round(t.fee)}
                     for t in trades])
 
 
@@ -243,6 +245,12 @@ def compute_and_store(engine, day: str) -> dict:
     rev_last = None if panel.revenue_high is None else str(panel.revenue_high.dropna(how="all").index.max())
     print(f"個股候選 {len(stocks)} 檔 {' '.join(stocks)}（月營收資料到 {rev_last}）", flush=True)
     step_portfolios(engine, ctx, day)
+    try:  # 模擬帳戶出錯不影響燈號、買點和 10 組模擬組合；錯誤記下來，網站會顯示
+        paper_account.step(engine, ctx, day)
+        db.set_kv(engine, "paper_error", None)
+    except Exception:  # noqa: BLE001
+        print(f"模擬帳戶沒更新：{traceback.format_exc()}", flush=True)
+        db.set_kv(engine, "paper_error", {"date": day, "error": traceback.format_exc(limit=1).strip().splitlines()[-1][:300]})
     return market
 
 

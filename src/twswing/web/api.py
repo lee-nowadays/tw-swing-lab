@@ -26,6 +26,7 @@ from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.web import db
+from twswing.web import paper as paper_account
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
 
@@ -556,6 +557,7 @@ def list_portfolios():
     eq = db.read_df(e, select(db.portfolio_equity).order_by(db.portfolio_equity.c.date))
     bt = db.get_kv(e, "backtest", {}) or {}
     bt_by_id = {p["id"]: p for p in bt.get("portfolios", [])}
+    rows = [r for r in rows if not paper_account.is_paper(r["id"])]  # 模擬帳戶在「我的」另外顯示
     for r in rows:
         s = eq[eq["portfolio_id"] == r["id"]]
         r["equity"] = float(s["equity"].iloc[-1]) if not s.empty else None
@@ -593,6 +595,39 @@ def portfolio_detail(pid: str):
     b = next((p for p in bt.get("portfolios", []) if p["id"] == pid), {})
     return {"equity": records(eq), "trades": records(tr), "positions": positions,
             "backtest_monthly": b.get("monthly", [])}
+
+
+# ---------- 模擬帳戶 ----------
+
+class PaperIn(BaseModel):
+    main: str | None = Field(default=None, max_length=20)  # 網站先顯示哪個配法
+    capital: float | None = Field(default=None, gt=0)  # 改本金＝重新開始一輪
+
+
+def core_weight() -> float:
+    try:
+        return float(json.loads(CONFIG_PATH.read_text(encoding="utf-8")).get("core_weight", 0.7))
+    except (OSError, ValueError):
+        return 0.7
+
+
+@app.get("/api/paper", dependencies=[Depends(check_key)])
+def read_paper():
+    e = engine()
+    out = paper_account.view(e, core_weight())
+    out["error"] = db.get_kv(e, "paper_error")
+    out["last_run"] = db.get_kv(e, "last_run")
+    out["calendar"] = calendar_info(tw_holidays(e))
+    return out
+
+
+@app.put("/api/paper", dependencies=[Depends(check_key)])
+def write_paper(body: PaperIn):
+    try:
+        cfg = paper_account.set_config(engine(), main=body.main, capital=body.capital)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"capital": cfg["capital"], "main": cfg["main"], "round": cfg["round"]}
 
 
 @app.get("/api/chart/{sid}", dependencies=[Depends(check_key)])

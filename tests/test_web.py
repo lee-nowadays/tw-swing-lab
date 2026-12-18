@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from synthetic import fake_universe
 from twswing.data.store import Store
-from twswing.web import api, daily, db
+from twswing.web import api, daily, db, paper
 
 
 @pytest.fixture(scope="module")
@@ -49,7 +49,7 @@ def test_daily_results(engine):
     picks = db.read_df(engine, select(db.picks).where(db.picks.c.date == "2026-12-16"))
     assert (picks["kind"] == "stock").sum() <= daily.MAX_STOCK_PICKS
     pf = db.read_df(engine, select(db.portfolios))
-    assert len(pf) == 10
+    assert (~pf["id"].str.startswith("paper")).sum() == 10
     eq = db.read_df(engine, select(db.portfolio_equity))
     assert eq.groupby("portfolio_id")["date"].max().eq("2026-12-16").all()
 
@@ -237,3 +237,50 @@ def test_stop_alert_follows_ex_dividend():
     stop_now = 97 * adj_ratio(c, raw, "2026-01-02") / (96 / 96)
     assert stop_now == pytest.approx(92.15)
     assert adj_ratio(c, raw, None) == pytest.approx(0.95)
+
+
+# ---------- 模擬帳戶 ----------
+
+def test_paper_accounts_run_every_day(engine):
+    pf = db.read_df(engine, select(db.portfolios))
+    acc = pf[pf["id"].str.startswith("paper1_")]
+    assert sorted(acc["id"]) == sorted(f"paper1_{k}" for k in ("stocks", "half", "seventy", "all", "hold0050"))
+    assert set(acc["started_on"]) == {"2026-12-15"} and set(acc["updated_on"]) == {"2026-12-16"}
+    tr = db.read_df(engine, select(db.portfolio_trades).where(db.portfolio_trades.c.portfolio_id.like("paper1_%")))
+    buys = tr[tr["side"] == "buy"]
+    assert len(buys) and buys["date"].eq("2026-12-16").all()  # 12/15 收盤決定，12/16 開盤成交
+    assert (buys["fee"] >= 20).all() and buys["sleeve"].notna().all() and buys["reason"].str.len().gt(0).all()
+
+
+def test_paper_api(client):
+    h = {"x-api-key": "secret"}
+    d = client.get("/api/paper", headers=h).json()
+    assert d["config"]["main"] == "stocks" and d["config"]["capital"] == 1_000_000
+    acc = {a["id"]: a for a in d["accounts"]}
+    assert acc["hold0050"]["benchmark"] and acc["half"]["curve"][0]["date"] == "2026-12-15"
+    assert abs(acc["half"]["curve"][0]["equity"] - 1_000_000) < 1
+    det = d["detail"]["half"]
+    assert det["positions"] and all(p["name"] and p["close"] for p in det["positions"])
+    assert abs(sum(p["value"] for p in det["positions"]) + det["cash"] - det["equity"]) < 1
+    assert det["fees_total"] > 0 and det["trades"][0]["name"]
+    # 「策略回測」的 10 組不包含模擬帳戶
+    assert not [p for p in client.get("/api/portfolios", headers=h).json()["portfolios"] if p["id"].startswith("paper")]
+
+
+def test_paper_restart_and_main(client, engine):
+    h = {"x-api-key": "secret"}
+    assert client.put("/api/paper", headers=h, json={"main": "nope"}).status_code == 422
+    assert client.put("/api/paper", headers=h, json={"capital": 50}).status_code == 422
+    r = client.put("/api/paper", headers=h, json={"capital": 500_000, "main": "half"}).json()
+    assert r == {"capital": 500_000, "main": "half", "round": 2}
+    d = client.get("/api/paper", headers=h).json()
+    assert d["config"]["restart_pending"] and all(a["equity"] is None for a in d["accounts"]) and d["detail"] == {}
+    daily.compute_and_store(engine, "2026-12-16")
+    d = client.get("/api/paper", headers=h).json()
+    acc = {a["id"]: a for a in d["accounts"]}
+    assert acc["half"]["started_on"] == "2026-12-16" and acc["half"]["equity"] == 500_000
+    assert d["detail"]["half"]["orders"]  # 第一天收盤排好明天開盤的單
+    assert not d["config"]["restart_pending"]
+    # 舊的一輪留在資料庫
+    assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 5
+    paper.set_config(engine, main="stocks")

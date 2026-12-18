@@ -13,7 +13,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
       <span>個股</span>
     </RouterLink>
-    <RouterLink to="/today" :class="{ on: mine }">
+    <RouterLink to="/paper" :class="{ on: mine }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg>
       <span>我的</span>
       <b v-if="alertCount" class="badge" :aria-label="`${alertCount} 檔該賣`">{{ alertCount }}</b>
@@ -29,7 +29,7 @@ import { getToday } from "./api.js";
 const route = useRoute();
 // 表格多的頁面用寬版；自己的操作、持倉維持手機寬度
 const wide = computed(() => route.path === "/" || ["/screen", "/stock", "/exposure"].some((p) => route.path.startsWith(p)));
-const mine = computed(() => ["/today", "/holdings", "/exposure", "/details"].includes(route.path));
+const mine = computed(() => ["/paper", "/today", "/holdings", "/exposure", "/details"].includes(route.path));
 
 // 持倉分頁上的數字：有幾檔該賣。讀不到就不顯示，不影響其他頁。
 const alertCount = ref(0);

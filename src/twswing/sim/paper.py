@@ -1,0 +1,182 @@
+"""模擬帳戶：每天收盤後照網站的配法自己「下單」，隔天開盤成交，不動真錢。
+
+和回測用同一套引擎（sim/engine.py）：收盤決定、隔天開盤成交、扣手續費、證交稅、滑價。
+不一樣的是它每天往前跑一天，所以除權息要另外處理（股利入帳、分割調股數），見 Engine.apply_actions。
+
+幾種配法同時跑、同一天開始、同樣本金，網站上可以切換來比：
+- stocks：七成跟 ETF 規則、三成個股（網站留下來的型態，最多 5 檔）
+- half：一半跟規則、一半一直拿 0050，每年 1 月第一個交易日調回一半一半
+- seventy：七成跟規則、三成 0050，每年 1 月調回
+- all：全部跟規則
+- hold0050：第一天全部買 0050 一直抱（比較基準）
+這個模組只有計算，不碰資料庫；存取在 twswing.web.paper。
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Callable
+
+import pandas as pd
+
+from twswing.analysis.etf import EtfStrategy
+from twswing.sim.engine import Book, Engine, Order, State, Trade
+from twswing.sim.portfolios import Context, _run_rebalanced
+
+DEFAULT_CAPITAL = 1_000_000
+DEFAULT_MAIN = "stocks"
+BENCHMARK = "hold0050"
+
+SLEEVE_NAMES = {"rule": "跟規則", "0050": "固定 0050", "stocks": "個股", "cash": "現金"}
+
+
+@dataclass(frozen=True)
+class Plan:
+    id: str
+    name: str
+    description: str
+    parts: tuple[tuple[str, float], ...]  # (哪一份, 比例)；比例 None 表示用設定檔的 core_weight
+    rebalance: str = "none"  # none / annual / config（照設定檔）
+
+
+def plans(core_weight: float = 0.7) -> dict[str, Plan]:
+    cw = round(core_weight, 4)
+    out = [
+        Plan("stocks", "七成跟規則＋個股",
+             f"{cw:.0%} 跟 ETF 規則（0050／00631L 互換），{1 - cw:.0%} 買網站列出的個股，最多 5 檔，跌破停損或均線就賣",
+             (("rule", cw), ("stocks", round(1 - cw, 4))), "config"),
+        Plan("half", "一半跟規則、一半 0050", "一半跟 ETF 規則，一半一直拿 0050，每年 1 月調回一半一半",
+             (("rule", 0.5), ("0050", 0.5)), "annual"),
+        Plan("seventy", "七成跟規則、三成 0050", "七成跟 ETF 規則，三成一直拿 0050，每年 1 月調回",
+             (("rule", 0.7), ("0050", 0.3)), "annual"),
+        Plan("all", "全部跟規則", "全部跟 ETF 規則，在 0050 和 00631L 之間換", (("rule", 1.0),)),
+        Plan(BENCHMARK, "一直拿 0050", "第一天全部買 0050，之後都不動（比較基準）", (("0050", 1.0),)),
+    ]
+    return {p.id: p for p in out}
+
+
+def rule_reason(ctx: Context, i: int) -> str:
+    """ETF 規則在第 i 天收盤的狀態，例如「加權 38,267 在 200 日線 42,135 之下（-9.2%）」。"""
+    r = ctx.cfg.etf_rule
+    m = ctx.panel.market
+    if r.kind == "ma" and i >= 0:
+        ma = m.rolling(r.n).mean().iloc[i]
+        if pd.notna(ma) and ma > 0:
+            v = m.iloc[i]
+            return f"加權 {v:,.0f} 在 {r.n} 日線 {ma:,.0f} 之{'上' if v >= ma else '下'}（{v / ma - 1:+.1%}）"
+    return r.describe()
+
+
+class ExplainedEtf(EtfStrategy):
+    """和 EtfStrategy 一樣持有目標資產，但每筆單寫清楚為什麼（成交紀錄上看得到）。"""
+
+    def __init__(self, targets: pd.Series, explain: Callable[[int, str], str]):
+        super().__init__(targets)
+        self.explain = explain
+
+    def decide(self, i: int, book: Book, state: State) -> list[Order]:
+        orders = super().decide(i, book, state)
+        target = self.targets[i] if i < len(self.targets) else ""
+        for o in orders:
+            o.reason = self.explain(i, target)
+        return orders
+
+
+def sleeve_strategy(kind: str, ctx: Context):
+    if kind == "rule":
+        on, off = ctx.cfg.etf_rule.on, ctx.cfg.etf_rule.off or "現金"
+        band = ctx.cfg.etf_rule.band
+
+        def explain(i: int, target: str) -> str:
+            want = target or "現金"
+            side = f"站上 {ctx.cfg.etf_rule.n} 日線 {band:.0%} 以上拿 {on}" if want == on else \
+                f"跌破 {ctx.cfg.etf_rule.n} 日線 {band:.0%} 以上拿 {off}"
+            return f"ETF 規則：{rule_reason(ctx, i)}，{side}"
+        return ExplainedEtf(ctx.etf_targets, explain)
+    if kind == "0050":
+        return ExplainedEtf(pd.Series("0050", index=ctx.panel.dates), lambda i, t: "這一份固定拿 0050")
+    if kind == "stocks":
+        params = ctx.satellite_params()
+        if params and ctx.has_stocks:
+            return ctx.stock_strategy(params)
+        # 沒有個股資料或沒有留下的型態：這一份放現金
+        return EtfStrategy(pd.Series("", index=ctx.panel.dates))
+    raise KeyError(kind)
+
+
+def new_states(plan: Plan, capital: float) -> list[State]:
+    return [State(cash=capital * w, equity=capital * w) for _, w in plan.parts]
+
+
+def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
+                actions: dict | None = None) -> tuple[pd.Series, list[Trade]]:
+    """往前跑一個模擬帳戶，回傳 (每日淨值, 成交紀錄)。states 會被更新。"""
+    engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), stop_mode=ctx.cfg.stop_mode, actions=actions,
+                      label=SLEEVE_NAMES.get(kind, kind))
+               for kind, _ in plan.parts]
+    rebalance = ctx.cfg.rebalance if plan.rebalance == "config" else plan.rebalance
+    if rebalance == "annual" and len(engines) > 1:
+        curve, trades = _run_rebalanced(engines, [w for _, w in plan.parts], states, start, end)
+        for t in trades:
+            if t.reason == "年度再平衡":
+                t.reason = "每年 1 月第一個交易日把比例調回來"
+    else:
+        curves, trades = [], []
+        for eng, st in zip(engines, states):
+            c, tr = eng.run(st, start, end)
+            curves.append(pd.Series(dict(c), dtype=float))
+            trades += tr
+        curve = pd.concat(curves, axis=1).ffill().sum(axis=1) if curves else pd.Series(dtype=float)
+    order = {"dividend": 0, "split": 0, "sell": 1, "buy": 2}
+    return curve, sorted(trades, key=lambda t: (t.date, order.get(t.side, 3)))
+
+
+def actions_by_date(df: pd.DataFrame) -> dict[str, list[tuple[str, str, float, float]]]:
+    """corporate_actions 表（stock_id, date, kind, before_price, after_price）轉成 Engine 要的格式。"""
+    out: dict[str, list[tuple[str, str, float, float]]] = {}
+    if df is None or df.empty:
+        return out
+    for r in df.itertuples(index=False):
+        out.setdefault(str(r.date), []).append((str(r.stock_id), str(r.kind), float(r.before_price), float(r.after_price)))
+    return out
+
+
+def merged_positions(states: list[State], plan: Plan) -> list[dict]:
+    """各份資金的持股合在一起（跟規則和固定 0050 可能都拿 0050）。"""
+    by: dict[str, dict] = {}
+    for st, (kind, _) in zip(states, plan.parts):
+        for pos in st.positions.values():
+            d = by.setdefault(pos.sid, {"stock_id": pos.sid, "shares": 0, "cost_total": 0.0, "stop": None,
+                                       "entry_date": pos.entry_date, "sleeves": []})
+            d["shares"] += pos.shares
+            d["cost_total"] += pos.shares * pos.entry_price
+            d["entry_date"] = min(d["entry_date"], pos.entry_date)
+            if pos.stop is not None:
+                d["stop"] = round(pos.stop, 2)
+            name = SLEEVE_NAMES.get(kind, kind)
+            if name not in d["sleeves"]:
+                d["sleeves"].append(name)
+    out = []
+    for d in by.values():
+        d["cost"] = d.pop("cost_total") / d["shares"] if d["shares"] else None
+        out.append(d)
+    return out
+
+
+def pending_orders(states: list[State], plan: Plan) -> list[dict]:
+    """明天開盤要做的單（收盤後排好的）。"""
+    out = []
+    for st, (kind, _) in zip(states, plan.parts):
+        held = st.positions
+        for o in st.pending:
+            if o.side == "buy" and o.sid in held and not o.add:
+                continue
+            out.append({"stock_id": o.sid, "side": o.side, "reason": o.reason,
+                        "shares": held[o.sid].shares if o.side == "sell" and o.sid in held else None,
+                        # 用掉這一份全部的錢時，金額大約是這一份現在的淨值
+                        "value": round(st.equity) if o.side == "buy" and o.value is None else
+                        (None if o.value is None else round(o.value)),
+                        "stop": None if o.stop is None or math.isnan(o.stop) else round(o.stop, 2),
+                        "sleeve": SLEEVE_NAMES.get(kind, kind)})
+    return out

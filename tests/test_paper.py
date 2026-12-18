@@ -1,0 +1,132 @@
+"""模擬帳戶：每天往前跑一天要和一口氣跑完一樣；除權息、分割、手續費、理由都要記對。"""
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from twswing.analysis.panel import build_panel
+from twswing.sim import paper
+from twswing.sim.engine import Book, Engine, Order, State
+from twswing.sim.portfolios import Context, StrategyConfig
+
+from synthetic import fake_universe
+
+
+def bars(sid, closes, start="2020-01-01", opens=None):
+    dates = pd.bdate_range(start, periods=len(closes)).strftime("%Y-%m-%d")
+    closes = np.asarray(closes, float)
+    opens = closes if opens is None else np.asarray(opens, float)
+    return pd.DataFrame({"stock_id": sid, "date": dates, "open": opens, "high": np.maximum(opens, closes),
+                         "low": np.minimum(opens, closes), "close": closes, "volume": 1000, "turnover": 1000 * closes})
+
+
+class Script:
+    def __init__(self, orders):
+        self.orders = orders
+
+    def decide(self, i, book, state):
+        return self.orders.get(i, [])
+
+
+def test_dividend_goes_to_cash_and_stop_follows():
+    # 第 3 天除息 2 元：開盤 98（前一天收盤 100，參考價 98）
+    stock = bars("2330", [100, 100, 100, 98, 98], opens=[100, 100, 100, 98, 98])
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 5), stock])))
+    acts = {book.dates[3]: [("2330", "dividend", 100.0, 98.0)]}
+    eng = Engine(book, Script({0: [Order("2330", "buy", value=50_000, stop=90.0)]}), stop_mode="close", actions=acts)
+    st = State(cash=100_000)
+    curve, trades = eng.run(st)
+    div = [t for t in trades if t.side == "dividend"]
+    shares = st.positions["2330"].shares
+    assert len(div) == 1 and div[0].pnl == shares * 2.0 and div[0].fee == 0
+    assert abs(st.positions["2330"].stop - 90 * 0.98) < 1e-9
+    # 除息前後淨值不變（股利進現金、股價少 2 元）
+    assert abs(curve[3][1] - curve[2][1]) < 1e-6
+
+
+def test_split_changes_shares_not_value():
+    etf = bars("0050", [200, 200, 50, 50], opens=[200, 200, 50, 50])
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), etf])))
+    acts = {book.dates[2]: [("0050", "split", 200.0, 50.0)]}
+    eng = Engine(book, Script({0: [Order("0050", "buy", value=None)]}), actions=acts)
+    st = State(cash=100_000)
+    curve, trades = eng.run(st)
+    before = [t for t in trades if t.side == "buy"][0].shares
+    assert st.positions["0050"].shares == before * 4
+    assert abs(curve[2][1] - curve[1][1]) < 1e-6
+    assert [t.side for t in trades] == ["buy", "split"]
+
+
+def test_fees_and_sleeve_on_trades():
+    stock = bars("1101", [10, 10, 11, 12], opens=[10, 10, 11, 12])
+    book = Book(build_panel(pd.concat([bars("TAIEX", [100] * 4), stock])))
+    eng = Engine(book, Script({0: [Order("1101", "buy", value=50_000)], 2: [Order("1101", "sell")]}), label="個股")
+    _, trades = eng.run(State(cash=100_000))
+    buy, sell = trades
+    assert buy.fee == max(20, buy.shares * buy.price * 0.001425 * 0.6)
+    assert abs(sell.fee - (max(20, sell.shares * sell.price * 0.001425 * 0.6) + sell.shares * sell.price * 0.003)) < 1e-6
+    assert buy.sleeve == sell.sleeve == "個股"
+
+
+def _ctx(start="2023-06-01"):
+    prices, inst, rev, info = fake_universe(40, start=start)
+    panel = build_panel(prices, None, inst, rev, info)
+    return Context(panel, StrategyConfig.load())
+
+
+def test_daily_steps_match_one_run_for_every_plan():
+    ctx = _ctx()
+    dates = ctx.book.dates
+    first = dates[-260]
+    for plan in paper.plans(ctx.cfg.core_weight).values():
+        a = paper.new_states(plan, 1_000_000)
+        curve_a, trades_a = paper.run_account(plan, ctx, a, start=first)
+        b = paper.new_states(plan, 1_000_000)
+        curve_b, trades_b = [], []
+        for d in dates[dates.index(first):]:
+            b = [State.from_dict(json.loads(json.dumps(s.to_dict()))) for s in b]  # 每天存進資料庫再讀出來
+            c, t = paper.run_account(plan, ctx, b, start=first, end=d)
+            curve_b.append(c)
+            trades_b += t
+        curve_b = pd.concat(curve_b)
+        assert np.allclose(curve_a.to_numpy(), curve_b.to_numpy()), plan.id
+        assert [(t.date, t.sid, t.side, t.shares) for t in trades_a] == [(t.date, t.sid, t.side, t.shares) for t in trades_b]
+        assert all(t.reason and t.sleeve for t in trades_a), plan.id
+        assert all(t.fee > 0 for t in trades_a if t.side in ("buy", "sell"))
+
+
+def test_plans_start_with_capital_and_explain_etf_trades():
+    ctx = _ctx()
+    plans = paper.plans(ctx.cfg.core_weight)
+    first = ctx.book.dates[-60]
+    st = paper.new_states(plans["half"], 1_000_000)
+    assert sum(s.cash for s in st) == 1_000_000
+    curve, trades = paper.run_account(plans["half"], ctx, st, start=first)
+    buys = [t for t in trades if t.side == "buy"]
+    assert {t.sleeve for t in buys} >= {"跟規則", "固定 0050"}
+    assert any(t.reason.startswith("ETF 規則：加權") for t in buys)
+    pos = paper.merged_positions(st, plans["half"])
+    assert sum(p["shares"] for p in pos) > 0 and all(p["cost"] > 0 for p in pos)
+    # 個股那份：最多 5 檔、每檔有停損
+    st = paper.new_states(plans["stocks"], 1_000_000)
+    paper.run_account(plans["stocks"], ctx, st, start=ctx.book.dates[-200])
+    stocks = [p for p in paper.merged_positions(st, plans["stocks"]) if "個股" in p["sleeves"]]
+    assert len(stocks) <= 5 and all(p["stop"] for p in stocks)
+
+
+def test_pending_orders_describe_tomorrow():
+    ctx = _ctx()
+    plan = paper.plans()["all"]
+    st = paper.new_states(plan, 1_000_000)
+    paper.run_account(plan, ctx, st, start=ctx.book.dates[-1])  # 第一天收盤：排好明天開盤買
+    orders = paper.pending_orders(st, plan)
+    assert len(orders) == 1 and orders[0]["side"] == "buy" and orders[0]["value"] == 1_000_000
+    assert orders[0]["stock_id"] in ("0050", "00631L") and orders[0]["reason"].startswith("ETF 規則")
+
+
+def test_actions_by_date():
+    df = pd.DataFrame([{"stock_id": "0050", "date": "2026-07-01", "kind": "dividend", "before_price": 60.0,
+                        "after_price": 59.0}])
+    assert paper.actions_by_date(df) == {"2026-07-01": [("0050", "dividend", 60.0, 59.0)]}
+    assert paper.actions_by_date(df.iloc[0:0]) == {}

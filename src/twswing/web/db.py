@@ -147,7 +147,9 @@ portfolio_trades = Table(
     Column("shares", Integer),
     Column("price", Float),
     Column("reason", Text),
-    Column("pnl", Float),
+    Column("pnl", Float),  # 賣出：扣費用後賺賠；除權息：股利金額
+    Column("fee", Float),  # 手續費加證交稅
+    Column("sleeve", Text),  # 模擬帳戶：哪一份資金（跟規則、固定 0050、個股）
 )
 
 trades = Table(  # 你自己的賣出紀錄：按「我賣了」時寫入，算實際賺賠

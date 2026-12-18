@@ -72,6 +72,8 @@ class Trade:
     price: float
     reason: str
     pnl: float | None = None
+    fee: float = 0.0  # 這筆的手續費加證交稅
+    sleeve: str = ""  # 哪一份資金（模擬帳戶用：跟規則、固定 0050、個股）
 
 
 @dataclass
@@ -145,9 +147,17 @@ class Strategy(Protocol):
 
 class Engine:
     def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs(),
-                 stop_mode: str = "intraday", price_limits: bool = True):
+                 stop_mode: str = "intraday", price_limits: bool = True,
+                 actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = ""):
+        """actions：{日期: [(股票, 種類, 除權息前收盤, 參考價)]}，只有「每天往前跑」的模擬要給。
+
+        回測用的是整段還原價，股利已經算在價格裡；每天往前跑時，持有的部位是用當時的價格買的，
+        除權息那天要把股利放進現金（分割則調整股數），停損價也跟著還原，才不會少算股利或誤觸停損。
+        """
         if stop_mode not in STOP_MODES:
             raise ValueError(stop_mode)
+        self.actions = actions or {}
+        self.label = label
         self.book = book
         self.strategy = strategy
         self.costs = costs
@@ -182,7 +192,8 @@ class Engine:
         fee = self.costs.commission(value) + self.costs.tax(pos.sid, value)
         state.cash += value - fee
         cost_basis = pos.shares * pos.entry_price
-        trades.append(Trade(self.book.dates[i], pos.sid, "sell", pos.shares, price, reason, value - fee - cost_basis))
+        trades.append(Trade(self.book.dates[i], pos.sid, "sell", pos.shares, price, reason, value - fee - cost_basis,
+                            fee, self.label))
         del state.positions[pos.sid]
 
     def _execute_open(self, i: int, state: State, trades: list[Trade]) -> None:
@@ -239,7 +250,7 @@ class Engine:
             else:
                 stop = o.stop if o.stop is not None and not math.isnan(o.stop) else None
                 state.positions[o.sid] = Position(o.sid, shares, (value + fee) / shares, self.book.dates[i], stop, o.tag)
-            trades.append(Trade(self.book.dates[i], o.sid, "buy", shares, price, o.reason))
+            trades.append(Trade(self.book.dates[i], o.sid, "buy", shares, price, o.reason, None, fee, self.label))
         state.pending = keep
 
     def _check_stops(self, i: int, state: State, trades: list[Trade]) -> None:
@@ -292,10 +303,39 @@ class Engine:
             value = n * price
             fee = self.costs.commission(value) + self.costs.tax(pos.sid, value)
             state.cash += value - fee
-            trades.append(Trade(self.book.dates[i], pos.sid, "sell", n, price, reason, value - fee - n * pos.entry_price))
+            trades.append(Trade(self.book.dates[i], pos.sid, "sell", n, price, reason, value - fee - n * pos.entry_price,
+                                fee, self.label))
             pos.shares -= n
 
+    # ---------- 除權息、分割（每天往前跑的模擬才有） ----------
+    SPLIT_RATIO = 0.6  # 參考價比前一天收盤低四成以上，當成分割或減資：調股數，不是發股利
+
+    def apply_actions(self, i: int, state: State, trades: list[Trade]) -> None:
+        for sid, kind, before, after in self.actions.get(self.book.dates[i], []):
+            pos = state.positions.get(sid)
+            if pos is None or not before or not after or before <= 0 or after <= 0:
+                continue
+            ratio = after / before
+            if abs(ratio - 1) < 1e-9:
+                continue
+            if kind == "split" or ratio < self.SPLIT_RATIO:
+                shares = int(round(pos.shares / ratio))
+                trades.append(Trade(self.book.dates[i], sid, "split", shares - pos.shares, after,
+                                    f"分割或減資：{pos.shares:,} 股變成 {shares:,} 股", None, 0.0, self.label))
+                pos.entry_price *= pos.shares / shares
+                pos.shares = shares
+            else:
+                # 除權息：每股 (前一天收盤 − 參考價) 當成現金股利（除權的配股也用等值現金近似）
+                amount = pos.shares * (before - after)
+                state.cash += amount
+                trades.append(Trade(self.book.dates[i], sid, "dividend", pos.shares, before - after,
+                                    f"除權息，每股 {before - after:.2f} 元入帳", amount, 0.0, self.label))
+            if pos.stop is not None:
+                pos.stop *= ratio
+
     def open_phase(self, i: int, state: State, trades: list[Trade]) -> None:
+        if self.actions:
+            self.apply_actions(i, state, trades)
         self._execute_open(i, state, trades)
 
     def close_phase(self, i: int, state: State, trades: list[Trade]) -> float:
