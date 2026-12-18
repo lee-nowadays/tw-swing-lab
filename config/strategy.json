@@ -22,7 +22,7 @@
       "max_stop": 0.1,
       "opts": {
         "tight": 0.12,
-        "window": 12
+        "window": 8
       }
     },
     "pullback": {
@@ -45,7 +45,7 @@
     },
     "momentum": {
       "pattern": "momentum",
-      "trail_ma": 10,
+      "trail_ma": 50,
       "max_stop": 0.1,
       "opts": {
         "top": 0.95
@@ -56,29 +56,34 @@
       "trail_ma": 20,
       "max_stop": 0.1,
       "opts": {
-        "yoy": 0.0
+        "yoy": 0.2
       }
     },
     "institutional": {
       "pattern": "institutional",
-      "trail_ma": 20,
+      "trail_ma": 50,
       "max_stop": 0.1,
       "opts": {
         "days": 3,
-        "who": "both"
+        "who": "trust"
       }
     }
   },
   "kept": [
-    "revenue"
+    "pullback",
+    "breakout",
+    "revenue",
+    "institutional"
   ],
   "max_positions": 5,
   "core_weight": 0.7,
   "stocks_follow_light": false,
+  "universe_top_n": 250,
+  "stop_mode": "close",
+  "rebalance": "none",
   "meta": {
-    "backtest_at": "2026-12-18T00:35:03+00:00",
+    "backtest_at": "2026-12-18T02:58:57+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
-  },
-  "stop_mode": "close"
+  }
 }
