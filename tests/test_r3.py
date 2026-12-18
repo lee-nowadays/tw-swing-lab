@@ -338,3 +338,15 @@ def test_verdict_and_account_check():
     good = pd.Series(np.cumprod(1 + np.abs(rng.normal(0.001, 0.002, 300))), index=idx)
     a = r3.account_check(base, good, bench, 0.2, reg["thresholds"]["short"], idx[0], idx[-1])
     assert a["reasons"] == [] and a["with_sleeve"]["sharpe"] > a["with_cash"]["sharpe"]
+
+
+def test_post_registration_change_is_disclosed():
+    # 登記後才加的「被 1% 上限截掉的權重型買單隔天補買」要留紀錄：r3 輸出、現有 results/r3.json、登記文件附錄
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    note = r3.POST_REGISTRATION_NOTE
+    assert note in r3.known_biases({}, "測試") and "冒煙測試" in note and "隔天補買" in note
+    assert note in json.loads((root / "results" / "r3.json").read_text(encoding="utf-8"))["known_biases"]
+    assert "## 登記後修改" in (root / "docs" / "r3_registration.md").read_text(encoding="utf-8")

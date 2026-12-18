@@ -1125,6 +1125,15 @@ def path_summary(runs: list[dict], bench: dict, th: dict, cfg: dict) -> dict:
 
 # ---------- 全部 ----------
 
+# 登記後才改的地方（E0：留紀錄；docs/r3_registration.md 最後一節「登記後修改」），known_biases 列一行
+POST_REGISTRATION_NOTE = (
+    "登記後修改（事後加的，留紀錄）：「權重型買單被每筆 ≤ 20 日平均成交值 1% 上限截掉的部分，隔天補買」"
+    "是事前登記（078af47）之後、看過冒煙測試結果（S1、S2-0050 初步不通過）才加的；"
+    "同時套用到現行 ETF 規則等所有權重型模擬（現行規則樣本內 29.6%／−37.3%，跟既有回測結果一樣）；"
+    "改之前和改之後 S1、S2 都不通過；冒煙測試也算進試驗次數。詳見 docs/r3_registration.md「登記後修改」"
+)
+
+
 def known_biases(reg: dict, us_source: str) -> list[str]:
     return [
         "試驗次數：S1 6 次（主選事先固定）；S2 0050 格點 6 組（拿來挑）＋ SPY、QQQ 驗證 2 ＋ 5 天附錄 3；"
@@ -1139,6 +1148,7 @@ def known_biases(reg: dict, us_source: str) -> list[str]:
         "樣本外（2022 以後）的大盤走勢研究者已經看過，不是完全乾淨；這輪的規格是看過前兩輪結果後提的",
         "E8 帳戶檢查用「每天固定比例」近似，實際帳戶的比例會飄",
         "持有中下市或長期停牌的股票照最後收盤價估值，賣掉之前一直佔一格",
+        POST_REGISTRATION_NOTE,
     ]
 
 
