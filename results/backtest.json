@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-18T12:29:05+00:00",
+ "generated_at": "2026-12-18T13:05:05+00:00",
  "data_through": "2026-12-17",
  "periods": {
   "in_sample": [
@@ -708,6 +708,7 @@
    "profit_factor": null
   }
  },
+ "patterns_frozen": true,
  "patterns": {
   "vcp": {
    "name": "VCP 波動收縮突破",
@@ -1312,7 +1313,8 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "out"
   },
   "pullback": {
    "name": "上升趨勢拉回",
@@ -1377,14 +1379,9 @@
      "profit_factor": 0.92
     }
    },
-   "status": "watch",
+   "status": "out",
    "status_reasons": [
-    "這一輪改了拉回的判斷（逐日看有沒有碰到當天均線、收盤離 20 日線最多 15%），改過之後的樣本外已經不乾淨，先觀察",
-    "樣本內後半（2019～2021）年化 19.1%，沒贏 0050 一直抱的 29.7%",
-    "樣本外（2022 起新資金重跑）獲利因子 0.92，低於 1.1",
-    "樣本外（2022 起新資金重跑）年化 -3.2%，不到 0050 同期 22.2% 的一半",
-    "樣本外（2015 一路跑、切 2022 以後）獲利因子 0.96，低於 1.1",
-    "樣本外（2015 一路跑、切 2022 以後）年化 -1.9%，不到 0050 同期 22.4% 的一半"
+    "樣本內後半（2019～2021）年化 19.1%，沒贏 0050 一直抱的 29.7%"
    ],
    "kept": false,
    "in_sample_pass": false,
@@ -1920,7 +1917,8 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "out"
   },
   "breakout": {
    "name": "新高突破",
@@ -1987,6 +1985,7 @@
    },
    "status": "live",
    "status_reasons": [
+    "型態清單凍結：沿用設定檔的參數，繼續實際下單",
     "樣本內、兩種樣本外和成本壓力都過關"
    ],
    "kept": true,
@@ -2474,7 +2473,8 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "live"
   },
   "momentum": {
    "name": "相對強勢動能",
@@ -2875,7 +2875,8 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "out"
   },
   "revenue": {
    "name": "月營收新高",
@@ -3278,7 +3279,8 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "watch"
   },
   "institutional": {
    "name": "法人連續買超",
@@ -3882,14 +3884,16 @@
       }
      }
     }
-   ]
+   ],
+   "searched_status": "watch"
   }
  },
  "known_biases": [
   "營收、法人、除權息的歷史資料只下載了 2015～2026 曾進成交值前 200 名的股票，後來掉出去或下市的資料比較少，個股回測偏樂觀（存活者偏差）",
   "ETF 規則是從 88 條規則裡挑樣本內年化最高的（樣本內只有 7 筆交易），樣本內數字偏樂觀；這一輪凍結不重挑",
   "樣本外（2022 以後）的數字已經看過、拿來刪型態，不再是乾淨的樣本外，看起來會比實際好",
-  "沒有算零股、限價買不到、處置股和注意股"
+  "沒有算零股、限價買不到、處置股和注意股",
+  "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看"
  ],
  "portfolios": [
   {
@@ -13391,44 +13395,43 @@
    "in_sample": {
     "start": "2015-01-05",
     "end": "2021-12-30",
-    "final": 2328302,
-    "total_return": 3.6566,
-    "cagr": 0.2464,
-    "max_drawdown": -0.3301,
-    "sharpe": 1.09,
-    "trades": 142,
-    "win_rate": 0.401,
-    "profit_factor": 2.45
+    "final": 2320060,
+    "total_return": 3.6401,
+    "cagr": 0.2458,
+    "max_drawdown": -0.3571,
+    "sharpe": 1.06,
+    "trades": 204,
+    "win_rate": 0.348,
+    "profit_factor": 2.08
    },
    "out_of_sample": {
     "start": "2022-01-03",
     "end": "2026-12-17",
-    "final": 8626415,
-    "total_return": 2.6926,
-    "cagr": 0.3018,
-    "max_drawdown": -0.4434,
+    "final": 8711391,
+    "total_return": 2.7482,
+    "cagr": 0.3057,
+    "max_drawdown": -0.4405,
     "sharpe": 0.9,
-    "trades": 77,
-    "win_rate": 0.377,
-    "profit_factor": 7.31
+    "trades": 159,
+    "win_rate": 0.39,
+    "profit_factor": 7.09
    },
    "all": {
     "start": "2015-01-05",
     "end": "2026-12-17",
-    "final": 8626415,
-    "total_return": 16.2528,
-    "cagr": 0.2692,
-    "max_drawdown": -0.4434,
+    "final": 8711391,
+    "total_return": 16.4228,
+    "cagr": 0.2702,
+    "max_drawdown": -0.4405,
     "sharpe": 0.95,
-    "trades": 219,
-    "win_rate": 0.393,
-    "profit_factor": 6.51
+    "trades": 363,
+    "win_rate": 0.366,
+    "profit_factor": 6.12
    },
    "fills_skipped": {
-    "buy_stop_too_far": 4389,
     "sell_locked_limit_down": 1,
-    "buy_gap_up": 1,
-    "buy_no_open": 3,
+    "buy_no_cash": 1,
+    "buy_gap_up": 4,
     "buy_open_below_stop": 1
    }
   },
@@ -13440,43 +13443,41 @@
    "in_sample": {
     "start": "2015-01-05",
     "end": "2021-12-30",
-    "final": 796059,
-    "total_return": 0.5921,
-    "cagr": 0.0689,
-    "max_drawdown": -0.3666,
-    "sharpe": 0.45,
-    "trades": 311,
-    "win_rate": 0.299,
-    "profit_factor": 1.3
+    "final": 672135,
+    "total_return": 0.3443,
+    "cagr": 0.0433,
+    "max_drawdown": -0.4111,
+    "sharpe": 0.31,
+    "trades": 420,
+    "win_rate": 0.312,
+    "profit_factor": 1.13
    },
    "out_of_sample": {
     "start": "2022-01-03",
     "end": "2026-12-17",
-    "final": 1431648,
-    "total_return": 0.8051,
-    "cagr": 0.1267,
-    "max_drawdown": -0.2121,
-    "sharpe": 0.77,
-    "trades": 187,
-    "win_rate": 0.353,
-    "profit_factor": 1.59
+    "final": 1673010,
+    "total_return": 1.507,
+    "cagr": 0.2039,
+    "max_drawdown": -0.3094,
+    "sharpe": 0.96,
+    "trades": 273,
+    "win_rate": 0.348,
+    "profit_factor": 1.62
    },
    "all": {
     "start": "2015-01-05",
     "end": "2026-12-17",
-    "final": 1431648,
-    "total_return": 1.8633,
-    "cagr": 0.092,
-    "max_drawdown": -0.3666,
-    "sharpe": 0.57,
-    "trades": 498,
-    "win_rate": 0.319,
-    "profit_factor": 1.45
+    "final": 1673010,
+    "total_return": 2.346,
+    "cagr": 0.1064,
+    "max_drawdown": -0.4447,
+    "sharpe": 0.58,
+    "trades": 693,
+    "win_rate": 0.326,
+    "profit_factor": 1.4
    },
    "fills_skipped": {
-    "buy_stop_too_far": 4474,
-    "buy_no_open": 1,
-    "buy_gap_up": 1
+    "buy_gap_up": 6
    }
   }
  ],
@@ -13772,7 +13773,7 @@
   "rebalance": "none",
   "skip_if_stop_capped": false,
   "meta": {
-   "backtest_at": "2026-12-18T02:58:57+00:00",
+   "backtest_at": "2026-12-18T12:29:05+00:00",
    "data_through": "2026-12-17",
    "stocks_tested": true
   }
