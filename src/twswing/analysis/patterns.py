@@ -62,6 +62,7 @@ class Signals:
     entry: pd.DataFrame
     stop: pd.DataFrame
     reason: str
+    capped: pd.DataFrame | None = None  # 型態算出的停損比 max_stop 還遠、被截到上限的格子
 
 
 class Features:
@@ -92,6 +93,13 @@ class Features:
         stop = stop.where(stop < self.c * 0.995)  # 停損價高於收盤價沒有意義
         return stop.fillna(floor).clip(lower=floor)
 
+    def too_far(self, stop: pd.DataFrame, max_stop: float) -> pd.DataFrame:
+        """型態算出的停損比 max_stop 還遠（cap_stop 會把它截到上限）。"""
+        return stop.where(stop < self.c * 0.995) < self.c * (1 - max_stop)
+
+    def stop_signals(self, entry: pd.DataFrame, raw_stop: pd.DataFrame, max_stop: float, reason: str) -> Signals:
+        return Signals(entry, self.cap_stop(raw_stop, max_stop), reason, self.too_far(raw_stop, max_stop))
+
 
 def vcp(f: Features, p: PatternParams) -> Signals:
     w = p.opt("window", 10)
@@ -115,8 +123,10 @@ def vcp(f: Features, p: PatternParams) -> Signals:
     pivot = h.shift(1).rolling(w).max()
     breakout = (c > pivot) & (v > f.vol50 * 1.5)
     entry = template & contracting & dry & breakout & f.liquid
-    stop = f.cap_stop(l.shift(1).rolling(w).min(), p.max_stop)
-    return Signals(entry, stop, "波動收縮後帶量突破")
+    return f.stop_signals(entry, l.shift(1).rolling(w).min(), p.max_stop, "波動收縮後帶量突破")
+
+
+PULLBACK_MAX_EXTENSION = 0.15  # 拉回型態：收盤離 20 日線最多 15%（固定值，不進參數格點）
 
 
 def pullback(f: Features, p: PatternParams) -> Signals:
@@ -125,11 +135,14 @@ def pullback(f: Features, p: PatternParams) -> Signals:
     c, h, l = f.c, f.h, f.l
     ma_p, ma50, ma200 = f.ma(m), f.ma(50), f.ma(200)
     trend = (c > ma200) & (ma50 > ma200) & (ma50 > ma50.shift(10))
-    touched = (l.rolling(5).min() <= ma_p * (1 + tol)) & (l.rolling(5).min() >= ma50 * 0.97)
+    # 逐日判斷：近 5 天內有一天的低點碰到「那一天」的均線（舊寫法拿 5 天最低點比今天的均線，
+    # 一路噴出、均線跟著往上時也會算成碰到）
+    touch_day = (l <= ma_p * (1 + tol)).astype(float).where(ma_p.notna())
+    touched = (touch_day.rolling(5).max() == 1) & (l.rolling(5).min() >= ma50 * 0.97)
+    not_extended = c <= f.ma(20) * (1 + PULLBACK_MAX_EXTENSION)
     turn = (c > h.shift(1)) & (c > ma_p)
-    entry = trend & touched & turn & f.liquid
-    stop = f.cap_stop(l.rolling(5).min() * 0.99, p.max_stop)
-    return Signals(entry, stop, f"上升趨勢中拉回 {m} 日線後轉強")
+    entry = trend & touched & not_extended & turn & f.liquid
+    return f.stop_signals(entry, l.rolling(5).min() * 0.99, p.max_stop, f"上升趨勢中拉回 {m} 日線後轉強")
 
 
 def breakout(f: Features, p: PatternParams) -> Signals:
@@ -138,16 +151,14 @@ def breakout(f: Features, p: PatternParams) -> Signals:
     c, v = f.c, f.v
     new_high = c > c.shift(1).rolling(n, min_periods=int(n * 0.9)).max()
     entry = new_high & (v > f.vol50 * k) & (c > f.ma(200)) & f.liquid
-    stop = f.cap_stop(f.l.rolling(10).min(), p.max_stop)
-    return Signals(entry, stop, f"創 {n} 日新高且帶量")
+    return f.stop_signals(entry, f.l.rolling(10).min(), p.max_stop, f"創 {n} 日新高且帶量")
 
 
 def momentum(f: Features, p: PatternParams) -> Signals:
     top = p.opt("top", 0.9)
     c = f.c
     entry = (f.rs >= top) & (c > f.ma(50)) & (c >= c.rolling(20).max()) & f.liquid
-    stop = f.cap_stop(f.ma(50) * 0.98, p.max_stop)
-    return Signals(entry, stop, f"半年漲幅排前 {1 - top:.0%} 且創 20 日新高")
+    return f.stop_signals(entry, f.ma(50) * 0.98, p.max_stop, f"半年漲幅排前 {1 - top:.0%} 且創 20 日新高")
 
 
 def revenue(f: Features, p: PatternParams) -> Signals:
@@ -161,9 +172,8 @@ def revenue(f: Features, p: PatternParams) -> Signals:
     ry = panel.revenue_yoy.reindex(columns=c.columns) >= yoy
     price_ok = (c > f.ma(20)) & (f.ma(20) > f.ma(60)) & (c >= c.rolling(20).max())
     entry = rh & ry & price_ok & f.liquid
-    stop = f.cap_stop(f.l.rolling(10).min(), p.max_stop)
     label = "月營收創 12 個月新高" + (f"、年增 {yoy:.0%} 以上" if yoy else "") + "，股價創 20 日新高"
-    return Signals(entry, stop, label)
+    return f.stop_signals(entry, f.l.rolling(10).min(), p.max_stop, label)
 
 
 def institutional(f: Features, p: PatternParams) -> Signals:
@@ -178,9 +188,8 @@ def institutional(f: Features, p: PatternParams) -> Signals:
     net = net.reindex(columns=c.columns)
     streak = (net > 0).astype(float).rolling(n).sum() == n
     entry = streak & (c > f.ma(20)) & (c > c.shift(n)) & (c > f.ma(60)) & f.liquid
-    stop = f.cap_stop(f.l.rolling(10).min(), p.max_stop)
     label = f"{'投信' if who == 'trust' else '外資加投信'}連續 {n} 天買超"
-    return Signals(entry, stop, label)
+    return f.stop_signals(entry, f.l.rolling(10).min(), p.max_stop, label)
 
 
 PATTERNS = {

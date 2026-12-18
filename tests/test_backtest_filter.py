@@ -35,3 +35,47 @@ def test_out_of_sample_does_not_affect_selection():
     assert is_good(good, BENCH) and oos_would_pass(good, BENCH) is False
     bad = _r(0.10, oos_cagr=0.60, first=0.12, second=0.25)
     assert not is_good(bad, BENCH) and oos_would_pass(bad, BENCH) is True
+
+
+# ---------- 實際下單／觀察分流 ----------
+
+from twswing.research.backtest import CHANGED_THIS_ROUND, known_biases, pattern_status  # noqa: E402
+
+BENCH2 = {**BENCH, "out_of_sample_continuous": _p(0.22)}
+GOOD_IS = _r(0.30, first=0.25, second=0.35)
+
+
+def _row(oos_cagr=0.20, oos_pf=1.3):
+    return {**GOOD_IS, "out_of_sample": _p(oos_cagr, pf=oos_pf)}
+
+
+def test_live_needs_both_out_of_sample_and_cost_stress():
+    st, why = pattern_status("revenue", _row(), _p(0.20), _p(0.25, pf=1.2), BENCH2)
+    assert st == "live" and len(why) == 1
+    # 2022 起新資金重跑過、2015 一路跑切段沒過（法人的情形：11.6%／6.9%）→ 觀察
+    st, why = pattern_status("institutional", _row(0.116, 1.25), _p(0.069, pf=1.22), _p(0.2, pf=1.3), BENCH2)
+    assert st == "watch" and len(why) == 1 and "一路跑" in why[0] and "一半" in why[0]
+    # 獲利因子不到 1.1 → 觀察
+    st, why = pattern_status("breakout", _row(0.20, 1.01), _p(0.20), _p(0.2, pf=1.3), BENCH2)
+    assert st == "watch" and "1.1" in why[0]
+    # 成本壓力下獲利因子 < 1.05 → 觀察
+    st, why = pattern_status("revenue", _row(), _p(0.20), _p(0.1, pf=1.02), BENCH2)
+    assert st == "watch" and "滑價" in why[0]
+
+
+def test_in_sample_fail_is_out_and_oos_cannot_rescue():
+    bad = {**_r(0.10, first=0.12, second=0.25), "out_of_sample": _p(0.60)}
+    st, why = pattern_status("momentum", bad, _p(0.60), _p(0.2, pf=1.5), BENCH2)
+    assert st == "out" and any("0050" in w for w in why)
+
+
+def test_changed_pattern_is_always_watch():
+    assert "pullback" in CHANGED_THIS_ROUND
+    st, why = pattern_status("pullback", _row(), _p(0.30), _p(0.3, pf=1.5), BENCH2)
+    assert st == "watch" and why[0] == CHANGED_THIS_ROUND["pullback"]
+
+
+def test_known_biases_mention_survivors_and_etf_pick():
+    b = known_biases(7)
+    assert any("前 200 名" in x for x in b) and any("ETF 規則" in x and "7 筆" in x for x in b)
+    assert any("樣本外" in x for x in b)

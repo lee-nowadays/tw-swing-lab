@@ -3,6 +3,11 @@
 帳戶存在原本模擬組合的三張表（portfolios、portfolio_equity、portfolio_trades），id 是「paper{第幾輪}_{配法}」，
 「策略回測」頁的 10 組模擬組合不會列出它們。設定（本金、網站先顯示哪個配法、第幾輪）存在 kv 的 paper_config。
 改本金就是重新開始一輪：舊的紀錄留著，新一輪在下次每天更新時從那天收盤開始。
+
+帳戶狀態（portfolios.state）除了各份資金的持股，還存：
+- skipped：最近 30 筆沒成交的單（日期、股票、原因），網站 detail.skipped 顯示
+- config_hash：跑這一天用的策略設定指紋（strategy.json 規則部分的短 hash），config_history 記每次換設定的日期
+帳戶狀態、淨值、成交在同一個 transaction 寫入；同一天重跑不會重複寫成交。
 """
 
 from __future__ import annotations
@@ -11,7 +16,7 @@ import json
 from datetime import datetime, timezone
 
 import pandas as pd
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from twswing.sim import paper as sim
 from twswing.sim.engine import State
@@ -21,6 +26,7 @@ from twswing.web import db
 CONFIG_KEY = "paper_config"
 PREFIX = "paper"
 MIN_CAPITAL, MAX_CAPITAL = 100_000, 100_000_000
+SKIPPED_KEEP = 30  # 帳戶狀態裡留最近幾筆沒成交的單
 
 
 def default_config() -> dict:
@@ -61,17 +67,23 @@ def step(engine, ctx: Context, day: str) -> list[str]:
                       .where(db.corporate_actions.c.date <= day))
     actions = sim.actions_by_date(acts)
     notes = []
+    fp = ctx.cfg.fingerprint()
     for pid, plan in ids.items():
         row = rows.get(pid)
+        prev: dict = {}
         if row is None:
             states, started = sim.new_states(plan, capital), day
         else:
             if row["updated_on"] and row["updated_on"] >= day:
                 continue
-            states = [State.from_dict(s) for s in _state(row)["sleeves"]]
+            prev = _state(row)
+            states = [State.from_dict(s) for s in prev["sleeves"]]
             started = row["started_on"]
-        curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions)
-        save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd)
+        skipped: list[dict] = []
+        curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions, skipped=skipped)
+        extra = ledger_state(prev, skipped, fp, day)
+        save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd, extra=extra,
+                     since=row["updated_on"] if row is not None else None)
         eq = float(curve.iloc[-1]) if len(curve) else capital
         notes.append(f"模擬帳戶 {plan.name}：{eq:,.0f}（{len(trades)} 筆成交，明天開盤 {sum(len(s.pending) for s in states)} 張單）")
     for n in notes:
@@ -79,17 +91,51 @@ def step(engine, ctx: Context, day: str) -> list[str]:
     return notes
 
 
+def ledger_state(prev: dict, skipped: list[dict], fingerprint: str, day: str) -> dict:
+    """帳戶狀態裡的帳本欄位：沒成交的單（留最近 SKIPPED_KEEP 筆）、設定指紋和換設定的日期。"""
+    keep = [{k: x.get(k) for k in ("date", "stock_id", "reason", "sleeve")} for x in skipped]
+    seen = {(x["date"], x["stock_id"], x["reason"], x.get("sleeve")) for x in prev.get("skipped", [])}
+    new = [x for x in keep if (x["date"], x["stock_id"], x["reason"], x["sleeve"]) not in seen]
+    history = list(prev.get("config_history", []))
+    if not history or history[-1].get("hash") != fingerprint:
+        history.append({"from": day, "hash": fingerprint})
+    return {"skipped": (list(prev.get("skipped", [])) + new)[-SKIPPED_KEEP:], "config_hash": fingerprint,
+            "config_history": history}
+
+
+def _upsert(conn, engine, table, rows: list[dict]) -> None:
+    """和 db.upsert 一樣，但用呼叫端的連線（才能和其他寫入放在同一個 transaction）。"""
+    if not rows:
+        return
+    pk = [c.name for c in table.primary_key.columns]
+    for i in range(0, len(rows), 2000):
+        part = rows[i:i + 2000]
+        stmt = db._insert(engine, table).values(part)
+        update = {c: stmt.excluded[c] for c in part[0] if c not in pk}
+        conn.execute(stmt.on_conflict_do_update(index_elements=pk, set_=update) if update
+                     else stmt.on_conflict_do_nothing(index_elements=pk))
+
+
 def save_account(engine, pid: str, plan, states: list[State], started: str, day: str, curve, trades,
-                 capital: float, rnd: int) -> None:
-    db.upsert(engine, db.portfolios, [{
-        "id": pid, "name": plan.name, "description": plan.description, "started_on": started,
-        "state": {"sleeves": [s.to_dict() for s in states], "plan": plan.id, "capital": capital, "round": rnd},
-        "updated_on": day,
-    }])
-    db.upsert(engine, db.portfolio_equity,
-              [{"portfolio_id": pid, "date": k, "equity": round(float(v), 2)} for k, v in curve.items()])
-    if trades:
-        with engine.begin() as conn:
+                 capital: float, rnd: int, extra: dict | None = None, since: str | None = None) -> None:
+    """帳戶狀態、淨值、成交一起寫（同一個 transaction，中途失敗就全部不寫，updated_on 不會往前）。
+
+    since：上次更新到哪天。這次的成交都在 since 之後，先刪掉這個帳戶 since 之後的成交再寫，
+    所以同一段重跑不會重複。"""
+    state = {"sleeves": [s.to_dict() for s in states], "plan": plan.id, "capital": capital, "round": rnd,
+             **(extra or {})}
+    with engine.begin() as conn:
+        _upsert(conn, engine, db.portfolios, [{
+            "id": pid, "name": plan.name, "description": plan.description, "started_on": started,
+            "state": state, "updated_on": day,
+        }])
+        _upsert(conn, engine, db.portfolio_equity,
+                [{"portfolio_id": pid, "date": k, "equity": round(float(v), 2)} for k, v in curve.items()])
+        old = delete(db.portfolio_trades).where(db.portfolio_trades.c.portfolio_id == pid)
+        if since:
+            old = old.where(db.portfolio_trades.c.date > since)
+        conn.execute(old)
+        if trades:
             conn.execute(db.portfolio_trades.insert(), [
                 {"portfolio_id": pid, "date": t.date, "stock_id": t.sid, "side": t.side, "shares": t.shares,
                  "price": round(t.price, 4), "reason": t.reason, "pnl": None if t.pnl is None else round(t.pnl),
@@ -144,14 +190,23 @@ def view(engine, core_weight: float = 0.7, trade_limit: int = 200) -> dict:
             "return": float(s["equity"].iloc[-1] / capital - 1) if len(s) else None,
             "curve": [{"date": d, "equity": round(float(v))} for d, v in zip(s["date"], s["equity"])],
         })
+    updated = [r["updated_on"] for r in rows.values() if r.get("updated_on")]
     out = {"config": {"capital": cfg["capital"], "main": cfg["main"], "round": rnd,
                       "restart_pending": bool(cfg.get("requested_at")) and not rows},
+           "data_date": max(updated) if updated else None,  # 帳戶最新用到的收盤日
            "accounts": accounts, "detail": {}}
     for pid, key in ids.items():
         row = rows.get(pid)
         if row is None:
             continue
         out["detail"][key] = detail(engine, pid, plans[key], row, trade_limit)
+    # 持股和現金比例一樣的帳戶（例如規則拿 0050 時，一半一半和一直拿 0050 一樣），網站可以合併顯示
+    by = {k: None for k in ids.values()}
+    for k, d in out["detail"].items():
+        by[k] = sim.weights(d["positions"], d["cash"])
+    same = sim.same_as(by)
+    for a in accounts:
+        a["same_as"] = same.get(a["id"])
     return out
 
 
@@ -169,7 +224,9 @@ def detail(engine, pid: str, plan, row: dict, trade_limit: int) -> dict:
                         .where(db.portfolio_trades.c.side.in_(["buy", "sell"])))
     divs = db.read_df(engine, select(func.coalesce(func.sum(db.portfolio_trades.c.pnl), 0).label("d"))
                       .where(db.portfolio_trades.c.portfolio_id == pid).where(db.portfolio_trades.c.side == "dividend"))
-    ids = sorted({p["stock_id"] for p in positions} | {o["stock_id"] for o in orders} | set(tr["stock_id"]))
+    skipped = list(reversed(st.get("skipped", [])))  # 新的在前
+    ids = sorted({p["stock_id"] for p in positions} | {o["stock_id"] for o in orders} | set(tr["stock_id"])
+                 | {x["stock_id"] for x in skipped})
     names = _names(engine, ids)
     closes = _closes(engine, [p["stock_id"] for p in positions], day)
     equity = sum(s.equity for s in states)
@@ -188,9 +245,12 @@ def detail(engine, pid: str, plan, row: dict, trade_limit: int) -> dict:
     trades = _records(tr.drop(columns=["portfolio_id"]))
     for t in trades:
         t["name"] = names.get(t["stock_id"], "")
+    for x in skipped:
+        x["name"] = names.get(x["stock_id"], "")
     return {"date": day, "equity": equity, "cash": cash, "positions": positions, "orders": orders, "trades": trades,
             "fees_total": float(totals["fees"].iloc[0] or 0), "trade_count": int(totals["n"].iloc[0] or 0),
-            "dividends_total": float(divs["d"].iloc[0] or 0)}
+            "dividends_total": float(divs["d"].iloc[0] or 0), "skipped": skipped,
+            "config_hash": st.get("config_hash")}
 
 
 def set_config(engine, main: str | None = None, capital: float | None = None) -> dict:
