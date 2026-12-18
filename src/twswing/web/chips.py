@@ -115,8 +115,11 @@ def fetch_credit(day: str, http: Http) -> tuple[pd.DataFrame, pd.DataFrame, dict
             parse(http.json(url))
         except RuntimeError as exc:
             notes.append(str(exc))
-    cat = lambda xs: pd.concat([x for x in xs if not x.empty], ignore_index=True) if any(  # noqa: E731
-        not x.empty for x in xs) else pd.DataFrame()
+    def cat(xs):
+        xs = [x for x in xs if not x.empty]
+        # 同一檔偶爾在上市、上櫃兩邊都列（例如新掛牌的主動式 ETF），只留第一筆，寫資料庫才不會撞主鍵
+        return pd.concat(xs, ignore_index=True).drop_duplicates(["stock_id", "date"]) if xs else pd.DataFrame()
+
     return cat(margin), cat(sbl), total, notes
 
 
