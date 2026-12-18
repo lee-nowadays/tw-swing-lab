@@ -35,10 +35,17 @@
           <span>{{ s.when }}・限價掛比現價低一點，確保賣掉</span>
           <span>收盤 {{ price(s.close) }}<template v-if="s.pnl != null">・<span :class="sign(s.pnl)">{{ pct(s.pnl) }}</span></template></span>
         </div>
-        <div class="acts">
-          <button class="primary" :disabled="busy" @click="markSold(s)">我賣了</button>
-          <span class="muted">全部賣完再按，會移出持倉</span>
+        <div v-if="!sellForm[s.key]" class="acts">
+          <button class="primary" @click="openSell(s)">我賣了</button>
+          <span class="muted">賣掉後按，記下成交價和賺賠</span>
         </div>
+        <form v-else class="sellform" @submit.prevent="markSold(s)">
+          <label>賣了幾股<input v-model.number="sellForm[s.key].shares" type="number" inputmode="numeric" min="1" :max="s.shares" required /></label>
+          <label>成交價<input v-model.number="sellForm[s.key].price" type="number" inputmode="decimal" step="0.01" min="0" required /></label>
+          <button class="primary" type="submit" :disabled="busy">記下來</button>
+          <button type="button" @click="sellForm = Object.fromEntries(Object.entries(sellForm).filter(([k]) => k !== s.key))">取消</button>
+          <span class="muted full">只賣一部分也可以，剩下的會留在持倉。</span>
+        </form>
       </div>
     </template>
 
@@ -96,7 +103,19 @@
       <label class="check"><input v-model="stage" type="checkbox" /> 核心 ETF 分 4 週買（每週買四分之一）</label>
       <p v-if="twLeft" class="muted plan">{{ twLeft }}</p>
       <p v-if="usLeft" class="muted plan">{{ usLeft }}</p>
-      <p class="muted plan">台股的錢：核心 ETF 七成；個股每檔約 6%，最多 5 檔。本金只存在這台裝置。</p>
+      <p class="muted plan">台股的錢：核心 ETF 七成；個股每檔約 6%，最多 5 檔。股數已經扣掉手續費。本金存在網站上，換手機也一樣。</p>
+      <label class="capital">
+        <span>手續費折扣</span>
+        <input v-model="feeDiscount" type="number" inputmode="decimal" min="0.1" max="1" step="0.05" />
+        <span class="muted">例如 6 折填 0.6</span>
+      </label>
+      <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
+      <div v-if="exposure" class="riskbox">
+        <strong>風險總覽（台股）</strong>
+        <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
+        <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；跌 30% 大約少 NT${{ money(exposure.beta * 0.3) }}。</p>
+        <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span>；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span>（已扣費用）。</p>
+      </div>
       <p class="caution plan">{{ risk }}</p>
     </div>
 
@@ -137,7 +156,7 @@
       <ul>
         <li>買賣訊號都用收盤價算，<b>隔天開盤才下單</b>。台股 8:30 起就能先掛單。</li>
         <li>不到 1,000 股是零股，只能掛限價單：盤中零股 9:00 到 13:30，也可以用盤後零股 13:40 到 14:30。</li>
-        <li><b>買</b>：限價填卡片上的收盤價。開盤比它高就不會成交，沒成交就隔天再看，不用追高。</li>
+        <li><b>買</b>：限價填卡片上的收盤價。開盤比它高就不會成交，沒成交就隔天再看，不用追高。開盤已經低於停損價的那一檔，不要買。</li>
         <li><b>賣</b>：要確保賣掉，限價掛比當時價格低一點（例如低 1% 到 2%），成交時還是照市場價成交。</li>
         <li>停損是看「收盤價」：收盤跌破，網站隔天提醒你賣。隔天開盤如果跳空大跌，實際虧的會比停損價多。要不要在券商另外設觸價單（價格到了自動送出的單），由你決定。</li>
         <li>買到後按「我買了」登記，網站才會在該賣的時候提醒你，也會扣掉已經買的；全部賣掉後按「我賣了」。</li>
@@ -173,6 +192,7 @@ import Loading from "../components/Loading.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { addDays, todayTaipei, twSession, usSession } from "../when.js";
+import { FEE_RATE, loadSettings, settings, sharesFor } from "../settings.js";
 
 const ETFS = new Set(["0050", "00631L"]);
 const ETF_NAMES = { "0050": "元大台灣50", "00631L": "元大台灣50正2" };
@@ -186,27 +206,25 @@ const loading = ref(true);
 const error = ref("");
 const open = ref("");
 const busy = ref(false);
+const trades = ref([]);
+const sellForm = ref({}); // 每張賣出卡片自己的「賣了幾股、多少錢」
 
-// 本金和分批設定：只存在這台裝置
-function stored(key) {
-  const r = ref(localStorage.getItem(key) || "");
-  watch(r, (v) => { if (v && Number(v) > 0) localStorage.setItem(key, String(v)); else localStorage.removeItem(key); });
-  return r;
-}
-const capital = stored("capital");
-const usCapital = stored("capital_us");
-const stage = ref(localStorage.getItem("stage4") !== "0");
-watch(stage, (v) => localStorage.setItem("stage4", v ? "1" : "0"));
+// 本金、分批、換股紀錄：存在網站上（settings.js），換裝置也一樣
+const field = (k) => computed({ get: () => settings[k] ?? "", set: (v) => { settings[k] = v === "" || v == null ? null : Number(v); } });
+const capital = field("capital");
+const usCapital = field("capital_us");
+const feeDiscount = field("fee_discount");
+const stage = computed({ get: () => settings.stage4 !== false, set: (v) => { settings.stage4 = !!v; } });
 // 0050 和 00631L 互換：按「我賣了」時記下賣了多少錢，買回時一次買足，不分批
-const swap = ref(JSON.parse(localStorage.getItem("core_swap") || "null"));
-watch(swap, (v) => { if (v) localStorage.setItem("core_swap", JSON.stringify(v)); else localStorage.removeItem("core_swap"); });
+const swap = computed({ get: () => settings.core_swap, set: (v) => { settings.core_swap = v; } });
 const cap = computed(() => Number(capital.value) || 0);
 const usCap = computed(() => Number(usCapital.value) || 0);
 
 async function load(fresh = false) {
   loading.value = true;
   error.value = "";
-  const [t, h] = await Promise.allSettled([getToday(fresh), api.get("/holdings")]);
+  const [t, h, tr] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), api.get("/trades"), loadSettings()]);
+  trades.value = tr.status === "fulfilled" ? tr.value : [];
   if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
   // 讀不到持倉時不能當成空手，不然會叫人把已經買的再買一次
   if (h.status === "fulfilled") holdings.value = h.value;
@@ -268,9 +286,10 @@ const sells = computed(() => {
     const shares = byId[a.holding_id]?.shares;
     const us = a.market === "us";
     const swapTo = ["0050", "00631L"].find((t) => t !== a.stock_id && ETFS.has(a.stock_id) && a.messages.some((m) => m.includes(`換成 ${t}`))) || null;
-    const amount = swapTo && shares ? a.close * shares : null;
+    // 換股能用的錢：賣出金額扣掉手續費和證交稅（ETF 0.1%）
+    const amount = swapTo && shares ? a.close * shares * (1 - FEE_RATE * (settings.fee_discount || 1) - 0.001) : null;
     const toPx = d.core?.prices?.[swapTo];
-    return { key: `s${a.holding_id}`, holding_id: a.holding_id, stock_id: a.stock_id, name: a.name,
+    return { key: `s${a.holding_id}`, holding_id: a.holding_id, stock_id: a.stock_id, name: a.name, cost: byId[a.holding_id]?.cost,
       market: us ? "us" : "tw", shares, swapTo, swap: amount, swapShares: amount && toPx ? Math.floor(amount / toPx) : null,
       why: a.messages.join("；"), close: a.close, pnl: a.pnl, when: us ? usSellWhen.value : twSellWhen.value };
   });
@@ -289,18 +308,18 @@ const core = computed(() => {
   if (sw && sw.to === target) {
     const since = sum(held.filter((h) => (h.bought_on || "") >= sw.day).map(costOf));
     const left = sw.amount - since;
-    if (left > sw.amount * 0.05) return { mode: "buy", target, px, shares: Math.floor(left / px), batch: `換股不分批：用賣掉的錢一次買回（約 NT$${money(left)}）` };
+    if (left > sw.amount * 0.05) return { mode: "buy", target, px, shares: sharesFor(left, px), batch: `換股不分批：用賣掉的錢一次買回（約 NT$${money(left)}）` };
   }
   if (!(cap.value > 0)) return held.length ? null : { mode: "buy", target, px, shares: null, batch: "" };
   const goal = cap.value * 0.7;
   const heldValue = sum(held.map(costOf));
   const gap = goal - heldValue;
   if (gap < goal * 0.05) return null; // 已經買足七成
-  if (!stage.value) return { mode: "buy", target, px, shares: Math.floor(gap / px), batch: "一次買足台股本金的七成" };
+  if (!stage.value) return { mode: "buy", target, px, shares: sharesFor(gap, px), batch: "一次買足台股本金的七成" };
   const lastBuy = held.map((h) => h.bought_on).filter(Boolean).sort().at(-1);
   if (lastBuy && lastBuy > addDays(todayTaipei(), -7)) return { mode: "wait", target, heldValue, next: addDays(lastBuy, 7) };
   const k = Math.min(4, Math.floor(heldValue / (goal / 4) + 0.5) + 1);
-  return { mode: "buy", target, px, shares: Math.floor(Math.min(gap, goal / 4) / px), batch: `分 4 週買的第 ${k} 批（每批約 NT$${money(goal / 4)}）` };
+  return { mode: "buy", target, px, shares: sharesFor(Math.min(gap, goal / 4), px), batch: `分 4 週買的第 ${k} 批（每批約 NT$${money(goal / 4)}）。分批平均每年少賺約 1.5%，但可以避免剛好全部買在最高點；之後的大跌一樣會跌到。` };
 });
 const coreWait = computed(() => (core.value?.mode === "wait" ? core.value : null));
 
@@ -339,7 +358,7 @@ const buys = computed(() => {
   }
   for (const p of pickedStocks.value.slice(0, slotsLeft.value)) {
     rows.push({ key: `p${p.stock_id}`, stock_id: p.stock_id, name: p.name, market: "tw", kind: "stock",
-      reason: p.reason, close: p.close, stop: p.stop, shares: cap.value > 0 && p.close ? Math.floor(cap.value * 0.06 / p.close) : null,
+      reason: p.reason, close: p.close, stop: p.stop, shares: cap.value > 0 && p.close ? sharesFor(cap.value * 0.06, p.close) : null,
       when: twWhen.value, to: `/details?stock=${p.stock_id}` });
   }
   return rows;
@@ -378,6 +397,16 @@ const usLeft = computed(() => {
   if (left < 0) return `美股：已經買進約 US$${money(invested)}，超過美股本金約 US$${money(-left)}。`;
   return `美股：已經買進約 US$${money(invested)}，這次要買約 US$${money(now)}，剩約 US$${money(left)} 放現金。`;
 });
+// 風險總覽：手上的台股等於押了多少加權指數（00631L 算兩倍）
+const exposure = computed(() => {
+  const rows = twHold.value.filter((h) => h.close);
+  if (!rows.length) return null;
+  const value = sum(rows.map((h) => h.shares * h.close));
+  const beta = sum(rows.map((h) => h.shares * h.close * (h.stock_id === "00631L" ? 2 : 1)));
+  const unreal = sum(rows.filter((h) => h.cost).map((h) => (h.close - h.cost) * h.shares));
+  const realized = sum(trades.value.filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
+  return { value, beta, unreal, realized, ratio: cap.value > 0 ? beta / cap.value : null };
+});
 const risk = computed(() => (cap.value > 0
   ? `先想清楚：回測裡最大跌幅約 35%，今年 9 月到 12 月核心 ETF 這塊跌了約四成。以台股本金 NT$${money(cap.value)} 來說，帳面一度少掉 NT$${money(cap.value * 0.35)} 以上是可能的。`
   : "先想清楚：回測裡最大跌幅約 35%，今年 9 月到 12 月核心 ETF 這塊跌了約四成。只放跌掉也不會影響生活的錢。"));
@@ -387,26 +416,31 @@ function markBought(b) {
   router.push({ path: "/holdings", query: { add: b.stock_id, shares: b.shares > 0 ? b.shares : undefined,
     cost: b.close ?? undefined, stop: b.stop ?? undefined } });
 }
+function openSell(s) {
+  sellForm.value = { ...sellForm.value, [s.key]: { shares: s.shares, price: s.close } };
+}
 async function markSold(s) {
-  if (!confirm(`${s.stock_id} ${s.name || ""}已經全部賣掉了？按確定會把它移出持倉。`)) return;
+  const f = sellForm.value[s.key];
+  if (!(f?.shares > 0) || !(f?.price > 0)) { alert("填賣了幾股和成交價"); return; }
   busy.value = true;
   try {
-    await api.del(`/holdings/${s.holding_id}`);
-    // 賺賠算進本金，之後的七成、6% 才會照你現在真的有的錢算（回測也是這樣滾）
-    const h = holdings.value.find((x) => x.id === s.holding_id);
-    const pnl = h?.cost && s.close ? (s.close - h.cost) * h.shares : null;
-    const capRef = s.market === "us" ? usCapital : capital;
-    const unit = s.market === "us" ? "US$" : "NT$";
-    if (pnl && Number(capRef.value) > 0 && confirm(`這筆大約${pnl < 0 ? "賠" : "賺"}了 ${unit}${money(Math.abs(pnl))}（照收盤價估）。要把${s.market === "us" ? "美股" : "台股"}本金改成 ${unit}${money(Number(capRef.value) + pnl)} 嗎？`)) {
-      capRef.value = String(Math.round(Number(capRef.value) + pnl));
-    }
-    if (s.swapTo && s.swap) {
+    const r = await api.post(`/holdings/${s.holding_id}/sell`, { shares: Number(f.shares), price: Number(f.price) });
+    if (s.swapTo) {
       const day = todayTaipei();
+      const got = Number(f.shares) * Number(f.price) * (1 - FEE_RATE * (settings.fee_discount || 1) - 0.001);
       const prev = swap.value && swap.value.to === s.swapTo && swap.value.day === day ? swap.value.amount : 0;
-      swap.value = { to: s.swapTo, amount: prev + s.swap, day };
+      swap.value = { to: s.swapTo, amount: prev + got, day };
     }
+    // 賺賠（已扣手續費和稅）算進本金，之後的七成、6% 才會照你現在真的有的錢算（回測也是這樣滾）
+    const capRef = r.market === "us" ? usCapital : capital;
+    const unit = r.market === "us" ? "US$" : "NT$";
+    if (r.pnl && Number(capRef.value) > 0 && confirm(`這筆${r.pnl < 0 ? "賠" : "賺"}了 ${unit}${money(Math.abs(r.pnl))}${r.market === "us" ? "" : "（已扣手續費和證交稅）"}。要把${r.market === "us" ? "美股" : "台股"}本金改成 ${unit}${money(Number(capRef.value) + r.pnl)} 嗎？`)) {
+      capRef.value = Math.round(Number(capRef.value) + r.pnl);
+    }
+    const { [s.key]: _, ...rest } = sellForm.value;
+    sellForm.value = rest;
     await load(true);
-  } catch (e) { alert(`沒移成功：${e.message}`); }
+  } catch (e) { alert(`沒記成功：${e.message}`); }
   busy.value = false;
 }
 
@@ -476,6 +510,10 @@ const markets = computed(() => {
 .item:last-child { border-bottom: 0; }
 .reason { margin: 6px 0 0; line-height: 1.45; font-size: 0.95rem; }
 .batch { margin-top: 4px; font-size: 0.85rem; }
+.sellform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 10px; align-items: end; }
+.sellform label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+.sellform .full { grid-column: 1 / -1; font-size: 0.8rem; }
+.riskbox { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
 .caution { margin-top: 6px; font-size: 0.88rem; line-height: 1.5; color: var(--warn, #b45309); }
 .shared { margin: -2px 4px 8px; font-size: 0.92rem; line-height: 1.45; }
 .item .foot { margin-top: 4px; }

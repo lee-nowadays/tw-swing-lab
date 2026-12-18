@@ -326,6 +326,100 @@ def edit_holding(hid: int, body: HoldingIn):
     return {"ok": True}
 
 
+# ---------- 手續費、證交稅（估算，和回測用同一套） ----------
+
+FEE_RATE = 0.001425  # 券商手續費上限，實際看折扣
+
+
+def tw_fees(stock_id: str, shares: int, buy_price: float | None, sell_price: float, discount: float) -> float:
+    """一筆台股買進加賣出的手續費和證交稅。整股最低 20 元；零股多數券商最低 1 元。"""
+    min_fee = 20 if shares >= 1000 else 1
+    fee = lambda v: max(min_fee, v * FEE_RATE * discount)  # noqa: E731
+    tax = sell_price * shares * (0.001 if stock_id.startswith("00") else 0.003)
+    buy = fee(buy_price * shares) if buy_price else 0
+    return buy + fee(sell_price * shares) + tax
+
+
+class SellIn(BaseModel):
+    shares: int = Field(gt=0)
+    price: float = Field(gt=0)
+    sold_on: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+@app.post("/api/holdings/{hid}/sell", dependencies=[Depends(check_key)])
+def sell_holding(hid: int, body: SellIn):
+    """賣掉一部分或全部：持倉扣掉股數（賣完就移出），另外記一筆賣出紀錄和扣掉費用後的賺賠。"""
+    e = engine()
+    settings = get_settings(e)
+    with e.begin() as conn:
+        h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid)).mappings().first()
+        if h is None:
+            raise HTTPException(404, "找不到這筆持倉")
+        if body.shares > h["shares"]:
+            raise HTTPException(422, f"最多只有 {h['shares']} 股")
+        us = db.is_us(h["stock_id"])
+        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, h["cost"], body.price, settings["fee_discount"])
+        pnl = None if not h["cost"] else (body.price - h["cost"]) * body.shares - fees
+        conn.execute(db.trades.insert().values(
+            stock_id=h["stock_id"], shares=body.shares, cost=h["cost"], price=body.price, bought_on=h["bought_on"],
+            sold_on=body.sold_on or datetime.now(TAIPEI).date().isoformat(), fees=round(fees, 2),
+            pnl=None if pnl is None else round(pnl, 2), note=body.note, created_at=datetime.now(timezone.utc)))
+        left = h["shares"] - body.shares
+        if left:
+            conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
+        else:
+            conn.execute(delete(db.holdings).where(db.holdings.c.id == hid))
+    return {"ok": True, "left": left, "fees": round(fees, 2), "pnl": None if pnl is None else round(pnl, 2),
+            "market": "us" if us else "tw"}
+
+
+@app.get("/api/trades", dependencies=[Depends(check_key)])
+def list_trades():
+    t = db.read_df(engine(), select(db.trades).order_by(db.trades.c.id.desc()))
+    out = records(t.drop(columns=["created_at"], errors="ignore"))
+    for r in out:
+        r["market"] = "us" if db.is_us(r["stock_id"]) else "tw"
+    return out
+
+
+@app.delete("/api/trades/{tid}", dependencies=[Depends(check_key)])
+def delete_trade(tid: int):
+    with engine().begin() as conn:
+        conn.execute(delete(db.trades).where(db.trades.c.id == tid))
+    return {"ok": True}
+
+
+# ---------- 設定：本金等，存在資料庫，換裝置也一樣 ----------
+
+DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None}
+
+
+class SettingsIn(BaseModel):
+    capital: float | None = Field(default=None, ge=0)
+    capital_us: float | None = Field(default=None, ge=0)
+    stage4: bool = True
+    fee_discount: float = Field(default=0.6, gt=0, le=1)
+    core_swap: dict | None = None
+
+
+def get_settings(e) -> dict:
+    saved = db.get_kv(e, "settings", {}) or {}
+    return {**DEFAULT_SETTINGS, **(saved if isinstance(saved, dict) else {})}
+
+
+@app.get("/api/settings", dependencies=[Depends(check_key)])
+def read_settings():
+    return get_settings(engine())
+
+
+@app.put("/api/settings", dependencies=[Depends(check_key)])
+def write_settings(body: SettingsIn):
+    e = engine()
+    db.set_kv(e, "settings", body.model_dump())
+    return get_settings(e)
+
+
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])
 def delete_holding(hid: int):
     with engine().begin() as conn:

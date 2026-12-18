@@ -186,3 +186,33 @@ def test_etf_swap_alerts_both_ways(client, engine):
     alerts = client.get("/api/today", headers=h).json()["alerts"]
     assert any(a["holding_id"] == hid and target in a["messages"][0] for a in alerts)
     client.delete(f"/api/holdings/{hid}", headers=h)
+
+
+def test_partial_sell_records_trade(client):
+    h = {"X-Api-Key": "secret"}
+    hid = client.post("/api/holdings", headers=h, json={"stock_id": "2330", "shares": 1500, "cost": 100}).json()["id"]
+    r = client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 500, "price": 110, "sold_on": "2026-12-17"}).json()
+    assert r["left"] == 1000
+    # 手續費 6 折：買 100*500*0.001425*0.6=42.75，賣 47.0；證交稅 110*500*0.003=165
+    assert r["fees"] == pytest.approx(42.75 + 47.025 + 165, abs=0.02)
+    assert r["pnl"] == pytest.approx(5000 - r["fees"], abs=0.02)
+    rows = {x["id"]: x for x in client.get("/api/holdings", headers=h).json()}
+    assert rows[hid]["shares"] == 1000
+    assert client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 2000, "price": 110}).status_code == 422
+    assert client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 1000, "price": 90}).json()["left"] == 0
+    assert hid not in {x["id"] for x in client.get("/api/holdings", headers=h).json()}
+    trades = client.get("/api/trades", headers=h).json()
+    assert [t["shares"] for t in trades[:2]] == [1000, 500]
+    for t in trades[:2]:
+        client.delete(f"/api/trades/{t['id']}", headers=h)
+
+
+def test_settings_round_trip(client):
+    h = {"X-Api-Key": "secret"}
+    assert client.get("/api/settings", headers=h).json()["fee_discount"] == 0.6
+    body = {"capital": 1000000, "capital_us": None, "stage4": False, "fee_discount": 0.28,
+            "core_swap": {"to": "0050", "amount": 150000, "day": "2026-12-18"}}
+    assert client.put("/api/settings", headers=h, json=body).json()["capital"] == 1000000
+    got = client.get("/api/settings", headers=h).json()
+    assert got["stage4"] is False and got["core_swap"]["to"] == "0050"
+    client.put("/api/settings", headers=h, json={})

@@ -128,6 +128,21 @@ portfolio_trades = Table(
     Column("pnl", Float),
 )
 
+trades = Table(  # 你自己的賣出紀錄：按「我賣了」時寫入，算實際賺賠
+    "trades", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("stock_id", Text, nullable=False),
+    Column("shares", Integer, nullable=False),
+    Column("cost", Float),  # 每股買進成本
+    Column("price", Float, nullable=False),  # 每股賣出價
+    Column("bought_on", Text),
+    Column("sold_on", Text),
+    Column("fees", Float),  # 買進和賣出的手續費加證交稅（估算）
+    Column("pnl", Float),  # 扣掉費用後的賺賠
+    Column("note", Text),
+    Column("created_at", DateTime(timezone=True)),
+)
+
 kv = Table(  # 回測結果、上次更新時間等
     "kv", metadata,
     Column("key", Text, primary_key=True),

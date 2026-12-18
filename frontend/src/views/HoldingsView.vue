@@ -20,6 +20,16 @@
       <button type="button" @click="closeForm">取消</button>
       <button v-if="form.id" type="button" class="danger" @click="remove(form)">刪掉</button>
     </div>
+    <div v-if="form.id" class="full sellbox">
+      <strong>賣掉一部分或全部</strong>
+      <div class="sellrow">
+        <label>賣了幾股<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" /></label>
+        <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" /></label>
+        <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
+      </div>
+      <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
+      <span class="muted small">會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
+    </div>
     <p v-if="!form.id" class="muted full help">
       買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
     </p>
@@ -49,12 +59,29 @@
         <div v-if="h.stop" class="muted small">停損 {{ price(h.stop) }}<template v-if="h.close">（距 {{ pct(h.stop / h.close - 1) }}）</template></div>
       </button>
     </div>
-    <p v-if="rows.length" class="muted small">點一檔可以修改或刪掉。</p>
+    <p v-if="rows.length" class="muted small">點一檔可以修改、記下賣出或刪掉。</p>
+
+    <template v-if="trades.length">
+      <h2>賣出紀錄 <span class="muted small">合計 <span :class="sign(realized)">{{ realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(realized)) }}</span>（台股，已扣費用）</span></h2>
+      <div class="card list">
+        <div v-for="t in trades" :key="t.id" class="item trade">
+          <div class="line1">
+            <strong>{{ t.stock_id }}</strong>
+            <span class="name muted">{{ t.sold_on }} 賣 {{ money(t.shares) }} 股，{{ price(t.cost) }} → {{ price(t.price) }}</span>
+            <strong class="num" :class="sign(t.pnl)">{{ t.pnl == null ? "—" : `${t.pnl >= 0 ? "+" : "−"}${money(Math.abs(t.pnl))}` }}</strong>
+          </div>
+          <div class="muted small">
+            <template v-if="t.fees">手續費和稅約 {{ money(t.fees) }}</template>
+            <button class="link" @click="removeTrade(t)">刪掉這筆紀錄</button>
+          </div>
+        </div>
+      </div>
+    </template>
   </template>
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
@@ -74,12 +101,16 @@ const formOpen = ref(false);
 const formEl = ref(null);
 const empty = () => ({ id: null, stock_id: "", shares: null, cost: null, bought_on: "", stop: null, note: "" });
 const form = ref(empty());
+const trades = ref([]);
+const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
+const sell = ref({ shares: null, price: null, sold_on: "" });
 
 const ret = (h) => (h.cost && h.close ? h.close / h.cost - 1 : null);
 
 async function load() {
   loading.value = true;
   try { rows.value = await api.get("/holdings"); error.value = ""; } catch (e) { error.value = e.message; }
+  try { trades.value = await api.get("/trades"); } catch { trades.value = []; }
   loading.value = false;
   try { alertIds.value = new Set(((await getToday(true)).alerts || []).map((a) => a.holding_id)); } catch { /* 略過 */ }
 }
@@ -92,6 +123,7 @@ function search() {
 }
 async function openForm(h) {
   form.value = h ? { ...empty(), ...h, bought_on: h.bought_on || "" } : empty();
+  sell.value = { shares: h?.shares ?? null, price: h?.close ?? null, sold_on: todayTaipei() };
   formOpen.value = true;
   msg.value = "";
   await nextTick();
@@ -110,6 +142,21 @@ async function save() {
     await load();
   } catch (e) { msg.value = `沒存成功：${e.message}`; }
   saving.value = false;
+}
+async function doSell() {
+  saving.value = true;
+  try {
+    const r = await api.post(`/holdings/${form.value.id}/sell`, { ...sell.value, sold_on: sell.value.sold_on || null });
+    msg.value = r.pnl == null ? "記好了" : `記好了：${r.pnl >= 0 ? "賺" : "賠"} ${money(Math.abs(r.pnl))}${r.market === "us" ? " 美元" : " 元（已扣手續費和稅）"}`;
+    closeForm();
+    await load();
+  } catch (e) { msg.value = `沒記成功：${e.message}`; }
+  saving.value = false;
+}
+async function removeTrade(t) {
+  if (!confirm(`刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？持倉不會改回來。`)) return;
+  await api.del(`/trades/${t.id}`);
+  await load();
 }
 async function remove(h) {
   if (!confirm(`把 ${h.stock_id} ${h.name || ""}移出持倉？`)) return;
@@ -151,4 +198,10 @@ onMounted(async () => { prefill(); await load(); });
 .nums { display: flex; gap: 12px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; font-size: 0.92rem; }
 .nums strong { margin-left: auto; font-size: 1.05rem; }
 .small { font-size: 0.82rem; margin-top: 4px; }
+.sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sellrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sellrow label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+.trade { cursor: default; }
+.link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
+h2 { font-size: 1.05rem; margin: 20px 4px 8px; }
 </style>
