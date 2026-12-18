@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -22,6 +24,9 @@ from sqlalchemy import delete, select, update
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.web import db
+from twswing.web.us_daily import QQQ_FAMILY
+
+US_BACKTEST_PATH = Path(__file__).resolve().parents[3] / "results" / "us_backtest.json"
 
 app = FastAPI(title="tw-swing-lab", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(","),
@@ -63,7 +68,8 @@ def today():
     e = engine()
     md = db.read_df(e, select(db.market_daily).order_by(db.market_daily.c.date.desc()).limit(1))
     if md.empty:
-        return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過"}
+        return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過", "us": us_today(e),
+                "alerts": holding_alerts(e, None)}
     m = records(md)[0]
     day = m["date"]
     p = db.read_df(e, select(db.picks, db.stocks.c.name).select_from(
@@ -83,7 +89,31 @@ def today():
         "alerts": holding_alerts(e, m),
         "updated_at": last_run.get("at"),
         "stale": stale(day),
+        "us": us_today(e),
     }
+
+
+def us_latest(e) -> dict | None:
+    md = db.read_df(e, select(db.us_daily).order_by(db.us_daily.c.date.desc()).limit(1))
+    if md.empty:
+        return None
+    m = records(md)[0]
+    if isinstance(m["detail"], str):
+        m["detail"] = json.loads(m["detail"])
+    return m
+
+
+def us_today(e) -> dict | None:
+    """美股燈號（QQQ 對 200 日線）。美股的表還沒建或出錯時回 None，不影響台股。"""
+    try:
+        m = us_latest(e)
+    except Exception:  # noqa: BLE001
+        return None
+    if m is None:
+        return None
+    d = m["detail"] or {}
+    return {"date": m["date"], "on": bool(m["on"]), "exposure": m["exposure"], "summary": d.get("summary", ""),
+            "detail": d, "stale": stale(m["date"]), "updated_at": (db.get_kv(e, "us_last_run", {}) or {}).get("at")}
 
 
 def stale(day: str) -> bool:
@@ -101,6 +131,13 @@ class HoldingIn(BaseModel):
     stop: float | None = Field(default=None, ge=0)
     note: str | None = Field(default=None, max_length=500)
 
+    def normalized(self) -> dict:
+        d = self.model_dump()
+        d["stock_id"] = d["stock_id"].strip()
+        if db.is_us(d["stock_id"]):
+            d["stock_id"] = d["stock_id"].upper()
+        return d
+
 
 def recent_bars(e, stock_ids: list[str], days: int = 120) -> pd.DataFrame:
     if not stock_ids:
@@ -115,6 +152,17 @@ def recent_bars(e, stock_ids: list[str], days: int = 120) -> pd.DataFrame:
 def holding_alerts(e, market: dict | None = None) -> list[dict]:
     """只在該賣的時候提醒：跌破停損價、收盤跌破 20 日線、ETF 規則轉換。"""
     h = db.read_df(e, select(db.holdings))
+    if h.empty:
+        return []
+    us = h["stock_id"].map(db.is_us)
+    try:
+        us_alerts = us_holding_alerts(e, h[us])
+    except Exception:  # noqa: BLE001
+        us_alerts = []
+    return tw_holding_alerts(e, h[~us], market) + us_alerts
+
+
+def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
     if h.empty:
         return []
     prices, actions = recent_bars(e, list(h["stock_id"]))
@@ -152,6 +200,48 @@ def holding_alerts(e, market: dict | None = None) -> list[dict]:
     return alerts
 
 
+def us_names(e) -> dict[str, str]:
+    df = db.read_df(e, select(db.us_symbols.c.stock_id, db.us_symbols.c.name))
+    return {k: v for k, v in zip(df["stock_id"], df["name"]) if isinstance(v, str)}
+
+
+def us_holding_alerts(e, h: pd.DataFrame) -> list[dict]:
+    """QQQ／QLD／TQQQ：QQQ 跌破 200 日線（燈號轉弱）就提醒賣；其他美股：跌破停損價或 20 日線。"""
+    if h.empty:
+        return []
+    ids = list({s.upper() for s in h["stock_id"]})
+    since = (date.today() - timedelta(days=120)).isoformat()
+    p = db.read_df(e, select(db.us_prices.c.stock_id, db.us_prices.c.date, db.us_prices.c.close,
+                             db.us_prices.c.adj_close).where(db.us_prices.c.stock_id.in_(ids))
+                   .where(db.us_prices.c.date >= since).order_by(db.us_prices.c.date))
+    m = us_latest(e)
+    on = bool(m["on"]) if m else None
+    names = us_names(e)
+    alerts = []
+    for r in h.itertuples(index=False):
+        sid = r.stock_id.upper()
+        bars = p[p["stock_id"] == sid]
+        if bars.empty:
+            continue
+        last_raw = float(bars["close"].iloc[-1])
+        msgs = []
+        if sid in QQQ_FAMILY:
+            if on is False:
+                msgs.append(f"QQQ 收盤跌破 200 日線（{m['detail'].get('dist', 0):+.1%}），{sid} 賣出放現金")
+        else:
+            if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
+                msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")
+            adj = bars["adj_close"].astype(float)
+            ma20 = adj.rolling(20).mean().iloc[-1]
+            if not pd.isna(ma20) and adj.iloc[-1] < ma20:
+                msgs.append(f"收盤跌破 20 日線（{ma20 * last_raw / adj.iloc[-1]:,.2f}）")
+        if msgs:
+            pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
+            alerts.append({"holding_id": int(r.id), "stock_id": sid, "name": names.get(sid, ""), "action": "賣出",
+                           "messages": msgs, "close": last_raw, "pnl": pnl, "market": "us"})
+    return alerts
+
+
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
 def list_holdings():
     e = engine()
@@ -159,11 +249,22 @@ def list_holdings():
         db.holdings.outerjoin(db.stocks, db.holdings.c.stock_id == db.stocks.c.stock_id)).order_by(db.holdings.c.id))
     if h.empty:
         return []
+    ids = list(h["stock_id"])
     last = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close, db.prices.c.date).where(
-        db.prices.c.stock_id.in_(list(h["stock_id"]))).order_by(db.prices.c.date))
+        db.prices.c.stock_id.in_(ids)).order_by(db.prices.c.date))
     last = last.groupby("stock_id").last()
+    us_ids = [s for s in ids if db.is_us(s)]
+    names_us = {}
+    if us_ids:
+        ul = db.read_df(e, select(db.us_prices.c.stock_id, db.us_prices.c.close, db.us_prices.c.date).where(
+            db.us_prices.c.stock_id.in_(us_ids)).order_by(db.us_prices.c.date))
+        last = pd.concat([last, ul.groupby("stock_id").last()])
+        names_us = us_names(e)
     out = records(h.drop(columns=["created_at"], errors="ignore"))
     for row in out:
+        row["market"] = "us" if db.is_us(row["stock_id"]) else "tw"
+        if row["market"] == "us":
+            row["name"] = names_us.get(row["stock_id"], "")
         if row["stock_id"] in last.index:
             row["close"] = float(last.loc[row["stock_id"], "close"])
             row["close_date"] = last.loc[row["stock_id"], "date"]
@@ -174,14 +275,14 @@ def list_holdings():
 def add_holding(body: HoldingIn):
     e = engine()
     with e.begin() as conn:
-        res = conn.execute(db.holdings.insert().values(**body.model_dump(), created_at=datetime.now(timezone.utc)))
+        res = conn.execute(db.holdings.insert().values(**body.normalized(), created_at=datetime.now(timezone.utc)))
     return {"id": res.inserted_primary_key[0]}
 
 
 @app.put("/api/holdings/{hid}", dependencies=[Depends(check_key)])
 def edit_holding(hid: int, body: HoldingIn):
     with engine().begin() as conn:
-        n = conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**body.model_dump())).rowcount
+        n = conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**body.normalized())).rowcount
     if not n:
         raise HTTPException(404, "找不到這筆持倉")
     return {"ok": True}
@@ -200,6 +301,12 @@ def search_stocks(q: str = ""):
     stmt = select(s.c.stock_id, s.c.name)
     if q:
         stmt = stmt.where(s.c.stock_id.startswith(q) | s.c.name.contains(q))
+    if q and db.is_us(q):
+        u = db.us_symbols
+        found = records(db.read_df(engine(), select(u.c.stock_id, u.c.name)
+                                   .where(u.c.stock_id.startswith(q.upper())).order_by(u.c.stock_id).limit(20)))
+        if found:
+            return found
     return records(db.read_df(engine(), stmt.order_by(s.c.stock_id).limit(20)))
 
 
@@ -256,6 +363,8 @@ def portfolio_detail(pid: str):
 def chart(sid: str, days: int = 250):
     e = engine()
     since = (date.today() - timedelta(days=int(days * 1.5))).isoformat()
+    if db.is_us(sid):
+        return us_chart(e, sid.upper(), since)
     p = db.read_df(e, select(db.prices).where(db.prices.c.stock_id == sid).where(db.prices.c.date >= since)
                    .order_by(db.prices.c.date))
     if p.empty:
@@ -275,3 +384,36 @@ def market_history(days: int = 250):
     md = db.read_df(e, select(db.market_daily.c.date, db.market_daily.c.light, db.market_daily.c.score,
                               db.market_daily.c.exposure).order_by(db.market_daily.c.date.desc()).limit(days))
     return records(md.iloc[::-1])
+
+
+def us_chart(e, sid: str, since: str):
+    u = db.us_prices
+    p = db.read_df(e, select(u.c.date, u.c.open, u.c.high, u.c.low, u.c.close, u.c.volume)
+                   .where(u.c.stock_id == sid).where(u.c.date >= since).order_by(u.c.date))
+    if p.empty:
+        raise HTTPException(404, "找不到這檔美股的資料（新加的持倉要等下一次美股更新才有）")
+    p["ma20"] = p["close"].rolling(20).mean()
+    p["ma60"] = p["close"].rolling(60).mean()
+    name = db.read_df(e, select(db.us_symbols.c.name).where(db.us_symbols.c.stock_id == sid))
+    return {"stock_id": sid, "name": (name["name"].iloc[0] or "") if not name.empty else "",
+            "bars": records(p), "signals": []}
+
+
+# ---------- 美股 ----------
+
+@app.get("/api/us", dependencies=[Depends(check_key)])
+def us_details(days: int = 260):
+    """美股細節：三個策略的回測對照、今天各自的建議部位、QQQ 與 200 日線走勢。"""
+    e = engine()
+    bt = json.loads(US_BACKTEST_PATH.read_text(encoding="utf-8")) if US_BACKTEST_PATH.exists() else {}
+    md = db.read_df(e, select(db.us_daily).order_by(db.us_daily.c.date.desc()).limit(days))
+    history = []
+    for r in records(md.iloc[::-1]):
+        d = json.loads(r["detail"]) if isinstance(r["detail"], str) else (r["detail"] or {})
+        history.append({"date": r["date"], "on": bool(r["on"]), "qqq": d.get("qqq"), "ma200": d.get("ma200")})
+    latest = us_latest(e)
+    today_w = {}
+    if latest:
+        alt = latest["detail"].get("alternatives") or {}
+        today_w = {"qqq_200ma": latest["exposure"], "qld_vol": alt.get("QLD"), "tqqq_vol": alt.get("TQQQ")}
+    return {"backtest": bt, "today": today_w, "date": latest["date"] if latest else None, "history": history}

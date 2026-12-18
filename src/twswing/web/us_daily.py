@@ -1,0 +1,265 @@
+"""美股每天收盤後跑一次（GitHub Actions，台灣時間清晨）：抓 QQQ 等日K → 算燈號 → 寫進資料庫。
+
+規則（研究見 research/us 分支）：QQQ 收盤站上 200 日線 ×1.01 就持有 QQQ，跌破 200 日線 ×0.99 就賣出放現金，
+中間維持原狀。訊號用當天收盤算，下一個美股交易日照做。
+另外兩個對照：QLD、TQQQ 在 QQQ 站上 200 日線時，部位 = 30% ÷（槓桿 × QQQ 近 20 日波動度），
+取 0／25／50／75／100%，跨一格才調整。
+
+    python -m twswing.web.us_daily                 # 抓最新資料並算到最後一天
+    python -m twswing.web.us_daily --recompute     # 不抓資料，用資料庫裡的重算
+
+需要環境變數 DATABASE_URL。資料先用 yfinance，失敗再用 FinMind（不帶金鑰，不佔台股那邊的額度）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import traceback
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+from sqlalchemy import func, select
+
+from twswing.data.us import nyse_open
+from twswing.web import db
+
+NY = ZoneInfo("America/New_York")
+KEEP_DAYS = 760
+HISTORY_DAYS = 260  # 每次重算並存最近多少個交易日的燈號（給細節頁的走勢圖）
+BAND = 0.01
+TARGET_VOL = 0.30
+BASE = {
+    "QQQ": "Invesco 那斯達克 100 ETF",
+    "SPY": "SPDR 標普 500 ETF",
+    "QLD": "ProShares 那斯達克 100 兩倍",
+    "TQQQ": "ProShares 那斯達克 100 三倍",
+}
+QQQ_FAMILY = ("QQQ", "QLD", "TQQQ")
+
+
+# ---------- 抓資料 ----------
+
+def last_session(now: datetime | None = None) -> str:
+    """美東時間 16:30 之後算今天，之前算前一個交易日。"""
+    now = (now or datetime.now(timezone.utc)).astimezone(NY)
+    d = now.date() if (now.hour, now.minute) >= (16, 30) else now.date() - timedelta(days=1)
+    while not nyse_open(d.isoformat()):
+        d -= timedelta(days=1)
+    return d.isoformat()
+
+
+def fetch_yfinance(tickers: list[str], start: str) -> pd.DataFrame:
+    import yfinance as yf
+
+    raw = yf.download(tickers, start=start, auto_adjust=False, actions=False, progress=False,
+                      group_by="ticker", threads=False)
+    out = []
+    for t in tickers:
+        if isinstance(raw.columns, pd.MultiIndex):
+            if t not in raw.columns.get_level_values(0):
+                continue
+            df = raw[t]
+        else:
+            df = raw
+        df = df.dropna(subset=["Close"])
+        if df.empty:
+            continue
+        out.append(pd.DataFrame({
+            "stock_id": t, "date": [d.strftime("%Y-%m-%d") for d in df.index],
+            "open": df["Open"].to_numpy(), "high": df["High"].to_numpy(), "low": df["Low"].to_numpy(),
+            "close": df["Close"].to_numpy(), "adj_close": df["Adj Close"].to_numpy(),
+            "volume": df["Volume"].fillna(0).astype("int64").to_numpy(),
+        }))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
+def fetch_finmind(tickers: list[str], start: str) -> pd.DataFrame:
+    from twswing.data.finmind import FinMindClient
+    from twswing.data.us import to_us_prices
+
+    client = FinMindClient(None, max_per_hour=250)  # 不帶金鑰：每小時 300 次，夠用
+    out = []
+    for t in tickers:
+        df = client.fetch("USStockPrice", t, start_date=start)
+        if df.empty:
+            continue
+        p = to_us_prices(df)
+        if "Volume" in df:
+            vol = df.drop_duplicates(["stock_id", "date"], keep="last").set_index(["stock_id", "date"])["Volume"]
+            p["volume"] = pd.to_numeric(vol.reindex(list(zip(p["stock_id"], p["date"]))).to_numpy(),
+                                        errors="coerce")
+            p["volume"] = p["volume"].fillna(0).astype("int64")
+        out.append(p)
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
+def tickers_to_track(engine) -> list[str]:
+    held = db.read_df(engine, select(db.holdings.c.stock_id).distinct())["stock_id"]
+    return list(BASE) + sorted({s.upper() for s in held if db.is_us(s)} - set(BASE))
+
+
+def fetch_start(engine, tickers: list[str], session: str) -> str:
+    """每檔從資料庫最後一天往前 10 天重抓（補修正過的資料）；沒有資料的從兩年前開始。"""
+    p = db.us_prices
+    have = db.read_df(engine, select(p.c.stock_id, func.max(p.c.date).label("d")).group_by(p.c.stock_id))
+    last = dict(zip(have["stock_id"], have["d"]))
+    full = (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat()
+    starts = [(date.fromisoformat(last[t]) - timedelta(days=10)).isoformat() if t in last else full for t in tickers]
+    return min(starts)
+
+
+def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[str]]:
+    tickers = tickers_to_track(engine)
+    start = fetch_start(engine, tickers, session)
+    notes = []
+    fetchers = fetchers or (("yfinance", fetch_yfinance), ("FinMind", fetch_finmind))
+    best = (pd.DataFrame(), "")
+    for name, fn in fetchers:
+        try:
+            df = fn(tickers, start)
+        except Exception as exc:  # noqa: BLE001
+            notes.append(f"{name} 失敗：{exc}")
+            continue
+        has_qqq = not df.empty and ((df["stock_id"] == "QQQ") & (df["date"] == session)).any()
+        if has_qqq:
+            return df, name, notes
+        notes.append(f"{name} 還沒有 {session} 的 QQQ")
+        if best[0].empty and not df.empty:
+            best = (df, name)
+    return best[0], best[1], notes
+
+
+def store(engine, df: pd.DataFrame, session: str) -> None:
+    if df.empty:
+        return
+    df = df[(df["close"] > 0) & (df["date"] <= session)]
+    db.upsert(engine, db.us_prices, df)
+    have = set(db.read_df(engine, select(db.us_symbols.c.stock_id))["stock_id"])
+    db.upsert(engine, db.us_symbols, [{"stock_id": t, "name": BASE.get(t)} for t in set(df["stock_id"]) - have])
+
+
+# ---------- 燈號 ----------
+
+def band_trend(p: pd.Series, n: int = 200, band: float = BAND) -> pd.Series:
+    """收盤 > 均線×(1+band) 進場，< 均線×(1−band) 出場，中間維持。均線不足 n 天為 0。"""
+    ma = p.rolling(n).mean()
+    s = pd.Series(np.nan, index=p.index)
+    s[p > ma * (1 + band)] = 1.0
+    s[p < ma * (1 - band)] = 0.0
+    return s.ffill().fillna(0.0).where(ma.notna(), 0.0)
+
+
+def vol_target(qqq: pd.Series, lev: int, target: float = TARGET_VOL) -> pd.Series:
+    """研究裡的對照規則：QQQ 站上 200 日線時，部位 = 目標波動 ÷（槓桿 × QQQ 近 20 日年化波動），四段、跨一格才換。"""
+    trend = band_trend(qqq, 200, 0.0)
+    vol = qqq.pct_change().rolling(20).std() * np.sqrt(252)
+    raw = ((trend * (target / (lev * vol)).clip(upper=1.0)).fillna(0) * 4).round() / 4
+    out, cur = [], 0.0
+    for x in raw.to_numpy():
+        if x == 0 or abs(x - cur) >= 0.25:
+            cur = float(x)
+        out.append(cur)
+    return pd.Series(out, index=qqq.index)
+
+
+def closes(engine, tickers=("QQQ", "SPY")) -> pd.DataFrame:
+    p = db.us_prices
+    df = db.read_df(engine, select(p.c.stock_id, p.c.date, p.c.close).where(p.c.stock_id.in_(list(tickers))))
+    return df.pivot(index="date", columns="stock_id", values="close").sort_index()
+
+
+def compute(px: pd.DataFrame) -> list[dict]:
+    qqq = px["QQQ"].dropna()
+    if len(qqq) < 200:
+        raise RuntimeError(f"QQQ 只有 {len(qqq)} 天資料，不夠算 200 日線")
+    ma = qqq.rolling(200).mean()
+    on = band_trend(qqq)
+    alts = {"QLD": vol_target(qqq, 2), "TQQQ": vol_target(qqq, 3)}
+    vol = qqq.pct_change().rolling(20).std() * np.sqrt(252)
+    spy = px["SPY"].reindex(qqq.index) if "SPY" in px else pd.Series(np.nan, index=qqq.index)
+    spy_ma = spy.rolling(200).mean()
+    flips = on.diff().fillna(0) != 0
+    rows = []
+    for i in range(max(200, len(qqq) - HISTORY_DAYS), len(qqq)):
+        d = qqq.index[i]
+        last_flip = flips.iloc[:i + 1][flips.iloc[:i + 1]].index
+        is_on = bool(on.iloc[i])
+        dist = float(qqq.iloc[i] / ma.iloc[i] - 1)
+        detail = {
+            "qqq": round(float(qqq.iloc[i]), 2), "ma200": round(float(ma.iloc[i]), 2), "dist": round(dist, 4),
+            "band": BAND, "changed": bool(flips.iloc[i]), "since": last_flip[-1] if len(last_flip) else None,
+            "vol20": None if pd.isna(vol.iloc[i]) else round(float(vol.iloc[i]), 4),
+            "spy": None if pd.isna(spy.iloc[i]) else round(float(spy.iloc[i]), 2),
+            "spy_ma200": None if pd.isna(spy_ma.iloc[i]) else round(float(spy_ma.iloc[i]), 2),
+            "alternatives": {k: float(v.iloc[i]) for k, v in alts.items()},
+        }
+        detail["summary"] = summary_text(is_on, dist, detail["changed"])
+        rows.append({"date": d, "on": is_on, "exposure": 1.0 if is_on else 0.0, "detail": detail})
+    return rows
+
+
+def summary_text(on: bool, dist: float, changed: bool) -> str:
+    where = f"QQQ 在 200 日線{'上' if dist >= 0 else '下'} {abs(dist):.1%}"
+    if changed and on:
+        return f"{where}，今天轉強：下一個美股交易日買進 QQQ。"
+    if changed:
+        return f"{where}，今天轉弱：下一個美股交易日把 QQQ 賣掉放現金。"
+    if on:
+        tail = "，還在 ±1% 緩衝內，照舊持有" if dist < BAND else ""
+        return f"{where}{tail}。可以持有 QQQ。"
+    tail = "，還在 ±1% 緩衝內，先不買" if dist > -BAND else ""
+    return f"{where}{tail}。QQQ 先不買，放現金。"
+
+
+def compute_and_store(engine) -> dict:
+    rows = compute(closes(engine))
+    db.upsert(engine, db.us_daily, rows)
+    return rows[-1]
+
+
+# ---------- 主流程 ----------
+
+def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
+    engine = engine or db.get_engine()
+    db.init_db(engine)
+    session = last_session(now)
+    df, source, notes = fetch(engine, session, fetchers)
+    for n in notes:
+        print(n, flush=True)
+    if df.empty:
+        db.set_kv(engine, "us_last_check", {"date": session, "status": "no_data", "notes": notes})
+        print(f"抓不到美股資料（{session}），資料庫維持原樣")
+        return 1
+    store(engine, df, session)
+    last = compute_and_store(engine)
+    db.prune_us(engine, (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat())
+    db.set_kv(engine, "us_last_run", {"date": last["date"], "source": source, "notes": notes,
+                                      "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    state = "持有 QQQ" if last["on"] else "放現金"
+    print(f"美股 {last['date']}：{state}。{last['detail']['summary']}（資料來源 {source}）")
+    if last["date"] != session:
+        print(f"注意：最新只有 {last['date']} 的資料，應該要有 {session}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="美股收盤後更新網站資料")
+    ap.add_argument("--recompute", action="store_true", help="不抓資料，只用資料庫裡的資料重算")
+    args = ap.parse_args(argv)
+    try:
+        if args.recompute:
+            engine = db.get_engine()
+            db.init_db(engine)
+            print(compute_and_store(engine))
+            return 0
+        return run()
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

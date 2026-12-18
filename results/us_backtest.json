@@ -1,0 +1,102 @@
+{
+ "generated_at": "2026-12-17",
+ "data_through": "2026-12-16",
+ "periods": {
+  "in_sample": "2000-01-03 至 2021-12-31",
+  "out_of_sample": "2022-01-03 至 2026-12-16"
+ },
+ "costs": "ETF 單邊 0.05%，股息扣 30% 預扣稅，現金以 3 個月國庫券利率的 70% 計息",
+ "note": "QLD、TQQQ 上市前（2006、2010 年前）用 QQQ 乘倍數扣費用模擬。程式與資料在 research/us 分支。",
+ "strategies": [
+  {
+   "id": "spy_bh",
+   "name": "SPY 買進持有",
+   "main": false,
+   "description": "一直抱 SPY。",
+   "in_sample": {
+    "cagr": 0.0687,
+    "max_drawdown": -0.5558,
+    "sharpe": 0.44
+   },
+   "out_of_sample": {
+    "cagr": 0.0903,
+    "max_drawdown": -0.2476,
+    "sharpe": 0.58
+   },
+   "exposure": 1.0,
+   "changes_per_year": 0.0
+  },
+  {
+   "id": "qqq_bh",
+   "name": "QQQ 買進持有",
+   "main": false,
+   "description": "一直抱 QQQ。",
+   "in_sample": {
+    "cagr": 0.0742,
+    "max_drawdown": -0.8296,
+    "sharpe": 0.4
+   },
+   "out_of_sample": {
+    "cagr": 0.1052,
+    "max_drawdown": -0.3492,
+    "sharpe": 0.54
+   },
+   "exposure": 1.0,
+   "changes_per_year": 0.0
+  },
+  {
+   "id": "qqq_200ma",
+   "name": "QQQ 200 日線（使用中）",
+   "main": true,
+   "description": "QQQ 收盤站上 200 日線 ×1.01 持有 QQQ，跌破 ×0.99 賣出放現金，中間維持原狀。",
+   "in_sample": {
+    "cagr": 0.0793,
+    "max_drawdown": -0.4311,
+    "sharpe": 0.52
+   },
+   "out_of_sample": {
+    "cagr": 0.1189,
+    "max_drawdown": -0.1763,
+    "sharpe": 0.79
+   },
+   "exposure": 0.73,
+   "changes_per_year": 3.3
+  },
+  {
+   "id": "qld_vol",
+   "name": "QLD 波動度版",
+   "main": false,
+   "description": "QQQ 站上 200 日線時持有 QLD，部位 = 30% ÷（2 × QQQ 近 20 日波動度），0／25／50／75／100% 五檔。",
+   "in_sample": {
+    "cagr": 0.1303,
+    "max_drawdown": -0.3958,
+    "sharpe": 0.63
+   },
+   "out_of_sample": {
+    "cagr": 0.1455,
+    "max_drawdown": -0.2677,
+    "sharpe": 0.65
+   },
+   "exposure": 0.63,
+   "changes_per_year": 16.9
+  },
+  {
+   "id": "tqqq_vol",
+   "name": "TQQQ 波動度版",
+   "main": false,
+   "description": "QQQ 站上 200 日線時持有 TQQQ，部位 = 30% ÷（3 × QQQ 近 20 日波動度），0／25／50／75／100% 五檔。",
+   "in_sample": {
+    "cagr": 0.1454,
+    "max_drawdown": -0.4395,
+    "sharpe": 0.63
+   },
+   "out_of_sample": {
+    "cagr": 0.1657,
+    "max_drawdown": -0.263,
+    "sharpe": 0.69
+   },
+   "exposure": 0.48,
+   "changes_per_year": 23.6
+  }
+ ]
+}
