@@ -127,10 +127,10 @@
           <div class="tile"><div class="k">外資台指期淨未平倉</div>
             <div class="v" :class="cls(last(C.fut_f))">{{ S(last(C.fut_f), 0) }} 口</div>
             <div class="d">比前一天 <span :class="cls(dlt(C.fut_f, 1))">{{ S(dlt(C.fut_f, 1), 0) }}</span>・約 {{ S(last(C.fut_f_amt), 0) }} 億</div></div>
-          <div class="tile"><div class="k">投信 / 自營台指期</div>
-            <div class="v"><span :class="cls(last(C.fut_t))">{{ S(last(C.fut_t), 0) }}</span> / <span :class="cls(last(C.fut_d))">{{ S(last(C.fut_d), 0) }}</span></div>
-            <div class="d">淨未平倉口數</div></div>
-          <div class="tile"><div class="k">外資選擇權 買權 / 賣權（億）</div>
+          <div class="tile"><div class="k">投信台指期淨未平倉</div>
+            <div class="v" :class="cls(last(C.fut_t))">{{ S(last(C.fut_t), 0) }} 口</div>
+            <div class="d">比前一天 <span :class="cls(dlt(C.fut_t, 1))">{{ S(dlt(C.fut_t, 1), 0) }}</span>・自營商 <span :class="cls(last(C.fut_d))">{{ S(last(C.fut_d), 0) }}</span> 口</div></div>
+          <div class="tile"><div class="k">外資選擇權買權 / 賣權（億）</div>
             <div class="v"><span :class="cls(last(C.opt_f_call))">{{ S(last(C.opt_f_call), 1) }}</span> / <span :class="cls(last(C.opt_f_put))">{{ S(last(C.opt_f_put), 1) }}</span></div>
             <div class="d">淨未平倉金額，正＝買方</div></div>
           <div class="tile"><div class="k">買賣權未平倉比（P/C）</div>
@@ -159,7 +159,7 @@
             <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 1)} 億`"
               :series="[{ n: '買權', c: 'var(--up)', v: C.opt_f_call }, { n: '賣權', c: 'var(--down)', v: C.opt_f_put }]" /></div>
           <div class="card"><h3>買賣權未平倉比（%）</h3>
-            <p v-if="pcr.dates.length < 40" class="muted small">期交所只給最近一個月，之後每天累積。結算日（每月第三個週三）未平倉會掉，比值常跳一下。</p>
+            <p v-if="pcr.dates.length < 40" class="why">期交所只給最近一個月，之後每天累積。結算日（每月第三個週三）未平倉會掉，比值常跳一下。</p>
             <p class="why">全市場賣權未平倉 ÷ 買權未平倉。台股習慣看成「賣權賣方多＝支撐強」，比值高偏多、急降偏空；要看變化，不看絕對值。</p>
             <LineBars :dates="pcr.dates" :refs="[100]" :tfmt="(v) => `${N(v, 1)}%`"
               :series="[{ n: '未平倉比', c: 'var(--c1)', v: pcr.v }]" /></div>
