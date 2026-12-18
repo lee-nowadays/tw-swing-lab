@@ -1,0 +1,98 @@
+"""市場儀表板：用假資料算一遍，檢查每一塊都有、數字合理、能存進資料庫再由 API 讀出。"""
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from synthetic import fake_stocks, market_prices
+from twswing.web import api, dashboard, db
+
+
+@pytest.fixture(scope="module")
+def frames():
+    mp = market_prices("2024-11-01")
+    dates = sorted(mp.loc[mp.stock_id == "TAIEX", "date"].unique())
+    fs = fake_stocks(dates, n=120)
+    prices = pd.concat([mp, fs], ignore_index=True)
+    rng = np.random.default_rng(1)
+    ids = fs.stock_id.unique()
+    inst = fs[fs.date >= dates[-60]][["stock_id", "date"]].copy()
+    for c in ["foreign_net", "trust_net", "dealer_net"]:
+        inst[c] = rng.normal(0, 1e5, len(inst)).astype(int)
+    inds = ["半導體業", "電子零組件業", "航運業", "金融保險業", ""]
+    stocks = pd.DataFrame({"stock_id": ids, "name": [f"S{i}" for i in ids], "market": "twse",
+                           "industry": [inds[k % 5] for k in range(len(ids))], "is_common": True})
+    rev = []
+    for sid in ids:
+        base = rng.uniform(1e8, 5e9)
+        for k in range(26):
+            y, m = 2024 + (10 + k) // 12, (10 + k) % 12 + 1
+            rev.append({"stock_id": sid, "date": f"{y}-{m:02d}-01", "revenue_year": y, "revenue_month": m,
+                        "revenue": base * (1 + 0.01 * k) * rng.uniform(0.8, 1.2)})
+    rev = pd.DataFrame(rev)
+    latest = rev["date"].max()
+    rev.loc[rev["date"] == latest, "revenue_last_year"] = rev.loc[rev["date"] == latest, "revenue"] / 1.5
+    us_dates = [d for d in dates if d >= dates[-300]]
+    us = pd.concat([pd.DataFrame({"stock_id": t, "date": us_dates, "close": 100 * np.cumprod(1 + rng.normal(0, .01, len(us_dates))),
+                                  "adj_close": np.nan}) for t in ("QQQ", "SPY")], ignore_index=True)
+    us["adj_close"] = us["close"]
+    idx = pd.DataFrame([{"date": d, "name": n, "close": 100 + i + k, "change_pct": 1.0}
+                        for i, d in enumerate(dates[-30:]) for k, n in enumerate(["半導體類指數", "金融保險類指數", "發行量加權股價指數"])])
+    actions = pd.DataFrame(columns=["stock_id", "date", "kind", "before_price", "after_price"])
+    return dict(prices=prices, actions=actions, inst=inst, revenue=rev, stocks=stocks, us=us, indices=idx)
+
+
+@pytest.fixture(scope="module")
+def out(frames):
+    return dashboard.clean(dashboard.compute(**frames))
+
+
+def test_sections_present(out, frames):
+    for k in ("taiex", "breadth", "regime", "turnover", "vol", "flows", "sectors", "sector_heat", "movers",
+              "leaders", "revenue", "us", "indices"):
+        assert k in out, k
+    assert not any(k.endswith("_error") for k in out)
+    assert out["date"] == frames["prices"]["date"].max()
+    assert len(out["dates"]) == len(out["breadth"]["above50"]) == len(out["taiex"]["close"])
+
+
+def test_numbers_make_sense(out):
+    a50 = [x for x in out["breadth"]["above50"] if x is not None]
+    assert a50 and all(0 <= x <= 100 for x in a50)
+    assert out["revenue"]["median_yoy"] == pytest.approx(50.0, abs=0.1)  # 用交易所給的去年同月
+    assert [x["name"] for x in out["indices"]] == ["半導體", "金融保險"]  # 只有類股指數
+    assert out["indices"][0]["r5"] is not None
+    json.dumps(out, allow_nan=False)  # Postgres 的 JSON 不收 NaN
+
+
+def test_store_and_api(frames, tmp_path, monkeypatch):
+    eng = db.get_engine(f"sqlite:///{tmp_path / 'w.sqlite'}")
+    db.init_db(eng)
+    monkeypatch.setattr(dashboard, "load", lambda engine, day=None: frames)
+    dashboard.build_and_store(eng)
+    monkeypatch.setattr(api, "_engine", eng)
+    monkeypatch.setenv("API_KEY", "secret")
+    c = TestClient(api.app)
+    d = c.get("/api/dashboard", headers={"X-Api-Key": "secret"}).json()
+    assert d["date"] == frames["prices"]["date"].max() and "computed_at" in d
+
+
+def test_api_404_before_first_run(tmp_path, monkeypatch):
+    eng = db.get_engine(f"sqlite:///{tmp_path / 'e.sqlite'}")
+    db.init_db(eng)
+    monkeypatch.setattr(api, "_engine", eng)
+    monkeypatch.setenv("API_KEY", "secret")
+    assert TestClient(api.app).get("/api/dashboard", headers={"X-Api-Key": "secret"}).status_code == 404
+
+
+def test_old_table_gets_new_column(tmp_path):
+    eng = db.get_engine(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with eng.begin() as conn:
+        conn.exec_driver_sql("CREATE TABLE month_revenue (stock_id TEXT, date TEXT, revenue_year INTEGER, "
+                             "revenue_month INTEGER, revenue FLOAT, PRIMARY KEY (stock_id, date))")
+    db.init_db(eng)
+    db.upsert(eng, db.month_revenue, [{"stock_id": "1101", "date": "2026-12-01", "revenue_year": 2026,
+                                       "revenue_month": 11, "revenue": 1.0, "revenue_last_year": 2.0}])
+    assert db.read_df(eng, db.month_revenue.select())["revenue_last_year"].iloc[0] == 2.0

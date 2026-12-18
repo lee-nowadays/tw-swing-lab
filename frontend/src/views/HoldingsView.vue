@@ -39,7 +39,7 @@
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
-  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/" class="back">回今天</RouterLink></p>
+  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/today" class="back">回我的操作</RouterLink></p>
   <div v-if="pnlAsk" class="card ask">
     <p>{{ pnlAsk.q }}</p>
     <div class="actions">

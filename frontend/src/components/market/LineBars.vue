@@ -1,0 +1,127 @@
+<template>
+  <div ref="box" class="lb">
+    <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @pointerleave="leave">
+      <rect v-if="shadeX" :x="m.l" :y="m.t" :width="shadeX - m.l" :height="ih" class="shade" />
+      <g v-for="t in yTicks" :key="'y' + t">
+        <line :x1="m.l" :x2="W - m.r" :y1="y(t)" :y2="y(t)" class="grid" :class="{ zero: t === 0 }" />
+        <text :x="m.l - 6" :y="y(t) + 4" text-anchor="end">{{ yfmt ? yfmt(t) : N(t, span < 5 ? 1 : 0) }}</text>
+      </g>
+      <line v-for="r in refs" :key="'r' + r" :x1="m.l" :x2="W - m.r" :y1="y(r)" :y2="y(r)" class="ref" />
+      <text v-for="(i, k) in xTicks" :key="'x' + i" :x="x(i)" :y="height - 6"
+        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ md(dates[i]) }}</text>
+      <template v-for="(s, si) in series" :key="si">
+        <g v-if="s.type === 'bar'">
+          <template v-for="(v, i) in s.v" :key="i">
+            <rect v-if="v != null" :x="x(i) - bw / 2" :y="Math.min(y(0), y(v))" :width="bw"
+              :height="Math.max(1, Math.abs(y(v) - y(0)))" :style="{ fill: color(s, v) }" />
+          </template>
+        </g>
+        <path v-else :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :stroke-width="s.sw || 2"
+          stroke-linejoin="round" :stroke-dasharray="s.dash || ''" />
+      </template>
+      <template v-if="hover != null">
+        <line :x1="x(hover)" :x2="x(hover)" :y1="m.t" :y2="m.t + ih" class="cross" />
+        <template v-for="(s, si) in series" :key="'d' + si">
+          <circle v-if="s.type !== 'bar' && s.v[hover] != null" :cx="x(hover)" :cy="y(s.v[hover])" r="4"
+            :style="{ fill: s.c }" class="dot" />
+        </template>
+      </template>
+    </svg>
+    <div v-if="hover != null" class="tip" :style="tipStyle">
+      <b>{{ dates[hover] }}</b>
+      <div v-for="(s, si) in series" :key="si">{{ s.n }}：<b>{{ tfmt ? tfmt(s.v[hover], s) : N(s.v[hover], 1) }}</b></div>
+      <div v-if="extra">{{ extra(hover) }}</div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+// 一條座標軸的折線或長條圖，滑過去看每一天的數字。不用雙座標軸。
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { N, md } from "./fmt.js";
+
+const props = defineProps({
+  dates: { type: Array, required: true },
+  series: { type: Array, required: true }, // [{ n, c, v, type: 'line'|'bar', sw, dash }]；長條 c 可以是函式
+  height: { type: Number, default: 220 },
+  lo: Number, hi: Number,
+  zero: Boolean, // 一定要包含 0
+  refs: { type: Array, default: () => [] },
+  shadeTo: Number, // 這一天以前塗灰（資料不完整）
+  yfmt: Function, tfmt: Function, extra: Function,
+});
+const box = ref(null);
+const W = ref(600);
+const m = { l: 46, r: 10, t: 8, b: 22 };
+const hover = ref(null);
+const tipStyle = ref({});
+let ro;
+onMounted(() => {
+  ro = new ResizeObserver(([e]) => (W.value = Math.max(280, Math.round(e.contentRect.width))));
+  ro.observe(box.value);
+});
+onUnmounted(() => ro && ro.disconnect());
+
+const n = computed(() => props.dates.length);
+const iw = computed(() => W.value - m.l - m.r);
+const ih = computed(() => props.height - m.t - m.b);
+const range = computed(() => {
+  let lo = Infinity, hi = -Infinity;
+  for (const s of props.series) for (const v of s.v) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
+  if (props.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  const pad = (hi - lo || 1) * 0.05;
+  return [props.lo ?? lo - pad, props.hi ?? hi + pad];
+});
+const span = computed(() => range.value[1] - range.value[0]);
+const x = (i) => m.l + (n.value <= 1 ? iw.value / 2 : (i * iw.value) / (n.value - 1));
+const y = (v) => m.t + ih.value - ((v - range.value[0]) / (span.value || 1)) * ih.value;
+const bw = computed(() => Math.max(1, iw.value / Math.max(1, n.value) - 1.5));
+const shadeX = computed(() => (props.shadeTo > 0 ? x(props.shadeTo) : 0));
+const yTicks = computed(() => {
+  const [lo, hi] = range.value;
+  const step0 = (hi - lo || 1) / 4, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+});
+const xTicks = computed(() => {
+  const k = Math.min(6, n.value), out = [];
+  for (let j = 0; j < k; j++) out.push(Math.round((j * (n.value - 1)) / Math.max(1, k - 1)));
+  return out;
+});
+const path = (vals) => {
+  let d = "", pen = false;
+  vals.forEach((v, i) => {
+    if (v == null) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+    pen = true;
+  });
+  return d;
+};
+const color = (s, v) => (typeof s.c === "function" ? s.c(v) : s.c);
+function move(e) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const px = ((e.clientX - r.left) * W.value) / r.width;
+  hover.value = Math.max(0, Math.min(n.value - 1, Math.round(((px - m.l) / iw.value) * (n.value - 1))));
+  const left = e.clientX - r.left, right = left > r.width / 2;
+  tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
+}
+const leave = () => (hover.value = null);
+</script>
+
+<style scoped>
+.lb { position: relative; }
+svg { display: block; width: 100%; overflow: visible; touch-action: pan-y; }
+text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--line); stroke-dasharray: 2 3; }
+.grid.zero { stroke-dasharray: none; }
+.ref { stroke: var(--muted); stroke-width: 1; }
+.cross { stroke: var(--muted); }
+.dot { stroke: var(--card); stroke-width: 2; }
+.shade { fill: var(--card-2); }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 9px; font-size: 0.8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>

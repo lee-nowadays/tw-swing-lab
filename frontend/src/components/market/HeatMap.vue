@@ -1,0 +1,59 @@
+<template>
+  <div class="hm">
+    <table>
+      <tbody>
+        <tr v-for="name in names" :key="name">
+          <td class="n">{{ name }}</td>
+          <td v-for="(v, i) in rows[name]" :key="i" class="c" :style="{ background: fill(v) }"
+            @pointermove="show($event, name, i, v)" @pointerleave="tip = null" />
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted small">{{ md(dates[0]) }} → {{ md(dates[dates.length - 1]) }}　紅＝多數站上 50 日線，綠＝多數跌破，越深越極端</p>
+    <div v-if="tip" class="tip" :style="tip.style"><b>{{ tip.name }}</b> {{ tip.date }}<br>站上 50 日線：<b>{{ tip.v }}</b></div>
+  </div>
+</template>
+
+<script setup>
+// 類股 × 日期的熱圖：每格是類股裡站上 50 日線的比例。紅綠兩色加中間灰（50%）。
+import { computed, ref } from "vue";
+import { N, md } from "./fmt.js";
+
+const props = defineProps({
+  dates: { type: Array, required: true },
+  rows: { type: Object, required: true }, // { 類股: [每天的 %] }
+  order: { type: Array, default: () => [] }, // 排列順序（例如依成交比重）
+  limit: { type: Number, default: 0 },
+});
+const names = computed(() => {
+  const all = Object.keys(props.rows);
+  const rank = new Map(props.order.map((n, i) => [n, i]));
+  all.sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+  return props.limit ? all.slice(0, props.limit) : all;
+});
+function fill(v) {
+  if (v == null) return "var(--card-2)";
+  const t = Math.max(-1, Math.min(1, (v - 50) / 50));
+  const c = t >= 0 ? "var(--up)" : "var(--down)";
+  return `color-mix(in srgb, ${c} ${Math.round(10 + 75 * Math.abs(t))}%, var(--card-2))`;
+}
+const tip = ref(null);
+function show(e, name, i, v) {
+  const box = e.currentTarget.closest(".hm").getBoundingClientRect();
+  const left = e.clientX - box.left;
+  tip.value = { name, date: props.dates[i], v: v == null ? "—" : `${N(v, 0)}%`,
+    style: left > box.width / 2 ? { right: `${box.width - left + 12}px`, top: `${e.clientY - box.top + 12}px` }
+      : { left: `${left + 12}px`, top: `${e.clientY - box.top + 12}px` } };
+}
+</script>
+
+<style scoped>
+.hm { position: relative; overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 2px; width: auto; }
+td { padding: 0; border: 0; }
+td.n { padding-right: 8px; font-size: 0.8rem; white-space: nowrap; text-align: left; }
+td.c { width: 12px; min-width: 9px; height: 18px; border-radius: 2px; }
+.small { font-size: 0.75rem; margin: 6px 0 0; }
+.tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 9px; font-size: 0.8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
+</style>

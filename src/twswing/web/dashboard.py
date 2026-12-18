@@ -1,0 +1,519 @@
+"""市場監控儀表板（網站首頁）的數字：每天收盤後由 daily 算好，整包存在 kv 的 "dashboard"。
+
+全部從資料庫裡已有的資料算：全市場日K（寬度、類股、異常個股）、三大法人、月營收、類股指數、美股。
+compute(...) 只吃 DataFrame，方便用假資料測；build_and_store 讀資料庫、算、存。
+
+手動重算（例如剛上線還沒等到收盤）：python -m twswing.web.dashboard [--date YYYY-MM-DD]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import date, datetime, timedelta, timezone
+
+import numpy as np
+import pandas as pd
+
+from twswing.analysis.panel import build_panel
+from twswing.analysis.regime import compute_regime
+
+SERIES_DAYS = 250
+LIQUID_TURNOVER = 50_000_000
+
+
+def r(x, n=4):
+    if x is None:
+        return None
+    try:
+        if pd.isna(x):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return round(float(x), n)
+
+
+def series(s: pd.Series, n=4, days=SERIES_DAYS):
+    s = s.iloc[-days:]
+    return [r(v, n) for v in s.to_numpy()]
+
+
+def compute(prices, actions, inst, revenue, stocks, us, indices=None) -> dict:
+    stocks = stocks.copy()
+    stocks["stock_id"] = stocks["stock_id"].astype(str)
+    panel = build_panel(prices, actions, inst if inst is not None and not inst.empty else None,
+                        revenue if revenue is not None and not revenue.empty else None, stocks)
+    dates = [str(d) for d in panel.dates]
+    out: dict = {"date": dates[-1], "dates": dates[-SERIES_DAYS:]}
+    ind = dict(zip(stocks["stock_id"], norm_industry(stocks["industry"])))
+    common = panel.stocks()
+    C = panel.close[common]
+    H = panel.high[common]
+    L = panel.low[common]
+    raw = panel.raw_close[common]
+    TO = panel.turnover[common]
+    ret = C / C.shift(1) - 1
+    nobs = C.notna().cumsum()
+    fresh = nobs <= 5  # 上市頭 5 天沒有漲跌幅限制
+    liquid = TO.rolling(20, min_periods=15).mean() >= LIQUID_TURNOVER
+
+    # ---------- 大盤 ----------
+    m = panel.market
+    out["taiex"] = {
+        "close": series(m, 2), "ma50": series(m.rolling(50).mean(), 2), "ma200": series(m.rolling(200).mean(), 2),
+        "open": series(panel.open["TAIEX"], 2), "high": series(panel.high["TAIEX"], 2),
+        "low": series(panel.low["TAIEX"], 2),
+    }
+    med = ret.median(axis=1).fillna(0)
+    out["eq_median_index"] = series((1 + med.iloc[-SERIES_DAYS:]).cumprod() * 100, 2)
+    tw_ret = m / m.shift(1) - 1
+    out["taiex_index"] = series((1 + tw_ret.fillna(0).iloc[-SERIES_DAYS:]).cumprod() * 100, 2)
+
+    # ---------- 寬度 ----------
+    br = {}
+    for n in (20, 50, 200):
+        ma = C.rolling(n, min_periods=n).mean()
+        valid = ma.notna() & C.notna()
+        br[f"above{n}"] = series(((C > ma) & valid).sum(axis=1) / valid.sum(axis=1).replace(0, np.nan) * 100, 1)
+    traded = ret.notna()
+    adv = (ret > 0.0001).sum(axis=1)
+    dec = (ret < -0.0001).sum(axis=1)
+    br["adv"] = series(adv, 0)
+    br["dec"] = series(dec, 0)
+    br["unch"] = series(traded.sum(axis=1) - adv - dec, 0)
+    net = (adv - dec)
+    br["ad_line"] = series(net.iloc[-SERIES_DAYS:].cumsum(), 0)
+    ratio = net / traded.sum(axis=1).replace(0, np.nan) * 1000
+    br["mcclellan"] = series(ratio.ewm(span=19, adjust=False).mean() - ratio.ewm(span=39, adjust=False).mean(), 1)
+    hi250 = C.rolling(250, min_periods=250).max()
+    lo250 = C.rolling(250, min_periods=250).min()
+    nh = ((C >= hi250) & hi250.notna()).sum(axis=1)
+    nl = ((C <= lo250) & lo250.notna()).sum(axis=1)
+    br["new_high"] = series(nh, 0)
+    br["new_low"] = series(nl, 0)
+    br["hl_universe"] = series(hi250.notna().sum(axis=1), 0)
+    up_to = TO.where(ret > 0.0001).sum(axis=1)
+    br["up_volume_pct"] = series(up_to / TO.where(traded).sum(axis=1).replace(0, np.nan) * 100, 1)
+    lim_up = ((ret >= 0.095) & ~fresh).sum(axis=1)
+    lim_dn = ((ret <= -0.095) & ~fresh).sum(axis=1)
+    br["limit_up"] = series(lim_up, 0)
+    br["limit_down"] = series(lim_dn, 0)
+    out["breadth"] = br
+
+    # 燈號的分項（重算，和每日更新同一套）
+    reg = compute_regime(panel)
+    out["regime"] = {k: series(reg[k], 1) for k in ("score", "trend", "breadth", "uptrend", "breadth_momentum")
+                     if k in reg.columns}
+    out["regime"]["light"] = list(reg["light"].iloc[-SERIES_DAYS:])
+
+    # ---------- 成交值、波動 ----------
+    tot = TO.sum(axis=1)
+    out["turnover"] = {
+        "total": series(tot / 1e8, 1),  # 億
+        "vs20": series(tot / tot.rolling(20).mean(), 2),
+        "top10_share": series(TO.apply(lambda row: row.nlargest(10).sum(), axis=1) / tot.replace(0, np.nan) * 100, 1),
+        "tsmc_share": series(TO["2330"] / tot * 100, 1) if "2330" in TO else None,
+    }
+    lr = np.log(m / m.shift(1))
+    stock_lr = np.log(C / C.shift(1))
+    r20 = C / C.shift(20) - 1
+    out["vol"] = {
+        "taiex_20d": series(lr.rolling(20).std() * np.sqrt(252) * 100, 1),
+        "taiex_60d": series(lr.rolling(60).std() * np.sqrt(252) * 100, 1),
+        "median_stock_20d": series((stock_lr.rolling(20).std() * np.sqrt(252) * 100).where(liquid).median(axis=1), 1),
+        "dispersion_20d": series(r20.where(liquid).std(axis=1) * 100, 1),
+    }
+
+    # ---------- 法人（金額 = 股數 × 收盤） ----------
+    if panel.foreign_net is not None:
+        px = panel.raw_close.reindex(columns=panel.foreign_net.columns)
+        fn = panel.foreign_net * px
+        tn = panel.trust_net * px
+        dealer = _wide_inst(inst, "dealer_net", panel.dates).reindex(columns=panel.foreign_net.columns) * px
+        cover = panel.foreign_net.notna().sum(axis=1)
+        out["flows"] = {
+            "coverage": series(cover, 0),
+            "foreign": series(fn.sum(axis=1) / 1e8, 2),
+            "trust": series(tn.sum(axis=1) / 1e8, 2),
+            "dealer": series(dealer.sum(axis=1) / 1e8, 2),
+        }
+        full = cover >= 0.8 * cover.max()
+        full_days = [str(d) for d in cover.index[full]]
+        out["flows"]["full_since"] = full_days[0] if full_days else None
+        last = panel.dates[-1]
+        f5 = fn.iloc[-5:].sum()
+        t5 = tn.iloc[-5:].sum()
+        tstreak = _streak(panel.trust_net)
+        fstreak = _streak(panel.foreign_net)
+
+        def top(s, k=10, asc=False):
+            s = s.dropna()
+            s = s[s.index.isin(common) | s.index.str.startswith("00")]
+            s = s.sort_values(ascending=asc).head(k)
+            return [{"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "v": r(v / 1e8, 2),
+                     "ret": r(ret[i].iloc[-1] * 100, 2) if i in ret else None} for i, v in s.items()]
+        out["flows"]["top_foreign_buy_1d"] = top(fn.loc[last])
+        out["flows"]["top_foreign_sell_1d"] = top(fn.loc[last], asc=True)
+        out["flows"]["top_foreign_buy_5d"] = top(f5)
+        out["flows"]["top_foreign_sell_5d"] = top(f5, asc=True)
+        out["flows"]["top_trust_buy_5d"] = top(t5)
+        out["flows"]["top_trust_sell_5d"] = top(t5, asc=True)
+        ts = tstreak.loc[last]
+        cand = ts[(ts >= 3)].index
+        streaks = sorted(((i, int(ts[i]), t5.get(i, np.nan)) for i in cand if i in common),
+                         key=lambda x: (-x[1], -(x[2] if pd.notna(x[2]) else 0)))[:12]
+        out["flows"]["trust_streaks"] = [{"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "days": d,
+                                          "v5": r(v / 1e8, 2)} for i, d, v in streaks]
+        out["flows"]["foreign_streak_count"] = {"buy3": int((fstreak.loc[last] >= 3).sum()),
+                                                "sell3": int((fstreak.loc[last] <= -3).sum())}
+        by_ind = pd.DataFrame({"f1": fn.loc[last], "t1": tn.loc[last], "f5": f5, "t5": t5})
+        by_ind = by_ind[by_ind.index.isin(common)]
+        by_ind["ind"] = [ind.get(i, "未分類") for i in by_ind.index]
+        out["flows_by_ind"] = {k: {c: r(v / 1e8, 2) for c, v in row.items()}
+                               for k, row in by_ind.groupby("ind")[["f1", "t1", "f5", "t5"]].sum().iterrows()}
+        out["flows"]["foreign_pct_turnover"] = series(fn.sum(axis=1) / panel.turnover.sum(axis=1) * 100, 2)
+
+    # ---------- 類股 ----------
+    last_i = -1
+    ma50 = C.rolling(50, min_periods=50).mean()
+    ma200 = C.rolling(200, min_periods=200).mean()
+    share = TO.div(tot, axis=0)
+    rows = []
+    heat = {}
+    groups: dict[str, list[str]] = {}
+    for s in common:
+        groups.setdefault(ind.get(s, "未分類"), []).append(s)
+    hdays = 40
+    for g, ids in sorted(groups.items()):
+        ids = [i for i in ids if i in C.columns]
+        if len(ids) < 5:
+            continue
+        def gret(k):
+            rr = (C[ids].iloc[-1] / C[ids].iloc[-1 - k] - 1)
+            w = TO[ids].iloc[-20:].mean()
+            ok = rr.notna() & (w > 0)
+            return (r(rr.median() * 100, 2), r((rr[ok] * w[ok]).sum() / w[ok].sum() * 100, 2) if ok.any() else None)
+        v50 = ma50[ids].iloc[-1].notna()
+        v200 = ma200[ids].iloc[-1].notna()
+        sh = share[ids].sum(axis=1)
+        a50 = ((C[ids] > ma50[ids]) & ma50[ids].notna()).sum(axis=1) / ma50[ids].notna().sum(axis=1).replace(0, np.nan) * 100
+        heat[g] = [r(v, 0) for v in a50.iloc[-hdays:]]
+        rows.append({
+            "ind": g, "n": len(ids),
+            "r1": gret(1), "r5": gret(5), "r20": gret(20), "r60": gret(60),
+            "above50": r(((C[ids].iloc[-1] > ma50[ids].iloc[-1]) & v50).sum() / max(v50.sum(), 1) * 100, 0),
+            "above200": r(((C[ids].iloc[-1] > ma200[ids].iloc[-1]) & v200).sum() / max(v200.sum(), 1) * 100, 0),
+            "nh": int(((C[ids].iloc[-1] >= hi250[ids].iloc[-1]) & hi250[ids].iloc[-1].notna()).sum()),
+            "nl": int(((C[ids].iloc[-1] <= lo250[ids].iloc[-1]) & lo250[ids].iloc[-1].notna()).sum()),
+            "share": r(sh.iloc[-1] * 100, 2), "share_vs20": r(sh.iloc[-1] / sh.iloc[-21:-1].mean(), 2),
+            "share_vs60": r(sh.iloc[-1] / sh.iloc[-61:-1].mean(), 2),
+        })
+    out["sectors"] = rows
+    out["sector_heat"] = {"dates": dates[-hdays:], "rows": heat}
+
+    # ---------- 個股異常、領頭羊 ----------
+    lastret = ret.iloc[-1]
+    to20 = TO.iloc[-21:-1].mean()
+    spike = TO.iloc[-1] / to20
+    def info(i):
+        return {"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "close": r(raw[i].iloc[-1], 2),
+                "ret": r(lastret.get(i) * 100, 2) if pd.notna(lastret.get(i)) else None,
+                "to": r(TO[i].iloc[-1] / 1e8, 2), "spike": r(spike.get(i), 1),
+                "ret5": r((C[i].iloc[-1] / C[i].iloc[-6] - 1) * 100, 2) if pd.notna(C[i].iloc[-6]) else None}
+    liq_last = liquid.iloc[-1]
+    lr_ = lastret[liq_last & lastret.notna()]
+    out["movers"] = {
+        "up": [info(i) for i in lr_.nlargest(10).index],
+        "down": [info(i) for i in lr_.nsmallest(10).index],
+        "spikes": [info(i) for i in spike[(spike >= 3) & (lastret.abs() >= 0.05) & (TO.iloc[-1] >= 1e8)]
+                   .sort_values(ascending=False).head(15).index],
+        "turnover_top": [info(i) for i in TO.iloc[-1].nlargest(15).index],
+        "limit_up": [info(i) for i in lastret[(lastret >= 0.095) & ~fresh.iloc[-1]].sort_values(ascending=False).index[:30]],
+    }
+    mom = (C.shift(5) / C.shift(126) - 1).iloc[-1][liq_last].dropna()
+    leaders = mom[mom >= mom.quantile(0.9)]
+    mix = pd.Series([ind.get(i, "未分類") for i in leaders.index]).value_counts()
+    out["leaders"] = {
+        "n": int(len(leaders)),
+        "mix": {k: int(v) for k, v in mix.items()},
+        "hhi": r(((mix / mix.sum()) ** 2).sum(), 3) if len(mix) else None,
+        "above50": r(((C[leaders.index].iloc[-1] > ma50[leaders.index].iloc[-1])).mean() * 100, 0) if len(leaders) else None,
+        "top": [dict(info(i), mom=r(mom[i] * 100, 1)) for i in leaders.sort_values(ascending=False).index[:15]],
+    }
+
+    # ---------- 月營收 ----------
+    if revenue is not None and not revenue.empty:
+        try:
+            out["revenue"] = revenue_view(revenue, stocks, ind, panel, C)
+        except Exception as ex:  # noqa: BLE001
+            out["revenue_error"] = repr(ex)
+
+    # ---------- 證交所類股指數 ----------
+    if indices is not None and not indices.empty:
+        try:
+            out["indices"] = indices_view(indices, out["date"])
+        except Exception as ex:  # noqa: BLE001
+            out["indices_error"] = repr(ex)
+
+    # ---------- 美股 ----------
+    if us is not None and not us.empty:
+        try:
+            out["us"] = us_view(us, m, panel)
+        except Exception as ex:  # noqa: BLE001
+            out["us_error"] = repr(ex)
+    return out
+
+
+def indices_view(indices: pd.DataFrame, day: str) -> list[dict]:
+    """證交所的類股指數（名稱以「類指數」結尾）：今天、5 日、20 日漲跌。歷史不夠的欄位是 None。"""
+    w = indices.pivot_table(index="date", columns="name", values="close", aggfunc="last").sort_index()
+    w = w[w.index <= day]
+    if w.empty or w.index[-1] != day:
+        return []
+    today = indices[(indices["date"] == day)].set_index("name")
+    rows = []
+    for name in w.columns:
+        if not name.endswith("類指數") or "報酬" in name or "日報酬" in name:
+            continue
+        col = w[name].dropna()
+        if col.empty or col.index[-1] != day:
+            continue
+        def chg(k):
+            return r((col.iloc[-1] / col.iloc[-1 - k] - 1) * 100, 2) if len(col) > k else None
+        rows.append({"name": name.removesuffix("類指數"), "close": r(col.iloc[-1], 2),
+                     "r1": r(today.loc[name, "change_pct"], 2) if name in today.index else chg(1),
+                     "r5": chg(5), "r20": chg(20), "days": int(len(col))})
+    return sorted(rows, key=lambda x: -(x["r1"] if x["r1"] is not None else -999))
+
+
+def norm_industry(col: pd.Series) -> pd.Series:
+    """上市、上櫃的產業名稱寫法不同（電子通路業／電子通路類），合成一個；空白當未分類。"""
+    raw = col.fillna("").astype(str).str.strip()
+    names = set(raw)
+    def one(x):
+        if not x:
+            return "未分類"
+        if x.endswith("類"):
+            x = x[:-1]
+        if not x.endswith("業") and x + "業" in names:
+            x = x + "業"
+        return x
+    return raw.map(one)
+
+
+def _wide_inst(inst, col, dates):
+    i = inst.copy()
+    i["stock_id"] = i["stock_id"].astype(str)
+    return i.pivot(index="date", columns="stock_id", values=col).reindex(dates).astype(float)
+
+
+def _streak(net: pd.DataFrame) -> pd.DataFrame:
+    """連續買超天數（正）／賣超天數（負）。"""
+    sign = np.sign(net.fillna(0))
+    out = np.zeros(sign.shape)
+    arr = sign.to_numpy()
+    for t in range(arr.shape[0]):
+        if t == 0:
+            out[t] = arr[t]
+        else:
+            same = (arr[t] == np.sign(out[t - 1])) & (arr[t] != 0)
+            out[t] = np.where(same, out[t - 1] + arr[t], arr[t])
+    return pd.DataFrame(out, index=net.index, columns=net.columns)
+
+
+def revenue_view(revenue, stocks, ind, panel, C) -> dict:
+    rev = revenue.copy()
+    rev["stock_id"] = rev["stock_id"].astype(str)
+    rev["ym"] = rev["revenue_year"] * 100 + rev["revenue_month"]
+    latest = int(rev["ym"].max())
+    prev = int(rev.loc[rev["ym"] < latest, "ym"].max()) if (rev["ym"] < latest).any() else None
+    w = rev.pivot_table(index="ym", columns="stock_id", values="revenue", aggfunc="last").sort_index()
+    def ym_shift(ym, k):
+        y, mth = divmod(ym, 100)
+        t = y * 12 + (mth - 1) - k
+        return (t // 12) * 100 + t % 12 + 1
+    def get(ym):
+        return w.loc[ym] if ym in w.index else pd.Series(dtype=float)
+    cur = get(latest).dropna()
+    ly = get(ym_shift(latest, 12))
+    if "revenue_last_year" in rev.columns:  # 交易所公布的去年同月優先，沒有才用自己存的
+        rep = rev[rev["ym"] == latest].dropna(subset=["revenue_last_year"]).drop_duplicates("stock_id", keep="last")
+        ly = rep.set_index("stock_id")["revenue_last_year"].combine_first(ly)
+    pm = get(ym_shift(latest, 1))
+    s3 = sum(get(ym_shift(latest, k)) for k in range(3))
+    s3ly = sum(get(ym_shift(latest, 12 + k)) for k in range(3))
+    yoy = cur / ly - 1
+    mom = cur / pm - 1
+    yoy3 = s3 / s3ly - 1
+    prior_yoy = pd.concat([get(ym_shift(latest, k)) / get(ym_shift(latest, 12 + k)) - 1 for k in (1, 2, 3)], axis=1).mean(axis=1)
+    accel = yoy - prior_yoy
+    hist12 = w.loc[[y for y in (ym_shift(latest, k) for k in range(12)) if y in w.index]]
+    high12 = (cur >= hist12.max().reindex(cur.index)) & (hist12.notna().sum().reindex(cur.index) >= 12)
+    common = set(panel.stocks())
+    df = pd.DataFrame({"rev": cur, "yoy": yoy, "mom": mom, "yoy3": yoy3, "accel": accel, "high12": high12})
+    df = df[df.index.isin(common) & df["rev"].notna()]
+    df["ind"] = [ind.get(i, "未分類") for i in df.index]
+    df["name"] = [panel.names.get(i, "") for i in df.index]
+    df["ret20"] = [(C[i].iloc[-1] / C[i].iloc[-21] - 1) if i in C.columns else np.nan for i in df.index]
+    has_yoy = df["yoy"].notna()
+
+    def rows(sub):
+        return [{"id": i, "name": x["name"], "ind": x["ind"], "rev": r(x["rev"] / 1e8, 2), "yoy": r(x["yoy"] * 100, 1),
+                 "mom": r(x["mom"] * 100, 1), "yoy3": r(x["yoy3"] * 100, 1), "accel": r(x["accel"] * 100, 1),
+                 "high12": bool(x["high12"]) if pd.notna(x["high12"]) else False, "ret20": r(x["ret20"] * 100, 1)}
+                for i, x in sub.iterrows()]
+    df["ly"] = ly.reindex(df.index)
+    # 去年同月太小的（基期低，年增動輒幾千 %）不放進加速、創高名單
+    big = df[(df["rev"] >= 1e8) & has_yoy & (df["ly"] >= 5e7)]
+    by_ind = []
+    for g, sub in df[has_yoy].groupby("ind"):
+        if len(sub) < 3:
+            continue
+        sub_all = df[df["ind"] == g]
+        both = sub[sub["rev"].notna()]
+        tot_yoy = both["rev"].sum() / (both["rev"] / (1 + both["yoy"])).sum() - 1
+        by_ind.append({"ind": g, "n_yoy": int(len(sub)), "n_all": int(len(sub_all)),
+                       "pos_pct": r((sub["yoy"] > 0).mean() * 100, 0), "median_yoy": r(sub["yoy"].median() * 100, 1),
+                       "total_yoy": r(tot_yoy * 100, 1), "high12": int(sub["high12"].sum())})
+    semi = df[(df["ind"] == "半導體業") & has_yoy]
+    ex_tsmc = semi.drop(index="2330", errors="ignore")
+    return {
+        "latest_month": latest, "prev_month": prev,
+        "reported": int(len(cur)), "reported_common": int(len(df)), "with_yoy": int(has_yoy.sum()),
+        "pos_yoy_pct": r((df.loc[has_yoy, "yoy"] > 0).mean() * 100, 1),
+        "median_yoy": r(df.loc[has_yoy, "yoy"].median() * 100, 1),
+        "high12_count": int(df["high12"].fillna(False).sum()),
+        "accel_top": rows(big.sort_values("accel", ascending=False).head(15)),
+        "decel_top": rows(big.sort_values("accel").head(10)),
+        "highs": rows(df[df["high12"].fillna(False) & (df["rev"] >= 1e8) & ~(df["ly"] < 5e7)]
+                      .sort_values("yoy", ascending=False).head(20)),
+        "by_ind": sorted(by_ind, key=lambda x: -(x["median_yoy"] or -999)),
+        "semi_ex_tsmc_yoy": r((ex_tsmc["rev"].sum() / (ex_tsmc["rev"] / (1 + ex_tsmc["yoy"])).sum() - 1) * 100, 1)
+        if len(ex_tsmc) else None,
+        "tsmc": rows(df.loc[["2330"]]) if "2330" in df.index else [],
+    }
+
+
+def us_view(us, taiex, panel) -> dict:
+    us = us.copy()
+    px = us.pivot(index="date", columns="stock_id", values="adj_close").sort_index()
+    out = {"date": str(px.index[-1]), "dates": [str(d) for d in px.index[-SERIES_DAYS:]]}
+    for t in ("QQQ", "SPY"):
+        if t not in px:
+            continue
+        p = px[t].dropna()
+        ma = p.rolling(200).mean()
+        lr = np.log(p / p.shift(1))
+        out[t] = {
+            "close": series(p, 2), "ma200": series(ma, 2),
+            "dist200": r((p.iloc[-1] / ma.iloc[-1] - 1) * 100, 2),
+            "slope200": r((ma.iloc[-1] / ma.iloc[-21] - 1) * 100, 2),
+            "dd": series((p / p.rolling(252, min_periods=1).max() - 1) * 100, 1),
+            "vol20": r(lr.iloc[-20:].std() * np.sqrt(252) * 100, 1),
+            "vol60": r(lr.iloc[-60:].std() * np.sqrt(252) * 100, 1),
+            "ret1": r((p.iloc[-1] / p.iloc[-2] - 1) * 100, 2),
+            "ret5": r((p.iloc[-1] / p.iloc[-6] - 1) * 100, 2),
+        }
+    if "QQQ" in px and "SPY" in px:
+        rs = px["QQQ"] / px["SPY"]
+        out["qqq_spy"] = series(rs / rs.iloc[-SERIES_DAYS] * 100, 2)
+        out["qqq_spy_50d"] = r((rs.iloc[-1] / rs.iloc[-51] - 1) * 100, 2)
+    # 美股 d 日 → 下一個台股交易日
+    if "QQQ" in px:
+        q = px["QQQ"].pct_change()
+        tw_dates = pd.Index([str(d) for d in panel.dates])
+        o = panel.open["TAIEX"]
+        c = panel.market
+        gap = (o / c.shift(1) - 1)
+        cc = (c / c.shift(1) - 1)
+        pairs = []
+        for d, v in q.dropna().items():
+            k = tw_dates.searchsorted(str(d), side="right")
+            if k < len(tw_dates):
+                pairs.append((str(d), tw_dates[k], v, gap.iloc[k], cc.iloc[k]))
+        pr = pd.DataFrame(pairs, columns=["us", "tw", "q", "gap", "cc"]).drop_duplicates("tw", keep="last").dropna()
+        last = pr.iloc[-250:]
+        beta = np.polyfit(last["q"], last["cc"], 1)[0] if len(last) > 30 else None
+        out["overnight"] = {
+            "n": int(len(last)),
+            "corr_cc": r(last["q"].corr(last["cc"]), 2), "corr_gap": r(last["q"].corr(last["gap"]), 2),
+            "beta_cc": r(beta, 2),
+            "beta_gap": r(np.polyfit(last["q"], last["gap"], 1)[0], 2) if len(last) > 30 else None,
+            "scatter": [[r(a * 100, 2), r(b * 100, 2)] for a, b in zip(last["q"], last["cc"])],
+            "last_q": r(q.iloc[-1] * 100, 2),
+        }
+        roll = pr.set_index("tw")
+        out["overnight"]["corr60"] = [r(v, 2) for v in roll["q"].rolling(60).corr(roll["cc"]).iloc[-SERIES_DAYS:]]
+        out["overnight"]["corr60_dates"] = list(roll.index[-SERIES_DAYS:])
+    return out
+
+
+def load(engine, day: str | None = None):
+    """從資料庫讀算儀表板要的資料。有設 MIRROR_DB 就從本機鏡像讀日K，省 Neon 傳輸量。"""
+    from sqlalchemy import func, select
+
+    from twswing.web import daily, db
+    if day is None:
+        day = db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
+                         .where(db.prices.c.stock_id == "TAIEX"))["d"].iloc[0]
+    src = daily.panel_engine(engine, day)
+    since = (date.fromisoformat(day) - timedelta(days=daily.KEEP_DAYS)).isoformat()
+    q = lambda t: db.read_df(src, select(t).where(t.c.date >= since).where(t.c.date <= day))  # noqa: E731
+    return dict(
+        prices=q(db.prices),
+        actions=db.read_df(src, select(db.corporate_actions).where(db.corporate_actions.c.date <= day)),
+        inst=q(db.institutional),
+        revenue=db.read_df(src, select(db.month_revenue).where(
+            db.month_revenue.c.date >= (date.fromisoformat(day) - timedelta(days=800)).isoformat())),
+        stocks=db.read_df(engine, select(db.stocks)),
+        us=db.read_df(engine, select(db.us_prices).where(db.us_prices.c.date >= since)),
+        indices=_indices(engine, day),
+    )
+
+
+def _indices(engine, day: str) -> pd.DataFrame:
+    from sqlalchemy import select
+
+    from twswing.web import db
+    try:  # 類股指數是新加的表，讀不到就這一塊不顯示
+        return db.read_df(engine, select(db.index_daily).where(
+            db.index_daily.c.date >= (date.fromisoformat(day) - timedelta(days=60)).isoformat()))
+    except Exception:  # noqa: BLE001
+        return pd.DataFrame()
+
+
+def clean(x):
+    """存進 Postgres 的 JSON 不能有 NaN、numpy 型別。"""
+    if isinstance(x, dict):
+        return {str(k): clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [clean(v) for v in x]
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(x, float) and not np.isfinite(x):
+        return None
+    return x
+
+
+def build_and_store(engine, day: str | None = None) -> dict:
+    from twswing.web import db
+    out = clean(compute(**load(engine, day)))
+    out["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    db.set_kv(engine, "dashboard", out)
+    print(f"市場儀表板：{out['date']}，{len(json.dumps(out, ensure_ascii=False)) // 1024} KB", flush=True)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    from twswing.web import db
+    ap = argparse.ArgumentParser(description="重算市場儀表板並存進資料庫")
+    ap.add_argument("--date", help="YYYY-MM-DD，空白＝資料庫最新一天")
+    args = ap.parse_args(argv)
+    engine = db.get_engine()
+    db.init_db(engine)
+    build_and_store(engine, args.date)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

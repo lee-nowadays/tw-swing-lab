@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 import pandas as pd
 from sqlalchemy import (
     JSON, BigInteger, Boolean, Column, DateTime, Float, Integer, MetaData, Table, Text,
-    create_engine, delete, func, select,
+    create_engine, delete, func, inspect, select,
 )
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
@@ -60,6 +60,15 @@ month_revenue = Table(
     Column("stock_id", Text, primary_key=True),
     Column("date", Text, primary_key=True),
     Column("revenue_year", Integer), Column("revenue_month", Integer), Column("revenue", Float),
+    Column("revenue_last_year", Float),  # 交易所公布的去年同月營收，算年增率用（比自己往回找準，也不受資料缺月影響）
+)
+
+index_daily = Table(  # 證交所每天公布的各種指數（類股指數、台灣50等），市場儀表板看類股用
+    "index_daily", metadata,
+    Column("date", Text, primary_key=True),
+    Column("name", Text, primary_key=True),
+    Column("close", Float),
+    Column("change_pct", Float),
 )
 
 # 每天收盤後算出的結果
@@ -200,6 +209,7 @@ def get_engine(url: str | None = None) -> Engine:
 
 def init_db(engine: Engine) -> None:
     metadata.create_all(engine)
+    add_missing_columns(engine)
     if engine.dialect.name == "postgresql":
         # 舊版用 VARCHAR(n) 建的表（資料裡有超過長度的名稱），一律改成 TEXT
         with engine.begin() as conn:
@@ -210,6 +220,21 @@ def init_db(engine: Engine) -> None:
             for table, column in rows:
                 if table in metadata.tables:
                     conn.exec_driver_sql(f'ALTER TABLE "{table}" ALTER COLUMN "{column}" TYPE TEXT')
+
+
+def add_missing_columns(engine: Engine) -> None:
+    """表已經存在時 create_all 不會加新欄位，這裡補上（只加可以是空值的新欄位，不改舊資料）。"""
+    insp = inspect(engine)
+    have_tables = set(insp.get_table_names())
+    with engine.begin() as conn:
+        for table in metadata.sorted_tables:
+            if table.name not in have_tables:
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have and not col.primary_key:
+                    kind = col.type.compile(dialect=engine.dialect)
+                    conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {kind}')
 
 
 def _insert(engine: Engine, table: Table):
@@ -256,7 +281,7 @@ def get_kv(engine: Engine, key: str, default=None):
 def prune(engine: Engine, before: str) -> None:
     """刪掉 before 之前的日K等資料，資料庫才不會超過 Neon 免費版的 1 GB。"""
     with engine.begin() as conn:
-        for t in (prices, institutional, corporate_actions):
+        for t in (prices, institutional, corporate_actions, index_daily):
             conn.execute(delete(t).where(t.c.date < before))
         conn.execute(delete(month_revenue).where(month_revenue.c.date < str(int(before[:4]) - 2) + before[4:]))
 

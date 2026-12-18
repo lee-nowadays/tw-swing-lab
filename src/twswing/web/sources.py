@@ -31,6 +31,7 @@ class DayData:
     actions: pd.DataFrame = field(default_factory=pd.DataFrame)
     revenue: pd.DataFrame = field(default_factory=pd.DataFrame)
     stocks: pd.DataFrame = field(default_factory=pd.DataFrame)
+    indices: pd.DataFrame = field(default_factory=pd.DataFrame)  # 證交所的類股指數等（index_daily）
     source: str = ""
     notes: list[str] = field(default_factory=list)
 
@@ -127,6 +128,28 @@ def parse_twse_quotes(payload: dict, day: str) -> pd.DataFrame:
                                      "low": c, "close": c, "volume": 0, "turnover": 0, "ref_price": None,
                                      "market": "index"})
     return pd.DataFrame(rows)
+
+
+def parse_twse_indices(payload: dict, day: str) -> pd.DataFrame:
+    """MI_INDEX 裡「價格指數」各表的每一個指數（類股指數、台灣50…），不含報酬指數。"""
+    rows = []
+    for t in tables_of(payload):
+        f = t["fields"]
+        clean = [re.sub(r"<[^>]+>|\s", "", str(x)) for x in f]
+        if "指數" not in clean or "收盤指數" not in clean:  # 報酬指數的表欄名是「報酬指數」，不要
+            continue
+        name_i, close_i = clean.index("指數"), clean.index("收盤指數")
+        pct_i = field_index(f, "漲跌百分比(%)")
+        sg_i = field_index(f, "漲跌(+/-)")
+        for r in t["data"]:
+            name, close = str(r[name_i]).strip(), num(r[close_i])
+            if not name or close is None:
+                continue
+            pct = num(r[pct_i]) if pct_i is not None else None
+            if pct is not None and sg_i is not None:
+                pct = abs(pct) * sign(r[sg_i])  # 有些表的百分比不帶正負號，看漲跌欄
+            rows.append({"date": day, "name": name, "close": close, "change_pct": pct})
+    return pd.DataFrame(rows).drop_duplicates("name") if rows else pd.DataFrame(rows)
 
 
 def parse_twse_ohlc_index(payload: dict, day: str) -> dict | None:
@@ -239,7 +262,9 @@ def parse_revenue(items: list[dict]) -> pd.DataFrame:
             continue
         y, m = int(ym[:-2]) + 1911, int(ym[-2:])
         pub = date(y + (m == 12), m % 12 + 1, 1).isoformat()
-        rows.append({"stock_id": sid, "date": pub, "revenue_year": y, "revenue_month": m, "revenue": rev * 1000})
+        last = num(it.get("營業收入-去年當月營收"))
+        rows.append({"stock_id": sid, "date": pub, "revenue_year": y, "revenue_month": m, "revenue": rev * 1000,
+                     "revenue_last_year": None if last is None else last * 1000})
     return pd.DataFrame(rows)
 
 
@@ -287,11 +312,16 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
     http = http or Http()
     y, m, d = day.split("-")
     ymd, slash = f"{y}{m}{d}", f"{y}/{m}/{d}"
-    twse = parse_twse_quotes(http.json(
-        f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&date={ymd}&type=ALLBUT0999"), day)
+    mi_index = http.json(f"https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?response=json&date={ymd}&type=ALLBUT0999")
+    twse = parse_twse_quotes(mi_index, day)
     if twse.empty or "TAIEX" not in set(twse["stock_id"]):
         return DayData(day, pd.DataFrame(), source="exchange", notes=["上市行情沒有資料（休市或還沒公布）"])
     notes = []
+    try:
+        indices = parse_twse_indices(mi_index, day)
+    except Exception as exc:  # noqa: BLE001 類股指數只給儀表板看，壞了不影響其他
+        indices = pd.DataFrame()
+        notes.append(f"類股指數解析失敗：{exc}")
     try:
         ohlc = parse_twse_ohlc_index(http.json(
             f"https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?response=json&date={ymd}"), day)
@@ -352,6 +382,7 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
         actions=actions,
         revenue=revenue,
         stocks=stocks,
+        indices=indices,
         source="exchange",
         notes=notes,
     )

@@ -66,6 +66,16 @@ def test_revenue():
     r = df.loc["2317"]
     assert (r.date, r.revenue_year, r.revenue_month) == ("2026-12-01", 2026, 11)
     assert r.revenue == 1_260_797_140 * 1000
+    assert df.loc["1101", "revenue_last_year"] == 13_121_753 * 1000
+
+
+def test_twse_indices():
+    df = s.parse_twse_indices(load("twse_quotes_rwd"), DAY).set_index("name")
+    assert df.loc["發行量加權股價指數", "close"] == 36866.52
+    assert df.loc["發行量加權股價指數", "change_pct"] == 2.12
+    assert df.loc["金融類日報酬反向一倍指數", "change_pct"] == -0.30
+    assert "發行量加權股價報酬指數" not in df.index  # 報酬指數不存
+    assert (df["date"] == DAY).all() and len(df) == 15
 
 
 def test_actions_from_reference_price():

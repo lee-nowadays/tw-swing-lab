@@ -72,6 +72,8 @@ def store_day(engine, data: DayData) -> None:
         db.upsert(engine, db.corporate_actions, data.actions)
     if not data.revenue.empty:
         db.upsert(engine, db.month_revenue, data.revenue)
+    if not data.indices.empty:
+        db.upsert(engine, db.index_daily, data.indices)
     if not data.stocks.empty:
         info = data.stocks.copy()
         info["is_common"] = [is_common_stock(s, None, n) for s, n in zip(info["stock_id"], info["name"])]
@@ -288,6 +290,12 @@ def run(day: str | None = None, source: str = "auto", engine=None) -> int:
         return 0
     store_day(engine, data)
     market = compute_and_store(engine, day)
+    try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
+        from twswing.web import dashboard
+        dashboard.build_and_store(engine, day)
+    except Exception as exc:  # noqa: BLE001
+        data.notes.append(f"市場儀表板沒算出來：{exc}")
+        print(f"市場儀表板沒算出來：{traceback.format_exc()}", flush=True)
     db.prune(engine, (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat())
     publish_backtest(engine)
     db.set_kv(engine, "last_run", {"date": day, "source": data.source, "notes": data.notes,

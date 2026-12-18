@@ -1,0 +1,357 @@
+<template>
+  <Loading v-if="loading" />
+  <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else class="mk">
+    <header class="head">
+      <h1>{{ headline }}</h1>
+      <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
+        <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
+      <p v-if="alerts" class="banner"><RouterLink to="/holdings">持倉有 {{ alerts }} 檔該賣，去看 →</RouterLink></p>
+      <p v-if="sample" class="banner">預覽版：用的是 12/17 收盤的資料，正式上線後每天收盤後自動更新。</p>
+    </header>
+
+    <nav class="seg" role="tablist" aria-label="儀表板分頁">
+      <button v-for="t in tabs" :key="t[0]" role="tab" :aria-selected="tab === t[0]" @click="go(t[0])">{{ t[1] }}</button>
+    </nav>
+
+    <!-- 總覽 -->
+    <section v-if="tab === 'ov'">
+      <div class="tiles">
+        <div class="tile"><div class="k">加權指數</div><div class="v" :class="cls(tchg)">{{ N(tx.at(-1), 0) }}</div>
+          <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・200 日線 {{ N(last(D.taiex.ma200), 0) }}</div></div>
+        <div class="tile"><div class="k">成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
+          <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</div></div>
+        <div class="tile"><div class="k">外資 / 投信（億元）</div>
+          <div class="v"><span :class="cls(last(F.foreign))">{{ S(last(F.foreign), 0) }}</span> / <span :class="cls(last(F.trust))">{{ S(last(F.trust), 0) }}</span></div>
+          <div class="d">自營商 <span :class="cls(last(F.dealer))">{{ S(last(F.dealer), 0) }}</span></div></div>
+        <div class="tile"><div class="k">上漲 / 下跌家數</div>
+          <div class="v"><span class="pos">{{ N(B.adv.at(-1), 0) }}</span> / <span class="neg">{{ N(B.dec.at(-1), 0) }}</span></div>
+          <div class="d">上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%・漲停 {{ N(B.limit_up.at(-1), 0) }} 家</div></div>
+        <div class="tile"><div class="k">52 週新高 − 新低</div><div class="v" :class="cls(netHL)">{{ S(netHL, 0) }}</div>
+          <div class="d">新高 {{ B.new_high.at(-1) }}、新低 {{ B.new_low.at(-1) }}・5 天前新低 {{ B.new_low.at(-6) }}</div></div>
+        <div class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div>
+          <div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
+      </div>
+      <div class="card"><h3>加權指數 vs 一般股票</h3>
+        <p class="why">一般股票＝每天上市櫃股票漲跌的中位數。兩條線拉開，就是「指數漲、多數股票不漲」。一年前＝100。</p>
+        <Legend :items="[['加權指數', 'var(--c1)'], ['股票中位數', 'var(--c2)']]" />
+        <LineBars :dates="D.dates" :height="260" :refs="[100]"
+          :series="[{ n: '加權指數', c: 'var(--c1)', v: D.taiex_index }, { n: '股票中位數', c: 'var(--c2)', v: D.eq_median_index }]"
+          :extra="(i) => `加權指數點位 ${N(tx[i], 0)}`" /></div>
+      <div class="grid2">
+        <div class="card"><h3>站上均線的股票比例</h3>
+          <p class="why">50 日線比例跌破 20% 通常是殺過頭，回到 50% 以上才算多數股票轉強。</p>
+          <Legend :items="[['20 日', 'var(--c1)'], ['50 日', 'var(--c2)'], ['200 日', 'var(--c5)']]" />
+          <LineBars :dates="D.dates" :lo="0" :hi="100" :yfmt="pctAxis" :tfmt="pct0"
+            :series="[{ n: '站上 20 日', c: 'var(--c1)', v: B.above20, sw: 1.5 }, { n: '站上 50 日', c: 'var(--c2)', v: B.above50 }, { n: '站上 200 日', c: 'var(--c5)', v: B.above200 }]" /></div>
+        <div class="card"><h3>類股強弱：站上 50 日線的比例</h3>
+          <p class="why">近 {{ D.sector_heat.dates.length }} 天，成交比重前 14 個類股。</p>
+          <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" :limit="14" /></div>
+      </div>
+    </section>
+
+    <!-- 市場寬度 -->
+    <section v-if="tab === 'br'">
+      <div class="grid2">
+        <div class="card"><h3>騰落線</h3><p class="why">上漲家數減下跌家數的累計。指數創高、騰落線不創高，就是少數股票在撐盤。</p>
+          <LineBars :dates="D.dates" :series="[{ n: '騰落線', c: 'var(--c1)', v: B.ad_line }]" :tfmt="(v) => N(v, 0)"
+            :extra="(i) => `當天上漲 ${B.adv[i]}、下跌 ${B.dec[i]}`" /></div>
+        <div class="card"><h3>52 週新高、新低家數</h3><p class="why">新低家數暴增常是恐慌點；新高家數回來才代表有新主流。</p>
+          <Legend :items="[['新高', 'var(--up)'], ['新低', 'var(--down)']]" />
+          <LineBars :dates="D.dates" zero :yfmt="absAxis" :tfmt="(v) => `${N(Math.abs(v), 0)} 家`"
+            :series="[{ n: '新高', type: 'bar', c: 'var(--up)', v: B.new_high }, { n: '新低', type: 'bar', c: 'var(--down)', v: neg(B.new_low) }]" /></div>
+        <div class="card"><h3>McClellan 擺盪指標</h3><p class="why">漲跌家數的短中期動能差，正值代表寬度在轉強。</p>
+          <LineBars :dates="D.dates" zero :series="[{ n: 'McClellan', type: 'bar', c: upDown, v: B.mcclellan }]" /></div>
+        <div class="card"><h3>上漲成交量占比</h3><p class="why">超過 90% 是「全面買盤」日，連續出現常在底部。</p>
+          <LineBars :dates="D.dates" :lo="0" :hi="100" :refs="[90, 10]" :yfmt="pctAxis" :tfmt="pct0"
+            :series="[{ n: '上漲成交量占比', type: 'bar', c: 'var(--c1)', v: B.up_volume_pct }]" /></div>
+        <div class="card"><h3>漲停、跌停家數</h3><p class="why">投機熱度。漲停家數暴增常在反彈第一天。</p>
+          <Legend :items="[['漲停', 'var(--up)'], ['跌停', 'var(--down)']]" />
+          <LineBars :dates="D.dates" zero :yfmt="absAxis" :tfmt="(v) => `${N(Math.abs(v), 0)} 家`"
+            :series="[{ n: '漲停', type: 'bar', c: 'var(--up)', v: B.limit_up }, { n: '跌停', type: 'bar', c: 'var(--down)', v: neg(B.limit_down) }]" /></div>
+        <div class="card"><h3>波動度</h3><p class="why">20 日年化實現波動度。台灣沒有現成的 VIX，這是最接近的恐慌溫度計。</p>
+          <Legend :items="[['加權指數', 'var(--c1)'], ['個股中位數', 'var(--c2)']]" />
+          <LineBars :dates="D.dates" :yfmt="pctAxis" :tfmt="pct0"
+            :series="[{ n: '加權指數', c: 'var(--c1)', v: D.vol.taiex_20d }, { n: '個股中位數', c: 'var(--c2)', v: D.vol.median_stock_20d }]" /></div>
+      </div>
+      <div class="card"><h3>燈號的四個分項</h3><p class="why">「我的操作」頁燈號背後的計算，拆開來看比綜合分數有用。</p>
+        <Legend :items="[['趨勢', 'var(--c1)'], ['寬度', 'var(--c2)'], ['強勢股比例', 'var(--c3)'], ['寬度動能', 'var(--c5)']]" />
+        <LineBars :dates="D.dates" :lo="0" :hi="100" :extra="(i) => `綜合分數 ${N(D.regime.score[i], 1)}`"
+          :series="[{ n: '趨勢', c: 'var(--c1)', v: D.regime.trend }, { n: '寬度', c: 'var(--c2)', v: D.regime.breadth }, { n: '強勢股比例', c: 'var(--c3)', v: D.regime.uptrend }, { n: '寬度動能', c: 'var(--c5)', v: D.regime.breadth_momentum, sw: 1.5 }]" /></div>
+    </section>
+
+    <!-- 類股 -->
+    <section v-if="tab === 'sec'">
+      <div v-if="D.indices && D.indices.length" class="card"><h3>證交所類股指數</h3>
+        <p class="why">官方類股指數（上市）。5 日、20 日要等資料存滿才有。</p>
+        <SortTable :cols="idxCols" :rows="D.indices" :sort="2" max-height="360px" /></div>
+      <div class="card"><h3>類股表</h3>
+        <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「vs 20 日」大於 1 是資金正在流進來。點欄位名稱排序。</p>
+        <SortTable :cols="secCols" :rows="D.sectors" :sort="8" max-height="560px" /></div>
+      <div class="card"><h3>全部類股熱圖</h3>
+        <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
+    </section>
+
+    <!-- 三大法人 -->
+    <section v-if="tab === 'fl'">
+      <p v-if="fullIdx > 0" class="banner">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(last(F.coverage), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
+      <div class="tiles">
+        <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(last(F.foreign))">{{ S(last(F.foreign), 1) }} 億</div>
+          <div class="d">占成交值 {{ S(last(F.foreign_pct_turnover), 2) }}%</div></div>
+        <div class="tile"><div class="k">外資 近 5 日</div><div class="v" :class="cls(sum5(F.foreign))">{{ S(sum5(F.foreign), 0) }} 億</div></div>
+        <div class="tile"><div class="k">投信 今天</div><div class="v" :class="cls(last(F.trust))">{{ S(last(F.trust), 1) }} 億</div></div>
+        <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(last(F.dealer))">{{ S(last(F.dealer), 1) }} 億</div></div>
+      </div>
+      <div class="card"><h3>每日買賣超（億元）</h3>
+        <div class="seg small">
+          <button v-for="o in flowOpts" :key="o[1]" :aria-selected="flow === o[1]" @click="flow = o[1]">{{ o[0] }}</button>
+        </div>
+        <LineBars :dates="D.dates" zero :shade-to="fullIdx" :tfmt="(v) => `${S(v, 1)} 億`"
+          :extra="(i) => `涵蓋 ${N(F.coverage[i], 0)} 檔`"
+          :series="[{ n: flowOpts.find((o) => o[1] === flow)[0], type: 'bar', c: upDown, v: F[flow] }]" /></div>
+      <div class="grid2">
+        <div class="card"><h3>外資近 5 日買超前 10（億元）</h3><SortTable :cols="flowCols" :rows="F.top_foreign_buy_5d" /></div>
+        <div class="card"><h3>外資近 5 日賣超前 10（億元）</h3><SortTable :cols="flowCols" :rows="F.top_foreign_sell_5d" /></div>
+        <div class="card"><h3>投信連續買超</h3><p class="why">台股最常被追蹤的籌碼訊號，常和新基金建倉、季底作帳有關。</p>
+          <SortTable :cols="streakCols" :rows="F.trust_streaks" :sort="2" /></div>
+        <div class="card"><h3>投信近 5 日買超前 10（億元）</h3><SortTable :cols="flowCols" :rows="F.top_trust_buy_5d" /></div>
+      </div>
+      <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" max-height="480px" /></div>
+    </section>
+
+    <!-- 異常個股 -->
+    <section v-if="tab === 'mv'">
+      <div class="grid2">
+        <div class="card"><h3>爆量股</h3><p class="why">成交值是 20 日均量的幾倍。沒有新聞的爆量常是消息先走或主力進場。</p>
+          <SortTable :cols="[...mvBase, { h: '量 / 20 日', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="M.spikes" :sort="4" /></div>
+        <div class="card"><h3>成交值前 15</h3><p class="why">市場的錢今天在哪裡。</p>
+          <SortTable :cols="[...mvBase, toCol]" :rows="M.turnover_top" :sort="4" /></div>
+        <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.up" /></div>
+        <div class="card"><h3>跌幅前 10</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.down" /></div>
+      </div>
+      <div class="card"><h3>強勢股：近半年漲最多、成交量夠的股票</h3>
+        <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還站在 50 日線上。產業分布：{{ leaderMix }}。強勢股集中的產業就是這一輪的主流。</p>
+        <SortTable :cols="[...mvBase, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="D.leaders.top" :sort="4" max-height="480px" /></div>
+    </section>
+
+    <!-- 月營收 -->
+    <section v-if="tab === 'rev'">
+      <template v-if="R">
+        <p v-if="R.reported_common < 1500" class="banner">{{ ym(R.latest_month) }}營收目前只有 {{ N(R.reported_common, 0) }} 家（交易所每月 1–15 日陸續公布），家數比例先別當真。</p>
+        <div class="tiles">
+          <div class="tile"><div class="k">年增為正的公司</div><div class="v">{{ N(R.pos_yoy_pct, 0) }}%</div><div class="d">{{ ym(R.latest_month) }}・{{ N(R.with_yoy, 0) }} 家有去年同期</div></div>
+          <div class="tile"><div class="k">年增率中位數</div><div class="v" :class="cls(R.median_yoy)">{{ S(R.median_yoy, 1) }}%</div></div>
+          <div class="tile"><div class="k">創 12 個月新高</div><div class="v">{{ N(R.high12_count, 0) }} 家</div></div>
+          <div v-if="R.tsmc && R.tsmc[0]" class="tile"><div class="k">台積電</div><div class="v">{{ N(R.tsmc[0].rev, 0) }} 億</div>
+            <div class="d">年增 <span :class="cls(R.tsmc[0].yoy)">{{ S(R.tsmc[0].yoy, 1) }}%</span>、月增 <span :class="cls(R.tsmc[0].mom)">{{ S(R.tsmc[0].mom, 1) }}%</span></div></div>
+          <div class="tile"><div class="k">半導體（不含台積電）年增</div><div class="v" :class="cls(R.semi_ex_tsmc_yoy)">{{ S(R.semi_ex_tsmc_yoy, 1) }}%</div><div class="d">合計營收計算</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>各產業營收年增</h3><p class="why">年增為正的公司比例，看得出景氣是全面還是只有少數公司。</p>
+            <SortTable :cols="revIndCols" :rows="R.by_ind" :sort="2" max-height="480px" /></div>
+          <div class="card"><h3>營收創 12 個月新高</h3><p class="why">右欄是股價近 20 日表現，看市場反應了沒。已排除去年同月營收太小的公司。</p>
+            <SortTable :cols="revCols" :rows="R.highs" :sort="3" max-height="480px" /></div>
+        </div>
+        <div class="card"><h3>營收加速最多</h3><p class="why">近一個月年增減掉前三個月平均年增。已排除去年同月營收太小、年增動輒幾千 % 的公司。</p>
+          <SortTable :cols="revAccCols" :rows="R.accel_top" :sort="5" max-height="480px" /></div>
+      </template>
+      <p v-else class="card muted">還沒有月營收資料。</p>
+    </section>
+
+    <!-- 美股 -->
+    <section v-if="tab === 'us'">
+      <template v-if="U">
+        <div class="tiles">
+          <div class="tile"><div class="k">QQQ 前一晚</div><div class="v" :class="cls(U.QQQ.ret1)">{{ S(U.QQQ.ret1, 2) }}%</div><div class="d">距 200 日線 {{ S(U.QQQ.dist200, 1) }}%</div></div>
+          <div class="tile"><div class="k">SPY 前一晚</div><div class="v" :class="cls(U.SPY.ret1)">{{ S(U.SPY.ret1, 2) }}%</div><div class="d">距 200 日線 {{ S(U.SPY.dist200, 1) }}%</div></div>
+          <div class="tile"><div class="k">QQQ 從高點</div><div class="v">{{ S(last(U.QQQ.dd), 1) }}%</div><div class="d">20 日波動 {{ N(U.QQQ.vol20, 0) }}%</div></div>
+          <div class="tile"><div class="k">QQQ 相對 SPY（50 日）</div><div class="v" :class="cls(U.qqq_spy_50d)">{{ S(U.qqq_spy_50d, 1) }}%</div><div class="d">負值＝科技股落後</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>QQQ 與 200 日線</h3><p class="why">美股科技股的大方向，台股電子股的天花板。</p>
+            <Legend :items="[['QQQ', 'var(--c1)'], ['200 日線', 'var(--muted)']]" />
+            <LineBars :dates="U.dates" :series="[{ n: 'QQQ', c: 'var(--c1)', v: U.QQQ.close }, { n: '200 日線', c: 'var(--muted)', v: U.QQQ.ma200, sw: 1.5 }]" /></div>
+          <div class="card"><h3>從高點回落</h3>
+            <Legend :items="[['QQQ', 'var(--c1)'], ['SPY', 'var(--c2)']]" />
+            <LineBars :dates="U.dates" :hi="0" :yfmt="pctAxis" :tfmt="(v) => `${N(v, 1)}%`"
+              :series="[{ n: 'QQQ', c: 'var(--c1)', v: U.QQQ.dd }, { n: 'SPY', c: 'var(--c2)', v: U.SPY.dd }]" /></div>
+          <div class="card"><h3>QQQ / SPY 相對強弱</h3><p class="why">往上是科技股領漲，往下是資金轉往其他產業。一年前＝100。</p>
+            <LineBars :dates="U.dates" :refs="[100]" :series="[{ n: 'QQQ / SPY', c: 'var(--c1)', v: U.qqq_spy }]" /></div>
+          <div class="card"><h3>美股前一晚 vs 台股隔天</h3>
+            <p class="why">過去 {{ O.n }} 天，QQQ 前一晚漲 1%，台股隔天收盤平均跟 {{ N(O.beta_cc, 2) }}%、開盤跟 {{ N(O.beta_gap, 2) }}%（相關係數 {{ N(O.corr_cc, 2) }}）。黃點是最近一天。</p>
+            <Scatter :points="O.scatter" :beta="O.beta_cc" /></div>
+        </div>
+      </template>
+      <p v-else class="card muted">還沒有美股資料。</p>
+    </section>
+
+    <!-- 說明 -->
+    <section v-if="tab === 'about'">
+      <div class="card"><h3>這頁的資料</h3>
+        <ul class="list">
+          <li>全部從網站每天收盤後抓的資料算：上市櫃全部股票的價量（還原除權息）、三大法人、月營收、證交所類股指數、美股 QQQ 和 SPY。</li>
+          <li>寬度、類股、異常股只算普通股；流動性門檻是近 20 日平均成交值 5,000 萬以上。</li>
+          <li>類股用的是上市櫃原始產業別。上櫃的「電子工業」是很雜的大類，沒有產業別的股票歸在「未分類」。</li>
+          <li>三大法人從 2026-12-17 起才是全市場；月營收每月 1–15 日陸續公布，月中後才齊。</li>
+          <li>這頁的數字算好時間：{{ D.computed_at ? D.computed_at.replace("T", " ").slice(0, 16) + " UTC" : "—" }}。</li>
+        </ul></div>
+      <div class="card"><h3>還沒有、之後可以加的資料</h3>
+        <ol class="list">
+          <li>費城半導體指數、台積電 ADR 溢價、VIX、美元兌台幣、美國 10 年債殖利率</li>
+          <li>期交所三大法人期貨、選擇權未平倉和 Put/Call 比</li>
+          <li>融資融券餘額</li>
+          <li>本益比、股價淨值比、殖利率（可以算各產業評價的歷史位置）</li>
+          <li>外資持股比例</li>
+          <li>季報 EPS、毛利率</li>
+        </ol></div>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, h } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { api, getToday } from "../api.js";
+import Loading from "../components/Loading.vue";
+import LineBars from "../components/market/LineBars.vue";
+import SortTable from "../components/market/SortTable.vue";
+import HeatMap from "../components/market/HeatMap.vue";
+import Scatter from "../components/market/Scatter.vue";
+import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
+
+const Legend = (props) => h("div", { class: "legend" },
+  props.items.map(([t, c]) => h("span", [h("i", { style: { background: c } }), t])));
+Legend.props = ["items"];
+
+const route = useRoute();
+const router = useRouter();
+const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "美股"], ["about", "說明"]];
+const tab = computed(() => (tabs.some((t) => t[0] === route.query.tab) ? route.query.tab : "ov"));
+const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
+
+const loading = ref(true);
+const error = ref("");
+const D = ref(null);
+const sample = ref(false);
+async function load() {
+  loading.value = true; error.value = "";
+  try {
+    D.value = await api.get("/dashboard");
+  } catch (e) {
+    // 預覽版：後端還沒更新時，用分支裡附的 12/17 資料（合併前會拿掉）
+    const r = await fetch("/dashboard-sample.json").catch(() => null);
+    if (r && r.ok && (r.headers.get("content-type") || "").includes("json")) { D.value = await r.json(); sample.value = true; }
+    else error.value = e.message;
+  } finally { loading.value = false; }
+}
+const alerts = ref(0);
+onMounted(() => {
+  load();
+  getToday().then((t) => (alerts.value = (t.alerts || []).length)).catch(() => {});
+});
+
+const B = computed(() => D.value.breadth);
+const F = computed(() => D.value.flows);
+const M = computed(() => D.value.movers);
+const R = computed(() => D.value.revenue);
+const U = computed(() => D.value.us);
+const O = computed(() => D.value.us && D.value.us.overnight);
+const tx = computed(() => D.value.taiex.close);
+const tchg = computed(() => (tx.value.at(-1) / tx.value.at(-2) - 1) * 100);
+const hiIdx = computed(() => { const v = tx.value.map((x) => x ?? -Infinity); return v.indexOf(Math.max(...v)); });
+const fromHi = computed(() => (tx.value.at(-1) / tx.value[hiIdx.value] - 1) * 100);
+const netHL = computed(() => B.value.new_high.at(-1) - B.value.new_low.at(-1));
+const fullIdx = computed(() => D.value.dates.indexOf(F.value.full_since));
+const sectorOrder = computed(() => D.value.sectors.slice().sort((a, b) => b.share - a.share).map((s) => s.ind));
+const headline = computed(() => {
+  const a50 = last(B.value.above50), up = tchg.value >= 0;
+  const move = `加權指數${up ? "漲" : "跌"} ${N(Math.abs(tchg.value), 1)}%`;
+  const share = `${N(a50, 0)}% 的股票站上 50 日線`;
+  if (a50 < 20) return `${move}，${up ? "但" : ""}只有 ${share}，多數股票還在空頭裡`;
+  if (a50 < 50) return `${move}，${up ? "但" : ""}只有 ${share}，不到一半`;
+  return `${move}，${up ? "" : "但"}${share}，多數股票偏強`;
+});
+const leaderMix = computed(() => Object.entries(D.value.leaders.mix).slice(0, 5).map(([k, v]) => `${k} ${v}`).join("、"));
+const flInd = computed(() => Object.entries(D.value.flows_by_ind).map(([ind, v]) => ({ ind, ...v })));
+const ym = (m) => `${String(m).slice(0, 4)} 年 ${+String(m).slice(4)} 月`;
+
+const flow = ref("foreign");
+const flowOpts = [["外資", "foreign"], ["投信", "trust"], ["自營商", "dealer"]];
+const sum5 = (a) => a.slice(-5).reduce((s, v) => s + (v || 0), 0);
+const neg = (a) => a.map((v) => (v == null ? null : -v));
+const upDown = (v) => (v >= 0 ? "var(--up)" : "var(--down)");
+const pctAxis = (v) => `${v}%`;
+const pct0 = (v) => `${N(v, 0)}%`;
+const absAxis = (v) => N(Math.abs(v), 0);
+
+const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], [S(x[k][1], 1), cls(x[k][1])]];
+const secCols = [
+  { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "檔數", g: (x) => x.n },
+  { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") },
+  { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") },
+  { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
+  { h: "60 日 %", g: (x) => x.r60[0], f: two("r60") },
+  { h: "站上 50 日 %", g: (x) => x.above50, f: (v) => N(v, 0) },
+  { h: "新高 / 新低", g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` },
+  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
+  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
+];
+const idxCols = [
+  { h: "類股指數", l: 1, g: (x) => x.name },
+  { h: "收盤", g: (x) => x.close, f: (v) => N(v, 2) },
+  { h: "今天 %", g: (x) => x.r1, f: (v) => S(v, 2), c: cls },
+  { h: "5 日 %", g: (x) => x.r5, f: (v) => S(v, 1), c: cls },
+  { h: "20 日 %", g: (x) => x.r20, f: (v) => S(v, 1), c: cls },
+];
+const flowCols = [{ h: "股票", l: 1, g: stock }, { h: "億元", g: (x) => x.v, f: (v) => S(v, 1), c: cls }];
+const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "連買天數", g: (x) => x.days }, { h: "近 5 日（億）", g: (x) => x.v5, f: (v) => N(v, 1) }];
+const flIndCols = [{ h: "類股", l: 1, g: (x) => x.ind },
+  ...[["外資 1 日", "f1"], ["投信 1 日", "t1"], ["外資 5 日", "f5"], ["投信 5 日", "t5"]].map(([h2, k]) => ({ h: h2, g: (x) => x[k], f: (v) => S(v, 1), c: cls }))];
+const mvBase = [
+  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "收盤", g: (x) => x.close, f: (v) => N(v, v < 100 ? 2 : 1) },
+  { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
+];
+const toCol = { h: "成交值（億）", g: (x) => x.to, f: (v) => N(v, 1) };
+const yo = (v) => S(v, 1);
+const revIndCols = [
+  { h: "產業", l: 1, g: (x) => x.ind }, { h: "家數", g: (x) => x.n_yoy },
+  { h: "年增中位數 %", g: (x) => x.median_yoy, f: yo, c: cls }, { h: "合計年增 %", g: (x) => x.total_yoy, f: yo, c: cls },
+  { h: "年增為正 %", g: (x) => x.pos_pct, f: (v) => N(v, 0) }, { h: "創高家數", g: (x) => x.high12 },
+];
+const revCols = [
+  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, g: (x) => x.ind },
+  { h: "營收（億）", g: (x) => x.rev, f: (v) => N(v, 1) }, { h: "年增 %", g: (x) => x.yoy, f: yo, c: cls },
+  { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "股價 20 日 %", g: (x) => x.ret20, f: yo, c: cls },
+];
+const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", g: (x) => x.yoy3, f: yo, c: cls },
+  { h: "加速", g: (x) => x.accel, f: yo, c: cls }, revCols[5]];
+</script>
+
+<style scoped>
+.mk { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c5: #6a4ce2; }
+@media (prefers-color-scheme: dark) { .mk { --c1: #338ced; --c2: #e76624; --c3: #00a888; --c5: #9887ef; } }
+.head h1 { font-size: 1.3rem; line-height: 1.4; margin: 8px 0 4px; }
+.head p { margin: 0 0 8px; }
+.banner { background: var(--card-2); border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.88rem; margin: 0 0 12px; }
+.seg { position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; overflow-x: auto; margin: 4px -4px 12px; padding: 6px 4px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
+.seg button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.seg button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.seg.small { position: static; margin: 0 0 8px; padding: 0; background: none; backdrop-filter: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.tile .k { font-size: 0.8rem; color: var(--muted); }
+.tile .v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.tile .d { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.grid2 > .card { min-width: 0; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.card h3 { font-size: 0.98rem; margin: 0 0 2px; }
+.why { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
+:deep(.legend) { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin: 0 0 4px; }
+:deep(.legend i) { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.list { padding-left: 20px; margin: 6px 0 0; font-size: 0.9rem; line-height: 1.6; }
+</style>

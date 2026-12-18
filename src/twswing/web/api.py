@@ -620,6 +620,15 @@ def market_history(days: int = 250):
     return records(md.iloc[::-1])
 
 
+@app.get("/api/dashboard", dependencies=[Depends(check_key)])
+def dashboard():
+    """首頁的市場監控儀表板：每天收盤後 daily 算好整包存著，這裡直接給。"""
+    data = db.get_kv(engine(), "dashboard", None)
+    if not data:
+        raise HTTPException(404, "市場儀表板還沒算出來，等今天收盤後的每日更新")
+    return data
+
+
 def us_chart(e, sid: str, since: str):
     u = db.us_prices
     p = db.read_df(e, select(u.c.date, u.c.open, u.c.high, u.c.low, u.c.close, u.c.volume)
