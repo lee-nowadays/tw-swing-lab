@@ -110,7 +110,8 @@ jobs:
           if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
           git commit -m "更新回測結果"
           # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推
-          git pull --rebase origin "${GITHUB_REF_NAME}"
+          # --autostash：第三輪失敗沒加入的 r3.json 等改動先收起來，rebase 完再放回，不會擋住推送
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
           git push
 
       - name: 更新網站資料
