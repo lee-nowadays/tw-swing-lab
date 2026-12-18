@@ -113,7 +113,7 @@ LIGHT_TEXT = {"green": "可以買", "yellow": "小量就好", "red": "今天不�
 
 
 def combine_with_etf(regime: pd.DataFrame, etf_on: pd.Series, params: RegimeParams = RegimeParams(),
-                     core_weight: float = 0.7) -> pd.DataFrame:
+                     core_weight: float = 0.7, stocks_follow_light: bool = True) -> pd.DataFrame:
     """把 ETF 新買點併進燈號，讓「今天」頁只有一個答案：
 
     - ETF 規則說不拿正二（加權轉弱）→ 紅燈，今天不要新買
@@ -129,5 +129,8 @@ def combine_with_etf(regime: pd.DataFrame, etf_on: pd.Series, params: RegimePara
     out["stock_exposure"] = np.where(
         ~on | score.isna() | (score < params.red_below), 0.0, np.where(score >= params.green_at, 1.0, 0.5)
     )
+    if not stocks_follow_light:
+        # 個股只看自己的型態條件，不管燈號：衛星三成隨時可用
+        out["stock_exposure"] = 1.0
     out["exposure"] = core_weight * on + (1 - core_weight) * out["stock_exposure"]
     return out

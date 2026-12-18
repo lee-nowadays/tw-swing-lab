@@ -63,6 +63,10 @@ def health():
 
 # ---------- 今天 ----------
 
+# 個股不看燈號時，燈號只管 ETF
+ETF_LIGHT_TEXT = {"green": "ETF 可以買", "yellow": "ETF 可以買", "red": "ETF 先不要買"}
+
+
 @app.get("/api/today", dependencies=[Depends(check_key)])
 def today():
     e = engine()
@@ -80,12 +84,13 @@ def today():
         "ready": True,
         "date": day,
         "light": m["light"],
-        "light_text": LIGHT_TEXT.get(m["light"], ""),
+        "light_text": (ETF_LIGHT_TEXT if (m["detail"] or {}).get("stocks_follow_light") is False
+                       else LIGHT_TEXT).get(m["light"], ""),
         "score": m["score"],
         "exposure": m["exposure"],
         "summary": (m["detail"] or {}).get("summary", ""),
         "detail": m["detail"],
-        "picks": records(p) if m["light"] != "red" else [],
+        "picks": records(p if m["light"] != "red" else p[p["kind"] == "stock"]),
         "alerts": holding_alerts(e, m),
         "updated_at": last_run.get("at"),
         "stale": stale(day),

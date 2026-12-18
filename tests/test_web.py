@@ -83,7 +83,7 @@ def test_today_and_holdings(client):
     t = client.get("/api/today", headers=h).json()
     assert t["ready"] and t["light"] in ("green", "yellow", "red")
     if t["light"] == "red":
-        assert t["picks"] == []
+        assert all(p["kind"] == "stock" for p in t["picks"])  # 紅燈不列 ETF，個股照自己的條件
     sid = "1101"
     r = client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000, "cost": 10, "stop": 1e6})
     hid = r.json()["id"]
