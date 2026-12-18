@@ -1,7 +1,7 @@
 """選股表和個股頁。
 
 - screener_view：每天收盤後和儀表板一起算，每檔一列（報酬、均線、相對強弱、法人、月營收），存成 kv「screener」。
-- stock_detail：打開個股頁時才算，從資料庫讀這一檔近兩年的日K、法人、月營收。
+- stock_detail：打開個股頁時才算，從資料庫讀這一檔近兩年的日K、法人、融資券和借券、月營收。
 """
 
 from __future__ import annotations
@@ -43,7 +43,8 @@ def _beta(R: pd.DataFrame, M: pd.Series, min_obs: int = 60) -> pd.Series:
     return beta.where(ok.sum() >= min_obs)
 
 
-def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenue: pd.DataFrame | None) -> dict:
+def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenue: pd.DataFrame | None,
+                  credit: pd.DataFrame | None = None) -> dict:
     stocks = stocks.copy()
     stocks["stock_id"] = stocks["stock_id"].astype(str)
     ind = dict(zip(stocks["stock_id"], norm_industry(stocks["industry"])))
@@ -91,6 +92,11 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     if revenue is not None and not revenue.empty:
         rev_month, _, rev, _ = revenue_metrics(revenue)
 
+    cm = pd.DataFrame()
+    if credit is not None and not credit.empty:
+        from twswing.web.chips import stock_metrics
+        cm = stock_metrics(credit, panel)
+
     def g(s, i, k=1, scale=1.0):
         v = s.get(i) if s is not None else None
         return r(v * scale, k) if v is not None and pd.notna(v) and np.isfinite(v) else None
@@ -119,10 +125,17 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
             row.update({"rv": r(x["rev"] / 1e8, 2), "ry": None if low_base else g(x, "yoy", 1, 100),
                         "rm": g(x, "mom", 1, 100), "ry3": None if low_base else g(x, "yoy3", 1, 100),
                         "rh": bool(x["high12"]) if pd.notna(x["high12"]) else False})
+        if i in cm.index:
+            x = cm.loc[i]
+            for k, n in (("mb", 0), ("md5", 0), ("mp5", 1), ("mu", 1), ("ssr", 1), ("lb", 0), ("ld5", 0),
+                         ("ld20", 0), ("lcov", 1), ("lv5", 2), ("mv5", 2)):
+                if k in x.index:
+                    row[k] = g(x, k, n)
         rows.append(row)
     keys = list(dict.fromkeys(k for row in rows for k in row))
     # 欄名只寫一次，兩千多檔省掉一半大小
     return {"date": str(panel.dates[-1]), "rev_month": rev_month, "cols": keys,
+            "credit_date": str(credit["date"].max()) if credit is not None and not credit.empty else None,
             "data": [[row.get(k) for k in keys] for row in rows]}
 
 
@@ -135,7 +148,7 @@ def screener_rows(scr: dict | None) -> list[dict]:
 
 # ---------- 個股頁 ----------
 
-def stock_detail(engine, sid: str, screener: dict | None) -> dict | None:
+def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | None:
     from sqlalchemy import select
 
     from twswing.data.adjust import adjust_prices
@@ -207,10 +220,12 @@ def stock_detail(engine, sid: str, screener: dict | None) -> dict | None:
 
     bar_rows = [{k: cell(v) for k, v in row.items()}
                 for row in bars.rename_axis("d").reset_index().to_dict("records")]
+    from twswing.web.chips import stock_series
+    credit = stock_series(store or engine, sid, str(bars.index[0]))[-120:]
     return {
         "id": sid, "name": name, "ind": group, "date": str(bars.index[-1]),
         "screener_date": (screener or {}).get("date"),
         "bars": bar_rows,
-        "flows": flows, "revenue": revenue, "metrics": me, "peers": peers,
+        "flows": flows, "credit": credit, "revenue": revenue, "metrics": me, "peers": peers,
         "picks": picks.astype(object).where(picks.notna(), None).to_dict("records"),
     }

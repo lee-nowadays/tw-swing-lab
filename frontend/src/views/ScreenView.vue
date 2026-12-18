@@ -29,11 +29,12 @@
         <span class="count muted">{{ N(rows.length, 0) }} 檔</span>
       </nav>
       <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
-      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :limit="100" max-height="70vh"
+      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh"
         :row-key="(r) => r.id" />
     </div>
     <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格。
-      法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。</p>
+      法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
+      信用欄是 {{ S0.credit_date || "—" }} 的融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
   </div>
 </template>
 
@@ -65,12 +66,16 @@ const presets = [
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev" },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
+  { k: "sbl", n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr" },
+  { k: "cover", n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr" },
+  { k: "squeeze", n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
+  { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr" },
   { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20" },
 ];
 const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
 const current = computed(() => presets.find((p) => p.k === preset.value));
-const views = [["px", "價量"], ["flow", "法人"], ["rev", "營收"]];
+const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];
 const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
 function setQ(x) {
   const next = { ...route.query, ...x };
@@ -114,6 +119,15 @@ const colsBy = {
     pc("f5", "外資 5 日", 2), pc("f20", "外資 20 日", 2), { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
     pc("t5", "投信 5 日", 2), pc("t20", "投信 20 日", 2), { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
     pc("r5", "5 日 %"), pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+  ],
+  cr: [
+    { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, pc("md5", "融資 5 日（張）", 0), pc("mp5", "融資 5 日 %"),
+    { h: "融資使用率 %", g: (r) => r.mu, f: (v) => N(v, 1), k: "mu" },
+    { h: "券資比 %", g: (r) => r.ssr, f: (v) => N(v, 1), k: "ssr" },
+    { h: "借券賣出（張）", g: (r) => r.lb, f: (v) => N(v, 0), k: "lb" }, pc("ld5", "借券 5 日（張）", 0), pc("ld20", "借券 20 日（張）", 0),
+    pc("lv5", "借券 5 日（億）", 2),
+    { h: "空單回補天數", g: (r) => r.lcov, f: (v) => N(v, 1), k: "lcov" },
+    pc("r5", "5 日 %"), pc("r20", "20 日 %"),
   ],
   rev: [
     { h: "營收（億）", g: (r) => r.rv, f: (v) => N(v, 1) }, pc("ry", "年增 %"), pc("rm", "月增 %"), pc("ry3", "近 3 月年增 %"),

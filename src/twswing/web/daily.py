@@ -290,6 +290,13 @@ def run(day: str | None = None, source: str = "auto", engine=None) -> int:
         return 0
     store_day(engine, data)
     market = compute_and_store(engine, day)
+    try:  # 融資融券、借券晚上才公布，這裡先補前幾天的；當天的由 22:40 那次補上
+        from twswing.web import chips
+        for n in chips.update(engine, chips.trading_days(engine, 5, day), Http(pause=2.0), verbose=False):
+            print(f"籌碼：{n}", flush=True)
+        chips.prune(engine, (date.fromisoformat(day) - timedelta(days=chips.KEEP_DAYS)).isoformat())
+    except Exception:  # noqa: BLE001 籌碼只給人看，壞了不影響燈號和買點
+        print(f"籌碼沒抓到：{traceback.format_exc()}", flush=True)
     try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
         from twswing.web import dashboard
         dashboard.build_and_store(engine, day)

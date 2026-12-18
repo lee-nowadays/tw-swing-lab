@@ -81,6 +81,19 @@
           </div>
         </div>
 
+        <div v-if="D.credit && D.credit.length" class="card">
+          <h3>融資、融券、借券賣出</h3>
+          <p class="why">{{ creditLine }}</p>
+          <div class="grid2">
+            <div><Legend :items="[['融資（張）', 'var(--c1)'], ['融券（張）', 'var(--c2)']]" />
+              <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`" :extra="(i) => crExtra(i)"
+                :series="[{ n: '融資', c: 'var(--c1)', v: crCol('m') }, { n: '融券', c: 'var(--c2)', v: crCol('s') }]" /></div>
+            <div><Legend :items="[['借券賣出餘額（張）', 'var(--c5)']]" />
+              <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`"
+                :series="[{ n: '借券賣出', c: 'var(--c5)', v: crCol('l') }]" /></div>
+          </div>
+        </div>
+
         <div v-if="D.revenue.length" class="card">
           <h3>月營收</h3>
           <p class="why">長條是每月營收（億元），下面是年增率。年增連續往上、營收創新高，是基本面在加速。</p>
@@ -169,6 +182,16 @@ const dates = computed(() => D.value.bars.map((b) => b.d));
 const col = (k) => D.value.bars.map((b) => b[k]);
 const flowDates = computed(() => D.value.flows.map((x) => x.d));
 const cum = (k) => { let s = 0; return D.value.flows.map((x) => (s += x[k] || 0)); };
+const crDates = computed(() => D.value.credit.map((x) => x.d));
+const crCol = (k) => D.value.credit.map((x) => x[k]);
+const crExtra = (i) => { const x = D.value.credit[i]; return x.mu == null ? "" : `融資使用率 ${N(x.mu, 1)}%`; };
+const creditLine = computed(() => {
+  const c = D.value.credit, a = c.at(-1), b = c.at(-6);
+  if (!b) return `${a.d} 融資 ${N(a.m, 0)} 張、借券賣出 ${N(a.l, 0)} 張。`;
+  const d = (k) => (a[k] == null || b[k] == null ? "—" : S(a[k] - b[k], 0));
+  const ssr = a.m >= 100 && a.s != null ? `，券資比 ${N(a.s / a.m * 100, 1)}%` : "";
+  return `${a.d}：融資 ${N(a.m, 0)} 張（5 天 ${d("m")}）、融券 ${N(a.s, 0)} 張${ssr}、借券賣出 ${N(a.l, 0)} 張（5 天 ${d("l")}）。融資增加、股價不漲是散戶套牢；借券賣出一直加是法人在放空。`;
+});
 const revDates = computed(() => D.value.revenue.map((x) => x.ym));
 const revLatest = computed(() => D.value.revenue.at(-1));
 const ymShort = (s) => (s ? `${s.slice(2, 4)}/${+s.slice(5, 7)}` : "");

@@ -36,6 +36,7 @@ const props = defineProps({
   cols: { type: Array, required: true },
   rows: { type: Array, required: true },
   sort: { type: Number, default: null },
+  asc: Boolean, // 一開始由小排到大
   maxHeight: { type: String, default: "none" },
   limit: { type: Number, default: 0 },
   rowKey: Function,
@@ -44,7 +45,7 @@ const props = defineProps({
 const n = ref(props.limit);
 watch(() => props.rows, () => { n.value = props.limit; });
 const key = ref(props.sort);
-const dir = ref(-1);
+const dir = ref(props.asc ? 1 : -1);
 const sorted = computed(() => {
   const rows = props.rows.slice();
   if (key.value == null) return rows;

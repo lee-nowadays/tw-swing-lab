@@ -118,6 +118,76 @@
       <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" max-height="480px" /></div>
     </section>
 
+    <!-- 籌碼：期貨、選擇權、融資、借券 -->
+    <section v-if="tab === 'ch'">
+      <div v-if="!C" class="card">期貨、選擇權、融資和借券的資料還沒進來，晚上抓完就會出現。</div>
+      <template v-else>
+        <p class="muted small">期貨選擇權 {{ C.dates.at(-1) }}・融資借券 {{ C.credit_date || "—" }}（證交所晚上才公布，常會晚一天）</p>
+        <div class="tiles">
+          <div class="tile"><div class="k">外資台指期淨未平倉</div>
+            <div class="v" :class="cls(last(C.fut_f))">{{ S(last(C.fut_f), 0) }} 口</div>
+            <div class="d">比前一天 <span :class="cls(dlt(C.fut_f, 1))">{{ S(dlt(C.fut_f, 1), 0) }}</span>・約 {{ S(last(C.fut_f_amt), 0) }} 億</div></div>
+          <div class="tile"><div class="k">投信 / 自營台指期</div>
+            <div class="v"><span :class="cls(last(C.fut_t))">{{ S(last(C.fut_t), 0) }}</span> / <span :class="cls(last(C.fut_d))">{{ S(last(C.fut_d), 0) }}</span></div>
+            <div class="d">淨未平倉口數</div></div>
+          <div class="tile"><div class="k">外資選擇權 買權 / 賣權（億）</div>
+            <div class="v"><span :class="cls(last(C.opt_f_call))">{{ S(last(C.opt_f_call), 1) }}</span> / <span :class="cls(last(C.opt_f_put))">{{ S(last(C.opt_f_put), 1) }}</span></div>
+            <div class="d">淨未平倉金額，正＝買方</div></div>
+          <div class="tile"><div class="k">買賣權未平倉比（P/C）</div>
+            <div class="v">{{ N(last(C.pcr_oi), 0) }}%</div>
+            <div class="d">20 天前 {{ N(ago(C.pcr_oi, 20), 0) }}%・成交量比 {{ N(last(C.pcr_vol), 0) }}%</div></div>
+          <div class="tile"><div class="k">上市融資餘額（億）</div>
+            <div class="v">{{ N(last(C.margin_amt), 0) }}</div>
+            <div class="d">5 天 <span :class="cls(dlt(C.margin_amt, 5))">{{ S(dlt(C.margin_amt, 5), 0) }}</span> 億・20 天 <span :class="cls(dlt(C.margin_amt, 20))">{{ S(dlt(C.margin_amt, 20), 0) }}</span> 億</div></div>
+          <div v-if="C.sbl_total" class="tile"><div class="k">借券賣出餘額（萬張）</div>
+            <div class="v">{{ N(last(C.sbl_total.v), 0) }}</div>
+            <div class="d">5 天 {{ S(dlt(C.sbl_total.v, 5), 1) }}・20 天 {{ S(dlt(C.sbl_total.v, 20), 1) }} 萬張</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>外資台指期淨未平倉（口）</h3>
+            <p class="why">負數是淨空單。外資現貨買、期貨空單也加大，多半是避險；現貨賣、期貨空單一起加大，才是真的看壞。</p>
+            <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 0)} 口`" :extra="(i) => `加權指數 ${N(C.taiex && C.taiex[i], 0)}`"
+              :series="[{ n: '外資', type: 'bar', c: upDown, v: C.fut_f }]" /></div>
+          <div class="card"><h3>投信、自營商台指期淨未平倉（口）</h3>
+            <p class="why">投信的期貨多半是基金避險；自營商部位小、方向變得快，常跟著當天盤勢。</p>
+            <Legend :items="[['投信', 'var(--c1)'], ['自營商', 'var(--c2)']]" />
+            <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 0)} 口`"
+              :series="[{ n: '投信', c: 'var(--c1)', v: C.fut_t }, { n: '自營商', c: 'var(--c2)', v: C.fut_d }]" /></div>
+          <div class="card"><h3>外資台指選擇權淨未平倉（億元）</h3>
+            <p class="why">買權淨買、賣權淨賣偏多；賣權淨買（買保險）變大，代表外資在防下跌。</p>
+            <Legend :items="[['買權', 'var(--up)'], ['賣權', 'var(--down)']]" />
+            <LineBars :dates="C.dates" zero :tfmt="(v) => `${S(v, 1)} 億`"
+              :series="[{ n: '買權', c: 'var(--up)', v: C.opt_f_call }, { n: '賣權', c: 'var(--down)', v: C.opt_f_put }]" /></div>
+          <div class="card"><h3>買賣權未平倉比（%）</h3>
+            <p class="why">全市場賣權未平倉 ÷ 買權未平倉。台股習慣看成「賣權賣方多＝支撐強」，比值高偏多、急降偏空；要看變化，不看絕對值。</p>
+            <LineBars :dates="C.dates" :refs="[100]" :tfmt="(v) => `${N(v, 1)}%`"
+              :series="[{ n: '未平倉比', c: 'var(--c1)', v: C.pcr_oi }]" /></div>
+          <div class="card"><h3>上市融資餘額（億元）</h3>
+            <p class="why">融資是散戶的槓桿。指數漲、融資跟著大增是散戶追高；指數跌、融資大減是斷頭，籌碼反而變乾淨。</p>
+            <LineBars :dates="C.dates" :tfmt="(v) => `${N(v, 1)} 億`" :extra="(i) => `加權指數 ${N(C.taiex && C.taiex[i], 0)}`"
+              :series="[{ n: '融資餘額', c: 'var(--c1)', v: C.margin_amt }]" /></div>
+          <div v-if="C.sbl_total" class="card"><h3>借券賣出餘額（萬張，上市櫃合計）</h3>
+            <p class="why">借券賣出多是法人放空或避險。總量持續增加代表法人看壞的部位在累積；大幅回補常伴隨反彈。</p>
+            <LineBars :dates="C.sbl_total.dates" :tfmt="(v) => `${N(v, 1)} 萬張`"
+              :series="[{ n: '借券賣出餘額', c: 'var(--c5)', v: C.sbl_total.v }]" /></div>
+        </div>
+        <div class="grid2">
+          <div class="card"><h3>借券賣出 5 日增加最多（億元）</h3>
+            <p class="why">法人在放空的股票。股價沒跌、空單卻一直加，要小心。</p>
+            <SortTable :cols="sblCols" :rows="C.sbl_up || []" /></div>
+          <div class="card"><h3>借券賣出 5 日減少最多（億元）</h3>
+            <p class="why">法人在回補空單的股票，常是看法轉變的訊號。</p>
+            <SortTable :cols="sblCols" :rows="C.sbl_down || []" /></div>
+          <div class="card"><h3>融資 5 日增加最多（億元）</h3>
+            <p class="why">散戶在加碼的股票。股價不漲、融資一直增加，是籌碼變亂的警訊。</p>
+            <SortTable :cols="mgCols" :rows="C.margin_up || []" /></div>
+          <div class="card"><h3>融資 5 日減少最多（億元）</h3>
+            <p class="why">融資退場的股票。股價撐住、融資大減，代表浮額被洗掉。</p>
+            <SortTable :cols="mgCols" :rows="C.margin_down || []" /></div>
+        </div>
+      </template>
+    </section>
+
     <!-- 異常個股 -->
     <section v-if="tab === 'mv'">
       <div class="grid2">
@@ -189,6 +259,7 @@
       <div class="card"><h3>這頁的資料</h3>
         <ul class="list">
           <li>全部從網站每天收盤後抓的資料算：上市櫃全部股票的價量（還原除權息）、三大法人、月營收、證交所類股指數、美股 QQQ 和 SPY。</li>
+          <li>籌碼分頁：期交所的台指期、台指選擇權三大法人未平倉和買賣權比，證交所、櫃買中心的融資融券和借券賣出餘額。融資金額只有上市；借券、融資個股是上市櫃都有。</li>
           <li>寬度、類股、異常股只算普通股；流動性門檻是近 20 日平均成交值 5,000 萬以上。</li>
           <li>類股用的是上市櫃原始產業別。上櫃的「電子工業」是很雜的大類，沒有產業別的股票歸在「未分類」。</li>
           <li>三大法人從 2026-12-17 起才是全市場；月營收每月 1–15 日陸續公布，月中後才齊。</li>
@@ -197,8 +268,7 @@
       <div class="card"><h3>還沒有、之後可以加的資料</h3>
         <ol class="list">
           <li>費城半導體指數、台積電 ADR 溢價、VIX、美元兌台幣、美國 10 年債殖利率</li>
-          <li>期交所三大法人期貨、選擇權未平倉和 Put/Call 比</li>
-          <li>融資融券餘額</li>
+          <li>券商分點進出（FinMind 要付費等級、證交所網站有驗證碼，目前抓不到）</li>
           <li>本益比、股價淨值比、殖利率（可以算各產業評價的歷史位置）</li>
           <li>外資持股比例</li>
           <li>季報 EPS、毛利率</li>
@@ -222,7 +292,7 @@ import Legend from "../components/market/Legend.js";
 
 const route = useRoute();
 const router = useRouter();
-const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "美股"], ["about", "說明"]];
+const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "美股"], ["about", "說明"]];
 const tab = computed(() => (tabs.some((t) => t[0] === route.query.tab) ? route.query.tab : "ov"));
 const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
 
@@ -245,6 +315,7 @@ onMounted(() => {
 
 const B = computed(() => D.value.breadth);
 const F = computed(() => D.value.flows);
+const C = computed(() => D.value.chips);
 const M = computed(() => D.value.movers);
 const R = computed(() => D.value.revenue);
 const U = computed(() => D.value.us);
@@ -270,6 +341,8 @@ const ym = (m) => `${String(m).slice(0, 4)} 年 ${+String(m).slice(4)} 月`;
 
 const flow = ref("foreign");
 const flowOpts = [["外資", "foreign"], ["投信", "trust"], ["自營商", "dealer"]];
+const ago = (a, k) => { if (!a) return null; const v = a.filter((x) => x != null); return v.length > k ? v[v.length - 1 - k] : null; };
+const dlt = (a, k) => { const b = ago(a, k), l = last(a); return b == null || l == null ? null : l - b; };
 const sum5 = (a) => a.slice(-5).reduce((s, v) => s + (v || 0), 0);
 const neg = (a) => a.map((v) => (v == null ? null : -v));
 const upDown = (v) => (v >= 0 ? "var(--up)" : "var(--down)");
@@ -307,6 +380,12 @@ const mvBase = [
   { h: "收盤", g: (x) => x.close, f: (v) => N(v, v < 100 ? 2 : 1) },
   { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
 ];
+const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.ld5, f: (v) => S(v, 0) },
+  { h: "餘額（張）", g: (x) => x.lb, f: (v) => N(v, 0) }];
+const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.md5, f: (v) => S(v, 0) },
+  { h: "5 日 %", g: (x) => x.mp5, f: (v) => S(v, 1) }];
 const toCol = { h: "成交值（億）", g: (x) => x.to, f: (v) => N(v, 1) };
 const yo = (v) => S(v, 1);
 const revIndCols = [

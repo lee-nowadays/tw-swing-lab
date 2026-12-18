@@ -71,6 +71,19 @@ index_daily = Table(  # 證交所每天公布的各種指數（類股指數、�
     Column("change_pct", Float),
 )
 
+credit = Table(  # 每檔每天的融資、融券、借券賣出餘額（張），證交所、櫃買每天晚上公布
+    "credit", metadata,
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text, primary_key=True),
+    Column("margin", Float), Column("margin_limit", Float), Column("short", Float), Column("sbl", Float),
+)
+
+market_chips = Table(  # 每天一列：台指期和台指選擇權的法人部位、買賣權比、上市融資合計
+    "market_chips", metadata,
+    Column("date", Text, primary_key=True),
+    Column("detail", JSON),
+)
+
 # 每天收盤後算出的結果
 market_daily = Table(
     "market_daily", metadata,

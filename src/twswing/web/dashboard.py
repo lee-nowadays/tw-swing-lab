@@ -38,7 +38,7 @@ def series(s: pd.Series, n=4, days=SERIES_DAYS):
     return [r(v, n) for v in s.to_numpy()]
 
 
-def compute(prices, actions, inst, revenue, stocks, us, indices=None) -> dict:
+def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=None, chips=None) -> dict:
     stocks = stocks.copy()
     stocks["stock_id"] = stocks["stock_id"].astype(str)
     panel = build_panel(prices, actions, inst if inst is not None and not inst.empty else None,
@@ -262,10 +262,18 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None) -> dict:
         except Exception as ex:  # noqa: BLE001
             out["us_error"] = repr(ex)
 
+    # ---------- 籌碼：期貨選擇權法人、買賣權比、融資、借券 ----------
+    if chips or (credit is not None and not credit.empty):
+        try:
+            from twswing.web.chips import market_view
+            out["chips"] = market_view(credit, chips or {}, panel, panel.names, ind)
+        except Exception as ex:  # noqa: BLE001
+            out["chips_error"] = repr(ex)
+
     # ---------- 選股表（另外存，不放進首頁那包） ----------
     try:
         from twswing.web.stockpage import screener_view
-        out["_screener"] = screener_view(panel, stocks, inst, revenue)
+        out["_screener"] = screener_view(panel, stocks, inst, revenue, credit)
     except Exception as ex:  # noqa: BLE001
         out["screener_error"] = repr(ex)
     return out
@@ -467,11 +475,11 @@ def us_view(us, taiex, panel) -> dict:
     return out
 
 
-def load(engine, day: str | None = None):
+def load(engine, day: str | None = None, store=None):
     """從資料庫讀算儀表板要的資料。有設 MIRROR_DB 就從本機鏡像讀日K，省 Neon 傳輸量。"""
     from sqlalchemy import func, select
 
-    from twswing.web import daily, db
+    from twswing.web import chips, daily, db
     if day is None:
         day = db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
                          .where(db.prices.c.stock_id == "TAIEX"))["d"].iloc[0]
@@ -487,6 +495,7 @@ def load(engine, day: str | None = None):
         stocks=db.read_df(engine, select(db.stocks)),
         us=db.read_df(engine, select(db.us_prices).where(db.us_prices.c.date >= since)),
         indices=_indices(engine, day),
+        **dict(zip(("credit", "chips"), chips.load(store or engine, day))),
     )
 
 
