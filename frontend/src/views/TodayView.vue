@@ -1,4 +1,5 @@
 <template>
+  <MeTabs />
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到資料：{{ error }} <button @click="load(true)">再試一次</button></div>
   <template v-else>
@@ -243,6 +244,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
+import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { addDays, todayTaipei, twDay, twSession, usSession } from "../when.js";

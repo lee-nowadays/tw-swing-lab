@@ -96,3 +96,57 @@ def test_old_table_gets_new_column(tmp_path):
     db.upsert(eng, db.month_revenue, [{"stock_id": "1101", "date": "2026-12-01", "revenue_year": 2026,
                                        "revenue_month": 11, "revenue": 1.0, "revenue_last_year": 2.0}])
     assert db.read_df(eng, db.month_revenue.select())["revenue_last_year"].iloc[0] == 2.0
+
+
+# ---------- 選股表、個股頁、自選股 ----------
+
+def test_screener_rows(out, frames):
+    scr = out["_screener"]
+    assert scr["date"] == frames["prices"]["date"].max()
+    from twswing.web.stockpage import screener_rows
+    rows = {x["id"]: x for x in screener_rows(scr)}
+    assert set(frames["stocks"]["stock_id"]) <= set(rows)
+    assert rows["0050"]["etf"] and rows["0050"]["ind"] == "ETF"
+    x = rows[frames["stocks"]["stock_id"].iloc[0]]
+    for k in ("c", "r1", "r20", "h52", "d50", "rs", "to", "vol", "beta", "f5", "t5", "ts", "rv", "ry"):
+        assert k in x, k
+    rs = [v["rs"] for v in rows.values() if v["rs"] is not None]
+    assert rs and min(rs) >= 0 and max(rs) <= 99
+    assert all(v["h52"] is None or v["h52"] <= 0.001 for v in rows.values())
+    assert x["ry"] == pytest.approx(50.0, abs=0.1)
+    json.dumps(scr, allow_nan=False)
+
+
+def test_screener_stock_and_watchlist_api(frames, tmp_path, monkeypatch):
+    eng = db.get_engine(f"sqlite:///{tmp_path / 's.sqlite'}")
+    db.init_db(eng)
+    monkeypatch.setattr(dashboard, "load", lambda engine, day=None: frames)
+    dashboard.build_and_store(eng)
+    sid = frames["stocks"]["stock_id"].iloc[0]
+    p = frames["prices"]
+    keep = p[p.stock_id.isin([sid, "TAIEX"])]
+    db.upsert(eng, db.prices, [{k: (None if pd.isna(v) else v) for k, v in row.items()}
+                                for row in keep[["stock_id", "date", "open", "high", "low", "close", "volume",
+                                                 "turnover"]].to_dict("records")])
+    db.upsert(eng, db.stocks, frames["stocks"][frames["stocks"].stock_id == sid].to_dict("records"))
+    db.upsert(eng, db.institutional, frames["inst"][frames["inst"].stock_id == sid].to_dict("records"))
+    rv = frames["revenue"][frames["revenue"].stock_id == sid]
+    db.upsert(eng, db.month_revenue, [{k: (None if pd.isna(v) else v) for k, v in row.items()}
+                                      for row in rv.to_dict("records")])
+    monkeypatch.setattr(api, "_engine", eng)
+    monkeypatch.setenv("API_KEY", "secret")
+    c = TestClient(api.app)
+    h = {"X-Api-Key": "secret"}
+    scr = c.get("/api/screener", headers=h).json()
+    assert len(scr["data"]) >= frames["stocks"]["stock_id"].nunique()
+    d = c.get(f"/api/stock/{sid}", headers=h).json()
+    assert d["id"] == sid and d["metrics"]["id"] == sid
+    assert 100 < len(d["bars"]) <= 250 and d["bars"][-1]["ma20"] is not None
+    assert d["bars"][0]["rel"] == pytest.approx(100.0)
+    assert d["flows"] and d["revenue"][-1]["yoy"] == pytest.approx(50.0, abs=0.1)
+    assert all(x["ind"] == d["ind"] for x in d["peers"])
+    assert c.get("/api/stock/9999", headers=h).status_code == 404
+    assert c.get("/api/watchlist", headers=h).json() == {"ids": []}
+    assert c.put("/api/watchlist", json={"ids": ["2330", " 2330", "00631l"]}, headers=h).json() == {
+        "ids": ["2330", "00631L"]}
+    assert c.get("/api/watchlist", headers=h).json()["ids"] == ["2330", "00631L"]

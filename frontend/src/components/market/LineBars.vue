@@ -8,7 +8,7 @@
       </g>
       <line v-for="r in refs" :key="'r' + r" :x1="m.l" :x2="W - m.r" :y1="y(r)" :y2="y(r)" class="ref" />
       <text v-for="(i, k) in xTicks" :key="'x' + i" :x="x(i)" :y="height - 6"
-        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ md(dates[i]) }}</text>
+        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ (xfmt || md)(dates[i]) }}</text>
       <template v-for="(s, si) in series" :key="si">
         <g v-if="s.type === 'bar'">
           <template v-for="(v, i) in s.v" :key="i">
@@ -48,7 +48,7 @@ const props = defineProps({
   zero: Boolean, // 一定要包含 0
   refs: { type: Array, default: () => [] },
   shadeTo: Number, // 這一天以前塗灰（資料不完整）
-  yfmt: Function, tfmt: Function, extra: Function,
+  yfmt: Function, tfmt: Function, extra: Function, xfmt: Function,
 });
 const box = ref(null);
 const W = ref(600);

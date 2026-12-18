@@ -208,7 +208,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, h } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api, getToday } from "../api.js";
 import Loading from "../components/Loading.vue";
@@ -217,10 +217,8 @@ import SortTable from "../components/market/SortTable.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
+import Legend from "../components/market/Legend.js";
 
-const Legend = (props) => h("div", { class: "legend" },
-  props.items.map(([t, c]) => h("span", [h("i", { style: { background: c } }), t])));
-Legend.props = ["items"];
 
 const route = useRoute();
 const router = useRouter();
@@ -326,27 +324,7 @@ const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", g: (x) => 
 </script>
 
 <style scoped>
-.mk { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c5: #6a4ce2; }
-@media (prefers-color-scheme: dark) { .mk { --c1: #338ced; --c2: #e76624; --c3: #00a888; --c5: #9887ef; } }
 .head h1 { font-size: 1.3rem; line-height: 1.4; margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
 .banner { background: var(--card-2); border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.88rem; margin: 0 0 12px; }
-.seg { position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; overflow-x: auto; margin: 4px -4px 12px; padding: 6px 4px;
-  background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
-.seg button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
-.seg button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
-.seg.small { position: static; margin: 0 0 8px; padding: 0; background: none; backdrop-filter: none; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
-.tile .k { font-size: 0.8rem; color: var(--muted); }
-.tile .v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
-.tile .d { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-.grid2 > .card { min-width: 0; }
-@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
-.card h3 { font-size: 0.98rem; margin: 0 0 2px; }
-.why { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
-:deep(.legend) { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin: 0 0 4px; }
-:deep(.legend i) { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
-.list { padding-left: 20px; margin: 6px 0 0; font-size: 0.9rem; line-height: 1.6; }
 </style>

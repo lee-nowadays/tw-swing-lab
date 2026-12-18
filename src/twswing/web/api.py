@@ -18,6 +18,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select, update
 
@@ -35,6 +36,7 @@ US_BACKTEST_PATH = Path(__file__).resolve().parents[3] / "results" / "us_backtes
 app = FastAPI(title="tw-swing-lab", docs_url=None, redoc_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(","),
                    allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(GZipMiddleware, minimum_size=2000)  # 選股表一包幾百 KB，壓縮後小很多
 
 _engine = None
 
@@ -627,6 +629,44 @@ def dashboard():
     if not data:
         raise HTTPException(404, "市場儀表板還沒算出來，等今天收盤後的每日更新")
     return data
+
+
+@app.get("/api/screener", dependencies=[Depends(check_key)])
+def screener():
+    """選股表：每天收盤後和儀表板一起算好，每檔一列。"""
+    data = db.get_kv(engine(), "screener", None)
+    if not data:
+        raise HTTPException(404, "選股表還沒算出來，等今天收盤後的每日更新")
+    return data
+
+
+@app.get("/api/stock/{sid}", dependencies=[Depends(check_key)])
+def stock_page(sid: str):
+    """個股頁：近一年日K（還原）、均線、相對大盤、法人、月營收、同業。"""
+    from twswing.web.stockpage import stock_detail
+    if db.is_us(sid):
+        raise HTTPException(404, "個股頁目前只有台股；美股請看「我的」裡的走勢圖")
+    e = engine()
+    out = stock_detail(e, sid, db.get_kv(e, "screener", None))
+    if out is None:
+        raise HTTPException(404, "找不到這檔股票的資料")
+    return out
+
+
+class WatchlistIn(BaseModel):
+    ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+@app.get("/api/watchlist", dependencies=[Depends(check_key)])
+def read_watchlist():
+    return {"ids": db.get_kv(engine(), "watchlist", []) or []}
+
+
+@app.put("/api/watchlist", dependencies=[Depends(check_key)])
+def write_watchlist(body: WatchlistIn):
+    ids = list(dict.fromkeys(x.strip().upper() for x in body.ids if x.strip()))
+    db.set_kv(engine(), "watchlist", ids)
+    return {"ids": ids}
 
 
 def us_chart(e, sid: str, since: str):

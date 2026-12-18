@@ -1,32 +1,35 @@
 <template>
-  <main :class="{ wide: route.path === '/' }"><RouterView /></main>
+  <main :class="{ wide }"><RouterView /></main>
   <nav class="tabs" aria-label="頁面">
     <RouterLink to="/" exact-active-class="on">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 16l4-5 3 3 5-7" /></svg>
       <span>市場</span>
     </RouterLink>
-    <RouterLink to="/today" active-class="on">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11" /></svg>
-      <span>我的操作</span>
+    <RouterLink to="/screen" active-class="on">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>
+      <span>選股</span>
     </RouterLink>
-    <RouterLink to="/holdings" active-class="on">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
-      <span>持倉</span>
+    <RouterLink to="/stock" active-class="on">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
+      <span>個股</span>
+    </RouterLink>
+    <RouterLink to="/today" :class="{ on: mine }">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg>
+      <span>我的</span>
       <b v-if="alertCount" class="badge" :aria-label="`${alertCount} 檔該賣`">{{ alertCount }}</b>
-    </RouterLink>
-    <RouterLink to="/details" active-class="on">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></svg>
-      <span>細節</span>
     </RouterLink>
   </nav>
 </template>
 
 <script setup>
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getToday } from "./api.js";
 
 const route = useRoute();
+// 表格多的頁面用寬版；自己的操作、持倉維持手機寬度
+const wide = computed(() => route.path === "/" || ["/screen", "/stock", "/exposure"].some((p) => route.path.startsWith(p)));
+const mine = computed(() => ["/today", "/holdings", "/exposure", "/details"].includes(route.path));
 
 // 持倉分頁上的數字：有幾檔該賣。讀不到就不顯示，不影響其他頁。
 const alertCount = ref(0);

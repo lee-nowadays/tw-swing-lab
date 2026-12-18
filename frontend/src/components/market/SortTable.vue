@@ -3,43 +3,60 @@
     <table class="num">
       <thead>
         <tr>
-          <th v-for="(c, i) in cols" :key="i" :class="{ l: c.l, sortable: !c.l }" @click="sortBy(i)">
+          <th v-for="(c, i) in cols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s }" @click="sortBy(i)">
             {{ c.h }}<span v-if="key === i">{{ dir < 0 ? " ↓" : " ↑" }}</span>
           </th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(r, ri) in sorted" :key="ri">
+        <tr v-for="(r, ri) in shown" :key="rowKey ? rowKey(r) : ri" :class="rowClass && rowClass(r)">
           <td v-for="(c, i) in cols" :key="i" :class="{ l: c.l }">
-            <template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep"> / </span><span :class="p[1]">{{ p[0] }}</span></template>
+            <button v-if="c.click" class="cellbtn" :class="c.c && c.c(c.g(r), r)" :aria-label="c.aria && c.aria(r)"
+              @click.stop="c.click(r)">{{ c.f ? c.f(c.g(r), r) : c.g(r) }}</button>
+            <RouterLink v-else-if="c.to" :to="c.to(r)">
+              <template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep"> </span><span :class="p[1]">{{ p[0] }}</span></template>
+            </RouterLink>
+            <template v-else><template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep"> / </span><span :class="p[1]">{{ p[0] }}</span></template></template>
           </td>
         </tr>
       </tbody>
     </table>
+    <button v-if="limit && sorted.length > shown.length" class="more" @click="n += limit">
+      再顯示 {{ Math.min(limit, sorted.length - shown.length) }} 檔（共 {{ sorted.length }} 檔）</button>
   </div>
 </template>
 
 <script setup>
-// 點欄位名稱排序的表。欄位：{ h 標題, g(row) 排序用的值, f(v,row) 顯示文字或 [[文字, class], ...], c(v,row) class, l 靠左不排序 }
-import { computed, ref } from "vue";
+// 點欄位名稱排序的表。欄位：{ h 標題, g(row) 排序用的值, f(v,row) 顯示文字或 [[文字, class], ...], c(v,row) class, l 靠左不排序,
+//   to(row) 點了去哪一頁, click(row) 點了做什麼（例如加自選）, s 靠左但可以排序 }
+// limit：一次只畫幾列（選股表兩千多檔，全部畫出來手機會卡）
+import { computed, ref, watch } from "vue";
 
 const props = defineProps({
   cols: { type: Array, required: true },
   rows: { type: Array, required: true },
   sort: { type: Number, default: null },
   maxHeight: { type: String, default: "none" },
+  limit: { type: Number, default: 0 },
+  rowKey: Function,
+  rowClass: Function,
 });
+const n = ref(props.limit);
+watch(() => props.rows, () => { n.value = props.limit; });
 const key = ref(props.sort);
 const dir = ref(-1);
 const sorted = computed(() => {
   const rows = props.rows.slice();
   if (key.value == null) return rows;
   const g = props.cols[key.value].g;
-  rows.sort((a, b) => (g(a) ?? -1e12) - (g(b) ?? -1e12));
+  const v = (r) => { const x = g(r); return typeof x === "boolean" ? +x : x; };
+  if (props.cols[key.value].s) rows.sort((a, b) => String(v(a) ?? "").localeCompare(String(v(b) ?? ""), "zh-TW"));
+  else rows.sort((a, b) => (v(a) ?? -1e12) - (v(b) ?? -1e12));
   return dir.value < 0 ? rows.reverse() : rows;
 });
+const shown = computed(() => (props.limit ? sorted.value.slice(0, n.value) : sorted.value));
 function sortBy(i) {
-  if (props.cols[i].l) return;
+  if (props.cols[i].l && !props.cols[i].s) return;
   if (key.value === i) dir.value = -dir.value;
   else { key.value = i; dir.value = -1; }
 }
@@ -58,4 +75,11 @@ th { position: sticky; top: 0; background: var(--card); z-index: 1; }
 th.sortable { cursor: pointer; user-select: none; }
 th.l, td.l { text-align: left; }
 .sep { color: var(--muted); }
+td a { color: inherit; text-decoration: none; }
+td a:hover { text-decoration: underline; }
+.cellbtn { border: 0; background: none; padding: 0 2px; font: inherit; color: var(--muted); cursor: pointer; }
+.cellbtn.on { color: var(--warn); }
+tr.me td { background: var(--card-2); }
+.more { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--text); }
 </style>

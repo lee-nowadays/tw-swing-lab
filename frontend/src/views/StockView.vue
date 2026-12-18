@@ -1,0 +1,222 @@
+<template>
+  <div class="mk">
+    <form class="find" role="search" @submit.prevent="jump">
+      <input v-model.trim="q" list="stock-find" type="search" placeholder="輸入代號或名稱，例如 2330、台積電" aria-label="找股票" @input="search" />
+      <datalist id="stock-find"><option v-for="s in found" :key="s.stock_id" :value="s.stock_id">{{ s.name }}</option></datalist>
+      <button class="primary" type="submit">看</button>
+    </form>
+
+    <!-- 沒指定股票：自選股一覽 -->
+    <template v-if="!id">
+      <div class="card">
+        <h3>自選股</h3>
+        <p class="why">在選股表或個股頁點 ☆ 加進來。數字是最近一個交易日收盤。</p>
+        <Loading v-if="!scr && !scrErr" />
+        <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
+        <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" :row-key="(r) => r.id" />
+      </div>
+    </template>
+
+    <template v-else>
+      <Loading v-if="loading" />
+      <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
+      <template v-else-if="D">
+        <header class="head">
+          <h1>{{ D.id }} {{ D.name }}
+            <button class="star" :class="{ on: watched }" :aria-label="watched ? '移出自選' : '加入自選'" @click="toggle">{{ watched ? "★" : "☆" }}</button></h1>
+          <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
+            <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
+            <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></template></p>
+        </header>
+
+        <div class="tiles">
+          <div class="tile"><div class="k">報酬 20 / 60 / 120 日</div>
+            <div class="v"><span :class="cls(M.r20)">{{ S(M.r20, 0) }}</span> / <span :class="cls(M.r60)">{{ S(M.r60, 0) }}</span> / <span :class="cls(M.r120)">{{ S(M.r120, 0) }}</span><small>%</small></div>
+            <div class="d">5 日 <span :class="cls(M.r5)">{{ S(M.r5, 1) }}%</span></div></div>
+          <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div>
+            <div class="d">{{ rsText }}</div></div>
+          <div class="tile"><div class="k">距 52 週高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
+            <div class="d">50 日線 <span :class="cls(M.d50)">{{ S(M.d50, 1) }}%</span>・200 日線 <span :class="cls(M.d200)">{{ S(M.d200, 1) }}%</span></div></div>
+          <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div>
+            <div class="d">{{ betaText }}</div></div>
+          <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
+            <div class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
+          <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
+            <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
+            <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
+          <div v-if="M.rv != null" class="tile"><div class="k">月營收年增</div><div class="v" :class="cls(M.ry)">{{ S(M.ry, 1) }}%</div>
+            <div class="d">{{ revLatest?.ym }}・月增 <span :class="cls(M.rm)">{{ S(M.rm, 1) }}%</span><template v-if="M.rh">・12 個月新高</template></div></div>
+        </div>
+
+        <div class="card">
+          <h3>股價與均線</h3>
+          <p class="why">還原權值（除權息調整過）的收盤價。均線往上、股價在線上，是趨勢還在的樣子。</p>
+          <Legend :items="[['收盤', 'var(--text)'], ['20 日線', 'var(--c2)'], ['50 日線', 'var(--c1)'], ['200 日線', 'var(--c5)']]" />
+          <LineBars :dates="dates" :height="260" :series="[
+            { n: '收盤', c: 'var(--text)', v: col('c'), sw: 1.6 },
+            { n: '20 日線', c: 'var(--c2)', v: col('ma20'), sw: 1.4 },
+            { n: '50 日線', c: 'var(--c1)', v: col('ma50'), sw: 1.4 },
+            { n: '200 日線', c: 'var(--c5)', v: col('ma200'), sw: 1.4 }]" :tfmt="(v) => N(v, 2)" />
+          <LineBars :dates="dates" :height="110" zero :series="[{ n: '成交值（億）', type: 'bar', c: 'var(--muted)', v: col('to') }]"
+            :tfmt="(v) => N(v, 2)" />
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <h3>相對大盤</h3>
+            <p class="why">股價除以加權指數，一年前＝100。往上代表比大盤強。</p>
+            <LineBars :dates="dates" :height="200" :refs="[100]" :series="[{ n: '相對大盤', c: 'var(--c1)', v: col('rel') }]" />
+          </div>
+          <div class="card">
+            <h3>法人累計買賣超（億元）</h3>
+            <p class="why">從 {{ md(flowDates[0]) }} 起累計。線一路往上＝持續在買。</p>
+            <p v-if="!D.flows.length" class="muted">沒有這檔的法人資料。</p>
+            <template v-else>
+              <Legend :items="[['外資', 'var(--c1)'], ['投信', 'var(--c2)'], ['自營商', 'var(--c3)']]" />
+              <LineBars :dates="flowDates" :height="200" zero :series="[
+                { n: '外資', c: 'var(--c1)', v: cum('f') }, { n: '投信', c: 'var(--c2)', v: cum('t') },
+                { n: '自營商', c: 'var(--c3)', v: cum('dl') }]" :tfmt="(v) => S(v, 2)" />
+            </template>
+          </div>
+        </div>
+
+        <div v-if="D.revenue.length" class="card">
+          <h3>月營收</h3>
+          <p class="why">長條是每月營收（億元），下面是年增率。年增連續往上、營收創新高，是基本面在加速。</p>
+          <LineBars :dates="revDates" :height="180" zero :xfmt="ymShort" :series="[{ n: '營收（億）', type: 'bar', c: 'var(--c1)', v: D.revenue.map((x) => x.rev) }]"
+            :tfmt="(v) => N(v, 2)" />
+          <LineBars :dates="revDates" :height="130" zero :xfmt="ymShort" :series="[{ n: '年增 %', type: 'bar', c: (v) => (v >= 0 ? 'var(--up)' : 'var(--down)'), v: D.revenue.map((x) => x.yoy) }]"
+            :tfmt="(v) => `${S(v, 1)}%`" />
+          <SortTable :cols="revCols" :rows="D.revenue.slice(-12).reverse()" />
+        </div>
+
+        <div class="card">
+          <h3>同產業比較：{{ D.ind }}</h3>
+          <p class="why">同產業成交值最大的 30 檔，這一檔標底色。</p>
+          <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
+        </div>
+
+        <div v-if="D.picks.length" class="card">
+          <h3>策略選過這檔</h3>
+          <ul class="list">
+            <li v-for="p in D.picks" :key="p.date">{{ p.date }}：{{ p.reason }}（收盤 {{ N(p.close, 2) }}，停損 {{ N(p.stop, 2) }}）</li>
+          </ul>
+        </div>
+      </template>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch as vwatch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { api } from "../api.js";
+import Loading from "../components/Loading.vue";
+import LineBars from "../components/market/LineBars.vue";
+import SortTable from "../components/market/SortTable.vue";
+import Legend from "../components/market/Legend.js";
+import { N, S, cls, md } from "../components/market/fmt.js";
+import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+
+const route = useRoute();
+const router = useRouter();
+const id = computed(() => route.params.id || "");
+
+const q = ref("");
+const found = ref([]);
+let t;
+function search() {
+  clearTimeout(t);
+  if (!q.value) { found.value = []; return; }
+  t = setTimeout(async () => { try { found.value = await api.get(`/stocks?q=${encodeURIComponent(q.value)}`); } catch { /* 略過 */ } }, 200);
+}
+function jump() {
+  if (!q.value) return;
+  const hit = found.value.find((s) => s.stock_id === q.value || s.name === q.value) || found.value[0];
+  router.push(`/stock/${(hit ? hit.stock_id : q.value).toUpperCase()}`);
+  q.value = ""; found.value = [];
+}
+
+const loading = ref(false);
+const error = ref("");
+const D = ref(null);
+async function load() {
+  if (!id.value) return;
+  loading.value = true; error.value = ""; D.value = null;
+  try { D.value = await api.get(`/stock/${encodeURIComponent(id.value)}`); }
+  catch (e) { error.value = `讀不到 ${id.value}：${e.message}`; }
+  finally { loading.value = false; }
+}
+vwatch(id, load);
+
+const scr = ref(null);
+const scrErr = ref("");
+onMounted(() => {
+  load();
+  loadWatch().catch(() => {});
+  getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
+});
+
+const watched = computed(() => watch.ids.includes(id.value));
+const toggle = () => toggleWatch(id.value).catch((e) => alert(`自選沒存成功：${e.message}`));
+
+const M = computed(() => D.value?.metrics || {});
+const lastBar = computed(() => D.value.bars.at(-1));
+const dates = computed(() => D.value.bars.map((b) => b.d));
+const col = (k) => D.value.bars.map((b) => b[k]);
+const flowDates = computed(() => D.value.flows.map((x) => x.d));
+const cum = (k) => { let s = 0; return D.value.flows.map((x) => (s += x[k] || 0)); };
+const revDates = computed(() => D.value.revenue.map((x) => x.ym));
+const revLatest = computed(() => D.value.revenue.at(-1));
+const ymShort = (s) => (s ? `${s.slice(2, 4)}/${+s.slice(5, 7)}` : "");
+const streak = (v) => (!v ? "沒有連續" : v > 0 ? `連買 ${v} 天` : `連賣 ${-v} 天`);
+const rsText = computed(() => {
+  const v = M.value.rs;
+  if (v == null) return "上市不到半年，還算不出來";
+  return v >= 90 ? "近半年贏過九成股票" : v >= 70 ? "比七成股票強" : v >= 30 ? "跟大部分股票差不多" : "比七成股票弱";
+});
+const betaText = computed(() => {
+  const b = M.value.beta;
+  if (b == null) return "資料不夠";
+  return `大盤跌 10%，這檔平均約${b >= 0 ? "跌" : "漲"} ${N(Math.abs(b) * 10, 0)}%`;
+});
+
+const revCols = [
+  { h: "月份", l: true, g: (r) => r.ym, f: (v) => v },
+  { h: "營收（億）", g: (r) => r.rev, f: (v) => N(v, 2) },
+  { h: "年增 %", g: (r) => r.yoy, f: (v) => S(v, 1), c: cls },
+  { h: "月增 %", g: (r) => r.mom, f: (v) => S(v, 1), c: cls },
+];
+const peerCols = [
+  { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` },
+  { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) },
+  { h: "20 日 %", g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
+  { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+  { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
+  { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
+  { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+  { h: "營收年增 %", g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
+  { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
+];
+
+const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
+const watchCols = [
+  { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
+    click: (r) => toggleWatch(r.id).catch((e) => alert(`自選沒存成功：${e.message}`)) },
+  ...peerCols.slice(0, 1),
+  { h: "今天 %", g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
+  ...peerCols.slice(1),
+];
+</script>
+
+<style scoped>
+.find { display: flex; gap: 8px; margin: 4px 0 12px; }
+.find input { flex: 1; min-width: 0; }
+.head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
+.head p { margin: 0 0 10px; }
+.price { font-size: 1.05rem; color: var(--text); margin: 0 4px; }
+.star { border: 0; background: none; font-size: 1.3rem; color: var(--muted); padding: 0 4px; cursor: pointer; }
+.star.on { color: var(--warn); }
+.tile small { font-size: 0.8rem; font-weight: 400; margin-left: 2px; }
+</style>

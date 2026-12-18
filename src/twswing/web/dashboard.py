@@ -261,6 +261,13 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None) -> dict:
             out["us"] = us_view(us, m, panel)
         except Exception as ex:  # noqa: BLE001
             out["us_error"] = repr(ex)
+
+    # ---------- 選股表（另外存，不放進首頁那包） ----------
+    try:
+        from twswing.web.stockpage import screener_view
+        out["_screener"] = screener_view(panel, stocks, inst, revenue)
+    except Exception as ex:  # noqa: BLE001
+        out["screener_error"] = repr(ex)
     return out
 
 
@@ -321,7 +328,9 @@ def _streak(net: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out, index=net.index, columns=net.columns)
 
 
-def revenue_view(revenue, stocks, ind, panel, C) -> dict:
+def revenue_metrics(revenue: pd.DataFrame) -> tuple[int, int | None, pd.DataFrame, pd.DataFrame]:
+    """每檔最新一個月的營收、年增、月增、近 3 月年增、加速度、是否 12 個月新高、去年同月。
+    回傳（最新月份、上個月份、每檔一列的表、月份×股票的營收寬表）。"""
     rev = revenue.copy()
     rev["stock_id"] = rev["stock_id"].astype(str)
     rev["ym"] = rev["revenue_year"] * 100 + rev["revenue_month"]
@@ -349,9 +358,16 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
     accel = yoy - prior_yoy
     hist12 = w.loc[[y for y in (ym_shift(latest, k) for k in range(12)) if y in w.index]]
     high12 = (cur >= hist12.max().reindex(cur.index)) & (hist12.notna().sum().reindex(cur.index) >= 12)
-    common = set(panel.stocks())
     df = pd.DataFrame({"rev": cur, "yoy": yoy, "mom": mom, "yoy3": yoy3, "accel": accel, "high12": high12})
-    df = df[df.index.isin(common) & df["rev"].notna()]
+    df["ly"] = ly.reindex(df.index)
+    return latest, prev, df[df["rev"].notna()], w
+
+
+def revenue_view(revenue, stocks, ind, panel, C) -> dict:
+    latest, prev, df, w = revenue_metrics(revenue)
+    cur = df["rev"]
+    common = set(panel.stocks())
+    df = df[df.index.isin(common)].copy()
     df["ind"] = [ind.get(i, "未分類") for i in df.index]
     df["name"] = [panel.names.get(i, "") for i in df.index]
     df["ret20"] = [(C[i].iloc[-1] / C[i].iloc[-21] - 1) if i in C.columns else np.nan for i in df.index]
@@ -362,7 +378,6 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
                  "mom": r(x["mom"] * 100, 1), "yoy3": r(x["yoy3"] * 100, 1), "accel": r(x["accel"] * 100, 1),
                  "high12": bool(x["high12"]) if pd.notna(x["high12"]) else False, "ret20": r(x["ret20"] * 100, 1)}
                 for i, x in sub.iterrows()]
-    df["ly"] = ly.reindex(df.index)
     # 去年同月太小的（基期低，年增動輒幾千 %）不放進加速、創高名單
     big = df[(df["rev"] >= 1e8) & has_yoy & (df["ly"] >= 5e7)]
     by_ind = []
@@ -499,7 +514,12 @@ def build_and_store(engine, day: str | None = None) -> dict:
     from twswing.web import db
     out = clean(compute(**load(engine, day)))
     out["computed_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    scr = out.pop("_screener", None)
     db.set_kv(engine, "dashboard", out)
+    if scr:
+        scr["computed_at"] = out["computed_at"]
+        db.set_kv(engine, "screener", scr)
+        print(f"選股表：{len(scr['data'])} 檔，{len(json.dumps(scr, ensure_ascii=False)) // 1024} KB", flush=True)
     print(f"市場儀表板：{out['date']}，{len(json.dumps(out, ensure_ascii=False)) // 1024} KB", flush=True)
     return out
 

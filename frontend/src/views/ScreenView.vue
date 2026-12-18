@@ -1,0 +1,139 @@
+<template>
+  <Loading v-if="loading" />
+  <div v-else-if="error" class="card error">讀不到選股表：{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else class="mk">
+    <header class="head">
+      <h1>選股</h1>
+      <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}・點股票看個股頁，點 ☆ 加自選</p>
+    </header>
+
+    <nav class="seg" role="tablist" aria-label="篩選">
+      <button v-for="p in presets" :key="p.k" role="tab" :aria-selected="preset === p.k" @click="setQ({ p: p.k })">
+        {{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></button>
+    </nav>
+    <p class="why">{{ current.why }}</p>
+
+    <div class="filters">
+      <input v-model.trim="q" type="search" placeholder="代號或名稱" aria-label="搜尋股票" />
+      <select v-model="ind" aria-label="產業">
+        <option value="">全部產業</option>
+        <option v-for="g in industries" :key="g" :value="g">{{ g }}</option>
+      </select>
+      <label><input v-model="liquidOnly" type="checkbox" /> 只看日均成交 5,000 萬以上</label>
+      <label><input v-model="withEtf" type="checkbox" /> 含 ETF</label>
+    </div>
+
+    <div class="card">
+      <nav class="seg small" role="tablist" aria-label="欄位">
+        <button v-for="v in views" :key="v[0]" role="tab" :aria-selected="view === v[0]" @click="setQ({ v: v[0] })">{{ v[1] }}</button>
+        <span class="count muted">{{ N(rows.length, 0) }} 檔</span>
+      </nav>
+      <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :limit="100" max-height="70vh"
+        :row-key="(r) => r.id" />
+    </div>
+    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格。
+      法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。</p>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch as vwatch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import Loading from "../components/Loading.vue";
+import SortTable from "../components/market/SortTable.vue";
+import { N, S, cls } from "../components/market/fmt.js";
+import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
+
+const route = useRoute();
+const router = useRouter();
+const loading = ref(true);
+const error = ref("");
+const S0 = ref(null);
+async function load() {
+  loading.value = true; error.value = "";
+  try { S0.value = await getScreener(); } catch (e) { error.value = e.message; } finally { loading.value = false; }
+  loadWatch().catch(() => {});
+}
+onMounted(load);
+
+const presets = [
+  { k: "all", n: "全部", why: "所有上市櫃普通股，可以點欄位名稱排序。", f: () => true, sort: "to" },
+  { k: "watch", n: "★ 自選", why: "你加的自選股。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
+  { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
+  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
+  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev" },
+  { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
+  { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
+  { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
+  { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20" },
+];
+const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
+const current = computed(() => presets.find((p) => p.k === preset.value));
+const views = [["px", "價量"], ["flow", "法人"], ["rev", "營收"]];
+const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
+function setQ(x) {
+  const next = { ...route.query, ...x };
+  if (x.p) delete next.v; // 換篩選時改用那個篩選預設的欄位
+  router.replace({ query: next });
+}
+
+const q = ref("");
+const ind = ref(route.query.ind || "");
+const liquidOnly = ref(true);
+const withEtf = ref(false);
+vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
+
+const industries = computed(() => [...new Set(S0.value.rows.filter((r) => !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
+const rows = computed(() => {
+  const p = current.value;
+  const text = q.value.toUpperCase();
+  return S0.value.rows.filter((r) =>
+    p.f(r) && (p.any || withEtf.value || !r.etf) && (p.any || !liquidOnly.value || r.to >= 0.5)
+    && (!ind.value || r.ind === ind.value)
+    && (!text || r.id.startsWith(text) || (r.n || "").includes(q.value)));
+});
+
+const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k });
+const star = { h: "", l: true, g: (r) => r.id, f: (v) => (watch.ids.includes(v) ? "★" : "☆"),
+  c: (v) => (watch.ids.includes(v) ? "on" : ""), aria: (r) => `${r.n} 加入或移出自選`,
+  click: (r) => toggleWatch(r.id).catch((e) => alert(`自選沒存成功：${e.message}`)) };
+const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` };
+const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
+const colsBy = {
+  px: [
+    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r1", "今天 %", 2), pc("r5", "5 日 %"), pc("r20", "20 日 %"),
+    pc("r60", "60 日 %"), { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
+    { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
+    pc("d50", "距 50 日線 %"), pc("d200", "距 200 日線 %"),
+    { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
+    { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr" },
+    { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0) }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2) },
+  ],
+  flow: [
+    pc("f5", "外資 5 日", 2), pc("f20", "外資 20 日", 2), { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
+    pc("t5", "投信 5 日", 2), pc("t20", "投信 20 日", 2), { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
+    pc("r5", "5 日 %"), pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+  ],
+  rev: [
+    { h: "營收（億）", g: (r) => r.rv, f: (v) => N(v, 1) }, pc("ry", "年增 %"), pc("rm", "月增 %"), pc("ry3", "近 3 月年增 %"),
+    { h: "12 月新高", g: (r) => r.rh, f: (v) => (v ? "是" : "") },
+    pc("r20", "20 日 %"), pc("r60", "60 日 %"), { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
+  ],
+};
+const streak = (v) => (!v ? "—" : v > 0 ? `買 ${v} 天` : `賣 ${-v} 天`);
+const cols = computed(() => [star, name, indCol, ...colsBy[view.value]]);
+const sortCol = computed(() => {
+  const i = cols.value.findIndex((c) => c.k === current.value.sort);
+  return i >= 0 ? i : cols.value.findIndex((c) => c.k === "to") >= 0 ? cols.value.findIndex((c) => c.k === "to") : 3;
+});
+</script>
+
+<style scoped>
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: 0.88rem; }
+.filters input[type="search"] { width: 150px; }
+.filters label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.count { margin-left: auto; align-self: center; padding-right: 4px; }
+.cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }
+.small { font-size: 0.78rem; }
+</style>

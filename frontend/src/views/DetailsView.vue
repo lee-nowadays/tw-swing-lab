@@ -1,5 +1,6 @@
 <template>
-  <header class="head"><h1>細節</h1></header>
+  <MeTabs />
+  <header class="head"><h1>策略回測</h1></header>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
@@ -125,6 +126,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
+import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";
 import StockChart from "../components/StockChart.vue";
 import { api, money, pct, price, sign } from "../api.js";

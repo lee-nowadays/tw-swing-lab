@@ -1,0 +1,216 @@
+"""選股表和個股頁。
+
+- screener_view：每天收盤後和儀表板一起算，每檔一列（報酬、均線、相對強弱、法人、月營收），存成 kv「screener」。
+- stock_detail：打開個股頁時才算，從資料庫讀這一檔近兩年的日K、法人、月營收。
+"""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+import numpy as np
+import pandas as pd
+
+from twswing.web.dashboard import _streak, norm_industry, r, revenue_metrics
+
+LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
+BETA_DAYS = 120
+
+
+def _is_etf(sid: str) -> bool:
+    return sid.startswith("00")
+
+
+def _rs(mom: pd.Series, liquid: pd.Series) -> pd.Series:
+    """相對強弱：近半年（扣掉最近一週）報酬在有流動性股票裡的百分位，0～99。"""
+    base = np.sort(mom[liquid & mom.notna()].to_numpy())
+    if len(base) == 0:
+        return pd.Series(np.nan, index=mom.index)
+    pos = np.searchsorted(base, mom.to_numpy(), side="right") / len(base)
+    return pd.Series(np.where(mom.notna(), np.minimum(np.floor(pos * 100), 99), np.nan), index=mom.index)
+
+
+def _beta(R: pd.DataFrame, M: pd.Series, min_obs: int = 60) -> pd.Series:
+    """每檔對加權指數的 beta（日報酬，最近 BETA_DAYS 天，缺的日子不算）。"""
+    R = R.iloc[-BETA_DAYS:]
+    M = M.reindex(R.index)
+    ok = R.notna() & M.notna().to_numpy()[:, None]
+    Mm = pd.DataFrame(np.where(ok, M.to_numpy()[:, None], np.nan), index=R.index, columns=R.columns)
+    Rm = R.where(ok)
+    rc = Rm - Rm.mean()
+    mc = Mm - Mm.mean()
+    beta = (rc * mc).sum() / (mc ** 2).sum()
+    return beta.where(ok.sum() >= min_obs)
+
+
+def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenue: pd.DataFrame | None) -> dict:
+    stocks = stocks.copy()
+    stocks["stock_id"] = stocks["stock_id"].astype(str)
+    ind = dict(zip(stocks["stock_id"], norm_industry(stocks["industry"])))
+    mkt = dict(zip(stocks["stock_id"], stocks["market"].fillna("")))
+    common = set(panel.stocks())
+    cols = [c for c in panel.close.columns if c != "TAIEX" and (c in common or _is_etf(c))]
+    C = panel.close[cols]
+    recent = C.iloc[-5:].notna().any()
+    cols = list(recent[recent].index)
+    C = C[cols]
+    Cf = C.ffill()
+    raw = panel.raw_close[cols].ffill()
+    TO = panel.turnover[cols]
+    last = Cf.iloc[-1]
+
+    def ret(k):
+        return last / Cf.iloc[-1 - k] - 1 if len(Cf) > k else pd.Series(np.nan, index=cols)
+
+    to20 = TO.iloc[-20:].mean()
+    liquid = to20 >= LIQUID
+    hi = C.iloc[-250:].max()
+    ma = {n: C.rolling(n, min_periods=n).mean().iloc[-1] for n in (20, 50, 200)}
+    dret = C / C.shift(1) - 1
+    lr = np.log(C / C.shift(1))
+    vol20 = lr.iloc[-20:].std() * np.sqrt(252)
+    m = panel.market
+    beta = _beta(dret, m / m.shift(1) - 1)
+    mom = Cf.iloc[-6] / Cf.iloc[-127] - 1 if len(Cf) > 127 else pd.Series(np.nan, index=cols)
+    isc = pd.Series([c in common for c in cols], index=cols)
+    rs = _rs(mom, liquid & isc)
+    vr = TO.iloc[-1] / TO.iloc[-21:-1].mean()
+
+    flows = {}
+    if panel.foreign_net is not None:
+        px = panel.raw_close.reindex(columns=cols)
+        fsh = panel.foreign_net.reindex(columns=cols)
+        tsh = panel.trust_net.reindex(columns=cols)
+        fv, tv = fsh * px, tsh * px
+        flows = {"f5": fv.iloc[-5:].sum(min_count=1), "f20": fv.iloc[-20:].sum(min_count=1),
+                 "t5": tv.iloc[-5:].sum(min_count=1), "t20": tv.iloc[-20:].sum(min_count=1),
+                 "fs": _streak(fsh.iloc[-60:]).iloc[-1], "ts": _streak(tsh.iloc[-60:]).iloc[-1]}
+
+    rev = pd.DataFrame()
+    rev_month = None
+    if revenue is not None and not revenue.empty:
+        rev_month, _, rev, _ = revenue_metrics(revenue)
+
+    def g(s, i, k=1, scale=1.0):
+        v = s.get(i) if s is not None else None
+        return r(v * scale, k) if v is not None and pd.notna(v) and np.isfinite(v) else None
+
+    rows = []
+    for i in cols:
+        row = {
+            "id": i, "n": panel.names.get(i, ""), "ind": "ETF" if _is_etf(i) else ind.get(i, "未分類"),
+            "mk": mkt.get(i, ""), "etf": _is_etf(i), "c": g(raw.iloc[-1], i, 2),
+            "r1": g(ret(1), i, 2, 100), "r5": g(ret(5), i, 1, 100), "r20": g(ret(20), i, 1, 100),
+            "r60": g(ret(60), i, 1, 100), "r120": g(ret(120), i, 1, 100),
+            "h52": g(last / hi - 1, i, 1, 100),
+            "d20": g(last / ma[20] - 1, i, 1, 100), "d50": g(last / ma[50] - 1, i, 1, 100),
+            "d200": g(last / ma[200] - 1, i, 1, 100),
+            "rs": g(rs, i, 0), "to": g(to20, i, 2, 1e-8), "vr": g(vr, i, 1),
+            "vol": g(vol20, i, 0, 100), "beta": g(beta, i, 2),
+        }
+        if flows:
+            for k in ("f5", "f20", "t5", "t20"):
+                row[k] = g(flows[k], i, 2, 1e-8)
+            row["fs"] = g(flows["fs"], i, 0)
+            row["ts"] = g(flows["ts"], i, 0)
+        if i in rev.index:
+            x = rev.loc[i]
+            low_base = pd.notna(x["ly"]) and x["ly"] < 5e7
+            row.update({"rv": r(x["rev"] / 1e8, 2), "ry": None if low_base else g(x, "yoy", 1, 100),
+                        "rm": g(x, "mom", 1, 100), "ry3": None if low_base else g(x, "yoy3", 1, 100),
+                        "rh": bool(x["high12"]) if pd.notna(x["high12"]) else False})
+        rows.append(row)
+    keys = list(dict.fromkeys(k for row in rows for k in row))
+    # 欄名只寫一次，兩千多檔省掉一半大小
+    return {"date": str(panel.dates[-1]), "rev_month": rev_month, "cols": keys,
+            "data": [[row.get(k) for k in keys] for row in rows]}
+
+
+def screener_rows(scr: dict | None) -> list[dict]:
+    if not scr:
+        return []
+    keys = scr["cols"]
+    return [dict(zip(keys, v)) for v in scr["data"]]
+
+
+# ---------- 個股頁 ----------
+
+def stock_detail(engine, sid: str, screener: dict | None) -> dict | None:
+    from sqlalchemy import select
+
+    from twswing.data.adjust import adjust_prices
+    from twswing.web import db
+
+    since = (date.today() - timedelta(days=760)).isoformat()
+    p = db.read_df(engine, select(db.prices).where(db.prices.c.stock_id.in_([sid, "TAIEX"]))
+                   .where(db.prices.c.date >= since).order_by(db.prices.c.date))
+    mine = p[p["stock_id"] == sid]
+    if mine.empty:
+        return None
+    acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.stock_id == sid))
+    adj = adjust_prices(mine[mine["volume"] > 0], acts).set_index("date")
+    tx = p[p["stock_id"] == "TAIEX"].set_index("date")["close"]
+    c = adj["adj_close"]
+    bars = pd.DataFrame({
+        "o": adj["adj_open"], "h": adj["adj_high"], "l": adj["adj_low"], "c": c, "raw": adj["close"],
+        "v": adj["volume"] / 1000, "to": adj["turnover"] / 1e8,
+        "ma20": c.rolling(20).mean(), "ma50": c.rolling(50).mean(), "ma200": c.rolling(200).mean(),
+    })
+    bars["rel"] = c / tx.reindex(c.index)
+    bars = bars.iloc[-250:]
+    base = bars["rel"].dropna()
+    bars["rel"] = bars["rel"] / base.iloc[0] * 100 if len(base) else np.nan
+
+    inst = db.read_df(engine, select(db.institutional).where(db.institutional.c.stock_id == sid)
+                      .where(db.institutional.c.date >= since).order_by(db.institutional.c.date))
+    flows = []
+    if not inst.empty:
+        inst = inst.set_index("date").join(adj["close"].rename("px"), how="left")
+        for d, x in inst.iloc[-120:].iterrows():
+            px = x["px"]
+            flows.append({"d": d, "f": r(x["foreign_net"] * px / 1e8, 3) if pd.notna(px) else None,
+                          "t": r(x["trust_net"] * px / 1e8, 3) if pd.notna(px) else None,
+                          "dl": r(x["dealer_net"] * px / 1e8, 3) if pd.notna(px) and pd.notna(x["dealer_net"]) else None,
+                          "fsh": r(x["foreign_net"] / 1000, 0), "tsh": r(x["trust_net"] / 1000, 0)})
+
+    rv = db.read_df(engine, select(db.month_revenue).where(db.month_revenue.c.stock_id == sid))
+    revenue = []
+    if not rv.empty:
+        rv["ym"] = rv["revenue_year"] * 100 + rv["revenue_month"]
+        rv = rv.sort_values(["ym", "date"]).drop_duplicates("ym", keep="last").set_index("ym")
+        for ym, x in rv.iterrows():
+            y, mth = divmod(int(ym), 100)
+            ly = rv["revenue"].get((y - 1) * 100 + mth)
+            if "revenue_last_year" in rv.columns and pd.notna(x.get("revenue_last_year")):
+                ly = x["revenue_last_year"]
+            pm = rv["revenue"].get(ym - 1 if mth > 1 else (y - 1) * 100 + 12)
+            revenue.append({"ym": f"{y}-{mth:02d}", "rev": r(x["revenue"] / 1e8, 2),
+                            "yoy": r((x["revenue"] / ly - 1) * 100, 1) if ly else None,
+                            "mom": r((x["revenue"] / pm - 1) * 100, 1) if pm else None})
+        revenue = revenue[-36:]
+
+    info = db.read_df(engine, select(db.stocks).where(db.stocks.c.stock_id == sid))
+    name = info["name"].iloc[0] if not info.empty else ""
+    industry = norm_industry(info["industry"]).iloc[0] if not info.empty else ""
+    picks = db.read_df(engine, select(db.picks.c.date, db.picks.c.reason, db.picks.c.close, db.picks.c.stop)
+                       .where(db.picks.c.stock_id == sid).order_by(db.picks.c.date.desc()).limit(20))
+
+    rows = screener_rows(screener)
+    me = next((x for x in rows if x["id"] == sid), None)
+    group = me["ind"] if me else ("ETF" if _is_etf(sid) else industry)
+    peers = sorted((x for x in rows if x["ind"] == group), key=lambda x: -(x.get("to") or 0))[:30]
+    if me and me not in peers:
+        peers.append(me)
+
+    def cell(v):
+        return r(float(v), 4) if isinstance(v, (float, np.floating)) else v
+
+    bar_rows = [{k: cell(v) for k, v in row.items()}
+                for row in bars.rename_axis("d").reset_index().to_dict("records")]
+    return {
+        "id": sid, "name": name, "ind": group, "date": str(bars.index[-1]),
+        "screener_date": (screener or {}).get("date"),
+        "bars": bar_rows,
+        "flows": flows, "revenue": revenue, "metrics": me, "peers": peers,
+        "picks": picks.astype(object).where(picks.notna(), None).to_dict("records"),
+    }

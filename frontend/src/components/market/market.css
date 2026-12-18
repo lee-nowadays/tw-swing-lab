@@ -1,0 +1,21 @@
+/* 儀表板、選股、個股、我的：共用的版面（外層加 class="mk"） */
+.mk { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c5: #6a4ce2; }
+@media (prefers-color-scheme: dark) { .mk { --c1: #338ced; --c2: #e76624; --c3: #00a888; --c5: #9887ef; } }
+.mk .seg { position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; overflow-x: auto; margin: 4px -4px 12px; padding: 6px 4px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
+.mk .seg button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.mk .seg button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.mk .seg.small { position: static; margin: 0 0 8px; padding: 0; background: none; backdrop-filter: none; }
+.mk .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.mk .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.mk .tile .k { font-size: 0.8rem; color: var(--muted); }
+.mk .tile .v { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.mk .tile .d { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mk .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.mk .grid2 > .card { min-width: 0; }
+@media (max-width: 860px) { .mk .grid2 { grid-template-columns: 1fr; } }
+.mk .card h3 { font-size: 0.98rem; margin: 0 0 2px; }
+.mk .why { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
+.mk .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin: 0 0 4px; }
+.mk .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.mk .list { padding-left: 20px; margin: 6px 0 0; font-size: 0.9rem; line-height: 1.6; }

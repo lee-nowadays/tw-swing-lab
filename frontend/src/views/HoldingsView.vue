@@ -1,4 +1,5 @@
 <template>
+  <MeTabs />
   <header class="head">
     <h1>持倉</h1>
     <button v-if="!formOpen" class="primary" @click="openForm()">＋ 加入</button>
@@ -27,7 +28,7 @@
         <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
-      <span v-if="swapFrom" class="muted small">{{ form.stock_id }} 正在換檔：在這裡記的賣出也會算進去，賣得的錢「今天」頁會叫你拿去買 {{ settings.core_swap.to }}。</span>
+      <span v-if="swapFrom" class="muted small">{{ form.stock_id }} 正在換檔：在這裡記的賣出也會算進去，賣得的錢「今天要做的事」會叫你拿去買 {{ settings.core_swap.to }}。</span>
       <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
@@ -35,11 +36,11 @@
       買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
     </p>
     <p class="muted full help">
-      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。0050 和 00631L 什麼時候換、換多少，看「今天」頁：照你選的配法，在換檔那天算好。
+      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。0050 和 00631L 什麼時候換、換多少，看「今天要做的事」：照你選的配法，在換檔那天算好。
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
-  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/today" class="back">回我的操作</RouterLink></p>
+  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/today" class="back">回今天要做的事</RouterLink></p>
   <div v-if="pnlAsk" class="card ask">
     <p>{{ pnlAsk.q }}</p>
     <div class="actions">
@@ -93,6 +94,7 @@
 import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
+import MeTabs from "../components/MeTabs.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { loadSettings, settings } from "../settings.js";
