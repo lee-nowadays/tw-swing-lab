@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from synthetic import fake_universe
 from twswing.data.store import Store
-from twswing.web import api, daily, db, paper
+from twswing.web import api, daily, db, paper, sources
 
 
 @pytest.fixture(scope="module")
@@ -284,3 +284,130 @@ def test_paper_restart_and_main(client, engine):
     # 舊的一輪留在資料庫
     assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 5
     paper.set_config(engine, main="stocks")
+
+
+# ---------- 漏跑保護、不完整日、資料新鮮度 ----------
+
+NOW = __import__("datetime").datetime(2026, 12, 18, 11, 0, tzinfo=__import__("datetime").timezone.utc)  # 台北 19:00
+
+
+def copy_engine(engine, tmp_path):
+    """複製一份資料庫，跑每日更新不影響其他測試。"""
+    import shutil
+    dst = tmp_path / "copy.sqlite"
+    shutil.copy(engine.url.database, dst)
+    eng = db.get_engine(f"sqlite:///{dst}")
+    db.set_kv(eng, "tw_holidays", {"days": [], "fetched": "2026-12-18"})  # 不連網抓休市日
+    return eng
+
+
+def fake_day(eng, day, base="2026-12-16", missing=()):
+    """拿 base 那天的行情當樣子，造出 day 的行情（每天漲一點點）。"""
+    p = db.read_df(eng, select(db.prices).where(db.prices.c.date == base))
+    k = 1 + (pd.Timestamp(day) - pd.Timestamp(base)).days * 0.002
+    for c in ("open", "high", "low", "close"):
+        p[c] = (p[c] * k).round(2)
+    p["date"] = day
+    return sources.DayData(day, p, source="exchange", missing=list(missing))
+
+
+class FakeFetch:
+    def __init__(self, missing=None):
+        self.calls, self.missing = [], missing or {}
+
+    def __call__(self, eng, day, source, prev_day):
+        self.calls.append((day, prev_day))
+        return fake_day(eng, day, missing=self.missing.get(day, ()))
+
+
+def accounts(eng) -> dict:
+    """10 組組合和這一輪模擬帳戶：{id: (updated_on, state)}。"""
+    pf = db.read_df(eng, select(db.portfolios))
+    rnd = paper.get_config(eng)["round"]
+    keep = ~pf["id"].str.startswith("paper") | pf["id"].str.startswith(f"paper{rnd}_")
+    return {r["id"]: (r["updated_on"], json.dumps(r["state"], sort_keys=True))
+            for r in pf[keep].to_dict("records")}
+
+
+def market_days(eng) -> set:
+    return set(db.read_df(eng, select(db.market_daily.c.date))["date"])
+
+
+def test_latest_closes_keep_dates_for_reference_guard(engine):
+    prev = daily.latest_closes(engine, "2026-12-18")
+    d, c = prev["TAIEX"]
+    assert d == "2026-12-16"
+    q = pd.DataFrame([{"stock_id": "TAIEX", "date": "2026-12-18", "close": c * 1.02, "ref_price": c * 1.01}])
+    assert sources.actions_from_ref(q, prev, "2026-12-17").empty  # 12/17 漏了：不拿 12/16 的收盤比
+    assert len(sources.actions_from_ref(q, prev, "2026-12-16")) == 1
+
+
+def test_run_fills_missed_days_then_skips(engine, tmp_path):
+    eng = copy_engine(engine, tmp_path)
+    assert {u for u, _ in accounts(eng).values()} == {"2026-12-16"}
+    fetch = FakeFetch()
+    assert daily.run(engine=eng, fetch=fetch, side_jobs=False, now=NOW) == 0
+    assert fetch.calls == [("2026-12-17", "2026-12-16"), ("2026-12-18", "2026-12-17")]  # 先補 12/17
+    assert {"2026-12-17", "2026-12-18"} <= market_days(eng)
+    assert {u for u, _ in accounts(eng).values()} == {"2026-12-18"}
+    lr = db.get_kv(eng, "last_run")
+    assert lr["complete"] and lr["days"] == ["2026-12-17", "2026-12-18"] and lr["date"] == "2026-12-18"
+    f = db.get_kv(eng, "freshness")
+    assert f["expected"] == "2026-12-17"  # 台北 19:00，還不算應該要有今天
+    assert f["complete"] and f["incomplete_days"] == []
+    assert f["datasets"]["prices"]["date"] == "2026-12-18" and f["datasets"]["prices"]["rows"] > 50
+    assert f["datasets"]["revenue"]["month"] and f["datasets"]["credit"] is None
+    # 備援時段：今天已經完整跑過，直接結束
+    again = FakeFetch()
+    assert daily.run(engine=eng, fetch=again, side_jobs=False, now=NOW) == 0
+    assert again.calls == []
+    # 手動指定日期照跑
+    assert daily.run("2026-12-18", engine=eng, fetch=again, side_jobs=False, now=NOW) == 0
+    assert [c[0] for c in again.calls] == ["2026-12-18"]
+
+
+def test_incomplete_day_holds_accounts_until_filled(engine, tmp_path):
+    eng = copy_engine(engine, tmp_path)
+    before = accounts(eng)
+    fetch = FakeFetch(missing={"2026-12-17": ["上櫃行情"]})
+    assert daily.run("2026-12-17", engine=eng, fetch=fetch, side_jobs=False, now=NOW) == 0
+    assert "2026-12-17" in market_days(eng)  # 燈號照算
+    assert accounts(eng) == before  # 模擬帳戶和 10 組組合不往前跑，單留著
+    assert daily.get_incomplete(eng) == {"2026-12-17": ["上櫃行情沒抓到"]}
+    assert db.get_kv(eng, "last_run")["complete"] is False
+    assert db.get_kv(eng, "freshness")["complete"] is False
+    assert not daily.already_done(eng, "2026-12-17")
+    # 下次（補齊了）：先重抓 12/17，再跑 12/18，帳戶一起往前
+    fetch = FakeFetch()
+    assert daily.run(engine=eng, fetch=fetch, side_jobs=False, now=NOW) == 0
+    assert [c[0] for c in fetch.calls] == ["2026-12-17", "2026-12-18"]
+    assert daily.get_incomplete(eng) == {}
+    assert {u for u, _ in accounts(eng).values()} == {"2026-12-18"}
+
+
+def test_account_failure_does_not_stop_update(engine, tmp_path, monkeypatch):
+    eng = copy_engine(engine, tmp_path)
+
+    def boom(*a, **k):
+        raise RuntimeError("模擬帳戶壞掉")
+
+    monkeypatch.setattr(daily.paper_account, "step", boom)
+    assert daily.run("2026-12-17", engine=eng, fetch=FakeFetch(), side_jobs=False, now=NOW) == 1  # 讓 workflow 變紅
+    assert "2026-12-17" in market_days(eng)
+    lr = db.get_kv(eng, "last_run")
+    assert lr["date"] == "2026-12-17" and not lr["complete"] and "模擬帳戶壞掉" in lr["errors"][0]
+    assert "模擬帳戶壞掉" in db.get_kv(eng, "paper_error")["error"]
+    ups = {pid: u for pid, (u, _) in accounts(eng).items() if not pid.startswith("paper")}
+    assert set(ups.values()) == {"2026-12-17"}  # 10 組組合照樣往前
+
+
+def test_freshness_api(client, engine):
+    h = {"X-Api-Key": "secret"}
+    assert client.get("/api/freshness").status_code == 401
+    db.set_kv(engine, "freshness", None)
+    f = client.get("/api/freshness", headers=h).json()
+    assert f["stale"] and f["expected"] and set(f["datasets"]) == set(api.DATASETS)
+    daily.save_freshness(engine, set(), {}, [], [])
+    f = client.get("/api/freshness", headers=h).json()
+    assert f["datasets"]["prices"]["date"] == "2026-12-16" and f["complete"] is True
+    assert f["datasets"]["institutional"]["rows"] > 0 and f["datasets"]["us"] is None

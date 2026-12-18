@@ -307,17 +307,20 @@ def prune_us(engine: Engine, before: str) -> None:
         conn.execute(delete(us_daily).where(us_daily.c.date < before))
 
 
-def sync_mirror(src: Engine, mirror: Engine, since: str) -> None:
+def sync_mirror(src: Engine, mirror: Engine, since: str, refetch_since: str | None = None) -> None:
     """把 src（Neon）裡 since 之後的行情等資料補進本機 SQLite 鏡像，只抓鏡像還沒有的日子。
 
     每天算訊號要讀近兩年全部個股；直接從 Neon 讀一次約一百多 MB，免費方案每月只有 5 GB 傳輸，
     所以 GitHub Actions 把鏡像存在快取裡，每天只從 Neon 拿新的一兩天。
+    refetch_since：這次重抓過的最早一天（補齊之前不完整的日子），從那天起重新同步。
     """
     init_db(mirror)
     for t in (prices, institutional, corporate_actions, month_revenue):
         have = read_df(mirror, select(func.max(t.c.date).label("d")))["d"].iloc[0]
         # 重抓鏡像最後一天，那天的資料可能被補跑改過
         start = since if have is None or (t is not month_revenue and have < since) else have
+        if refetch_since and t is not month_revenue and refetch_since < start:
+            start = max(refetch_since, since)
         if t is month_revenue and have is None:
             start = str(int(since[:4]) - 2) + since[4:]
         df = read_df(src, select(t).where(t.c.date >= start))

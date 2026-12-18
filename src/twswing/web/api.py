@@ -110,6 +110,24 @@ def today():
     }
 
 
+# ---------- 資料新鮮度 ----------
+
+DATASETS = ("prices", "institutional", "revenue", "credit", "chips", "dashboard", "us")
+
+
+@app.get("/api/freshness", dependencies=[Depends(check_key)])
+def freshness():
+    """每日更新最後算好的各資料集最新日期（kv "freshness"）；「應該要有哪天」照現在時間重算。"""
+    e = engine()
+    out = db.get_kv(e, "freshness", None) or {"complete": None, "incomplete_days": [], "last_run": None, "notes": [],
+                                              "datasets": {}}
+    out["datasets"] = {k: (out.get("datasets") or {}).get(k) for k in DATASETS}
+    out["expected"] = expected_tw_day(tw_holidays(e))
+    prices = out["datasets"]["prices"]
+    out["stale"] = prices is None or prices["date"] < out["expected"]
+    return out
+
+
 def tw_holidays(e) -> set[str]:
     saved = db.get_kv(e, "tw_holidays", {}) or {}
     return set(saved.get("days", [])) if isinstance(saved, dict) else set()

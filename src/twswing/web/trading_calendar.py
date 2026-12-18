@@ -20,6 +20,8 @@ TWSE_HOLIDAY_URLS = (
     "https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&queryYear={roc}",
 )
 NOT_CLOSED = ("開始交易", "最後交易")  # 「春節前最後交易日」這類是有開市的日子
+MAX_CATCHUP_DAYS = 10  # 每日更新一次最多補幾個漏掉的交易日，其餘下次再補
+RETRY_TRADING_DAYS = 5  # 不完整的日子在最近 5 個交易日內會重抓；更早的就照現有資料往前算
 
 
 def to_iso(s: str) -> str | None:
@@ -77,6 +79,51 @@ def fetch_tw_holidays(http, today: date) -> tuple[set[str], list[str]]:
 
 def tw_open(day: date, holidays: set[str]) -> bool:
     return day.weekday() < 5 and day.isoformat() not in holidays
+
+
+def prev_tw_day(day: str, holidays: set[str]) -> str:
+    """day 的上一個台股交易日（照週末和休市日判斷）。"""
+    d = date.fromisoformat(day) - timedelta(days=1)
+    while not tw_open(d, holidays):
+        d -= timedelta(days=1)
+    return d.isoformat()
+
+
+def tw_days_between(after: str, until: str, holidays: set[str]) -> list[str]:
+    """after（不含）到 until（含）之間的台股交易日，由舊到新。"""
+    d, end, out = date.fromisoformat(after) + timedelta(days=1), date.fromisoformat(until), []
+    while d <= end:
+        if tw_open(d, holidays):
+            out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def plan_days(last: str | None, target: str, holidays: set[str], pending: list[str],
+              manual: bool = False) -> tuple[list[str], list[str], list[str]]:
+    """這次要依序跑的日子。回傳（要跑的日子、放棄重抓的不完整日、說明）。
+
+    last：資料庫加權指數最後一天；pending：之前標成不完整、還沒補齊的日子。
+    要跑的＝ last 之後到 target 的交易日（最多 MAX_CATCHUP_DAYS 天）＋最近幾個交易日內的不完整日＋target。"""
+    notes: list[str] = []
+    gaps = tw_days_between(last, target, holidays) if last and last < target else []
+    include_target = manual or tw_open(date.fromisoformat(target), holidays)
+    if len(gaps) > MAX_CATCHUP_DAYS:
+        notes.append(f"漏了 {len(gaps)} 個交易日（{gaps[0]} 起），這次先補到 {gaps[MAX_CATCHUP_DAYS - 1]}，其餘下次再補")
+        gaps, include_target = gaps[:MAX_CATCHUP_DAYS], False
+    elif gaps and gaps != [target]:
+        notes.append(f"補跑漏掉的交易日：{'、'.join(d for d in gaps if d != target)}")
+    cutoff = target if tw_open(date.fromisoformat(target), holidays) else prev_tw_day(target, holidays)
+    for _ in range(RETRY_TRADING_DAYS - 1):
+        cutoff = prev_tw_day(cutoff, holidays)
+    retry = [d for d in pending if cutoff <= d <= target]
+    dropped = [d for d in pending if d < cutoff]
+    for d in dropped:
+        notes.append(f"{d} 的資料一直補不齊，模擬帳戶照現有資料往前算")
+    days = set(gaps) | set(retry) | ({target} if include_target else set())
+    if not include_target:
+        days = {d for d in days if not gaps or d <= gaps[-1]}
+    return sorted(days), dropped, notes
 
 
 def expected_tw_day(holidays: set[str], now: datetime | None = None) -> str:

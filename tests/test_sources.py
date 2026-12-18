@@ -104,6 +104,10 @@ class FakeHttp:
             return load("tpex_insti")
         if "TWT49U" in url or "exDailyQ" in url:
             return {"stat": "OK", "fields": [], "data": []}
+        if "t187ap05_L" in url:
+            return load("twse_revenue")
+        if "t187ap05_O" in url:
+            return load("tpex_revenue")
         if "MI_5MINS_HIST" in url:
             return {"fields": ["日期", "開盤指數", "最高指數", "最低指數", "收盤指數"],
                     "data": [["115/12/16", "36,500.00", "36,900.00", "36,400.00", "36,866.52"]]}
@@ -119,4 +123,51 @@ def test_fetch_exchange_combines_markets():
     assert {"0050", "00631L", "3105", "2330"} <= set(p.index)
     assert data.actions.empty
     assert not data.institutional.empty
-    assert not any("openapi" in u for u in http.urls)  # 16 日以後不抓月營收
+    assert sum("openapi" in u for u in http.urls) == 2  # 月營收每天都抓（16 日以後也抓）
+    assert not data.revenue.empty and set(data.revenue["revenue_month"]) == {11}
+    assert data.missing == [] and s.incomplete_reasons(data, len(data.prices)) == []
+
+
+def test_actions_from_ref_only_against_previous_trading_day():
+    q = pd.DataFrame([
+        {"stock_id": "1101", "date": DAY, "close": 23.0, "ref_price": 23.0},
+        {"stock_id": "2222", "date": DAY, "close": 9.5, "ref_price": 10.0},
+        {"stock_id": "3333", "date": DAY, "close": 52.0, "ref_price": 50.0},
+    ])
+    prev = {"1101": ("2026-12-15", 23.0), "2222": ("2026-12-15", 20.0), "3333": ("2026-12-14", 48.0)}
+    # 3333 的前一筆收盤是兩天前（漏了 12/15）：正常漲跌，不能記成除權息
+    a = s.actions_from_ref(q, prev, "2026-12-15")
+    assert list(a["stock_id"]) == ["2222"]
+    # 整天都漏了：一筆都不記
+    assert s.actions_from_ref(q, prev, "2026-12-16").empty
+
+
+class BrokenTpex(FakeHttp):
+    def json(self, url):
+        if "tpex.org.tw/www" in url:
+            raise RuntimeError(f"抓不到 {url}")
+        return super().json(url)
+
+
+def test_tpex_failure_marks_day_incomplete():
+    data = s.fetch_exchange(DAY, {}, BrokenTpex())
+    assert not data.empty and "3105" not in set(data.prices["stock_id"])
+    assert data.missing == ["上櫃行情", "上櫃法人"]
+    assert s.incomplete_reasons(data, None) == ["上櫃行情沒抓到", "上櫃法人沒抓到"]
+
+
+def test_incomplete_reasons_rows_and_finmind():
+    prices = pd.DataFrame({"stock_id": ["TAIEX"] + [str(1000 + i) for i in range(89)]})
+    ok = s.DayData(DAY, prices, source="exchange")
+    assert s.incomplete_reasons(ok, 98) == []  # 90 檔 ≥ 98 × 0.9
+    assert s.incomplete_reasons(ok, 101) == ["只有 90 檔，上一個交易日有 101 檔"]
+    fm = s.DayData(DAY, prices, source="finmind")
+    assert "FinMind" in s.incomplete_reasons(fm, None)[0]
+
+
+def test_revenue_coverage():
+    assert s.revenue_coverage({}) is None
+    c = s.revenue_coverage({(2026, 10): 1900, (2026, 11): 1064})
+    assert c == {"month": "2026-11", "reported": 1064, "prev_reported": 1900, "complete": False}
+    assert s.revenue_coverage({(2026, 12): 1900, (2027, 1): 1810})["complete"] is True  # 跨年、95% 以上
+    assert s.revenue_coverage({(2026, 11): 5})["complete"] is True  # 沒有上個月可比

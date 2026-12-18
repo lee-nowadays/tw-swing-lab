@@ -1,11 +1,14 @@
 name: 每日更新
 
 # 收盤後抓當天行情、算燈號和買點、推進 10 組模擬組合，寫進 Neon 資料庫。
-# 第一次用請手動執行一次並勾「第一次建資料庫」。
+# 前幾天漏跑的交易日會先依序補上。第一次用請手動執行一次並勾「第一次建資料庫」。
+# 19:30、21:30 兩個時段是備援：18:30 那次沒跑、失敗或資料還沒公布時再試；已經完整跑過就直接結束。
 
 on:
   schedule:
     - cron: "30 10 * * 1-5"   # 台灣時間週一到週五 18:30
+    - cron: "30 11 * * 1-5"   # 備援 19:30
+    - cron: "30 13 * * 1-5"   # 備援 21:30
   workflow_dispatch:
     inputs:
       date:
@@ -26,6 +29,8 @@ concurrency:
 
 jobs:
   update:
+    # 只有 main 會寫正式資料庫：從其他分支手動執行直接略過
+    if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -79,8 +84,13 @@ jobs:
 
       - name: 更新
         if: ${{ !inputs.bootstrap }}
-        shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
-        run: python -m twswing.web.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        # 有 pipefail：程式失敗、或後段（模擬帳戶、儀表板等）有錯時這一步要變紅，不會被 tee 蓋掉
+        # 手動執行沒填日期時加 --force：今天已經跑過也再跑一次
+        shell: bash
+        run: >-
+          python -m twswing.web.daily
+          ${{ inputs.date && format('--date {0}', inputs.date) || (github.event_name == 'workflow_dispatch' && '--force' || '') }}
+          | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 存本機資料
         if: ${{ always() && hashFiles('data/mirror.sqlite') != '' }}

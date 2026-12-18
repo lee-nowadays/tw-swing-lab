@@ -1,6 +1,11 @@
 """每天收盤後跑一次（GitHub Actions）：抓當天資料 → 寫進資料庫 → 算燈號、今天可以買的名單 → 更新 10 組模擬組合。
 
-    python -m twswing.web.daily                      # 今天（台北時間）
+資料庫最後一天之後如果有漏掉的交易日（排程沒跑、當天失敗），會先照順序一天一天補抓補算。
+某天資料不完整（上櫃行情或法人沒抓到、家數太少、用了 FinMind 備援）時，燈號照算，
+但模擬帳戶和 10 組組合先不往前跑（單留著），之後重抓補齊了再跑。
+
+    python -m twswing.web.daily                      # 今天（台北時間）；今天已經完整跑過就直接結束
+    python -m twswing.web.daily --force              # 今天，已經跑過也再跑一次
     python -m twswing.web.daily --date 2026-12-16     # 指定日期（補跑）
     python -m twswing.web.daily --bootstrap data/twswing.sqlite   # 第一次：從完整資料庫搬近兩年的資料進去
 
@@ -32,8 +37,8 @@ from twswing.universe import is_common_stock
 from twswing.sim.paper import actions_by_date, rule_reason
 from twswing.web import db
 from twswing.web import paper as paper_account
-from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind
-from twswing.web.trading_calendar import fetch_tw_holidays
+from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage
+from twswing.web.trading_calendar import expected_tw_day, fetch_tw_holidays, plan_days, prev_tw_day
 
 TZ = ZoneInfo("Asia/Taipei")
 KEEP_DAYS = 760  # 資料庫留多少天（日曆天）的日K：200 日均線 + 52 週高點都夠用
@@ -49,12 +54,30 @@ def today_taipei() -> str:
 
 # ---------- 寫入當天資料 ----------
 
-def latest_closes(engine, before: str) -> dict[str, float]:
+def latest_closes(engine, before: str) -> dict[str, tuple[str, float]]:
+    """每檔在 before 之前最近一筆收盤：{代號: (日期, 收盤)}。"""
     p = db.prices
     sub = select(p.c.stock_id, func.max(p.c.date).label("d")).where(p.c.date < before).group_by(p.c.stock_id).subquery()
-    stmt = select(p.c.stock_id, p.c.close).join(sub, (p.c.stock_id == sub.c.stock_id) & (p.c.date == sub.c.d))
+    stmt = select(p.c.stock_id, p.c.date, p.c.close).join(sub, (p.c.stock_id == sub.c.stock_id) & (p.c.date == sub.c.d))
     df = db.read_df(engine, stmt)
-    return dict(zip(df["stock_id"], df["close"]))
+    return {sid: (str(d), float(c)) for sid, d, c in zip(df["stock_id"], df["date"], df["close"]) if pd.notna(c)}
+
+
+def last_market_day(engine, before: str | None = None) -> str | None:
+    """資料庫裡加權指數最後一天（給 before 就找那天之前的）。"""
+    p = db.prices
+    stmt = select(func.max(p.c.date).label("d")).where(p.c.stock_id == MARKET_ID)
+    if before:
+        stmt = stmt.where(p.c.date < before)
+    d = db.read_df(engine, stmt)["d"].iloc[0]
+    return None if d is None or pd.isna(d) else str(d)
+
+
+def rows_on(engine, day: str | None) -> int | None:
+    if not day:
+        return None
+    p = db.prices
+    return int(db.read_df(engine, select(func.count().label("n")).select_from(p).where(p.c.date == day))["n"].iloc[0])
 
 
 def liquid_ids(engine, day: str, n: int = 250) -> list[str]:
@@ -85,11 +108,12 @@ def store_day(engine, data: DayData) -> None:
         db.upsert(engine, db.stocks, info[~info["stock_id"].isin(existing)])
 
 
-def fetch_day(engine, day: str, source: str = "auto") -> DayData:
+def fetch_day(engine, day: str, source: str = "auto", prev_day: str | None = None) -> DayData:
+    """prev_day：上一個交易日。只有那天的收盤才拿來和參考價比（判斷除權息、減資）。"""
     prev = latest_closes(engine, day)
     if source in ("auto", "exchange"):
         try:
-            data = fetch_exchange(day, prev)
+            data = fetch_exchange(day, prev, prev_day=prev_day)
             if not data.empty or source == "exchange":
                 return data
         except Exception as exc:  # noqa: BLE001
@@ -101,21 +125,46 @@ def fetch_day(engine, day: str, source: str = "auto") -> DayData:
     return fetch_finmind(day, ids, client, inst_ids=ids[:150])
 
 
+# ---------- 漏跑保護：要跑哪幾天、哪天不完整 ----------
+
+def get_incomplete(engine) -> dict[str, list[str]]:
+    saved = db.get_kv(engine, "incomplete_days", {}) or {}
+    return dict(saved.get("days") or {}) if isinstance(saved, dict) else {}
+
+
+def tw_holidays(engine) -> set[str]:
+    saved = db.get_kv(engine, "tw_holidays", {}) or {}
+    return set(saved.get("days", [])) if isinstance(saved, dict) else set()
+
+
+def mark_closed(engine, day: str) -> None:
+    """過去的平日交易所說沒有行情（颱風假等休市日表上沒有的）：記成休市，算「上一個交易日」和過期提醒才對。"""
+    saved = db.get_kv(engine, "tw_holidays", {}) or {}
+    saved = saved if isinstance(saved, dict) else {}
+    db.set_kv(engine, "tw_holidays", {**saved, "days": sorted(set(saved.get("days", [])) | {day})})
+
+
+def already_done(engine, target: str) -> bool:
+    """target 這天已經完整跑過（資料完整、後段都沒出錯、沒有等著補的日子）。"""
+    last_run = db.get_kv(engine, "last_run", {}) or {}
+    return last_run.get("date") == target and last_run.get("complete") is True and not get_incomplete(engine)
+
+
 # ---------- 讀出計算用的資料 ----------
 
-def panel_engine(engine, day: str):
+def panel_engine(engine, day: str, refetch_since: str | None = None):
     """有設 MIRROR_DB（本機 SQLite 路徑）就先同步鏡像、從鏡像讀，省 Neon 的傳輸量。"""
     path = os.environ.get("MIRROR_DB")
     if not path:
         return engine
     mirror = db.get_engine(f"sqlite:///{path}")
     since = (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat()
-    db.sync_mirror(engine, mirror, since)
+    db.sync_mirror(engine, mirror, since, refetch_since)
     return mirror
 
 
-def load_panel(engine, day: str):
-    engine = panel_engine(engine, day)
+def load_panel(engine, day: str, refetch_since: str | None = None):
+    engine = panel_engine(engine, day, refetch_since)
     since = (date.fromisoformat(day) - timedelta(days=WINDOW_DAYS)).isoformat()
     q = lambda t: db.read_df(engine, select(t).where(t.c.date >= since).where(t.c.date <= day))  # noqa: E731
     prices = q(db.prices)
@@ -231,8 +280,12 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
 
 # ---------- 主流程 ----------
 
-def compute_and_store(engine, day: str) -> dict:
-    panel = load_panel(engine, day)
+def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list[str] | None = None,
+                      refetch_since: str | None = None) -> dict:
+    """算燈號和買點；step_accounts=False（資料不完整）時模擬帳戶和 10 組組合不往前跑。
+    後段（組合、模擬帳戶）出錯只記下來（errors），不影響燈號和買點。"""
+    errors = errors if errors is not None else []
+    panel = load_panel(engine, day, refetch_since)
     if len(panel.dates) == 0 or str(panel.dates[-1]) != day:
         raise RuntimeError(f"資料庫沒有 {day} 的加權指數")
     ctx = Context(panel, StrategyConfig.load(CONFIG_PATH))
@@ -244,14 +297,29 @@ def compute_and_store(engine, day: str) -> dict:
     stocks = [p["stock_id"] for p in picks if p["kind"] == "stock"]
     rev_last = None if panel.revenue_high is None else str(panel.revenue_high.dropna(how="all").index.max())
     print(f"個股候選 {len(stocks)} 檔 {' '.join(stocks)}（月營收資料到 {rev_last}）", flush=True)
-    step_portfolios(engine, ctx, day)
+    if not step_accounts:
+        print(f"{day} 資料不完整：模擬帳戶和 10 組組合先不往前跑，單留著，補齊後再跑", flush=True)
+        return market
+    try:  # 10 組組合出錯不影響燈號、買點和模擬帳戶
+        step_portfolios(engine, ctx, day)
+        db.set_kv(engine, "portfolios_error", None)
+    except Exception:  # noqa: BLE001
+        print(f"10 組模擬組合沒更新：{traceback.format_exc()}", flush=True)
+        db.set_kv(engine, "portfolios_error", {"date": day, "error": _last_line()})
+        errors.append(f"{day} 10 組模擬組合沒更新：{_last_line()}")
     try:  # 模擬帳戶出錯不影響燈號、買點和 10 組模擬組合；錯誤記下來，網站會顯示
         paper_account.step(engine, ctx, day)
         db.set_kv(engine, "paper_error", None)
     except Exception:  # noqa: BLE001
         print(f"模擬帳戶沒更新：{traceback.format_exc()}", flush=True)
-        db.set_kv(engine, "paper_error", {"date": day, "error": traceback.format_exc(limit=1).strip().splitlines()[-1][:300]})
+        db.set_kv(engine, "paper_error", {"date": day, "error": _last_line()})
+        errors.append(f"{day} 模擬帳戶沒更新：{_last_line()}")
     return market
+
+
+def _last_line() -> str:
+    """目前處理中的例外，最後一行（給網站顯示）。"""
+    return traceback.format_exc(limit=1).strip().splitlines()[-1][:300]
 
 
 def publish_backtest(engine) -> None:
@@ -286,38 +354,166 @@ def record_error(key: str) -> None:
         pass
 
 
-def run(day: str | None = None, source: str = "auto", engine=None) -> int:
+def run(day: str | None = None, source: str = "auto", engine=None, force: bool = False, fetch=None,
+        side_jobs: bool = True, now: datetime | None = None) -> int:
+    """day 沒給＝今天（排程）：今天已經完整跑過就直接結束。回傳 exit code：後段步驟有錯是 1（燈號等已存好）。
+
+    fetch、side_jobs、now 給測試用：fetch 取代抓資料，side_jobs=False 不抓籌碼、不算儀表板。"""
     engine = engine or db.get_engine()
     db.init_db(engine)
-    day = day or today_taipei()
-    update_holidays(engine, date.fromisoformat(day))
-    data = fetch_day(engine, day, source)
-    if data.empty:
-        print(f"{day} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}")
-        db.set_kv(engine, "last_check", {"date": day, "status": "no_data", "notes": data.notes})
+    fetch = fetch or fetch_day
+    manual = day is not None
+    today = (now.astimezone(TZ).date().isoformat() if now else today_taipei())
+    target = day or today
+    if not manual and not force and already_done(engine, target):
+        print(f"{target} 已經完整更新過，這次不用再跑")
         return 0
-    store_day(engine, data)
-    market = compute_and_store(engine, day)
-    try:  # 融資融券、借券晚上才公布，這裡先補前幾天的；當天的由 22:40 那次補上
-        from twswing.web import chips
-        for n in chips.update(engine, chips.trading_days(engine, 5, day), Http(pause=2.0), verbose=False):
-            print(f"籌碼：{n}", flush=True)
-        chips.prune(engine, (date.fromisoformat(day) - timedelta(days=chips.KEEP_DAYS)).isoformat())
-    except Exception:  # noqa: BLE001 籌碼只給人看，壞了不影響燈號和買點
-        print(f"籌碼沒抓到：{traceback.format_exc()}", flush=True)
-    try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
-        from twswing.web import dashboard
-        dashboard.build_and_store(engine, day)
-    except Exception as exc:  # noqa: BLE001
-        data.notes.append(f"市場儀表板沒算出來：{exc}")
-        print(f"市場儀表板沒算出來：{traceback.format_exc()}", flush=True)
-    db.prune(engine, (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat())
-    publish_backtest(engine)
-    db.set_kv(engine, "last_run", {"date": day, "source": data.source, "notes": data.notes,
-                                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                   "rows": len(data.prices)})
-    print(f"{day}：{market['light']} 分數 {market['score']}，資料來源 {data.source}，{len(data.prices)} 檔")
+    update_holidays(engine, date.fromisoformat(target))
+    holidays = tw_holidays(engine)
+    pending = get_incomplete(engine)
+    days, dropped, notes = plan_days(last_market_day(engine), target, holidays, sorted(pending), manual or force)
+    for d in dropped:
+        pending.pop(d, None)
+    for n in notes:
+        print(n, flush=True)
+
+    errors: list[str] = []
+    done: list[tuple[str, DayData, dict]] = []
+    for d in days:
+        data = fetch(engine, d, source, prev_tw_day(d, holidays))
+        if data.empty:
+            print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
+            if data.source == "exchange" and d < today and d not in pending:
+                mark_closed(engine, d)  # 過去的平日卻沒行情：颱風假等臨時休市
+                holidays.add(d)
+            continue
+        reasons = incomplete_reasons(data, rows_on(engine, last_market_day(engine, before=d)))
+        store_day(engine, data)
+        if reasons:
+            pending[d] = reasons
+            notes.append(f"{d} 資料不完整：{'、'.join(reasons)}")
+        else:
+            pending.pop(d, None)
+        db.set_kv(engine, "incomplete_days", {"days": pending})
+        hold = sorted(x for x in pending if x <= d)
+        market = compute_and_store(engine, d, step_accounts=not hold, errors=errors, refetch_since=days[0])
+        if hold and not reasons:
+            notes.append(f"{d}：{'、'.join(hold)} 資料還沒補齊，模擬帳戶和 10 組組合先不往前跑")
+        done.append((d, data, market))
+        print(f"{d}：{market['light']} 分數 {market['score']}，資料來源 {data.source}，{len(data.prices)} 檔", flush=True)
+    db.set_kv(engine, "incomplete_days", {"days": pending})
+
+    if not done:
+        if days:
+            db.set_kv(engine, "last_check", {"date": target, "status": "no_data", "notes": notes})
+        else:
+            print(f"{target} 不是交易日，資料到 {last_market_day(engine)}", flush=True)
+        save_freshness(engine, holidays, pending, notes, errors, now)
+        return 1 if errors else 0
+
+    day, data, market = done[-1]
+    dashboard_date = None
+    if side_jobs:
+        try:  # 融資融券、借券晚上才公布，這裡先補前幾天的；當天的由 22:40 那次補上
+            from twswing.web import chips
+            for n in chips.update(engine, chips.trading_days(engine, max(5, len(done) + 1), day), Http(pause=2.0),
+                                  verbose=False):
+                print(f"籌碼：{n}", flush=True)
+            chips.prune(engine, (date.fromisoformat(day) - timedelta(days=chips.KEEP_DAYS)).isoformat())
+        except Exception:  # noqa: BLE001 籌碼只給人看，壞了不影響燈號和買點
+            print(f"籌碼沒抓到：{traceback.format_exc()}", flush=True)
+            errors.append(f"籌碼沒抓到：{_last_line()}")
+        try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
+            from twswing.web import dashboard
+            dashboard_date = (dashboard.build_and_store(engine, day) or {}).get("date")
+        except Exception:  # noqa: BLE001
+            print(f"市場儀表板沒算出來：{traceback.format_exc()}", flush=True)
+            errors.append(f"市場儀表板沒算出來：{_last_line()}")
+    try:
+        db.prune(engine, (date.fromisoformat(day) - timedelta(days=KEEP_DAYS)).isoformat())
+        publish_backtest(engine)
+    except Exception:  # noqa: BLE001
+        print(f"清舊資料或回測結果沒更新：{traceback.format_exc()}", flush=True)
+        errors.append(f"清舊資料或回測結果沒更新：{_last_line()}")
+    all_notes = [*notes, *data.notes, *errors]
+    last_run = {"date": day, "source": data.source, "notes": all_notes,
+                "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rows": len(data.prices),
+                "days": [d for d, _, _ in done], "errors": errors, "incomplete_days": sorted(pending),
+                "complete": day == target and not pending and not errors}
+    save_freshness(engine, holidays, pending, all_notes, errors, now, last_run, dashboard_date)
+    last_run["complete"] = day == target and not pending and not errors
+    db.set_kv(engine, "last_run", last_run)
+    if errors:
+        print("後段步驟有錯（燈號和買點已更新）：\n" + "\n".join(errors), flush=True)
+        return 1
     return 0
+
+
+# ---------- 資料新鮮度 ----------
+
+def _scalar(engine, stmt):
+    v = db.read_df(engine, stmt).iloc[0, 0]
+    return None if v is None or pd.isna(v) else v
+
+
+def _latest_rows(engine, table) -> dict | None:
+    """表裡最新一天和那天的筆數。"""
+    d = _scalar(engine, select(func.max(table.c.date)))
+    if d is None:
+        return None
+    return {"date": str(d), "rows": int(_scalar(engine, select(func.count()).select_from(table)
+                                                  .where(table.c.date == d)) or 0)}
+
+
+def _latest_days(engine, table) -> dict | None:
+    """表裡最新一天和累積了幾天。"""
+    d = _scalar(engine, select(func.max(table.c.date)))
+    if d is None:
+        return None
+    return {"date": str(d), "days": int(_scalar(engine, select(func.count(func.distinct(table.c.date)))) or 0)}
+
+
+def build_freshness(engine, holidays: set[str], pending: dict, notes: list[str], last_run: dict | None = None,
+                    dashboard_date: str | None = None, now: datetime | None = None) -> dict:
+    """每個資料集的最新日期和覆蓋，存在 kv "freshness"，網站用來顯示「資料停在哪天」。"""
+    mr = db.month_revenue
+    rev = db.read_df(engine, select(mr.c.revenue_year, mr.c.revenue_month, func.count().label("n"))
+                     .group_by(mr.c.revenue_year, mr.c.revenue_month))
+    counts = {(int(r.revenue_year), int(r.revenue_month)): int(r.n) for r in rev.itertuples(index=False)
+              if pd.notna(r.revenue_year) and pd.notna(r.revenue_month)}
+    prices = None
+    day = last_market_day(engine)
+    if day:
+        prices = {"date": day, "rows": rows_on(engine, day)}
+    if dashboard_date is None:
+        old = db.get_kv(engine, "freshness", {}) or {}
+        dashboard_date = ((old.get("datasets") or {}).get("dashboard") or {}).get("date")
+    us = _scalar(engine, select(func.max(db.us_daily.c.date)))
+    lr = last_run or db.get_kv(engine, "last_run", {}) or {}
+    return {
+        "expected": expected_tw_day(holidays, now),
+        "complete": prices is not None and prices["date"] not in pending,
+        "incomplete_days": sorted(pending),
+        "last_run": {k: lr.get(k) for k in ("date", "at", "source", "rows")} if lr else None,
+        "notes": list(notes),
+        "datasets": {
+            "prices": prices,
+            "institutional": _latest_rows(engine, db.institutional),
+            "revenue": revenue_coverage(counts),
+            "credit": _latest_days(engine, db.credit),
+            "chips": _latest_days(engine, db.market_chips),
+            "dashboard": {"date": dashboard_date} if dashboard_date else None,
+            "us": {"date": str(us)} if us else None,
+        },
+    }
+
+
+def save_freshness(engine, holidays, pending, notes, errors, now=None, last_run=None, dashboard_date=None) -> None:
+    try:
+        db.set_kv(engine, "freshness", build_freshness(engine, holidays, pending, notes, last_run, dashboard_date, now))
+    except Exception:  # noqa: BLE001 新鮮度只給人看，算失敗不影響其他
+        print(f"資料新鮮度沒算出來：{traceback.format_exc()}", flush=True)
+        errors.append(f"資料新鮮度沒算出來：{_last_line()}")
 
 
 def bootstrap(sqlite_path: str | None, engine=None, until: str | None = None) -> None:
@@ -366,15 +562,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--source", default="auto", choices=["auto", "exchange", "finmind"])
     ap.add_argument("--bootstrap", nargs="?", const="", help="第一次建資料庫；後面接完整資料庫路徑（可省略）")
     ap.add_argument("--recompute", action="store_true", help="不抓資料，只用資料庫裡的資料重算最後一天")
+    ap.add_argument("--force", action="store_true", help="今天已經完整跑過也再跑一次")
     args = ap.parse_args(argv)
+    errors: list[str] = []
     try:
         if args.bootstrap is not None:
             bootstrap(args.bootstrap or None)
             engine = db.get_engine()
             last = db.read_df(engine, select(func.max(db.prices.c.date).label("d"))
                               .where(db.prices.c.stock_id == MARKET_ID))["d"].iloc[0]
-            compute_and_store(engine, last)
-            return 0
+            compute_and_store(engine, last, errors=errors)
+            return 1 if errors else 0
         if args.recompute:
             engine = db.get_engine()
             db.init_db(engine)
@@ -383,9 +581,9 @@ def main(argv: list[str] | None = None) -> int:
             if not day:
                 print("資料庫還是空的：先跑一次「每日更新」並勾「第一次建資料庫」")
                 return 0
-            print(compute_and_store(engine, day))
-            return 0
-        return run(args.date, args.source)
+            print(compute_and_store(engine, day, errors=errors))
+            return 1 if errors else 0
+        return run(args.date, args.source, force=args.force)
     except Exception:  # noqa: BLE001
         traceback.print_exc()
         record_error("last_error")

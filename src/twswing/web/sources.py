@@ -21,6 +21,11 @@ from twswing.data.finmind import FinMindClient
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; tw-swing-lab daily)"}
 MARKET_IDS = ("TAIEX", "0050", "00631L")
+MIN_ROWS_RATIO = 0.9  # 家數少於上一個交易日的 90% 算不完整
+REVENUE_COVERAGE = 0.95  # 最新月營收家數不到上個月的 95% 算還沒收齊
+# 月營收公開資料（上市、上櫃各一個，只有最新一個月）
+REVENUE_URLS = ("https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
+                "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")
 
 
 @dataclass
@@ -34,6 +39,7 @@ class DayData:
     indices: pd.DataFrame = field(default_factory=pd.DataFrame)  # 證交所的類股指數等（index_daily）
     source: str = ""
     notes: list[str] = field(default_factory=list)
+    missing: list[str] = field(default_factory=list)  # 沒抓到的來源（上櫃行情、法人等），有的話這天算不完整
 
     @property
     def empty(self) -> bool:
@@ -268,6 +274,17 @@ def parse_revenue(items: list[dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def revenue_coverage(counts: dict[tuple[int, int], int]) -> dict | None:
+    """counts：{(年, 月): 家數}。最新月份已收幾家、上個月幾家，不到 95% 算還沒收齊。"""
+    if not counts:
+        return None
+    y, m = max(counts)
+    prev = counts.get((y - (m == 1), 12 if m == 1 else m - 1))
+    n = counts[(y, m)]
+    return {"month": f"{y:04d}-{m:02d}", "reported": n, "prev_reported": prev,
+            "complete": prev is None or n >= prev * REVENUE_COVERAGE}
+
+
 def roc_to_iso(s: str) -> str | None:
     m = re.match(r"(\d{2,3})/(\d{1,2})/(\d{1,2})", s.strip())
     if not m:
@@ -295,11 +312,18 @@ class Http:
         raise RuntimeError(f"抓不到 {url}")
 
 
-def actions_from_ref(prices: pd.DataFrame, prev_close: dict[str, float]) -> pd.DataFrame:
-    """參考價（收盤 − 漲跌）和前一天收盤不同，代表除權息、減資或分割：記成還原事件。"""
+def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | None = None) -> pd.DataFrame:
+    """參考價（收盤 − 漲跌）和前一天收盤不同，代表除權息、減資或分割：記成還原事件。
+
+    prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時，
+    只用日期剛好是 prev_day 的收盤：資料庫漏了一天時，拿兩天前的收盤比會把正常漲跌誤記成除權息。"""
     rows = []
     for r in prices.itertuples(index=False):
         ref, prev = getattr(r, "ref_price", None), prev_close.get(r.stock_id)
+        if isinstance(prev, (tuple, list)):
+            prev_date, prev = prev
+            if prev_day is not None and str(prev_date) != prev_day:
+                continue
         if ref is None or pd.isna(ref) or not prev or ref <= 0:
             continue
         if abs(ref - prev) / prev > 0.0005 and abs(ref - prev) > 0.011:
@@ -308,7 +332,8 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict[str, float]) -> pd.D
     return pd.DataFrame(rows, columns=["stock_id", "date", "kind", "before_price", "after_price"])
 
 
-def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = None) -> DayData:
+def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:
+    """prev_close、prev_day 見 actions_from_ref。上櫃行情或法人沒抓到時記在 missing（那天算不完整）。"""
     http = http or Http()
     y, m, d = day.split("-")
     ymd, slash = f"{y}{m}{d}", f"{y}/{m}/{d}"
@@ -316,7 +341,7 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
     twse = parse_twse_quotes(mi_index, day)
     if twse.empty or "TAIEX" not in set(twse["stock_id"]):
         return DayData(day, pd.DataFrame(), source="exchange", notes=["上市行情沒有資料（休市或還沒公布）"])
-    notes = []
+    notes, missing = [], []
     try:
         indices = parse_twse_indices(mi_index, day)
     except Exception as exc:  # noqa: BLE001 類股指數只給儀表板看，壞了不影響其他
@@ -336,29 +361,36 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
     except RuntimeError as exc:
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")
+    if tpex.empty:
+        missing.append("上櫃行情")
     quotes = pd.concat([twse, tpex], ignore_index=True).drop_duplicates("stock_id")
     quotes = quotes[quotes["stock_id"].str.fullmatch(r"[0-9A-Z]{4,6}|TAIEX")]
 
     inst = []
-    for url, parser in (
-        (f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={ymd}&selectType=ALLBUT0999",
+    for label, url, parser in (
+        ("上市法人", f"https://www.twse.com.tw/rwd/zh/fund/T86?response=json&date={ymd}&selectType=ALLBUT0999",
          parse_twse_institutional),
-        (f"https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date={slash}&id=&response=json",
+        ("上櫃法人", f"https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date={slash}&id=&response=json",
          parse_tpex_institutional),
     ):
         try:
-            inst.append(parser(http.json(url), day))
+            part = parser(http.json(url), day)
         except RuntimeError as exc:
             notes.append(f"法人資料失敗：{exc}")
-    revenue = pd.DataFrame()
-    if int(d) <= 15:  # 月營收每月 10 日前公布，月初到 15 日每天更新一次
+            part = pd.DataFrame()
+        if part.empty:
+            missing.append(label)
+        else:
+            inst.append(part)
+    # 月營收：公開資料只有最新一個月，各公司陸續公布（有的拖到月中以後），所以每天都抓一次
+    rev = []
+    for url in REVENUE_URLS:
         try:
-            revenue = pd.concat([
-                parse_revenue(http.json("https://openapi.twse.com.tw/v1/opendata/t187ap05_L")),
-                parse_revenue(http.json("https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O")),
-            ], ignore_index=True)
+            rev.append(parse_revenue(http.json(url)))
         except RuntimeError as exc:
             notes.append(f"月營收失敗：{exc}")
+    rev = [r for r in rev if not r.empty]
+    revenue = pd.concat(rev, ignore_index=True) if rev else pd.DataFrame()
 
     exright = []
     for url in (f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate={ymd}&endDate={ymd}",
@@ -370,7 +402,7 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
     actions = pd.concat(exright, ignore_index=True) if exright else pd.DataFrame()
     # 除權息表沒列到的（減資、分割等），用參考價和前一天收盤的差判斷
     listed = set(actions["stock_id"]) if not actions.empty else set()
-    other = actions_from_ref(quotes[~quotes["stock_id"].isin(listed)], prev_close)
+    other = actions_from_ref(quotes[~quotes["stock_id"].isin(listed)], prev_close, prev_day)
     actions = pd.concat([a for a in (actions, other) if not a.empty], ignore_index=True) if (
         not actions.empty or not other.empty) else other
 
@@ -385,7 +417,20 @@ def fetch_exchange(day: str, prev_close: dict[str, float], http: Http | None = N
         indices=indices,
         source="exchange",
         notes=notes,
+        missing=missing,
     )
+
+
+def incomplete_reasons(data: DayData, prev_rows: int | None) -> list[str]:
+    """這天資料不完整的原因；空的就是完整。prev_rows：上一個交易日資料庫裡的家數。"""
+    reasons = []
+    if data.source != "exchange":
+        reasons.append("交易所資料抓不到，改用 FinMind 備援（只有部分股票）")
+    reasons += [f"{m}沒抓到" for m in data.missing]
+    n = len(data.prices)
+    if prev_rows and n < prev_rows * MIN_ROWS_RATIO:
+        reasons.append(f"只有 {n} 檔，上一個交易日有 {prev_rows} 檔")
+    return reasons
 
 
 def fetch_finmind(day: str, stock_ids: list[str], client: FinMindClient, inst_ids: list[str] | None = None) -> DayData:
