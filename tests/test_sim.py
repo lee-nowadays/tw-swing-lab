@@ -80,3 +80,14 @@ def test_light_red_when_etf_off():
     out = combine_with_etf(reg, on, RegimeParams())
     assert out["light"].iloc[-2] == "red" and out["exposure"].iloc[-2] == 0
     assert out["light"].iloc[-1] == "green" and out["exposure"].iloc[-1] == 1.0
+
+
+def test_stocks_ignore_light():
+    m = pd.Series(np.linspace(100, 200, 300))
+    panel = build_panel(bars("TAIEX", m))
+    reg = compute_regime(panel)
+    on = pd.Series(False, index=reg.index)
+    out = combine_with_etf(reg, on, RegimeParams(), stocks_follow_light=False)
+    assert out["light"].iloc[-1] == "red"  # 燈號照樣管 ETF
+    assert out["stock_exposure"].iloc[-1] == 1.0  # 個股格子不受燈號影響
+    assert abs(out["exposure"].iloc[-1] - 0.3) < 1e-9

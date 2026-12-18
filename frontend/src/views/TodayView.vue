@@ -18,8 +18,11 @@
       <span v-if="data.stale" class="error">・資料超過 4 天沒更新，每天的更新可能停了</span>
     </p>
 
-    <template v-if="data.light !== 'red'">
+    <template v-if="data.light !== 'red' || data.detail?.stocks_follow_light === false">
       <h2>今天可以買</h2>
+      <p v-if="data.detail?.stocks_follow_light === false" class="muted">
+        燈號只管 ETF；個股照自己的條件（{{ (data.detail.patterns_kept_names || []).join("、") || "目前沒有" }}），跟燈號無關。
+      </p>
       <div v-if="!data.picks.length" class="card muted">今天沒有符合條件的標的。</div>
       <RouterLink v-for="p in data.picks" :key="p.stock_id" class="card pick" :to="`/details?stock=${p.stock_id}`">
         <div class="row">

@@ -30,6 +30,7 @@ class StrategyConfig:
     kept: list[str]
     max_positions: int = 5
     core_weight: float = 0.7
+    stocks_follow_light: bool = False  # 個股買點要不要看大盤燈號（預設不看）
     meta: dict | None = None
 
     @classmethod
@@ -42,6 +43,7 @@ class StrategyConfig:
             kept=list(d["kept"]),
             max_positions=d.get("max_positions", 5),
             core_weight=d.get("core_weight", 0.7),
+            stocks_follow_light=d.get("stocks_follow_light", False),
             meta=d.get("meta"),
         )
 
@@ -53,6 +55,7 @@ class StrategyConfig:
             "kept": self.kept,
             "max_positions": self.max_positions,
             "core_weight": self.core_weight,
+            "stocks_follow_light": self.stocks_follow_light,
             "meta": self.meta or {},
         }
 
@@ -69,7 +72,7 @@ class Context:
         self.book = Book(panel)
         regime = compute_regime(panel, cfg.regime)
         self.etf_on = on_signal(cfg.etf_rule, panel.market, regime["score"])
-        self.regime = combine_with_etf(regime, self.etf_on, cfg.regime, cfg.core_weight)
+        self.regime = combine_with_etf(regime, self.etf_on, cfg.regime, cfg.core_weight, cfg.stocks_follow_light)
         self.etf_targets = target_assets(cfg.etf_rule, panel.market, regime["score"])
         self.has_stocks = len(panel.stocks()) > 0
         self.features = Features(panel) if self.has_stocks else None

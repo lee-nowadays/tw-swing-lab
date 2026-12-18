@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sqlite3
 import time
@@ -194,12 +195,31 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print) -> tu
                            **period_stats(curve, trades), "monthly": monthly(curve)})
         log(f"組合 {d.name}：全期年化 {portfolios[-1]['all']['cagr']:.1%}")
     result["portfolios"] = portfolios
+    if has_stocks and cfg.kept:
+        result["light_compare"] = light_compare(panel, cfg, ctx, log)
     lights = ctx.regime["light"].loc[IS_START:]
     result["light_share"] = {k: round(float(v), 3) for k, v in lights.value_counts(normalize=True).items()}
     result["config"] = cfg.to_dict()
     cfg.meta = {"backtest_at": result["generated_at"], "data_through": result["data_through"],
                 "stocks_tested": has_stocks}
     return cfg, result
+
+
+def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) -> dict:
+    """同一組參數，個股看燈號和不看燈號各跑一次，給「今天」頁要不要看燈號當依據。"""
+    other = Context(panel, dataclasses.replace(cfg, stocks_follow_light=not cfg.stocks_follow_light))
+    out = {}
+    for pid in ["core_satellite", *cfg.kept]:
+        row = {}
+        for c in (ctx, other):
+            curve, trades = run_portfolio(pid, c, new_state(pid, c), IS_START, None)
+            key = "follow_light" if c.cfg.stocks_follow_light else "ignore_light"
+            row[key] = period_stats(curve, trades)
+        out[pid] = row
+        f, g = row["follow_light"]["all"], row["ignore_light"]["all"]
+        log(f"{pid}：看燈號 年化 {f['cagr']:.1%} 最大跌幅 {f['max_drawdown']:.0%}；"
+            f"不看燈號 年化 {g['cagr']:.1%} 最大跌幅 {g['max_drawdown']:.0%}")
+    return out
 
 
 def main(argv: list[str] | None = None) -> None:
