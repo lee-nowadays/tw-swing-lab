@@ -96,3 +96,14 @@ def test_old_table_gets_new_column(tmp_path):
     db.upsert(eng, db.month_revenue, [{"stock_id": "1101", "date": "2026-12-01", "revenue_year": 2026,
                                        "revenue_month": 11, "revenue": 1.0, "revenue_last_year": 2.0}])
     assert db.read_df(eng, db.month_revenue.select())["revenue_last_year"].iloc[0] == 2.0
+
+
+def test_revenue_last_year_empty_column(frames):
+    """欄位剛加上時整欄是 None（object），有的公司去年同月是 0：不能整塊算不出來。"""
+    rev = frames["revenue"].copy()
+    rev["revenue_last_year"] = None
+    rev["revenue_last_year"] = rev["revenue_last_year"].astype(object)
+    latest = rev["date"].max()
+    rev.loc[rev.index[rev["date"] == latest][:3], "revenue_last_year"] = 0.0
+    out = dashboard.compute(**{**frames, "revenue": rev})
+    assert "revenue_error" not in out and out["revenue"]["with_yoy"] > 0
