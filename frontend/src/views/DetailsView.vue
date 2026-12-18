@@ -24,7 +24,7 @@
       <div class="card rules-list">
         <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
         <div><span class="chip">台股個股</span>
-          <template v-if="keptNames.length">{{ keptNames.join("、") }}，每天照自己的條件列出，跟燈號無關。</template>
+          <template v-if="keptNames.length">{{ keptNames.join("、") }}，每天照自己的條件列出，跟大盤強弱無關。</template>
           <template v-else>目前沒有留下來的型態。</template>
         </div>
         <div><span class="chip">美股</span>QQQ 收盤站上 200 日線 1% 以上持有，跌破 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>

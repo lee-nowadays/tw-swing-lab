@@ -48,6 +48,7 @@
             <span class="chip mk">{{ b.market === "us" ? "美股" : b.kind === "etf" ? "ETF" : "個股" }}</span>
           </div>
           <div v-if="!(sharedReason && b.kind === 'stock' && b.market === 'tw')" class="reason">{{ b.reason }}</div>
+          <div v-if="size(b)" class="size">{{ size(b) }}</div>
           <div class="muted foot">
             <span v-if="b.market === 'us'">{{ b.when }}</span>
             <span v-if="b.close != null">收盤 {{ price(b.close) }}<template v-if="b.stop">・停損 {{ price(b.stop) }}（{{ pct(b.stop / b.close - 1) }}）</template></span>
@@ -55,8 +56,13 @@
         </RouterLink>
       </div>
       <p v-if="buys.some((b) => b.kind === 'stock')" class="muted note">
-        個股照{{ keptNames }}挑，跟燈號無關。每檔約總資金 6%，最多 5 檔；跌破停損價或收盤跌破 20 日線就賣。
+        個股照{{ keptNames }}挑，跟大盤強弱無關。ETF 用總資金七成，個股每檔約 6%、最多 5 檔；跌破停損價或收盤跌破 20 日線就賣。
       </p>
+      <label v-if="buys.some((b) => b.market === 'tw')" class="capital">
+        <span>本金（選填）</span>
+        <input v-model="capital" type="number" inputmode="numeric" min="0" step="10000" placeholder="填了就幫你算股數" />
+        <span class="muted">元</span>
+      </label>
     </template>
 
     <p v-if="!sells.length && !buys.length && data.ready" class="card muted">沒有要賣的，也沒有新的買點。</p>
@@ -86,7 +92,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import Loading from "../components/Loading.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
@@ -97,6 +103,22 @@ const holdings = ref([]);
 const loading = ref(true);
 const error = ref("");
 const open = ref("");
+
+// 本金：只存在這台裝置；空白就不算股數。ETF 用七成，個股每檔 6%（和規則說明一致）
+const capital = ref(localStorage.getItem("capital") || "");
+watch(capital, (v) => { if (v && Number(v) > 0) localStorage.setItem("capital", String(v)); else localStorage.removeItem("capital"); });
+function size(b) {
+  const cap = Number(capital.value);
+  if (!(cap > 0) || b.market !== "tw" || !b.close) return "";
+  const budget = cap * (b.kind === "etf" ? 0.7 : 0.06);
+  const shares = Math.floor(budget / b.close);
+  if (shares < 1) return "本金不夠買 1 股";
+  if (shares >= 1000) {
+    const lots = Math.floor(shares / 1000), odd = shares % 1000;
+    return `買 ${lots} 張${odd ? `＋零股 ${odd} 股` : ""}（約 NT$${money(shares * b.close)}）`;
+  }
+  return `零股 ${money(shares)} 股（約 NT$${money(shares * b.close)}）`;
+}
 
 async function load(fresh = false) {
   loading.value = true;
@@ -221,4 +243,7 @@ const markets = computed(() => {
 .chev { color: var(--muted); font-size: 0.8rem; }
 .explain { margin: 10px 0 0 20px; line-height: 1.55; font-size: 0.92rem; }
 .explain .muted { margin-top: 4px; font-size: 0.82rem; }
+.size { margin-top: 6px; font-weight: 600; }
+.capital { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; font-size: 0.9rem; }
+.capital input { flex: 1; min-width: 0; max-width: 200px; }
 </style>
