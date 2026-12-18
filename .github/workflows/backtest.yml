@@ -5,7 +5,8 @@ name: 回測
 # 「下載資料」抓完後會自動跑；也可以手動執行。
 # 另外跑第三輪新策略（research/r3.py，事前登記在 config/r3_registration.json），結果存 results/r3.json。
 # 第三輪只在「不是 main」或手動執行時跑；main 上 results/r3.json 以現在的結果凍結（E0／E11：跑完不能改、
-# 同一輪不重測，資料一更新就自動重跑會把判定蓋掉）。
+# 同一輪不重測，資料一更新就自動重跑會把判定蓋掉）。r3.py 本身也會在 results/r3.json 已經是同一份登記
+# （sha256 一樣）的結果時拒絕覆寫、正常結束，所以手動執行也不會蓋掉；登記檔換了才會重跑（本機要硬跑加 --force）。
 # DATABASE_URL 只給「更新網站資料」那一步；其他步驟（包括會從 PyPI 裝 yfinance 的第三輪）都拿不到。
 
 on:
@@ -95,7 +96,7 @@ jobs:
 
       - name: 第三輪在 main 凍結（說明）
         if: ${{ steps.have.outputs.ok == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch' }}
-        run: echo "### 第三輪新策略：main 上 results/r3.json 凍結，這次不重跑（要重跑請手動執行）" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "### 第三輪新策略：main 上 results/r3.json 凍結，這次不重跑（手動執行時 r3.py 也只在登記檔換過才重跑）" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 存結果
         if: ${{ steps.have.outputs.ok == 'true' }}

@@ -3,6 +3,10 @@
     python -m twswing.research.r3 --db data/twswing.sqlite          # 結果寫到 results/r3.json
     python -m twswing.research.r3 --db ... --no-download            # 不用 yfinance 抓 SPY、QQQ（S2 美股部分待定）
     python -m twswing.research.r3 --db ... --us-csv us.csv          # 自己給 SPY、QQQ 日K（欄位同 us_prices，加 volume）
+    python -m twswing.research.r3 --db ... --force                  # results/r3.json 已經是同一份登記的結果也重跑覆寫
+
+results/r3.json 已經存在、而且記的登記 sha256 跟現在的 config/r3_registration.json 一樣時，不重跑、不覆寫
+（E0／E11：同一份登記跑完不能改、不重測），印一行說明就結束；要重跑得加 --force。
 
 - S1 台股槓桿 ETF 波動度控管：加權 200 日線 ±2% 狀態 × 近 20 日波動定 00631L 比重（五檔），餘額放現金或 0050。
 - S2 指數 ETF 短線超跌：RSI(2) 低於門檻、在趨勢線之上就買，收盤站上 5 日線或滿 7 天賣；0050 挑參數，SPY、QQQ 驗證。
@@ -1205,6 +1209,18 @@ def s1_base_curves(panel: Panel, reg: dict, cm: dict) -> tuple[pd.Series, pd.Ser
     return base, bench["_curve"], bench
 
 
+def frozen_result(out: str | Path, sha: str) -> bool:
+    """out 已經是同一份登記（sha256 一樣）跑出來的結果就回 True（不該覆寫）。檔案不在或讀不懂回 False。"""
+    path = Path(out)
+    if not path.is_file():
+        return False
+    try:
+        old = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(old, dict) and (old.get("registration") or {}).get("sha256") == sha
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="第三輪新策略（事前登記）回測")
     ap.add_argument("--db", required=True, help="完整資料庫 data/twswing.sqlite")
@@ -1212,10 +1228,16 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", default=str(RESULTS_PATH))
     ap.add_argument("--us-csv", help="SPY、QQQ 日K（stock_id,date,open,high,low,close,adj_close[,volume]）")
     ap.add_argument("--no-download", action="store_true", help="不用 yfinance 下載 SPY、QQQ")
+    ap.add_argument("--force", action="store_true",
+                    help="輸出檔已經是同一份登記（sha256 一樣）的結果也重跑覆寫（預設拒絕：同一份登記跑完不能改）")
     args = ap.parse_args(argv)
 
     t0 = time.monotonic()
     reg, sha = load_registration(args.registration)
+    if not args.force and frozen_result(args.out, sha):
+        print(f"{args.out} 已經是這份登記（sha256 {sha[:12]}…）的結果，不重跑也不覆寫（同一份登記跑完不能改；"
+              "真的要重跑請加 --force）", flush=True)
+        return
     panel = load_tw(args.db)
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股（{time.monotonic() - t0:.0f} 秒）", flush=True)
     s2 = reg["S2"]

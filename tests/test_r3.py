@@ -350,3 +350,46 @@ def test_post_registration_change_is_disclosed():
     assert note in r3.known_biases({}, "測試") and "冒煙測試" in note and "隔天補買" in note
     assert note in json.loads((root / "results" / "r3.json").read_text(encoding="utf-8"))["known_biases"]
     assert "## 登記後修改" in (root / "docs" / "r3_registration.md").read_text(encoding="utf-8")
+
+
+class _Ran(Exception):
+    pass
+
+
+def _guard_setup(tmp_path, monkeypatch, out_text):
+    reg = tmp_path / "reg.json"
+    reg.write_bytes(r3.REG_PATH.read_bytes())
+    out = tmp_path / "r3.json"
+    if out_text is not None:
+        out.write_text(out_text, encoding="utf-8")
+
+    def load_tw(db):  # 真的開始跑就會走到這裡
+        raise _Ran
+
+    monkeypatch.setattr(r3, "load_tw", load_tw)
+    _, sha = r3.load_registration(reg)
+    return ["--db", str(tmp_path / "none.sqlite"), "--registration", str(reg), "--out", str(out)], out, sha
+
+
+def test_main_refuses_to_overwrite_same_registration(tmp_path, monkeypatch, capsys):
+    import json
+    args, out, sha = _guard_setup(tmp_path, monkeypatch, None)
+    text = json.dumps({"registration": {"sha256": sha}, "summary": {"S1": "不通過"}}, ensure_ascii=False)
+    out.write_text(text, encoding="utf-8")
+    r3.main(args)  # 正常結束，不跑、不覆寫
+    assert out.read_text(encoding="utf-8") == text
+    assert "--force" in capsys.readouterr().out
+    with pytest.raises(_Ran):
+        r3.main(args + ["--force"])  # 加 --force 才重跑
+
+
+@pytest.mark.parametrize("old", [None, '{"registration": {"sha256": "別的登記"}}', "不是 JSON", "[]"])
+def test_main_runs_when_no_result_or_other_registration(tmp_path, monkeypatch, old):
+    args, _, _ = _guard_setup(tmp_path, monkeypatch, old)
+    with pytest.raises(_Ran):
+        r3.main(args)
+
+
+def test_committed_result_is_frozen_for_current_registration():
+    _, sha = r3.load_registration()
+    assert r3.frozen_result(r3.RESULTS_PATH, sha)  # 現在的 results/r3.json 就是這份登記的結果：預設不會被蓋掉
