@@ -1,0 +1,131 @@
+{
+ "round": 3,
+ "registered_on": "2026-12-18",
+ "note": "第三輪新策略事前登記。這份檔案在任何 S1～S3 回測結果出來之前 commit；跑完不能改。r3.py 直接讀這份檔案的格點、參數和門檻，結果裡會記下這份檔案的 sha256。說明見 docs/r3_registration.md。",
+ "capital": 500000,
+ "periods": {
+  "tw": {
+   "in_sample": ["2015-01-01", "2021-12-31"],
+   "halves": {"first": ["2015-01-01", "2018-12-31"], "second": ["2019-01-01", "2021-12-31"]},
+   "out_of_sample_start": "2022-01-01"
+  },
+  "us": {
+   "data_start": "1998-01-01",
+   "in_sample": ["2000-01-01", "2021-12-31"],
+   "halves": {"first": ["2000-01-01", "2010-12-31"], "second": ["2011-01-01", "2021-12-31"]},
+   "out_of_sample_start": "2022-01-01"
+  }
+ },
+ "costs": {
+  "tw": {
+   "commission_rate": 0.001425,
+   "commission_discount": 1.0,
+   "min_commission": 20,
+   "stock_tax": 0.003,
+   "etf_tax": 0.001,
+   "slippage": 0.001,
+   "odd_lot_extra_slippage": 0.002,
+   "board_lot": 1000
+  },
+  "tw_stress_slippage": {"stock": 0.003, "etf": 0.0015},
+  "us_per_side": 0.002,
+  "us_stress_per_side": 0.004,
+  "short_term_extra_per_side": 0.005
+ },
+ "execution": {
+  "tw_buy_limit_mult": 1.04,
+  "us_buy_limit_mult": 1.01,
+  "us_sell_limit_mult": 0.97,
+  "max_adv_fraction": 0.01,
+  "adv_days": 20
+ },
+ "S1": {
+  "name": "台股槓桿 ETF 波動度控管",
+  "levered": "00631L",
+  "market": "TAIEX",
+  "trend_ma": 200,
+  "band": 0.02,
+  "vol_days": 20,
+  "leverage": 2,
+  "tiers": [0, 0.25, 0.5, 0.75, 1.0],
+  "min_tier_change": 1,
+  "target_vol_main": 0.30,
+  "target_vol_neighbors": [0.25, 0.35],
+  "residual_versions": {"conservative": "cash", "aggressive": "0050"},
+  "residual_main": "aggressive",
+  "residual_main_reason": "第 3 題（能接受跌多少）還沒答，依共識以 0050 版為主選；現金版照報",
+  "weekly_version": "只在使用者答「只能每週下單」時才登記執行（週五收盤算、週一開盤調），本輪不跑"
+ },
+ "S2": {
+  "name": "指數 ETF 短線超跌",
+  "select_market": "0050",
+  "validate_markets": ["SPY", "QQQ"],
+  "trend_source": {"0050": "TAIEX", "SPY": "self", "QQQ": "self"},
+  "rsi_days": 2,
+  "grid": {"rsi_below": [5, 10, 15], "trend_ma": [100, 200]},
+  "exit_ma": 5,
+  "max_hold_days": 7,
+  "appendix_max_hold_days": 5,
+  "slots": 1,
+  "selection": "0050 樣本內（2015–2021）筆數 ≥ 30 的格點中，短線資金的 Sharpe 最高者；同分取格點順序在前者；都不到 30 筆就取 Sharpe 最高者（必然不通過）",
+  "min_trades": 30,
+  "min_trades_half": 10,
+  "min_avg_net": 0.003
+ },
+ "S3": {
+  "name": "台股大型股超跌反彈",
+  "universe_top_n": 100,
+  "universe_sensitivity_top_n": 250,
+  "turnover_days": 20,
+  "trend_ma": 200,
+  "rsi_days": 2,
+  "rsi_below": 5,
+  "grid": {"drop5_at_least": [0.08, 0.10, 0.12], "slots": [5, 10]},
+  "exit_ma": 5,
+  "max_hold_days": 7,
+  "appendix_max_hold_days": 5,
+  "price_stop": null,
+  "rank": "5 日跌幅由大到小，同分用股票代號",
+  "selection": "樣本內（2015–2021）筆數 ≥ 100 的格點中，短線資金的 Sharpe 最高者；同分取格點順序在前者；都不到 100 筆就取 Sharpe 最高者（必然不通過）",
+  "min_trades": 100,
+  "min_trades_half": 25,
+  "min_avg_net": 0.005,
+  "path_runs": 20
+ },
+ "S4": {
+  "name": "營收加速每月換股",
+  "status": "資料補齊後才跑（全市場月營收補完、需使用者同意下載）",
+  "grid": {"g3_above": [0.10, 0.15], "top_k": [10, 20]}
+ },
+ "sleeve": {
+  "fractions": {"conservative": 0.10, "aggressive": 0.20},
+  "main": "aggressive",
+  "main_reason": "第 3 題還沒答，判定用積極版 20%；保守版 10% 照報",
+  "base_account": "現行 ETF 規則（加權 200 日線 ±2%：00631L／0050）"
+ },
+ "thresholds": {
+  "grid_neighbors_pass_fraction_above": 0.5,
+  "drawdown_caps_reported": [0.25, 0.35],
+  "S1": {
+   "is_cagr_vs_0050_full_and_halves": ">=",
+   "is_calmar_vs_rule_ratio": 1.10,
+   "is_sharpe_vs_rule": ">=",
+   "stress_is_cagr_vs_0050": ">",
+   "oos_calmar_vs_rule": ">="
+  },
+  "short": {
+   "is_pf": 1.2,
+   "is_profitable_full_and_halves": true,
+   "is_exposure_cagr_vs_bench": ">",
+   "stress_is_pf": 1.05,
+   "extra_cost_avg_net": "> 0",
+   "oos_pf": 1.1,
+   "oos_exposure_cagr_vs_bench_ratio": 0.5,
+   "oos_sharpe_vs_bench_ratio": 0.5,
+   "e8_sharpe_vs_cash": ">",
+   "e8_max_extra_drawdown": 0.03,
+   "e8_corr_limit": 0.7,
+   "path_pct10_pf": 1.0
+  }
+ }
+}
