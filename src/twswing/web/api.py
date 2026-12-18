@@ -24,7 +24,7 @@ from sqlalchemy import delete, select, update
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.web import db
-from twswing.web.trading_calendar import expected_tw_day, expected_us_day, upcoming, us_holidays_around
+from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
 
 US_BACKTEST_PATH = Path(__file__).resolve().parents[3] / "results" / "us_backtest.json"
@@ -111,8 +111,10 @@ def tw_holidays(e) -> set[str]:
 
 def calendar_info(holidays: set[str]) -> dict:
     """前端算「下一個能下單的日子」用：未來幾個月的台股、美股休市日。台股抓不到時 tw_known 是 False。"""
-    today_ = date.today()
-    return {"tw_holidays": upcoming(holidays, today_), "tw_known": bool(holidays),
+    today_ = datetime.now(TAIPEI).date()
+    # 證交所通常 12 月才公布明年的休市日；只有今年的資料算不完整
+    known = any(d.startswith(str(today_.year)) for d in holidays)
+    return {"tw_holidays": upcoming(holidays, today_), "tw_known": known,
             "us_holidays": upcoming(us_holidays_around(today_), today_)}
 
 
@@ -220,9 +222,9 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
         msgs = []
         if sid in ("00631L", "0050"):
             if target and sid != target and sid == "00631L":
-                msgs.append(f"加權跌破 200 日線：00631L 換成{' 0050' if target == '0050' else '現金'}")
+                msgs.append(f"加權跌破 200 日線下 2%：00631L 換成{' 0050' if target == '0050' else '現金'}")
             elif target == "00631L" and sid == "0050":
-                msgs.append("加權站回 200 日線：0050 換成 00631L")
+                msgs.append("加權站上 200 日線上 2%：0050 換成 00631L")
         else:
             if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
                 msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")

@@ -20,12 +20,15 @@
       <button type="button" @click="closeForm">取消</button>
       <button v-if="form.id" type="button" class="danger" @click="remove(form)">刪掉</button>
     </div>
+    <p v-if="!form.id" class="muted full help">
+      買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
+    </p>
     <p class="muted full help">
       個股收盤跌破 20 日線、或跌破停損價，隔天會提醒賣。00631L 在加權跌破 200 日線下 2% 時提醒換成 0050；0050 在加權站回 200 日線上 2% 時提醒換成 00631L。
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
-  <p v-if="msg" class="muted msg">{{ msg }}</p>
+  <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg === '存好了'" to="/" class="back">回今天</RouterLink></p>
 
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
@@ -109,7 +112,7 @@ async function save() {
   saving.value = false;
 }
 async function remove(h) {
-  if (!confirm(`刪掉 ${h.stock_id} ${h.name || ""}？`)) return;
+  if (!confirm(`把 ${h.stock_id} ${h.name || ""}移出持倉？`)) return;
   await api.del(`/holdings/${h.id}`);
   closeForm();
   await load();
@@ -121,7 +124,7 @@ function prefill() {
   const num = (v) => (v == null || v === "" ? null : Number(v));
   openForm();
   form.value = { ...empty(), stock_id: String(q.add), shares: num(q.shares), cost: num(q.cost), stop: num(q.stop), bought_on: todayTaipei() };
-  msg.value = "先幫你填好了，把股數和價格改成實際成交的，再按「加入」。";
+  msg.value = "先幫你填好了。股數、價格和日期改成實際成交的，再按「加入」。";
   router.replace({ query: {} });
 }
 onMounted(async () => { prefill(); await load(); });
@@ -137,6 +140,7 @@ onMounted(async () => { prefill(); await load(); });
 .danger { margin-left: auto; color: var(--up); }
 .help { margin: 0; font-size: 0.8rem; line-height: 1.5; }
 .msg { margin: 0 4px 12px; }
+.back { margin-left: 10px; }
 .list { padding: 0 16px; }
 .item { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 14px 0;
   border-bottom: 1px solid var(--line); color: var(--text); }
