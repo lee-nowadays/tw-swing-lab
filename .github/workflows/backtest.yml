@@ -80,6 +80,8 @@ jobs:
           git add results/backtest.json config/strategy.json
           if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
           git commit -m "更新回測結果"
+          # 回測要跑很久，這段時間分支可能有新的 commit：先接上再推
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
 
       - name: 更新網站資料
