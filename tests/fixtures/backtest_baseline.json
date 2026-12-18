@@ -1,0 +1,62 @@
+{
+ "a/core_satellite/close": {
+  "final": "6423204.570637173",
+  "trades": 789,
+  "sha": "9078d47802c39462861e4141288ae70c83d2580dd7b2e05c6fa944b3521c7685"
+ },
+ "a/core_satellite/intraday": {
+  "final": "4853635.061615964",
+  "trades": 816,
+  "sha": "c69d9b5987594b7f835b61460d4bcb003620cabd64abaa1fad8743a69fe66cf7"
+ },
+ "a/breakout/close": {
+  "final": "10100524.88159265",
+  "trades": 518,
+  "sha": "671743f37d00b1a7b2b54d2c8a031a423b257a6882c369cb6e1c8027e00d86f0"
+ },
+ "a/breakout/intraday": {
+  "final": "8518865.830482379",
+  "trades": 547,
+  "sha": "d54cf38c4da423ba364c4ff2aa72999075d7411db44fd6babc65e93d3cf08bd4"
+ },
+ "a/revenue/close": {
+  "final": "3470102.7764855656",
+  "trades": 835,
+  "sha": "c15f0c09918115a48b38903a433202e4c19c5ddb9d986d2a0da274f4416bfbe5"
+ },
+ "a/revenue/intraday": {
+  "final": "3296998.7616065466",
+  "trades": 837,
+  "sha": "6c4d93b31bd8057ab1f12d45786837493999a5192ee085d719dcea77b856f3e5"
+ },
+ "b/core_satellite/close": {
+  "final": "5060129.539650785",
+  "trades": 782,
+  "sha": "257e1ca9dec77c5798dd893fd4045aa7f4dabc35cb168400817b8604cdc983ba"
+ },
+ "b/core_satellite/intraday": {
+  "final": "3363630.7020474053",
+  "trades": 808,
+  "sha": "c77b2b29fcce09ab53cbec711b992e4d062cef755561e0ab55bb1ce9a48610fd"
+ },
+ "b/breakout/close": {
+  "final": "10100524.88159265",
+  "trades": 518,
+  "sha": "671743f37d00b1a7b2b54d2c8a031a423b257a6882c369cb6e1c8027e00d86f0"
+ },
+ "b/breakout/intraday": {
+  "final": "8518865.830482379",
+  "trades": 547,
+  "sha": "d54cf38c4da423ba364c4ff2aa72999075d7411db44fd6babc65e93d3cf08bd4"
+ },
+ "b/revenue/close": {
+  "final": "3470102.7764855656",
+  "trades": 835,
+  "sha": "c15f0c09918115a48b38903a433202e4c19c5ddb9d986d2a0da274f4416bfbe5"
+ },
+ "b/revenue/intraday": {
+  "final": "3296998.7616065466",
+  "trades": 837,
+  "sha": "6c4d93b31bd8057ab1f12d45786837493999a5192ee085d719dcea77b856f3e5"
+ }
+}
