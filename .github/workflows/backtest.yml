@@ -82,5 +82,6 @@ jobs:
           git push
 
       - name: 更新網站資料
-        if: ${{ steps.have.outputs.ok == 'true' && env.DATABASE_URL != '' }}
+        # 只有 main 會寫進網站用的資料庫，其他分支只算回測
+        if: ${{ steps.have.outputs.ok == 'true' && env.DATABASE_URL != '' && github.ref == 'refs/heads/main' }}
         run: python -m twswing.web.daily --recompute

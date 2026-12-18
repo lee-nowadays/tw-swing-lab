@@ -23,6 +23,7 @@ import pandas as pd
 from sqlalchemy import func, select
 
 from twswing.analysis.panel import ETF_IDS, MARKET_ID, build_panel
+from twswing.analysis.patterns import PATTERNS
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.data.finmind import FinMindClient
 from twswing.sim.engine import State, Trade
@@ -145,9 +146,10 @@ def build_today(ctx: Context) -> tuple[dict, list[dict]]:
         close = float(ctx.panel.raw_close[target].iloc[i]) if target in ctx.panel.raw_close else None
         picks.append({"stock_id": target, "kind": "etf", "pattern": "etf", "rank": 0, "close": close, "stop": None,
                       "reason": f"ETF 新買點：{etf_reason(ctx, i)}。跌破就換{'0050' if rule.off == '0050' else '現金'}"})
-    if light != "red" and ctx.has_stocks and ctx.cfg.kept and row["stock_exposure"] > 0:
+    follow = ctx.cfg.stocks_follow_light
+    if (light != "red" or not follow) and ctx.has_stocks and ctx.cfg.kept and row["stock_exposure"] > 0:
         strat = ctx.stock_strategy(ctx.satellite_params())
-        n = max(1, int(MAX_STOCK_PICKS * row["stock_exposure"])) if light == "yellow" else MAX_STOCK_PICKS
+        n = max(1, int(MAX_STOCK_PICKS * row["stock_exposure"])) if (light == "yellow" and follow) else MAX_STOCK_PICKS
         for k, (sid, stop, reason) in enumerate(strat.candidates(i)[:n], start=1):
             picks.append({"stock_id": sid, "kind": "stock", "pattern": reason, "rank": k,
                           "close": float(ctx.panel.raw_close[sid].iloc[i]), "stop": round(stop, 2), "reason": reason})
@@ -159,8 +161,10 @@ def build_today(ctx: Context) -> tuple[dict, list[dict]]:
         "etf_target": target or None,
         "etf_rule": rule.describe(),
         "light_text": LIGHT_TEXT[light],
-        "summary": summary_text(light, row, target, picks),
+        "summary": summary_text(light, row, target, picks, ctx.cfg.stocks_follow_light),
+        "stocks_follow_light": ctx.cfg.stocks_follow_light,
         "patterns_kept": ctx.cfg.kept,
+        "patterns_kept_names": [PATTERNS[k][1] for k in ctx.cfg.kept if k in PATTERNS],
     })
     market = {"date": day, "light": light, "score": round(float(row["score"]), 1),
               "exposure": round(float(row["exposure"]), 2), "stock_exposure": float(row["stock_exposure"]),
@@ -170,8 +174,13 @@ def build_today(ctx: Context) -> tuple[dict, list[dict]]:
     return market, picks
 
 
-def summary_text(light: str, row, target: str, picks: list[dict]) -> str:
+def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_light: bool = True) -> str:
     stocks = [p for p in picks if p["kind"] == "stock"]
+    if not stocks_follow_light:
+        # 燈號只管 ETF，個股另外看自己的條件
+        if light == "red":
+            return "加權指數轉弱，ETF 今天不要新買，手上的 00631L 照規則換成 0050。"
+        return "加權指數在長期均線上，ETF 可以買 00631L。"
     if light == "red":
         return "加權指數轉弱，今天不要新買。手上的 00631L 照規則換成 0050。"
     if light == "yellow":
