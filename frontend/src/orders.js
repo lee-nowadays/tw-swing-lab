@@ -30,18 +30,20 @@ const fmt = (x) => Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 
 
 // 一筆台股買單要下的單，一行一張。day：哪一天（例如「12/18（五）」）
 // same：要等今天賣出成交後才買（換檔、1 月調回），當天 13:30 收盤前買
-export function buySteps({ id, shares, close, etf, day, same, stop }) {
+// fixed：價格和股數已經定好不會重算（1 月調回）
+export function buySteps({ id, shares, close, etf, day, same, stop, fixed }) {
   const lim = fmt(buyLimit(id, close));
   const lots = Math.floor(shares / 1000), odd = shares % 1000;
+  const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算）。";
   const out = [];
   if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價已經在停損價 ${fmt(stop)} 以下就不買，今天到這裡就好。`);
   if (lots) {
     const when = same ? "賣出成交後（當天 13:30 收盤前）" : etf ? `${day} 8:30–9:00 ` : "9:00 後";
-    out.push(`整股：${when}下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價加約 2%）。${etf ? "當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算）。" : "當天沒買到就算了，隔天再看網站。"}`);
+    out.push(`整股：${when}下單，選「整股、現股、限價、ROD」，數量填 ${lots}（單位是張），價格填 ${lim}（收盤價加約 2%）。${etf ? again : "當天沒買到就算了，隔天再看網站。"}`);
   }
   if (odd) {
     const when = same ? "賣出成交後（當天 13:30 前）" : `${day} 9:00 後`;
-    out.push(`零股：${when}下單，選「盤中零股、現股、限價」，數量填 ${odd}（單位是股），價格填 ${lim}。${etf ? "當天沒買到，隔天照網站新的卡片再下單。" : "當天沒買到就算了。"}`);
+    out.push(`零股：${when}下單，選「盤中零股、現股、限價」，數量填 ${odd}（單位是股），價格填 ${lim}。${etf ? again : "當天沒買到就算了。"}`);
   }
   return out;
 }

@@ -481,7 +481,7 @@ const sellCards = computed(() => {
     const est = swapAmount.value + netSale(sw.from, n, close);
     const then = swapAmount.value > 0
       ? `已經賣的部分，換回的錢在下面「要買」那張。剩下的 ${money(n)} 股賣出成交後，回這裡按「我賣了」，要買的股數會跟著加上去。`
-      : `賣出成交後，回這裡按「我賣了」，下面會出現買 ${sw.to} 要下哪幾張單（大約 ${money(sharesFor(est, buyLimit(sw.to, backPx)))} 股），同一天就買，不分批。賣的錢兩天後才進銀行，但今天就可以買，兩筆會同一天一起結算。`;
+      : `賣出成交後，回這裡按「我賣了」，下面會出現買 ${sw.to} 要下哪幾張單（大約 ${money(sharesFor(est, buyLimit(sw.to, backPx)))} 股），同一天就買，不分批。賣的錢兩天後才進銀行，但今天就可以買，兩筆會同一天一起結算。${sw.to === "00631L" && !(sharesOf("00631L") > 0) ? "賣之前先確定：券商的槓桿型 ETF 風險預告書已經簽好、買得了 00631L，不然賣了 0050 會買不回來。" : ""}`;
     const why = sw.from === "00631L"
       ? "加權跌破 200 日線下 2%，規則換回 0050：跟規則的那份 00631L 全部賣掉，拿回的錢同一天買 0050。"
       : W.value.base > 0
@@ -519,7 +519,8 @@ const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));
 // 還沒買滿的 ETF（照買進成本算，不會因為漲跌一直加碼或減碼；比例跑掉等 1 月調回）
 const etfPlan = computed(() => {
   const out = { rows: [], waits: [] };
-  if (!pricesOk.value || swap.value || rebal.value) return out;
+  // 讀不到賣出紀錄時，1 月調回還沒做完就先不算缺口，免得叫你把剛賣的買回來
+  if (!pricesOk.value || swap.value || rebal.value || (tradesFailed.value && settings.rebal)) return out;
   const t = T.value, w = W.value;
   if (!(cap.value > 0)) {
     if (!twHold.value.some((h) => ETFS.has(h.stock_id))) out.rows.push({ id: t, shares: null, batch: "" });
@@ -565,7 +566,7 @@ const buys = computed(() => {
   }
   const r = rebal.value;
   if (r && !r.buyDone) {
-    rows.push(etfRow(r.b.id, r.b.shares, { same: r.sellLeft > 0 || soldToday(r.s.id), funded: true, close: r.b.close,
+    rows.push(etfRow(r.b.id, r.b.shares, { same: r.sellLeft > 0 || soldToday(r.s.id), funded: true, fixed: true, close: r.b.close,
       reason: `1 月調回配法：用賣掉 ${r.s.id} 的錢買 ${r.b.id}。` }));
   }
   for (const c of etfPlan.value.rows) {
@@ -613,20 +614,21 @@ function steps(b) {
   if (!(b.shares > 0)) return [];
   if (b.market === "us") return [`${usWhen.value}・限價填 ${price(b.close * 1.02)}（收盤價加 2%），沒買到隔天開盤直接買。`];
   if (twStale.value) return ["資料還沒更新，先別買。"];
-  return buySteps({ id: b.stock_id, shares: b.shares, close: b.close, etf: !!b.etf, day: twNext.value, same: b.same, stop: b.stop });
+  return buySteps({ id: b.stock_id, shares: b.shares, close: b.close, etf: !!b.etf, day: twNext.value, same: b.same, stop: b.stop, fixed: b.fixed });
 }
 
 // ---------- 剩下多少錢 ----------
 const twLeft = computed(() => {
   if (!(cap.value > 0)) return "";
   const invested = sum(twHold.value.map(costOf));
+  if (tradesFailed.value && (swap.value || settings.rebal)) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。讀不到賣出紀錄，換檔或調回的錢先不算，重新整理後再看。`;
   const now = sum(buys.value.filter((b) => b.market === "tw" && b.shares > 0 && !b.funded).map((b) => b.shares * b.close));
   const left = cap.value - invested - now;
   if (left < 0) return now ? `台股：已經買進約 NT$${money(invested)}（照買進成本算），加上這次要買的，超過本金約 NT$${money(-left)}。超過的部分先不要買。` : `台股：已經買進約 NT$${money(invested)}（照買進成本算），比本金多，不用再買。`;
   const funded = buys.value.find((b) => b.funded && b.shares > 0);
   if (funded && !now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。上面買 ${funded.stock_id} 的錢是賣掉換來的，不用另外拿錢。`;
   if (!now && left <= cap.value * 0.05) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），本金差不多都用上了。`;
-  if (!now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），剩約 NT$${money(left)} 先放著${coreWaits.value.length ? "，等 ETF 下一批" : ""}。`;
+  if (!now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），剩約 NT$${money(left)} 先放著${coreWaits.value.length ? "，等 ETF 下一批" : "。ETF 照現在的市值已經到目標，這次先不加碼，等價格回來或 1 月調回再看"}。`;
   return `台股：已經買進約 NT$${money(invested)}（照買進成本算），這次要另外拿錢買約 NT$${money(now)}，剩約 NT$${money(left)} 先放著${stocksOn.value ? "，等有新的個股候選" : ""}${coreWaits.value.length ? "，等 ETF 下一批" : ""}。`;
 });
 const usLeft = computed(() => {
@@ -691,7 +693,7 @@ async function markSold(s) {
   if (!(f?.shares > 0) || !(f?.price > 0)) { alert("填賣了幾股和成交價（照券商的成交回報）"); return; }
   const max = s.lots ? sum(s.lots.map((h) => h.shares)) : s.shares;
   if (f.shares > max) { alert(`你登記的持倉只有 ${money(max)} 股`); return; }
-  if (f.shares > s.shares && !confirm(`這張卡片只要你賣 ${money(s.shares)} 股，你填了 ${money(f.shares)} 股。多賣的 ${s.kind === "swap" ? "是配法裡要一直拿著的部分" : "不在這次的計畫裡"}，確定是賣了這麼多？`)) return;
+  if (f.shares > s.shares && !confirm(`這張卡片只要你賣 ${money(s.shares)} 股，你填了 ${money(f.shares)} 股。多賣的${s.kind === "swap" ? "是配法裡要一直拿著的部分" : "不在這次的計畫裡"}，確定是賣了這麼多？`)) return;
   if (s.close && Math.abs(f.price / s.close - 1) > 0.1 && !confirm(`成交價 ${f.price} 和收盤價 ${s.close} 差了一成以上，確定沒打錯？`)) return;
   busy.value = true;
   const parts = s.lots ? splitFifo(s.lots, f.shares) : [{ holdingId: s.holding_id, shares: f.shares }];
