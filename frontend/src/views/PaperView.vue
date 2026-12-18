@@ -88,7 +88,7 @@
       <h2>成交紀錄 <span class="count">{{ det.trade_count }} 筆・手續費和稅 {{ money(det.fees_total) }} 元<template v-if="det.dividends_total">・股利 {{ money(det.dividends_total) }} 元</template></span></h2>
       <div class="card">
         <p v-if="!det.trades.length" class="muted none">還沒有成交。第一筆會在開始後的下一個交易日開盤。</p>
-        <template v-for="(g, k) in tradeDays" :key="g.date">
+        <template v-for="(g, k) in shownDays" :key="g.date">
           <div class="day" :class="{ first: k === 0 }">{{ md(g.date) }}</div>
           <div v-for="t in g.trades" :key="t.id" class="row">
             <div class="line">
@@ -104,6 +104,7 @@
             <div class="why">{{ t.reason }}<span v-if="t.sleeve" class="sl">・{{ t.sleeve }}</span></div>
           </div>
         </template>
+        <button v-if="tradeDays.length > shownDays.length" class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</button>
       </div>
     </template>
 
@@ -160,6 +161,7 @@ const capInput = ref("");
 const saving = ref(false);
 const saveMsg = ref("");
 const saveErr = ref(false);
+const allDays = ref(false);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
 const plansBt = plansJson.plans || {};
@@ -186,6 +188,7 @@ const tradeDays = computed(() => {
   }
   return out;
 });
+const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -283,4 +286,5 @@ onMounted(load);
 .cap input { flex: 1; min-width: 140px; }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.88rem; line-height: 1.6; }
+.more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 </style>
