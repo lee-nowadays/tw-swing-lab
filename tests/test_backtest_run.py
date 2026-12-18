@@ -107,5 +107,11 @@ def test_recheck_institutional_with_same_params():
     r = out["institutional"]
     assert r["best"]["params"] == bt.RECHECK_PARAMS["institutional"].to_dict()
     assert r["status"] in ("paper", "removed") and r["status_reasons"] and "cagr" in r["out_of_sample_continuous"]
+    # 判準是共識版（E3a＋兩種樣本外 E6＋E4），手續費不打折；判定跟逐條檢查一致
+    assert r["costs"]["commission_discount"] == 1.0
+    assert {"e3a_pf", "e3a_sharpe", "e3a_trades", "e4_stress_pf"} <= set(r["checks"])
+    assert (r["status"] == "paper") == all(c["pass"] for c in r["checks"].values())
+    assert "raw" in r["best"]["in_sample"] and "raw" in r["bench_0050"]["in_sample"]
+    assert r["cost_extra_report_only"]["slippage"] == 0.005
     with pytest.raises(ValueError):
         bt.recheck(_panel(20), StrategyConfig.load(), ["vcp"], log=lambda m: None)

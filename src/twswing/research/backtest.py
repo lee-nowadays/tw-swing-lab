@@ -16,6 +16,8 @@
 和今天頁的個股候選用它）；沒有時個股那份放現金。
 第三輪移除的五種型態（twswing.status.REMOVED_PATTERNS）不再選、不再報告；程式留著，
 法人連續買超可以用 --recheck institutional 以移除時的同一組參數單獨重驗（RECHECK_PARAMS，不重挑、不調）。
+重驗的判準照第三輪共識（recheck_judgement，比上面一般回測的分流嚴）：手續費不打折；樣本內 E3a 事件型、
+兩種樣本外 E6、E4 成本壓力都過才回 paper（可以登記進模擬實驗），沒過就 removed。
 ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，但沿用設定檔的規則（--search-etf 才會換）。
 個股型態也凍結：設定檔已經有實際下單的型態時，重跑只報告（searched_status），實際下單的型態和參數沿用設定檔
 （--reselect-patterns 才會換）。樣本外對小改動很敏感，換型態要靠上線後的模擬紀錄，不靠重跑回測。
@@ -38,6 +40,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
@@ -71,6 +74,14 @@ STRESS_MIN_PF = 1.05  # 成本壓力下樣本內獲利因子至少
 
 # 移除的型態重驗用的參數：第三輪移除時設定檔裡的那一組，重驗只能用它（不重挑、不調，算進試驗次數）
 RECHECK_PARAMS = {k: PatternParams.from_dict(REMOVED_PATTERN_PARAMS[k]) for k in ("institutional",)}
+
+# 重驗判準（第三輪共識，analyst-discuss 第 4 節 E3a／E4／E6，重驗前寫死，不調）
+RECHECK_COSTS = Costs(commission_discount=1.0)  # E4 基本成本：手續費 0.1425% 不打折（engine 預設打 6 折，重驗不用）
+RECHECK_IS_MIN_PF = 1.2  # E3a：樣本內獲利因子至少
+RECHECK_MIN_TRADES = 100  # E3a 事件型：樣本內至少幾筆
+RECHECK_MIN_TRADES_HALF = 25  # E3a 事件型：樣本內每一半至少幾筆
+OOS_KILL_PF = 1.0  # E6：任一種樣本外算法獲利因子低於這個就淘汰
+RECHECK_EXTRA_SLIPPAGE = 0.005  # 每邊 0.5%：只報告（E4：持有 ≤ 10 天的另外報），不參與判定
 
 
 # ---------- 讀資料 ----------
@@ -131,16 +142,43 @@ def search_etf(panel: Panel, regime: pd.DataFrame) -> tuple[EtfRule, list[dict]]
     return best, rows[:15] + reference
 
 
-def cut_stats(curve, trades, start: str, end: str | None) -> dict:
+def raw_metrics(curve, trades=None) -> dict:
+    """跟 summarize 同樣算法、但不四捨五入的年化、Sharpe、獲利因子（重驗判準用，免得 1.046 印成 1.05 就算過）。
+    獲利因子：有交易但沒有虧損是 None（判準當成無限大），沒有交易也是 None（判準當成 0）。"""
+    s = curve if isinstance(curve, pd.Series) else pd.Series(dict(curve), dtype=float)
+    s = s.dropna()
+    out: dict = {"cagr": 0.0, "sharpe": 0.0}
+    if len(s) >= 2 and s.iloc[0] > 0:
+        years = (pd.Timestamp(s.index[-1]) - pd.Timestamp(s.index[0])).days / 365.25
+        out["cagr"] = float((s.iloc[-1] / s.iloc[0]) ** (1 / years) - 1) if years > 0 and s.iloc[-1] > 0 else -1.0
+        daily = s.pct_change().dropna()
+        out["sharpe"] = float(daily.mean() / daily.std() * np.sqrt(250)) if daily.std() > 0 else 0.0
+    if trades is not None:
+        sells = [t for t in trades if t.side == "sell" and t.pnl is not None]
+        win = sum(t.pnl for t in sells if t.pnl > 0)
+        loss = -sum(t.pnl for t in sells if t.pnl <= 0)
+        out["profit_factor"] = float(win / loss) if loss > 0 else None
+    return out
+
+
+def stats_of(curve, trades=None, raw: bool = False) -> dict:
+    """summarize；raw=True 時另外放不四捨五入的數字在 "raw"。"""
+    out = summarize(curve, trades)
+    if raw:
+        out["raw"] = raw_metrics(curve, trades)
+    return out
+
+
+def cut_stats(curve, trades, start: str, end: str | None, raw: bool = False) -> dict:
     """把一段淨值曲線切出 [start, end] 算成績（交易只算這段裡賣出的）。"""
     c = curve if isinstance(curve, pd.Series) else pd.Series(dict(curve), dtype=float)
     c = c.loc[start:end] if end else c.loc[start:]
     t = [x for x in trades if x.date >= start and (end is None or x.date <= end)]
-    return summarize(c, t)
+    return stats_of(c, t, raw)
 
 
-def halves(curve, trades) -> dict:
-    return {k: cut_stats(curve, trades, a, b) for k, (a, b) in IS_HALVES.items()}
+def halves(curve, trades, raw: bool = False) -> dict:
+    return {k: cut_stats(curve, trades, a, b, raw) for k, (a, b) in IS_HALVES.items()}
 
 
 def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict]]:
@@ -161,21 +199,21 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     return best, sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
 
 
-def bench_0050(panel: Panel) -> dict:
-    """0050 一直抱的成績，個股型態要贏它才留下。"""
+def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False) -> dict:
+    """0050 一直抱的成績，個股型態要贏它才留下。costs 沒給用 engine 預設；raw=True 另外放不四捨五入的數字。"""
     book = Book(panel)
 
     def go(start, end):
-        eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)))
+        eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)), costs or Costs())
         return eng.run(State(cash=INITIAL_CAPITAL), start, end)
     out = {}
     for key, (a, b) in (("in_sample", (IS_START, IS_END)), ("out_of_sample", (OOS_START, None))):
         curve, trades = go(a, b)
-        out[key] = summarize(curve, trades)
+        out[key] = stats_of(curve, trades, raw)
         if key == "in_sample":
-            out["in_sample_halves"] = halves(curve, trades)
+            out["in_sample_halves"] = halves(curve, trades, raw)
     curve, trades = go(IS_START, None)
-    out["out_of_sample_continuous"] = cut_stats(curve, trades, OOS_START, None)  # 2015 一路跑、切 2022 以後
+    out["out_of_sample_continuous"] = cut_stats(curve, trades, OOS_START, None, raw)  # 2015 一路跑、切 2022 以後
     return out
 
 
@@ -269,6 +307,110 @@ def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress
     return "paper", ["樣本內、兩種樣本外和成本壓力都過關：進模擬實驗，期滿過前瞻檢驗才談真錢"]
 
 
+def _val(a: dict, key: str):
+    """判準用的數字：有 raw（不四捨五入）就用 raw。"""
+    raw = a.get("raw") or {}
+    return raw[key] if key in raw else a.get(key)
+
+
+def _pf_exact(a: dict) -> float:
+    """獲利因子（不四捨五入）；有交易但沒有虧損當成無限大，沒有交易當成 0。"""
+    pf = _val(a, "profit_factor")
+    if pf is None:
+        return float("inf") if (a.get("trades") or 0) > 0 else 0.0
+    return float(pf)
+
+
+def _fmt_pf(x: float) -> str:
+    return "無限大" if x == float("inf") else f"{x:.3f}"
+
+
+def recheck_judgement(row: dict, continuous_oos: dict | None, stress_is: dict | None,
+                      bench: dict | None) -> tuple[str, list[str], dict]:
+    """移除型態重驗的判準（第三輪共識，事件型）。回傳 (paper/removed, 原因, 逐條檢查)。
+
+    row：{"in_sample", "in_sample_halves": {"first", "second"}, "out_of_sample"}（2022 起新資金重跑）；
+    continuous_oos：2015 一路跑、切 2022 以後；stress_is：E4 成本壓力（個股滑價每邊 0.3%）下的樣本內；
+    bench：bench_0050 的格式（同樣成本）。數字有 "raw" 就用不四捨五入的。全部用手續費不打折的成本跑。
+
+    - E3a 樣本內（事件型）：全期和兩半（2015–18、2019–21）的年化都贏 0050 同期；全期獲利因子 ≥ 1.2；
+      全期 Sharpe ≥ 0050 同期；≥ 100 筆，而且每一半 ≥ 25 筆。
+    - E6 兩種樣本外各自：獲利因子 ≥ 1.1、年化 ≥ 0050 同期年化的一半、Sharpe ≥ 0050 同期 Sharpe 的一半；
+      任一種獲利因子 < 1.0 直接淘汰。
+    - E4 成本壓力：個股滑價每邊 0.3% 時樣本內獲利因子 ≥ 1.05。
+    全部都過才 paper（可以登記進模擬實驗，還要另外登記、照 6 個月期限跑），有一條沒過就 removed。
+    """
+    bench = bench or {}
+    checks: dict = {}
+    reasons: list[str] = []
+
+    def check(key: str, ok: bool, text: str) -> None:
+        checks[key] = {"pass": bool(ok), "text": text}
+        if not ok:
+            reasons.append(text)
+
+    # ---- E3a 樣本內 ----
+    a = row.get("in_sample") or {}
+    hs = row.get("in_sample_halves") or {}
+    bh = bench.get("in_sample_halves") or {}
+    labels = {"in_sample": "樣本內（2015～2021）", "first": "樣本內前半（2015～2018）", "second": "樣本內後半（2019～2021）"}
+    for key, x, b in (("in_sample", a, bench.get("in_sample")), ("first", hs.get("first"), bh.get("first")),
+                      ("second", hs.get("second"), bh.get("second"))):
+        name = labels[key]
+        if not x or not b:
+            check(f"e3a_cagr_{key}", False, f"E3a：{name}沒有數字（本身或 0050）")
+            continue
+        c, bc = _val(x, "cagr"), _val(b, "cagr")
+        check(f"e3a_cagr_{key}", c > bc, f"E3a：{name}年化 {c:.2%}，要贏 0050 同期的 {bc:.2%}")
+    pf = _pf_exact(a)
+    check("e3a_pf", pf >= RECHECK_IS_MIN_PF, f"E3a：樣本內獲利因子 {_fmt_pf(pf)}，要 ≥ {RECHECK_IS_MIN_PF}")
+    b_is = bench.get("in_sample")
+    if a and b_is:
+        sh, bsh = _val(a, "sharpe"), _val(b_is, "sharpe")
+        check("e3a_sharpe", sh >= bsh, f"E3a：樣本內 Sharpe {sh:.3f}，要 ≥ 0050 同期的 {bsh:.3f}")
+    else:
+        check("e3a_sharpe", False, "E3a：樣本內 Sharpe 沒有數字（本身或 0050）")
+    n = a.get("trades") or 0
+    check("e3a_trades", n >= RECHECK_MIN_TRADES, f"E3a：樣本內 {n} 筆，要 ≥ {RECHECK_MIN_TRADES} 筆")
+    for key in ("first", "second"):
+        nh = (hs.get(key) or {}).get("trades") or 0
+        check(f"e3a_trades_{key}", nh >= RECHECK_MIN_TRADES_HALF,
+              f"E3a：{labels[key]} {nh} 筆，要 ≥ {RECHECK_MIN_TRADES_HALF} 筆")
+
+    # ---- E6 兩種樣本外 ----
+    for key, name, x, b in (
+        ("oos_fresh", "樣本外（2022 起新資金重跑）", row.get("out_of_sample"), bench.get("out_of_sample")),
+        ("oos_continuous", "樣本外（2015 一路跑、切 2022 以後）", continuous_oos, bench.get("out_of_sample_continuous")),
+    ):
+        if not x or not b:
+            check(f"e6_{key}", False, f"E6：{name}沒有數字（本身或 0050）")
+            continue
+        opf = _pf_exact(x)
+        if opf < OOS_KILL_PF:
+            check(f"e6_{key}_pf", False, f"E6：{name}獲利因子 {_fmt_pf(opf)} < {OOS_KILL_PF}，直接淘汰")
+        else:
+            check(f"e6_{key}_pf", opf >= OOS_MIN_PF, f"E6：{name}獲利因子 {_fmt_pf(opf)}，要 ≥ {OOS_MIN_PF}")
+        c, bc = _val(x, "cagr"), _val(b, "cagr")
+        check(f"e6_{key}_cagr", c >= bc * OOS_MIN_BENCH_RATIO,
+              f"E6：{name}年化 {c:.2%}，要 ≥ 0050 同期 {bc:.2%} 的一半（{bc * OOS_MIN_BENCH_RATIO:.2%}）")
+        sh, bsh = _val(x, "sharpe"), _val(b, "sharpe")
+        check(f"e6_{key}_sharpe", sh >= bsh * OOS_MIN_BENCH_RATIO,
+              f"E6：{name} Sharpe {sh:.3f}，要 ≥ 0050 同期 {bsh:.3f} 的一半（{bsh * OOS_MIN_BENCH_RATIO:.3f}）")
+
+    # ---- E4 成本壓力 ----
+    if not stress_is:
+        check("e4_stress_pf", False, "E4：沒有成本壓力的數字")
+    else:
+        spf = _pf_exact(stress_is)
+        check("e4_stress_pf", spf >= STRESS_MIN_PF,
+              f"E4：個股滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {_fmt_pf(spf)}，要 ≥ {STRESS_MIN_PF}")
+
+    if reasons:
+        return "removed", reasons, checks
+    return "paper", ["樣本內 E3a、兩種樣本外 E6、E4 成本壓力都過關（手續費不打折）：可以登記進模擬實驗，"
+                     "期滿過 E9 才談真錢"], checks
+
+
 def known_biases(etf_rule_trades: int | None = None) -> list[str]:
     """回測已知會偏樂觀的地方（網站一行列出）。"""
     n = len(ETF_GRID())
@@ -284,7 +426,8 @@ def known_biases(etf_rule_trades: int | None = None) -> list[str]:
         "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，"
         "月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看",
         "第三輪移除了 " + "、".join(PATTERNS[k][1] for k in REMOVED_PATTERNS) + "；留下的新高突破是在 6 種型態裡"
-        "挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數",
+        "挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數（判準照第三輪共識：樣本內 E3a、"
+        "兩種樣本外 E6、E4 成本壓力，手續費不打折）",
     ]
 
 
@@ -302,12 +445,13 @@ def period_stats(curve: pd.Series, trades) -> dict:
             "out_of_sample": cut_stats(curve, trades, OOS_START, None), "all": summarize(curve, trades)}
 
 
-def stress_in_sample(ctx: Context, p: PatternParams) -> dict:
-    """成本壓力：個股滑價每邊 STRESS_SLIPPAGE，其他成本照舊，樣本內重跑一次。"""
+def stress_in_sample(ctx: Context, p: PatternParams, base: Costs | None = None, slippage: float = STRESS_SLIPPAGE,
+                     raw: bool = False) -> dict:
+    """成本壓力：個股滑價每邊 slippage（預設 STRESS_SLIPPAGE），其他成本照 base（沒給用 engine 預設），樣本內重跑一次。"""
     strat = ctx.stock_strategy([p])
-    eng = engine_for(ctx, strat, costs=dataclasses.replace(Costs(), slippage=STRESS_SLIPPAGE))
+    eng = engine_for(ctx, strat, costs=dataclasses.replace(base or Costs(), slippage=slippage))
     curve, trades = eng.run(State(cash=INITIAL_CAPITAL), IS_START, IS_END)
-    return summarize(curve, trades)
+    return stats_of(curve, trades, raw)
 
 
 def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
@@ -525,32 +669,38 @@ def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) ->
 
 
 def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> dict:
-    """移除的型態用 RECHECK_PARAMS 的同一組參數重驗（不搜尋、不調參數），判斷規則和 pattern_status 一樣：
-    樣本內和兩種樣本外、成本壓力都過才回 paper（可以進模擬實驗，要另外登記），沒過就 removed。
-    不改設定檔、不改 kept。"""
+    """移除的型態用 RECHECK_PARAMS 的同一組參數重驗（不搜尋、不調參數），判準是 recheck_judgement
+    （第三輪共識：樣本內 E3a 事件型、兩種樣本外 E6、E4 成本壓力），所有回測（含 0050 基準）都用手續費不打折的
+    RECHECK_COSTS。全部過才回 paper（可以登記進模擬實驗），沒過就 removed。不改設定檔、不改 kept。"""
     unknown = [k for k in keys if k not in RECHECK_PARAMS]
     if unknown:
         raise ValueError(f"沒有重驗參數：{'、'.join(unknown)}（只有 {'、'.join(RECHECK_PARAMS)}）")
     cfg = dataclasses.replace(cfg, patterns={**cfg.patterns, **{k: RECHECK_PARAMS[k] for k in keys}})
     ctx = Context(panel, cfg)
-    bench = bench_0050(panel)
+    costs = RECHECK_COSTS
+    bench = bench_0050(panel, costs=costs, raw=True)
     out = {}
     for key in keys:
         p = RECHECK_PARAMS[key]
 
         def go(start, end):
             strat = StockStrategy(ctx.book, ctx.features, [p], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
-            return engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), start, end)
-        curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法
-        row = {"params": p.to_dict(), "in_sample": summarize(curve, trades), "in_sample_halves": halves(curve, trades)}
-        row["out_of_sample"] = summarize(*go(OOS_START, None))
-        curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None)
-        continuous = cut_stats(curve, trades, OOS_START, None)
-        stress = stress_in_sample(ctx, p)
-        status, reasons = pattern_status(key, row, continuous, stress, bench)
+            return engine_for(ctx, strat, costs=costs).run(State(cash=INITIAL_CAPITAL), start, end)
+        curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法（成本不打折）
+        row = {"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),
+               "in_sample_halves": halves(curve, trades, raw=True)}
+        row["out_of_sample"] = stats_of(*go(OOS_START, None), raw=True)
+        curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, costs=costs)
+        continuous = cut_stats(curve, trades, OOS_START, None, raw=True)
+        stress = stress_in_sample(ctx, p, base=costs, raw=True)
+        extra = stress_in_sample(ctx, p, base=costs, slippage=RECHECK_EXTRA_SLIPPAGE, raw=True)  # 只報告
+        status, reasons, checks = recheck_judgement(row, continuous, stress, bench)
         out[key] = {"name": PATTERNS[key][1], "best": row, "status": status, "status_reasons": reasons,
+                    "checks": checks, "criteria": "第三輪共識：E3a 事件型＋兩種樣本外 E6＋E4 成本壓力；手續費不打折",
+                    "costs": dataclasses.asdict(costs), "bench_0050": bench,
                     "out_of_sample_continuous": continuous,
                     "cost_stress": {"slippage": STRESS_SLIPPAGE, "in_sample": stress},
+                    "cost_extra_report_only": {"slippage": RECHECK_EXTRA_SLIPPAGE, "in_sample": extra},
                     "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）",
                     "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "data_through": str(panel.dates[-1])}
