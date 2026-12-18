@@ -346,8 +346,12 @@ def revenue_metrics(revenue: pd.DataFrame) -> tuple[int, int | None, pd.DataFram
     cur = get(latest).dropna()
     ly = get(ym_shift(latest, 12))
     if "revenue_last_year" in rev.columns:  # 交易所公布的去年同月優先，沒有才用自己存的
+        # 欄位剛加上時整欄是空的，讀出來是 object，要先轉成數字
+        rev["revenue_last_year"] = pd.to_numeric(rev["revenue_last_year"], errors="coerce")
         rep = rev[rev["ym"] == latest].dropna(subset=["revenue_last_year"]).drop_duplicates("stock_id", keep="last")
         ly = rep.set_index("stock_id")["revenue_last_year"].combine_first(ly)
+    ly = pd.to_numeric(ly, errors="coerce")
+    ly = ly.where(ly > 0)  # 去年同月是 0 的不算年增
     pm = get(ym_shift(latest, 1))
     s3 = sum(get(ym_shift(latest, k)) for k in range(3))
     s3ly = sum(get(ym_shift(latest, 12 + k)) for k in range(3))

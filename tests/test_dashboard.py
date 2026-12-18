@@ -150,3 +150,12 @@ def test_screener_stock_and_watchlist_api(frames, tmp_path, monkeypatch):
     assert c.put("/api/watchlist", json={"ids": ["2330", " 2330", "00631l"]}, headers=h).json() == {
         "ids": ["2330", "00631L"]}
     assert c.get("/api/watchlist", headers=h).json()["ids"] == ["2330", "00631L"]
+def test_revenue_last_year_empty_column(frames):
+    """欄位剛加上時整欄是 None（object），有的公司去年同月是 0：不能整塊算不出來。"""
+    rev = frames["revenue"].copy()
+    rev["revenue_last_year"] = None
+    rev["revenue_last_year"] = rev["revenue_last_year"].astype(object)
+    latest = rev["date"].max()
+    rev.loc[rev.index[rev["date"] == latest][:3], "revenue_last_year"] = 0.0
+    out = dashboard.compute(**{**frames, "revenue": rev})
+    assert "revenue_error" not in out and out["revenue"]["with_yoy"] > 0
