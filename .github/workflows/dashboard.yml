@@ -2,6 +2,7 @@ name: 重算市場儀表板
 
 # 用資料庫裡已經存好的資料重算首頁的市場儀表板（不抓新行情、不動燈號和買點）。
 # 每日更新本來就會算；這個是臨時要補算時手動按的。改這個檔案時也會自動跑一次。
+# 平日晚上 22:40 另外跑一次：證交所的融資融券、借券賣出晚上才公布，抓完再重算，隔天早上首頁就是最新的籌碼。
 
 on:
   workflow_dispatch:
@@ -9,6 +10,11 @@ on:
       date:
         description: "指定日期 YYYY-MM-DD（空白＝資料庫最新一天）"
         required: false
+      chips_days:
+        description: "籌碼往回補幾個交易日（空白＝只補最近 5 天；第一次上線填 130）"
+        required: false
+  schedule:
+    - cron: "40 14 * * 1-5"
   push:
     branches: [main]
     paths: [.github/workflows/dashboard.yml]
@@ -23,7 +29,7 @@ concurrency:
 jobs:
   dashboard:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       MIRROR_DB: data/mirror.sqlite
@@ -40,6 +46,11 @@ jobs:
           path: data/mirror.sqlite
           key: web-mirror-none
           restore-keys: web-mirror-
+      - name: 抓籌碼（融資融券、借券、期貨選擇權法人）
+        continue-on-error: true
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python -m twswing.web.chips ${{ inputs.chips_days && format('backfill --days {0}', inputs.chips_days) || 'update --days 5' }}
       - name: 重算
         shell: bash
         run: python -m twswing.web.dashboard ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
