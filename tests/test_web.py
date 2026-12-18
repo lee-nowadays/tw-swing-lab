@@ -224,6 +224,7 @@ def test_settings_round_trip(client):
     assert client.put("/api/settings", headers=h, json={**body, "fee_discount": 6}).json()["fee_discount"] == 0.6
     assert client.put("/api/settings", headers=h, json={**body, "fee_discount": 60}).json()["fee_discount"] == 0.6
     assert client.put("/api/settings", headers=h, json={**body, "plan": "yolo"}).status_code == 422
+    assert client.put("/api/settings", headers=h, json={**body, "plan": "stocks", "sleeve": "0050"}).json()["plan"] == "stocks"
     client.put("/api/settings", headers=h, json={})
 
 

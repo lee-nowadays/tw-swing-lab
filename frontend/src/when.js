@@ -18,6 +18,11 @@ export function twSession(day, holidays) {
   return day ? label(nextOpen(day, holidays), "09:00") : "";
 }
 
+// 只要日期（「12/18（五）」），下單的時間由每一張單自己說
+export function twDay(day, holidays) {
+  return day ? label(nextOpen(day, holidays), "") : "";
+}
+
 export function usSession(day, holidays) {
   if (!day) return "";
   const d = nextOpen(day, holidays);

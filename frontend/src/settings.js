@@ -4,9 +4,12 @@
 import { reactive, watch } from "vue";
 import { api } from "./api.js";
 
-const KEYS = ["capital", "capital_us", "stage4", "fee_discount", "core_swap", "plan", "stocks_on", "rebalanced"];
+// core_swap：換檔進行中（從哪一檔換到哪一檔、要賣幾股、賣了幾股、賣得多少錢）
+// sleeve：「跟規則的那份」最後一次換完是哪一檔；rebal：今年 1 月算好的調回單（算好就不變）
+// plan_note：舊使用者還在原本的做法，提醒一次網站現在的建議
+const KEYS = ["capital", "capital_us", "stage4", "fee_discount", "core_swap", "plan", "rebalanced", "sleeve", "rebal", "plan_note"];
 const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount: 0.6, core_swap: null,
-  plan: "half", stocks_on: false, rebalanced: null };
+  plan: "half", rebalanced: null, sleeve: null, rebal: null, plan_note: null };
 export const FEE_RATE = 0.001425;
 
 export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "" });
@@ -33,20 +36,34 @@ export function normDiscount(v) {
   return Math.min(1, Math.max(0.1, Math.round(x * 1000) / 1000));
 }
 
-let applying = false; // 從網站讀回來時不要當成這台改的
+// 上一次和網站一致的值：和它不一樣的欄位才算「這台改的」，存的時候只送這些
+let lastServer = {};
 const dirty = new Set();
 function apply(server, migrate) {
   const local = readLocal();
-  const merged = { ...DEFAULTS, ...server };
-  // 網站上還沒存過、這台裝置有：把這台的搬上去
-  const stored = new Set(server._stored || KEYS.filter((k) => server[k] != null));
-  if (migrate) for (const k of KEYS) if (!stored.has(k) && local[k] != null) { merged[k] = local[k]; dirty.add(k); }
-  for (const k of dirty) merged[k] = settings[k] ?? merged[k];
-  applying = true;
+  const merged = { ...DEFAULTS };
+  for (const k of KEYS) {
+    // 舊版網站不認得的欄位（例如配法）不會回傳：留著這台的
+    merged[k] = k in server ? server[k] : settings[k] ?? DEFAULTS[k];
+  }
+  const stored = new Set(server._stored || KEYS.filter((k) => k in server && server[k] != null && server[k] !== DEFAULTS[k]));
+  if (migrate) {
+    // 網站上還沒存過、這台裝置有：把這台的搬上去
+    for (const k of KEYS) if (!stored.has(k) && local[k] != null && JSON.stringify(local[k]) !== JSON.stringify(merged[k])) { merged[k] = local[k]; dirty.add(k); }
+    // 舊使用者（已經填過本金、沒選過配法）：先維持原本的做法，網站提醒一次新的建議，不偷偷換
+    if (!stored.has("plan") && local.plan == null && (stored.has("capital") || local.capital != null)) {
+      merged.plan = "stocks"; merged.plan_note = "old"; dirty.add("plan"); dirty.add("plan_note");
+    } else if (!stored.has("plan")) {
+      dirty.add("plan"); // 新使用者：把預設的配法存起來，之後才不會被當成舊使用者
+    }
+  }
+  for (const k of dirty) merged[k] = k in localEdits ? localEdits[k] : merged[k];
+  lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(k in server ? server[k] : merged[k])]));
+  for (const k of dirty) lastServer[k] = undefined;
   Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, error: "" });
-  applying = false;
   if (dirty.size) schedule();
 }
+const localEdits = {};
 
 let loading = null;
 // fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）
@@ -67,20 +84,23 @@ async function save() {
   const keys = [...dirty];
   try {
     const server = await api.get("/settings");
-    const body = { ...DEFAULTS, ...Object.fromEntries(KEYS.map((k) => [k, server[k]])) };
+    const body = { ...DEFAULTS, ...Object.fromEntries(KEYS.filter((k) => k in server).map((k) => [k, server[k]])) };
     for (const k of keys) body[k] = settings[k];
     const saved = await api.put("/settings", body);
-    keys.forEach((k) => dirty.delete(k));
-    apply(saved, false);
+    keys.forEach((k) => { if (JSON.stringify(settings[k]) === JSON.stringify(body[k])) { dirty.delete(k); delete localEdits[k]; } });
+    apply({ ...body, ...saved }, false);
   } catch (e) { settings.error = e.message; }
 }
 
-watch(() => JSON.stringify(pick()), (v, old) => {
+watch(() => JSON.stringify(pick()), (v) => {
   localStorage.setItem("settings", v);
-  if (applying) return;
-  const a = JSON.parse(v), b = JSON.parse(old || "{}");
-  for (const k of KEYS) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) dirty.add(k);
-  if (settings.synced) schedule();
+  const a = JSON.parse(v);
+  let changed = false;
+  for (const k of KEYS) {
+    const now = JSON.stringify(a[k]);
+    if (now !== lastServer[k]) { dirty.add(k); localEdits[k] = a[k]; changed = true; }
+  }
+  if (changed && settings.synced) schedule();
 });
 
 // 這筆錢扣掉手續費後能買幾股（零股也算）

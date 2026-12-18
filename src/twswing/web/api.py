@@ -252,7 +252,7 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
                 if last_raw <= stop_now:
                     adj = "" if abs(stop_now - r.stop) < 0.005 else f"（除息後相當於 {stop_now:,.2f}）"
                     msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}{adj}")
-            n = trails.get(sid, 20)
+            n = trails.get(int(r.id), 20)
             ma = c.rolling(n).mean().iloc[-1]
             if not pd.isna(ma) and last < ma:
                 msgs.append(f"收盤跌破 {n} 日線（{ma * last_raw / last:,.2f}）")
@@ -275,7 +275,7 @@ def adj_ratio(c: pd.Series, raw: pd.Series, day) -> float:
     return float(ratio.iloc[0])
 
 
-def trail_days(e, h: pd.DataFrame) -> dict[str, int]:
+def trail_days(e, h: pd.DataFrame) -> dict[int, int]:
     """每檔用幾日線出場：看買進前最近一次被選上是哪個型態，用那個型態的設定（回測也是這樣）；找不到就 20 日。"""
     try:
         from twswing.sim.portfolios import StrategyConfig
@@ -294,7 +294,7 @@ def trail_days(e, h: pd.DataFrame) -> dict[str, int]:
             continue
         pat = cfg.patterns.get(str(rows["pattern"].iloc[-1]))
         if pat is not None:
-            out[r.stock_id] = int(pat.trail_ma)
+            out[int(r.id)] = int(pat.trail_ma)
     return out
 
 
@@ -425,7 +425,8 @@ def sell_holding(hid: int, body: SellIn):
         conn.execute(db.trades.insert().values(
             stock_id=h["stock_id"], shares=body.shares, cost=h["cost"], price=body.price, bought_on=h["bought_on"],
             sold_on=body.sold_on or datetime.now(TAIPEI).date().isoformat(), fees=round(fees, 2),
-            pnl=None if pnl is None else round(pnl, 2), note=body.note, created_at=datetime.now(timezone.utc)))
+            pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
+            created_at=datetime.now(timezone.utc)))
         left = h["shares"] - body.shares
         if left:
             conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
@@ -460,7 +461,7 @@ def delete_trade(tid: int):
         else:
             conn.execute(db.holdings.insert().values(
                 stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
-                note=t["note"], created_at=datetime.now(timezone.utc)))
+                stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
         conn.execute(delete(db.trades).where(db.trades.c.id == tid))
     return {"ok": True, "pnl": t["pnl"], "market": "us" if db.is_us(t["stock_id"]) else "tw"}
 
@@ -468,8 +469,8 @@ def delete_trade(tid: int):
 # ---------- 設定：本金等，存在資料庫，換裝置也一樣 ----------
 
 DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None,
-                    "plan": "half", "stocks_on": False, "rebalanced": None}
-PLANS = ("half", "seventy", "all")
+                    "plan": "half", "rebalanced": None, "sleeve": None, "rebal": None, "plan_note": None}
+PLANS = ("half", "seventy", "all", "stocks")
 
 
 class SettingsIn(BaseModel):
@@ -479,8 +480,10 @@ class SettingsIn(BaseModel):
     fee_discount: float = Field(default=0.6, gt=0, le=100)
     core_swap: dict | None = None
     plan: str = "half"
-    stocks_on: bool = False
     rebalanced: str | None = Field(default=None, max_length=10)
+    sleeve: str | None = Field(default=None, max_length=10)  # 跟規則的那份最後換完是哪一檔
+    rebal: dict | None = None  # 今年 1 月算好的調回單
+    plan_note: str | None = Field(default=None, max_length=20)
 
     @field_validator("fee_discount")
     @classmethod

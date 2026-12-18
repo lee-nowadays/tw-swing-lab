@@ -23,10 +23,11 @@
     <div v-if="form.id" class="full sellbox">
       <strong>賣掉一部分或全部</strong>
       <div class="sellrow">
-        <label>賣了幾股<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" /></label>
-        <label>成交價（照券商 App 上的）<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" /></label>
+        <label>賣了幾股<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
+        <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
+      <label v-if="swapFrom" class="check"><input v-model="sell.swap" type="checkbox" /> 這是照「今天」頁換檔賣的（賣得的錢要拿去買 {{ settings.core_swap.to }}）</label>
       <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
@@ -34,11 +35,18 @@
       買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
     </p>
     <p class="muted full help">
-      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。00631L 在加權跌破 200 日線下 2% 時提醒換成 0050；加權站回 200 日線上 2% 時，提醒把 0050 超出你配法的部分換成 00631L。
+      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。0050 和 00631L 什麼時候換、換多少，看「今天」頁：照你選的配法，在換檔那天算好。
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
   <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/" class="back">回今天</RouterLink></p>
+  <div v-if="pnlAsk" class="card ask">
+    <p>{{ pnlAsk.q }}</p>
+    <div class="actions">
+      <button class="primary" @click="takePnl(true)">{{ pnlAsk.yes }}</button>
+      <button @click="takePnl(false)">不要</button>
+    </div>
+  </div>
 
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
@@ -49,6 +57,7 @@
         <div class="line1">
           <strong>{{ h.stock_id }}</strong><span class="name">{{ h.name }}</span>
           <span v-if="alertIds.has(h.id)" class="chip sell">該賣</span>
+          <span v-else-if="settings.core_swap?.from === h.stock_id && h.market !== 'us'" class="chip sell">換檔中</span>
           <span class="chip">{{ h.market === "us" ? "美股" : "台股" }}</span>
         </div>
         <div class="nums">
@@ -86,9 +95,10 @@ import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
-import { loadSettings } from "../settings.js";
-import { recordSale, undoSale } from "../sell.js";
+import { loadSettings, settings } from "../settings.js";
+import { addPnl, recordSale, undoSale } from "../sell.js";
 
+const ETFS = new Set(["0050", "00631L"]);
 const route = useRoute();
 const router = useRouter();
 
@@ -105,7 +115,29 @@ const empty = () => ({ id: null, stock_id: "", shares: null, cost: null, bought_
 const form = ref(empty());
 const trades = ref([]);
 const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
-const sell = ref({ shares: null, price: null, sold_on: "" });
+const sell = ref({ shares: null, price: null, sold_on: "", swap: false });
+const swapFrom = computed(() => !!(form.value.id && settings.core_swap?.from === form.value.stock_id));
+// 記完賣出（或刪掉記錯的）之後，問要不要把賺賠算進本金
+const pnlDone = ref(null);
+const pnlAsk = computed(() => {
+  const x = pnlDone.value;
+  if (!x || !x.pnl) return null;
+  const key = x.market === "us" ? "capital_us" : "capital";
+  const c = Number(settings[key]);
+  if (!(c > 0)) return null;
+  const d = x.undo ? -x.pnl : x.pnl;
+  const unit = x.market === "us" ? "US$" : "NT$";
+  const label = x.market === "us" ? "美股本金" : "台股本金";
+  return x.undo
+    ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
+    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}，之後照新的本金算要買多少。`, yes: "算進去（建議）" };
+});
+function takePnl(yes) {
+  const x = pnlDone.value;
+  if (yes && x) addPnl(x.market, x.undo ? -x.pnl : x.pnl);
+  msg.value = yes ? "本金改好了。" : "本金不變。";
+  pnlDone.value = null;
+}
 
 const ret = (h) => (h.cost && h.close ? h.close / h.cost - 1 : null);
 
@@ -114,7 +146,8 @@ async function load() {
   try { rows.value = await api.get("/holdings"); error.value = ""; } catch (e) { error.value = e.message; }
   try { trades.value = await api.get("/trades"); } catch { trades.value = []; }
   loading.value = false;
-  try { alertIds.value = new Set(((await getToday(true)).alerts || []).map((a) => a.holding_id)); } catch { /* 略過 */ }
+  // 0050／00631L 的換檔不看這裡的提醒：照配法要賣多少在「今天」頁算（上面的「換檔中」）
+  try { alertIds.value = new Set(((await getToday(true)).alerts || []).filter((a) => !ETFS.has(a.stock_id)).map((a) => a.holding_id)); } catch { /* 略過 */ }
 }
 let timer;
 function search() {
@@ -125,7 +158,7 @@ function search() {
 }
 async function openForm(h) {
   form.value = h ? { ...empty(), ...h, bought_on: h.bought_on || "" } : empty();
-  sell.value = { shares: h?.shares ?? null, price: h?.close ?? null, sold_on: todayTaipei() };
+  sell.value = { shares: null, price: null, sold_on: todayTaipei(), swap: false };
   formOpen.value = true;
   msg.value = "";
   await nextTick();
@@ -148,10 +181,10 @@ async function save() {
 async function doSell() {
   saving.value = true;
   try {
-    await loadSettings();
     const r = await recordSale({ holdingId: form.value.id, stockId: form.value.stock_id, shares: sell.value.shares,
-      price: sell.value.price, soldOn: sell.value.sold_on });
+      price: sell.value.price, soldOn: sell.value.sold_on, swap: swapFrom.value && sell.value.swap });
     msg.value = r.text;
+    pnlDone.value = { pnl: r.pnl, market: r.market };
     closeForm();
     await load();
   } catch (e) { msg.value = `沒記成功：${e.message}`; }
@@ -159,7 +192,11 @@ async function doSell() {
 }
 async function removeTrade(t) {
   if (!confirm(`刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`)) return;
-  try { await loadSettings(); await undoSale(t); } catch (e) { msg.value = `沒刪成功：${e.message}`; }
+  try {
+    const r = await undoSale(t);
+    msg.value = r.text;
+    pnlDone.value = { pnl: r.pnl, market: r.market, undo: true };
+  } catch (e) { msg.value = `沒刪成功：${e.message}`; }
   await load();
 }
 async function remove(h) {
@@ -178,7 +215,7 @@ function prefill() {
   msg.value = "先幫你填好了。股數、價格和日期改成實際成交的，再按「加入」。";
   router.replace({ query: {} });
 }
-onMounted(async () => { prefill(); await load(); });
+onMounted(async () => { prefill(); loadSettings(); await load(); });
 </script>
 
 <style scoped>
@@ -206,6 +243,9 @@ onMounted(async () => { prefill(); await load(); });
 .sellrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sellrow label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
 .trade { cursor: default; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+.check input { width: auto; }
+.ask p { margin: 0 0 10px; line-height: 1.5; }
 .link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
 h2 { font-size: 1.05rem; margin: 20px 4px 8px; }
 </style>

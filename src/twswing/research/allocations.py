@@ -139,9 +139,15 @@ def describe(s: pd.Series) -> dict:
         "all": _cagr_dd(s),
         "worst_year": {"year": int(years.idxmin()), "return": float(years.min())},
         "longest_underwater_days": _underwater(s),
-        "recent_drop": round(float((recent / s.cummax().loc[DROP_FROM:] - 1).min()), 4) if len(recent) else None,
+        "recent_drop": None,
         "years": {str(k): float(v) for k, v in years.items()},
     }
+    if len(recent):
+        dd = recent / s.cummax().loc[DROP_FROM:] - 1
+        low = dd.idxmin()
+        peak = s.loc[:low].idxmax()
+        out["recent_drop"] = round(float(dd.min()), 4)
+        out["recent_drop_dates"] = [str(peak.date()), str(low.date())]
     out["data_through"] = str(s.index[-1].date())
     return out
 
@@ -158,6 +164,10 @@ def stocks_plan() -> dict | None:
     for k in ("in_sample", "out_of_sample", "all"):
         if p.get(k):
             d[k] = {"cagr": p[k]["cagr"], "max_drawdown": p[k]["max_drawdown"]}
+    if d.get("recent_drop_dates"):
+        d["recent_drop_dates"] = [x[:7] for x in d["recent_drop_dates"]]  # 月資料，只到月份
+    if bt.get("data_through"):
+        d["data_through"] = bt["data_through"]
     d["note"] = "個股資料在完整回測裡，這裡讀它的結果；一年內最大跌幅和套牢時間用月資料算，會略少算。"
     return d
 
@@ -180,7 +190,7 @@ def main() -> None:
     out = {"rule": rule.to_dict(), "rule_id": rule_id(rule.to_dict()), "plans": plans, "fill_rule": fills,
            "fill_note": "隔天開盤賣舊的；新的掛限價＝訊號收盤價×(1+cap)，當天沒買到就再隔一天開盤直接買。"}
     RESULTS_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    keep = ("name", "all", "out_of_sample", "worst_year", "longest_underwater_days", "recent_drop", "data_through")
+    keep = ("name", "all", "out_of_sample", "worst_year", "longest_underwater_days", "recent_drop", "recent_drop_dates", "data_through")
     front = {"rule_id": out["rule_id"], "plans": {k: {f: v.get(f) for f in keep} for k, v in plans.items()},
              "fill_rule": fills.get("0.02")}
     FRONT_PATH.write_text(json.dumps(front, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

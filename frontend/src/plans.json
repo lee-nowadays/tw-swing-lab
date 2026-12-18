@@ -17,6 +17,10 @@
       },
       "longest_underwater_days": 708,
       "recent_drop": -0.3781,
+      "recent_drop_dates": [
+        "2026-10-06",
+        "2026-11-20"
+      ],
       "data_through": "2026-12-16"
     },
     "seventy": {
@@ -35,6 +39,10 @@
       },
       "longest_underwater_days": 695,
       "recent_drop": -0.4102,
+      "recent_drop_dates": [
+        "2026-10-06",
+        "2026-11-20"
+      ],
       "data_through": "2026-12-16"
     },
     "all": {
@@ -53,6 +61,10 @@
       },
       "longest_underwater_days": 672,
       "recent_drop": -0.4516,
+      "recent_drop_dates": [
+        "2026-10-06",
+        "2026-11-20"
+      ],
       "data_through": "2026-12-16"
     },
     "hold0050": {
@@ -71,6 +83,10 @@
       },
       "longest_underwater_days": 749,
       "recent_drop": -0.2751,
+      "recent_drop_dates": [
+        "2026-10-06",
+        "2026-11-20"
+      ],
       "data_through": "2026-12-16"
     },
     "stocks": {
@@ -89,7 +105,11 @@
       },
       "longest_underwater_days": 546,
       "recent_drop": -0.388,
-      "data_through": "2026-12-31"
+      "recent_drop_dates": [
+        "2026-06",
+        "2026-12"
+      ],
+      "data_through": "2026-12-17"
     }
   },
   "fill_rule": {
