@@ -27,10 +27,10 @@
     },
     "pullback": {
       "pattern": "pullback",
-      "trail_ma": 20,
+      "trail_ma": 50,
       "max_stop": 0.1,
       "opts": {
-        "ma": 10,
+        "ma": 20,
         "tol": 0.03
       }
     },
@@ -70,10 +70,7 @@
     }
   },
   "kept": [
-    "pullback",
-    "breakout",
-    "revenue",
-    "institutional"
+    "breakout"
   ],
   "max_positions": 5,
   "core_weight": 0.7,
@@ -81,8 +78,9 @@
   "universe_top_n": 250,
   "stop_mode": "close",
   "rebalance": "none",
+  "skip_if_stop_capped": false,
   "meta": {
-    "backtest_at": "2026-12-18T02:58:57+00:00",
+    "backtest_at": "2026-12-18T12:29:05+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
   }

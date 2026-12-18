@@ -92,21 +92,21 @@
     "stocks": {
       "name": "七成跟規則＋個股（實驗）",
       "all": {
-        "cagr": 0.2725,
-        "max_drawdown": -0.4437
+        "cagr": 0.2978,
+        "max_drawdown": -0.4888
       },
       "out_of_sample": {
-        "cagr": 0.2942,
-        "max_drawdown": -0.4437
+        "cagr": 0.2882,
+        "max_drawdown": -0.4588
       },
       "worst_year": {
         "year": 2022,
-        "return": -0.3039
+        "return": -0.2667
       },
-      "longest_underwater_days": 546,
-      "recent_drop": -0.388,
+      "longest_underwater_days": 945,
+      "recent_drop": -0.4136,
       "recent_drop_dates": [
-        "2026-06",
+        "2026-05",
         "2026-12"
       ],
       "data_through": "2026-12-17"
