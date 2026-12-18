@@ -21,7 +21,7 @@
       <button v-if="form.id" type="button" class="danger" @click="remove(form)">刪掉</button>
     </div>
     <p class="muted full help">
-      停損價空白時，個股收盤跌破 20 日線會提醒；00631L 在 ETF 新買點轉弱時提醒換成 0050。
+      個股收盤跌破 20 日線、或跌破停損價，隔天會提醒賣。00631L 在加權跌破 200 日線下 2% 時提醒換成 0050；0050 在加權站回 200 日線上 2% 時提醒換成 00631L。
       美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
@@ -52,8 +52,13 @@
 
 <script setup>
 import { nextTick, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
+import { todayTaipei } from "../when.js";
+
+const route = useRoute();
+const router = useRouter();
 
 const rows = ref([]);
 const alertIds = ref(new Set());
@@ -109,7 +114,17 @@ async function remove(h) {
   closeForm();
   await load();
 }
-onMounted(load);
+// 從「今天」的「我買了」過來：表單先填好代號、股數、價格、停損和今天日期，改成實際成交的數字再按加入
+function prefill() {
+  const q = route.query;
+  if (!q.add) return;
+  const num = (v) => (v == null || v === "" ? null : Number(v));
+  openForm();
+  form.value = { ...empty(), stock_id: String(q.add), shares: num(q.shares), cost: num(q.cost), stop: num(q.stop), bought_on: todayTaipei() };
+  msg.value = "先幫你填好了，把股數和價格改成實際成交的，再按「加入」。";
+  router.replace({ query: {} });
+}
+onMounted(async () => { prefill(); await load(); });
 </script>
 
 <style scoped>

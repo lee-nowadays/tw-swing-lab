@@ -84,6 +84,11 @@ def test_today_and_holdings(client):
     assert t["ready"] and t["light"] in ("green", "yellow", "red")
     if t["light"] == "red":
         assert all(p["kind"] == "stock" for p in t["picks"])  # 紅燈不列 ETF，個股照自己的條件
+    # 核心 ETF 永遠告訴前端該拿哪一檔和價錢（空手的人也知道要買什麼）
+    assert t["core"]["target"] in ("0050", "00631L", None)
+    assert set(t["core"]["prices"]) == {"0050", "00631L"}
+    assert t["stale"] == (t["date"] < t["expected"])
+    assert t["health"]["failed_at"] is None and "tw_holidays" in t["calendar"]
     sid = "1101"
     r = client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000, "cost": 10, "stop": 1e6})
     hid = r.json()["id"]
@@ -138,3 +143,46 @@ def test_mirror_matches_database(engine, monkeypatch, tmp_path):
     n = len(db.read_df(mirror, select(db.prices)))
     daily.load_panel(engine, "2026-12-16")
     assert len(db.read_df(mirror, select(db.prices))) == n
+
+
+def test_failed_update_shows_on_today(client, engine, monkeypatch):
+    h = {"X-Api-Key": "secret"}
+    monkeypatch.setattr(db, "get_engine", lambda url=None: engine)
+    try:
+        raise RuntimeError("交易所連不上")
+    except RuntimeError:
+        daily.record_error("last_error")
+    t = client.get("/api/today", headers=h).json()
+    assert t["health"]["failed_at"]
+    db.set_kv(engine, "last_error", {})
+
+
+def test_holidays_saved_weekly(engine):
+    from datetime import date
+
+    class FakeHttp:
+        calls = 0
+
+        def json(self, url):
+            FakeHttp.calls += 1
+            return [{"Name": "開國紀念日", "Date": "1160101"}]
+
+    db.set_kv(engine, "tw_holidays", {})
+    daily.update_holidays(engine, date(2026, 12, 18), FakeHttp())
+    saved = db.get_kv(engine, "tw_holidays")
+    assert saved["days"] == ["2027-01-01"] and saved["fetched"] == "2026-12-18"
+    n = FakeHttp.calls
+    daily.update_holidays(engine, date(2026, 12, 20), FakeHttp())
+    assert FakeHttp.calls == n  # 一週內不重抓
+
+
+def test_etf_swap_alerts_both_ways(client, engine):
+    h = {"X-Api-Key": "secret"}
+    target = client.get("/api/today", headers=h).json()["core"]["target"]
+    if target is None:
+        return
+    other = "0050" if target == "00631L" else "00631L"
+    hid = client.post("/api/holdings", headers=h, json={"stock_id": other, "shares": 1000}).json()["id"]
+    alerts = client.get("/api/today", headers=h).json()["alerts"]
+    assert any(a["holding_id"] == hid and target in a["messages"][0] for a in alerts)
+    client.delete(f"/api/holdings/{hid}", headers=h)

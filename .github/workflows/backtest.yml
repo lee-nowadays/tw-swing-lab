@@ -69,6 +69,7 @@ jobs:
 
       - name: 回測
         if: ${{ steps.have.outputs.ok == 'true' }}
+        shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
         run: python -m twswing.research.backtest --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 存結果

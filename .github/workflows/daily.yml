@@ -79,6 +79,7 @@ jobs:
 
       - name: 更新
         if: ${{ !inputs.bootstrap }}
+        shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
         run: python -m twswing.web.daily ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 存本機資料

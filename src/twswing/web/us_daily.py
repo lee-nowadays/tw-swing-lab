@@ -258,6 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         return run()
     except Exception:  # noqa: BLE001
         traceback.print_exc()
+        from twswing.web.daily import record_error
+        record_error("us_last_error")
         return 1
 
 

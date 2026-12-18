@@ -30,7 +30,8 @@ from twswing.sim.engine import State, Trade
 from twswing.sim.portfolios import CONFIG_PATH, Context, StrategyConfig, new_state, portfolio_defs, run_portfolio
 from twswing.universe import is_common_stock
 from twswing.web import db
-from twswing.web.sources import DayData, fetch_exchange, fetch_finmind
+from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind
+from twswing.web.trading_calendar import fetch_tw_holidays
 
 TZ = ZoneInfo("Asia/Taipei")
 KEEP_DAYS = 760  # 資料庫留多少天（日曆天）的日K：200 日均線 + 52 週高點都夠用
@@ -178,9 +179,11 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
     stocks = [p for p in picks if p["kind"] == "stock"]
     if not stocks_follow_light:
         # 燈號只管 ETF，個股另外看自己的條件
-        if light == "red":
-            return "加權指數轉弱，ETF 今天不要新買，手上的 00631L 照規則換成 0050。"
-        return "加權指數在長期均線上，ETF 可以買 00631L。"
+        if target == "0050":
+            return "加權指數在 200 日線下，核心 ETF 拿 0050；手上的 00631L 照規則換成 0050。"
+        if target == "00631L":
+            return "加權指數在 200 日線上，核心 ETF 拿 00631L；手上的 0050 照規則換成 00631L。"
+        return "加權指數在 200 日線附近，核心 ETF 照舊。"
     if light == "red":
         return "加權指數轉弱，今天不要新買。手上的 00631L 照規則換成 0050。"
     if light == "yellow":
@@ -246,10 +249,38 @@ def publish_backtest(engine) -> None:
         db.set_kv(engine, "backtest", json.loads(RESULTS_PATH.read_text(encoding="utf-8")))
 
 
+def update_holidays(engine, today: date, http=None) -> None:
+    """台股休市日存進資料庫，網站用來判斷資料有沒有過期、下一個交易日是哪天。抓不到就沿用舊的。"""
+    saved = db.get_kv(engine, "tw_holidays", {}) or {}
+    fetched = saved.get("fetched")
+    if fetched and (today - date.fromisoformat(fetched)).days < 7:
+        return  # 一週抓一次就夠
+    days, notes = fetch_tw_holidays(http or Http(pause=1.0), today)
+    for n in notes:
+        print(n, flush=True)
+    if not days:
+        return
+    keep = (today - timedelta(days=60)).isoformat()
+    old = {d for d in saved.get("days", []) if d >= keep}
+    db.set_kv(engine, "tw_holidays", {"days": sorted(old | days), "fetched": today.isoformat()})
+
+
+def record_error(key: str) -> None:
+    """更新失敗時記下來，網站才會顯示「上次更新失敗」。資料庫本身連不上就只能靠 GitHub 的失敗通知。"""
+    try:
+        engine = db.get_engine()
+        db.init_db(engine)
+        db.set_kv(engine, key, {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                "error": traceback.format_exc(limit=1).strip().splitlines()[-1][:300]})
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def run(day: str | None = None, source: str = "auto", engine=None) -> int:
     engine = engine or db.get_engine()
     db.init_db(engine)
     day = day or today_taipei()
+    update_holidays(engine, date.fromisoformat(day))
     data = fetch_day(engine, day, source)
     if data.empty:
         print(f"{day} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}")
@@ -334,6 +365,7 @@ def main(argv: list[str] | None = None) -> int:
         return run(args.date, args.source)
     except Exception:  # noqa: BLE001
         traceback.print_exc()
+        record_error("last_error")
         return 1
 
 

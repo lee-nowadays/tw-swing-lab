@@ -24,6 +24,7 @@ from sqlalchemy import delete, select, update
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.web import db
+from twswing.web.trading_calendar import expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
 
 US_BACKTEST_PATH = Path(__file__).resolve().parents[3] / "results" / "us_backtest.json"
@@ -71,9 +72,10 @@ ETF_LIGHT_TEXT = {"green": "ETF 可以買", "yellow": "ETF 可以買", "red": "E
 def today():
     e = engine()
     md = db.read_df(e, select(db.market_daily).order_by(db.market_daily.c.date.desc()).limit(1))
+    holidays = tw_holidays(e)
     if md.empty:
         return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過", "us": us_today(e),
-                "alerts": holding_alerts(e, None)}
+                "alerts": holding_alerts(e, None), "calendar": calendar_info(holidays)}
     m = records(md)[0]
     day = m["date"]
     p = db.read_df(e, select(db.picks, db.stocks.c.name).select_from(
@@ -93,9 +95,39 @@ def today():
         "picks": records(p if m["light"] != "red" else p[p["kind"] == "stock"]),
         "alerts": holding_alerts(e, m),
         "updated_at": last_run.get("at"),
-        "stale": stale(day),
+        "expected": expected_tw_day(holidays),
+        "stale": day < expected_tw_day(holidays),
+        "health": run_health(last_run, db.get_kv(e, "last_error", None)),
+        "core": core_info(e, day, (m["detail"] or {}).get("etf_target")),
+        "calendar": calendar_info(holidays),
         "us": us_today(e),
     }
+
+
+def tw_holidays(e) -> set[str]:
+    saved = db.get_kv(e, "tw_holidays", {}) or {}
+    return set(saved.get("days", [])) if isinstance(saved, dict) else set()
+
+
+def calendar_info(holidays: set[str]) -> dict:
+    """前端算「下一個能下單的日子」用：未來幾個月的台股、美股休市日。台股抓不到時 tw_known 是 False。"""
+    today_ = date.today()
+    return {"tw_holidays": upcoming(holidays, today_), "tw_known": bool(holidays),
+            "us_holidays": upcoming(us_holidays_around(today_), today_)}
+
+
+def run_health(last_run: dict, last_error: dict | None) -> dict:
+    """上次更新之後有沒有失敗過，和這次更新裡沒抓到的部分（月營收、法人、除權息等）。"""
+    last_run = last_run or {}
+    failed = bool(last_error and last_error.get("at") and last_error["at"] > (last_run.get("at") or ""))
+    return {"failed_at": last_error["at"] if failed else None, "notes": last_run.get("notes") or []}
+
+
+def core_info(e, day: str, target: str | None) -> dict:
+    """核心 ETF：現在應該拿哪一檔，和兩檔當天的收盤價（算股數用）。"""
+    px = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close).where(db.prices.c.date == day)
+                    .where(db.prices.c.stock_id.in_(["0050", "00631L"])))
+    return {"target": target or None, "prices": {r.stock_id: float(r.close) for r in px.itertuples(index=False)}}
 
 
 def us_latest(e) -> dict | None:
@@ -117,13 +149,10 @@ def us_today(e) -> dict | None:
     if m is None:
         return None
     d = m["detail"] or {}
+    last_run = db.get_kv(e, "us_last_run", {}) or {}
     return {"date": m["date"], "on": bool(m["on"]), "exposure": m["exposure"], "summary": d.get("summary", ""),
-            "detail": d, "stale": stale(m["date"]), "updated_at": (db.get_kv(e, "us_last_run", {}) or {}).get("at")}
-
-
-def stale(day: str) -> bool:
-    """資料超過 4 天沒更新（排程可能停了）。"""
-    return (date.today() - date.fromisoformat(day)).days > 4
+            "detail": d, "expected": expected_us_day(), "stale": m["date"] < expected_us_day(),
+            "health": run_health(last_run, db.get_kv(e, "us_last_error", None)), "updated_at": last_run.get("at")}
 
 
 # ---------- 持倉 ----------
@@ -191,7 +220,9 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None) -> list[dict]:
         msgs = []
         if sid in ("00631L", "0050"):
             if target and sid != target and sid == "00631L":
-                msgs.append(f"ETF 新買點轉弱：00631L 換成{' 0050' if target == '0050' else '現金'}")
+                msgs.append(f"加權跌破 200 日線：00631L 換成{' 0050' if target == '0050' else '現金'}")
+            elif target == "00631L" and sid == "0050":
+                msgs.append("加權站回 200 日線：0050 換成 00631L")
         else:
             if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
                 msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")
