@@ -131,6 +131,8 @@ def test_06_no_lookahead_execution(synth):
     buy_a = [e for tr in a.trades for e in tr.events if e[3] == "buy" and e[0] == mkt.idx[t1]]
     buy_b = [e for tr in b.trades for e in tr.events if e[3] == "buy" and e[0] == mkt.idx[t1]]
     assert buy_a and [x[1] for x in buy_a] != [x[1] for x in buy_b]
+    # 只有成交價變：股數（限價＝前收×1.01 算的，下單前就知道）兩邊相同
+    assert [x[2] for x in buy_a] == [x[2] for x in buy_b]
 
 
 # ---------------------------------------------------------------- 7～8、38：分格
@@ -795,7 +797,9 @@ def test_network_calendar_vs_spy():
 # ---------------------------------------------------------------- 36、37：帳戶層級
 
 def _acc_inputs():
-    tw_days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2015-10-01", "2017-03-31")]
+    # 台股元旦休市：拿掉 1 月 1 日，讓 2016 第一個台股日（2016-01-04）美股、匯率也都有資料
+    tw_days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2015-10-01", "2017-03-31")
+               if d.strftime("%m-%d") != "01-01"]
     us_days = ucal.trading_days("2015-09-01", "2017-03-31")
     rng = np.random.default_rng(5)
     tw = pd.Series(np.cumprod(1 + rng.normal(0, 0.01, len(tw_days))), index=tw_days)
@@ -808,6 +812,9 @@ def test_36_account_level_timing():
     tw_days, tw, us, fx = _acc_inputs()
     w = {"a": 0.8, "u": 0.2}
     t = [d for d in tw_days if d.startswith("2016")][0]
+    assert t == "2016-01-04" and t in us.index and t in fx.index  # 三邊都有 t，改 t 當天的值才有意義
+    t1 = tw_days[tw_days.index(t) + 1]
+    assert t1 in us.index and t1 in fx.index
 
     def run(tw_, us_, fx_):
         log = []
@@ -818,16 +825,21 @@ def test_36_account_level_timing():
     tw2 = tw.copy()
     tw2[t] *= 1.5
     us2 = us.copy()
-    us2[us2.index >= t] *= 1.3
+    us2.loc[us2.index >= t] *= 1.3  # 在既有索引上改（含 t 當天），不新增資料
     fx2 = fx.copy()
-    fx2[t] = 99.0
+    fx2.loc[t] = 99.0
+    assert list(us2.index) == list(us.index) and list(fx2.index) == list(fx.index)
     _, log1 = run(tw2, us, fx)
-    _, log2 = run(tw, us2, fx)
-    _, log3 = run(tw, us, fx2)
+    s2, log2 = run(tw, us2, fx)
+    s3, log3 = run(tw, us, fx2)
     first = [x for x in log0 if x["date"] == t][0]
     for lg in (log1, log2, log3):
         x = [y for y in lg if y["date"] == t][0]
         assert x["units"] == first["units"] and x["decision_total"] == first["decision_total"]
+    # 帳戶日淨值：t 當天的美股收盤、DEXTAUS 改了，t 的淨值不變（用 US < t、FX < t），t+1 才變
+    for s_ in (s2, s3):
+        assert s_.loc[:t].equals(s0.loc[:t])
+        assert s_.loc[t1] != s0.loc[t1]
     # 匯率缺日用之前最近一天
     miss = [d for d in ucal.trading_days("2015-09-01", "2017-03-31") if d not in fx.index][0]
     nxt = tw_days[tw_days.index(miss) + 1] if miss in tw_days else None
@@ -888,8 +900,10 @@ def test_57_d10_answer_file(tmp_path):
     assert m.d10_limit(p) == (None, {"answered": False, "file": str(p), "note": "答案檔不存在"})
     p.write_text(json.dumps({"answers": [{"max_loss_wan": 40, "time": "2026-12-20T10:00"},
                                          {"max_loss_wan": 50, "time": "2026-12-22T10:00"}]}), encoding="utf-8")
-    lim, info = m.d10_limit(p)
+    lim, info = m.d10_limit(p, want_first_sha=None)
     assert lim == pytest.approx(0.40) and info["changed"] and info["first"]["max_loss_wan"] == 40
+    with pytest.raises(rd.DataAbort, match="第一筆"):  # 第一筆被改過（雜湊不符）→ 中止
+        m.d10_limit(p)
     # 登記只指向這一個答案檔、沒有其他「能接受跌多少」欄位
     blob = json.dumps(REG, ensure_ascii=False)
     assert blob.count("r4_h1_q3_answer.json") >= 1
@@ -995,3 +1009,201 @@ def test_qqq200_reconcile(synth, tmp_path):
     r = m.reconcile_qqq200(curve, mkt, rf, "2022-01-03", 0.3, p)
     assert r["done"] and r["period"] == ["2022-01-03", "2023-02-28"] and r["flag"]
     assert m.reconcile_qqq200(curve, mkt, rf, "2022-01-03", 0.3, tmp_path / "none.json")["done"] is False
+
+
+# ---------------------------------------------------------------- 端到端（審查必改 1）：真登記檔、合成 CSV、走 main
+
+def _write_inputs(tmp_path, px, cal):
+    d = tmp_path / "data"
+    d.mkdir()
+    files = {"prices": d / "r4_u1_prices.csv", "fx": d / "r4_u1_fx.csv", "rf": d / "r4_u1_rf.csv"}
+    to_long(px).to_csv(files["prices"], index=False)
+    pd.DataFrame({"date": cal, "usdtwd": 30.0}).to_csv(files["fx"], index=False)
+    # DTB3 缺幾天、^IRX 補（單位一致）
+    rf = pd.DataFrame({"date": cal, "dtb3": 2.0, "irx": 2.05})
+    rf.loc[100:102, "dtb3"] = np.nan
+    rf.to_csv(files["rf"], index=False)
+    meta = {"files": {k: {"path": str(p), "sha256": rd.sha256_file(p)} for k, p in files.items()},
+            "yfinance_version": REG["data"]["yfinance_version"], "pandas_version": pd.__version__}
+    (d / "r4_u1_data_meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    return files
+
+
+def test_end_to_end_main(synth, tmp_path, monkeypatch):
+    """main → run_from_files → run_all → assemble，用真的登記檔（登記裡每個被讀到的鍵都會走過）和分支上的答案檔。"""
+    tw = make_tw()
+    monkeypatch.setattr(m, "tw_inputs", lambda: (tw, list(tw["etf_rule"].index)))
+    files = _write_inputs(tmp_path, synth["px"], synth["cal"])
+    out = tmp_path / "out" / "r4_u1.json"
+    rc = m.main(["--prices-csv", str(files["prices"]), "--fx-csv", str(files["fx"]), "--rf-csv", str(files["rf"]),
+                 "--out", str(out)])
+    assert rc == 0 and out.exists()
+    res = json.loads(out.read_text(encoding="utf-8"))
+    assert res["evaluation"]["status"] in ("模擬實驗", "移除")
+    assert res["registration"]["sha256"] == m.REG_SHA256
+    assert res["data"]["rf"]["irx_fill_days"] == 3
+    # 分支上的答案檔（r4-risk 1ae2cb5）：第一筆 max_loss_wan 是 null → D10 只報告
+    assert m.ANSWER_PATH.exists()
+    assert res["d10_answer"]["reply_without_number"] is True and res["d10_answer"]["answered"] is False
+    assert res["evaluation"]["D10"]["gating"] is False and "沒給上限數字" in res["evaluation"]["D10"]["note"]
+    assert "d10_oos_report_only" in res["report_only"]
+
+
+def test_57b_d10_answer_without_number(tmp_path):
+    """審查必改 2：第一筆 max_loss_wan 是 null／非數字 → 不當掉、照沒答（只報告），不自動挑後來的數字。"""
+    p = tmp_path / "r4_h1_q3_answer.json"
+    real = json.loads(m.ANSWER_PATH.read_text(encoding="utf-8"))  # 分支上的答案檔（r4-risk 1ae2cb5）
+    assert real["answers"][0]["max_loss_wan"] is None
+    assert m.answer_sha256(real["answers"][0]) == m.ANSWER0_SHA256
+    # (1) null（就是分支上的檔，用寫死的雜湊核對）
+    lim, info = m.d10_limit(m.ANSWER_PATH)
+    assert lim is None and info["answered"] is False and info["reply_without_number"] is True
+    assert "沒給上限數字" in info["note"] and "later_numeric_answers" not in info
+    assert set(info["first"]) == {"max_loss_wan", "time"}  # 不轉載自由文字欄（附註有禁用字「建議」）
+    words = REG["account_level"]["forbidden_words_when_assumption"]
+    assert m.check_words(m.json_safe(info), words) == []
+    ev = m.evaluate(base_main(d10_limit=lim, d10_note=info["note"]), THR)
+    assert ev["D10"]["gating"] is False and ev["D10"]["pass"] is None and "沒給上限數字" in ev["D10"]["note"]
+    assert "還沒答" not in ev["D10"]["note"]
+    # (2) null＋後來追加 40 → 仍不擋，列出 40
+    two = {"answers": [real["answers"][0], {"max_loss_wan": 40, "time": "2026-12-25T10:00:00Z"}]}
+    p.write_text(json.dumps(two, ensure_ascii=False), encoding="utf-8")
+    lim, info = m.d10_limit(p)
+    assert lim is None and info["reply_without_number"] is True
+    assert [x["max_loss_wan"] for x in info["later_numeric_answers"]] == [40] and "later_note" in info
+    ev = m.evaluate(base_main(d10_limit=lim, d10_note=info["note"]), THR)
+    assert ev["D10"]["gating"] is False
+    # (3) 非數字（"30%"、布林、0、負數）→ 同 null，不解析
+    for bad in ("30%", "30", True, 0, -5, float("nan")):
+        p.write_text(json.dumps({"answers": [{"max_loss_wan": bad}]}), encoding="utf-8")
+        lim, info = m.d10_limit(p, want_first_sha=None)
+        assert lim is None and info["reply_without_number"] is True, bad
+
+
+# ---------------------------------------------------------------- 審查建議 S6：規格寫死的口徑，各補一條斷言
+
+def test_s6_rf_uses_strictly_before():
+    days = ["2020-01-02", "2020-01-03", "2020-01-06"]
+    rf_y = pd.Series([1.0, 5.0, 9.0], index=days)  # t 當天的值不能用
+    got = m.rf_daily(days, rf_y)
+    assert got[0] == pytest.approx((1.01) ** (1 / 365) - 1, abs=1e-15)  # 01-03 用 01-02
+    assert got[1] == pytest.approx((1.05) ** (3 / 365) - 1, abs=1e-15)  # 01-06 用 01-03，Δ＝3 天
+
+
+def test_s6_ratio_branch_at_zero():
+    # 基準比值剛好 0 → 走「比分子」分支（規格：基準比值 ≤ 0）
+    assert m.ratio_pass(-1.0, 0.05, 0.0, 0.01, 1.10)
+    assert not m.ratio_pass(1.0, 0.0, 0.0, 0.01, 1.10)
+    assert m.ratio_pass_max(-1.0, 0.05, (0.0, 0.01), (-0.5, 0.02), 1.10)
+
+
+def test_s6_d9b_strictly_higher():
+    acc = {"after": M_(0.07, -0.2, 0.6, 0.05), "current": M_(0.06, -0.19, 0.6, 0.04), "is_assumption": False}
+    ev = m.evaluate(base_main(account=acc), THR)
+    assert ev["D9b"]["sharpe"] is False and not ev["D9b"]["pass"]  # 相等不算「較高」
+    acc["after"] = dict(acc["after"], excess_sharpe=0.6000001)
+    assert m.evaluate(base_main(account=acc), THR)["D9b"]["sharpe"] is True
+
+
+def test_s6_sharpe_ddof_and_annualization():
+    r = np.array([0.01, -0.005, 0.002, 0.004])
+    rf = np.zeros(4)
+    sh, num = m.excess_sharpe(r, rf)
+    x = r - rf
+    mean = x.sum() / 4
+    sd = math.sqrt(((x - mean) ** 2).sum() / 3)  # ddof＝1
+    assert sh == pytest.approx(mean / sd * math.sqrt(250), rel=1e-12)  # √250，不是 √252
+    assert num == pytest.approx(mean * 250, rel=1e-12)
+
+
+def test_s6_limit_open_equals_limit():
+    # 開盤剛好＝限價 → 開盤成交（不靠盤中高低；最低價壞掉也一樣成交）
+    pc = 100.0
+    lim_b, lim_s = pc * 1.01, pc * 0.99
+    assert m.fill_limit("buy", pc, lim_b, lim_b, float("nan"), 1.01) == lim_b
+    assert m.fill_limit("sell", pc, lim_s, float("nan"), lim_s, 0.99) == lim_s
+
+
+def test_s6_irx_unit_check_exact():
+    cal = ucal.trading_days("2020-01-01", "2021-06-30")
+    dtb3 = pd.Series(1.0, index=cal).drop(cal[300:303])
+    with pytest.raises(rd.DataAbort, match="單位"):  # 平均絕對差剛好＝門檻 → 中止（規格「≥ 0.2」）
+        rd.build_rf(dtb3, pd.Series(1.25, index=cal), cal, 250, 0.25, 5)
+    rd.build_rf(dtb3, pd.Series(1.125, index=cal), cal, 250, 0.25, 5)
+
+
+def test_s6_rebalance_band_exact():
+    assert m.needs_rebalance({"SPY": 0.61 - 0.6, "IEF": 0.39 - 0.4}, 0.01)  # 剛好 1pp → 動
+    assert m.needs_rebalance({"SPY": 0.01 - 5e-13, "IEF": -(0.01 - 5e-13)}, 0.01)  # 浮點誤差內 → 動
+    assert not m.needs_rebalance({"SPY": 0.01 - 1e-9, "IEF": -(0.01 - 1e-9)}, 0.01)
+
+
+def test_s6_qqq200_trades_next_open():
+    days = ucal.trading_days("2020-01-01", "2020-03-31")
+    n = len(days)
+    px = tiny_px(days, {"SPY": [100.0] * n, "QQQ": [100.0] * n})
+    mkt = m.Market(px)
+    k = 20
+    exp = pd.Series([0.0] * k + [1.0] * 10 + [0.0] * (n - k - 10), index=days)  # days[k] 收盤才出訊號
+    r = m.exposure_sim(mkt, "QQQ", exp, pd.Series(0.0, index=days), days[0], None, 10000.0, 0.0, 0.3, 0.7)
+    assert r["trades"][0]["buy"] == days[k + 1]  # 隔天開盤才進場
+    assert r["trades"][0]["sell"] == days[k + 11]  # 出場也是訊號隔天開盤
+
+
+def test_s6_account_final_fx_cost():
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2016-03-01", "2017-03-31")]
+    us = pd.Series(1.0, index=ucal.trading_days("2016-02-01", "2017-03-31"))
+    fx = pd.Series(30.0, index=us.index)
+    s = m.account_level(days, {"u": ("USD", us)}, {"u": 1.0}, fx, days[0], days[-1], 0.001, 0.0, 0.0)
+    assert s.iloc[-2] == pytest.approx(1_000_000 * 0.999)
+    assert s.iloc[-1] == pytest.approx(1_000_000 * 0.999 * 0.999)  # 期末美元換回台幣也扣
+
+
+def test_s6_month_end_cancel_drops_old_order():
+    days = ucal.trading_days("2019-12-01", "2020-04-30")
+    n = len(days)
+    base = {t: [100.0] * n for t in ("SPY", "QQQ", "TLT", "GLD", "SHY")}
+    g = 100 * 1.03 ** np.arange(n)
+    base["GLD"] = list(g)
+    px = tiny_px(days, base, opens={"GLD": np.r_[g[0], g[:-1] * 1.02]}, lows={"GLD": np.r_[g[0], g[:-1] * 1.02]})
+    spec = m.RotationSpec(1, 1, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+    res = m.simulate(m.Market(px), spec, BASE, EXE, 30000.0, "2020-01-31", "2020-03-31")
+    assert [s["targets"] for s in res.signals] == [["GLD"], ["GLD"]]
+    assert res.log["cancelled"] == 1 and res.log["unfilled_at_end"] == 1  # 舊單撤掉，只剩新的一張
+
+
+def test_s6_idle_cash_uses_month_end_close():
+    """閒置現金判斷用月底 M 當天收盤；M 之後的價格不能影響 M 的下單。"""
+    days = ucal.trading_days("2020-01-01", "2020-04-30")
+    n = len(days)
+    i_ex = days.index("2020-02-10")
+    i_me = days.index("2020-02-28")
+    dv = np.zeros(n)
+    dv[i_ex] = 30.0  # 100 股×30×0.7＝2,100 → 現金 2,200 ≥ max(1,500, 一股＋手續費)
+    close = np.full(n, 100.0)
+    close[i_me + 1] = 3000.0  # M 隔天收盤暴漲（M 當天下單時不可能知道）
+    px = tiny_px(days, {"SPY": close}, divs={"SPY": dv})
+    res = m.simulate(m.Market(px), m.WeightsSpec({"SPY": 1.0}, rebalance=False), m.Costs(0.0, 0.0, 0.0), EXE,
+                     10100.0, "2020-01-31", "2020-03-31")
+    buys = [e for tr in res.trades for e in tr.events if e[3] == "buy"]
+    assert [e[0] for e in buys] == [days.index("2020-02-03"), i_me + 1]  # 建倉、M 隔天開盤加買
+    assert buys[1][2] == 2200 // 101
+
+
+def test_s6_idle_cash_rotation_uses_month_end_close():
+    """同上，輪動那條路（持有標的不換時的加買）。"""
+    days = ucal.trading_days("2019-11-01", "2020-04-30")
+    n = len(days)
+    i_ex = days.index("2020-02-10")
+    i_me = days.index("2020-02-28")
+    spy = 100 * 1.0005 ** np.arange(n)
+    spy[i_me + 1] = 3000.0
+    dv = np.zeros(n)
+    dv[i_ex] = 30.0
+    down = list(100 * 0.999 ** np.arange(n))
+    px = tiny_px(days, {"SPY": spy, "QQQ": down, "TLT": down, "GLD": down, "SHY": [100.0] * n}, divs={"SPY": dv})
+    spec = m.RotationSpec(1, 1, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+    res = m.simulate(m.Market(px), spec, m.Costs(0.0, 0.0, 0.0), EXE, 10000.0, "2019-12-31", "2020-03-31")
+    assert [s["targets"] for s in res.signals[:3]] == [["SPY"], ["SPY"], ["SPY"]]
+    buys = [e[0] for tr in res.trades for e in tr.events if e[3] == "buy"]
+    assert i_me + 1 in buys  # M 當天收盤判斷要加買 → M 隔天開盤成交

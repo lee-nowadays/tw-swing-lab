@@ -34,6 +34,9 @@ RESULTS_PATH = ROOT / "results" / "r4_u1.json"
 ANSWER_PATH = ROOT / "config" / "r4_h1_q3_answer.json"
 # 事前登記 d6914a9（已凍結）：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
 REG_SHA256 = "239ddbbcc31113bf37eac428703b41ee43b274ad211a9d0339410acbdd3111ad"
+# 答案檔（r4-risk 1ae2cb5 帶進來）第一筆的 sha256（answer_sha256）：D10 只用第一筆，第一筆不得改。
+# 不用 git 歷史核對，因為 CI checkout 是 fetch-depth 1。
+ANSWER0_SHA256 = "72a85434972eca31c86c1ebd3a27f78de8ee8103f912149d9dac2425c134ca33"
 
 
 class Refuse(RuntimeError):
@@ -153,6 +156,11 @@ def settle_date(cal: list[str], d: str, schedule: list[dict]) -> str | None:
 def dividend_owner(cal: list[str], ex_date: str) -> str:
     """股利歸「除息日前一個交易日收盤時」的持股：回傳那一天。"""
     return cal[cal.index(ex_date) - 1]
+
+
+def needs_rebalance(dev: dict, band: float) -> bool:
+    """多資產基準年度再平衡：任一檔偏離 ≥ band 才動（偏離 < 1 個百分點不動）；1e-12 吸收浮點誤差。"""
+    return max(abs(x) for x in dev.values()) >= band - 1e-12
 
 
 def idle_topup(cash: float, price: float, costs: "Costs", exe: "Exec") -> bool:
@@ -420,7 +428,7 @@ def simulate(mkt: Market, spec, costs: Costs, exe: Exec, capital: float, first_s
         tot = sum(vals.values()) + b.cash + sum(a for _, a in b.pending)
         dev = {t: vals[t] / tot - w[t] for t in w}
         january = i + 1 < len(cal) and cal[i + 1][5:7] == "01"
-        if spec.rebalance and january and max(abs(x) for x in dev.values()) >= spec.band - 1e-12:
+        if spec.rebalance and january and needs_rebalance(dev, spec.band):
             for t in w:
                 if dev[t] > 0:
                     n = int(math.floor((vals[t] - tot * w[t]) / float(mkt.c[t][i])))
@@ -741,7 +749,8 @@ class MainMetrics:
     grid: dict  # "L,N" → {"is": 策略指標, "halves": [策略, 策略]}
     d9a: dict  # {"corr", "qqq200_is", "qqq200_halves"}
     account: dict  # {"after", "current", "is_assumption"}
-    d10_limit: float | None  # 小數（0.4＝40%）；None＝沒答
+    d10_limit: float | None  # 小數（0.4＝40%）；None＝沒答或答了但沒給數字
+    d10_note: str | None = None  # 沒有上限時 D10 的說明（None＝用「還沒答」）
 
 
 @dataclass(frozen=True)
@@ -841,7 +850,8 @@ def evaluate(main: MainMetrics, thr: dict) -> dict:
                       "note": "配置是評估假設：進模擬時只報告，談真錢前用實際配置代入一次" if acc["is_assumption"] else ""}
         # D10
         if main.d10_limit is None:
-            res["D10"] = {"pass": None, "gating": False, "note": "能接受跌多少還沒答：進模擬時只報告；談真錢前必須答並通過",
+            res["D10"] = {"pass": None, "gating": False,
+                          "note": main.d10_note or "能接受跌多少還沒答：進模擬時只報告；談真錢前必須答並通過",
                           "mdd": a["mdd"]}
         else:
             res["D10"] = {"pass": bool(a["mdd"] >= -main.d10_limit), "gating": True, "limit": main.d10_limit,
@@ -873,8 +883,31 @@ def thresholds_from(reg: dict) -> dict:
 
 # ================================================================ D10 上限（跟第 1 題共用的答案檔）
 
-def d10_limit(path: str | Path = ANSWER_PATH) -> tuple[float | None, dict]:
-    """config/r4_h1_q3_answer.json 的第一筆答案：X 萬／每 100 萬＝X%。不存在或沒有答案 → None（當作沒答）。"""
+def answer_sha256(answer: dict) -> str:
+    """一筆答案的 sha256（鍵排序、不轉義、緊湊分隔），用來核對答案檔第一筆沒被改過。"""
+    raw = json.dumps(answer, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _limit_number(x) -> float | None:
+    """max_loss_wan 要是 0＜X≤100 的數字（X 萬／每 100 萬）；null、字串（例如 "30%"）、布林、其他 → None，不解析。"""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    x = float(x)
+    return x if math.isfinite(x) and 0 < x <= 100 else None
+
+
+D10_NO_NUMBER_NOTE = ("使用者有回答但沒給上限數字（回答的是實際已賠的幅度，不是上限）：D10 進模擬時只報告；"
+                      "談真錢前必須拿到數字並通過")
+
+
+def d10_limit(path: str | Path = ANSWER_PATH, want_first_sha: str | None = ANSWER0_SHA256) -> tuple[float | None, dict]:
+    """config/r4_h1_q3_answer.json 的第一筆答案：X 萬／每 100 萬＝X%。
+    - 不存在或沒有答案 → None（當作沒答）；
+    - 第一筆的 sha256 ≠ want_first_sha → 中止（第一筆不得改；None＝不核對，測試用）；
+    - 第一筆沒有上限數字（null、非數字、不是 0＜X≤100）→ None，標 reply_without_number（照沒答處理，不從原話推數字）；
+      後面追加的數字只列在 later_numeric_answers，不自動挑（規格只說用第一筆）。
+    輸出只帶 max_loss_wan、time，不抄答案檔的自由文字欄（原話、附註另在答案檔，輸出不轉載）。"""
     p = Path(path)
     if not p.exists():
         return None, {"answered": False, "file": str(path), "note": "答案檔不存在"}
@@ -883,9 +916,22 @@ def d10_limit(path: str | Path = ANSWER_PATH) -> tuple[float | None, dict]:
     if not ans:
         return None, {"answered": False, "file": str(path), "note": "答案檔沒有答案"}
     first = ans[0]
-    x = float(first["max_loss_wan"])
-    return x / 100.0, {"answered": True, "file": str(path), "first": first, "n_answers": len(ans),
-                       "changed": len(ans) > 1}
+    sha = answer_sha256(first)
+    if want_first_sha is not None and sha != want_first_sha:
+        raise rd.DataAbort(f"答案檔第一筆 sha256 {sha[:12]}… 跟程式寫死的 {want_first_sha[:12]}… 不同（第一筆不得改）")
+    info = {"file": str(path), "first": {k: first.get(k) for k in ("max_loss_wan", "time")}, "first_sha256": sha,
+            "n_answers": len(ans), "changed": len(ans) > 1}
+    x = _limit_number(first.get("max_loss_wan"))
+    if x is None:
+        info.update(answered=False, reply_without_number=True, note=D10_NO_NUMBER_NOTE)
+        later = [{"index": k, "max_loss_wan": a.get("max_loss_wan"), "time": a.get("time")}
+                 for k, a in enumerate(ans[1:], start=1) if _limit_number(a.get("max_loss_wan")) is not None]
+        if later:
+            info["later_numeric_answers"] = later
+            info["later_note"] = "第一筆沒數字、後來有數字，用哪筆要規格決定（程式不自動挑，D10 仍只報告）"
+        return None, info
+    info.update(answered=True, reply_without_number=False)
+    return x / 100.0, info
 
 
 # ================================================================ 前瞻（7.3）、E10
@@ -1153,7 +1199,8 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
     limit, d10_info = d10_limit(answer_path)
     main = MainMetrics(is_=is_, halves=hv, stress_is=stress_is, oos=oos, grid=grid,
                        d9a={"corr": corr, "qqq200_is": q_is, "qqq200_halves": q_h},
-                       account=account.get("gate", {}), d10_limit=limit)
+                       account=account.get("gate", {}), d10_limit=limit,
+                       d10_note=d10_info.get("note") if d10_info.get("reply_without_number") else None)
     ev = evaluate(main, thresholds_from(reg))
     fw = reg["forward"]
     wcfg = fw["windows"]
@@ -1174,7 +1221,18 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
         return out
     out["report"] = ReportOnly(report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, account,
                                            qsim, base_c, exe))
+    if account:
+        out["report"].data["d10_oos_report_only"] = d10_oos_report(account, limit)
     return out
+
+
+def d10_oos_report(account: dict, limit: float | None) -> dict:
+    """D10 的樣本外（2022–）帳戶層級最大跌幅。登記的 D10 只判樣本內；這裡只報告，不進判定。"""
+    is_mdd = account["gate"]["after"]["mdd"]
+    oos_mdd = account["oos"]["after"]["mdd"]
+    return {"is_mdd": is_mdd, "oos_mdd": oos_mdd, "worst_mdd": min(is_mdd, oos_mdd), "limit": limit,
+            "oos_pass": None if limit is None else bool(oos_mdd >= -limit),
+            "note": "登記的 D10 只判樣本內（已凍結）；樣本外只報告。談真錢（E9）前拿到上限數字時，樣本內、樣本外取較深的一起看"}
 
 
 def monthly_excess_corr(a: pd.Series, b: pd.Series, spy: pd.Series, mkt: Market, start: str, end: str) -> float:
@@ -1294,7 +1352,11 @@ def report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, ac
         out["close_fill"] = "沒觸發（成交日開盤價可疑比例都 ≤ 門檻）"
     vz = rd.volume_zero(px, tds)
     out["volume_zero"] = {t: {"n_days": len(v["days"]), "on_trade_dates": v["on_trade_dates"]} for t, v in vz.items()}
-    out["proxy_long_history"] = "沒做：代理資料（VUSTX、VFITX、GC=F）沒有下載（合成、只報告）"
+    out["proxy_long_history"] = "沒做：長歷史代理版（VUSTX、VFITX、GC=F）沒有實作，也沒有下載（規格 7.4 只報告、0 次試驗）"
+    out["account_level_approximation"] = (
+        "帳戶層級是近似：再平衡成交價用台股 t−1 收盤、美股 US 日期 < t 的收盤（決策價），不是規格 1.3 的台股 t 開盤、"
+        "美股 3.3 限價；U1 份額用淨值縮放，不付美股手續費、不算整股。決策價都在 t 之前已知（不偷看）。"
+        "D9(b)、D10 現在都不擋；變成門檻之前要補實作或改登記寫明")
     out["drawdown_events"] = {
         name: {f"{a}~{z}": _event(c.curve, a, z) for a, z in reg["report_only"]["drawdown_events"]}
         for name, c in (("main", main_run), ("6040", bench["6040"]), ("ew4", bench["ew4"]), ("spy", bench["spy"]))}
@@ -1380,7 +1442,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(json_safe(result), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"寫好 {a.out}：{result['evaluation']['status']}")
+    print(f"寫好 {a.out}（判定只在輸出檔裡，不印在執行記錄）")
     return 0
 
 
@@ -1419,7 +1481,7 @@ def run_from_files(reg: dict, sha: str, files: dict, meta: dict | None) -> dict:
     d = reg["data"]["rf_fallback"]
     rf_y, rf_info = rd.build_rf(pd.to_numeric(rf_raw["dtb3"], errors="coerce"),
                                 pd.to_numeric(rf_raw["irx"], errors="coerce"), cal,
-                                d["unit_check_days"], d["unit_check_max_mean_abs_pp"], d["max_gap_trading_days"])
+                                d["unit_check_days"], d["unit_check_max_mean_abs_diff_pp"], d["max_gap_trading_days"])
     meta = meta if meta is not None else read_meta(files)
     yv = meta.get("yfinance_version")
     if yv != reg["data"]["yfinance_version"]:
