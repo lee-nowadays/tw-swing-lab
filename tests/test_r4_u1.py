@@ -764,6 +764,11 @@ def test_e10_registration_amendment2():
     assert e["amendment"]["number"] == 2 and e["amendment"]["original_registration"] == "d6914a9"
     assert "一路跑全期（2005-12-30～最後完整月底）四段" in REG["thresholds"]["D10"]["s_u1"]["mdd_deepest"]
     assert m.MDD_SEGMENTS == ("is", "oos_cut", "oos_fresh", "full")
+    # 修訂 2 補正：floor、freeze 也是四段；整份登記不再出現「三段」
+    s = REG["thresholds"]["D10"]["s_u1"]
+    assert "最大跌幅照 mdd_deepest 四段取最深" in s["floor"] and "三段" not in s["floor"]
+    assert "U1、SPY、QQQ 的最大跌幅（四段和最深）" in s["freeze"] and "三段" not in s["freeze"]
+    assert "三段" not in m.REG_PATH.read_text(encoding="utf-8")
 
 
 def test_e10_dd_uses_daily_close():
@@ -775,13 +780,36 @@ def test_e10_dd_uses_daily_close():
     r = m.e10(daily, me, me, -0.2, [], 0, cfg)
     assert r["dd"] == pytest.approx(-0.40) and r["dd_trigger"] and r["remove"]  # 只看月底是 −5%，不會觸發
     assert r["dd_freq"] == "daily_close" and r["dd_limit"] == pytest.approx(-0.30)
-    # 傳月底淨值當日淨值、或兩者對不上 → 拒絕
+    # 月底淨值跟日淨值在月底那天對不上、日淨值點數比月底淨值少、backtest_mdd 不是負數 → 拒絕
+    # （把月底淨值同時當日淨值傳進來擋不住，要由呼叫端用交易日曆核對，見分析師 adv2-amend2-review.md 第 3 節）
     with pytest.raises(ValueError, match="對不上"):
         m.e10(daily, me * 1.01, me, -0.2, [], 0, cfg)
     with pytest.raises(ValueError, match="每個交易日"):
         m.e10(me.iloc[:2], me, me, -0.2, [], 0, cfg)
     with pytest.raises(ValueError, match="負數"):
         m.e10(daily, me, me, 0.2, [], 0, cfg)
+
+
+def test_e10_lag_uses_month_end_not_daily():
+    """登記 lag_rule「連續 6 個月底」：落後 60/40 那條用月底淨值，不是日淨值（分析師 adv2-amend2-review.md N1）。
+    日淨值≠月底淨值：每個月底落後 16 個百分點，月中拉回不落後；用月底 → 連 6 個月觸發，用日淨值 → 每天重設、不觸發。"""
+    cfg = REG["forward"]["e10"]
+    me_days = ["2027-01-29", "2027-02-26", "2027-03-31", "2027-04-30", "2027-05-28", "2027-06-30", "2027-07-30"]
+    mid_days = ["2027-02-12", "2027-03-15", "2027-04-15", "2027-05-14", "2027-06-15", "2027-07-15"]
+    daily = pd.Series({me_days[0]: 1.0, **{d: 1.0 for d in mid_days}, **{d: 0.84 for d in me_days[1:]}}).sort_index()
+    me = daily.loc[me_days]
+    b = pd.Series(1.0, index=me_days)
+    assert len(daily) > len(me) and not daily.equals(me)
+    r = m.e10(daily, me, b, -0.2, [], 0, cfg)
+    assert r["lag_months"] == 6 and r["lag_trigger"] and r["remove"]
+    assert r["dd"] == pytest.approx(-0.16) and not r["dd_trigger"]
+    # 對照：只差最後一個月底不落後 → 5 個月，不觸發
+    me5 = me.copy()
+    me5.iloc[-1] = 1.0
+    daily5 = daily.copy()
+    daily5.loc[me_days[-1]] = 1.0
+    r5 = m.e10(daily5, me5, b, -0.2, [], 0, cfg)
+    assert r5["lag_months"] == 5 and not r5["lag_trigger"] and not r5["remove"]
 
 
 def test_e10_dd_equal_does_not_trigger():
@@ -1531,3 +1559,24 @@ def test_forward_reference_backtest_mdd_is_s_u1_deepest(synth, monkeypatch):
     r = m.run_all(REG, synth["px"], synth["fx"], synth["rf"], answer_path="/nonexistent/answer.json", light=True)
     assert r["forward_reference"]["backtest_mdd"] == -0.987
     assert r["main"].is_["strategy"]["mdd"] != -0.987
+
+
+def test_freeze_e10_backtest_mdd_is_s_u1_deepest(synth, tmp_path, monkeypatch):
+    """修訂 2：凍結欄位 d10_s_u1_freeze.e10_backtest_mdd、forward_reference.backtest_mdd 都＝evaluation.D10.s_u1.u1.mdd_deepest，
+    不是樣本內 MDD（分析師 adv2-amend2-review.md N6：合成資料裡兩者剛好相同，要把四段最深改成別的數才分得出來）。"""
+    real = m.d10_s_u1_report
+
+    def fake(*a, **k):
+        out = real(*a, **k)
+        out["u1"]["mdd_deepest"] = -0.987
+        return out
+
+    monkeypatch.setattr(m, "d10_s_u1_report", fake)
+    tw = make_tw()
+    monkeypatch.setattr(m, "tw_inputs", lambda: (tw, list(tw["etf_rule"].index)))
+    files = _write_inputs(tmp_path, synth["px"], synth["cal"])
+    res = m.run_from_files(REG, m.REG_SHA256, files, None)
+    assert res["evaluation"]["D10"]["s_u1"]["u1"]["mdd_deepest"] == -0.987
+    assert res["d10_s_u1_freeze"]["e10_backtest_mdd"] == -0.987
+    assert res["data"]["forward_reference"]["backtest_mdd"] == -0.987
+    assert res["main_version"]["is"]["strategy"]["mdd"] != -0.987

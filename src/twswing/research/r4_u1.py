@@ -35,7 +35,7 @@ RESULTS_PATH = ROOT / "results" / "r4_u1.json"
 ANSWER_PATH = ROOT / "config" / "r4_h1_q3_answer.json"
 # 事前登記 d6914a9，登記修訂 1（D10，d3ef298）、修訂 2（forward.e10 跌幅那條＋D10 最深加全期段，4e22a4a），
 # 都在還沒有任何結果時修訂：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
-REG_SHA256 = "227a43c22996f954ad1c5f8a9c1d7276f9f8d671a4a494a17a469592596d59b5"
+REG_SHA256 = "2aae2bb798b4cf7fd2688a59911d968fac634b77d3b65052cb9b703277a57b32"
 # 答案檔（r4-risk 1ae2cb5 帶進來）第一筆的 sha256（answer_sha256）：登記修訂後它只是使用者原話紀錄、不再當 D10 輸入，
 # 但第一筆仍不得改（不符 → 中止）。
 # 不用 git 歷史核對，因為 CI checkout 是 fetch-depth 1。
