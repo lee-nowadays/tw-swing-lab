@@ -33,8 +33,9 @@ ROOT = Path(__file__).resolve().parents[3]
 REG_PATH = ROOT / "config" / "r4_u1_registration.json"
 RESULTS_PATH = ROOT / "results" / "r4_u1.json"
 ANSWER_PATH = ROOT / "config" / "r4_h1_q3_answer.json"
-# 事前登記 d6914a9，登記修訂 1（D10，d3ef298，還沒有任何結果時修訂）：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
-REG_SHA256 = "e294a7cf7e0b5707125bf3fb9590a83d4e4773c2d72b037211a547f7960ac18c"
+# 事前登記 d6914a9，登記修訂 1（D10，d3ef298）、修訂 2（forward.e10 跌幅那條＋D10 最深加全期段，4e22a4a），
+# 都在還沒有任何結果時修訂：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
+REG_SHA256 = "227a43c22996f954ad1c5f8a9c1d7276f9f8d671a4a494a17a469592596d59b5"
 # 答案檔（r4-risk 1ae2cb5 帶進來）第一筆的 sha256（answer_sha256）：登記修訂後它只是使用者原話紀錄、不再當 D10 輸入，
 # 但第一筆仍不得改（不符 → 中止）。
 # 不用 git 歷史核對，因為 CI checkout 是 fetch-depth 1。
@@ -701,6 +702,12 @@ def seg_curve(curve: pd.Series, mkt: Market, start: str, end: str) -> tuple[pd.S
     return c, s, e
 
 
+def full_mdd(curve: pd.Series, end: str) -> float:
+    """一路跑全期（第一個訊號日的期初本金～end）的最大跌幅（負數）；登記 D10.s_u1.mdd_deepest 的第四段（修訂 2）。"""
+    v = curve.loc[:end].dropna().to_numpy(float)
+    return float(np.min(v / np.maximum.accumulate(v) - 1))
+
+
 def metrics(res: SimResult, mkt: Market, rf_y: pd.Series, costs: Costs, start: str, end: str,
             with_trades: bool = True) -> dict:
     c, s, e = seg_curve(res.curve, mkt, start, end)
@@ -951,12 +958,26 @@ def forward_check(fwd: float, windows: list[float], q: float, method: str) -> di
     return {"value": fwd, "percentile": p, "pass": bool(fwd >= p), "n_windows": len(windows)}
 
 
-def e10(fwd_nav: pd.Series, fwd_6040_nav: pd.Series, backtest_mdd: float, rolling_pnls: list[float],
-        rolling_closed: int, cfg: dict) -> dict:
-    """前瞻期間的降級／移除。fwd_nav、fwd_6040_nav：前瞻開始（現金）到現在的月底淨值。"""
-    v = fwd_nav.to_numpy(float)
+def e10(fwd_daily_nav: pd.Series, fwd_me_nav: pd.Series, fwd_6040_me_nav: pd.Series, backtest_mdd: float,
+        rolling_pnls: list[float], rolling_closed: int, cfg: dict) -> dict:
+    """前瞻期間的降級／移除（登記 forward.e10；跌幅那條照修訂 2 的 backtest_mdd、dd_rule）。
+    fwd_daily_nav：前瞻開始（現金）以來 U1 美元淨值，每個交易日收盤一點（跌幅那條用）；
+    fwd_me_nav、fwd_6040_me_nav：同一起點的月底淨值（落後 60/40 那條用）；fwd_me_nav 必須是 fwd_daily_nav 在月底的值。
+    backtest_mdd：登記 forward.e10.backtest_mdd＝凍結的 evaluation.D10.s_u1.u1.mdd_deepest（負數、未四捨五入），
+    用 backtest_mdd_from(results) 取。跌幅 < dd_mult × backtest_mdd（嚴格更深）才觸發，相等不觸發。"""
+    if not (backtest_mdd < 0):
+        raise ValueError(f"backtest_mdd 必須是負數（最大跌幅），拿到 {backtest_mdd}")
+    if len(fwd_daily_nav) < len(fwd_me_nav) or fwd_daily_nav.index[0] != fwd_me_nav.index[0]:
+        raise ValueError("跌幅要用前瞻開始以來每個交易日收盤的淨值（日淨值點數不夠或起點跟月底淨值不同）")
+    miss = [d for d in fwd_me_nav.index if d not in fwd_daily_nav.index]
+    if miss or not np.allclose(fwd_daily_nav.loc[list(fwd_me_nav.index)].to_numpy(float),
+                               fwd_me_nav.to_numpy(float), rtol=1e-12, atol=0):
+        raise ValueError("月底淨值跟日淨值在月底那天對不上")
+    v = fwd_daily_nav.to_numpy(float)
     dd = float(np.min(v / np.maximum.accumulate(v) - 1))
-    out = {"dd": dd, "dd_trigger": dd < cfg["dd_mult"] * backtest_mdd}
+    lim = cfg["dd_mult"] * backtest_mdd
+    out = {"dd": dd, "dd_freq": "daily_close", "backtest_mdd": float(backtest_mdd), "dd_limit": lim,
+           "dd_trigger": bool(dd < lim)}
     if rolling_closed < cfg["rolling_pf_min_trades"]:
         out["pf"] = {"judged": False, "closed": rolling_closed, "pf": pf_value(rolling_pnls)}
         out["pf_trigger"] = False
@@ -964,7 +985,7 @@ def e10(fwd_nav: pd.Series, fwd_6040_nav: pd.Series, backtest_mdd: float, rollin
         pf = pf_value(rolling_pnls)
         out["pf"] = {"judged": True, "closed": rolling_closed, "pf": pf}
         out["pf_trigger"] = pf is not None and pf < cfg["rolling_pf_min"]
-    gap = (fwd_nav / fwd_nav.iloc[0]) - (fwd_6040_nav / fwd_6040_nav.iloc[0])
+    gap = (fwd_me_nav / fwd_me_nav.iloc[0]) - (fwd_6040_me_nav / fwd_6040_me_nav.iloc[0])
     run = best = 0
     for g in gap.iloc[1:]:
         run = run + 1 if g < -cfg["lag_pp"] else 0
@@ -973,6 +994,12 @@ def e10(fwd_nav: pd.Series, fwd_6040_nav: pd.Series, backtest_mdd: float, rollin
     out["lag_trigger"] = best >= cfg["lag_months"]
     out["remove"] = out["dd_trigger"] or out["pf_trigger"] or out["lag_trigger"]
     return out
+
+
+def backtest_mdd_from(results: dict) -> float:
+    """登記 forward.e10.backtest_mdd（修訂 2）：取凍結的 results 裡 evaluation.D10.s_u1.u1.mdd_deepest（和 S_U1 同一個數）。"""
+    x = results["evaluation"]["D10"]["s_u1"]["u1"]["mdd_deepest"]
+    return float(x)
 
 
 # ================================================================ 證據量（只報告）
@@ -1042,8 +1069,12 @@ def bootstrap_drop(r: np.ndarray, idxs: list[np.ndarray], q: float) -> dict:
     return {"n_paths": len(a), "n_days": len(r), "P50": order_stat(a, 0.5), "Pq": order_stat(a, q), "q": q}
 
 
+# 登記 thresholds.D10.s_u1.mdd_deepest（修訂 2 起四段）：樣本內、樣本外·一路跑切、樣本外·新資金、一路跑全期
+MDD_SEGMENTS = ("is", "oos_cut", "oos_fresh", "full")
+
+
 def deepest_mdd(mdds: dict) -> float:
-    """三段（樣本內、樣本外·一路跑切、樣本外·新資金）最大跌幅（負數）取最深的。"""
+    """四段（MDD_SEGMENTS）最大跌幅（負數）取最深的。"""
     return float(min(mdds.values()))
 
 
@@ -1063,7 +1094,10 @@ def _boot_cfg(reg: dict) -> dict:
 
 def d10_s_u1_report(reg: dict, curves: dict, mdds: dict, end: str) -> dict:
     """D10 的 S_U1（只報告）。curves：{"u1", "spy", "qqq"} 各自從第一個訊號日一路跑的美元日淨值（同一組日期）；
-    mdds：同樣三個鍵，各 {"is", "oos_cut", "oos_fresh"} 的最大跌幅（負數）。"""
+    mdds：同樣三個鍵，各 {"is", "oos_cut", "oos_fresh", "full"}（MDD_SEGMENTS）的最大跌幅（負數）。"""
+    for k, d in mdds.items():
+        if set(d) != set(MDD_SEGMENTS):
+            raise ValueError(f"{k} 的最大跌幅段落是 {sorted(d)}，登記是 {list(MDD_SEGMENTS)}")
     cfg = _boot_cfg(reg)
     mult = float(reg["thresholds"]["D10"]["s_u1"]["stress_mult"])
     idx0 = curves["u1"].index
@@ -1282,13 +1316,14 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
     # 答案檔：登記修訂 1 之後只是原話紀錄，不再當 D10 輸入；第一筆雜湊檢查保留（被改 → 中止）
     _, d10_info = d10_limit(answer_path)
     d10_info["role"] = "使用者原話紀錄，登記修訂 1 之後不再當 D10 輸入"
-    # D10 的 S_U1（只報告）：U1、SPY、QQQ 各自一路跑＋樣本外新資金
+    # D10 的 S_U1（只報告）：U1、SPY、QQQ 各自一路跑（樣本內、樣本外切段、全期）＋樣本外新資金
     hold = {t: WeightsSpec({t: 1.0}, rebalance=False) for t in ("SPY", "QQQ")}
     one = {"u1": main_run, "spy": bench["spy"], "qqq": simulate(mkt, hold["QQQ"], base_c, exe, cap, sig0, end)}
     fresh = {"u1": fresh_main, **{t.lower(): simulate(mkt, sp, base_c, exe, cap_f, sig_f, end) for t, sp in hold.items()}}
     mdds = {k: {"is": metrics(r, mkt, rf_y, base_c, is0, is1, with_trades=False)["mdd"],
                 "oos_cut": metrics(r, mkt, rf_y, base_c, oos_start, end, with_trades=False)["mdd"],
-                "oos_fresh": metrics(fresh[k], mkt, rf_y, base_c, oos_start, end, with_trades=False)["mdd"]}
+                "oos_fresh": metrics(fresh[k], mkt, rf_y, base_c, oos_start, end, with_trades=False)["mdd"],
+                "full": full_mdd(r.curve, end)}
             for k, r in one.items()}
     s_u1 = d10_s_u1_report(reg, {k: r.curve for k, r in one.items()}, mdds, end)
     main = MainMetrics(is_=is_, halves=hv, stress_is=stress_is, oos=oos, grid=grid,
@@ -1305,7 +1340,9 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
     forward_ref = {"n_windows": len(w_main), "expected": wcfg["count"],
                    "p_main": float(np.percentile(w_main, pc["q"], method=pc["method"])),
                    "p_diff": float(np.percentile(w_diff, pc["q"], method=pc["method"])),
-                   "is_mdd_main": is_["strategy"]["mdd"]}
+                   "backtest_mdd": backtest_mdd_from({"evaluation": ev}),
+                   "backtest_mdd_source": "evaluation.D10.s_u1.u1.mdd_deepest（登記 forward.e10.backtest_mdd，修訂 2）",
+                   "dd_mult": fw["e10"]["dd_mult"], "dd_freq": "daily_close"}
     if len(w_main) != wcfg["count"]:
         raise rd.DataAbort(f"樣本內滾動窗 {len(w_main)} 個，登記是 {wcfg['count']} 個")
     out = {"main": main, "evaluation": ev, "d10": d10_info, "main_run": main_run, "market": mkt,
@@ -1596,7 +1633,8 @@ def assemble(reg: dict, sha: str, r: dict, files: dict, meta: dict | None, yv: s
         "evaluation": r["evaluation"],
         "d10_answer": r["d10"],
         "d10_s_u1_freeze": {"data_through": r["evaluation"]["D10"]["s_u1"]["data_through"],
-                            "prices_sha256": rd.sha256_file(files["prices"]), "registration_sha256": sha},
+                            "prices_sha256": rd.sha256_file(files["prices"]), "registration_sha256": sha,
+                            "e10_backtest_mdd": backtest_mdd_from(r)},
         "main_version": {"is": main.is_, "halves": main.halves, "stress_is": main.stress_is, "oos": main.oos,
                          "grid": main.grid, "d9a": main.d9a, "account": main.account},
         "report_only": r["report"].data,

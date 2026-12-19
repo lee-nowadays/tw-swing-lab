@@ -737,9 +737,9 @@ def test_32_forward_windows():
 def test_54_e10_pf():
     cfg = REG["forward"]["e10"]
     nav = pd.Series([1.0, 1.01, 1.02], index=["a", "b", "c"])
-    r = m.e10(nav, nav, -0.2, [1.0, -2.0, 0.5, -0.5], 4, cfg)
+    r = m.e10(nav, nav, nav, -0.2, [1.0, -2.0, 0.5, -0.5], 4, cfg)
     assert r["pf"]["judged"] is False and not r["pf_trigger"]
-    r = m.e10(nav, nav, -0.2, [0.9, -1.0, 0.0, 0.0, 0.0], 5, cfg)
+    r = m.e10(nav, nav, nav, -0.2, [0.9, -1.0, 0.0, 0.0, 0.0], 5, cfg)
     assert r["pf"]["judged"] and r["pf_trigger"] and r["remove"]
 
 
@@ -748,10 +748,62 @@ def test_e10_lag_and_dd():
     idx = [f"m{k}" for k in range(8)]
     a = pd.Series([1.0, 0.9, 0.84, 0.84, 0.84, 0.84, 0.84, 0.84], index=idx)
     b = pd.Series([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], index=idx)
-    r = m.e10(a, b, -0.2, [], 0, cfg)
+    r = m.e10(a, a, b, -0.2, [], 0, cfg)
     assert r["lag_months"] == 6 and r["lag_trigger"]
     assert r["dd"] == pytest.approx(-0.16) and not r["dd_trigger"]
-    assert m.e10(a, b, -0.1, [], 0, cfg)["dd_trigger"]
+    assert m.e10(a, a, b, -0.1, [], 0, cfg)["dd_trigger"]
+
+
+# ---------------------------------------------------------------- 登記修訂 2：forward.e10 跌幅那條、D10 最深加全期段
+
+def test_e10_registration_amendment2():
+    e = REG["forward"]["e10"]
+    assert list(e)[-3:] == ["backtest_mdd", "dd_rule", "amendment"] and e["dd_mult"] == 1.5
+    assert "thresholds.D10.s_u1.mdd_deepest" in e["backtest_mdd"] and "evaluation.D10.s_u1.u1.mdd_deepest" in e["backtest_mdd"]
+    assert "每個交易日收盤" in e["dd_rule"] and "相等不觸發" in e["dd_rule"]
+    assert e["amendment"]["number"] == 2 and e["amendment"]["original_registration"] == "d6914a9"
+    assert "一路跑全期（2005-12-30～最後完整月底）四段" in REG["thresholds"]["D10"]["s_u1"]["mdd_deepest"]
+    assert m.MDD_SEGMENTS == ("is", "oos_cut", "oos_fresh", "full")
+
+
+def test_e10_dd_uses_daily_close():
+    """修訂 2：前瞻跌幅用每個交易日收盤；月中跌深、月底拉回也要算到。"""
+    cfg = REG["forward"]["e10"]
+    days = ["2027-01-29", "2027-02-10", "2027-02-26", "2027-03-15", "2027-03-31"]
+    daily = pd.Series([1.0, 0.60, 0.95, 0.97, 1.0], index=days)
+    me = daily.loc[["2027-01-29", "2027-02-26", "2027-03-31"]]
+    r = m.e10(daily, me, me, -0.2, [], 0, cfg)
+    assert r["dd"] == pytest.approx(-0.40) and r["dd_trigger"] and r["remove"]  # 只看月底是 −5%，不會觸發
+    assert r["dd_freq"] == "daily_close" and r["dd_limit"] == pytest.approx(-0.30)
+    # 傳月底淨值當日淨值、或兩者對不上 → 拒絕
+    with pytest.raises(ValueError, match="對不上"):
+        m.e10(daily, me * 1.01, me, -0.2, [], 0, cfg)
+    with pytest.raises(ValueError, match="每個交易日"):
+        m.e10(me.iloc[:2], me, me, -0.2, [], 0, cfg)
+    with pytest.raises(ValueError, match="負數"):
+        m.e10(daily, me, me, 0.2, [], 0, cfg)
+
+
+def test_e10_dd_equal_does_not_trigger():
+    """修訂 2：前瞻跌幅 < 1.5 × backtest_mdd（嚴格更深）才移除；剛好相等不觸發。"""
+    cfg = REG["forward"]["e10"]
+    days = ["d0", "d1", "d2"]
+    nav = pd.Series([1.0, 0.625, 0.7], index=days)  # 跌幅剛好 −37.5%＝1.5 × −25%（二進位精確）
+    r = m.e10(nav, nav, nav, -0.25, [], 0, cfg)
+    assert r["dd"] == -0.375 and r["dd_limit"] == -0.375 and not r["dd_trigger"] and not r["remove"]
+    nav2 = pd.Series([1.0, 0.6249, 0.7], index=days)
+    assert m.e10(nav2, nav2, nav2, -0.25, [], 0, cfg)["dd_trigger"]
+
+
+def test_e10_backtest_mdd_from_s_u1(full):
+    """修訂 2：backtest_mdd＝evaluation.D10.s_u1.u1.mdd_deepest（四段最深，和 S_U1 同一個數），不是樣本內。"""
+    s = full["evaluation"]["D10"]["s_u1"]["u1"]
+    assert m.backtest_mdd_from(full) == s["mdd_deepest"] == min(s["mdd"].values())
+    fr = full["forward_reference"]
+    assert fr["backtest_mdd"] == s["mdd_deepest"] and fr["dd_mult"] == 1.5 and fr["dd_freq"] == "daily_close"
+    assert "is_mdd_main" not in fr
+    fake = {"evaluation": {"D10": {"s_u1": {"u1": {"mdd_deepest": -0.33, "mdd": {"is": -0.1}}}}}}
+    assert m.backtest_mdd_from(fake) == -0.33
 
 
 # ---------------------------------------------------------------- 34、55：假日表、臨時停市
@@ -1057,11 +1109,16 @@ def test_end_to_end_main(synth, tmp_path, monkeypatch):
     s = d10["s_u1"]
     assert set(s) >= {"u1", "spy", "qqq", "S_U1", "floor_drop", "floor_from", "binding", "data_through", "bootstrap"}
     for k in ("u1", "spy", "qqq"):
-        assert set(s[k]["mdd"]) == {"is", "oos_cut", "oos_fresh"}
+        assert set(s[k]["mdd"]) == {"is", "oos_cut", "oos_fresh", "full"}
         assert s[k]["mdd_deepest"] == min(s[k]["mdd"].values()) and s[k]["boot_p95_drop"] > 0
     assert s["bootstrap"] == {"L": 60, "paths": 2000, "seed": "default_rng(20261219 + 60)",
                               "n_days": s["bootstrap"]["n_days"], "shared_starts": True}
     assert s["data_through"] == res["data"]["last_full_month_end"]
+    # 審查第 4 節 6：凍結欄位的資料截止日＝s_u1＝最後完整月底
+    assert res["d10_s_u1_freeze"]["data_through"] == s["data_through"] == res["data"]["last_full_month_end"]
+    # 修訂 2：forward_reference.backtest_mdd＝s_u1.u1.mdd_deepest
+    assert res["data"]["forward_reference"]["backtest_mdd"] == s["u1"]["mdd_deepest"]
+    assert res["d10_s_u1_freeze"]["e10_backtest_mdd"] == s["u1"]["mdd_deepest"]
     assert res["d10_s_u1_freeze"]["prices_sha256"] == rd.sha256_file(files["prices"])
     assert res["d10_s_u1_freeze"]["registration_sha256"] == m.REG_SHA256
     assert "account_mdd_report_only" in res["report_only"] and "d10_oos_report_only" not in res["report_only"]
@@ -1282,6 +1339,10 @@ def test_d10_deepest_and_stress():
     mdds = {"is": -0.20, "oos_cut": -0.35, "oos_fresh": -0.30}
     assert m.deepest_mdd(mdds) == -0.35  # 取最深（最負）
     assert m.deepest_mdd({"is": -0.4, "oos_cut": -0.1, "oos_fresh": -0.2}) == -0.4
+    # 審查第 4 節 4：樣本外·新資金嚴格最深也要取到
+    assert m.deepest_mdd({"is": -0.2, "oos_cut": -0.25, "oos_fresh": -0.31, "full": -0.3}) == -0.31
+    # 修訂 2：全期段嚴格最深（跨 2021／2022 交界）也要取到
+    assert m.deepest_mdd({"is": -0.2, "oos_cut": -0.25, "oos_fresh": -0.22, "full": -0.33}) == -0.33
     assert m.stress_drop(-0.35, 0.50, 1.5) == pytest.approx(0.525)  # 1.5 × 35%
     assert m.stress_drop(-0.30, 0.50, 1.5) == pytest.approx(0.50)  # 拔靴較大
     assert m.stress_drop(-0.30, 0.45, 1.5) == pytest.approx(0.45)  # 剛好相等
@@ -1295,9 +1356,9 @@ def test_d10_s_u1_report_by_hand(monkeypatch):
     p95 = {"u1": 0.30, "spy": 0.50, "qqq": 0.60}
     it = iter(["u1", "spy", "qqq"])
     monkeypatch.setattr(m, "bootstrap_drop", lambda r, idxs, q: {"P50": 0.1, "Pq": p95[next(it)]})
-    mdds = {"u1": {"is": -0.20, "oos_cut": -0.36, "oos_fresh": -0.10},
-            "spy": {"is": -0.30, "oos_cut": -0.10, "oos_fresh": -0.10},
-            "qqq": {"is": -0.10, "oos_cut": -0.38, "oos_fresh": -0.40}}
+    mdds = {"u1": {"is": -0.20, "oos_cut": -0.36, "oos_fresh": -0.10, "full": -0.30},
+            "spy": {"is": -0.30, "oos_cut": -0.10, "oos_fresh": -0.10, "full": -0.30},
+            "qqq": {"is": -0.10, "oos_cut": -0.38, "oos_fresh": -0.40, "full": -0.40}}
     out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
     assert out["u1"]["mdd_deepest"] == -0.36 and out["u1"]["stress_drop"] == pytest.approx(0.54)
     assert out["spy"]["stress_drop"] == pytest.approx(0.50) and out["qqq"]["stress_drop"] == pytest.approx(0.60)
@@ -1314,6 +1375,20 @@ def test_d10_s_u1_report_by_hand(monkeypatch):
     p95.update(spy=0.70)
     out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
     assert out["floor_from"] == "SPY" and out["floor_drop"] == pytest.approx(0.70)
+    # 審查第 4 節 5：U1 自己的拔靴 P95 最大 → binding＝bootstrap、S_U1＝U1 P95
+    it = iter(["u1", "spy", "qqq"])
+    p95.update(u1=0.90)
+    out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
+    assert out["S_U1"] == 0.90 and out["binding"] == ["bootstrap"] and out["u1"]["boot_p95_drop"] == 0.90
+    # 修訂 2：U1 全期段最深 → mdd_deepest 取全期
+    it = iter(["u1", "spy", "qqq"])
+    p95.update(u1=0.30, spy=0.50)
+    mdds["u1"] = {"is": -0.20, "oos_cut": -0.36, "oos_fresh": -0.10, "full": -0.60}
+    out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
+    assert out["u1"]["mdd_deepest"] == -0.60 and out["S_U1"] == pytest.approx(0.90) and out["binding"] == ["mdd"]
+    # 少一段 → 拒絕
+    with pytest.raises(ValueError, match="段落"):
+        m.d10_s_u1_report(REG, curves, dict(mdds, spy={"is": -0.3, "oos_cut": -0.1, "oos_fresh": -0.1}), days[-1])
     with pytest.raises(ValueError, match="日期"):
         m.d10_s_u1_report(REG, dict(curves, qqq=flat.iloc[1:]), mdds, days[-1])
 
@@ -1324,8 +1399,14 @@ def test_d10_s_u1_in_full_run(full):
     assert s["floor_drop"] == max(s["spy"]["stress_drop"], s["qqq"]["stress_drop"])
     # U1 的三段跌幅跟主版本指標一致（樣本內、樣本外兩種）
     mm = full["main"]
+    c = full["main_run"].curve
+    v = c.to_numpy(float)
+    full_hand = float(np.min(v / np.maximum.accumulate(v) - 1))  # 一路跑全期：第一個訊號日的期初本金到最後
+    assert c.index[0] == REG["rule"]["first_signal_date"] and c.index[-1] == full["market"].last_full_month_end()
     assert s["u1"]["mdd"] == {"is": mm.is_["strategy"]["mdd"], "oos_cut": mm.oos["cut"]["strategy"]["mdd"],
-                              "oos_fresh": mm.oos["fresh"]["strategy"]["mdd"]}
+                              "oos_fresh": mm.oos["fresh"]["strategy"]["mdd"], "full": full_hand}
+    for k in ("u1", "spy", "qqq"):  # 全期一定不比樣本內、一路跑切淺
+        assert s[k]["mdd"]["full"] <= min(s[k]["mdd"]["is"], s[k]["mdd"]["oos_cut"])
     assert s["spy"]["mdd"]["is"] == mm.is_["spy"]["mdd"]
     # 拔靴 n_days＝主選一路跑的日報酬天數
     assert s["bootstrap"]["n_days"] == len(full["main_run"].curve) - 1
@@ -1367,9 +1448,86 @@ def test_d10_bootstrap_shared_starts(monkeypatch):
     seen = []
     real = m.bootstrap_drop
     monkeypatch.setattr(m, "bootstrap_drop", lambda r, idxs, q: (seen.append(idxs), real(r, idxs, q))[1])
-    mdd = {"is": -0.1, "oos_cut": -0.1, "oos_fresh": -0.1}
+    mdd = {"is": -0.1, "oos_cut": -0.1, "oos_fresh": -0.1, "full": -0.1}
     m.d10_s_u1_report(REG, {"u1": c, "spy": c, "qqq": c}, {k: mdd for k in ("u1", "spy", "qqq")}, days[-1])
     assert len(seen) == 3 and all(len(s) == 2000 for s in seen)
     want = m.bootstrap_paths(len(days) - 1, 60, 2000, 20261219)
     for s in seen:
         assert all((a == b).all() for a, b in zip(s, want))
+
+
+# ---------------------------------------------------------------- 分析師 adv2-amend-review.md 第 4 節：補保護
+
+def test_d10_bootstrap_drop_order_stat_distinct():
+    """第 4 節 1：每條路徑跌幅都不同、順序打亂 → P95＝第 1900 名、P50＝第 1000 名（不內插、要排序）。"""
+    n = 2000
+    r = -np.arange(1, n + 1) * 1e-6  # 第 j 天報酬 −(j+1)e-6；整條都抽同一天 → 跌幅 1−(1−(j+1)e-6)^n，隨 j 遞增
+    perm = np.random.default_rng(3).permutation(n)
+    idxs = [np.full(n, j) for j in perm]
+    b = m.bootstrap_drop(r, idxs, 0.95)
+    drop = lambda j: 1 - (1 + r[j]) ** n  # noqa: E731
+    assert b["Pq"] == pytest.approx(drop(1899), rel=1e-9) and b["P50"] == pytest.approx(drop(999), rel=1e-9)
+    assert b["Pq"] != pytest.approx(drop(1900), rel=1e-9) and b["n_paths"] == n
+
+
+def test_d10_s_u1_each_series_own_returns(monkeypatch):
+    """第 4 節 2：不換掉 bootstrap_drop；三條不同淨值、手寫 3 組起點序列，手算各自的 P95／P50（簡單報酬）。"""
+    days = ["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"]
+    curves = {"u1": pd.Series([100, 90, 72, 108], index=days, dtype=float),     # r＝−0.1, −0.2, +0.5
+              "spy": pd.Series([100, 120, 90, 72], index=days, dtype=float),    # r＝+0.2, −0.25, −0.2
+              "qqq": pd.Series([100, 50, 100, 90], index=days, dtype=float)}    # r＝−0.5, +1.0, −0.1
+    idxs = [np.array([0, 1, 2]), np.array([2, 0, 0]), np.array([1, 1, 1])]
+    monkeypatch.setattr(m, "bootstrap_paths", lambda n, L, paths, seed: idxs)
+    mdd = {"is": -0.01, "oos_cut": -0.01, "oos_fresh": -0.01, "full": -0.01}
+    out = m.d10_s_u1_report(REG, curves, {k: mdd for k in curves}, days[-1])
+    # 3 條：P95＝第 round(2.85)＝3 名（最大），P50＝第 round(1.5)＝2 名
+    # u1：A 0.9→0.72→1.08 跌 0.28；B 1.5→1.35→1.215 跌 0.19；C 0.8→0.64→0.512 跌 0.488
+    assert out["u1"]["boot_p95_drop"] == pytest.approx(0.488) and out["u1"]["boot_p50_drop"] == pytest.approx(0.28)
+    # spy：A 1.2→0.9→0.72 跌 0.4；B 0.8→0.96→1.152 跌 0.2；C 0.75→0.5625→0.421875 跌 0.578125
+    assert out["spy"]["boot_p95_drop"] == pytest.approx(0.578125) and out["spy"]["boot_p50_drop"] == pytest.approx(0.4)
+    # qqq：A 0.5→1.0→0.9 跌 0.5；B 0.9→0.45→0.225 跌 0.775；C 2→4→8 跌 0
+    assert out["qqq"]["boot_p95_drop"] == pytest.approx(0.775) and out["qqq"]["boot_p50_drop"] == pytest.approx(0.5)
+    assert out["S_U1"] == pytest.approx(0.775) and out["floor_from"] == "QQQ" and out["binding"] == ["floor"]
+
+
+def test_d10_qqq_floor_is_qqq_base_cost(full, synth):
+    """第 4 節 3：QQQ 下限那條真的是 QQQ 整筆持有、基本成本（一路跑三段＋新資金）。"""
+    reg, mkt, rf = REG, full["market"], synth["rf"]
+    per = reg["periods"]
+    end = mkt.last_full_month_end()
+    sig0, sig_f = reg["rule"]["first_signal_date"], per["oos_fresh"]["signal"]
+    base_c = m.costs_from(reg, "base", m.decisive_per_trade_fx(reg))
+    hold = m.WeightsSpec({"QQQ": 1.0}, rebalance=False)
+    run = m.simulate(mkt, hold, base_c, EXE, m.capital_usd(reg, synth["fx"], sig0), sig0, end)
+    fresh = m.simulate(mkt, hold, base_c, EXE, m.capital_usd(reg, synth["fx"], sig_f), sig_f, end)
+    is0, is1 = per["in_sample"]
+    o0 = per["oos_cut"]["start"]
+    want = {"is": m.metrics(run, mkt, rf, base_c, is0, is1, with_trades=False)["mdd"],
+            "oos_cut": m.metrics(run, mkt, rf, base_c, o0, end, with_trades=False)["mdd"],
+            "oos_fresh": m.metrics(fresh, mkt, rf, base_c, o0, end, with_trades=False)["mdd"],
+            "full": m.full_mdd(run.curve, end)}
+    s = full["evaluation"]["D10"]["s_u1"]
+    assert s["qqq"]["mdd"] == want
+    # 合成資料裡 QQQ、SPY 路徑不同（不然這條測不到換錯檔）
+    assert all(s["qqq"]["mdd"][k] != s["spy"]["mdd"][k] for k in m.MDD_SEGMENTS)
+
+
+def test_full_mdd_from_first_signal_to_end():
+    """修訂 2：一路跑全期從第一個訊號日的期初本金算起（起點也算最高點），截到 end（不完整月份不進）。"""
+    c = pd.Series([100.0, 95.0, 90.0, 50.0], index=["2005-12-30", "2006-01-03", "2006-01-04", "2006-02-01"])
+    assert m.full_mdd(c, "2006-01-31") == pytest.approx(-0.10)
+
+
+def test_forward_reference_backtest_mdd_is_s_u1_deepest(synth, monkeypatch):
+    """修訂 2：run_all 的 forward_reference.backtest_mdd 取自 s_u1.u1.mdd_deepest（不是樣本內 mdd）。"""
+    real = m.d10_s_u1_report
+
+    def fake(*a, **k):
+        out = real(*a, **k)
+        out["u1"]["mdd_deepest"] = -0.987
+        return out
+
+    monkeypatch.setattr(m, "d10_s_u1_report", fake)
+    r = m.run_all(REG, synth["px"], synth["fx"], synth["rf"], answer_path="/nonexistent/answer.json", light=True)
+    assert r["forward_reference"]["backtest_mdd"] == -0.987
+    assert r["main"].is_["strategy"]["mdd"] != -0.987
