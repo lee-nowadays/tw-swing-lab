@@ -1,0 +1,85 @@
+name: 研究回測 R4-U1 美股多資產輪動（第四輪，只給研究用）
+
+# 只在推到專用分支 research-r4-us 時執行（這個檔不放 main；推其他分支不會觸發）。
+# 照 config/r4_u1_registration.json（事前登記，已單獨 commit）：
+# 1. 安裝登記的 yfinance 固定版本；2. 下載 SPY、QQQ、TLT、GLD、SHY、IEF、EFA、QLD 日K（含股利）、FRED 的 DEXTAUS、DTB3、
+#    yfinance 的 ^IRX，存成 data/research/r4_u1_*.csv（記 sha256、版本）；3. 用真資料核對 NYSE 假日表（network 測試）；
+# 4. 跑合成資料測試；5. 跑 research/r4_u1.py，結果 results/r4_u1.json。
+# 結果和資料只放 Artifact（contents: read，不推回任何分支）；不在 main 跑；不帶正式資料庫的連線字串、不寫正式資料庫。
+# 凍結：這個 workflow 在 research-r4-us 上已經有一次成功的執行 → 拒絕再跑（結果只跑一次）；
+#       分支上已經有 results/r4_u1.json → 程式自己拒絕。
+
+on:
+  push:
+    branches: [research-r4-us]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: research-r4-us
+  cancel-in-progress: false
+
+jobs:
+  research:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 已經成功跑過就不再跑（結果只跑一次）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow research-r4-us.yml --branch research-r4-us \
+                --status success --json databaseId --jq 'length')
+          if [ "$n" != "0" ]; then echo "research-r4-us 已經有 $n 次成功的執行，結果只跑一次，拒絕"; exit 1; fi
+          if [ -f results/r4_u1.json ]; then echo "results/r4_u1.json 已經在分支上，拒絕"; exit 1; fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝（yfinance 用登記的固定版本）
+        run: |
+          pip install -e ".[dev]"
+          YF=$(python -c "import json;print(json.load(open('config/r4_u1_registration.json', encoding='utf-8'))['data']['yfinance_version'])")
+          pip install "yfinance==$YF"
+          python -c "import yfinance, pandas; print('yfinance', yfinance.__version__, 'pandas', pandas.__version__)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 下載資料（yfinance＋FRED）
+        shell: bash
+        run: |
+          PYTHONPATH=src python -m twswing.research.r4_u1_data --out-dir data/research | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: NYSE 假日表 vs SPY 真資料（network 測試）
+        env:
+          R4_U1_PRICES_CSV: data/research/r4_u1_prices.csv
+        run: PYTHONPATH=src python -m pytest -q tests/test_r4_u1.py -k network
+
+      - name: 合成資料測試
+        run: PYTHONPATH=src python -m pytest -q tests/test_r4_u1.py
+
+      - name: 跑 R4-U1（照事前登記）
+        shell: bash
+        run: |
+          PYTHONPATH=src python -m twswing.research.r4_u1 \
+            --prices-csv data/research/r4_u1_prices.csv \
+            --fx-csv data/research/r4_u1_fx.csv \
+            --rf-csv data/research/r4_u1_rf.csv | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 存結果和資料（Artifact）
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-u1-research
+          path: |
+            results/r4_u1.json
+            data/research/r4_u1_prices.csv
+            data/research/r4_u1_fx.csv
+            data/research/r4_u1_rf.csv
+            data/research/r4_u1_data_meta.json
+          if-no-files-found: warn
+          retention-days: 90
