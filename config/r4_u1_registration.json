@@ -413,11 +413,37 @@
    "dd_margin": 0.03
   },
   "D10": {
-   "what": "帳戶層級（加入 U1 後、樣本內）最大跌幅 ≤ 使用者回答的上限（相等算過）",
-   "limit_source": "config/r4_h1_q3_answer.json 的第一筆答案（answers[0].max_loss_wan，X 萬／每 100 萬＝X%）",
-   "question": "從最高點算，每 100 萬最多能接受少多少萬？（第 1 題規格 4.3 原句，只問一次，跟第 1 題共用）",
-   "later_answers": "之後改答案照第 1 題 4.3 追加紀錄；D10 只用第一筆",
-   "unanswered": "答案檔不存在或沒有答案 → 進模擬時只報告、不擋；談真錢（E9）之前必須答並通過"
+   "what": "D10 只在談真錢（E9）時判、進模擬（含 1 月這次）一律只報告：使用者已在比例題選定方案，且 U1 的投入 × S_U1 ≤ U1 分到的 B_i，其中 S_U1＝max(1.5 × U1 單獨最大跌幅〔樣本內 2006–2021 和樣本外 2022– 取較深的〕, U1 日報酬拔靴 L60 P95〔方法、路徑數、種子照 r4_risk 現在登記〕, SPY 和 QQQ 壓力跌幅中較深的)，全部輸入照 adv3 2.1 凍結。",
+   "limit_source": "使用者在比例題（adv3-user-questions.md 第 5 題）選定的方案＋review/r4/adv3-spec-v4.md 2.2（U1 分到的 B_i）",
+   "unanswered": "沒選方案 → 不談真錢",
+   "gating_now": "進模擬（含 2027-01 這次）一律只報告、不擋；只在談真錢（E9）時判",
+   "s_u1": {
+    "stress_mult": 1.5,
+    "formula": "S_U1＝max(stress_mult×|U1 最深最大跌幅|, U1 拔靴 L60 P95, max(S_SPY, S_QQQ))；S_X＝max(stress_mult×|X 最深最大跌幅|, X 拔靴 L60 P95)",
+    "u1": "主選 (12, 2)、基本成本、主版本執行（交割等待、限價成交）的美元淨值",
+    "mdd_deepest": "樣本內（2006-01-03～2021-12-31，一路跑切段）、樣本外·一路跑切（2022-01-03～）、樣本外·新資金（2021-12-31 訊號建倉）三段的最大跌幅取最深的（「樣本外 2022–」兩種都算，取較深）",
+    "bootstrap": {
+     "series": "主選一路跑的美元日淨值（第一點＝第一個訊號日 2005-12-30 的期初本金，最後一點＝資料最後一個完整月份的月底）相鄰兩天的日報酬；N＝日報酬天數",
+     "method": "循環式移動區塊拔靴：固定長度 L，起點均勻抽 0…N−1，每塊 L 天，超過尾端接回頭，接到 N 天為止（照 r4-risk 分支 config/r4_h1_registration.json 的 bootstrap.method）",
+     "L": 60,
+     "paths": 2000,
+     "seed": "numpy.random.default_rng(20261219 + 60)：每條路徑依序 rng.integers(0, N, size=ceil(N/L)) 抽起點（照 r4_risk 的 block_indices、bootstrap_paths）",
+     "shared_starts": "U1、SPY、QQQ 三條序列天數相同，用同一組起點序列（照 r4_risk 的 shared_starts）",
+     "path_mdd": "每條路徑淨值＝1 接上 1×累乘(1＋抽到的日報酬)；最大跌幅＝−min(淨值÷累計最高−1)（含起點 1）",
+     "quantile": "P95＝2000 個最大跌幅由小到大第 round(2000×0.95)＝1900 名（照 r4_risk 的 order_stat）"
+    },
+    "floor": "SPY、QQQ 各自整筆持有（照 benchmarks.spy_bh 的寫法：第一個訊號日從現金買進一直抱、股利照 idle_cash、基本成本、同一執行規則；QQQ 同樣寫法），各算 S_X（最大跌幅照 mdd_deepest 三段取最深、拔靴照 bootstrap，序列換成該檔一路跑的美元日淨值），取較深的",
+    "currency": "全部用美元淨值（不含台幣匯率）",
+    "freeze": "照 adv3 2.1 凍結：U1、SPY、QQQ 的最大跌幅（三段和最深）、P95、S 存成未四捨五入的數字＋資料截止日（最後完整月底）＋價格檔 sha256；1 月資料到了之後、E9 之前照這個公式算，不准換公式；之後只在 1 月檢討更新，變鬆要兩位簽核"
+   },
+   "account_level_report": "帳戶層級（加入 U1 後、評估假設配置）的樣本內、樣本外最大跌幅和較深者只報告，不進 D10",
+   "answer_file": "config/r4_h1_q3_answer.json 是使用者原話紀錄，不再當 D10 輸入；檔案不改、第一筆雜湊檢查保留（第一筆被改 → 中止）",
+   "supersedes": "這一欄取代登記其他地方關於 D10 上限的舊說法（user_answers.max_loss 寫的「談真錢前必須答並通過」改照本欄 gating_now、unanswered）",
+   "amendment": {
+    "original_registration": "d6914a9",
+    "reason": "兩位共識：分析師 review/r4/adv2-codereview2.md S3（樣本外也要能否決，要在任何結果出來前寫進登記）；交易員 adv3-trader2.md 第四節最終定義，寫進 review/r4/adv3-spec-v4.md 4.4（D10 改比 U1 分到的預算 B_i，帳戶層級「能接受跌多少」不再當上限）",
+    "results_at_amendment": "修訂時沒有任何 U1 結果：真資料沒下載、沒跑過任何績效，results/r4_u1.json 不存在"
+   }
   }
  },
  "forward": {
