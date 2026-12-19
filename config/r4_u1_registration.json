@@ -421,7 +421,7 @@
     "stress_mult": 1.5,
     "formula": "S_U1＝max(stress_mult×|U1 最深最大跌幅|, U1 拔靴 L60 P95, max(S_SPY, S_QQQ))；S_X＝max(stress_mult×|X 最深最大跌幅|, X 拔靴 L60 P95)",
     "u1": "主選 (12, 2)、基本成本、主版本執行（交割等待、限價成交）的美元淨值",
-    "mdd_deepest": "樣本內（2006-01-03～2021-12-31，一路跑切段）、樣本外·一路跑切（2022-01-03～）、樣本外·新資金（2021-12-31 訊號建倉）三段的最大跌幅取最深的（「樣本外 2022–」兩種都算，取較深）",
+    "mdd_deepest": "樣本內（2006-01-03～2021-12-31，一路跑切段）、樣本外·一路跑切（2022-01-03～）、樣本外·新資金（2021-12-31 訊號建倉）、一路跑全期（2005-12-30～最後完整月底）四段的最大跌幅取最深的（「樣本外 2022–」兩種都算；全期那段補上跨 2021／2022 交界的跌幅）",
     "bootstrap": {
      "series": "主選一路跑的美元日淨值（第一點＝第一個訊號日 2005-12-30 的期初本金，最後一點＝資料最後一個完整月份的月底）相鄰兩天的日報酬；N＝日報酬天數",
      "method": "循環式移動區塊拔靴：固定長度 L，起點均勻抽 0…N−1，每塊 L 天，超過尾端接回頭，接到 N 天為止（照 r4-risk 分支 config/r4_h1_registration.json 的 bootstrap.method）",
@@ -480,7 +480,15 @@
    "lag_months": 6,
    "lag_pp": 0.15,
    "lag_rule": "前瞻開始以來累計報酬 主選−60/40 < −15 個百分點，連續 6 個月底都成立 → 移除",
-   "pf_rule": "滾動 12 個月窗內已平倉 < 5 筆 → 不判；≥ 5 筆 PF < 1.0 → 移除；窗開始時已持有照 held_at_start"
+   "pf_rule": "滾動 12 個月窗內已平倉 < 5 筆 → 不判；≥ 5 筆 PF < 1.0 → 移除；窗開始時已持有照 held_at_start",
+   "backtest_mdd": "U1 主選 (12, 2)、基本成本、主版本執行的美元淨值最大跌幅，取 thresholds.D10.s_u1.mdd_deepest 那幾段最深的（＝2027-01 這次 results/r4_u1.json 的 evaluation.D10.s_u1.u1.mdd_deepest，和 S_U1 用同一個數；review/r4/adv3-spec-v4.md 4.4 第 4 點）；未四捨五入，照 thresholds.D10.s_u1.freeze 凍結，前瞻期間不更新",
+   "dd_rule": "前瞻跌幅＝前瞻開始（現金）以來 U1 美元淨值每個交易日收盤從最高點的最大跌幅（負數）；前瞻跌幅 < dd_mult × backtest_mdd（比 1.5 倍深；相等不觸發）→ 移除。只用於模擬期；談真錢之後改用 review/r4/adv3-spec-v4.md 2.3 的 D_U1",
+   "amendment": {
+    "number": 2,
+    "original_registration": "d6914a9",
+    "reason": "review/r4/adv3-spec-v4.md 4.4 第 4 點、adv3-trader4.md W3：原登記沒寫 backtest_mdd 取哪一段、前瞻跌幅用哪個頻率；結果出來後才選就是事後挑規則",
+    "results_at_amendment": "修訂時沒有任何 U1 結果：真資料沒下載、沒跑過任何績效，results/r4_u1.json 不存在"
+   }
   }
  },
  "account_level": {
