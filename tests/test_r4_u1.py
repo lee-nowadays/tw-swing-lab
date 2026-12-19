@@ -984,3 +984,14 @@ def test_assemble_json_and_data_checks(full, synth, tmp_path):
     full2 = dict(full, d10={"note": "建議比例 20%"})
     with pytest.raises(rd.DataAbort, match="禁用字"):
         m.assemble(reg2, REG_SHA, full2, files, None, None, {}, checks)
+
+
+def test_qqq200_reconcile(synth, tmp_path):
+    mkt, rf = synth["mkt"], synth["rf"]
+    curve = pd.Series(np.linspace(1.0, 2.0, len(mkt.cal)), index=mkt.cal)
+    p = tmp_path / "us.json"
+    p.write_text(json.dumps({"data_through": "2023-02-28",
+                             "strategies": [{"id": "qqq_200ma", "out_of_sample": {"cagr": 0.0}}]}))
+    r = m.reconcile_qqq200(curve, mkt, rf, "2022-01-03", 0.3, p)
+    assert r["done"] and r["period"] == ["2022-01-03", "2023-02-28"] and r["flag"]
+    assert m.reconcile_qqq200(curve, mkt, rf, "2022-01-03", 0.3, tmp_path / "none.json")["done"] is False

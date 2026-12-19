@@ -1262,6 +1262,8 @@ def report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, ac
     # QQQ 200 對帳（只報告）、QLD 波動度版相關（只報告）
     out["qqq200_is"] = curve_metrics(seg_curve(qsim["curve"], mkt, is0, is1)[0], rf_y)
     out["qqq200_oos"] = curve_metrics(seg_curve(qsim["curve"], mkt, per["oos_cut"]["start"], end)[0], rf_y)
+    out["qqq200_reconcile"] = reconcile_qqq200(qsim["curve"], mkt, rf_y, per["oos_cut"]["start"],
+                                               reg["benchmarks"]["qqq_200"]["reconcile_pp"])
     if "QLD" in px:
         qqq_close = pd.Series(mkt.c["QQQ"], index=mkt.cal).dropna()
         first_qld = px["QLD"].index.min()
@@ -1297,6 +1299,24 @@ def report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, ac
         name: {f"{a}~{z}": _event(c.curve, a, z) for a, z in reg["report_only"]["drawdown_events"]}
         for name, c in (("main", main_run), ("6040", bench["6040"]), ("ew4", bench["ew4"]), ("spy", bench["spy"]))}
     return out
+
+
+def reconcile_qqq200(curve: pd.Series, mkt: Market, rf_y: pd.Series, start: str, max_pp: float,
+                     path: str | Path = ROOT / "results" / "us_backtest.json") -> dict:
+    """跟網站 us_backtest.json 的 qqq_200ma 樣本外 CAGR 對帳（同期間：start～它的 data_through）。只報告，不擋。"""
+    p = Path(path)
+    if not p.exists():
+        return {"done": False, "note": "沒有 results/us_backtest.json"}
+    d = json.loads(p.read_text(encoding="utf-8"))
+    s = next((x for x in d.get("strategies", []) if x.get("id") == "qqq_200ma"), None)
+    if s is None or "cagr" not in s.get("out_of_sample", {}):
+        return {"done": False, "note": "us_backtest.json 沒有 qqq_200ma 的樣本外 CAGR"}
+    stop = min(d["data_through"], mkt.cal[-1])
+    ours = curve_metrics(seg_curve(curve, mkt, start, stop)[0], rf_y)["cagr"]
+    theirs = float(s["out_of_sample"]["cagr"])
+    diff_pp = (ours - theirs) * 100
+    return {"done": True, "period": [start, stop], "ours": ours, "site": theirs, "diff_pp": diff_pp,
+            "flag": abs(diff_pp) > max_pp, "note": "只報告；差 > 門檻要列出原因（期間、成本、股利、現金利息口徑）"}
 
 
 def to_twd(curve_usd: pd.Series, fx: pd.Series, tw_days: list[str]) -> pd.Series:
