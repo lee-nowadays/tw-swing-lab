@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import inspect
 import json
 import subprocess
@@ -699,7 +700,14 @@ def _fake_risk(reg_sha="x"):
                              "events": [{"yuan": 10_000, "note": ""}]},
                      "worst_night": {"yuan": 20_000}}
         weights[w] = {"drawdown": {"P50": {"yuan": h - 50_000}, "P95": {"yuan": p95}}}
-    return {"registration_sha": reg_sha, "actual": actual, "bootstrap": {"60": {"weights": weights}}}
+    return {"registration_sha": reg_sha, "actual": actual, "bootstrap": {"60": {"weights": weights}},
+            "last_target": "0050",
+            "judgement": {"1_weekly": {"ratio_main": 0.95, "ratio_phases": [0.9, 0.85, 1.0, 0.97, 0.93],
+                                       "ratio_drop_best": 0.91}, "ratio_delay_50": 0.88},
+            "delay": {"50": {"all": {"drawdown": {"yuan": 470_000}}}},
+            "weekly": {"main": {"50": {"all": {"drawdown": {"yuan": 460_000}}}},
+                       "drop_best": {"50": {"all": {"drawdown": {"yuan": 480_000}}}},
+                       "phases": {"50": {"drawdown_yuan": [440_000, 520_000]}}}}
 
 
 def test_recommend_rule_three():
@@ -738,21 +746,36 @@ def _write(repo, rel, text):
     p.write_text(text, encoding="utf-8")
 
 
-def _repo(tmp_path, order):
+class _Repo:
+    def __init__(self, path, reg_sha, reg_commit):
+        self.path, self.reg_sha, self.reg_commit = path, reg_sha, reg_commit
+
+    def verify(self):
+        return r4_q3.verify(self.path, self.reg_sha, self.reg_commit)
+
+    def main(self, frequency=False):
+        return r4_q3.main(self.path, frequency, self.reg_sha, self.reg_commit)
+
+
+def _repo(tmp_path, order, risk_extra=None):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
     reg = '{"r": 1}\n'
     _write(repo, r4_q3.REG_REL, reg)
     reg_sha = r4_q3._sha256_bytes(reg.encode())
-    risk = json.dumps(_fake_risk(reg_sha)) + "\n"
+    fake = _fake_risk(reg_sha)
+    fake.update(risk_extra or {})
+    risk = json.dumps(fake) + "\n"
     ans = json.dumps({"answers": [{"max_loss_wan": 45, "time": "2026-12-20T10:00"}]}) + "\n"
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "-m", "reg")
+    reg_commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                check=True).stdout.strip()
 
-    def c1():
-        _write(repo, r4_q3.RISK_REL, risk)
-        _write(repo, r4_q3.SHA_REL, r4_q3._sha256_bytes(risk.encode()) + "\n")
+    def c1(text=risk):
+        _write(repo, r4_q3.RISK_REL, text)
+        _write(repo, r4_q3.SHA_REL, r4_q3._sha256_bytes(text.encode()) + "\n")
         _git(repo, "add", ".")
         _git(repo, "commit", "-q", "-m", "c1")
 
@@ -776,34 +799,114 @@ def _repo(tmp_path, order):
         _write(repo, r4_q3.RISK_REL, risk.replace("100", "101"))
         _git(repo, "add", ".")
         _git(repo, "commit", "-q", "-m", "edit")
-    return repo
+    elif order == "risk_committed_twice":  # 程式審查必改 2：跑 → commit → 偷看 → 改程式 → 刪檔再跑 → 再 commit → 答題
+        c1()
+        _git(repo, "rm", "-q", r4_q3.RISK_REL, r4_q3.SHA_REL)
+        _git(repo, "commit", "-q", "-m", "drop")
+        c1(risk.replace("100", "101"))
+        c2()
+    elif order == "risk_committed_twice_no_delete":
+        c1()
+        c1(risk.replace("100", "101"))
+        c2()
+    elif order == "reg_edited_and_reverted":  # 登記檔改了又改回（sha 一樣，但歷史不只 8913cf3 一筆）
+        _write(repo, r4_q3.REG_REL, '{"r": 2}\n')
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", "reg edit")
+        _write(repo, r4_q3.REG_REL, reg)
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", "reg revert")
+        c1()
+        c2()
+    elif order == "reg_changed_before_c1":  # 程式審查必改 1：8913cf3 到 C1 之間改過登記檔（改門檻再跑）
+        reg2 = '{"r": 2}\n'
+        _write(repo, r4_q3.REG_REL, reg2)
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-q", "-m", "reg edit")
+        fake2 = _fake_risk(r4_q3._sha256_bytes(reg2.encode()))
+        c1(json.dumps(fake2) + "\n")
+        c2()
+    return _Repo(repo, reg_sha, reg_commit)
 
 
 def test_q3_git_checks_normal_passes(tmp_path):
-    repo = _repo(tmp_path, "normal")
-    v = r4_q3.verify(repo)
+    rp = _repo(tmp_path, "normal")
+    v = rp.verify()
     assert v["c1"] != v["c2"] and v["first_answer"]["max_loss_wan"] == 45
-    assert r4_q3.main(repo) == 0
-    out = json.loads((repo / r4_q3.OUT_REL).read_text(encoding="utf-8"))
+    assert rp.main() == 0
+    out = json.loads((rp.path / r4_q3.OUT_REL).read_text(encoding="utf-8"))
     assert out["risk_commit"] == v["c1"] and out["answer_commit"] == v["c2"]
     assert out["recommendation"]["weight"] == "30"
 
 
-@pytest.mark.parametrize("order", ["answer_first", "same_commit", "risk_changed_after"])
+@pytest.mark.parametrize("order", ["answer_first", "same_commit", "risk_changed_after", "risk_committed_twice",
+                                   "risk_committed_twice_no_delete", "reg_changed_before_c1",
+                                   "reg_edited_and_reverted"])
 def test_q3_git_checks_abort(tmp_path, order):
-    repo = _repo(tmp_path, order)
+    rp = _repo(tmp_path, order)
     with pytest.raises(r4_q3.Q3Abort):
-        r4_q3.verify(repo)
-    assert r4_q3.main(repo) == 1
-    assert not (repo / r4_q3.OUT_REL).exists()
+        rp.verify()
+    assert rp.main() == 1
+    assert not (rp.path / r4_q3.OUT_REL).exists()
+
+
+def test_q3_risk_committed_twice_message(tmp_path):
+    """必改 2：被擋的原因要是「改過主結果的 commit 不只一個」（不是別的檢查剛好擋到）。"""
+    rp = _repo(tmp_path, "risk_committed_twice")
+    with pytest.raises(r4_q3.Q3Abort, match="恰好一個"):
+        rp.verify()
+
+
+def test_q3_registration_changed_message(tmp_path):
+    """必改 1：8913cf3 到 C1 之間改過登記檔 → 因為登記 sha／登記 commit 不符而中止。"""
+    rp = _repo(tmp_path, "reg_changed_before_c1")
+    with pytest.raises(r4_q3.Q3Abort, match="寫死的登記值"):
+        rp.verify()
+
+
+def test_q3_registration_edited_and_reverted_message(tmp_path):
+    """必改 1：登記檔改了又改回 → sha 一樣，但 git 歷史不只登記那一筆 → 中止。"""
+    rp = _repo(tmp_path, "reg_edited_and_reverted")
+    with pytest.raises(r4_q3.Q3Abort, match="改過登記檔的 commit"):
+        rp.verify()
+
+
+def test_q3_registration_sha_must_be_hardcoded_value(tmp_path):
+    """必改 1：r4_q3 的正式預設值就是 8913cf3 那份登記；暫存 repo 的登記不是 → 用預設值核對一定中止。"""
+    rp = _repo(tmp_path, "normal")
+    with pytest.raises(r4_q3.Q3Abort) as e:
+        r4_q3.verify(rp.path)
+    # 兩條各自列出（邏輯上互相蘊含，但中止訊息要把兩件事都講清楚）
+    assert "登記檔目前的 sha256 跟寫死的登記值" in str(e.value)
+    assert "r4_risk.json 的 registration_sha 不是寫死的登記值" in str(e.value)
+
+
+def test_q3_last_target_must_be_0050(tmp_path):
+    """建議 6：表頭「規則 2026-11-18 起已出場」要先確認 last_target＝0050。"""
+    rp = _repo(tmp_path, "normal", {"last_target": LEVERED})
+    with pytest.raises(r4_q3.Q3Abort, match="last_target"):
+        rp.verify()
+
+
+def test_q3_frequency_table_only_after_recommendation(tmp_path):
+    """建議 6、必改 5(c)：第二張小表另寫，③給完（OUT_REL 存在）之後才寫；晚一天列有比例、5 相位列有歷史最多少範圍。"""
+    rp = _repo(tmp_path, "normal")
+    assert rp.main(frequency=True) == 1 and not (rp.path / r4_q3.FREQ_REL).exists()
+    assert rp.main() == 0
+    assert rp.main(frequency=True) == 0
+    rows = {r["版本"]: r for r in json.loads((rp.path / r4_q3.FREQ_REL).read_text(encoding="utf-8"))
+            ["frequency_table"]["rows"]}
+    assert rows["晚一天"]["相對每天版"] == 0.88
+    assert rows["每週（5 相位範圍）"]["歷史最多少"] == [44.0, 52.0]
+    assert rows["每週（5 相位範圍）"]["相對每天版"] == [0.85, 1.0]
 
 
 def test_q3_sha_mismatch_uncommitted_edit_aborts(tmp_path):
-    repo = _repo(tmp_path, "normal")
-    p = repo / r4_q3.RISK_REL
+    rp = _repo(tmp_path, "normal")
+    p = rp.path / r4_q3.RISK_REL
     p.write_text(p.read_text(encoding="utf-8") + " ", encoding="utf-8")
     with pytest.raises(r4_q3.Q3Abort):
-        r4_q3.verify(repo)
+        rp.verify()
 
 
 def test_q3_without_answer_waits(tmp_path, capsys):
@@ -812,6 +915,62 @@ def test_q3_without_answer_waits(tmp_path, capsys):
     assert r4_q3.main(repo) == 0
     assert capsys.readouterr().out.strip() == r4_q3.WAITING
     assert not (repo / r4_q3.OUT_REL).exists()
+
+
+# ---------------------------------------------------------------- 主程式凍結（必改 1、2，建議 7）
+
+def test_registration_hardcoded_sha_and_single_commit():
+    """寫死的 REG_SHA256＝登記檔實際 sha256；git 歷史裡只有 8913cf3 改過登記檔（唯讀 git log）。"""
+    assert m.file_sha256(m.REG_PATH) == m.REG_SHA256 == r4_q3.REG_SHA256
+    hist = subprocess.run(["git", "-C", str(ROOT), "log", "--format=%H", "--", r4_q3.REG_REL], capture_output=True,
+                          text=True, check=True).stdout.split()
+    assert hist == [m.REG_COMMIT]
+
+
+def test_preflight_tampered_registration_aborts(tmp_path):
+    """必改 1：登記檔改一個字 → 主程式不跑（在讀市場資料之前就中止）。"""
+    good = tmp_path / "reg_good.json"
+    good.write_bytes(m.REG_PATH.read_bytes())
+    m.check_registration(m.file_sha256(good))  # 原樣複製：通過
+    bad = tmp_path / "reg_bad.json"
+    text = m.REG_PATH.read_text(encoding="utf-8")
+    bad.write_text(text.replace('"threshold_pp": 0.1', '"threshold_pp": 0.2'), encoding="utf-8")
+    assert bad.read_bytes() != good.read_bytes()
+    kw = dict(root=tmp_path, result=tmp_path / "r.json", sha=tmp_path / "r.json.sha256", answer=tmp_path / "a.json")
+    with pytest.raises(R4Abort, match="登記檔 sha256"):
+        m.preflight(reg_path=bad, **kw)
+
+
+@pytest.mark.parametrize("which", ["result", "sha", "answer"])
+def test_preflight_refuses_when_outputs_or_answer_exist(tmp_path, which):
+    """必改 2：r4_risk.json、.sha256、第 3 題答案檔任一已存在 → 拒跑。"""
+    kw = dict(root=tmp_path, result=tmp_path / "r.json", sha=tmp_path / "r.json.sha256", answer=tmp_path / "a.json")
+    kw[which].write_text("x", encoding="utf-8")
+    with pytest.raises(R4Abort, match="已經存在"):
+        m.preflight(reg_path=m.REG_PATH, **kw)
+
+
+def test_program_state_clean_and_dirty(tmp_path):
+    """建議 7：記 git HEAD；src/、config/ 有未 commit 的修改（含未追蹤檔）就不跑。"""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _write(repo, "src/a.py", "x = 1\n")
+    _write(repo, "config/c.json", "{}\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "init")
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+    _write(repo, "results/r4_risk.json", "{}")  # results/ 不在檢查範圍
+    assert m.program_state(repo) == {"commit": head, "src_config_clean": True}
+    _write(repo, "src/a.py", "x = 2\n")
+    with pytest.raises(R4Abort, match="未 commit"):
+        m.program_state(repo)
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "2")
+    _write(repo, "config/new.json", "{}")
+    with pytest.raises(R4Abort, match="未 commit"):
+        m.program_state(repo)
 
 
 # ---------------------------------------------------------------- 6.2 對帳（真資料，只看相等與否、次數、日期）
@@ -863,7 +1022,8 @@ def test_62_blocked_orders_expectations(real):
         check = k.startswith(("daily", "delay", "weekly", "drop_best"))
         if check:
             assert v.counts()["topup"] == 0, k
-    assert [x["date"] for x in runs["runs"]["daily_50"].transfers] == ["2023-01-03"]
+    for w in ("30", "50", "70"):  # 登記寫了 2019-01-02、2023-01-03；2019-01-02 是規格寫錯（建議 1）
+        assert [x["date"] for x in runs["runs"][f"daily_{w}"].transfers] == ["2023-01-03"], w
 
 
 # ---------------------------------------------------------------- 主程式冒煙測試（假 ETF 價格，不是真結果）
@@ -907,3 +1067,363 @@ def test_compute_pipeline_smoke_on_synthetic_etf_prices(tmp_path):
     tbl = r4_q3.user_table(out, {"max_loss_wan": 50})
     assert len(tbl["rows"]) == 5
     assert isinstance(r4_q3.frequency_table(out, {"max_loss_wan": 50}), dict)
+    # 必改 3：換檔、成交輪數用帳戶實際餵的 targets（0% 是常數 0050）
+    assert (out["actual"]["0"]["trades"]["switches"], out["actual"]["0"]["trades"]["fill_rounds"]) == (0, 1)
+    for w in ("30", "50", "70", "100"):
+        assert (out["actual"][w]["trades"]["switches"], out["actual"][w]["trades"]["fill_rounds"]) == (14, 15), w
+    # 必改 5(a)：壓力版成本 5 個占比都有，標只報告
+    st = out["actual_stress"]
+    assert st["slippage"] == 0.0015 and st["use"] == "只報告" and set(st["weights"]) == set(out["actual"])
+    assert {"drawdown", "underwater"} <= set(st["weights"]["50"])
+    # 必改 5(b)、必改 4：3.5 每個 run 有 3.1 的跌幅欄（全期／樣本內外、最差一年、最差 1／5 日、事件、最壞一晚）、次數分開
+    for w in ("30", "50", "70"):
+        for kind in ("none", "annual", "threshold"):
+            x = out["rebalance"][w][kind]
+            assert {"all", "in_sample", "out_of_sample", "worst_night", "rebalances", "small", "postponed",
+                    "limit_postponed"} <= set(x), (w, kind)
+            assert {"worst_year", "worst_1d", "worst_5d", "events"} <= set(x["all"])
+            assert {"episodes", "days", "legs_blocked", "pending_switch_sell"} <= set(x["postponed"])
+        assert out["rebalance"][w]["none"]["rebalances"] == 0
+    # 必改 5(c)：晚一天比例、5 相位歷史最多少範圍
+    assert "ratio_delay_50" in out["judgement"]
+    assert len(out["weekly"]["phases"]["50"]["drawdown_yuan"]) == 2
+    rows = {r["版本"]: r for r in r4_q3.frequency_table(out, {"max_loss_wan": 50})["rows"]}
+    assert rows["晚一天"]["相對每天版"] == out["judgement"]["ratio_delay_50"]
+    assert len(rows["每週（5 相位範圍）"]["歷史最多少"]) == 2
+    # 建議 1：實際軋差日記在 checks；登記的兩天照登記原文另列
+    assert out["checks"]["netting_registered_dates"] == ["2019-01-02", "2023-01-03"]
+    assert set(out["checks"]["netting_actual_dates"]) == {"30", "50", "70"}
+    assert any("2019-01-02 是規格原文寫錯" in x for x in out["limits"])
+    # 建議 8：停牌換成元
+    assert all("yuan_by_weight" in h for h in out["gaps"]["halts"])
+
+
+# ---------------------------------------------------------------- 程式審查必改 3：換檔、成交輪數用帳戶實際餵的 targets
+
+def test_trade_stats_w0_is_constant_0050_not_rule():
+    d = bdays("2021-03-01", 8)
+    rule = tg(d, [CORE, CORE, LEVERED, LEVERED, CORE, LEVERED, LEVERED, CORE])  # 規則換檔 4 次
+    p = mkpanel(d, {CORE: flat(8), LEVERED: flat(8)})
+    r0 = run_accounts(setup_for(p), rule, 0.0)
+    st = m.trade_stats(r0)
+    assert (st["switches"], st["fill_rounds"], st["trades"]) == (0, 1, 1)
+    with pytest.raises(R4Abort):  # 拿規則的 targets 來算 0% → 中止，不會默默報成 4／5
+        m.trade_stats(r0, rule)
+    r5 = run_accounts(setup_for(p), rule, 0.5)
+    assert (m.trade_stats(r5)["switches"], m.trade_stats(r5, rule)["fill_rounds"]) == (4, 5)
+    r1 = run_accounts(setup_for(p), rule, 1.0)
+    assert m.trade_stats(r1)["switches"] == 4
+
+
+# ---------------------------------------------------------------- 程式審查必改 4：再平衡次數只算做了的
+
+def test_rebalance_summary_counts_done_small_and_postponed_separately():
+    d = ["2019-12-30", "2019-12-31", "2020-01-02", "2020-01-03", "2020-12-30", "2020-12-31", "2021-01-04",
+         "2021-01-05"]
+    lev = bar([10, 10, 10, 10, 12, 13, None, 13])  # 2020-01-02 偏離 0 → small；2021-01-04 00631L 停牌 → 延後一天
+    p = mkpanel(d, {CORE: flat(8), LEVERED: lev})
+    r = run_accounts(setup_for(p), tg(d, [LEVERED] * 8), 0.5, "annual")
+    assert [(x["date"], x["status"]) for x in r.rebalances] == [("2020-01-02", "small"), ("2021-01-05", "done")]
+    s = m.rebalance_summary(r)
+    assert (s["rebalances"], s["small"]) == (1, 1)
+    assert s["postponed"]["episodes"] == 1 and s["postponed"]["days"] == 1
+    assert s["postponed"]["legs_blocked"] == {"episodes": 1, "days": 1}
+    assert s["postponed"]["pending_switch_sell"] == {"episodes": 0, "days": 0}
+    assert s["limit_postponed"] == {"episodes": 0, "days": 0}  # 停牌不是漲跌停
+    ev = [e for e in r.log if e["kind"] == "rebalance_postponed"]
+    assert ev[0]["legs"] and all(x["why"] == "停牌" for x in ev[0]["legs"])  # 當天所有被擋的腿都存
+
+
+def test_rebalance_summary_limit_postponed():
+    core, lev = flat(8), lock(LEV_UP, 5, 11.2)
+    lev = with_day(lev, 6, 11.2, 11.2, 11.2, 11.2)
+    lev = with_day(lev, 7, 11.2, 11.2, 11.2, 11.2)
+    _, r = _annual(core, lev)
+    s = m.rebalance_summary(r)
+    assert s["limit_postponed"] == {"episodes": 1, "days": 1} and s["rebalances"] == 1
+
+
+# ---------------------------------------------------------------- 程式審查必改 5(a)：壓力版成本
+
+def test_stress_setup_only_changes_slippage(real):
+    base = real["setup"]
+    st = m.stress_setup(real["reg"], real["data"], real["lim"])
+    assert st.costs.slippage == 0.0015 and st.odd.slip == 0.0015
+    assert st.costs == dataclasses.replace(base.costs, slippage=0.0015)
+    assert st.limits.arr is base.limits.arr or bool((st.limits.arr == base.limits.arr).all())
+    assert (st.capital, st.idle_cash, st.odd_rate, st.threshold_pp) == (base.capital, base.idle_cash, base.odd_rate,
+                                                                        base.threshold_pp)
+
+
+# ---------------------------------------------------------------- 程式審查必改 6：撤單不偷看明天、延後遇留著的換檔賣單、逐筆對照
+
+def test_9b2_cancel_uses_today_target_not_tomorrow():
+    """[C,C,L,C,L,L]：第 3 天鎖跌停、收盤翻回 → 撤單；第 4 天開盤零筆成交；第 4 天收盤又翻多 → 第 5 天才賣 0050 買 00631L。"""
+    d = bdays("2021-03-01", 6)
+    t = tg(d, [CORE, CORE, LEVERED, CORE, LEVERED, LEVERED])
+    d, r = _switch_case(core=lock(flat(6), 3, 9.0), targets=t)
+    assert ("cancel", d[3]) in [(e["kind"], e["date"]) for e in r.log]
+    assert trades_on(r, d[4]) == []
+    assert [(x.side, x.sid) for x in trades_on(r, d[5])] == [("sell", CORE), ("buy", LEVERED)]
+
+
+def test_9b4_rebalance_postponed_by_pending_switch_sell():
+    """2.1(d)：1 月第一天 00631L 鎖跌停、換檔賣單留著 → 整個再平衡延後（記「留著的換檔賣單」），隔天換檔做完再做完再平衡。"""
+    d = YEAR_DATES
+    lev = lock(flat(8), 5, 8.0)
+    lev = with_day(lev, 6, 8.0, 8.0, 8.0, 8.0)
+    lev = with_day(lev, 7, 8.0, 8.0, 8.0, 8.0)
+    p = mkpanel(d, {CORE: flat(8), LEVERED: lev})
+    r = run_accounts(setup_for(p), tg(d, [LEVERED] * 4 + [CORE] * 4), 0.5, "annual")
+    assert trades_on(r, d[5]) == []
+    ev = [e for e in r.log if e["kind"] == "rebalance_postponed"]
+    assert [(e["date"], e["cause"]) for e in ev] == [(d[5], "留著的換檔賣單")]
+    assert [(x["date"], x["delay_days"], x["status"]) for x in r.rebalances] == [(d[6], 1, "done")]
+    assert [(x.side, x.sid) for x in trades_on(r, d[6])] == [("sell", LEVERED), ("buy", CORE)]
+    s = m.rebalance_summary(r)
+    assert s["postponed"]["pending_switch_sell"] == {"episodes": 1, "days": 1}
+    assert s["limit_postponed"] == {"episodes": 0, "days": 0}
+
+
+def _two_switch_runs():
+    """0050 一直 10 元；00631L 只在成交日價格不同。每天版：第 2 天訊號（C→L，第 3 天買 10 元）、第 6 天訊號（L→C，第 7 天賣 11 元）；
+    週版：第 4 天訊號（第 5 天買 8 元）、第 8 天訊號（第 9 天賣 9 元）。不收任何成本。"""
+    d = bdays("2021-03-01", 12)
+    lev = bar([10, 10, 10, 10, 9, 8, 8.5, 11, 10, 9, 9, 9])
+    p = mkpanel(d, {CORE: flat(12), LEVERED: lev})
+    td = tg(d, [CORE] * 2 + [LEVERED] * 4 + [CORE] * 6)
+    tw = tg(d, [CORE] * 4 + [LEVERED] * 4 + [CORE] * 4)
+    a = run_accounts(setup_for(p), td, 0.5)
+    b = run_accounts(setup_for(p), tw, 0.5)
+    return d, td, tw, a, b
+
+
+def test_switch_table_yuan_signs_by_hand():
+    """手算：規則那份 25 萬。週版第 5 天 8 元買 31,250 股（250,000 元）、每天版 10 元買：
+    買價差＝250,000×(10/8−1)＝+62,500（週版買得便宜，有利）；0050 兩版都 10 元賣 → 0。
+    週版第 9 天 9 元賣 31,250 股（281,250 元）、每天版 11 元賣：賣價差＝−281,250×(11/9−1)＝−62,500（週版賣得便宜，不利）。"""
+    d, td, tw, a, b = _two_switch_runs()
+    tbl = m.switch_table(a, b, td, tw)
+    assert [r["yuan_weekly_minus_daily"] for r in tbl] == [62_500, -62_500]
+    assert tbl[0]["legs"]["buy"]["weekly_price"] == 8 and tbl[0]["legs"]["buy"]["daily_price"] == 10
+    assert tbl[1]["legs"]["sell"]["weekly_price"] == 9 and tbl[1]["legs"]["sell"]["daily_price"] == 11
+    assert [(r["daily_signal_i"], r["weekly_signal_i"]) for r in tbl] == [(2, 4), (6, 8)]
+
+
+def test_drop_best_window_is_daily_signal_to_day_before_weekly_signal():
+    """k*＝差額最大（第 0 次，+62,500）；改過的區間正好是 [每天版訊號日, 週版訊號日)，之外跟週版相同。"""
+    d, td, tw, a, b = _two_switch_runs()
+    tbl = m.switch_table(a, b, td, tw)
+    out, info = m.drop_best_targets(td, tw, tbl)
+    assert info["k"] == 0 and info["yuan"] == 62_500
+    changed = [i for i in range(len(d)) if out.iloc[i] != tw.iloc[i]]
+    assert changed == [2, 3]
+    assert list(out.iloc[2:4]) == list(td.iloc[2:4])
+    assert all(out.iloc[i] == tw.iloc[i] for i in range(len(d)) if not 2 <= i < 4)
+
+
+def test_drop_best_window_excludes_weekly_signal_day():
+    """視窗不含週版訊號日本身：手造一組（每天版第 k*+1 次換檔在週版訊號日之前）只有「不含」時會因換檔次數不同而中止，
+    多含一天就會剛好對上而通過。真資料的週版是從每天版取樣的，兩版在週版訊號日的值一定相同，多一天少一天結果一樣；
+    這一例只用來釘住視窗的定義。"""
+    d = bdays("2021-03-01", 8)
+    td = tg(d, [CORE, CORE, LEVERED, CORE, CORE, CORE, CORE, CORE])
+    tw = tg(d, [CORE, CORE, CORE, CORE, LEVERED, CORE, CORE, CORE])
+    table = [{"k": 0, "yuan_weekly_minus_daily": 100, "daily_signal_i": 2, "weekly_signal_i": 4,
+              "daily_signal": d[2], "weekly_signal": d[4]},
+             {"k": 1, "yuan_weekly_minus_daily": -5, "daily_signal_i": 3, "weekly_signal_i": 5,
+              "daily_signal": d[3], "weekly_signal": d[5]}]
+    with pytest.raises(R4Abort):
+        m.drop_best_targets(td, tw, table)
+
+
+# ---------------------------------------------------------------- 程式審查建議 2：樣本內／外的標籤
+
+def test_period_metrics_segment_labels():
+    idx = [x.strftime("%Y-%m-%d") for x in pd.bdate_range("2015-01-05", "2026-12-16")]
+    v = np.ones(len(idx)) * 100.0
+    pos = {d: i for i, d in enumerate(idx)}
+    v[pos["2021-06-01"]:] = 120.0
+    v[pos["2021-09-01"]:] = 90.0  # 樣本內最後一段在水下，2023 才回到
+    v[pos["2022-06-01"]:] = 80.0
+    v[pos["2023-06-01"]:] = 130.0
+    s = pd.Series(v, index=idx)
+    pm = m.period_metrics(s, [])
+    assert pm["in_sample"]["drawdown"]["recovered"] == "到 2021-12-31 還沒回到"
+    assert pm["all"]["drawdown"]["recovered"] == "2023-06-01"
+    assert pm["in_sample"]["worst_year"]["year"] == 2021 and pm["in_sample"]["worst_year"]["note"] == ""
+    assert pm["out_of_sample"]["worst_year"]["year"] == 2022 and pm["out_of_sample"]["worst_year"]["note"] == ""
+    s2 = s.copy()
+    s2.iloc[pos["2026-03-02"]:] = 50.0
+    assert m.period_metrics(s2, [])["out_of_sample"]["worst_year"]["note"] == "不完整年"
+
+
+# ---------------------------------------------------------------- 程式審查建議 3：其他測試缺口
+
+def test_sell_charges_odd_lot_extra():
+    d = bdays("2021-03-01", 4)
+    p = mkpanel(d, {CORE: flat(4), LEVERED: flat(4)})
+    lim = actual_limits(d)
+    st = Setup(Book(p), lim, FREE, FractionOddLot(0.5, 0.002), 0.002, 0.01, CAP, 0.10)
+    r = run_accounts(st, tg(d, [CORE, LEVERED, LEVERED, LEVERED]), 1.0)
+    sell = trades_on(r, d[2], "sell")[0]
+    assert sell.fee == pytest.approx(sell.shares * sell.price * 0.5 * 0.002)
+    assert r.engines[0].odd_fee == pytest.approx(sum(t.shares * t.price * 0.5 * 0.002 for t in r.trades))
+
+
+def test_raw_odd_lot_price_slippage_direction():
+    d = bdays("2021-03-01", 1)
+    phi = pd.DataFrame({CORE: [1.0], LEVERED: [1.0]}, index=d)
+    raw = pd.DataFrame({CORE: [100.0], LEVERED: [20.0]}, index=d)
+    odd = RawOddLot(phi, raw, 0.002, 0.01)
+    assert odd(0, CORE, 1500, 0.0, "buy")[0] == pytest.approx(500 * 101.0)
+    assert odd(0, CORE, 1500, 0.0, "sell")[0] == pytest.approx(500 * 99.0)
+
+
+def test_actual_shares_float_guard():
+    """還原股數×φ 浮點誤差差一點點才到整數（49000×(1/49)＝999.9999999999999）→ +1e-9 後是 1000 股。"""
+    d = bdays("2021-03-01", 1)
+    phi = pd.DataFrame({CORE: [1 / 49], LEVERED: [1.0]}, index=d)
+    odd = RawOddLot(phi, pd.DataFrame({CORE: [10.0], LEVERED: [10.0]}, index=d), 0.002, 0.0)
+    assert 49_000 * (1 / 49) < 1000
+    assert odd.actual_shares(0, CORE, 49_000) == 1000
+
+
+def test_zero_drift_levered_uses_minus_two_mu():
+    po = np.array([[1.01, 1.02], [0.99, 0.97], [1.02, 1.05]])
+    oc = np.array([[1.0, 1.0], [1.01, 1.02], [0.995, 0.99]])
+    flag = np.ones((3, 2), bool)
+    vec = m.Vectors(np.array([0.01, -0.005, 0.02]), po, np.ones((3, 2)), np.ones((3, 2)), oc, flag,
+                    np.full((3, 2), 0.1), {})
+    mu50 = float(np.mean(np.log(po[:, 0] * oc[:, 0])))
+    z = m.zero_drift(vec)
+    assert z.po[:, 1] == pytest.approx(po[:, 1] * np.exp(-2 * mu50))
+    assert z.po[:, 0] == pytest.approx(po[:, 0] * np.exp(-mu50))
+
+
+PINNED_L60_FIRST5 = [2119, 2120, 2121, 2122, 2123]
+
+
+def test_bootstrap_seed_pinned():
+    """種子＝20261219＋L：把 L60 第一條路徑的前 5 個起點釘死。"""
+    first = m.bootstrap_paths(2912, 60, 1, 20261219)[0][:5]
+    starts = np.random.default_rng(20261219 + 60).integers(0, 2912, size=-(-2912 // 60))
+    assert list(first) == [int(starts[0]) + k for k in range(5)]
+    assert list(first) == PINNED_L60_FIRST5
+    assert list(m.bootstrap_paths(2912, 60, 1, 20261219)[0][:5]) != list(
+        m.block_indices(2912, 60, np.random.default_rng(20261219))[:5])
+
+
+def test_s10_start_index_is_day_251(real):
+    assert m.s10_start_index(real["reg"]) == 250
+    v = pd.Series(np.r_[np.full(250, 100.0), 80.0, np.full(10, 60.0)])
+    assert m.s10_losses(v, m.s10_start_index(real["reg"]), [5])[5] == pytest.approx(60 / 80 - 1)
+
+
+def test_locked_limit_down_requires_high_equal_low():
+    d = bdays("2021-03-01", 3)
+    core = with_day(flat(3), 1, 9.5, 9.5, 9.0, 9.0)  # 收在跌停，但盤中最高 ≠ 最低 → 不算鎖死
+    p = mkpanel(d, {CORE: core, LEVERED: flat(3)})
+    eng = R4Engine(Book(p), EtfStrategy(tg(d, [CORE] * 3)), FREE, actual_limits(d))
+    assert eng.locked_limit_down(1, CORE) is False
+    p2 = mkpanel(d, {CORE: lock(flat(3), 1, 9.0), LEVERED: flat(3)})
+    assert R4Engine(Book(p2), EtfStrategy(tg(d, [CORE] * 3)), FREE, actual_limits(d)).locked_limit_down(1, CORE)
+
+
+def test_account_nights_uses_previous_close_holdings():
+    """最壞一晚：前一天收盤持股 × 今天開盤價。今天換檔後的持股不能拿來用（那是偷看）。"""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    d = bdays("2021-03-01", 2)
+    p = mkpanel(d, {CORE: bar([10.0, 11.0], [10.0, 10.0]), LEVERED: bar([10.0, 7.0], [10.0, 8.0])})
+    run = SimpleNamespace(curve=pd.Series([1000.0, 1100.0], index=d), cash=np.array([0.0, 0.0]),
+                          shares={CORE: np.array([100.0, 0.0]), LEVERED: np.array([0.0, 100.0])})
+    nights = m.account_nights(run, p, {}, 1)
+    assert nights[0]["return"] == 0.0  # 前一天持 100 股 0050，今天 0050 開 10 元 → 0；用今天持股會是 −20%
+
+
+def test_bootstrap_uses_each_weights_own_f(real, monkeypatch):
+    """拔靴零股：每個占比用自己的 f_w（不是全用 50% 的）。只攔下 run_accounts 記錄參數，不跑模擬。"""
+    seen = []
+
+    def fake_run(st, tgt, w, kind, name):
+        seen.append((w, st.odd.f))
+        n = len(st.book.dates)
+        z = np.zeros(n)
+        return m.RunResult(pd.Series(np.full(n, 1.0), index=pd.Index(st.book.dates)), [], [], [], [], [], [],
+                           {CORE: z, LEVERED: z}, z)
+
+    monkeypatch.setattr(m, "run_accounts", fake_run)
+    f_w = {0.0: 0.01, 0.3: 0.03, 0.5: 0.05, 0.7: 0.07, 1.0: 0.1}
+    m.run_bootstrap(real["reg"], real["data"], real["rule"], real["setup"], f_w, 60, real["vec"], paths=1,
+                    log=lambda *_: None)
+    assert seen == list(f_w.items())
+
+
+def test_netting_done_stops_without_extra_fill():
+    """軋差後偏離 < 1% 就算做完，不再用零頭現金成交（價格 11.67：拿掉這個捷徑會多出一股的買賣）。"""
+    d = YEAR_DATES
+    p = mkpanel(d, {CORE: bar([11.67] * 8), LEVERED: bar([10, 10, 13, 13, 13, 13, 13, 13])})
+    r = run_accounts(setup_for(p), tg(d, [LEVERED] * 3 + [CORE] * 5), 0.5, "annual")
+    assert trades_on(r, d[5]) == []
+    assert [x["date"] for x in r.transfers] == [d[5]] and r.rebalances[0]["status"] == "done"
+
+
+def test_topup_not_when_any_sell_pending():
+    """補買要「沒有留著的賣單」：手上有目標、有一張留著的賣單、現金 5% → 不補買。"""
+    d = bdays("2021-03-01", 3)
+    p = mkpanel(d, {CORE: flat(3), LEVERED: lock(flat(3), 0, 10.0)})
+    eng = R4Engine(Book(p), EtfStrategy(tg(d, [CORE] * 3)), MAIN, actual_limits(d))
+    st = State(cash=CAP * 0.05, positions={CORE: Position(CORE, 40_000, 10.0, d[0]),
+                                           LEVERED: Position(LEVERED, 7_500, 10.0, d[0])})
+    st.pending = [Order(LEVERED, "sell")]
+    eng.close_phase(0, st, [])
+    assert "topup" not in [e["kind"] for e in eng.log]
+    assert not any(o.add for o in st.pending)
+
+
+def test_s3_ratio_excludes_nonpositive_daily():
+    assert m.s3_ratio(0.5, 0.45) == pytest.approx(0.9)
+    assert m.s3_ratio(0.5, -0.1) == pytest.approx(-0.2)
+    assert np.isnan(m.s3_ratio(-0.2, 0.1)) and np.isnan(m.s3_ratio(0.0, 0.1)) and np.isnan(m.s3_ratio(float("nan"), 1))
+
+
+# ---------------------------------------------------------------- 程式審查建議 4：同一天開盤不准用當天收盤（擾動只改第 k+1 天）
+
+def test_same_day_close_perturbation_does_not_change_open_fills(real):
+    """只改第 k+1 天（換檔成交日 2020-03-12）的最高、最低、收盤，不改開盤（不造成鎖漲跌停）→ 第 k+1 天的成交完全相同。"""
+    p = real["data"].panel
+    dates = real["dates"]
+    k = dates.index("2020-03-11")
+    j = k + 1
+    hi, lo, cl = p.high.copy(), p.low.copy(), p.close.copy()
+    for c in (CORE, LEVERED):
+        o = float(p.open[c].iloc[j])
+        hi.iloc[j, hi.columns.get_loc(c)] = o * 1.04
+        lo.iloc[j, lo.columns.get_loc(c)] = o * 0.97
+        cl.iloc[j, cl.columns.get_loc(c)] = o * 1.03
+    from twswing.analysis.panel import Panel  # noqa: PLC0415
+
+    q = Panel(dates=p.dates, open=p.open, high=hi, low=lo, close=cl, raw_close=p.raw_close, volume=p.volume,
+              turnover=p.turnover)
+    t = real["t"]
+    for w in (0.5, 1.0):
+        for kind in ("annual", "threshold"):
+            a = run_accounts(Setup(Book(p), real["lim"], MAIN, FractionOddLot(0.05, 0.002)), t, w, kind)
+            b = run_accounts(Setup(Book(q), real["lim"], MAIN, FractionOddLot(0.05, 0.002)), t, w, kind)
+            fa = [(x.date, x.sid, x.side, x.shares, x.price) for x in a.trades if x.date <= dates[j]]
+            fb = [(x.date, x.sid, x.side, x.shares, x.price) for x in b.trades if x.date <= dates[j]]
+            assert fa == fb and any(x[0] == dates[j] for x in fa), (w, kind)
+
+
+# ---------------------------------------------------------------- 程式審查建議 8：停牌延後期間漲跌換成元
+
+def test_halt_yuan():
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    d = bdays("2021-03-01", 3)
+    p = mkpanel(d, {CORE: flat(3), LEVERED: flat(3)})
+    run = SimpleNamespace(engines=[SimpleNamespace(book=Book(p))], curve=pd.Series([1_000_000.0] * 3, index=d),
+                          shares={CORE: np.array([0.0, 0, 0]), LEVERED: np.array([40_000.0, 0, 0])})
+    out = m.halt_yuan({0.5: run}, LEVERED, 1, -0.1)
+    assert out["50"] == {"holding_fraction": 0.4, "yuan": -40_000}

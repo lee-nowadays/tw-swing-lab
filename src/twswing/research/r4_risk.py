@@ -8,7 +8,8 @@
 - r4_rebalance：同檔軋差（相抵的股數按開盤價直接轉帳，不收費、不算成交）、任一腿被擋整個延後。
 - 6.2 對帳一律用原 Engine、原 _run_rebalanced（allocations.plan_curve）。
 
-凍結：results/r4_risk.json 已經存在就拒絕執行（不覆寫）。主程式跑完寫 r4_risk.json 和它的 sha256 檔，
+凍結：results/r4_risk.json、.sha256、第 3 題答案檔任一已存在就拒絕執行（不覆寫）；登記檔 sha256 跟寫死的
+REG_SHA256 不一致就不跑；src/、config/ 有未 commit 的修改就不跑，輸出記 git HEAD。主程式跑完寫 r4_risk.json 和它的 sha256 檔，
 兩個檔要一起 commit（主結果 commit C1）；之後才問第 3 題，答案另外 commit，research/r4_q3.py 再核對。
 這支程式本身不做任何 git 寫入。
 """
@@ -18,8 +19,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date as _date
 from pathlib import Path
 from typing import Callable
@@ -31,6 +33,7 @@ from twswing.analysis.etf import CORE, LEVERED, EtfRule, EtfStrategy, rule_id, t
 from twswing.analysis.panel import MARKET_ID, Panel
 from twswing.research import allocations as alloc
 from twswing.research.backtest import IS_END, IS_START, MARKET_DIR, OOS_START
+from twswing.research.r4_q3 import REG_COMMIT, REG_SHA256
 from twswing.sim.engine import LIMIT_MARGIN, Book, Costs, Engine, Order, Position, State, Trade, limit_pct
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import REBALANCE_MIN_DRIFT, _buy_more
@@ -75,6 +78,38 @@ def file_sha256(path: str | Path) -> str:
 
 def load_registration(path: str | Path = REG_PATH) -> tuple[dict, str]:
     return json.loads(Path(path).read_text(encoding="utf-8")), file_sha256(path)
+
+
+def check_registration(reg_sha: str) -> None:
+    """登記 freeze.program：登記檔 sha256 跟寫死的 REG_SHA256（8913cf3 那一份）不一致就不跑（程式審查必改 1）。"""
+    if reg_sha != REG_SHA256:
+        raise R4Abort(f"登記檔 sha256 {reg_sha[:12]}… 跟登記的 {REG_SHA256[:12]}…（{REG_COMMIT[:8]}）不同：不跑")
+
+
+def program_state(root: Path = ROOT) -> dict:
+    """主結果記程式版本（程式審查建議 7）：git rev-parse HEAD；src/、config/ 有未 commit 的修改（含未追蹤檔）就不跑。
+    只用唯讀 git 指令。"""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True).stdout
+
+    head = git("rev-parse", "HEAD").strip()
+    dirty = git("status", "--porcelain", "--untracked-files=all", "--", "src", "config").splitlines()
+    if dirty:
+        raise R4Abort(f"src/、config/ 有未 commit 的修改，不跑：{dirty[:10]}")
+    return {"commit": head, "src_config_clean": True}
+
+
+def preflight(root: Path = ROOT, result: Path = RESULT_PATH, sha: Path = SHA_PATH, answer: Path = ANSWER_PATH,
+              reg_path: Path = REG_PATH) -> tuple[dict, str, dict]:
+    """主程式跑之前的全部檢查（不讀市場資料）：主結果、.sha256、第 3 題答案檔任一已存在就拒跑（程式審查必改 2）；
+    登記檔 sha256 不符就不跑（必改 1）；src/、config/ 有未 commit 的修改就不跑（建議 7）。"""
+    existing = [str(x.relative_to(root)) if x.is_relative_to(root) else str(x) for x in (result, sha, answer)
+                if x.exists()]
+    if existing:
+        raise R4Abort(f"{existing} 已經存在：主結果只能跑一次、答案不能先存在，拒絕執行（不覆寫）")
+    reg, reg_sha = load_registration(reg_path)
+    check_registration(reg_sha)
+    return reg, reg_sha, program_state(root)
 
 
 def main_costs(reg: dict) -> Costs:
@@ -493,11 +528,13 @@ class RunResult:
     cash: np.ndarray  # 每天收盤全部帳戶現金
     sleeve_equity: list[np.ndarray] = field(default_factory=list)
     pending_log: list[list[tuple]] = field(default_factory=list)  # 每天收盤後留著／新下的單（帳戶、檔、買賣、加碼）
+    unfinished: dict | None = None  # 最後一天還沒做完的再平衡（觸發日、已延後天數）
 
     def counts(self) -> dict:
         c = {k: 0 for k in (*RULE_21_KINDS, *BLOCK_KINDS)}
         for e in self.log:
             c[e["kind"]] = c.get(e["kind"], 0) + 1
+        c["topup_fills"] = sum(1 for t in self.trades if t.reason == "補買" and t.side == "buy")  # 補買實際成交筆數
         return c
 
 
@@ -561,11 +598,13 @@ def run_accounts(setup: Setup, targets, w: float, rebalance: str = "annual", tar
             if pending is not None:
                 r = r4_rebalance(i, engines, weights, states, trades, pending["kind"], transfers)
                 if r["status"] == "postponed":
-                    for leg in r.get("legs") or [{"account": "", "stock_id": "", "side": "", "why": r["why"]}]:
-                        log.append({"i": i, "date": dates[i], "account": leg["account"], "stock_id": leg["stock_id"],
-                                    "side": leg["side"], "kind": "rebalance_postponed",
-                                    "reason": f"{pending['kind']}延後：{leg['why']}"})
-                        break  # 一天記一筆延後（列第一個被擋的腿）
+                    legs = r.get("legs") or [{"account": "", "stock_id": "", "side": "", "why": r["why"]}]
+                    leg = legs[0]
+                    # 一天記一筆延後（帳戶、檔列第一個被擋的腿），legs 另存當天所有被擋的腿
+                    log.append({"i": i, "date": dates[i], "account": leg["account"], "stock_id": leg["stock_id"],
+                                "side": leg["side"], "kind": "rebalance_postponed",
+                                "reason": f"{pending['kind']}延後：{leg['why']}",
+                                "cause": r["why"], "trigger": pending["trigger"], "legs": legs})
                 else:
                     rebalances.append({"kind": pending["kind"], "trigger": pending["trigger"], "date": dates[i],
                                        "delay_days": i - pending["start"], "status": r["status"],
@@ -584,8 +623,10 @@ def run_accounts(setup: Setup, targets, w: float, rebalance: str = "annual", tar
             if abs(share - weights[0]) >= setup.threshold_pp - 1e-9:
                 pending = {"kind": "門檻再平衡", "start": i + 1, "trigger": dates[i]}
     trades.sort(key=lambda t: (t.date, t.side != "sell"))
+    unfinished = None if pending is None else {"kind": pending["kind"], "trigger": pending["trigger"],
+                                               "delay_days_so_far": n - pending["start"]}
     return RunResult(pd.Series(curve, index=pd.Index(dates)), trades, log, rebalances, transfers, engines,
-                     [x for _, _, x in sl], sh, cash, sleeve_eq, pending_log)
+                     [x for _, _, x in sl], sh, cash, sleeve_eq, pending_log, unfinished)
 
 
 # ---------------------------------------------------------------- 訊號版本
@@ -713,16 +754,20 @@ def year_returns(s: pd.Series) -> dict[str, float]:
     return {str(k): float(v) for k, v in (ye / prev - 1).round(4).items()}
 
 
-def worst_year(s: pd.Series) -> dict:
+def worst_year(s: pd.Series, data_years: tuple[str, str] | None = None) -> dict:
+    """data_years＝整段資料的（第一年, 最後一年）：只有這兩年是不完整年（2015 另加規則暖機）。
+    切段（樣本內、樣本外）時傳全期的年份，切段的頭尾年（2021、2022）不會被誤標（程式審查建議 2）。"""
     years = year_returns(s)
     y = min(years, key=lambda k: years[k])
-    first, last = str(s.index[0])[:4], str(s.index[-1])[:4]
+    first, last = data_years or (str(s.index[0])[:4], str(s.index[-1])[:4])
     notes = {first: "不完整年；規則暖機" if first == "2015" else "不完整年", last: "不完整年"}
     return {"year": int(y), "return": years[y], "yuan": to_yuan(years[y]), "note": notes.get(y, ""), "years": years}
 
 
-def curve_metrics(s: pd.Series, data_through: str | None = None, events: list | None = None) -> dict:
-    out = {"drawdown": drawdown_info(s, data_through), "underwater": underwater(s), "worst_year": worst_year(s),
+def curve_metrics(s: pd.Series, data_through: str | None = None, events: list | None = None,
+                  data_years: tuple[str, str] | None = None) -> dict:
+    out = {"drawdown": drawdown_info(s, data_through), "underwater": underwater(s),
+           "worst_year": worst_year(s, data_years),
            "worst_1d": worst_moves(s, 1), "worst_5d": worst_moves(s, 5)}
     sm = summarize(s)
     out["research_only"] = {"cagr": sm["cagr"], "sharpe": sm.get("sharpe")}
@@ -732,10 +777,12 @@ def curve_metrics(s: pd.Series, data_through: str | None = None, events: list | 
 
 
 def period_metrics(s: pd.Series, events: list) -> dict:
-    through = str(s.index[-1])[:10]
-    return {"all": curve_metrics(s, through, events),
-            "in_sample": curve_metrics(s.loc[IS_START:IS_END], through),
-            "out_of_sample": curve_metrics(s.loc[OOS_START:], through)}
+    """全期、樣本內、樣本外。「沒回到高點」寫到該段自己的最後一天（樣本內＝2021 最後一個交易日，程式審查建議 2）。"""
+    yrs = (str(s.index[0])[:4], str(s.index[-1])[:4])
+    ins, oos = s.loc[IS_START:IS_END], s.loc[OOS_START:]
+    return {"all": curve_metrics(s, str(s.index[-1])[:10], events, yrs),
+            "in_sample": curve_metrics(ins, str(ins.index[-1])[:10], data_years=yrs),
+            "out_of_sample": curve_metrics(oos, str(oos.index[-1])[:10], data_years=yrs)}
 
 
 def return_over_dd(s: pd.Series) -> float:
@@ -781,11 +828,51 @@ def group_episodes(log: list[dict], kinds) -> list[dict]:
 
 def blocked_summary(run: RunResult) -> dict:
     return {"counts": run.counts(), "episodes": group_episodes(run.log, (*RULE_21_KINDS, *BLOCK_KINDS)),
-            "rebalances": run.rebalances, "transfers": run.transfers}
+            "rebalances": run.rebalances, "transfers": run.transfers, "unfinished_rebalance": run.unfinished}
 
 
-def trade_stats(run: RunResult, targets) -> dict:
-    sw = len(switch_days(targets))
+LEG_LIMIT_WHY = ("鎖跌停", "開盤漲停")
+
+
+def rebalance_summary(run: RunResult) -> dict:
+    """3.5 的再平衡次數（程式審查必改 4）：
+    - done：真的做了（有成交或軋差轉股）；small：觸發了但偏離 < 1%、沒動（另報，不算再平衡）。
+    - postponed：被延後的「次數」＝延後 ≥ 1 天的再平衡段數（含最後一天還沒做完的那段），days＝延後總天數；
+      分兩種原因：腿被擋（停牌、鎖跌停、開盤漲停）和留著的換檔賣單；一段兩種都碰到就兩邊各算一次。
+    - limit_postponed：被漲跌停延後的段數和天數（腿被擋且當天被擋的腿裡有鎖跌停或開盤漲停）。"""
+    done = [r for r in run.rebalances if r["status"] == "done"]
+    small = [r for r in run.rebalances if r["status"] == "small"]
+    ev = [e for e in run.log if e["kind"] == "rebalance_postponed"]
+    by_trigger: dict[str, list[dict]] = {}
+    for e in ev:
+        by_trigger.setdefault(e["trigger"], []).append(e)
+
+    def seg(pred) -> dict:
+        hit = {k: [e for e in v if pred(e)] for k, v in by_trigger.items()}
+        return {"episodes": sum(1 for v in hit.values() if v), "days": sum(len(v) for v in hit.values())}
+
+    limit_pred = lambda e: (e.get("cause") == "腿被擋"  # noqa: E731
+                            and any(x["why"] in LEG_LIMIT_WHY for x in e.get("legs") or []))
+    return {"rebalances": len(done), "small": len(small),
+            "postponed": {"episodes": len(by_trigger), "days": len(ev),
+                          "legs_blocked": seg(lambda e: e.get("cause") == "腿被擋"),
+                          "pending_switch_sell": seg(lambda e: e.get("cause") == "留著的換檔賣單")},
+            "limit_postponed": seg(limit_pred),
+            "unfinished": run.unfinished}
+
+
+def fed_targets(run: RunResult) -> list[str]:
+    """這個帳戶實際餵給 EtfStrategy 的 targets：0<w<1 是「跟規則」那份，w＝0、1 是唯一那份（w＝0 就是常數 0050）。"""
+    return run.engines[0].strategy.targets
+
+
+def trade_stats(run: RunResult, targets=None) -> dict:
+    """換檔、成交輪數用「這個帳戶實際餵的 targets」（程式審查必改 3：w＝0 不能報規則的 14／15）。
+    給了 targets 就核對它跟實際餵的一樣，不一樣就中止。"""
+    fed = fed_targets(run)
+    if targets is not None and [str(x) for x in list(targets)] != list(fed):
+        raise R4Abort("trade_stats：給的 targets 跟帳戶實際餵給 EtfStrategy 的不同")
+    sw = len(switch_days(fed))
     fills = [t for t in run.trades if t.side in ("buy", "sell")]
     return {"switches": sw, "fill_rounds": sw + 1, "trades": len(fills),
             "cost_yuan": round(sum(e.fees for e in run.engines)),
@@ -1017,6 +1104,19 @@ def s10_losses(curve: pd.Series, start: int, horizons) -> dict:
     return out
 
 
+def s10_start_index(reg: dict) -> int:
+    """S10「從第 251 天起」：第 251 天（1 起算）＝索引 250。"""
+    return reg["bootstrap"]["S10"]["start_day"] - 1
+
+
+def s3_ratio(daily_ratio: float, weekly_ratio: float) -> float:
+    """S3 的 R＝週版÷每天版（年化÷|最大跌幅|）。每天版 ≤ 0 或 NaN 時比例的正負沒有意義 → NaN，不計入，另報條數
+    （程式審查建議 5）。"""
+    if daily_ratio is None or math.isnan(daily_ratio) or daily_ratio <= 0:
+        return float("nan")
+    return weekly_ratio / daily_ratio
+
+
 def run_bootstrap(reg: dict, data: Data, rule: EtfRule, setup_actual: Setup, f_w: dict[float, float],
                   L: int, vec: Vectors, with_extras: bool = False, paths: int | None = None, log=print) -> dict:
     """一個 L：每條路徑 5 個占比（每年 1 月再平衡、軋差、2.1）、主表成本（零股用各自 f_w）。"""
@@ -1048,7 +1148,7 @@ def run_bootstrap(reg: dict, data: Data, rule: EtfRule, setup_actual: Setup, f_w
             uw[w].append(ps["underwater"])
             events[w] += sum(1 for e in run.log if e["kind"] in (*RULE_21_KINDS, *BLOCK_KINDS))
             if with_extras:
-                for h, v in s10_losses(run.curve, b["S10"]["start_day"] - 1, b["S10"]["horizons"]).items():
+                for h, v in s10_losses(run.curve, s10_start_index(reg), b["S10"]["horizons"]).items():
                     s10[w][h].append(v)
                 if w == b["S3"]["weight"]:
                     daily50 = run.curve
@@ -1057,8 +1157,7 @@ def run_bootstrap(reg: dict, data: Data, rule: EtfRule, setup_actual: Setup, f_w
             st = Setup(book, lim, setup_actual.costs, FractionOddLot(f_w[b["S3"]["weight"]], rate), rate,
                        setup_actual.idle_cash, setup_actual.capital, setup_actual.threshold_pp)
             wk = run_accounts(st, tw, b["S3"]["weight"], "annual", f"拔靴週版 L{L} 第 {p} 條").curve
-            d, k = _raw_return_over_dd(daily50), _raw_return_over_dd(wk)
-            s3.append(k / d if d and not math.isnan(d) else float("nan"))
+            s3.append(s3_ratio(_raw_return_over_dd(daily50), _raw_return_over_dd(wk)))
         if (p + 1) % 100 == 0:
             log(f"  L{L}：{p + 1}/{n_paths}")
     out = {"L": L, "paths": n_paths, "seed": f"default_rng({b['seed_base']} + {L})", "weights": {}}
@@ -1077,7 +1176,7 @@ def run_bootstrap(reg: dict, data: Data, rule: EtfRule, setup_actual: Setup, f_w
     out["switches_P50"] = order_stat(np.sort(np.asarray(sw, dtype=float)), 0.5)
     if with_extras:
         r = np.sort(np.asarray([x for x in s3 if not math.isnan(x)]))
-        out["S3"] = {"weight": b["S3"]["weight"], "n": len(r),
+        out["S3"] = {"weight": b["S3"]["weight"], "n": len(r), "n_excluded_daily_le_0_or_nan": len(s3) - len(r),
                      "R_P10": round(order_stat(r, 0.1), 4) if len(r) else None,
                      "R_P50": round(order_stat(r, 0.5), 4) if len(r) else None}
     return out
@@ -1175,6 +1274,18 @@ def limit_days(panel: Panel, limits: Limits) -> dict:
     return out
 
 
+def halt_yuan(runs_by_w: dict[float, RunResult], sid: str, first: int, move: float, capital: float = 1_000_000) -> dict:
+    """3.6(e) 換成元（程式審查建議 8）：停牌前一天收盤該檔占帳戶淨值的比例 × 停牌前收→復牌開盤漲跌 × 每 100 萬。"""
+    out = {}
+    for w, r in runs_by_w.items():
+        k = first - 1
+        book = r.engines[0].book
+        px = book.px(book.close_ffill, k, sid)
+        frac = r.shares[sid][k] * px / float(r.curve.iloc[k]) if r.curve.iloc[k] > 0 else 0.0
+        out[_wkey(w)] = {"holding_fraction": round(frac, 4), "yuan": int(round(frac * move * capital, -3))}
+    return out
+
+
 def account_nights(run: RunResult, panel: Panel, us_ret: dict[str, pd.Series], top: int) -> list[dict]:
     """前一天收盤持股 × 今天開盤價（停牌用前收）＋前一天現金 vs 前一天淨值；最差 top 晚。"""
     cols = list(ETFS)
@@ -1198,13 +1309,14 @@ def account_nights(run: RunResult, panel: Panel, us_ret: dict[str, pd.Series], t
 
 
 def gaps_report(reg: dict, data: Data, limits: Limits, runs_by_w: dict[float, RunResult], t_daily: pd.Series,
-                all_runs: dict[str, RunResult]) -> dict:
+                all_runs: dict[str, RunResult], us_ret: dict[str, pd.Series] | None = None) -> dict:
     g = reg["gaps"]
     panel = data.panel
     dates = list(panel.dates)
     gaps = gap_series(panel)
     suspect = reg["data"]["suspect_price"]["date"]
-    us_ret = {s: us_overnight(dates, data.us, s) for s in g["us"]}
+    if us_ret is None:
+        us_ret = {s: us_overnight(dates, data.us, s) for s in g["us"]}
     full = runs_by_w[1.0]
     held_lev = pd.Series(full.shares[LEVERED], index=gaps.index).shift(1).fillna(0) > 0
     out: dict = {"distribution": {}}
@@ -1265,9 +1377,11 @@ def gaps_report(reg: dict, data: Data, limits: Limits, runs_by_w: dict[float, Ru
             ev = sorted({(name, e["kind"], e["date"]) for name, r in all_runs.items() for e in r.log
                          if e["stock_id"] == s and i <= e["i"] <= j + 1})
             reopen = float(panel.open[s].iloc[j + 1]) if j + 1 < len(nan) else float("nan")
+            move = reopen / float(cf[s].iloc[i - 1]) - 1
             halts.append({"stock_id": s, "first": dates[i], "last": dates[j],
                           "rule_switch_in_halt": [dates[k] for k in sw_days if i - 1 <= k <= j - 1],
-                          "move_prev_close_to_reopen": round(reopen / float(cf[s].iloc[i - 1]) - 1, 4),
+                          "move_prev_close_to_reopen": round(move, 4),
+                          "yuan_by_weight": halt_yuan(runs_by_w, s, i, move),
                           "events": [list(x) for x in ev]})
             i = j + 1
     out["halts"] = halts
@@ -1411,6 +1525,13 @@ LIMITS_TEXT = [
     "週版、晚一天只是描述，不是新策略",
     "表上數字是照規則不中途放棄",
     "2015-01-23 00631L 開盤價疑似錯價，沒改資料，只標註",
+    "登記和規格的差異（登記檔已凍結不改，在這裡註明）：登記 definitions.netting_expected_dates 寫了 2019-01-02、2023-01-03，"
+    "其中 2019-01-02 是規格原文寫錯（當時沒套 1% 門檻；那天兩份都只拿 0050、偏離 < 1%，不會成交也不會軋差）；"
+    "實際軋差日見 checks.netting_actual_dates（期望只有 2023-01-03）。程式不拿登記的這兩天當檢查",
+    "軋差時多的那份先轉股、再用 _rebalance 的做法（先拿現金、不夠才賣）處理剩下的偏離；沒有先用多的那份的現金去抵"
+    "（實際路徑兩份現金都很少，不影響）",
+    "R4 主表成本和原 Engine＋Costs()（6.2）的再平衡在偏離剛好 1% 附近時可能一邊做、一邊不做（成本不同，例：w＝50% 的 "
+    "2017-01-03）；6.2 以外拿兩邊比較時要知道，不是錯",
 ]
 
 
@@ -1422,6 +1543,16 @@ def actual_setup(reg: dict, data: Data, limits: Limits) -> Setup:
     return Setup(Book(data.panel), limits, main_costs(reg), odd, c["odd_lot_extra"],
                  reg["execution"]["blocked_orders"]["c_idle_cash"]["threshold"], reg["capital"],
                  reg["rebalance_variants"]["threshold_pp"])
+
+
+def stress_setup(reg: dict, data: Data, limits: Limits) -> Setup:
+    """壓力版成本（第 2 節「壓力版 ETF 滑價每邊 0.15% 只報告」、登記 costs.stress）：只把滑價換成 0.15%
+    （成交價和零股金額的 1±滑價都換），其餘跟主表成本相同；R4Engine、軋差、2.1 都一樣。"""
+    base = actual_setup(reg, data, limits)
+    c = reg["costs"]["main"]
+    slip = reg["costs"]["stress"]["etf_slippage"]
+    odd = RawOddLot(data.phi, data.raw_open, c["odd_lot_extra"], slip, c["board_lot"])
+    return replace(base, costs=replace(base.costs, slippage=slip), odd=odd)
 
 
 def actual_runs(reg: dict, data: Data, rule: EtfRule, setup: Setup) -> dict:
@@ -1463,6 +1594,7 @@ def judgement(reg: dict, runs: dict, t: pd.Series) -> dict:
     main = _raw_return_over_dd(r["weekly_50"].curve) / base
     ph = [_raw_return_over_dd(r[f"phase{k}_50"].curve) / base for k in reg["weekly"]["phases"]["weekdays"]]
     db = _raw_return_over_dd(r["drop_best_50"].curve) / base
+    dl = _raw_return_over_dd(r["delay_50"].curve) / base  # 第二張小表「晚一天」那列用，不進判讀
     th = j["1_thresholds"]
     ok1 = main >= th["main"] and min(ph) >= th["phase_min"] and db >= th["drop_best"]
     n = len(switch_days(t))
@@ -1475,6 +1607,8 @@ def judgement(reg: dict, runs: dict, t: pd.Series) -> dict:
         "2_delay": {"sharpe_daily": round(s_daily, 4), "sharpe_delay": round(s_delay, 4), "flag": ok2,
                     "text": f"對執行延誤敏感（根據 {n} 次換檔）" if ok2 else ""},
         "3_weight": "等第 3 題（research/r4_q3.py）",
+        "ratio_delay_50": round(dl, 4),
+        "ratio_delay_50_note": "晚一天（w＝50%）年化÷|最大跌幅| 相對每天版，未四捨五入的值算、顯示 4 位；只給第二張小表，不進判讀",
     }
 
 
@@ -1508,6 +1642,13 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
     bad = blocked_expectations({k: v for k, v in runs["runs"].items()
                                 if k.startswith(("daily", "delay", "weekly", "drop_best", "phase"))})
     checks["blocked_expectations"] = bad or True
+    # 登記的 netting_expected_dates 含 2019-01-02 是規格原文寫錯（沒套 1% 門檻）；登記檔已凍結不改，這裡記實際軋差日
+    # （只記錄、不當中止條件；期望只有 2023-01-03，程式審查建議 1）
+    net = {_wkey(w): sorted({x["date"] for x in runs["runs"][f"daily_{_wkey(w)}"].transfers})
+           for w in reg["weights"] if 0 < w < 1}
+    checks["netting_registered_dates"] = reg["definitions"]["netting_expected_dates"]
+    checks["netting_actual_dates"] = net
+    checks["netting_actual_is_only_2023_01_03"] = all(v == ["2023-01-03"] for v in net.values())
     flat = [checks["rule_id"], checks["sha256"], checks["rows"], checks["close_on_tradable_days"],
             checks["split_days_lt_10pct"], checks["jump_mismatch_ok"], checks["locked_days_ok"], checks["switches"],
             checks["fill_rounds"], *checks.get("reproduce_allocations", {}).values(), *scale.values(), not bad]
@@ -1524,8 +1665,18 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
         f_w[w] = odd_lot_fraction(run)
         actual[_wkey(w)] = {**period_metrics(run.curve, events),
                             "from_2015_11_02": curve_metrics(run.curve.loc[reg["rule"]["warmup_report_from"]:]),
-                            "trades": trade_stats(run, t), "blocked": blocked_summary(run)}
+                            "trades": trade_stats(run), "blocked": blocked_summary(run)}
     lev = leverage_split(data.panel)
+    us_ret = {s_: us_overnight(dates, data.us, s_) for s_ in reg["gaps"]["us"]}
+
+    # ---- 壓力版成本（只報告）：3.1 五個占比實際路徑、滑價每邊 0.15%
+    sset = stress_setup(reg, data, limits)
+    actual_stress = {"slippage": reg["costs"]["stress"]["etf_slippage"], "use": reg["costs"]["stress"]["use"],
+                     "note": "只報告：ETF 滑價每邊 0.15%，其餘同主表成本（R4Engine、軋差、2.1 相同）", "weights": {}}
+    for w in reg["weights"]:
+        sr = run_accounts(sset, t, w, "annual", "壓力版成本")
+        actual_stress["weights"][_wkey(w)] = {"drawdown": drawdown_info(sr.curve), "underwater": underwater(sr.curve),
+                                              "trades": trade_stats(sr), "blocked": sr.counts()}
 
     # ---- 3.3～3.5
     delay = {_wkey(w): {**period_metrics(r[f"delay_{_wkey(w)}"].curve, events),
@@ -1541,8 +1692,10 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
         weekly["drop_best"][k] = {**period_metrics(r[f"drop_best_{k}"].curve, events),
                                   "trades": trade_stats(r[f"drop_best_{k}"], runs["drop_best"])}
         rng = [summarize(r[f"phase{ph}_{k}"].curve) for ph in reg["weekly"]["phases"]["weekdays"]]
+        dd_yuan = [drawdown_info(r[f"phase{ph}_{k}"].curve)["yuan"] for ph in reg["weekly"]["phases"]["weekdays"]]
         weekly["phases"][k] = {
             "max_drawdown": [min(x["max_drawdown"] for x in rng), max(x["max_drawdown"] for x in rng)],
+            "drawdown_yuan": [min(dd_yuan), max(dd_yuan)],
             "cagr": [min(x["cagr"] for x in rng), max(x["cagr"] for x in rng)],
             "switches": [len(switch_days(runs["phases"][ph])) for ph in reg["weekly"]["phases"]["weekdays"]],
             "blocked": {str(ph): r[f"phase{ph}_{k}"].counts() for ph in reg["weekly"]["phases"]["weekdays"]}}
@@ -1552,15 +1705,16 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
         rebalance[k] = {}
         for kind, name in (("none", f"rebal_none_{k}"), ("annual", f"daily_{k}"), ("threshold", f"rebal_threshold_{k}")):
             run = r[name]
-            rebalance[k][kind] = {"drawdown": drawdown_info(run.curve), "underwater": underwater(run.curve),
-                                  "rebalances": len(run.rebalances),
-                                  "postponed": sum(1 for e in run.log if e["kind"] == "rebalance_postponed"),
+            nights = account_nights(run, data.panel, us_ret, 1)
+            # 3.5「報 3.1 的跌幅欄」（程式審查必改 5b）＋再平衡次數只算做了的（必改 4）
+            rebalance[k][kind] = {**period_metrics(run.curve, events), "worst_night": nights[0] if nights else None,
+                                  **rebalance_summary(run),
                                   "cost_yuan": round(sum(e.fees for e in run.engines)),
                                   "blocked": blocked_summary(run)}
 
     # ---- 3.6
     runs_by_w = {w: r[f"daily_{_wkey(w)}"] for w in reg["weights"]}
-    gaps = gaps_report(reg, data, limits, runs_by_w, t, r)
+    gaps = gaps_report(reg, data, limits, runs_by_w, t, r, us_ret)
     for w in reg["weights"]:
         nights = gaps["account_worst_nights"][_wkey(w)]
         actual[_wkey(w)]["worst_night"] = nights[0] if nights else None
@@ -1582,7 +1736,7 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
         "costs": reg["costs"], "odd_lot_f": {_wkey(w): f for w, f in f_w.items()},
         "blocked": {name: blocked_summary(run) for name, run in r.items()},
         "trials_added": reg["trials"]["trials_added"], "known_biases": KNOWN_BIASES,
-        "actual": actual, "leverage_split": lev, "bootstrap": boot, "delay": delay, "weekly": weekly,
+        "actual": actual, "actual_stress": actual_stress, "leverage_split": lev, "bootstrap": boot, "delay": delay, "weekly": weekly,
         "rebalance": rebalance, "gaps": gaps, "limit_days": gaps["limit_days"], "checks": checks,
         "judgement": judgement(reg, runs, t), "limits": LIMITS_TEXT,
         "last_target": str(t.iloc[-1]),
@@ -1592,10 +1746,11 @@ def compute(reg: dict, reg_sha: str, data: Data, rule: EtfRule, saved: dict, pat
 
 def main(argv: list[str] | None = None) -> int:
     log = print
-    if RESULT_PATH.exists():
-        log(f"{RESULT_PATH.name} 已經存在：跑完不能改，拒絕執行（不覆寫）")
+    try:
+        reg, reg_sha, program = preflight()
+    except R4Abort as e:
+        log(f"中止：{e}")
         return 2
-    reg, reg_sha = load_registration()
     data = load_data(reg)
     rule = load_rule()
     saved = json.loads((ROOT / "results" / "allocations.json").read_text(encoding="utf-8"))
@@ -1604,6 +1759,7 @@ def main(argv: list[str] | None = None) -> int:
         log("6.2 對帳沒過，中止：")
         log(json.dumps(_json_safe(out["checks"]), ensure_ascii=False)[:4000])
         return code
+    out["program"] = program
     RESULT_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     SHA_PATH.write_text(file_sha256(RESULT_PATH) + "\n", encoding="utf-8")
     log(f"寫好 {RESULT_PATH.name} 和 {SHA_PATH.name}：兩個檔要一起 commit（主結果 commit C1），之後才問第 3 題")
