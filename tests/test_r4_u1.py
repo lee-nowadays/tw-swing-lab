@@ -1,0 +1,986 @@
+"""第四輪 R4-U1 美股多資產 ETF 每月輪動：合成資料測試（規格 v5 第 9 節 1～57；不需網路）。
+
+`network` 那條（假日表 vs SPY 真資料）只在 CI 有下載好的價格檔時跑：環境變數 R4_U1_PRICES_CSV。
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import math
+import os
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from r4_u1_synth import make_fx, make_px, make_rf, make_tw, to_long
+from twswing.research import r4_u1 as m
+from twswing.research import r4_u1_calendar as ucal
+from twswing.research import r4_u1_data as rd
+
+REG, REG_SHA = m.load_registration()
+THR = m.thresholds_from(REG)
+BASE = m.costs_from(REG, "base")
+EXE = m.exec_from(REG)
+ROT = m.RotationSpec(12, 2, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+
+
+@pytest.fixture(scope="module")
+def synth():
+    px = make_px()
+    cal = list(px["SPY"].index)
+    return {"px": px, "cal": cal, "fx": make_fx(cal), "rf": make_rf(cal), "mkt": m.Market(px)}
+
+
+@pytest.fixture(scope="module")
+def full(synth):
+    tw = make_tw()
+    return m.run_all(REG, synth["px"], synth["fx"], synth["rf"], tw, list(tw["etf_rule"].index),
+                     answer_path="/nonexistent/answer.json")
+
+
+def tiny_px(days: list[str], prices: dict[str, list[float]], opens=None, highs=None, lows=None, divs=None):
+    """手造小市場：每檔給收盤；開高低預設等於前收（開）與收盤（高低）。"""
+    out = {}
+    for t, c in prices.items():
+        c = np.asarray(c, float)
+        o = np.asarray(opens[t], float) if opens and t in opens else np.r_[c[0], c[:-1]]
+        h = np.asarray(highs[t], float) if highs and t in highs else np.maximum(o, c)
+        lo = np.asarray(lows[t], float) if lows and t in lows else np.minimum(o, c)
+        dv = np.asarray(divs[t], float) if divs and t in divs else np.zeros(len(c))
+        out[t] = pd.DataFrame({"open": o, "high": h, "low": lo, "close": c, "adj_close": c, "volume": 1e6,
+                               "dividend": dv, "split": 0.0, "capital_gain": 0.0}, index=pd.Index(days))
+    return out
+
+
+# ---------------------------------------------------------------- 1～4：日曆、動能、排名
+
+def test_01_month_end_with_closures():
+    cal = ucal.trading_days("2012-09-01", "2025-02-28")
+    me = set(m.month_ends(cal))
+    assert "2024-03-28" in me and "2024-03-29" not in cal  # 耶穌受難日 → 3 月訊號日 3-28
+    assert "2012-10-29" not in cal and "2012-10-30" not in cal and "2012-10-31" in me
+    assert "2018-12-05" not in cal and "2025-01-09" not in cal
+    assert cal[cal.index("2024-03-28") + 1] == "2024-04-01"  # T1＝下一個有開的日子
+    assert cal[cal.index("2018-12-04") + 1] == "2018-12-06"
+    # 回測用 SPY 日曆推：月底在最後一天有開的日子
+    cal2 = [d for d in cal if d != "2024-02-29"]
+    assert "2024-02-28" in m.month_ends(cal2)
+
+
+def test_02_momentum_geometric():
+    cal = ucal.trading_days("2010-01-01", "2012-12-31")
+    me = m.month_ends(cal)
+    k = {d: i for i, d in enumerate(me)}
+    tr = pd.Series(np.nan, index=cal)
+    for d in cal:  # 月底對月底每月 1%（月中值不影響）
+        ym = [x for x in me if x[:7] == d[:7]]
+        if ym:
+            tr[d] = 1.01 ** k[ym[0]] * (1.0 if d == ym[0] else 0.5)
+    M = me[20]
+    assert abs(m.momentum(tr, M, 12) - (1.01 ** 12 - 1)) < 1e-12
+
+
+def test_03_rank_tie_order():
+    R = {"SPY": 0.1, "QQQ": 0.1, "TLT": 0.1, "GLD": 0.1}
+    assert m.select(R, -1.0, 2, ROT.order) == ["SPY", "QQQ"]
+    R2 = {"SPY": 0.1, "QQQ": 0.2, "TLT": 0.2 + 1e-13, "GLD": 0.0}
+    assert m.select(R2, -1.0, 2, ROT.order) == ["QQQ", "TLT"]  # 差 < 1e-12 算同分，照順序
+
+
+def test_04_absolute_momentum_tie():
+    R = {"SPY": 0.05, "QQQ": 0.03, "TLT": 0.0, "GLD": -0.1}
+    assert m.select(R, 0.05, 2, ROT.order) == ["SHY", "SHY"]  # 同分拿 SHY
+    assert m.select(R, 0.04, 2, ROT.order) == ["SPY", "SHY"]
+    R3 = {k: 0.02 for k in R}
+    assert m.select(R3, 0.02, 2, ROT.order) == ["SHY", "SHY"]
+
+
+# ---------------------------------------------------------------- 5～6：偷看
+
+def _sigs(res):
+    return [(s["date"], tuple(s["targets"]), tuple(s["slots"])) for s in res.signals]
+
+
+def test_05_no_lookahead_signal(synth):
+    px, mkt = synth["px"], synth["mkt"]
+    M = "2012-06-29"
+    a = m.simulate(mkt, ROT, BASE, EXE, 30000.0, "2005-12-30", "2014-12-31")
+    px2 = {t: df.copy() for t, df in px.items()}
+    for t, df in px2.items():
+        after = df.index > M
+        for c in ("open", "high", "low", "close", "adj_close"):
+            df.loc[after, c] = df.loc[after, c] * 3
+    b = m.simulate(m.Market(px2), ROT, BASE, EXE, 30000.0, "2005-12-30", "2014-12-31")
+    assert [s for s in _sigs(a) if s[0] <= M] == [s for s in _sigs(b) if s[0] <= M]
+    assert a.curve.loc[:M].equals(b.curve.loc[:M])
+
+
+def test_06_no_lookahead_execution(synth):
+    px, mkt = synth["px"], synth["mkt"]
+    a = m.simulate(mkt, ROT, BASE, EXE, 30000.0, "2005-12-30", "2007-12-31")
+    t1 = "2006-01-03"
+    px2 = {t: df.copy() for t, df in px.items()}
+    for t in px2:
+        if t1 in px2[t].index:
+            px2[t].loc[t1, "open"] = px2[t].loc[t1, "open"] * 0.995
+    b = m.simulate(m.Market(px2), ROT, BASE, EXE, 30000.0, "2005-12-30", "2007-12-31")
+    assert _sigs(a)[0] == _sigs(b)[0]
+    buy_a = [e for tr in a.trades for e in tr.events if e[3] == "buy" and e[0] == mkt.idx[t1]]
+    buy_b = [e for tr in b.trades for e in tr.events if e[3] == "buy" and e[0] == mkt.idx[t1]]
+    assert buy_a and [x[1] for x in buy_a] != [x[1] for x in buy_b]
+
+
+# ---------------------------------------------------------------- 7～8、38：分格
+
+def test_07_slots_keep_gld():
+    assert m.assign_slots(["SPY", "GLD"], ["GLD", "TLT"]) == ["TLT", "GLD"]
+
+
+def test_08_slots_spy_shy_to_shy_shy():
+    new = m.assign_slots(["SPY", "SHY"], ["SHY", "SHY"])
+    assert new == ["SHY", "SHY"] and new[1] == "SHY"  # 只有 SPY 那格換
+
+
+def test_38_slots_more():
+    assert m.assign_slots(["SHY", "SHY"], ["GLD", "SHY"]) == ["SHY", "GLD"]
+    assert m.assign_slots(["SPY", "QQQ"], ["QQQ", "SPY"]) == ["SPY", "QQQ"]
+    assert m.assign_slots([None, "TLT"], ["TLT", "SHY"]) == ["SHY", "TLT"]
+
+
+# ---------------------------------------------------------------- 9～15：成交、交割、股數、手續費
+
+def test_09_limit_buy():
+    pc = 100.0
+    assert m.fill_limit("buy", pc, pc * 1.02, pc * 1.03, pc * 1.005, 1.01) == pytest.approx(pc * 1.01)
+    assert m.fill_limit("buy", pc, pc * 1.02, pc * 1.03, pc * 1.02, 1.01) is None
+    assert m.fill_limit("buy", pc, pc * 1.0, pc * 1.03, pc * 0.99, 1.01) == pc
+
+
+def test_10_limit_sell():
+    pc = 100.0
+    assert m.fill_limit("sell", pc, pc * 0.98, pc * 0.995, pc * 0.97, 0.99) == pytest.approx(pc * 0.99)
+    assert m.fill_limit("sell", pc, pc * 0.98, pc * 0.98, pc * 0.97, 0.99) is None
+    assert m.fill_limit("sell", pc, pc * 1.0, pc * 1.0, pc * 0.97, 0.99) == pc
+
+
+def test_11_cancel_at_next_month_end():
+    days = ucal.trading_days("2019-12-01", "2020-04-30")
+    n = len(days)
+    base = {t: [100.0] * n for t in ("SPY", "QQQ", "TLT", "GLD", "SHY")}
+    base["SPY"] = list(100 * 1.001 ** np.arange(n))
+    # GLD 每天跳空 3%（開盤、最低都 > 前收×1.01）→ 買單碰不到
+    g = 100 * 1.03 ** np.arange(n)
+    opens = {"GLD": np.r_[g[0], g[:-1] * 1.02]}
+    lows = {"GLD": np.r_[g[0], g[:-1] * 1.02]}
+    base["GLD"] = list(g)
+    px = tiny_px(days, base, opens=opens, lows=lows)
+    mkt = m.Market(px)
+    spec = m.RotationSpec(1, 1, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+    res = m.simulate(mkt, spec, BASE, EXE, 30000.0, "2020-01-31", "2020-03-31")
+    assert res.signals[0]["targets"] == ["GLD"]
+    assert res.log["cancelled"] >= 1 and res.log["limit_delay_days"] >= 15
+
+
+def test_12_settlement():
+    cal = ucal.trading_days("2017-08-01", "2024-07-01")
+    sch = [{"before": "2017-09-05", "days": 3}, {"before": "2024-05-28", "days": 2}, {"before": None, "days": 1}]
+    assert m.settle_date(cal, "2017-09-01", sch) == "2017-09-07"
+    assert m.settle_date(cal, "2017-09-05", sch) == "2017-09-07"
+    assert m.settle_date(cal, "2024-05-24", sch) == "2024-05-29"
+    assert m.settle_date(cal, "2024-05-28", sch) == "2024-05-29"
+
+
+def test_13_same_day_cash(synth):
+    exe = m.exec_from(REG, wait_settlement=False)
+    res = m.simulate(synth["mkt"], ROT, BASE, exe, 30000.0, "2005-12-30", "2010-12-31")
+    sells = {(tr.book, e[0]) for tr in res.trades for e in tr.events if e[3] == "sell"}
+    buys = {(tr.book, e[0]) for tr in res.trades for e in tr.events if e[3] == "buy"}
+    assert sells and sells <= buys  # 賣出那天開盤就買
+    assert res.log["settle_wait_days"] == 0
+
+
+def test_14_whole_shares():
+    c = m.Costs(0.0025, 15.0, 0.0005)
+    n = m.shares_for(10000, 600, c.slippage, c.commission)
+    assert n == 16
+    assert n * 600 * 1.0005 + c.commission(n * 600 * 1.0005) <= 10000
+
+
+def test_15_min_commission():
+    assert m.Costs(0.0025, 15.0, 0.0005).commission(2000) == 15.0
+    assert m.Costs(0.0025, 15.0, 0.0005).commission(10000) == pytest.approx(25.0)
+
+
+# ---------------------------------------------------------------- 16～19、33、35、45、47：資料、股利
+
+def test_16_dividend_cash():
+    days = ucal.trading_days("2020-01-01", "2020-03-31")
+    n = len(days)
+    i_ex = days.index("2020-02-10")
+    dv = np.zeros(n)
+    dv[i_ex] = 1.0
+    px = tiny_px(days, {"SPY": [100.0] * n}, divs={"SPY": dv})
+    res = m.simulate(m.Market(px), m.WeightsSpec({"SPY": 1.0}, rebalance=False), m.Costs(0.0, 0.0, 0.0), EXE,
+                     10100.0, "2020-01-31", "2020-03-31")  # 股數用限價（前收×1.01）算：10100÷101＝100 股
+    sh = [e for tr in res.trades for e in tr.events if e[3] == "buy"][0][2]
+    assert sh == 100
+    assert res.log["div_net"] == pytest.approx(70.0)
+    px2 = {t: df.assign(adj_close=df["adj_close"] * 1.7) for t, df in px.items()}
+    res2 = m.simulate(m.Market(px2), m.WeightsSpec({"SPY": 1.0}, rebalance=False), m.Costs(0.0, 0.0, 0.0), EXE,
+                      10100.0, "2020-01-31", "2020-03-31")
+    assert res.curve.equals(res2.curve)  # adj_close 不影響帳
+
+
+def test_17_dividend_consistency():
+    px = make_px("2010-01-04", "2016-12-30", tickers=["SPY", "TLT"])
+    assert rd.check_tr_vs_adj(px, ["SPY", "TLT"], 0.5, 2) == {}
+    tlt = px["TLT"].copy()
+    yrs = [d for d in tlt.index if tlt.loc[d, "dividend"] > 0]
+    for y in ("2011", "2012", "2013"):  # 刪三年的股利（每年刪 3 筆）
+        for d in [x for x in yrs if x.startswith(y)][:3]:
+            tlt.loc[d, "dividend"] = 0.0
+    bad = dict(px, TLT=tlt)
+    listed = rd.check_tr_vs_adj(bad, ["TLT"], 0.5, 5, abort=False)
+    assert len(listed["TLT"]) == 3
+    with pytest.raises(rd.DataAbort):
+        rd.check_tr_vs_adj(bad, ["TLT"], 0.5, 2)
+
+
+def test_18_split_assert():
+    px = make_px("2010-01-04", "2010-12-31", tickers=["SPY"])
+    px["SPY"].loc["2010-06-01", "split"] = 2.0
+    with pytest.raises(rd.DataAbort, match="2010-06-01"):
+        rd.check_splits(px)
+
+
+def test_19_calendar_gap_and_tz():
+    px = make_px("2010-01-04", "2010-12-31", tickers=["SPY", "TLT"])
+    px["TLT"] = px["TLT"].drop("2010-05-05")
+    with pytest.raises(rd.DataAbort, match="2010-05-05"):
+        rd.check_calendar(px, ["TLT"])
+    px2 = make_px("2010-01-04", "2010-12-31", tickers=["SPY", "TLT"])
+    px2["TLT"].loc["2010-05-08"] = px2["TLT"].iloc[0]  # 週六：SPY 沒有
+    px2["TLT"] = px2["TLT"].sort_index()
+    with pytest.raises(rd.DataAbort):
+        rd.check_calendar(px2, ["TLT"])
+    naive = pd.DatetimeIndex(["2024-03-28", "2024-04-01"])
+    aware = naive.tz_localize("America/New_York")
+    assert rd.date_str(naive) == rd.date_str(aware) == ["2024-03-28", "2024-04-01"]
+
+
+def test_33_incomplete_last_month():
+    cal = ucal.trading_days("2020-10-01", "2020-12-15")
+    me = m.month_ends(cal)
+    assert "2020-11-30" in me and not any(d.startswith("2020-12") for d in me)
+
+
+def test_35_ex_date_sell_and_buy():
+    days = ucal.trading_days("2020-01-01", "2020-03-31")
+    n = len(days)
+    t1 = days.index("2020-02-03")  # 1 月底訊號的 T1＝除息日
+    dv = np.zeros(n)
+    dv[t1] = 1.0
+    up = list(100 * 1.002 ** np.arange(n))
+    down = list(100 * 0.998 ** np.arange(n))
+    flat = [100.0] * n
+    # 1 月：SPY 動能最好；2 月 T1 是 SPY 除息日 → 1 月底訊號換成 QQQ（QQQ 2 月起才漲）
+    q = [100.0] * n
+    for k in range(days.index("2020-01-15"), n):
+        q[k] = 100 * 1.02 ** (k - days.index("2020-01-15"))
+    px = tiny_px(days, {"SPY": up, "QQQ": q, "TLT": down, "GLD": down, "SHY": flat}, divs={"SPY": dv})
+    spec = m.RotationSpec(1, 1, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+    exe = m.exec_from(REG, wait_settlement=False)
+    # 12 月底先買 SPY：用 2019-12 資料
+    days0 = ucal.trading_days("2019-11-01", "2020-03-31")
+    n0 = len(days0)
+    pre = days0.index("2020-01-02")
+    def ext(x):
+        return [x[0]] * pre + x
+    sp = ext(up)
+    sp[:pre] = list(90 * 1.003 ** np.arange(pre))
+    qq = ext(q)
+    dv0 = np.r_[np.zeros(pre), dv]
+    px = tiny_px(days0, {"SPY": sp, "QQQ": qq, "TLT": ext(down), "GLD": ext(down), "SHY": ext(flat)},
+                 divs={"SPY": dv0})
+    res = m.simulate(m.Market(px), spec, m.Costs(0.0, 0.0, 0.0), exe, 10000.0, "2019-12-31", "2020-03-31")
+    assert res.signals[0]["targets"] == ["SPY"] and res.signals[1]["targets"] == ["QQQ"]
+    spy_sh = [e for tr in res.trades if tr.ticker == "SPY" for e in tr.events if e[3] == "buy"][0][2]
+    assert res.log["div_net"] == pytest.approx(spy_sh * 0.7)  # 除息日開盤賣出仍拿股利
+    # 除息日開盤買進不拿：QQQ 在除息日開盤買，給 QQQ 同日股利
+    dq = np.zeros(n0)
+    dq[days0.index("2020-02-03")] = 1.0
+    px2 = tiny_px(days0, {"SPY": sp, "QQQ": qq, "TLT": ext(down), "GLD": ext(down), "SHY": ext(flat)},
+                  divs={"QQQ": dq})
+    res2 = m.simulate(m.Market(px2), spec, m.Costs(0.0, 0.0, 0.0), exe, 10000.0, "2019-12-31", "2020-03-31")
+    assert res2.log["div_net"] == 0.0
+    assert m.dividend_owner(days0, "2020-02-03") == "2020-01-31"
+
+
+def test_45_capital_gains_and_duplicates():
+    px = make_px("2010-01-04", "2010-12-31", tickers=["SPY"])
+    px["SPY"].loc["2010-06-01", "capital_gain"] = 0.3
+    with pytest.raises(rd.DataAbort, match="Capital Gains"):
+        rd.check_capital_gains(px)
+    long = to_long(make_px("2010-01-04", "2010-12-31", tickers=["TLT"]))
+    d = long[long["dividend"] > 0].iloc[[0]]
+    with pytest.raises(rd.DataAbort, match="重複"):
+        rd.check_duplicate_dividends(pd.concat([long, d]))
+
+
+def test_47_total_return_by_hand():
+    close = pd.Series([10.0, 10.5, 10.2], index=["a", "b", "c"])
+    div = pd.Series([0.0, 0.0, 0.3], index=close.index)
+    tr = m.total_return(close, div)
+    assert tr.iloc[1] == pytest.approx(1.05) and tr.iloc[2] == pytest.approx(1.05 * (10.5 / 10.5))
+    assert tr.iloc[2] == pytest.approx(1.05 * (10.2 + 0.3) / 10.5, abs=1e-15)
+
+
+# ---------------------------------------------------------------- 20～23、46：閒置現金、基準、匯率、樣本外
+
+def test_20_idle_cash():
+    c = m.Costs(0.0025, 15.0, 0.0005)
+    assert not m.idle_topup(1400, 100, c, EXE)
+    assert m.idle_topup(1600, 100, c, EXE)
+    assert not m.idle_topup(1600, 1590, c, EXE)  # 不夠一股＋手續費
+
+
+def test_21_6040_rebalance_band():
+    days = ucal.trading_days("2015-11-01", "2019-03-31")
+    n = len(days)
+    px = tiny_px(days, {"SPY": list(100 * 1.0008 ** np.arange(n)), "IEF": [100.0] * n})
+    spec = m.WeightsSpec({"SPY": 0.6, "IEF": 0.4}, 0.01)
+    res = m.simulate(m.Market(px), spec, BASE, EXE, 100000.0, "2015-11-30", "2019-02-28")
+    reb = [s["date"] for s in res.signals if s.get("rebalance")]
+    assert reb == ["2016-12-30", "2017-12-29", "2018-12-31"]  # 2015-12 偏離還 < 1pp
+    px2 = tiny_px(days, {"SPY": [100.0] * n, "IEF": [100.0] * n})
+    res2 = m.simulate(m.Market(px2), spec, BASE, EXE, 100000.0, "2015-11-30", "2019-02-28")
+    assert [s for s in res2.signals if s.get("rebalance")] == []
+
+
+def test_22_fx_gap_and_conversion():
+    fx = pd.Series([30.0, 31.0], index=["2005-12-28", "2005-12-29"])
+    usd = m.capital_usd(REG, fx, "2005-12-30")  # 12-30 缺 → 用 12-29
+    assert usd == pytest.approx(1_000_000 / 31.0 * (1 - 0.001))
+
+
+def test_23_oos_two_kinds(synth):
+    mkt, rf = synth["mkt"], synth["rf"]
+    cut = m.simulate(mkt, ROT, BASE, EXE, 30000.0, "2005-12-30")
+    fresh = m.simulate(mkt, ROT, BASE, EXE, 30000.0, "2021-12-31")
+    c1, _, _ = m.seg_curve(cut.curve, mkt, "2022-01-03", mkt.last_full_month_end())
+    c2, _, _ = m.seg_curve(fresh.curve, mkt, "2022-01-03", mkt.last_full_month_end())
+    assert c1.index[0] == c2.index[0] == "2021-12-31"
+    assert (c2 / c2.iloc[0]).iloc[0] == 1.0
+    assert c2.loc["2022-01-03"] < c2.iloc[0]  # 新資金第一天有建倉成本
+
+
+def test_46_benchmark_dividend_tax():
+    days = ucal.trading_days("2015-11-01", "2016-06-30")
+    n = len(days)
+    dv = np.zeros(n)
+    for k in range(1, n):
+        if days[k][:7] != days[k - 1][:7]:
+            dv[k] = 0.3
+    px = tiny_px(days, {"SPY": [100.0] * n, "IEF": [100.0] * n, "QQQ": [100.0] * n, "TLT": [100.0] * n,
+                        "GLD": [100.0] * n}, divs={"IEF": dv, "TLT": dv})
+    for spec in (m.WeightsSpec({"SPY": 0.6, "IEF": 0.4}), m.WeightsSpec({k: 0.25 for k in ("SPY", "QQQ", "TLT", "GLD")})):
+        res = m.simulate(m.Market(px), spec, BASE, EXE, 100000.0, "2015-11-30")
+        gross = res.log["div_withheld"] + res.log["div_net"]
+        assert gross > 0 and res.log["div_withheld"] == pytest.approx(0.3 * gross)
+
+
+# ---------------------------------------------------------------- 24、26、27：登記、決定性、凍結
+
+def test_24_grid_from_registration(full):
+    assert len(full["main"].grid) == 4
+    assert REG["grid"]["main"] == [12, 2]
+    assert set(full["main"].grid) == {"6,1", "6,2", "12,1", "12,2"}
+    assert all(np.isfinite(v["is"]["excess_sharpe"]) for v in full["main"].grid.values())
+
+
+def test_26_deterministic(synth):
+    a = m.simulate(synth["mkt"], ROT, BASE, EXE, 30000.0, "2005-12-30")
+    b = m.simulate(synth["mkt"], ROT, BASE, EXE, 30000.0, "2005-12-30")
+    assert a.curve.to_numpy().tobytes() == b.curve.to_numpy().tobytes()
+    assert json.dumps(m.json_safe(a.log)) == json.dumps(m.json_safe(b.log))
+
+
+def test_27_freeze(tmp_path):
+    out = tmp_path / "r4_u1.json"
+    m.check_frozen(REG_SHA, out)  # 正常
+    assert REG_SHA == m.REG_SHA256
+    with pytest.raises(m.Refuse, match="sha256"):
+        m.check_frozen("0" * 64, out)
+    out.write_text("{}")
+    with pytest.raises(m.Refuse, match="已經存在"):
+        m.check_frozen(REG_SHA, out)
+    assert m.main(["--out", str(out), "--prices-csv", "x", "--fx-csv", "y", "--rf-csv", "z"]) == 3
+
+
+# ---------------------------------------------------------------- 28：手算對帳
+
+def test_28_hand_reconciliation():
+    """N＝1、L＝1、2 檔、3 個月：12 月底訊號買 SPY；1 月底換 QQQ；2 月底不動。"""
+    days = ucal.trading_days("2019-11-01", "2020-03-31")
+    n = len(days)
+    i = {d: k for k, d in enumerate(days)}
+    spy = np.array([100.0 + 0.1 * k for k in range(n)])
+    qqq = np.full(n, 50.0)
+    for k in range(i["2020-01-02"], n):
+        qqq[k] = 50.0 + 0.5 * (k - i["2020-01-02"])
+    flat = [100.0] * n
+    down = list(100 * 0.999 ** np.arange(n))
+    px = tiny_px(days, {"SPY": spy, "QQQ": qqq, "TLT": down, "GLD": down, "SHY": flat})
+    spec = m.RotationSpec(1, 1, ["SPY", "QQQ", "TLT", "GLD"], ["SPY", "QQQ", "TLT", "GLD"], "SHY")
+    c = m.Costs(0.0025, 15.0, 0.0005)
+    exe = m.exec_from(REG)
+    res = m.simulate(m.Market(px), spec, c, exe, 20000.0, "2019-12-31", "2020-03-31")
+    assert [s["targets"] for s in res.signals] == [["SPY"], ["QQQ"], ["QQQ"]]
+    # 手算：T1 2020-01-02 開盤＝前收（tiny_px 的開盤＝前收）≤ 限價 → 開盤價
+    cash = 20000.0
+    p_b = spy[i["2020-01-02"] - 1] * 1.0005
+    lim = spy[i["2020-01-02"] - 1] * 1.01 * 1.0005
+    nsh = math.floor(cash / lim)
+    while nsh * lim + max(15, nsh * lim * 0.0025) > cash:
+        nsh -= 1
+    cash -= nsh * p_b + max(15, nsh * p_b * 0.0025)
+    # 2 月 T1（2020-02-03）開盤賣 SPY
+    p_s = spy[i["2020-02-03"] - 1] * (1 - 0.0005)
+    proceeds = nsh * p_s - max(15, nsh * p_s * 0.0025)
+    # T+2（2020-02-05）開盤買 QQQ
+    d_b = "2020-02-05"
+    cash += proceeds
+    lim_q = qqq[i[d_b] - 1] * 1.01 * 1.0005
+    nq = math.floor(cash / lim_q)
+    while nq * lim_q + max(15, nq * lim_q * 0.0025) > cash:
+        nq -= 1
+    pq = qqq[i[d_b] - 1] * 1.0005
+    cash -= nq * pq + max(15, nq * pq * 0.0025)
+    want = nq * qqq[i["2020-03-31"]] + cash
+    assert abs(res.curve.loc["2020-03-31"] - want) < 1e-9
+    assert res.log["settle_wait_days"] == 2
+
+
+# ---------------------------------------------------------------- 25、29～31、40、41、44、48～52：判定
+
+def M_(cagr=0.08, mdd=-0.2, sh=0.6, num=0.06, pf=1.5, closed=50):
+    return {"cagr": cagr, "mdd": mdd, "excess_sharpe": sh, "excess_num": num, "ratio": cagr / abs(mdd),
+            "pf": pf, "closed_trades": closed}
+
+
+def base_main(**kw) -> m.MainMetrics:
+    b = {"6040": M_(0.06, -0.25, 0.5, 0.05), "ew4": M_(0.06, -0.25, 0.5, 0.05), "shy": M_(0.01, -0.03, 0.1, 0.001)}
+    half = lambda: {"strategy": M_(closed=20), **{k: dict(v) for k, v in b.items()}}  # noqa: E731
+    d = dict(is_={"strategy": M_(), **b}, halves=[half(), half()],
+             stress_is={"strategy": M_(), "6040": b["6040"], "ew4": b["ew4"]},
+             oos={"fresh": {"strategy": M_(), "6040": b["6040"]}, "cut": {"strategy": M_(), "6040": b["6040"]}},
+             grid={k: {"is": M_(sh=s), "halves": [M_(closed=20), M_(closed=20)]}
+                   for k, s in (("6,1", 0.9), ("6,2", 0.8), ("12,1", 0.7), ("12,2", 0.6))},
+             d9a={"corr": 0.1}, account={"after": M_(0.07, -0.2, 0.6, 0.05), "current": M_(0.06, -0.19, 0.5, 0.04),
+                                          "is_assumption": True}, d10_limit=None)
+    d.update(kw)
+    return m.MainMetrics(**d)
+
+
+def test_25_boundaries():
+    ev = m.evaluate(base_main(), THR)
+    assert ev["status"] == "模擬實驗" and ev["D6"]["median"] == "12,1"  # 第 3 名
+    # D1 剛好等於 → 過；D2 剛好等於 ×1.10 → 過
+    st = M_(sh=0.5)
+    st["ratio"] = 0.24 * 1.10
+    main = base_main(is_={"strategy": st, "6040": M_(0.06, -0.25, 0.5, 0.05), "ew4": M_(0.06, -0.25, 0.5, 0.05),
+                          "shy": M_(0.01, -0.03, 0.1, 0.001)})
+    ev = m.evaluate(main, THR)
+    assert ev["D1"]["pass"] and ev["D2"]["pass"]
+    # D3 剛好等於 → 過
+    st2 = M_(mdd=-0.25)
+    st2["ratio"] = 1.0
+    ev = m.evaluate(base_main(is_={**base_main().is_, "strategy": st2}), THR)
+    assert ev["D3"]["pass"]
+    # D4(a) 剛好 SHY＋2pp → 不過（嚴格大於）
+    h = base_main().halves
+    h0 = {**h[0], "strategy": M_(cagr=0.03, closed=20)}
+    ev = m.evaluate(base_main(halves=[h0, h[1]]), THR)
+    assert not ev["D4"]["detail"][0]["a"]
+    # D5：40 筆、15 筆、PF 1.2 剛好 → 過；39 → 不過
+    st5 = M_(pf=1.2, closed=40)
+    hh = [{**x, "strategy": M_(closed=15)} for x in base_main().halves]
+    assert m.evaluate(base_main(is_={**base_main().is_, "strategy": st5}, halves=hh), THR)["D5"]["pass"]
+    st6 = M_(pf=1.2, closed=39)
+    assert not m.evaluate(base_main(is_={**base_main().is_, "strategy": st6}), THR)["D5"]["pass"]
+    # D7 PF 1.05 剛好 → 過
+    s7 = dict(base_main().stress_is, strategy=M_(pf=1.05))
+    assert m.evaluate(base_main(stress_is=s7), THR)["D7"]["pass"]
+    # D9(a)：相關剛好 0.7 → 要比；平手不算贏
+    q = M_()
+    ev = m.evaluate(base_main(d9a={"corr": 0.7, "qqq200_is": q, "qqq200_halves": [M_(), M_()]}), THR)
+    assert ev["D9a"]["wins"] is not None and not ev["D9a"]["pass"]
+    # D9(b) 跌幅剛好深 3pp → 過；D10 剛好等於上限 → 過
+    acc = {"after": M_(0.07, -0.22, 0.6, 0.05), "current": M_(0.06, -0.19, 0.5, 0.04), "is_assumption": False}
+    ev = m.evaluate(base_main(account=acc, d10_limit=0.22), THR)
+    assert ev["D9b"]["pass"] and ev["D9b"]["gating"] and ev["D10"]["pass"] and ev["D10"]["gating"]
+    ev = m.evaluate(base_main(account=acc, d10_limit=0.2199), THR)
+    assert not ev["D10"]["pass"] and ev["status"] == "移除"
+
+
+def test_29_excess_sharpe_zero():
+    days = ucal.trading_days("2020-01-01", "2020-12-31")
+    if len(days) % 2 == 0:  # 報酬個數（天數−1）要偶數
+        days = days[1:]
+    rf_y = pd.Series(2.0, index=["2019-12-31"] + days)
+    rf = m.rf_daily(days, rf_y)
+    sd = 0.015 / math.sqrt(250)
+    r = rf + np.array([sd if k % 2 == 0 else -sd for k in range(len(rf))])
+    sh, _ = m.excess_sharpe(r, rf)
+    raw = float(np.mean(r) / np.std(r, ddof=1) * math.sqrt(250))
+    assert abs(sh) < 1e-9 and raw > 1
+    # 用它當策略不過 D1（基準超額 Sharpe > 0）
+    ev = m.evaluate(base_main(is_={**base_main().is_, "strategy": M_(sh=sh, num=0.0)}), THR)
+    assert not ev["D1"]["pass"]
+
+
+def test_30_d8_edges():
+    b = M_(0.06, -0.25, 0.5, 0.05)
+    ok = M_(cagr=0.03, mdd=-0.30, sh=0.25, num=0.01)
+    ok["ratio"] = b["ratio"] * 0.5
+    ok["pf"] = 1.1
+    ev = m.evaluate(base_main(oos={"fresh": {"strategy": ok, "6040": b}, "cut": {"strategy": ok, "6040": b}}), THR)
+    assert ev["D8"]["pass"]
+    for k, bad in (("pf", 1.0999), ("cagr", 0.0299), ("excess_sharpe", 0.2499), ("ratio", b["ratio"] * 0.5 - 1e-6),
+                   ("mdd", -0.3001)):
+        s = dict(ok, **{k: bad})
+        ev = m.evaluate(base_main(oos={"fresh": {"strategy": s, "6040": b}, "cut": {"strategy": ok, "6040": b}}), THR)
+        assert not ev["D8"]["pass"], k
+    # 基準 ≤ 0 分支：(b) 年化、(c)(d) 比分子
+    bn = M_(-0.05, -0.25, -0.4, -0.04)
+    s = M_(-0.05, -0.40, -0.3, -0.04, pf=1.2)
+    ev = m.evaluate(base_main(oos={"fresh": {"strategy": s, "6040": bn}, "cut": {"strategy": s, "6040": bn}}), THR)
+    assert ev["D8"]["detail"]["fresh"]["b"] and ev["D8"]["detail"]["fresh"]["c"] and ev["D8"]["detail"]["fresh"]["d"]
+    s2 = dict(s, cagr=-0.0501, excess_num=-0.0401)
+    s2["ratio"] = s2["cagr"] / 0.4
+    ev = m.evaluate(base_main(oos={"fresh": {"strategy": s2, "6040": bn}, "cut": {"strategy": s, "6040": bn}}), THR)
+    d = ev["D8"]["detail"]["fresh"]
+    assert not d["b"] and not d["c"] and not d["d"]
+    s3 = dict(ok, pf=None)
+    ev = m.evaluate(base_main(oos={"fresh": {"strategy": s3, "6040": b}, "cut": {"strategy": ok, "6040": b}}), THR)
+    assert not ev["D8"]["pass"]
+
+
+def test_31_d4c_one_half_loses():
+    h = base_main().halves
+    h1 = {**h[1], "strategy": M_(sh=0.49, closed=20)}
+    ev = m.evaluate(base_main(halves=[h[0], h1]), THR)
+    assert ev["D4"]["detail"][0]["c"] and not ev["D4"]["detail"][1]["c"] and not ev["D4"]["pass"]
+
+
+def test_40_only_main_version(full):
+    with pytest.raises(TypeError):
+        m.evaluate(full["report"], THR)
+    with pytest.raises(TypeError):
+        m.evaluate({"is_": {}}, THR)
+    a = m.evaluate(full["main"], THR)
+    rep = full["report"].data
+    rep["sensitivities"]["ideal"]["is"]["excess_sharpe"] = 99.0
+    rep["sensitivities"]["same_day_cash"]["is"]["excess_sharpe"] = -99.0
+    assert m.evaluate(full["main"], THR) == a
+
+
+def test_41_no_threshold_literals():
+    src = Path(m.__file__).read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    names = {"_d1_to_d5", "evaluate", "ratio_pass", "ratio_pass_max", "thr_rank", "thr_neighbors"}
+    found = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            for x in ast.walk(node):
+                if isinstance(x, ast.Constant) and isinstance(x.value, (int, float)) and not isinstance(x.value, bool):
+                    if x.value not in (0, 1):
+                        found.append((node.name, x.value))
+    assert found == []
+
+
+def test_44_unrounded():
+    a = M_(sh=0.504)
+    b = M_(sh=0.500)
+    base = base_main().is_
+    assert m.evaluate(base_main(is_={**base, "6040": dict(base["6040"], excess_sharpe=0.502),
+                                     "strategy": a}), THR)["D1"]["pass"]
+    assert not m.evaluate(base_main(is_={**base, "6040": dict(base["6040"], excess_sharpe=0.502),
+                                         "strategy": b}), THR)["D1"]["pass"]
+
+
+def test_48_ratio_rule_sharpe():
+    assert m.ratio_pass(-0.4, -0.02, -0.15, -0.03, 1.0)
+    assert not m.ratio_pass(-0.15, -0.03, -0.4, -0.02, 1.0)
+    assert not (-0.4 >= -0.15)  # 直接比比值會得到相反結果
+
+
+def test_49_ratio_rule_calmar():
+    assert m.ratio_pass(-0.4, -0.02, -0.25, -0.05, 1.10)
+    assert not m.ratio_pass(-0.25, -0.05, -0.4, -0.02, 1.10)
+
+
+def test_50_ratio_rule_max():
+    assert m.ratio_pass_max(0.2, 0.01, (-0.1, -0.01), (0.2, 0.02), 1.0)
+    assert not m.ratio_pass_max(0.19, 0.5, (-0.1, -0.01), (0.2, 0.02), 1.0)
+    # 兩個都 ≤ 0：比兩者分子較大的，D2 不乘 1.10
+    assert m.ratio_pass_max(-0.5, -0.01, (-0.1, -0.02), (-0.2, -0.01), 1.10)
+    assert not m.ratio_pass_max(-0.01, -0.011, (-0.1, -0.02), (-0.2, -0.01), 1.10)
+
+
+def test_51_zero_denominator():
+    with pytest.raises(m.ZeroDenominator):
+        m.excess_sharpe(np.full(10, 0.001), np.full(10, 0.001))
+    with pytest.raises(m.ZeroDenominator):
+        m.ratio_pass(float("nan"), 0.1, 0.2, 0.1, 1.0)
+    c = pd.Series([1.0, 1.01, 1.02], index=["2020-01-02", "2020-01-03", "2020-01-06"])
+    assert math.isnan(m.curve_metrics(c, pd.Series(0.0, index=["2020-01-01"]))["ratio"])
+
+
+def test_52_pf_edges():
+    assert m.pf_value([1.0, 2.0]) == math.inf
+    assert m.pf_value([]) is None and m.pf_value([0.0, 0.0]) is None
+    ev = m.evaluate(base_main(is_={**base_main().is_, "strategy": M_(pf=None)}), THR)
+    assert not ev["D5"]["pass"]
+    ev = m.evaluate(base_main(is_={**base_main().is_, "strategy": M_(pf=math.inf)}), THR)
+    assert ev["D5"]["pass"]
+    s7 = dict(base_main().stress_is, strategy=M_(pf=None))
+    assert not m.evaluate(base_main(stress_is=s7), THR)["D7"]["pass"]
+
+
+# ---------------------------------------------------------------- 39、53：交易、PF 段切法
+
+def _mk_res(trades, cal):
+    return m.SimResult(pd.Series(dtype=float), trades, {}, {}, [], pd.Series(dtype=float))
+
+
+def test_39_trade_definition():
+    days = ucal.trading_days("2020-01-01", "2020-06-30")
+    n = len(days)
+    px = tiny_px(days, {"SPY": [100.0] * n, "SHY": [100.0] * n})
+    mkt = m.Market(px)
+    c = m.Costs(0.0, 0.0, 0.0)
+    t1 = m.Trade(0, "SPY", [(5, -1000.0, 10, "buy"), (30, 7.0, 0, "div"), (70, 1100.0, -10, "sell")], 70)
+    t2 = m.Trade(0, "SHY", [(71, -1000.0, 10, "buy"), (90, 1200.0, -10, "sell")], 90)
+    pnls, closed = m.segment_trades(_mk_res([t1, t2], days), mkt, c, 1, n - 1)
+    assert pnls == [pytest.approx(107.0)] and closed == 1  # SHY 不算；跨多月一筆；含稅後股利
+
+
+def test_53_held_at_start_and_open_at_end():
+    days = ucal.trading_days("2013-10-01", "2022-03-31")
+    n = len(days)
+    i = {d: k for k, d in enumerate(days)}
+    close = np.full(n, 100.0)
+    close[i["2013-12-31"]] = 120.0
+    close[i["2021-12-31"]] = 130.0
+    close[i["2014-06-30"]] = 90.0
+    px = tiny_px(days, {"SPY": close, "SHY": [100.0] * n})
+    mkt = m.Market(px)
+    c = m.Costs(0.0025, 15.0, 0.0005)
+    # (1) 段末浮虧：2014-06-30 收盤 90，持有 10 股（成本 1000）
+    t = m.Trade(0, "SPY", [(i["2014-02-03"], -1000.0, 10, "buy")], None)
+    pnls, closed = m.segment_trades(_mk_res([t], days), mkt, c, i["2014-01-02"], i["2014-06-30"])
+    v = 10 * 90 * (1 - 0.0005)
+    assert pnls == [pytest.approx(v - max(15, v * 0.0025) - 1000.0)] and closed == 0
+    # (2) 2013 買、2014 賣：兩段相加＝整筆損益減一次賣出成本
+    sell_net = 1300.0
+    t2 = m.Trade(0, "SPY", [(i["2013-11-01"], -1000.0, 10, "buy"), (i["2014-03-03"], sell_net, -10, "sell")],
+                 i["2014-03-03"])
+    r = _mk_res([t2], days)
+    p1, c1 = m.segment_trades(r, mkt, c, i["2013-10-01"], i["2013-12-31"])
+    p2, c2 = m.segment_trades(r, mkt, c, i["2014-01-02"], i["2014-12-31"])
+    v1 = 10 * 120 * (1 - 0.0005)
+    sell_cost = 10 * 120 - (v1 - max(15, v1 * 0.0025))
+    assert p1[0] == pytest.approx(v1 - max(15, v1 * 0.0025) - 1000.0) and c1 == 0
+    assert p2[0] == pytest.approx(sell_net - 1200.0) and c2 == 1
+    assert p1[0] + p2[0] == pytest.approx((sell_net - 1000.0) - sell_cost)
+    # (3) 2021 年底持有、2022 才賣：一路跑切的 PF 只含 2021-12-31 收盤之後
+    t3 = m.Trade(0, "SPY", [(i["2021-06-01"], -500.0, 10, "buy"), (i["2022-02-01"], 1250.0, -10, "sell")],
+                 i["2022-02-01"])
+    p3, c3 = m.segment_trades(_mk_res([t3], days), mkt, c, i["2022-01-03"], n - 1)
+    assert p3 == [pytest.approx(1250.0 - 1300.0)] and c3 == 1
+
+
+# ---------------------------------------------------------------- 32、54：前瞻、E10
+
+def test_32_forward_windows():
+    me = m.month_ends(ucal.trading_days("2005-12-01", "2022-01-31"))
+    me = [d for d in me if d >= "2005-12-30"]
+    rng = np.random.default_rng(3)
+    nav = pd.Series(np.cumprod(np.r_[1.0, 1 + rng.normal(0.005, 0.03, len(me) - 1)]), index=me)
+    w = m.rolling_windows(nav, "2005-12-30", "2020-12-31", REG["forward"]["experiment_months"])
+    assert len(w) == 181 == REG["forward"]["windows"]["count"]
+    assert REG["forward"]["experiment_months"] == 12
+    p = float(np.percentile(w, 10, method="linear"))
+    assert m.forward_check(p, w, 10, "linear")["pass"]
+    assert not m.forward_check(p - 1e-12, w, 10, "linear")["pass"]
+    diff = [a - b for a, b in zip(w, list(reversed(w)))]
+    assert m.forward_check(float(np.percentile(diff, 10, method="linear")), diff, 10, "linear")["pass"]
+    others = [float(np.percentile(w, 10, method=k)) for k in ("lower", "higher", "nearest", "hazen", "weibull")]
+    assert any(abs(o - p) > 1e-12 for o in others)
+    # 181 窗時 linear 的位置剛好是第 19 小（整數）；hazen 落在第 18、19 小之間 → 介於兩者的前瞻值結果不同
+    ph = float(np.percentile(w, 10, method="hazen"))
+    assert ph < p
+    mid = (p + ph) / 2
+    assert not m.forward_check(mid, w, 10, "linear")["pass"] and m.forward_check(mid, w, 10, "hazen")["pass"]
+
+
+def test_54_e10_pf():
+    cfg = REG["forward"]["e10"]
+    nav = pd.Series([1.0, 1.01, 1.02], index=["a", "b", "c"])
+    r = m.e10(nav, nav, -0.2, [1.0, -2.0, 0.5, -0.5], 4, cfg)
+    assert r["pf"]["judged"] is False and not r["pf_trigger"]
+    r = m.e10(nav, nav, -0.2, [0.9, -1.0, 0.0, 0.0, 0.0], 5, cfg)
+    assert r["pf"]["judged"] and r["pf_trigger"] and r["remove"]
+
+
+def test_e10_lag_and_dd():
+    cfg = REG["forward"]["e10"]
+    idx = [f"m{k}" for k in range(8)]
+    a = pd.Series([1.0, 0.9, 0.84, 0.84, 0.84, 0.84, 0.84, 0.84], index=idx)
+    b = pd.Series([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], index=idx)
+    r = m.e10(a, b, -0.2, [], 0, cfg)
+    assert r["lag_months"] == 6 and r["lag_trigger"]
+    assert r["dd"] == pytest.approx(-0.16) and not r["dd_trigger"]
+    assert m.e10(a, b, -0.1, [], 0, cfg)["dd_trigger"]
+
+
+# ---------------------------------------------------------------- 34、55：假日表、臨時停市
+
+def test_34_holiday_rules():
+    for d in ("2010-12-31", "2021-12-31", "2027-12-31"):
+        assert ucal.is_open(d) and ucal.is_month_end(d)
+    assert not ucal.is_open("2027-06-18")  # 六月節週六 → 週五休
+    assert ucal.is_open("2021-06-18")  # 2022 之前沒有六月節
+    assert not ucal.is_open("2022-06-20")  # 週日 → 週一休
+    assert not ucal.is_open("2026-07-03") and not ucal.is_open("2021-12-24")
+    days = ucal.trading_days("2006-01-01", "2028-12-31")
+    want_closed = {"2006-04-14", "2007-01-02", "2012-10-29", "2012-10-30", "2018-12-05", "2025-01-09",
+                   "2016-12-26", "2017-01-02", "2028-06-19", "2023-06-19", "2008-01-21", "2015-11-26"}
+    assert not (want_closed & set(days))
+    assert len([d for d in days if d.startswith("2019")]) == 252
+
+
+def test_55_unexpected_closure():
+    spy = set(ucal.trading_days("2018-11-01", "2018-12-31")) - {"2018-11-30"}
+    r = ucal.live_check("2018-11-30", spy)
+    assert not r["ok"] and not r["signal"]
+    closures = list(ucal.SPECIAL_CLOSURES) + ["2018-11-30"]
+    assert ucal.is_month_end("2018-11-29", closures) and not ucal.is_open("2018-11-30", closures)
+    assert ucal.next_open("2018-11-29", closures) == "2018-12-03"
+    cal = [d for d in ucal.trading_days("2018-01-01", "2019-01-31") if d != "2018-11-30"]
+    assert "2018-11-29" in m.month_ends(cal)  # 跟回測用 SPY 日曆推的一樣
+    late = ucal.rerun_delay("2018-11-29", "2018-12-04", closures)
+    assert late["delayed"] and late["delay_days"] == 1 and late["t1"] == "2018-12-03"
+    assert not ucal.rerun_delay("2018-11-29", "2018-12-03", closures)["delayed"]
+    # 事前公告：公告當天加入清單 → 月底判定直接正確、不中止
+    pre = ucal.live_check("2018-12-04", set(ucal.trading_days("2018-12-01", "2018-12-31")) - {"2018-12-05"})
+    assert pre["ok"]
+    # 資料延遲但其實有開：資料到了照原月底重跑，晚於開盤記延誤
+    spy_late = set(ucal.trading_days("2019-01-01", "2019-02-28"))
+    assert ucal.live_check("2019-01-31", spy_late)["signal"]
+    assert ucal.rerun_delay("2019-01-31", "2019-02-02")["delayed"]
+
+
+@pytest.mark.skipif(not os.environ.get("R4_U1_PRICES_CSV"), reason="network：CI 下載真資料後才跑")
+def test_network_calendar_vs_spy():
+    px = rd.load_prices(os.environ["R4_U1_PRICES_CSV"])
+    r = ucal.compare_with_data(list(px["SPY"].index), "2006-01-01")
+    assert r["ok"], r["message"]
+
+
+# ---------------------------------------------------------------- 36、37：帳戶層級
+
+def _acc_inputs():
+    tw_days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2015-10-01", "2017-03-31")]
+    us_days = ucal.trading_days("2015-09-01", "2017-03-31")
+    rng = np.random.default_rng(5)
+    tw = pd.Series(np.cumprod(1 + rng.normal(0, 0.01, len(tw_days))), index=tw_days)
+    us = pd.Series(np.cumprod(1 + rng.normal(0, 0.01, len(us_days))), index=us_days)
+    fx = pd.Series(32 + rng.normal(0, 0.1, len(us_days)), index=us_days).drop(us_days[100])
+    return tw_days, tw, us, fx
+
+
+def test_36_account_level_timing():
+    tw_days, tw, us, fx = _acc_inputs()
+    w = {"a": 0.8, "u": 0.2}
+    t = [d for d in tw_days if d.startswith("2016")][0]
+
+    def run(tw_, us_, fx_):
+        log = []
+        s = m.account_level(tw_days, {"a": ("TWD", tw_), "u": ("USD", us_)}, w, fx_, "2015-11-02", "2017-03-31",
+                            0.001, 0.001855, 0.002855, log=log)
+        return s, log
+    s0, log0 = run(tw, us, fx)
+    tw2 = tw.copy()
+    tw2[t] *= 1.5
+    us2 = us.copy()
+    us2[us2.index >= t] *= 1.3
+    fx2 = fx.copy()
+    fx2[t] = 99.0
+    _, log1 = run(tw2, us, fx)
+    _, log2 = run(tw, us2, fx)
+    _, log3 = run(tw, us, fx2)
+    first = [x for x in log0 if x["date"] == t][0]
+    for lg in (log1, log2, log3):
+        x = [y for y in lg if y["date"] == t][0]
+        assert x["units"] == first["units"] and x["decision_total"] == first["decision_total"]
+    # 匯率缺日用之前最近一天
+    miss = [d for d in ucal.trading_days("2015-09-01", "2017-03-31") if d not in fx.index][0]
+    nxt = tw_days[tw_days.index(miss) + 1] if miss in tw_days else None
+    if nxt:
+        assert m._asof(fx, nxt, True) == fx[fx.index < nxt].iloc[-1]
+
+
+def test_37_current_vs_after_same_rule():
+    tw_days, tw, us, fx = _acc_inputs()
+    parts = {"a": ("TWD", tw), "b": ("TWD", tw * 1.1), "u": ("USD", us)}
+    la, lc = [], []
+    sa = m.account_level(tw_days, parts, {"a": 0.5, "b": 0.3, "u": 0.2}, fx, "2015-11-02", "2017-03-31",
+                         0.001, 0.001855, 0.002855, log=la)
+    sc = m.account_level(tw_days, parts, {"a": 0.625, "b": 0.375, "u": 0.0}, fx, "2015-11-02", "2017-03-31",
+                         0.001, 0.001855, 0.002855, log=lc)
+    assert list(sa.index) == list(sc.index)
+    assert [x["date"] for x in la] == [x["date"] for x in lc] and len(la) == 2
+    reg_w = REG["account_level"]
+    assert reg_w["assumed_allocation"] == {"etf_rule": 0.5, "hold_0050": 0.3, "u1": 0.2}
+
+
+# ---------------------------------------------------------------- 42、43、56、57
+
+def test_42_deflated_sharpe():
+    from statistics import NormalDist
+    nd = NormalDist()
+    sr, n, sk, ku, N, var = 0.08, 1000, -0.3, 5.0, 5, 0.0004
+    g = 0.5772156649015329
+    sr0 = math.sqrt(var) * ((1 - g) * nd.inv_cdf(1 - 1 / N) + g * nd.inv_cdf(1 - 1 / (N * math.e)))
+    z = (sr - sr0) * math.sqrt(n - 1) / math.sqrt(1 - sk * sr + (ku - 1) / 4 * sr ** 2)
+    r = m.deflated_sharpe(sr, n, sk, ku, N, var)
+    assert abs(r["dsr"] - nd.cdf(z)) < 1e-6 and abs(r["sr0"] - sr0) < 1e-12
+
+
+def test_43_forbidden_words(full):
+    words = REG["account_level"]["forbidden_words_when_assumption"]
+    assert words == ["建議", "應該放", "建議比例"]
+    assert m.check_words({"a": ["評估假設"], "b": {"c": "建議比例 20%"}}, words)
+    out = m.json_safe({"evaluation": full["evaluation"], "report": full["report"].data, "d10": full["d10"]})
+    assert m.check_words(out, words) == []
+
+
+def test_56_irx_fill():
+    cal = ucal.trading_days("2020-01-01", "2021-06-30")
+    dtb3 = pd.Series(1.0, index=cal).drop(cal[300:303])
+    irx_ok = pd.Series(1.1, index=cal)
+    y, info = rd.build_rf(dtb3, irx_ok, cal, 250, 0.2, 5)
+    assert info["irx_fill_days"] == 3 and y[cal[301]] == 1.1
+    irx_bad = pd.Series(1.3, index=cal)
+    with pytest.raises(rd.DataAbort, match="單位"):
+        rd.build_rf(dtb3, irx_bad, cal, 250, 0.2, 5)
+    with pytest.raises(rd.DataAbort, match="連續"):
+        rd.build_rf(pd.Series(1.0, index=cal).drop(cal[10:20]), pd.Series(dtype=float), cal, 250, 0.2, 5)
+
+
+def test_57_d10_answer_file(tmp_path):
+    p = tmp_path / "r4_h1_q3_answer.json"
+    assert m.d10_limit(p) == (None, {"answered": False, "file": str(p), "note": "答案檔不存在"})
+    p.write_text(json.dumps({"answers": [{"max_loss_wan": 40, "time": "2026-12-20T10:00"},
+                                         {"max_loss_wan": 50, "time": "2026-12-22T10:00"}]}), encoding="utf-8")
+    lim, info = m.d10_limit(p)
+    assert lim == pytest.approx(0.40) and info["changed"] and info["first"]["max_loss_wan"] == 40
+    # 登記只指向這一個答案檔、沒有其他「能接受跌多少」欄位
+    blob = json.dumps(REG, ensure_ascii=False)
+    assert blob.count("r4_h1_q3_answer.json") >= 1
+    assert set(__import__("re").findall(r"config/[\w]+answer[\w]*\.json", blob)) == {"config/r4_h1_q3_answer.json"}
+    assert REG["thresholds"]["D10"]["limit_source"].startswith("config/r4_h1_q3_answer.json")
+    assert m.ANSWER_PATH.name == "r4_h1_q3_answer.json"
+
+
+# ---------------------------------------------------------------- 下載（假物件）、整體
+
+class FakeYF:
+    __version__ = REG["data"]["yfinance_version"]
+
+    def __init__(self, px):
+        self.px = px
+
+    def download(self, tickers, **kw):
+        assert kw["auto_adjust"] is False and kw["group_by"] == "ticker" and kw["threads"] is False
+        frames = {}
+        for t in tickers:
+            df = self.px.get(t)
+            if df is None:
+                df = self.px["SPY"]
+            idx = pd.DatetimeIndex(df.index).tz_localize("America/New_York")
+            frames[t] = pd.DataFrame({"Open": df["open"].values, "High": df["high"].values, "Low": df["low"].values,
+                                      "Close": df["close"].values, "Adj Close": df["adj_close"].values,
+                                      "Volume": df["volume"].values, "Dividends": df["dividend"].values,
+                                      "Stock Splits": df["split"].values}, index=idx)
+        return pd.concat(frames, axis=1)
+
+
+def test_download_with_fake_yf(tmp_path):
+    px = make_px("2004-01-02", "2006-12-29")
+    fake = FakeYF(px)
+    csv = "observation_date,X\n2004-01-02,30.1\n2004-01-05,.\n"
+    meta = rd.download_all(REG, tmp_path, yf_module=fake, getter=lambda url: csv.replace("X", url.split("=")[-1]))
+    got = rd.load_prices(tmp_path / "r4_u1_prices.csv")
+    assert set(got) == set(px)
+    assert got["SPY"].index[0] == "2004-01-02" and (got["SPY"]["capital_gain"] == 0).all()
+    assert meta["yfinance_version"] == REG["data"]["yfinance_version"]
+    fx = rd.load_series(tmp_path / "r4_u1_fx.csv", "usdtwd")
+    assert list(fx.index) == ["2004-01-02"]
+    old = FakeYF.__version__
+    FakeYF.__version__ = "0.0.1"
+    try:
+        with pytest.raises(rd.DataAbort, match="版本"):
+            rd.fetch_prices(["SPY"], "2004-01-01", REG["data"]["yfinance_version"], fake)
+    finally:
+        FakeYF.__version__ = old
+
+
+def test_run_from_files_needs_meta(tmp_path):
+    px = make_px("2004-01-02", "2006-12-29", tickers=["SPY"])
+    p = tmp_path / "r4_u1_prices.csv"
+    to_long(px).to_csv(p, index=False)
+    with pytest.raises(rd.DataAbort, match="下載紀錄"):
+        m.read_meta({"prices": p})
+
+
+def test_full_run_smoke(full):
+    ev = full["evaluation"]
+    assert ev["status"] in ("模擬實驗", "移除")
+    assert ev["D10"]["gating"] is False and ev["D9b"]["gating"] is False  # 沒答、配置是假設
+    assert full["forward_reference"]["n_windows"] == 181
+    assert full["d10"]["answered"] is False
+
+
+def test_decisive_version_from_answer():
+    assert m.decisive_per_trade_fx(REG) is False  # 沒答 → 外幣交割主版本判定，「每筆換匯」只報告
+    reg2 = json.loads(json.dumps(REG))
+    reg2["user_answers"]["account_type"]["answer"] = "twd_debit"
+    assert m.decisive_per_trade_fx(reg2) is True
+    assert m.costs_from(reg2, "base", True).per_trade_fx == 0.001
+    assert m.costs_from(reg2, "stress", True).per_trade_fx == 0.003
+
+
+def test_assemble_json_and_data_checks(full, synth, tmp_path):
+    long = to_long(synth["px"])
+    checks = m.check_data(REG, long, synth["px"])
+    assert checks["tr_vs_adj_listed"] == {}
+    files = {}
+    for k in ("prices", "fx", "rf"):
+        p = tmp_path / f"{k}.csv"
+        p.write_text("x\n")
+        files[k] = p
+    res = m.assemble(REG, REG_SHA, full, files, {"yfinance_version": REG["data"]["yfinance_version"]},
+                     REG["data"]["yfinance_version"], {"irx_fill_days": 0}, checks)
+    text = json.dumps(m.json_safe(res), ensure_ascii=False)
+    assert "評估假設" in text and "外幣交割（主版本）" in text
+    reg2 = json.loads(json.dumps(REG))
+    reg2["account_level"]["allocation_is_assumption"] = True
+    full2 = dict(full, d10={"note": "建議比例 20%"})
+    with pytest.raises(rd.DataAbort, match="禁用字"):
+        m.assemble(reg2, REG_SHA, full2, files, None, None, {}, checks)
