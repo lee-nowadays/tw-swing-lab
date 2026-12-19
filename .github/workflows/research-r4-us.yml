@@ -4,7 +4,8 @@ name: 研究回測 R4-U1 美股多資產輪動（第四輪，只給研究用）
 # 照 config/r4_u1_registration.json（事前登記，已單獨 commit）：
 # 1. 安裝登記的 yfinance 固定版本；2. 下載 SPY、QQQ、TLT、GLD、SHY、IEF、EFA、QLD 日K（含股利）、FRED 的 DEXTAUS、DTB3、
 #    yfinance 的 ^IRX，存成 data/research/r4_u1_*.csv（記 sha256、版本）；3. 用真資料核對 NYSE 假日表（network 測試）；
-# 4. 跑合成資料測試；5. 跑 research/r4_u1.py，結果 results/r4_u1.json。
+# 4. 跑合成資料測試；5. 存資料 Artifact；6. 跑 research/r4_u1.py，結果 results/r4_u1.json；7. 存結果 Artifact（最後一步）。
+# 「存資料」放在 U1 之前（審查 N1）：產生結果又上傳成功 ⇔ 整次 success，凍結只靠「成功次數」那道就夠，不靠 Artifact 有沒有過期。
 # 結果和資料只放 Artifact（contents: read，不推回任何分支）；不在 main 跑；不帶正式資料庫的連線字串、不寫正式資料庫。
 # 凍結：這個 workflow 在 research-r4-us 上已經有一次成功的執行 → 拒絕再跑（結果只跑一次）；
 #       repo 裡已經有 r4-u1-result Artifact（不管那次執行成功或失敗，只要結果檔產生過）→ 拒絕；
@@ -72,6 +73,19 @@ jobs:
       - name: 合成資料測試
         run: PYTHONPATH=src python -m pytest -q tests/test_r4_u1.py
 
+      - name: 存資料（Artifact；放在 U1 之前，讓「存結果」是最後一步）
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: r4-u1-data
+          path: |
+            data/research/r4_u1_prices.csv
+            data/research/r4_u1_fx.csv
+            data/research/r4_u1_rf.csv
+            data/research/r4_u1_data_meta.json
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: 跑 R4-U1（照事前登記；判定不印出來，只在 Artifact）
         shell: bash
         run: |
@@ -87,17 +101,4 @@ jobs:
           name: r4-u1-result
           path: results/r4_u1.json
           if-no-files-found: error
-          retention-days: 90
-
-      - name: 存資料（Artifact）
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: r4-u1-data
-          path: |
-            data/research/r4_u1_prices.csv
-            data/research/r4_u1_fx.csv
-            data/research/r4_u1_rf.csv
-            data/research/r4_u1_data_meta.json
-          if-no-files-found: warn
           retention-days: 90

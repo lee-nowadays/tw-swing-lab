@@ -482,7 +482,7 @@ def base_main(**kw) -> m.MainMetrics:
              grid={k: {"is": M_(sh=s), "halves": [M_(closed=20), M_(closed=20)]}
                    for k, s in (("6,1", 0.9), ("6,2", 0.8), ("12,1", 0.7), ("12,2", 0.6))},
              d9a={"corr": 0.1}, account={"after": M_(0.07, -0.2, 0.6, 0.05), "current": M_(0.06, -0.19, 0.5, 0.04),
-                                          "is_assumption": True}, d10_limit=None)
+                                          "is_assumption": True})
     d.update(kw)
     return m.MainMetrics(**d)
 
@@ -520,12 +520,16 @@ def test_25_boundaries():
     q = M_()
     ev = m.evaluate(base_main(d9a={"corr": 0.7, "qqq200_is": q, "qqq200_halves": [M_(), M_()]}), THR)
     assert ev["D9a"]["wins"] is not None and not ev["D9a"]["pass"]
-    # D9(b) 跌幅剛好深 3pp → 過；D10 剛好等於上限 → 過
+    # D9(b) 跌幅剛好深 3pp → 過；深 3.01pp → 不過（配置是使用者回答的才擋）
     acc = {"after": M_(0.07, -0.22, 0.6, 0.05), "current": M_(0.06, -0.19, 0.5, 0.04), "is_assumption": False}
-    ev = m.evaluate(base_main(account=acc, d10_limit=0.22), THR)
-    assert ev["D9b"]["pass"] and ev["D9b"]["gating"] and ev["D10"]["pass"] and ev["D10"]["gating"]
-    ev = m.evaluate(base_main(account=acc, d10_limit=0.2199), THR)
-    assert not ev["D10"]["pass"] and ev["status"] == "移除"
+    ev = m.evaluate(base_main(account=acc), THR)
+    assert ev["D9b"]["pass"] and ev["D9b"]["gating"]
+    acc2 = dict(acc, after=M_(0.07, -0.2201, 0.6, 0.05))
+    ev = m.evaluate(base_main(account=acc2), THR)
+    assert not ev["D9b"]["pass"] and ev["status"] == "移除"
+    # D10（登記修訂 1）：不管帳戶跌多深、S_U1 多大，進模擬一律只報告
+    ev = m.evaluate(base_main(account=dict(acc, after=M_(0.07, -0.9, 0.6, 0.05)), d10_s_u1={"S_U1": 5.0}), THR)
+    assert ev["D10"]["gating"] is False and ev["D10"]["pass"] is None and ev["D10"]["s_u1"] == {"S_U1": 5.0}
 
 
 def test_29_excess_sharpe_zero():
@@ -908,7 +912,9 @@ def test_57_d10_answer_file(tmp_path):
     blob = json.dumps(REG, ensure_ascii=False)
     assert blob.count("r4_h1_q3_answer.json") >= 1
     assert set(__import__("re").findall(r"config/[\w]+answer[\w]*\.json", blob)) == {"config/r4_h1_q3_answer.json"}
-    assert REG["thresholds"]["D10"]["limit_source"].startswith("config/r4_h1_q3_answer.json")
+    # 登記修訂 1：答案檔只是原話紀錄，不再當 D10 輸入
+    d10 = REG["thresholds"]["D10"]
+    assert "r4_h1_q3_answer.json" not in d10["limit_source"] and "不再當 D10 輸入" in d10["answer_file"]
     assert m.ANSWER_PATH.name == "r4_h1_q3_answer.json"
 
 
@@ -1045,8 +1051,20 @@ def test_end_to_end_main(synth, tmp_path, monkeypatch):
     # 分支上的答案檔（r4-risk 1ae2cb5）：第一筆 max_loss_wan 是 null → D10 只報告
     assert m.ANSWER_PATH.exists()
     assert res["d10_answer"]["reply_without_number"] is True and res["d10_answer"]["answered"] is False
-    assert res["evaluation"]["D10"]["gating"] is False and "沒給上限數字" in res["evaluation"]["D10"]["note"]
-    assert "d10_oos_report_only" in res["report_only"]
+    assert "不再當 D10 輸入" in res["d10_answer"]["role"]
+    d10 = res["evaluation"]["D10"]
+    assert d10["gating"] is False and d10["pass"] is None and "登記修訂 1" in d10["note"]
+    s = d10["s_u1"]
+    assert set(s) >= {"u1", "spy", "qqq", "S_U1", "floor_drop", "floor_from", "binding", "data_through", "bootstrap"}
+    for k in ("u1", "spy", "qqq"):
+        assert set(s[k]["mdd"]) == {"is", "oos_cut", "oos_fresh"}
+        assert s[k]["mdd_deepest"] == min(s[k]["mdd"].values()) and s[k]["boot_p95_drop"] > 0
+    assert s["bootstrap"] == {"L": 60, "paths": 2000, "seed": "default_rng(20261219 + 60)",
+                              "n_days": s["bootstrap"]["n_days"], "shared_starts": True}
+    assert s["data_through"] == res["data"]["last_full_month_end"]
+    assert res["d10_s_u1_freeze"]["prices_sha256"] == rd.sha256_file(files["prices"])
+    assert res["d10_s_u1_freeze"]["registration_sha256"] == m.REG_SHA256
+    assert "account_mdd_report_only" in res["report_only"] and "d10_oos_report_only" not in res["report_only"]
 
 
 def test_57b_d10_answer_without_number(tmp_path):
@@ -1062,17 +1080,15 @@ def test_57b_d10_answer_without_number(tmp_path):
     assert set(info["first"]) == {"max_loss_wan", "time"}  # 不轉載自由文字欄（附註有禁用字「建議」）
     words = REG["account_level"]["forbidden_words_when_assumption"]
     assert m.check_words(m.json_safe(info), words) == []
-    ev = m.evaluate(base_main(d10_limit=lim, d10_note=info["note"]), THR)
-    assert ev["D10"]["gating"] is False and ev["D10"]["pass"] is None and "沒給上限數字" in ev["D10"]["note"]
-    assert "還沒答" not in ev["D10"]["note"]
+    ev = m.evaluate(base_main(), THR)
+    assert ev["D10"]["gating"] is False and ev["D10"]["pass"] is None
     # (2) null＋後來追加 40 → 仍不擋，列出 40
     two = {"answers": [real["answers"][0], {"max_loss_wan": 40, "time": "2026-12-25T10:00:00Z"}]}
     p.write_text(json.dumps(two, ensure_ascii=False), encoding="utf-8")
     lim, info = m.d10_limit(p)
     assert lim is None and info["reply_without_number"] is True
     assert [x["max_loss_wan"] for x in info["later_numeric_answers"]] == [40] and "later_note" in info
-    ev = m.evaluate(base_main(d10_limit=lim, d10_note=info["note"]), THR)
-    assert ev["D10"]["gating"] is False
+    assert m.evaluate(base_main(), THR)["D10"]["gating"] is False
     # (3) 非數字（"30%"、布林、0、負數）→ 同 null，不解析
     for bad in ("30%", "30", True, 0, -5, float("nan")):
         p.write_text(json.dumps({"answers": [{"max_loss_wan": bad}]}), encoding="utf-8")
@@ -1207,3 +1223,153 @@ def test_s6_idle_cash_rotation_uses_month_end_close():
     assert [s["targets"] for s in res.signals[:3]] == [["SPY"], ["SPY"], ["SPY"]]
     buys = [e[0] for tr in res.trades for e in tr.events if e[3] == "buy"]
     assert i_me + 1 in buys  # M 當天收盤判斷要加買 → M 隔天開盤成交
+
+
+# ---------------------------------------------------------------- 登記修訂 1（D10）：S_U1、帳戶層級較深者、上限防呆
+
+def _r4_risk_block_indices(n, L, rng):
+    """r4-risk 分支 r4_risk.block_indices 的原文（對照用，不 import 另一個分支）。"""
+    nb = -(-n // L)
+    starts = rng.integers(0, n, size=nb)
+    return ((starts[:, None] + np.arange(L)[None, :]) % n).ravel()[:n]
+
+
+def test_d10_registration_amendment():
+    d10 = REG["thresholds"]["D10"]
+    assert d10["what"].startswith("D10 只在談真錢（E9）時判、進模擬（含 1 月這次）一律只報告")
+    assert "樣本外 2022– 取較深的" in d10["what"] and "SPY 和 QQQ 壓力跌幅中較深的" in d10["what"]
+    assert "question" not in d10 and "later_answers" not in d10
+    assert d10["unanswered"] == "沒選方案 → 不談真錢"
+    assert d10["amendment"]["original_registration"] == "d6914a9"
+    assert d10["s_u1"]["stress_mult"] == 1.5
+    assert m._boot_cfg(REG) == {"L": 60, "paths": 2000, "seed_base": 20261219, "q": 0.95}
+    bad = json.loads(json.dumps(REG))
+    bad["thresholds"]["D10"]["s_u1"]["bootstrap"]["seed"] = "default_rng(20261219 + 20)"  # 種子的 L 跟 L 不同
+    with pytest.raises(rd.DataAbort, match="種子"):
+        m._boot_cfg(bad)
+
+
+def test_d10_bootstrap_same_as_r4_risk():
+    n, L = 1000, 60
+    got = m.bootstrap_paths(n, L, 5, 20261219)
+    rng = np.random.default_rng(20261219 + 60)
+    want = [_r4_risk_block_indices(n, L, rng) for _ in range(5)]
+    assert all((a == b).all() for a, b in zip(got, want))
+    assert all(len(a) == n and a.min() >= 0 and a.max() < n for a in got)
+    # 循環：起點靠近尾端時接回頭
+    ix = m.block_indices(10, 4, np.random.default_rng(0))
+    blocks = ix.reshape(-1)[:8].reshape(2, 4)
+    for b in blocks:
+        assert all((b[j + 1] - b[j]) % 10 == 1 for j in range(3))
+
+
+def test_d10_path_drop_and_order_stat():
+    assert m.path_drop(np.array([-0.1])) == pytest.approx(0.1)  # 起點 1 也算最高點
+    assert m.path_drop(np.array([0.1, -0.5, 0.2])) == pytest.approx(0.5)
+    assert m.path_drop(np.array([0.1, 0.1])) == 0.0
+    a = np.arange(1, 2001, dtype=float)
+    assert m.order_stat(a, 0.95) == 1900.0 and m.order_stat(a, 0.5) == 1000.0
+    # bootstrap_drop：每條路徑照起點序列重排；全部同一個序列 → 每條一樣
+    r = np.array([0.1, -0.2, 0.05, -0.1])
+    idxs = [np.array([1, 2, 3, 0])] * 20
+    b = m.bootstrap_drop(r, idxs, 0.95)
+    assert b["Pq"] == pytest.approx(m.path_drop(r[[1, 2, 3, 0]])) and b["n_paths"] == 20 and b["n_days"] == 4
+    with pytest.raises(ValueError, match="天數"):
+        m.bootstrap_drop(r, [np.array([0, 1])], 0.95)
+
+
+def test_d10_deepest_and_stress():
+    mdds = {"is": -0.20, "oos_cut": -0.35, "oos_fresh": -0.30}
+    assert m.deepest_mdd(mdds) == -0.35  # 取最深（最負）
+    assert m.deepest_mdd({"is": -0.4, "oos_cut": -0.1, "oos_fresh": -0.2}) == -0.4
+    assert m.stress_drop(-0.35, 0.50, 1.5) == pytest.approx(0.525)  # 1.5 × 35%
+    assert m.stress_drop(-0.30, 0.50, 1.5) == pytest.approx(0.50)  # 拔靴較大
+    assert m.stress_drop(-0.30, 0.45, 1.5) == pytest.approx(0.45)  # 剛好相等
+
+
+def test_d10_s_u1_report_by_hand(monkeypatch):
+    """S_U1＝max(1.5×|U1 最深|, U1 P95, max(S_SPY, S_QQQ))；binding 列出取到的那一項；日期不同 → 不共用起點。"""
+    days = [f"2020-01-{d:02d}" for d in range(2, 12)]
+    flat = pd.Series(np.linspace(100, 110, len(days)), index=days)
+    curves = {"u1": flat, "spy": flat, "qqq": flat}
+    p95 = {"u1": 0.30, "spy": 0.50, "qqq": 0.60}
+    it = iter(["u1", "spy", "qqq"])
+    monkeypatch.setattr(m, "bootstrap_drop", lambda r, idxs, q: {"P50": 0.1, "Pq": p95[next(it)]})
+    mdds = {"u1": {"is": -0.20, "oos_cut": -0.36, "oos_fresh": -0.10},
+            "spy": {"is": -0.30, "oos_cut": -0.10, "oos_fresh": -0.10},
+            "qqq": {"is": -0.10, "oos_cut": -0.38, "oos_fresh": -0.40}}
+    out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
+    assert out["u1"]["mdd_deepest"] == -0.36 and out["u1"]["stress_drop"] == pytest.approx(0.54)
+    assert out["spy"]["stress_drop"] == pytest.approx(0.50) and out["qqq"]["stress_drop"] == pytest.approx(0.60)
+    assert out["floor_from"] == "QQQ" and out["floor_drop"] == pytest.approx(0.60)
+    assert out["S_U1"] == pytest.approx(0.60) and out["binding"] == ["floor"]
+    assert out["bootstrap"]["n_days"] == len(days) - 1 and out["data_through"] == days[-1]
+    # U1 自己的跌幅最大 → binding＝mdd
+    it = iter(["u1", "spy", "qqq"])
+    mdds["u1"]["oos_cut"] = -0.5
+    out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
+    assert out["S_U1"] == pytest.approx(0.75) and out["binding"] == ["mdd"]
+    # SPY 比 QQQ 深 → 下限取 SPY
+    it = iter(["u1", "spy", "qqq"])
+    p95.update(spy=0.70)
+    out = m.d10_s_u1_report(REG, curves, mdds, days[-1])
+    assert out["floor_from"] == "SPY" and out["floor_drop"] == pytest.approx(0.70)
+    with pytest.raises(ValueError, match="日期"):
+        m.d10_s_u1_report(REG, dict(curves, qqq=flat.iloc[1:]), mdds, days[-1])
+
+
+def test_d10_s_u1_in_full_run(full):
+    s = full["evaluation"]["D10"]["s_u1"]
+    assert s["S_U1"] == max(1.5 * abs(s["u1"]["mdd_deepest"]), s["u1"]["boot_p95_drop"], s["floor_drop"])
+    assert s["floor_drop"] == max(s["spy"]["stress_drop"], s["qqq"]["stress_drop"])
+    # U1 的三段跌幅跟主版本指標一致（樣本內、樣本外兩種）
+    mm = full["main"]
+    assert s["u1"]["mdd"] == {"is": mm.is_["strategy"]["mdd"], "oos_cut": mm.oos["cut"]["strategy"]["mdd"],
+                              "oos_fresh": mm.oos["fresh"]["strategy"]["mdd"]}
+    assert s["spy"]["mdd"]["is"] == mm.is_["spy"]["mdd"]
+    # 拔靴 n_days＝主選一路跑的日報酬天數
+    assert s["bootstrap"]["n_days"] == len(full["main_run"].curve) - 1
+    words = REG["account_level"]["forbidden_words_when_assumption"]
+    assert m.check_words(m.json_safe(s), words) == []
+
+
+def test_account_mdd_report_worst():
+    """審查 N2：worst_mdd 取較深（較負）的；樣本內、樣本外哪一邊深都要對。"""
+    acc = {"gate": {"after": {"mdd": -0.20}}, "oos": {"after": {"mdd": -0.30}}}
+    r = m.account_mdd_report(acc)
+    assert r["worst_mdd"] == -0.30 and r["is_mdd"] == -0.20 and r["oos_mdd"] == -0.30
+    acc = {"gate": {"after": {"mdd": -0.35}}, "oos": {"after": {"mdd": -0.25}}}
+    assert m.account_mdd_report(acc)["worst_mdd"] == -0.35
+
+
+def test_limit_number_upper_bound():
+    """審查 N2：上限要 0＜X≤100；100 剛好可以，超過 100 不行。"""
+    assert m._limit_number(100) == 100.0 and m._limit_number(0.5) == 0.5
+    assert m._limit_number(100.01) is None and m._limit_number(150) is None
+
+
+def test_workflow_result_upload_is_last_step():
+    """審查 N1：「存資料」在 U1 之前、「存結果」是最後一步（產生結果又上傳成功 ⇔ 整次 success）。"""
+    yaml = pytest.importorskip("yaml")
+    wf = Path(m.ROOT) / ".github" / "workflows" / "research-r4-us.yml"
+    steps = yaml.safe_load(wf.read_text(encoding="utf-8"))["jobs"]["research"]["steps"]
+    names = [s.get("name", s.get("uses", "")) for s in steps]
+    i_data = next(i for i, n in enumerate(names) if n.startswith("存資料"))
+    i_run = next(i for i, n in enumerate(names) if n.startswith("跑 R4-U1"))
+    i_res = next(i for i, n in enumerate(names) if n.startswith("存結果"))
+    assert i_data < i_run < i_res == len(steps) - 1
+
+
+def test_d10_bootstrap_shared_starts(monkeypatch):
+    """登記 shared_starts：U1、SPY、QQQ 用同一組起點序列（照 r4_risk），起點照 default_rng(20261219 + 60)。"""
+    days = [f"2020-01-{d:02d}" for d in range(2, 30)]
+    c = pd.Series(np.linspace(100, 90, len(days)), index=days)
+    seen = []
+    real = m.bootstrap_drop
+    monkeypatch.setattr(m, "bootstrap_drop", lambda r, idxs, q: (seen.append(idxs), real(r, idxs, q))[1])
+    mdd = {"is": -0.1, "oos_cut": -0.1, "oos_fresh": -0.1}
+    m.d10_s_u1_report(REG, {"u1": c, "spy": c, "qqq": c}, {k: mdd for k in ("u1", "spy", "qqq")}, days[-1])
+    assert len(seen) == 3 and all(len(s) == 2000 for s in seen)
+    want = m.bootstrap_paths(len(days) - 1, 60, 2000, 20261219)
+    for s in seen:
+        assert all((a == b).all() for a, b in zip(s, want))

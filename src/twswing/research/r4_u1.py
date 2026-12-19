@@ -16,6 +16,7 @@ import functools
 import hashlib
 import json
 import math
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -32,9 +33,10 @@ ROOT = Path(__file__).resolve().parents[3]
 REG_PATH = ROOT / "config" / "r4_u1_registration.json"
 RESULTS_PATH = ROOT / "results" / "r4_u1.json"
 ANSWER_PATH = ROOT / "config" / "r4_h1_q3_answer.json"
-# 事前登記 d6914a9（已凍結）：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
-REG_SHA256 = "239ddbbcc31113bf37eac428703b41ee43b274ad211a9d0339410acbdd3111ad"
-# 答案檔（r4-risk 1ae2cb5 帶進來）第一筆的 sha256（answer_sha256）：D10 只用第一筆，第一筆不得改。
+# 事前登記 d6914a9，登記修訂 1（D10，d3ef298，還沒有任何結果時修訂）：登記檔位元組的 sha256。跑的時候核對，不一致就不跑。
+REG_SHA256 = "e294a7cf7e0b5707125bf3fb9590a83d4e4773c2d72b037211a547f7960ac18c"
+# 答案檔（r4-risk 1ae2cb5 帶進來）第一筆的 sha256（answer_sha256）：登記修訂後它只是使用者原話紀錄、不再當 D10 輸入，
+# 但第一筆仍不得改（不符 → 中止）。
 # 不用 git 歷史核對，因為 CI checkout 是 fetch-depth 1。
 ANSWER0_SHA256 = "72a85434972eca31c86c1ebd3a27f78de8ee8103f912149d9dac2425c134ca33"
 
@@ -749,8 +751,7 @@ class MainMetrics:
     grid: dict  # "L,N" → {"is": 策略指標, "halves": [策略, 策略]}
     d9a: dict  # {"corr", "qqq200_is", "qqq200_halves"}
     account: dict  # {"after", "current", "is_assumption"}
-    d10_limit: float | None  # 小數（0.4＝40%）；None＝沒答或答了但沒給數字
-    d10_note: str | None = None  # 沒有上限時 D10 的說明（None＝用「還沒答」）
+    d10_s_u1: dict | None = None  # D10 的 S_U1 和輸入（登記修訂 1；只報告，見 d10_s_u1_report）
 
 
 @dataclass(frozen=True)
@@ -848,17 +849,10 @@ def evaluate(main: MainMetrics, thr: dict) -> dict:
         dd = a["mdd"] >= c["mdd"] - thr["D9b"]["dd_margin"]
         res["D9b"] = {"pass": bool(sh and dd), "gating": not acc["is_assumption"], "sharpe": sh, "dd": dd,
                       "note": "配置是評估假設：進模擬時只報告，談真錢前用實際配置代入一次" if acc["is_assumption"] else ""}
-        # D10
-        if main.d10_limit is None:
-            res["D10"] = {"pass": None, "gating": False,
-                          "note": main.d10_note or "能接受跌多少還沒答：進模擬時只報告；談真錢前必須答並通過",
-                          "mdd": a["mdd"]}
-        else:
-            res["D10"] = {"pass": bool(a["mdd"] >= -main.d10_limit), "gating": True, "limit": main.d10_limit,
-                          "mdd": a["mdd"]}
     else:
         res["D9b"] = {"pass": None, "gating": False, "note": "帳戶層級沒算"}
-        res["D10"] = {"pass": None, "gating": False, "note": "帳戶層級沒算"}
+    # D10（登記修訂 1）：進模擬（含這次）一律只報告；只在談真錢（E9）時判 U1 的投入 × S_U1 ≤ 分到的 B_i
+    res["D10"] = {"pass": None, "gating": False, "note": D10_NOTE, "s_u1": main.d10_s_u1}
     gating = [v["pass"] for v in res.values() if isinstance(v, dict) and v.get("gating")]
     res["gating_pass"] = all(bool(x) for x in gating)
     res["status"] = "模擬實驗" if res["gating_pass"] else "移除"
@@ -897,8 +891,10 @@ def _limit_number(x) -> float | None:
     return x if math.isfinite(x) and 0 < x <= 100 else None
 
 
-D10_NO_NUMBER_NOTE = ("使用者有回答但沒給上限數字（回答的是實際已賠的幅度，不是上限）：D10 進模擬時只報告；"
-                      "談真錢前必須拿到數字並通過")
+D10_NO_NUMBER_NOTE = ("使用者有回答但沒給上限數字（回答的是實際已賠的幅度，不是上限）。"
+                      "登記修訂 1 之後這個答案檔只是原話紀錄，不再當 D10 輸入")
+D10_NOTE = ("登記修訂 1：D10 進模擬（含這次）一律只報告；只在談真錢（E9）時判「使用者已選定方案，且 U1 的投入 × S_U1 ≤ "
+            "U1 分到的 B_i」。S_U1 和輸入見 s_u1（美元淨值，不含匯率）")
 
 
 def d10_limit(path: str | Path = ANSWER_PATH, want_first_sha: str | None = ANSWER0_SHA256) -> tuple[float | None, dict]:
@@ -1007,6 +1003,93 @@ def block_bootstrap_ci(x: np.ndarray, block: int, n: int, seed: int, level: floa
         stats[j] = x[ix].mean()
     lo, hi = np.percentile(stats, [(1 - level) / 2 * 100, (1 + level) / 2 * 100])
     return {"mean": float(x.mean()), "lo": float(lo), "hi": float(hi), "n": n, "block": block, "seed": seed}
+
+
+# ================================================================ D10 的 S_U1（登記修訂 1，只報告）
+
+def block_indices(n: int, L: int, rng: np.random.Generator) -> np.ndarray:
+    """循環式移動區塊拔靴（照 r4_risk）：起點均勻抽 0…n−1，每塊 L 天，超過尾端接回頭，接到 n 天為止。"""
+    nb = -(-n // L)
+    starts = rng.integers(0, n, size=nb)
+    return ((starts[:, None] + np.arange(L)[None, :]) % n).ravel()[:n]
+
+
+def bootstrap_paths(n: int, L: int, paths: int, seed_base: int) -> list[np.ndarray]:
+    """照 r4_risk：rng＝default_rng(seed_base + L)，每條路徑依序抽一組起點；同一組給所有序列共用。"""
+    rng = np.random.default_rng(seed_base + L)
+    return [block_indices(n, L, rng) for _ in range(paths)]
+
+
+def order_stat(sorted_vals: np.ndarray, q: float) -> float:
+    """第 round(n·q) 名（1 起算），照 r4_risk。"""
+    n = len(sorted_vals)
+    r = min(max(round(n * q), 1), n)
+    return float(sorted_vals[r - 1])
+
+
+def path_drop(r: np.ndarray) -> float:
+    """日報酬 r 接成淨值（起點 1 也算），回傳最大跌幅（正數，0.3＝少 30%）。"""
+    v = np.concatenate(([1.0], np.cumprod(1.0 + np.asarray(r, float))))
+    return float(-np.min(v / np.maximum.accumulate(v) - 1))
+
+
+def bootstrap_drop(r: np.ndarray, idxs: list[np.ndarray], q: float) -> dict:
+    """每條路徑照 idxs 重排日報酬算最大跌幅；回傳 P50、Pq（第 round(n·q) 名）和路徑數。"""
+    r = np.asarray(r, float)
+    if any(len(ix) != len(r) for ix in idxs):
+        raise ValueError("拔靴起點序列的天數跟日報酬天數不同")
+    a = np.sort(np.array([path_drop(r[ix]) for ix in idxs]))
+    return {"n_paths": len(a), "n_days": len(r), "P50": order_stat(a, 0.5), "Pq": order_stat(a, q), "q": q}
+
+
+def deepest_mdd(mdds: dict) -> float:
+    """三段（樣本內、樣本外·一路跑切、樣本外·新資金）最大跌幅（負數）取最深的。"""
+    return float(min(mdds.values()))
+
+
+def stress_drop(deepest: float, p_boot: float, mult: float) -> float:
+    """壓力跌幅（正數）＝max(mult × |最深最大跌幅|, 拔靴 P95)。"""
+    return float(max(mult * abs(deepest), p_boot))
+
+
+def _boot_cfg(reg: dict) -> dict:
+    """登記 thresholds.D10.s_u1.bootstrap：L、paths 是數字；種子是 r4_risk 的寫法 default_rng(基數 + L)。"""
+    b = reg["thresholds"]["D10"]["s_u1"]["bootstrap"]
+    mt = re.search(r"default_rng\((\d+) \+ (\d+)\)", b["seed"])
+    if not mt or int(mt.group(2)) != int(b["L"]):
+        raise rd.DataAbort(f"登記的拔靴種子寫法看不懂：{b['seed']}")
+    return {"L": int(b["L"]), "paths": int(b["paths"]), "seed_base": int(mt.group(1)), "q": 0.95}
+
+
+def d10_s_u1_report(reg: dict, curves: dict, mdds: dict, end: str) -> dict:
+    """D10 的 S_U1（只報告）。curves：{"u1", "spy", "qqq"} 各自從第一個訊號日一路跑的美元日淨值（同一組日期）；
+    mdds：同樣三個鍵，各 {"is", "oos_cut", "oos_fresh"} 的最大跌幅（負數）。"""
+    cfg = _boot_cfg(reg)
+    mult = float(reg["thresholds"]["D10"]["s_u1"]["stress_mult"])
+    idx0 = curves["u1"].index
+    for k, c in curves.items():
+        if not c.index.equals(idx0):
+            raise ValueError(f"{k} 的日淨值日期跟 U1 不同，拔靴不能共用起點")
+    n = len(idx0) - 1
+    idxs = bootstrap_paths(n, cfg["L"], cfg["paths"], cfg["seed_base"])
+    out: dict = {"data_through": end, "stress_mult": mult, "currency": "USD",
+                 "bootstrap": {"L": cfg["L"], "paths": cfg["paths"],
+                               "seed": f"default_rng({cfg['seed_base']} + {cfg['L']})", "n_days": n,
+                               "shared_starts": True}}
+    for k, c in curves.items():
+        v = c.to_numpy(float)
+        b = bootstrap_drop(v[1:] / v[:-1] - 1, idxs, cfg["q"])
+        dp = deepest_mdd(mdds[k])
+        out[k] = {"mdd": dict(mdds[k]), "mdd_deepest": dp, "boot_p50_drop": b["P50"], "boot_p95_drop": b["Pq"],
+                  "stress_drop": stress_drop(dp, b["Pq"], mult)}
+    floor_from = "spy" if out["spy"]["stress_drop"] >= out["qqq"]["stress_drop"] else "qqq"
+    floor = out[floor_from]["stress_drop"]
+    parts = {"mdd": mult * abs(out["u1"]["mdd_deepest"]), "bootstrap": out["u1"]["boot_p95_drop"], "floor": floor}
+    s = max(parts.values())
+    out.update(floor_drop=floor, floor_from=floor_from.upper(), S_U1=s,
+               binding=[k for k, x in parts.items() if x == s],
+               note="只報告：D10 只在談真錢（E9）時判；數字照 adv3 2.1 凍結（未四捨五入＋資料截止日＋價格檔 sha256）")
+    return out
 
 
 # ================================================================ 帳戶層級（1.3）
@@ -1196,11 +1279,21 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
     account = {}
     if tw_parts is not None and tw_days is not None:
         account = account_set(reg, main_run, qsim, tw_parts, tw_days, fx, rf_y)
-    limit, d10_info = d10_limit(answer_path)
+    # 答案檔：登記修訂 1 之後只是原話紀錄，不再當 D10 輸入；第一筆雜湊檢查保留（被改 → 中止）
+    _, d10_info = d10_limit(answer_path)
+    d10_info["role"] = "使用者原話紀錄，登記修訂 1 之後不再當 D10 輸入"
+    # D10 的 S_U1（只報告）：U1、SPY、QQQ 各自一路跑＋樣本外新資金
+    hold = {t: WeightsSpec({t: 1.0}, rebalance=False) for t in ("SPY", "QQQ")}
+    one = {"u1": main_run, "spy": bench["spy"], "qqq": simulate(mkt, hold["QQQ"], base_c, exe, cap, sig0, end)}
+    fresh = {"u1": fresh_main, **{t.lower(): simulate(mkt, sp, base_c, exe, cap_f, sig_f, end) for t, sp in hold.items()}}
+    mdds = {k: {"is": metrics(r, mkt, rf_y, base_c, is0, is1, with_trades=False)["mdd"],
+                "oos_cut": metrics(r, mkt, rf_y, base_c, oos_start, end, with_trades=False)["mdd"],
+                "oos_fresh": metrics(fresh[k], mkt, rf_y, base_c, oos_start, end, with_trades=False)["mdd"]}
+            for k, r in one.items()}
+    s_u1 = d10_s_u1_report(reg, {k: r.curve for k, r in one.items()}, mdds, end)
     main = MainMetrics(is_=is_, halves=hv, stress_is=stress_is, oos=oos, grid=grid,
                        d9a={"corr": corr, "qqq200_is": q_is, "qqq200_halves": q_h},
-                       account=account.get("gate", {}), d10_limit=limit,
-                       d10_note=d10_info.get("note") if d10_info.get("reply_without_number") else None)
+                       account=account.get("gate", {}), d10_s_u1=s_u1)
     ev = evaluate(main, thresholds_from(reg))
     fw = reg["forward"]
     wcfg = fw["windows"]
@@ -1222,17 +1315,16 @@ def run_all(reg: dict, px: dict[str, pd.DataFrame], fx: pd.Series, rf_y: pd.Seri
     out["report"] = ReportOnly(report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, account,
                                            qsim, base_c, exe))
     if account:
-        out["report"].data["d10_oos_report_only"] = d10_oos_report(account, limit)
+        out["report"].data["account_mdd_report_only"] = account_mdd_report(account)
     return out
 
 
-def d10_oos_report(account: dict, limit: float | None) -> dict:
-    """D10 的樣本外（2022–）帳戶層級最大跌幅。登記的 D10 只判樣本內；這裡只報告，不進判定。"""
+def account_mdd_report(account: dict) -> dict:
+    """帳戶層級（加入 U1 後、評估假設配置）樣本內、樣本外（2022–）最大跌幅和較深者。只報告，不進 D10（登記修訂 1）。"""
     is_mdd = account["gate"]["after"]["mdd"]
     oos_mdd = account["oos"]["after"]["mdd"]
-    return {"is_mdd": is_mdd, "oos_mdd": oos_mdd, "worst_mdd": min(is_mdd, oos_mdd), "limit": limit,
-            "oos_pass": None if limit is None else bool(oos_mdd >= -limit),
-            "note": "登記的 D10 只判樣本內（已凍結）；樣本外只報告。談真錢（E9）前拿到上限數字時，樣本內、樣本外取較深的一起看"}
+    return {"is_mdd": is_mdd, "oos_mdd": oos_mdd, "worst_mdd": min(is_mdd, oos_mdd),
+            "note": "帳戶層級跌幅只報告；登記修訂 1 之後 D10 用 U1 單獨的跌幅（見 evaluation.D10.s_u1）"}
 
 
 def monthly_excess_corr(a: pd.Series, b: pd.Series, spy: pd.Series, mkt: Market, start: str, end: str) -> float:
@@ -1356,7 +1448,7 @@ def report_only(reg, mkt, px, fx, rf_y, main_run, bench, grid_runs, cap, end, ac
     out["account_level_approximation"] = (
         "帳戶層級是近似：再平衡成交價用台股 t−1 收盤、美股 US 日期 < t 的收盤（決策價），不是規格 1.3 的台股 t 開盤、"
         "美股 3.3 限價；U1 份額用淨值縮放，不付美股手續費、不算整股。決策價都在 t 之前已知（不偷看）。"
-        "D9(b)、D10 現在都不擋；變成門檻之前要補實作或改登記寫明")
+        "D9(b) 現在不擋，變成門檻之前要補實作或改登記寫明；D10（登記修訂 1）不用帳戶層級跌幅")
     out["drawdown_events"] = {
         name: {f"{a}~{z}": _event(c.curve, a, z) for a, z in reg["report_only"]["drawdown_events"]}
         for name, c in (("main", main_run), ("6040", bench["6040"]), ("ew4", bench["ew4"]), ("spy", bench["spy"]))}
@@ -1503,6 +1595,8 @@ def assemble(reg: dict, sha: str, r: dict, files: dict, meta: dict | None, yv: s
                  "last_full_month_end": r["market"].last_full_month_end(), "rf": rf_info, **checks},
         "evaluation": r["evaluation"],
         "d10_answer": r["d10"],
+        "d10_s_u1_freeze": {"data_through": r["evaluation"]["D10"]["s_u1"]["data_through"],
+                            "prices_sha256": rd.sha256_file(files["prices"]), "registration_sha256": sha},
         "main_version": {"is": main.is_, "halves": main.halves, "stress_is": main.stress_is, "oos": main.oos,
                          "grid": main.grid, "d9a": main.d9a, "account": main.account},
         "report_only": r["report"].data,
