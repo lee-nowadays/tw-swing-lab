@@ -7,7 +7,7 @@ from sqlalchemy import select
 from synthetic import fake_universe
 from twswing.analysis.panel import build_panel
 from twswing.sim import paper as sim
-from twswing.sim.engine import State, Trade
+from twswing.sim.engine import FORWARD_FIXES, LEGACY_FIXES, State, Trade
 from twswing.sim.portfolios import Context, StrategyConfig
 from twswing.web import db, paper
 
@@ -133,3 +133,85 @@ def test_removed_plan_account_is_kept_but_skipped(setup):
     acc = {a["id"]: a for a in v["accounts"]}
     assert acc["stocks"]["experiment"]["until"] == "2027-06-18" and acc["stocks"]["reference_plans"] == ["seventy"]
     assert acc["half"]["experiment"] is None and acc["half"]["reference_plans"] == []
+
+
+# ---------- 網站層的除權息（分析師第三次程式審查必改 1） ----------
+# 57f7308 以前 step 的 since 一律等於 day，除權息查詢 date > day 且 ≤ day 每天都查不到：逐日跑、一次補跑都沒有 dividend。
+# 這兩個測試在舊程式都會失敗。
+
+ACOLS = ["stock_id", "date", "kind", "before_price", "after_price"]
+DIV = 1.0  # 每股現金股利
+
+
+@pytest.fixture(scope="module")
+def div_setup():
+    """最後 8 個交易日；0050 在第 5 天（days[4]）除息 1 元，參考價＝前一天收盤 − 1（corporate_actions 有這一筆）。
+    ctx_for(d, fixes)：資料到 d 為止（含 d 以前的除權息）重建的 Context，跟 daily.compute_and_store 一樣。"""
+    prices, inst, rev, info = fake_universe(40, start="2023-06-01")
+    cfg = StrategyConfig.load()
+    days = sorted(prices.loc[prices["stock_id"] == "TAIEX", "date"].unique())[-8:]
+    before = float(prices.loc[(prices["stock_id"] == "0050") & (prices["date"] == days[3]), "close"].iloc[0])
+    acts = pd.DataFrame([("0050", days[4], "dividend", before, before - DIV)], columns=ACOLS)
+    panels = {}
+
+    def ctx_for(d, fixes=FORWARD_FIXES):
+        if d not in panels:
+            panels[d] = build_panel(prices[prices["date"] <= d], acts[acts["date"] <= d], inst[inst["date"] <= d],
+                                    rev[rev["date"] <= d], info)
+        c = Context(panels[d], cfg, fixes)
+        assert c.book.dates[-1] == d
+        return c
+    return acts, list(days), ctx_for
+
+
+def _div_db(tmp_path, acts):
+    eng = db.get_engine(f"sqlite:///{tmp_path / 'web.sqlite'}")
+    db.init_db(eng)
+    db.upsert(eng, db.corporate_actions, acts)
+    return eng
+
+
+def _dividends(eng, pid):
+    tr = _trades(eng, pid)
+    return tr, tr[tr["side"] == "dividend"]
+
+
+def test_dividend_booked_when_stepping_day_by_day(div_setup, tmp_path):
+    # (a) 每天收盤後跑一天（網站平常的做法）：除息那天要有 dividend 成交，股數＝持股、金額＝持股 × 1 元
+    acts, days, ctx_for = div_setup
+    eng = _div_db(tmp_path, acts)
+    for d in days:
+        paper.step(eng, ctx_for(d), d)
+    tr, div = _dividends(eng, f"paper1_{sim.BENCHMARK}")
+    held = int(tr.loc[tr["side"] == "buy", "shares"].sum())
+    assert held > 0 and list(div["date"]) == [days[4]]
+    assert int(div["shares"].iloc[0]) == held and div["pnl"].iloc[0] == pytest.approx(held * DIV, abs=1)
+    _, div_half = _dividends(eng, "paper1_half")  # 一半一直拿 0050 的那份也有
+    assert days[4] in set(div_half["date"])
+
+
+def test_dividend_booked_on_catch_up_and_switch_day_is_first_catch_up_day(div_setup, tmp_path):
+    # (b) 前兩天用修正前的引擎逐日跑；之後 updated_on 停在 days[1]（例如資料不完整被擋住幾天），
+    # 再用修正後的引擎、ctx_for 一次補到最後一天：補跑期間的除息要入帳，帳本指紋換了、from 記補跑的第一天 days[2]
+    acts, days, ctx_for = div_setup
+    eng = _div_db(tmp_path, acts)
+    for d in days[:2]:
+        paper.step(eng, ctx_for(d, LEGACY_FIXES), d)
+    rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
+    assert {r["updated_on"] for r in rows} == {days[1]}
+    last = days[-1]
+    paper.step(eng, ctx_for(last), last, ctx_for=ctx_for)
+    rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
+    assert len(rows) == 4 and {r["updated_on"] for r in rows} == {last}
+    old_fp, new_fp = sim.ledger_fingerprint(ctx_for(days[1], LEGACY_FIXES)), sim.ledger_fingerprint(ctx_for(last))
+    assert old_fp != new_fp
+    for r in rows:
+        st = paper._state(r)
+        assert [(h["from"], h["hash"]) for h in st["config_history"]] == [(days[0], old_fp), (days[2], new_fp)]
+        assert st["config_hash"] == new_fp
+    tr, div = _dividends(eng, f"paper1_{sim.BENCHMARK}")
+    held = int(tr.loc[tr["side"] == "buy", "shares"].sum())
+    assert held > 0 and list(div["date"]) == [days[4]]
+    assert int(div["shares"].iloc[0]) == held and div["pnl"].iloc[0] == pytest.approx(held * DIV, abs=1)
+    eq = db.read_df(eng, select(db.portfolio_equity).where(db.portfolio_equity.c.portfolio_id == f"paper1_{sim.BENCHMARK}"))
+    assert set(days[2:]) <= set(eq["date"])  # 補跑的每一天都有淨值（逐日重建）
