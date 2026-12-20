@@ -41,6 +41,21 @@ def test_delisted_but_priced_lists_stocks_still_trading_after_delisting_date():
     diag.check_no_performance(rows)
 
 
+def test_delisted_but_priced_counts_the_delisting_day_itself():
+    # 第二次審查建議 2：只在下市日當天還有價格（之後沒有）的股票也要列出來（F1 對它不強制出場）
+    prices, inst, rev, info = fake_universe(6, start="2019-01-01")
+    sid = sorted(info["stock_id"])[1]
+    day = "2020-06-01"
+    d = sorted(prices.loc[(prices["stock_id"] == sid) & (prices["date"].astype(str).str[:10] >= day), "date"])[0]
+    d = str(d)[:10]
+    prices = prices[~((prices["stock_id"] == sid) & (prices["date"].astype(str).str[:10] > d))]
+    info = info.assign(delisted_on=None)
+    info.loc[info["stock_id"] == sid, "delisted_on"] = d  # 下市日當天有價格、之後沒有
+    rows = diag.delisted_but_priced(build_panel(prices, None, inst, rev, info))
+    assert [(r["stock_id"], r["delisted_on"], r["priced_days_on_or_after"]) for r in rows] == [(sid, d, 1)]
+    assert rows[0]["first_priced_on_or_after"] == rows[0]["last_priced"] == d
+
+
 def test_diagnostics_pass_fixes_explicitly(monkeypatch):
     # 分析師程式審查必改 3：診斷的「修正前／修正後」都明確用 LEGACY_FIXES／R5_FIXES，不靠 Fixes() 的預設值
     from twswing.sim.engine import LEGACY_FIXES, R5_FIXES

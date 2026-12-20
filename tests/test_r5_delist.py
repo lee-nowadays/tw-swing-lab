@@ -89,6 +89,14 @@ def test_still_trading_on_delisting_day_is_not_forced_out():
     assert rec["stock_id"] == "A" and rec["date"] == D[330] and rec["delisted_on"] == D[330]
 
 
+def test_zero_value_sensitivity_leaves_still_trading_holdings_alone():
+    # 第二次審查建議 2：0 元敏感度只套在正式下市；下市日當天還有開盤價的不當 0 元、不出場，照樣記診斷
+    gone = {"A": set(range(331, N))}
+    eng, st, _, trades = run(make({"A": A, "B": B}, VOLS, gone, {"A": D[330]}), delist_value="zero")
+    assert not [t for t in trades if t.sid == "A" and t.side == "sell"]
+    assert "A" in st.positions and [r["date"] for r in eng.delist_still_trading] == [D[330]]
+
+
 def test_still_trading_after_delisting_date_is_never_forced_out():
     # 分析師的合成案例：有 delisted_on，但之後照常有價格（上櫃轉上市、代號重用）。
     # 舊程式：下市日開盤賣、之後每次買進隔天又被「下市」賣掉

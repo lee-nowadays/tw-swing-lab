@@ -152,6 +152,34 @@ def test_recheck_passes_registered_fixes_explicitly(reg, monkeypatch):
     assert out["engine_fixes"] == R5_FIXES.to_dict()
 
 
+def test_check_fixes_catches_switches_without_a_registered_code(reg, monkeypatch):
+    # 第二次審查建議 2：引擎有開關但沒對到登記的修正代號（例如加了新開關、REG_FIX_FLAGS 沒補）要被抓到
+    data, _ = reg
+    monkeypatch.setattr(r5, "REG_FIX_FLAGS", {"F1": "delist_exit", "F2": "ma_traded_days"})
+    problems = r5.check_fixes(data)
+    assert any("cash_floor" in x and "沒有對到" in x for x in problems)
+    with pytest.raises(ValueError, match="cash_floor"):
+        r5.check_registration(data, StrategyConfig.load())
+
+
+@pytest.mark.parametrize("fixes", [R5_FIXES, LEGACY_FIXES], ids=["r5", "legacy"])
+def test_run_fill_fallback_bench_uses_ctx_fixes(reg, monkeypatch, fixes):
+    # 第二次審查建議 2：run_fill 沒給 bench 時，0050 基準用 ctx.fixes（不靠 DEFAULT_FIXES／Fixes() 的預設）
+    data, _ = reg
+    seen = []
+    real = bt.bench_0050
+
+    def spy(*a, **k):
+        seen.append(k.get("fixes"))
+        return real(*a, **k)
+    monkeypatch.setattr(bt, "bench_0050", spy)
+    cfg = StrategyConfig.load()
+    p = r5.check_registration(data, cfg)
+    ctx = r5.Context(_panel(6), dataclasses.replace(cfg, kept=["breakout"]), fixes)
+    r5.run_fill(ctx, p, r5.judge_costs(data), "open")
+    assert seen == [fixes] and seen[0] is fixes
+
+
 def test_attribution_all_on_rows_use_r5_fixes(result):
     for row in result["attribution"][-2:]:
         assert row["fixes"] == R5_FIXES.to_dict()
