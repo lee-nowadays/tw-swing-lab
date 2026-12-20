@@ -56,12 +56,15 @@ RESULT_PATH = ROOT / "results" / "r5_b_replay.json"
 SHA_PATH = ROOT / "results" / "r5_b_replay.json.sha256"
 X_PATH = ROOT / "results" / "r5_b_replay_x.json"
 META_PATH = ROOT / "results" / "r5_b_replay.meta.json"
+FAIL_PATH = ROOT / "results" / "r5_b_replay.failed.json"  # 只有 validation pass/fail、中止在哪一步（可回報）
+ABORT_PATH = ROOT / "results" / "r5_b_replay_abort.txt"   # 中止的完整訊息（封存，不進回報，比照 X 封存檔）
 ANSWERS_PATH = ROOT / "config" / "account_policy_answers.json"
 
 S_REF = 0.68025
 D_MAIN = 0.6745
 MIN_DRIFT = 0.01
 WAN = 1_000_000  # 「每 100 萬」
+USER_D_YEARS = tuple(range(2016, 2027))  # 登記 user_table_fields：逐年 D 版列 2016～2026 每年的值和生效日
 Q_LABEL_0050, Q_LABEL_IDLE = "rule_0050", "idle"
 BREAKER_REASONS = ("熔斷 D", "熔斷 H", "恢復", "半額結束")
 ETF_STRAT = Strat("etf", S_REF, D_MAIN, etf_type=True, phase="full", groups={"etf_rule": 1.0})
@@ -222,6 +225,7 @@ class WalkResult:
     dd: list[float]
     d_eff: list[float | None]
     d_changes: list[dict]
+    d_years: list[dict]
     stress: list[dict]
     stress_daily: dict
     idle_0050_days: int
@@ -244,6 +248,7 @@ class Walk:
         self.transfers: list[dict] = []
         self.rebalances: list[dict] = []
         self.events: list[dict] = []
+        self._ctx: dict = {}  # 每筆事件都帶：當時跌幅、線別、當時的 D（規格第 4 節）
         self.engines_all: list[R4Engine] = []
         q = cfg.q
         if not 0 <= q <= 1:
@@ -271,7 +276,16 @@ class Walk:
         return next((s for s in self.sleeves if s.kind == kind), None)
 
     def ev(self, i: int, kind: str, **kw) -> None:
-        self.events.append({"date": self.dates[i], "kind": kind, **kw})
+        """事件。ctx_dd／ctx_line／ctx_D／ctx_at：當時的量化單位淨值跌幅、線別、D，和取自哪個收盤
+        （開盤發生的事件用前一天收盤，熔斷檢查之後的用當天收盤）。kw 自己帶的欄位優先。"""
+        self.events.append({"date": self.dates[i], "kind": kind, **self._ctx, **kw})
+
+    def _line_name(self, mode: str, line: str | None) -> str | None:
+        if not self.breaker_on:
+            return None
+        if mode != "normal":
+            return line
+        return "D、H" if self.cfg.H is not None else "D"
 
     # ---- 份數和權重（年度轉帳用）
     def weights(self) -> list[float]:
@@ -319,6 +333,8 @@ class Walk:
         d_eff = None if cfg.d_schedule is not None else cfg.D
         d_pending = None
         d_changes: list[dict] = []
+        d_years: dict[int, dict] = {}  # 逐年 D：每年一筆（照登記固定列 2016～2026，不依結果增減）
+        half_follow = None  # 半額結束那天 Q_rule 下的賣單；它們做完後引擎補買的那筆也標「半額結束」
         gap_open = None  # 熔斷觸發後等著出場成交的那筆
         review_today = None
         idle0050_days = 0
@@ -334,6 +350,8 @@ class Walk:
             qbase = lbase = None
             qpost = lpost = None
             review_today = None
+            self._ctx = {"ctx_dd": dd_l[-1] if dd_l else 0.0, "ctx_D": d_l[-1] if d_l else d_eff,
+                         "ctx_line": self._line_name(prev_mode, bst.line), "ctx_at": "前一天收盤"}
 
             # N6：轉長期出場中，開盤成交後把量化的 0050、現金轉長期
             if self.breaker_on and bst.mode == "exit" and cfg.dest == "long":
@@ -395,12 +413,17 @@ class Walk:
                 if i > 0 and day[:4] != dates[i - 1][:4] and int(day[:4]) in cfg.d_schedule:
                     if d_pending is not None:  # 前一年的 D_y 整年都沒生效（一直警戒／熔斷）
                         self.ev(i, "d_update_never_effective", year=d_pending["year"], D_new=d_pending["D"])
+                        d_years[d_pending["year"]]["status"] = "never"
                     d_pending = {"year": int(day[:4]), "D": cfg.d_schedule[int(day[:4])], "first": day}
+                    d_years[d_pending["year"]] = {"year": d_pending["year"], "D": d_pending["D"],
+                                                  "first_trading_day": day, "effective": None, "status": "pending"}
                 if d_pending is not None:
                     if prev_mode == "normal" and not prev_alert:
                         d_eff = d_pending["D"]
                         d_changes.append({"year": d_pending["year"], "D": d_eff, "effective": day,
                                           "first_trading_day": d_pending["first"], "delayed": day != d_pending["first"]})
+                        d_years[d_pending["year"]].update(
+                            {"effective": day, "status": "delayed" if day != d_pending["first"] else "on_time"})
                         if day != d_pending["first"]:
                             self.ev(i, "d_update_effective_after_delay", year=d_pending["year"], D=d_eff)
                         d_pending = None
@@ -416,6 +439,8 @@ class Walk:
                 bst, bev = breaker_step(bst, day=day, nav=nav, D=d_today, strats=[ETF_STRAT], H=cfg.H,
                                         dest=cfg.dest, tradable=self.tradable(i), can_recover=True)
                 dd_now = 1 - nav / bst.peak if bst.peak > 0 else 0.0
+                self._ctx = {"ctx_dd": dd_now, "ctx_D": d_eff, "ctx_line": self._line_name(bst.mode, bst.line),
+                             "ctx_at": "當天收盤"}
                 for e in bev:
                     if e["kind"] in ("executed", "cancelled"):
                         self.ev(i, "breaker_order_" + e["kind"], order=list(e["order"]))
@@ -450,10 +475,17 @@ class Walk:
                     half_until = None
             else:
                 dd_now = 0.0 if not self.has_quant else 1 - nav / run_peak
+            self._ctx = {"ctx_dd": dd_now, "ctx_D": d_eff,
+                         "ctx_line": self._line_name(bst.mode, bst.line) if self.breaker_on else None,
+                         "ctx_at": "當天收盤"}
 
-            # 1 月內部檢討（年度轉帳做完或 small 那天收盤）
+            # 1 月內部檢討（年度轉帳做完或 small 那天收盤）。轉帳在開盤做完、收盤才觸發熔斷的那天跳過：
+            # 不拿熔斷後的現金（Q_idle）併回 Q_rule 買 0050（account_policy breaker），比照熔斷跳過那年不檢討。
             if review_today is not None:
-                self._review(i, review_today, stress_rec, n_alloc_checks)
+                if self.breaker_on and bst.mode != "normal":
+                    self.ev(i, "review_skipped_breaker_same_day", mode=bst.mode)
+                else:
+                    self._review(i, review_today, stress_rec, n_alloc_checks)
 
             # 目標（N1、N2、N5）
             label = None
@@ -469,6 +501,7 @@ class Walk:
                         rule.eng.strategy.targets[i] = self.rule_targets[i]
                 if mode != "normal":
                     label = f"熔斷 {bst.line}"
+                    half_follow = None
                 elif recovered is not None:
                     label = "恢復"
                 elif half_end:
@@ -477,17 +510,29 @@ class Walk:
             # 收盤下單
             vals = []
             for s in self.sleeves:
-                before = {id(o) for o in s.st.pending}
+                before_objs = list(s.st.pending)  # 拿著參照：id() 在比對完以前不會被新單重用
+                before = {id(o) for o in before_objs}
                 v = s.eng.close_phase(i, s.st, self.trades)
                 vals.append(v)
                 if s.quant:
                     new = [o for o in s.st.pending if id(o) not in before]
+                    # 熔斷成交只標：熔斷中各單、恢復日當天、半額結束當天和它順延的補買（判斷 5：t+2）。
+                    # Q_0050 半額期的補買、1 月內部檢討切出 Q_idle 後的賣單照引擎原因，不算熔斷造成。
                     lab = label
-                    if lab is None and s.kind in ("q0050", "idle"):
-                        lab = "恢復"
                     if lab is not None:
                         for o in new:
                             o.reason = lab
+                        if half_end and s.kind == "rule":
+                            half_follow = [o for o in new if o.side == "sell"] or None
+                    elif half_follow is not None and s.kind == "rule":
+                        if not any(o is x for x in s.st.pending for o in half_follow):
+                            t2 = [o for o in new if o.side == "buy" and o.reason == "補買"]
+                            for o in t2:
+                                o.reason = "半額結束"
+                            if t2:
+                                self.ev(i, "half_end_topup_t2", sid=[o.sid for o in t2],
+                                        note="期滿併回後規則目標已持有：賣 0050 的錢由引擎補買，比賣出晚一天買進（多一天現金）")
+                            half_follow = None
                     if self.breaker_on and bst.mode == "exit" and cfg.dest == "long":
                         s.st.pending = [o for o in s.st.pending if not (o.side == "sell" and o.sid == CORE)]
             if abs(sum(vals) - sum(pre.values())) > 1e-6 * max(1.0, sum(vals)):
@@ -513,6 +558,10 @@ class Walk:
             dd_l.append(dd_now)
             d_l.append(d_eff)
 
+        if d_pending is not None:  # 期末時還在延後中：補記一筆（使用者表第 1 項照列「期內未生效」）
+            self.ev(n - 1, "d_update_never_effective", year=d_pending["year"], D_new=d_pending["D"],
+                    at_period_end=True)
+            d_years[d_pending["year"]]["status"] = "never"
         self.trades.sort(key=lambda t: (t.date, t.side != "sell"))
         unfinished = None if pending is None else {"kind": "年度再平衡", "trigger": pending["trigger"],
                                                    "delay_days_so_far": n - pending["start"]}
@@ -527,7 +576,8 @@ class Walk:
         return WalkResult(cfg, list(dates), account, quant, long_, qnav.nav, lnav.nav, sleeve_values, r4_sleeves,
                           self.trades, self.log, self.rebalances, self.transfers, self.engines_all,
                           [s.eng.label for s in self.sleeves], sh, cash, self.rule_targets, unfinished, self.events,
-                          annual, triggers, gaps, mode_l, alert_l, dd_l, d_l, d_changes, stress_rec, stress_daily,
+                          annual, triggers, gaps, mode_l, alert_l, dd_l, d_l, d_changes,
+                          [d_years[y] for y in sorted(d_years)], stress_rec, stress_daily,
                           idle0050_days, checks)
 
     # ---- 年度轉帳（第 2.2 節第 2 步）
@@ -556,28 +606,32 @@ class Walk:
             rec.update({"status": "injected_cancel"})
             annual.append(rec)
             return {"done": True}
-        if pol["skipped"] in ("breaker", "alert", "unpriced"):
-            if not first:
-                rc = annual_transfer_recheck(direction, prev_alert=alert, prev_breaker_mode=mode)
-                if rc["go"] or rc["cancelled"] != pol["skipped"]:
-                    raise WalkAbort(f"{day} 延後重判和 policy 開關對不上")
-            why = {"breaker": "熔斷跳過", "alert": "警戒不補", "unpriced": "未定價不補"}[pol["skipped"]]
+        why_text = {"breaker": "熔斷跳過", "alert": "警戒不補", "unpriced": "未定價不補"}
+        # adv3-amend1 postponed_recheck：延後期間每天開盤「先」用前一天收盤的狀態重判（熔斷 → 取消；補錢且警戒 →
+        # 取消），取消就記「延後後取消」、那年不做內部檢討；go 才讓 policy、r4_rebalance 判斷 small 和金額。
+        # 第一天照 annual_transfer 的順序（熔斷 → small → 警戒）。
+        cancel = None
+        if first:
+            if pol["skipped"] in why_text:
+                cancel = pol["skipped"]
+        else:
+            rc = annual_transfer_recheck(direction, prev_alert=alert, prev_breaker_mode=mode)
+            if not rc["go"]:
+                cancel = rc["cancelled"]
+            elif pol["skipped"] in why_text:
+                raise WalkAbort(f"{day} 延後重判說照做、policy 說 {pol['skipped']}")
+        if cancel is not None:
+            why = why_text[cancel]
             rec.update({"status": "skipped" if first else "cancelled_after_postpone", "why": why,
                         "direction": "topup" if direction > 0 else "return"})
             annual.append(rec)
             self.ev(i, "annual_skipped" if first else "annual_cancelled", why=why, trigger=pending["trigger"])
             return {"done": True}
-        if not first and pol["skipped"] is None:
-            rc = annual_transfer_recheck(direction, prev_alert=alert, prev_breaker_mode=mode)
-            if not rc["go"]:
-                raise WalkAbort(f"{day} 延後重判說取消、policy 說照做")
         n_tr = len(self.trades)
         r = r4_rebalance(i, engines, weights, states, self.trades, "年度再平衡", self.transfers)
-        # 規格 2.2：每次 assert policy 的 small 和方向＝r4_rebalance
+        # 規格 2.2：每次 assert policy 的 small＝r4_rebalance；方向在做完後用實際量化淨流入核對（見下）
         if (r["status"] == "small") != (pol["skipped"] == "small"):
             raise WalkAbort(f"{day} policy small={pol['skipped'] == 'small'}、r4_rebalance={r['status']}：對不上，中止")
-        if pol["skipped"] is None and (pol["amount"] > 0) != (direction > 0):
-            raise WalkAbort(f"{day} policy 方向和 r4_rebalance 的份值方向對不上")
         if r["status"] == "postponed":
             legs = r.get("legs") or [{"account": "", "stock_id": "", "side": "", "why": r["why"]}]
             leg = legs[0]
@@ -589,6 +643,9 @@ class Walk:
                 self.ev(i, "annual_postponed_sleeves_changed", trigger=pending["trigger"],
                         sleeves=[s.kind for s in self.sleeves])
             pending["labels"] = [s.kind for s in self.sleeves]
+            if not pending.get("postponed_logged"):
+                self.ev(i, "annual_postponed", trigger=pending["trigger"], why=r["why"])
+                pending["postponed_logged"] = True
             return {"done": False}
         self.rebalances.append({"kind": "年度再平衡", "trigger": pending["trigger"], "date": day,
                                 "delay_days": i - pending["start"], "status": r["status"],
@@ -605,6 +662,8 @@ class Walk:
                 raise WalkAbort(f"{day} 年度轉帳各份進出合計不是 0")
             qf = sum(x for s, x in zip(self.sleeves, f) if s.quant)
             lf = sum(x for s, x in zip(self.sleeves, f) if not s.quant)
+            if pol["skipped"] is not None or (qf > 0) != (pol["amount"] > 0):
+                raise WalkAbort(f"{day} 年度轉帳實際量化淨流入方向和 policy 的 amount 對不上")
             out["flows"] = (qf, qv, lf, lv)
             out["post"] = (sum(a + c for s, a, c in zip(self.sleeves, after, loss) if s.quant),
                            sum(a + c for s, a, c in zip(self.sleeves, after, loss) if not s.quant))
@@ -820,12 +879,27 @@ def wave_info(s: pd.Series, start: str, end: str) -> dict:
     return dd_info(sub)
 
 
+def wave_info_cummax(s: pd.Series, start: str, end: str) -> dict:
+    """r4 event_drops 的算法（只給審查者核對）：區間內每天對「全期累計最高點」的跌幅，取最深；高點日＝最深那天以前的最高點。"""
+    s = s.dropna()
+    top = s.cummax()
+    win = s.loc[start:end]
+    if not len(win):
+        return {"drop": 0.0, "peak": None, "trough": None}
+    dd = win / top.loc[start:end] - 1
+    low = dd.idxmin()
+    return {"drop": float(dd.min()), "peak": str(s.loc[:low].idxmax()), "trough": str(low)}
+
+
 def periods(s: pd.Series, reg: dict) -> dict:
     p = reg["period"]
+    tw = wave_info(s, p["this_wave"]["peak_from"], p["this_wave"]["to"])
+    r4w = wave_info_cummax(s, p["this_wave"]["peak_from"], p["this_wave"]["to"])
+    r4w["same_as_this_wave"] = bool(abs(r4w["drop"] - tw["drop"]) <= 1e-12 and r4w["peak"] == tw["peak"])
     return {"all": dd_info(s), "from_2015_11_02": dd_info(s.loc[p["from"]:]),
             "in_sample": dd_info(s.loc[p["in_sample"][0]:p["in_sample"][1]]),
             "out_of_sample": dd_info(s.loc[p["out_of_sample"][0]:]),
-            "this_wave": wave_info(s, p["this_wave"]["peak_from"], p["this_wave"]["to"])}
+            "this_wave": tw, "this_wave_r4_cummax_reviewer_only": r4w}
 
 
 def episodes(w: WalkResult) -> list[dict]:
@@ -916,7 +990,8 @@ def walk_report(w: WalkResult, reg: dict, plan: str) -> dict:
         out["Q1"] = {"episodes": episodes(w), "first_triggers": [t for t in w.triggers if t["kind"] == "first"],
                      "restarts": [t for t in w.triggers if t["kind"] == "restart"],
                      "touched_D": any(t["line"] == "D" for t in w.triggers),
-                     "closest_to_D": closest_to_d(w), "D_changes": w.d_changes,
+                     "closest_to_D": closest_to_d(w), "D_changes": w.d_changes, "D_years": w.d_years,
+                     "D_fixed": w.cfg.D if w.cfg.d_schedule is None else None,
                      "fixed_text": reg["fixed_text"]["q1_main"] if w.cfg.d_schedule is None else None}
         out["Q2"] = alert_segments(w)
         out["Q3"] = w.annual
@@ -1061,11 +1136,22 @@ def user_table(out: dict) -> str:
 
 
 def _d_text(r):
-    """量化線 D 用「量化每 100 萬」：D × 100 萬（萬元）。"""
-    ch = r["Q1"]["D_changes"]
-    if not ch:
-        return f"{D_MAIN * 100:.1f}"
-    return "；".join(f"{c['year']}：{c['D'] * 100:.1f}（{c['effective']}）" for c in ch)
+    """量化線 D 用「量化每 100 萬」：D × 100 萬（萬元）。
+    主跑：固定 D 一個值。逐年 D 版：照登記固定列 USER_D_YEARS 每一年（不依結果增減），
+    生效日欄＝實際日期／「延後至 日期」／「期內未生效」；那年沒有 D_y 值就是「—」。"""
+    q1 = r["Q1"]
+    if q1.get("D_fixed") is not None:
+        return f"{q1['D_fixed'] * 100:.1f}"
+    by = {x["year"]: x for x in q1.get("D_years", [])}
+    out = []
+    for y in USER_D_YEARS:
+        x = by.get(y)
+        if x is None:
+            out.append(f"{y}：—")
+            continue
+        when = {"on_time": x["effective"], "delayed": f"延後至 {x['effective']}"}.get(x["status"], "期內未生效")
+        out.append(f"{y}：{x['D'] * 100:.1f}（{when}）")
+    return "；".join(out)
 
 
 def _touch_text(r):
@@ -1121,6 +1207,13 @@ def review_table(out: dict) -> str:
                 str(sum(1 for e in eps if e["line"] == "D")), str(sum(1 for e in eps if e["line"] == "H")),
                 str(r.get("Q2", {}).get("count", "—")), str(r["Q5"]["trades"]), str(r["Q5"]["breaker_trades"]),
                 f"{round(r['Q5']['cost_yuan']):,}", f"{r['end_value'] / 10_000:.1f}"]) + " |")
+    differ = [f"{plan} {k} {part}" for plan, p in out["plans"].items() for k, r in p.items()
+              for part, q4 in (("帳戶", r["Q4"]["account"]), ("量化", r["Q4"].get("quant_unit_nav")),
+                               ("長期", r["Q4"].get("long_unit_nav"))) if q4 is not None
+              and not q4["this_wave_r4_cummax_reviewer_only"]["same_as_this_wave"]]
+    lines.append("")
+    lines.append("「這一波」兩種算法（登記：區間最高點；r4 event_drops：全期累計最高點）不同的："
+                 + ("、".join(differ) if differ else "無"))
     return "\n".join(lines) + "\n"
 
 
@@ -1132,12 +1225,32 @@ def bootstrap_cell(saved_r4: dict, H: float) -> dict:
     return {"cell": cells[k], "value": b[cells[k]], "line": H, "text": "歷史 0 次不代表不會碰到"}
 
 
-def user_line_runs(setup: Setup, targets, dsched: dict, H: float, dest: str) -> dict:
-    """第 7 節第 3 步（使用者答了第 2、3 題、存檔並 commit 之後才准呼叫）：同登記、只換 H、dest，
-    方案 B、C 的主跑和逐年 D 版各一次。dest="long" 走 N6；修正 1 的 unit_nav 浮點問題修好前 V-f 會不過。"""
+def user_line_preflight(root: Path = ROOT) -> None:
+    """第 7 節第 3 步命令列入口（還沒加）要先過這關：config/account_policy_answers.json 已 commit、沒有未 commit 的修改。"""
+    rel = str(ANSWERS_PATH.relative_to(ROOT))
+    if not (root / rel).exists():
+        raise R4Abort(f"{rel} 還沒有：使用者答了第 2、3 題、存檔並 commit 之後才准另跑")
+    tracked = subprocess.run(["git", "-C", str(root), "ls-files", "--error-unmatch", rel], capture_output=True,
+                             text=True)
+    dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", rel], capture_output=True,
+                           text=True).stdout.strip()
+    if tracked.returncode != 0 or dirty:
+        raise R4Abort(f"{rel} 還沒 commit：不准另跑")
+
+
+def user_line_runs(setup: Setup, targets, dsched: dict, H: float, dest: str, note_2015: str) -> dict:
+    """第 7 節第 3 步（使用者答了第 2、3 題、存檔並 commit 之後才准呼叫，見 user_line_preflight）：同登記、只換 H、dest，
+    方案 B、C 的主跑和逐年 D 版各一次。
+    dest="long"（N6）：判斷 9 的修正 1 小修正（unit_nav 相對容忍）兩位簽完、重新登記 blob 之前不准跑。
+    note_2015：逐年 D 版加上 H 時 2015 會有警戒（alert_line(H, inf)＝0.5H），和限制 1「2015 全年沒有警戒」字面不一致；
+    另跑前兩位先定的那一句話，原文寫進輸出（審查建議 8）。沒有就不跑。"""
     if dest not in ("cash", "long"):
         raise ValueError("dest 只有 cash／long")
-    out = {}
+    if dest == "long":
+        raise WalkAbort("轉長期另跑要等修正 1 的小修正簽完、重新登記 blob")
+    if not (note_2015 or "").strip():
+        raise ValueError("逐年 D 版加 H 的 2015 警戒那句話還沒定（兩位簽），不跑")
+    out = {"note_2015": note_2015.strip()}
     for plan, q in (("B", 0.3), ("C", 0.5)):
         out[plan] = {"main": run_walk(setup, targets, WalkCfg(q=q, H=H, dest=dest, name=f"{plan}_user_main")),
                      "yearly_d": run_walk(setup, targets, WalkCfg(q=q, H=H, dest=dest, d_schedule=dsched,
@@ -1169,10 +1282,20 @@ def v_a(reg: dict, reg_sha: str, root: Path = ROOT) -> dict:
     return out
 
 
-def preflight(root: Path = ROOT) -> tuple[dict, str, dict, dict]:
+def check_outputs(after_failure: str | None = None) -> None:
+    """輸出已存在就拒跑；有失敗紀錄（上次驗證沒過或中止）就要明示 --after-failure 原因才准重跑（審查建議 5）。"""
     existing = [p.name for p in (RESULT_PATH, SHA_PATH, X_PATH) if p.exists()]
     if existing:
         raise R4Abort(f"{existing} 已經存在：只能跑一次，拒絕執行（不覆寫）")
+    if FAIL_PATH.exists() and not (after_failure or "").strip():
+        raise R4Abort(f"{FAIL_PATH.name} 存在（上次驗證沒過或中止）：要重跑得帶 --after-failure 原因"
+                      "（登記 freeze.rule：保留舊輸出、寫明原因、兩位同意，記入 known_biases）")
+    if after_failure is not None and not FAIL_PATH.exists():
+        raise R4Abort("沒有失敗紀錄，不能帶 --after-failure")
+
+
+def preflight(root: Path = ROOT, after_failure: str | None = None) -> tuple[dict, str, dict, dict]:
+    check_outputs(after_failure)
     reg, reg_sha = load_registration()
     if reg_sha != REG_SHA256:
         raise R4Abort(f"登記檔 sha256 {reg_sha[:12]}… 跟寫死的 {REG_SHA256[:12]}… 不同：不跑")
@@ -1210,12 +1333,21 @@ def uncontrolled_checks(setup: Setup, targets, r4reg: dict, saved: dict, panel, 
 # ---------------------------------------------------------------- 主程式
 
 def compute(reg: dict, reg_sha: str, setup: Setup, targets, r4reg: dict, saved: dict, panel, us_ret: dict,
-            log=print) -> tuple[int, dict, dict]:
+            stage: dict | None = None) -> tuple[int, dict, dict]:
+    """stage["now"]：現在在哪一步（主跑／逐年 D／X／驗證名稱）。中止時 main 只印這個，不印例外訊息（結果隔離）。
+    步驟名稱不帶 X 值、日期或任何數字。"""
+    stage = {} if stage is None else stage
+
+    def at(name: str) -> None:
+        stage["now"] = name
+
     validation = {}
+    at("無管制核對（V-b～V-c3）")
     unc, runs = uncontrolled_checks(setup, targets, r4reg, saved, panel, us_ret)
     validation["uncontrolled"] = unc
     if not unc["pass"]:
         return 1, {"validation": validation}, {}
+    at("逐年 D")
     dsched = yearly_d(pd.Series(runs["100"].account, index=runs["100"].dates))
     if not all(v <= S_REF + 1e-12 for v in dsched.values()):
         validation["V-f3"] = False
@@ -1224,32 +1356,43 @@ def compute(reg: dict, reg_sha: str, setup: Setup, targets, r4reg: dict, saved: 
     x_arch = {}
     for plan, pq in (("A", 0.0), ("B", 0.3), ("C", 0.5)):
         res = {}
+        at(f"主跑 {plan}")
         main = run_walk(setup, targets, WalkCfg(q=pq, controlled=True, name=f"{plan}_main"))
         variants = {"main": main}
         if 0 < pq < 1:
+            at(f"逐年 D 版 {plan}")
             variants["yearly_d"] = run_walk(setup, targets, WalkCfg(q=pq, controlled=True, d_schedule=dsched,
                                                                      name=f"{plan}_yearly_d"))
         same_w = runs["0" if pq == 0 else ("30" if pq == 0.3 else "50")]
         fifty = runs["50"]
         for k, w in variants.items():
+            ver = "主跑" if k == "main" else "逐年 D 版"
+            at(f"報表 {plan} {ver}")
             rep = walk_report(w, reg, plan)
             rep["Q7"] = {"same_w": diff_vs(w, same_w, reg), "fifty": diff_vs(w, fifty, reg)}
             res[k] = rep
+            at(f"V-f {plan} {ver}")
             vf = v_f(w)
             validation[f"V-f_{plan}_{k}"] = vf
             if 0 < pq < 1:
-                validation[f"V-{'d' if plan == 'C' else 'e'}_{k}"] = v_d(setup, targets, w)
+                vname = "V-d" if plan == "C" else "V-e"
+                at(f"{vname} {plan} {ver}")
+                validation[f"{vname}_{k}"] = v_d(setup, targets, w)
         plans[plan] = res
         if 0 < pq < 1:
             xs = {}
             for xv in reg["x_lines"]["values"]:
+                at(f"X {plan}")
                 xw = run_walk(setup, targets, WalkCfg(q=pq, controlled=True, H=xv, dest="cash",
                                                       name=f"{plan}_x{int(round(xv * 100))}"))
                 xs[int(round(xv * 100))] = xw
+                at(f"V-g {plan}")
                 validation[f"V-g_{plan}_x{int(round(xv * 100))}"] = {"pass": v_g(main, xw)["pass"]}
+            at(f"X 封存報表 {plan}")
             x_arch[plan] = {str(k): {**walk_report(w, reg, plan), "diff_vs_main": diff_vs(w, main, reg),
                                      "v_g": v_g(main, w)} for k, w in xs.items()}
             x_arch[plan]["monotonic"] = monotonic_explain(xs)
+    at("彙整")
     flat = [v["pass"] for k, v in validation.items() if isinstance(v, dict) and "pass" in v]
     out = {"plans": plans, "validation": validation, "yearly_D": dsched,
            "fixed_text": reg["fixed_text"], "limits": reg["limits"]}
@@ -1260,47 +1403,102 @@ def dump(obj) -> str:
     return json.dumps(r4._json_safe(obj), ensure_ascii=False, indent=1, sort_keys=True) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="第五輪 B 演練（只能跑一次）")
-    ap.parse_args(argv)
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _record_failure(entry: dict) -> None:
+    """失敗紀錄：只有 validation pass/fail 或中止在哪一步，不含任何演練數字（時間只記寫入時間）。逐次累加。"""
+    old = json.loads(FAIL_PATH.read_text(encoding="utf-8")) if FAIL_PATH.exists() else []
+    FAIL_PATH.write_text(json.dumps(old + [{"at": _now(), **entry}], ensure_ascii=False, indent=1) + "\n",
+                         encoding="utf-8")
+
+
+def _seal_abort(where: str, exc: BaseException) -> bool:
+    """中止的完整訊息寫進封存檔（不印、不進回報）；失敗紀錄只記步驟。寫不進去就回 False（也不印訊息）。"""
+    import traceback
     try:
-        reg, reg_sha, program, va = preflight()
-    except (R4Abort, subprocess.CalledProcessError) as e:
-        print(f"中止：{e}")
-        return 2
-    r4reg, r4sha = r4.load_registration()
+        text = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+        with ABORT_PATH.open("a", encoding="utf-8") as f:
+            f.write(f"=== {_now()} 中止：{where}\n{text}\n")
+        _record_failure({"kind": "abort", "stage": where})
+        return True
+    except BaseException:  # noqa: BLE001 — 這裡也不能把例外訊息印出來
+        return False
+
+
+def _load_inputs(reg: dict) -> tuple:
+    r4reg, _r4sha = r4.load_registration()
     data = r4.load_data(r4reg)
     rule = r4.load_rule()
     if rule_id(rule.to_dict()) != reg["rule"]["rule_id"]:
-        print("中止：rule_id 不符")
-        return 2
+        raise R4Abort("rule_id 不符")
     dates = [str(d) for d in data.panel.dates]
     setup = r4.actual_setup(r4reg, data, r4.actual_limits(dates))
     t = target_assets(rule, data.panel.market)
     t.index = pd.Index(dates)
     saved = json.loads((ROOT / reg["r4_risk"]["file"]).read_text(encoding="utf-8"))
     us_ret = {s: r4.us_overnight(dates, data.us, s) for s in r4reg["gaps"]["us"]}
-    code, out, x_arch = compute(reg, reg_sha, setup, t, r4reg, saved, data.panel, us_ret)
+    return r4reg, data, setup, t, saved, us_ret
+
+
+def _run(stage: dict, after_failure: str | None) -> int:
+    stage["now"] = "前置檢查"
+    try:
+        reg, reg_sha, program, va = preflight(after_failure=after_failure)
+    except (R4Abort, subprocess.CalledProcessError) as e:
+        print(f"中止：前置檢查：{e}")  # 還沒碰任何結果（輸出已存在、sha、blob、未 commit 的修改）
+        return 2
+    stage["now"] = "載入資料"
+    r4reg, data, setup, t, saved, us_ret = _load_inputs(reg)
+    code, out, x_arch = compute(reg, reg_sha, setup, t, r4reg, saved, data.panel, us_ret, stage=stage)
     status = {k: (v.get("pass") if isinstance(v, dict) else v) for k, v in out["validation"].items()}
     if code != 0:
-        print("驗證沒過，中止（不寫任何輸出）：")
+        stage["now"] = "寫失敗紀錄"
+        _record_failure({"kind": "validation", "validation": r4._json_safe(status)})
+        print("驗證沒過，中止（不寫結果；失敗紀錄只有 pass/fail）：")
         print(json.dumps(r4._json_safe(status), ensure_ascii=False))
         return code
+    stage["now"] = "寫檔"
     x_text = dump(x_arch)
-    X_PATH.write_text(x_text, encoding="utf-8")
     top = {"registration_sha": reg_sha, "data_sha256": data.sha, "blobs": va["blobs"],
            "r4_risk_sha256": reg["r4_risk"]["sha256"], "trials_added": reg["trials"]["trials_added"],
            "program": program, "x_archive_sha256": hashlib.sha256(x_text.encode("utf-8")).hexdigest(),
            "validation_a": va, **out}
+    if after_failure is not None:
+        prev = json.loads(FAIL_PATH.read_text(encoding="utf-8"))
+        top["rerun"] = {"reason": after_failure.strip(),
+                        "previous_attempts": [{k: v for k, v in x.items() if k != "at"} for x in prev]}
+        top["known_biases"] = ["這次是驗證沒過或中止之後的重跑（登記 freeze.rule：兩位同意）；原因見 rerun.reason，"
+                               "之前每次嘗試的 pass/fail、中止步驟見 rerun.previous_attempts"]
+    stage["now"] = "使用者表"
     top["user_table"] = user_table(top)
     top["review_table"] = review_table(top)
+    stage["now"] = "寫檔"
+    X_PATH.write_text(x_text, encoding="utf-8")
     RESULT_PATH.write_text(dump(top), encoding="utf-8")
     SHA_PATH.write_text(file_sha256(RESULT_PATH) + "\n", encoding="utf-8")
-    META_PATH.write_text(json.dumps({"run_at": datetime.now(timezone.utc).isoformat()}) + "\n", encoding="utf-8")
+    META_PATH.write_text(json.dumps({"run_at": _now()}) + "\n", encoding="utf-8")
     print("寫好 r5_b_replay.json、.sha256、r5_b_replay_x.json、meta；回報只能有 validation pass/fail 和雜湊：")
     print(json.dumps(r4._json_safe(status), ensure_ascii=False))
     print(file_sha256(RESULT_PATH))
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="第五輪 B 演練（只能跑一次）")
+    ap.add_argument("--after-failure", metavar="原因", default=None,
+                    help="上次驗證沒過或中止之後重跑（要兩位同意；寫進結果的 rerun 和 known_biases）")
+    args = ap.parse_args(argv)
+    stage = {"now": "開始"}
+    try:
+        return _run(stage, args.after_failure)
+    except BaseException as e:  # noqa: BLE001 — 必改 2：任何例外都只印「中止：哪一步」，完整訊息封存
+        if isinstance(e, SystemExit):
+            raise
+        sealed = _seal_abort(stage["now"], e)
+        print(f"中止：{stage['now']}" + ("" if sealed else "（封存檔寫不進去）"))
+        return 3
 
 
 if __name__ == "__main__":

@@ -214,10 +214,15 @@ def test_half_period_january_transfer_uses_three_sleeves_and_idle_merges_in_janu
     assert m and m[0]["date"] == hu
     s = fills(w, nxt(d, hu), CORE, "sell", "rule")
     assert s and s[0].reason == "半額結束"
-    # 規則目標 00631L 已持有：EtfStrategy 只下賣單，賣得的現金走 2.1(c) 補買，t+2 開盤買進（既有路徑，不另寫）
+    # 規則目標 00631L 已持有：EtfStrategy 只下賣單，賣得的現金走 2.1(c) 補買，t+2 開盤買進（既有路徑，不另寫）；
+    # 這筆補買是半額結束造成的，標「半額結束」（審查建議 2），events 記多一天現金
     assert not fills(w, nxt(d, hu), LEVERED, "buy", "rule")
     b = fills(w, nxt(d, hu, 2), LEVERED, "buy", "rule")
-    assert b and b[0].reason == "補買"
+    assert b and b[0].reason == "半額結束"
+    assert [e["date"] for e in kinds(w, "half_end_topup_t2")] == [nxt(d, hu)]
+    # 「恢復」只標恢復日當天下的單（t+1 成交）：Q_0050 半額期補買、1 月切出 Q_idle 後的賣單都不算
+    assert {t.date for t in fills(w) if t.reason == "恢復"} == {nxt(d, rec)}
+    assert all(t.date in (nxt(d, hu), nxt(d, hu, 2)) for t in fills(w) if t.reason == "半額結束")
     assert W.v_f(w)["pass"]
 
 
@@ -497,9 +502,13 @@ def test_user_table_has_fixed_fields_and_no_end_value():
     assert "end_value" not in text and "期末" not in text and "報酬" not in text
     # A 只有跌幅列；量化線 D 用量化每 100 萬（67.45 → 67.5 萬）
     assert all(" A " not in line or line.startswith("| 6 ") for line in text.splitlines() if line.startswith("| "))
-    assert "| 1 量化線 D（萬元） | B | 67.5 |" in text
+    assert "| 1 量化線 D（萬元） | B | 30.0 |" in text  # 這裡主跑用 D＝0.30
+    assert W._d_text({"Q1": {"D_fixed": W.D_MAIN}}) == "67.5"  # 67.45 → 67.5 萬
+    row = next(line for line in text.splitlines() if line.startswith("| 1 量化線 D（萬元） | B |"))
+    yearly = row.split(" | ")[3]
+    assert [x.split("：")[0] for x in yearly.split("；")] == [str(y) for y in range(2016, 2027)]
     rt = W.review_table(out)
-    assert "期末" in rt and rt.count("\n") == 2 + 5
+    assert "期末" in rt and rt.count("\n") == 2 + 5 + 2 and "兩種算法" in rt
 
 
 def test_bootstrap_cell_picks_closest_and_user_line_runs_shape():
@@ -508,9 +517,19 @@ def test_bootstrap_cell_picks_closest_and_user_line_runs_shape():
     assert W.bootstrap_cell(saved, 0.35)["cell"] == "P_gt_30"  # 等距取淺的那格
     assert W.bootstrap_cell(saved, 0.9)["cell"] == "P_gt_50"
     d, st = _d_scenario()
-    runs = W.user_line_runs(st, T.tg(d, [LEVERED] * len(d)), {2021: 0.3}, 0.25, "cash")
-    assert set(runs) == {"B", "C"} and all(set(v) == {"main", "yearly_d"} for v in runs.values())
+    t = T.tg(d, [LEVERED] * len(d))
+    runs = W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015="（兩位定的那句話）")
+    assert set(runs) == {"B", "C", "note_2015"} and runs["note_2015"] == "（兩位定的那句話）"
+    assert all(set(runs[k]) == {"main", "yearly_d"} for k in ("B", "C"))
     assert kinds(runs["C"]["main"], "breaker")[0]["line"] == "H"
+    # 建議 6、8：轉長期要等修正 1 的小修正；2015 那句話沒定不跑；答案檔沒 commit 不准另跑
+    with pytest.raises(W.WalkAbort):
+        W.user_line_runs(st, t, {2021: 0.3}, 0.25, "long", note_2015="x")
+    with pytest.raises(ValueError):
+        W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015=" ")
+    if not W.ANSWERS_PATH.exists():
+        with pytest.raises(r4.R4Abort):
+            W.user_line_preflight()
 
 
 # ---------------------------------------------------------------- 登記、凍結
@@ -634,3 +653,246 @@ def test_half_end_with_rule_in_0050_needs_no_trade():
     w, _ = walk(st, d, D=0.30, target=t)
     assert [e["date"] for e in kinds(w, "merge_half") if e["why"] == "半額結束"] == [hu]
     assert not fills(w, nxt(d, hu), sleeve="rule") and not fills(w, nxt(d, hu, 2), sleeve="rule")
+
+
+# ---------------------------------------------------------------- 第五輪 B 程式審查（B-codereview.md）補的測試
+
+def test_postponed_recheck_before_small_alert_cancels_topup_and_no_review():
+    """必改 1 探針：1 月第一天不警戒、0050 停牌延後；第一天收盤進警戒；第二天開盤方向是補錢、偏離 < 1%
+    → 照 postponed_recheck 先重判：延後後取消（警戒不補），不是 small，那年不做內部檢討。"""
+    d = T.bdays("2020-09-01", 120)
+    d, st = build("2020-09-01", 120, {d[20]: 12.0, JAN: 9.8}, halt={CORE: [JAN]})
+    w, t = walk(st, d, D=0.30)
+    assert not w.alert[d.index(JAN) - 1] and w.alert[d.index(JAN)] and w.mode[d.index(JAN)] == "normal"
+    assert any(e["kind"] == "rebalance_postponed" and e["date"] == JAN for e in w.log)
+    k = d.index(JAN2)
+    qv, total = w.quant[k - 1], w.account[k - 1]  # 第二天開盤＝第一天收盤（假資料沒有跳空）
+    assert 0 < 0.5 * total - qv < 0.01 * total  # 補錢、偏離 < 1%：照舊順序會是 small
+    a = [x for x in w.annual if x["trigger"] == JAN][0]
+    assert a["status"] == "cancelled_after_postpone" and a["why"] == "警戒不補" and a["date"] == JAN2
+    assert a["direction"] == "topup"
+    assert not [x for x in w.stress if x["where"] == "1 月內部檢討"]
+    assert not kinds(w, "annual_small") and kinds(w, "annual_cancelled")
+    assert W.v_d(st, t, w)["pass"]
+
+
+def test_yearly_d_pending_at_period_end_is_recorded_and_user_row_lists_every_year():
+    """必改 3：期末時還在延後中（一直警戒）也補記事件；使用者表第 1 項固定列 2016～2026 每一年。"""
+    d = T.bdays("2020-09-01", 160)
+    d, st = build("2020-09-01", 160, {"2020-12-31": 6.5})  # 警戒到期末都沒解除
+    w, _ = walk(st, d, d_schedule={2021: 0.5}, H=0.6)
+    assert all(w.alert[d.index(JAN) - 1:]) and not w.d_changes
+    ne = kinds(w, "d_update_never_effective")
+    assert len(ne) == 1 and ne[0]["year"] == 2021 and ne[0]["at_period_end"] and ne[0]["date"] == d[-1]
+    assert w.d_years == [{"year": 2021, "D": 0.5, "first_trading_day": JAN, "effective": None, "status": "never"}]
+    r = {"Q1": {"D_fixed": None, "D_years": [
+        {"year": 2016, "D": 0.31, "effective": "2016-01-04", "status": "on_time"},
+        {"year": 2017, "D": 0.32, "effective": "2017-02-03", "status": "delayed"},
+        {"year": 2018, "D": 0.33, "effective": None, "status": "never"}]}}
+    parts = W._d_text(r).split("；")
+    assert [p.split("：")[0] for p in parts] == [str(y) for y in range(2016, 2027)]
+    assert parts[0] == "2016：31.0（2016-01-04）" and parts[1] == "2017：32.0（延後至 2017-02-03）"
+    assert parts[2] == "2018：33.0（期內未生效）" and parts[3] == "2019：—"
+
+
+def test_january_review_skipped_when_breaker_trips_same_close():
+    """建議 1：年度轉帳開盤做完、同一天收盤觸發熔斷 → 不做 1 月內部檢討（不拿熔斷後的現金併回 Q_rule 買 0050）。"""
+    d = T.bdays("2020-09-01", 300)
+    d, st = build("2020-09-01", 300, {d[20]: 20.0, JAN: 13.0})
+    w, _ = walk(st, d, D=0.30)
+    a = [x for x in w.annual if x["trigger"] == JAN][0]
+    assert a["status"] == "done" and a["date"] == JAN
+    assert kinds(w, "breaker")[0]["date"] == JAN
+    assert [e["date"] for e in kinds(w, "review_skipped_breaker_same_day")] == [JAN]
+    assert not [x for x in w.stress if x["where"] == "1 月內部檢討"]
+
+
+def test_events_carry_dd_line_and_d():
+    """建議 7：每筆事件都有當時跌幅、線別、當時的 D。"""
+    d, st = _d_scenario()
+    w, _ = walk(st, d, D=0.30)
+    assert w.events and all({"ctx_dd", "ctx_line", "ctx_D", "ctx_at"} <= set(e) for e in w.events)
+    an = [e for e in w.events if e["kind"].startswith("annual_")]
+    assert an and all(e["ctx_at"] == "前一天收盤" for e in an)
+    br = kinds(w, "breaker")[0]
+    assert br["ctx_at"] == "當天收盤" and br["ctx_line"] == "D" and br["ctx_D"] == 0.30
+
+
+def test_split_excess_excludes_existing_idle():
+    """建議 3(a)：第二次恢復拆份時，allocate 的量化本金不含已存在的 Q_idle（v4 必改 2）。"""
+    d0 = T.bdays("2020-02-03", 520)
+    rec = recover_day(d0, "2020-04-27")
+    up, down = d0[d0.index(rec) + 10], d0[d0.index(rec) + 20]
+    d, st = _d_scenario(lev_extra={up: 52.0, down: 52.0 * 0.55})
+    w, _ = walk(st, d, D=0.30)
+    rec2 = recover_day(d, down)
+    k2 = d.index(rec2)
+    carved = [e for e in kinds(w, "idle_carved") if e["date"] == rec2][0]
+    idle_before = w.sleeve_values[k2 - 1]["idle"]
+    acct = w.account[k2]
+    vq_excl = w.quant[k2] - idle_before  # 拆份前收盤值（拆併份前後帳戶市值相同）減掉原有的 Q_idle（全是現金）
+    B = 0.5 * W.S_REF * acct
+    al = W.allocate(vq_excl, B, [W.Strat("etf", W.S_REF, W.D_MAIN, etf_type=True, phase="half",
+                                         groups={"etf_rule": 1.0})])
+    assert idle_before > 0.01 * acct
+    assert carved["amount"] == pytest.approx(al["idle_cash"], rel=1e-9)
+
+
+def test_alert_blocked_topup_year_has_no_review_but_return_year_does():
+    """建議 3(b)：警戒擋補錢那年不做內部檢討（判斷 2）；警戒中照撥回那年照做。"""
+    d = T.bdays("2020-09-01", 120)
+    d1, st = build("2020-09-01", 120, {"2020-12-31": 6.5})
+    w, _ = walk(st, d1, D=0.60)
+    assert [x for x in w.annual if x["trigger"] == JAN][0]["why"] == "警戒不補"
+    assert not [x for x in w.stress if x["where"] == "1 月內部檢討"]
+    d2, st2 = build("2020-09-01", 120, {d[20]: 20.0, "2020-12-31": 13.0})
+    w2, _ = walk(st2, d2, D=0.60)
+    assert [x["date"] for x in w2.stress if x["where"] == "1 月內部檢討"] == [JAN]
+
+
+def test_q9_exec_drop_uses_open_value_not_close():
+    """建議 3(c)：Q9 用出場成交那天開盤（成交後）的量化市值算，不是收盤（判斷 6、登記 numbers.gap_Q9）。"""
+    d, st = _d_scenario(lockdown={LEVERED: ["2020-04-28", "2020-04-29"]}, core={"2020-04-30": 11.0})
+    w, _ = walk(st, d, D=0.30)
+    g = w.gaps[0]
+    assert g["exec_date"] == "2020-04-30"
+    k = d.index("2020-04-30")
+    # 假資料：開盤＝前一天收盤、FREE 成本 → 開盤賣 00631L、買 0050 後的量化市值＝前一天收盤值；當天 0050 收盤漲 10%
+    assert w.quant[k] != pytest.approx(w.quant[k - 1])
+    assert g["dd_exec"] == pytest.approx(1 - w.quant_nav[k - 1] / g["peak"], rel=1e-12)
+
+
+def test_annual_direction_checked_against_actual_quant_inflow(monkeypatch):
+    """建議 4：方向斷言核實際量化淨流入 qf 的正負（不是拿同一個式子比）。r4_rebalance 被換成反向權重 → 中止。"""
+    d = T.bdays("2020-09-01", 120)
+    d, st = build("2020-09-01", 120, {d[20]: 12.0})
+    w, _ = walk(st, d, q=0.3, D=0.60)
+    assert [x for x in w.annual if x["trigger"] == JAN][0]["direction"] == "return"
+    real = W.r4_rebalance
+    monkeypatch.setattr(W, "r4_rebalance", lambda i, e, wts, *a, **k: real(i, e, list(reversed(wts)), *a, **k))
+    with pytest.raises(W.WalkAbort, match="淨流入方向"):
+        walk(st, d, q=0.3, D=0.60)
+
+
+# ---------------------------------------------------------------- 必改 2、建議 5：中止只印哪一步、完整訊息封存、重跑要明示
+
+def _main_env(monkeypatch, tmp_path):
+    """main 換成假資料：前置檢查、載入資料、無管制核對換掉，輸出路徑換到 tmp。"""
+    import types
+    d, st = _d_scenario()
+    t = T.tg(d, [LEVERED] * len(d))
+    reg = json.loads((ROOT / "config" / "r5_b_registration.json").read_text(encoding="utf-8"))
+
+    def fake_pre(root=W.ROOT, after_failure=None):  # 只留輸出／失敗紀錄的檢查，登記、blob、git 狀態不核
+        W.check_outputs(after_failure)
+        return reg, W.REG_SHA256, {"commit": "fake"}, {"blobs": {}, "pass": True}
+
+    def fake_unc(setup, targets, r4reg, saved, panel, us):
+        runs = {k: W.run_walk(setup, targets, W.WalkCfg(q=q, controlled=False))
+                for k, q in (("0", 0.0), ("30", 0.3), ("50", 0.5), ("100", 1.0))}
+        return {"pass": True}, runs
+
+    for name in ("RESULT_PATH", "SHA_PATH", "X_PATH", "META_PATH", "FAIL_PATH", "ABORT_PATH"):
+        monkeypatch.setattr(W, name, tmp_path / getattr(W, name).name)
+    monkeypatch.setattr(W, "preflight", fake_pre)
+    monkeypatch.setattr(W, "_load_inputs", lambda reg_: ({}, types.SimpleNamespace(panel=None, sha={"fake": "0"}),
+                                                         st, t, {}, {}))
+    monkeypatch.setattr(W, "uncontrolled_checks", fake_unc)
+    return d
+
+
+def test_main_abort_prints_only_stage_and_seals_message(monkeypatch, tmp_path, capsys):
+    import re
+    d = _main_env(monkeypatch, tmp_path)
+    real = W.Walk._annual_step
+
+    def boom(self, i, *a, **k):
+        if self.cfg.controlled and self.cfg.q == 0.3:
+            raise W.WalkAbort(f"{self.dates[i]} 延後重判和 policy 開關對不上")
+        return real(self, i, *a, **k)
+
+    monkeypatch.setattr(W.Walk, "_annual_step", boom)
+    assert W.main([]) == 3
+    out = capsys.readouterr()
+    assert out.out.strip() == "中止：主跑 B" and not out.err
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", out.out) and "對不上" not in out.out
+    sealed = W.ABORT_PATH.read_text(encoding="utf-8")
+    assert "中止：主跑 B" in sealed and "延後重判和 policy 開關對不上" in sealed and "Traceback" in sealed
+    assert json.loads(W.FAIL_PATH.read_text(encoding="utf-8"))[0]["stage"] == "主跑 B"
+    assert not W.RESULT_PATH.exists() and not W.X_PATH.exists() and not W.SHA_PATH.exists()
+    # 其他例外（不是 WalkAbort）也一樣：沒帶 --after-failure 就不准重跑；帶了才跑
+    monkeypatch.setattr(W.Walk, "_annual_step", real)
+    assert W.main([]) == 2
+    assert "--after-failure" in capsys.readouterr().out
+    monkeypatch.setattr(W, "v_d", lambda *a, **k: {}["2020-04-27"])
+    assert W.main(["--after-failure", "測試"]) == 3
+    assert capsys.readouterr().out.strip() == "中止：V-e B 主跑"
+    assert "KeyError" in W.ABORT_PATH.read_text(encoding="utf-8")
+
+
+def test_main_rerun_after_failure_records_previous_attempts(monkeypatch, tmp_path, capsys):
+    _main_env(monkeypatch, tmp_path)
+    W.FAIL_PATH.write_text(json.dumps([{"at": "t", "kind": "abort", "stage": "主跑 B"}]), encoding="utf-8")
+    assert W.main(["--after-failure", "修好延後重判順序"]) == 0
+    top = json.loads(W.RESULT_PATH.read_text(encoding="utf-8"))
+    assert top["rerun"] == {"reason": "修好延後重判順序", "previous_attempts": [{"kind": "abort", "stage": "主跑 B"}]}
+    assert top["known_biases"] and W.X_PATH.exists() and W.SHA_PATH.exists()
+    out = capsys.readouterr().out.splitlines()
+    assert out[-1] == r4.file_sha256(W.RESULT_PATH)
+
+
+def test_preflight_after_failure_flag_rules(tmp_path, monkeypatch):
+    for name in ("RESULT_PATH", "SHA_PATH", "X_PATH", "FAIL_PATH"):
+        monkeypatch.setattr(W, name, tmp_path / getattr(W, name).name)
+    with pytest.raises(r4.R4Abort, match="不能帶"):
+        W.preflight(after_failure="x")
+    W.FAIL_PATH.write_text("[]", encoding="utf-8")
+    with pytest.raises(r4.R4Abort, match="--after-failure"):
+        W.preflight()
+    with pytest.raises(r4.R4Abort, match="--after-failure"):
+        W.preflight(after_failure="  ")
+
+
+def test_main_validation_failure_records_only_pass_fail(monkeypatch, tmp_path, capsys):
+    _main_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(W, "v_d", lambda *a, **k: {"pass": False, "compared_days": 123, "first_breaker": "2020-04-27"})
+    assert W.main([]) == 1
+    rec = json.loads(W.FAIL_PATH.read_text(encoding="utf-8"))
+    assert rec[0]["kind"] == "validation" and set(rec[0]) == {"at", "kind", "validation"}
+    assert all(v in (True, False, None) for v in rec[0]["validation"].values())
+    assert "2020-04-27" not in capsys.readouterr().out and not W.RESULT_PATH.exists()
+
+
+def test_this_wave_r4_cummax_matches_r4_event_drops():
+    """判斷 7：另留 r4 event_drops 算法（全期累計最高點）給審查者核對，和 r4 的函式同值。"""
+    idx = [str(x.date()) for x in pd.bdate_range("2026-09-01", periods=60)]
+    v = np.r_[np.linspace(1.0, 1.3, 20), np.linspace(1.3, 1.1, 10), np.linspace(1.1, 1.2, 15), np.linspace(1.2, 0.9, 15)]
+    s = pd.Series(v, index=idx)
+    a, b = idx[25], idx[-1]
+    mine = W.wave_info_cummax(s, a, b)
+    ref = r4.event_drops(s, [(a, b, "")])[0]
+    assert round(mine["drop"], 4) == ref["drop"] and mine["peak"] == ref["peak"] and mine["trough"] == ref["trough"]
+    assert mine["peak"] < a  # 全期最高點在區間前 → 和登記算法（區間最高點）不同
+    reg = json.loads((ROOT / "config" / "r5_b_registration.json").read_text(encoding="utf-8"))
+    reg = {**reg, "period": {**reg["period"], "this_wave": {"peak_from": a, "to": b}}}
+    assert not W.periods(s, reg)["this_wave_r4_cummax_reviewer_only"]["same_as_this_wave"]
+
+
+def test_idle_sell_after_january_carve_is_not_counted_as_breaker_trade(monkeypatch):
+    """建議 2：熔斷成交只標恢復日當天、半額結束和它順延的那筆。1 月內部檢討切出 Q_idle 後的賣單照引擎原因，
+    不算熔斷造成。真資料上要 Q_rule 抱 0050、現金不夠才撥得到股數，合成資料不好湊：這裡把 1 月檢討換成
+    「從 Q_0050 撥帳戶 2% 進 Q_idle」（先拿現金，不夠撥 0050 股數），只測標籤。"""
+    d, st = _d_scenario()
+    k_jan = next(k for k, x in enumerate(d) if x.startswith("2021"))
+
+    def fake_review(self, i, rv, stress_rec, n_checks):
+        if self.get("q0050") is not None:  # 只動 2021 年 1 月（半額期內）那次
+            self._carve_idle(i, self.get("q0050"), 0.02 * rv["account_open"], why="1 月內部檢討")
+
+    monkeypatch.setattr(W.Walk, "_review", fake_review)
+    w, _ = walk(st, d, D=0.30)
+    carved = [e for e in kinds(w, "idle_carved") if e["date"] == d[k_jan]]
+    assert carved and carved[0]["shares_0050"] > 0
+    s = fills(w, d[k_jan + 1], CORE, "sell", W.Q_LABEL_IDLE)
+    assert s and s[0].reason not in W.BREAKER_REASONS
+    assert W.trade_summary(w)["breaker_trades_by_reason"]["恢復"] == len([t for t in fills(w) if t.reason == "恢復"])
