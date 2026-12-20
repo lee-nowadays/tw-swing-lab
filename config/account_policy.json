@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "spec": "review r4 adv3-spec-v4（定案；交易員 adv3-trader4 同意，實作照 W1～W3：ETF 型碰 D 照 2.3(b) 只有 ETF 策略的投入_i 變 0050、差額照 2.2；量化的 0050 要去長期時直接轉、只賣 00631L）",
+  "state": "草稿，還沒登記。任何真錢變動前，要把這份連同 account_policy_answers.json 單獨 commit 登記、兩位同意",
+  "plan": null,
+  "plan_note": "方案等使用者 1 月選（問卷第 5 題）；null＝比例還沒選，真錢照現況不動（今天全部 0050），新策略只進模擬",
+  "plan_options": {
+    "A": {"long": 1.0, "quant": 0.0},
+    "B": {"long": 0.7, "quant": 0.3},
+    "C": {"long": 0.5, "quant": 0.5}
+  },
+  "plan_excluded": {
+    "quant_70": "量化比長期多，不符合「量化是附加的那份」；方案題要附一句說明有被排除",
+    "quant_100": "同上"
+  },
+  "temporary_plan_if_q1_choice_1": "C",
+
+  "source": {
+    "file": "results/r4_risk.json",
+    "sha256": "501412d465825ae6b6bb8279558a0efc5112e198b31561fc3681e0a87f799ee6",
+    "data_through": "2026-12-16",
+    "rule_id": "43dd47e0",
+    "registration_sha": "783d8f89e117419e833493f5d3690f0540f7cd694b9a4216c72967c80d8bf8b4",
+    "note": "下面 mdd、p95 是 r4_risk.json 裡的原值（該檔本身存到小數第 4 位），沒有再四捨五入；S、D 照公式從原值算，不四捨五入。顯示時才四捨五入到 0.1"
+  },
+
+  "formulas": {
+    "mdd_multiplier": 1.5,
+    "bootstrap_L": 60,
+    "bootstrap_percentile": "P95",
+    "stress_S": "max(1.5 × 回測最大跌幅, 拔靴 L60 P95)；可能整筆都在股票的策略再和交易市場的下限取大",
+    "anomaly_D": "min(1.5 × 回測最大跌幅, 拔靴 L60 P95)；依定義 D ≤ S",
+    "D_quant": "Σ投入_i × D_i ÷ Σ投入_i（投入加權）",
+    "percent_basis": "所有跌幅都用時間加權單位淨值算（轉入轉出以當天淨值換算單位數，不算損益）"
+  },
+
+  "floors": {
+    "tw": {
+      "value": 0.5109,
+      "what": "0050 的壓力跌幅＝max(1.5 × 0.3396, 0.5109)",
+      "mdd": 0.3396,
+      "mdd_from": "actual.0.all.drawdown.max_drawdown",
+      "p95": 0.5109,
+      "p95_from": "bootstrap.60.weights.0.drawdown.P95.drop"
+    },
+    "us": {
+      "value": null,
+      "what": "SPY 和 QQQ 壓力跌幅中較深的",
+      "pending": "等 1 月 CI 下載 U1 那批資料（SPY、QQQ 等）後照同一公式算；算出前美股策略不能進真錢"
+    }
+  },
+
+  "strategies": {
+    "etf": {
+      "bucket": "quant", "status": "live", "etf_type": true, "market": "tw", "may_be_all_equity": true,
+      "signal_groups": {"etf_rule": 1.0},
+      "mdd": 0.4535, "mdd_from": "actual.100.all.drawdown.max_drawdown",
+      "p95": 0.6745, "p95_from": "bootstrap.60.weights.100.drawdown.P95.drop",
+      "S": 0.68025, "D": 0.6745
+    },
+    "core_satellite": {
+      "bucket": "quant", "status": "paper", "etf_type": false, "market": "tw", "may_be_all_equity": true,
+      "signal_groups": {"etf_rule": 0.7, "breakout": 0.3},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "r4_risk.json 沒有它單獨的數字；晉升真錢（E9）前照同一公式另算並登記。七成和 ETF 規則同一訊號，晉升時算進 ETF 規則那一份"
+    },
+    "breakout": {
+      "bucket": "quant", "status": "paper", "etf_type": false, "market": "tw", "may_be_all_equity": true,
+      "signal_groups": {"breakout": 1.0},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "r4_risk.json 沒有它的數字（單獨最大跌幅約 −66% 來自別的結果檔，不在凍結來源裡）；晉升前另算並登記，S 會 ≥ 99%"
+    },
+    "qqq_200ma": {
+      "bucket": "quant", "status": "live", "etf_type": false, "market": "us", "may_be_all_equity": true,
+      "signal_groups": {"qqq_200ma": 1.0},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "等 1 月（QQQ 資料）。美股問卷第 1 題答「有照做」→ 錢算進量化；算出 S、D 前不升級任何新策略、年度不補錢給量化",
+      "blocks_until_priced": ["promotion", "annual_topup"]
+    },
+    "qld_vol": {
+      "bucket": "quant", "status": "paper", "etf_type": false, "market": "us", "may_be_all_equity": true,
+      "signal_groups": {"qqq_200ma": 1.0},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "等 1 月；目前也沒有含成本、匯率的模擬帳戶（M7）"
+    },
+    "u1": {
+      "bucket": "quant", "status": "research", "etf_type": false, "market": "us", "may_be_all_equity": true,
+      "signal_groups": {"u1": 1.0},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "1 月跑。S_U1 照規格 4.4 D10 的公式（樣本內、樣本外取較深；美股下限）"
+    },
+    "s4": {
+      "bucket": "quant", "status": "research", "etf_type": false, "market": "tw", "may_be_all_equity": true,
+      "signal_groups": {"s4": 1.0},
+      "mdd": null, "p95": null, "S": null, "D": null,
+      "pending": "1 月跑"
+    }
+  },
+
+  "long": {
+    "holds": "L1 只放 0050（現況）；L2 加美股／全球大盤 ETF；L3 再加定存／短債。都不含槓桿 ETF。使用者 1 月選（第 4 題）",
+    "choice": null,
+    "rebalance": {"when": "每年 1 月第一個交易日", "band_pp": 5, "applies_to": ["L2", "L3"]},
+    "S_long_tw": 0.5109,
+    "change_rules": {
+      "first_setup": "豁免下面限制；問卷答完、間隔至少 10 個交易日後執行，紀錄註明「在跌深時設定」",
+      "first_setup_wait_trading_days": 10,
+      "reduce_risk": {"any_time": true, "written": true, "cooling_trading_days": 10, "steps": 2, "step_gap_trading_days": 5},
+      "add_risk": "只能在 1 月年度檢討",
+      "forbidden": "不寫書面、不經冷靜期就因為跌了減碼；任何時候因為漲了加碼"
+    }
+  },
+
+  "budget": {
+    "B": "量化比例 × S_ref（每 100 萬帳戶）",
+    "S_ref": 0.68025,
+    "S_ref_from": "etf（目前唯一實際下單的策略），凍結",
+    "value": null,
+    "allocation": "等風險：每個實際下單策略分到相同 B_i；投入_i＝B_i ÷ S_i；Σ投入 ≤ 量化本金、單一投入 ≤ 量化本金，不融資；不最佳化",
+    "concentration_cap": 0.5,
+    "concentration_rule": "同一標的或同一進出場訊號合併計算 ≤ B 的 50%（2 個以上實際下單策略時）；只有 1 個時它最多用到 B",
+    "internal_rebalance": ["每年 1 月檢討日", "有策略升降級那天"]
+  },
+
+  "idle_cash": {
+    "default": "cash",
+    "answer_from": "問卷第 3 題（沒答或不確定 → 交割戶現金）",
+    "covers": ["Σ投入 < 本金的差額", "非 ETF 型策略的錢（降級、半額期的另一半）", "沒有任何實際下單策略時", "熔斷中（非 ETF 型、或碰使用者的線）"],
+    "not_auto_to_long": true,
+    "change_only_in": "1 月檢討"
+  },
+
+  "etf_type_money": {
+    "applies": ["ETF 型策略自己的投入_i 降級（E10 任一條）", "半額期的另一半", "碰到資料線 D"],
+    "action": "全部＝規則出場狀態（0050）：錢留在量化、單位淨值照算、不轉長期、不賣成現金",
+    "not_applies": ["Σ投入 < 本金的差額", "非 ETF 型策略的錢"],
+    "removed": "24 個月內第二次降級移除：那份 0050 不再算 ETF 策略的錢，留著 0050 到下一次 1 月檢討由使用者重選比例（第 5 題）；沒答 → 照第 3 題去處。不在移除當天賣",
+    "user_line_unaffected": true,
+    "invariant_V2": "Σ實際下單策略投入_i × S_i ＋ 量化內其餘 0050 × 0.5109 ≤ B（每份 0050 只算一次；ETF 策略在出場狀態的 0050 照 S_i 算）"
+  },
+
+  "to_long": {
+    "rule": "量化手上的 0050 要去長期時一律直接轉（股數原樣，單位淨值照轉帳處理），只有 00631L 要賣、現金照金額轉；去處是現金時才賣 0050",
+    "applies": ["碰使用者的線且第 3 題選轉長期（含 D 熔斷中）", "移除後那份 0050 到 1 月、第 5 題沒答、第 3 題選轉長期", "第 1 題 ① 選定日調到 A／B", "選定日量化在 D 熔斷（0050）"]
+  },
+
+  "user_line_H": {
+    "value": null,
+    "unit": "問卷第 2 題：量化每 100 萬虧到幾萬就停 → ÷100 成為量化單位淨值從高點的跌幅",
+    "answers_file": "config/account_policy_answers.json",
+    "unanswered": "沒有 H，只監控資料線 D",
+    "amend": "看完回報後 10 個交易日內可以改一次，改過的那個算數（沒改＝第一個）；之後只在 1 月改",
+    "amend_window_trading_days": 10,
+    "not_min_with_D": true
+  },
+
+  "alert": {
+    "trigger": "量化單位淨值從最高點 ≥ 0.5 × min(H, D_量化)（沒 H → 0.5 × D_量化）",
+    "factor": 0.5,
+    "action": ["不升級新策略", "不加碼", "年度不補錢給量化"],
+    "recover": "回到警戒線以內"
+  },
+
+  "breaker": {
+    "lines": "兩條線分開監控、用同一個最高點；H 不和 D 取 min；熔斷紀錄記碰到的是哪一條",
+    "on_H": "任何時候碰到（含 D 熔斷中）：量化全部真錢出場 → 第 3 題去處（沒答 → 交割戶現金）",
+    "on_D_etf_type": "停在規則出場狀態：ETF 策略的投入_i 全部 0050、不買 00631L；錢留在量化、不轉長期、不賣成現金；差額照 idle_cash；之後再跌到 H → on_H",
+    "on_D_other": "同 on_H 出場",
+    "min_months": 6,
+    "months_from": "最後一次觸發",
+    "half_months_after_recover": 6,
+    "peak_reset": "只在恢復那天重設",
+    "simulations_keep_running": true,
+    "removal": "熔斷本身不導致移除"
+  },
+
+  "demotion": {
+    "trigger": "E10 任一條；跌幅那條用 D_i（單位淨值從最高點 ≥ D_i）",
+    "single_live_strategy": "只有 1 個實際下單策略時不設單策略跌幅線（和熔斷重疊），只保留 E10 的 PF、落後 0050 兩條",
+    "action_etf_type": "規則出場狀態（0050），見 etf_type_money",
+    "action_other": "錢照 idle_cash",
+    "back_to_paper_months": 6,
+    "second_within_months": 24,
+    "second_action": "移除（新規則，寫進登記、兩位簽核）"
+  },
+
+  "recovery": {
+    "etf_type": "模擬 6 個月內訊號和成交都照規則執行、模擬成交和實際開盤價沒有系統性差異、沒有程式或資料錯誤 → 半額恢復；不看 PF、不比 0050 報酬（修 E9 對 ETF 型的定義，不是放寬；登記、兩位簽核）",
+    "other": "過各自 E9",
+    "half_to_full": "6 個月內沒觸發 E10；真實和模擬成交沒有系統性差異（沒成交紀錄 → 模擬成交＋登記成本判斷，報告註明「未對帳」）"
+  },
+
+  "check_timing": {
+    "drawdown_lines": "每個交易日收盤用單位淨值檢查，隔天開盤執行",
+    "e10_pf_and_lag": "每月最後一個交易日收盤",
+    "blocked_orders": "賣單被擋（停牌、鎖跌停）留到能賣那天（照 r4 規格 2.1）",
+    "gap_risk": "收盤後才知道、隔天才賣；00631L 一晚可跌近兩成，實際虧損可能超過碰到的那條線"
+  },
+
+  "priority": "同一天觸發熔斷和單策略降級 → 只執行熔斷，降級視為已包含（「24 個月內第二次」計數照記）",
+
+  "annual_transfer": {
+    "when": "每年 1 月調回方案比例",
+    "alert": "不補錢給量化；量化超過目標的部分照常撥回長期",
+    "breaker": "跳過所有量化⇄長期轉帳（不拿熔斷後的現金買 0050；ETF 策略投入_i 的 0050 也不轉去長期）",
+    "unpriced_live_strategy": "有實際下單策略還沒算出 S、D（例如 QQQ）→ 年度不補錢給量化"
+  },
+
+  "q1": {
+    "choice_1": "比例選好前照原本一半做法：暫時當方案 C，套用全部監控；比例選好後和長期第一次設定同一天（答完＋10 個交易日）調到所選方案：C 不動；B 降量化部分轉長期；A 量化全部出清（00631L 賣、0050 轉長期）。選定日在 D 熔斷（0050）→ 0050 直接轉；在出場熔斷（現金）→ 降量化那部分延到恢復日",
+    "choice_2": "先不買、等選好；比例選好後同一天照規則當天狀態建立量化部位（在進場狀態就照比例買進 00631L），不等下一次訊號；選 A 不建",
+    "unanswered": "照 ②",
+    "q5_none_or_unsure": "① 的暫時方案 C 繼續；② 的不建量化部位",
+    "data_pause": "資料更新暫停期間 ① 也照 ② 處理（不新買 00631L）；暫停前已持有的部位熔斷在資料恢復後補檢查、事後標記；資料恢復那天 ① 照規則當天狀態執行"
+  },
+
+  "freeze": {
+    "change_only": "只在 1 月改、下一年生效",
+    "during_alert_or_breaker": "不准改任何門檻、不准改分類、不准重設最高點",
+    "data_update": "新資料只在 1 月檢討更新、下一年生效；更新後任何線變鬆要兩位簽核並寫進 known_biases；變嚴可直接生效",
+    "no_backtest_tuning": "門檻不准用回測挑；V3 只跑一次只報告"
+  }
+}
