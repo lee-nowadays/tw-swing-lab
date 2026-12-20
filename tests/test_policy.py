@@ -8,7 +8,7 @@ import pytest
 
 from twswing.sim.policy import (
     TW_FLOOR, BreakerState, MixedQuantError, Strat, alert_line, allocate, annual_transfer, anomaly_dd, breaker_step,
-    effective_answer, initial_setup, load_policy, move_out, q1_mode, quant_anomaly_dd, recovery_ok,
+    effective_answer, initial_setup, load_policy, phase_from_status, move_out, q1_mode, quant_anomaly_dd, recovery_ok,
     setup_day, single_dd_line, stress_dd, stress_total, unit_nav, user_line,
 )
 
@@ -126,11 +126,21 @@ def test_stress_floor_and_d_le_s_invariant():
 
 def test_user_line_and_amendment():
     assert user_line(None) is None and user_line(40) == 0.4
-    assert effective_answer([(0, 40)]) == 40
-    assert effective_answer([(0, 40), (7, 55)]) == 55  # 10 個交易日內改一次 → 改過的算數
-    assert effective_answer([(0, 40), (10, 55)]) == 55
-    assert effective_answer([(0, 40), (11, 55)]) == 40  # 超過期限不算
-    assert effective_answer([(0, 40), (3, 55), (5, 60)]) == 55  # 只能改一次
+    assert effective_answer([(0, 40)], 0) == 40
+    assert effective_answer([(0, 40), (7, 55)], 0) == 55  # 10 個交易日內改一次 → 改過的算數
+    assert effective_answer([(0, 40), (10, 55)], 0) == 55
+    assert effective_answer([(0, 40), (11, 55)], 0) == 40  # 超過期限不算
+    assert effective_answer([(0, 40), (3, 55), (5, 60)], 0) == 55  # 只能改一次
+
+
+def test_amendment_window_starts_from_report_read_day():
+    """B5：10 個交易日從「看完回報」起算，不是答題那天。"""
+    assert effective_answer([(0, 40), (14, 55)], 5) == 55  # 答題後 14 天、看完回報後 9 天 → 算
+    assert effective_answer([(0, 40), (15, 55)], 5) == 55  # 看完回報後第 10 天 → 算
+    assert effective_answer([(0, 40), (16, 55)], 5) == 40  # 第 11 天 → 不算
+    assert effective_answer([(0, 40), (30, 55)], None) == 55  # 還沒看完回報：期限還沒開始
+    with pytest.raises(TypeError):  # 回報日必填
+        effective_answer([(0, 40), (7, 55)])
 
 
 # ---------------------------------------------------------------- 2.2 配錢
@@ -275,6 +285,38 @@ def test_mixed_or_unpriced_live_strategies_raise():
                  strats=[etf(), Strat("qqq_200ma", None, None, phase="demoted")])
 
 
+def test_stress_total_skips_non_slot_strategies_without_S():
+    """必改 1（第 2 輪）：模擬／降級的非 ETF 型 S＝None 不占份，stress_total 不能當掉。"""
+    for other in (Strat("qqq_200ma", None, None, phase="demoted"), Strat("qld_vol", None, None, phase="paper"),
+                  Strat("qqq_200ma", None, None, phase="removed")):
+        strats = [etf(), other]
+        a = allocate(50.0, 50 * S_ETF, strats)
+        assert a["strategies"]["etf"]["invest"] == pytest.approx(50.0)
+        assert stress_total(a, strats) == pytest.approx(50 * S_ETF)
+
+
+def test_phase_must_be_known_and_config_status_maps_explicitly():
+    """必改 2（第 2 輪）：config 的 live／paper／research 不能直接當 phase，繞過 check_live。"""
+    for bad in ("live", "paper_trading", "research", "", "Full"):
+        with pytest.raises(ValueError):
+            Strat("qqq_200ma", None, None, phase=bad)
+    assert phase_from_status("live", half=False) == "full" and phase_from_status("live", half=True) == "half"
+    assert phase_from_status("paper", half=False) == "paper" and phase_from_status("research", half=False) == "paper"
+    with pytest.raises(ValueError):
+        phase_from_status("demoted", half=False)
+    with pytest.raises(TypeError):  # live 要明確說是不是半額期
+        phase_from_status("live")
+    # config 照實轉：qqq_200ma 是 live、非 ETF、S／D null → 擋下；paper 的 qld_vol 不擋
+    pol = load_policy()
+    strats = [Strat(k, v.get("S"), v.get("D"), etf_type=v["etf_type"], phase=phase_from_status(v["status"], half=False))
+              for k, v in pol["strategies"].items() if v["bucket"] == "quant"]
+    assert any(s.id == "qqq_200ma" and s.phase == "full" for s in strats)
+    with pytest.raises(MixedQuantError):
+        allocate(50.0, 50 * S_ETF, strats)
+    with pytest.raises(MixedQuantError):
+        breaker_step(BreakerState(peak=1.0), day="2027-03-01", nav=0.6, D=0.4, strats=strats)
+
+
 def test_H_to_long_transfers_0050_directly():
     st, ev = run([1.0, 0.6, 0.3], D=0.4, H=0.7, dest="long")
     assert st.pending == (("sell", "00631L"), ("transfer_to_long", "0050"), ("transfer_to_long", "cash"))
@@ -344,6 +386,22 @@ def test_blocked_sell_carried_until_tradable():
     assert st.pending == () and [e["order"] for e in kinds(ev, "executed")] == [("sell", "00631L")]
 
 
+def test_H_replaces_queued_blocked_switch_order():
+    """B6：D 熔斷的 switch_to_0050 被擋還在排隊時碰到 H，換成出場單，不留兩張衝突的 00631L 單。"""
+    for dest, exit_orders in (("cash", (("sell", "00631L"), ("sell", "0050"))),
+                              ("long", (("sell", "00631L"), ("transfer_to_long", "0050"),
+                                        ("transfer_to_long", "cash")))):
+        st = BreakerState(peak=1.0)
+        st, _ = breaker_step(st, day="2027-03-01", nav=0.6, D=0.4, H=0.7, dest=dest, strats=[etf()])
+        assert st.pending == (("switch_to_0050", "00631L"),)
+        st, ev = breaker_step(st, day="2027-03-02", nav=0.25, D=0.4, H=0.7, dest=dest, strats=[etf()],
+                              tradable={"00631L": False})
+        assert st.mode == "exit" and st.pending == exit_orders
+        assert [e["order"] for e in kinds(ev, "cancelled")] == [("switch_to_0050", "00631L")]
+        st, ev = breaker_step(st, day="2027-03-03", nav=0.25, D=0.4, H=0.7, dest=dest, strats=[etf()])
+        assert st.pending == () and tuple(e["order"] for e in kinds(ev, "executed")) == exit_orders
+
+
 def test_single_strategy_has_no_dd_line_and_etf_recovery_ignores_pf():
     assert single_dd_line(0.6745, 1) is None and single_dd_line(0.6745, 2) == 0.6745
     assert recovery_ok(True, execution_ok=True, e9_ok=False) is True  # ETF 型不看 PF、不比 0050
@@ -373,22 +431,36 @@ def test_q1_modes_and_data_pause():
 
 def test_choice_1_select_day():
     sh = {"0050": 2000, "00631L": 5000}
-    assert initial_setup(1, "C", rule_in=True, plans=PLANS, quant_shares=sh) == {"action": "none"}
-    assert initial_setup(1, None, rule_in=True, plans=PLANS)["action"] == "keep_temporary_C"
-    a = initial_setup(1, "A", rule_in=True, plans=PLANS, quant_shares=sh, quant_cash=100.0)
+    assert initial_setup(1, "C", rule_in=True, plans=PLANS, quant_shares=sh, current_ratio=0.5) == {"action": "none"}
+    assert initial_setup(1, None, rule_in=True, plans=PLANS, current_ratio=0.5)["action"] == "keep_temporary_C"
+    a = initial_setup(1, "A", rule_in=True, plans=PLANS, quant_shares=sh, quant_cash=100.0, current_ratio=0.5)
     assert a["orders"]["transfer_shares"] == {"0050": 2000} and a["orders"]["sell"] == {"00631L": 5000}
     assert a["orders"]["cash"] == 100.0
-    b = initial_setup(1, "B", rule_in=True, plans=PLANS, quant_shares=sh)
+    b = initial_setup(1, "B", rule_in=True, plans=PLANS, quant_shares=sh, current_ratio=0.5)
     assert b["orders"]["transfer_shares"] == {"0050": 800} and b["orders"]["sell"] == {"00631L": 2000}
-    d = initial_setup(1, "A", rule_in=False, plans=PLANS, breaker_mode="exit", quant_cash=500.0)
+    d = initial_setup(1, "A", rule_in=False, plans=PLANS, breaker_mode="exit", quant_cash=500.0,
+                      current_ratio=0.5)
     assert d["action"] == "defer_to_recovery"  # 熔斷出場中（現金）→ 延到恢復日，不拿現金買 0050
-    h = initial_setup(1, "A", rule_in=False, plans=PLANS, breaker_mode="hold0050", quant_shares={"0050": 7000})
+    h = initial_setup(1, "A", rule_in=False, plans=PLANS, breaker_mode="hold0050",
+                      quant_shares={"0050": 7000}, current_ratio=0.5)
     assert h["orders"]["transfer_shares"] == {"0050": 7000} and h["orders"]["sell"] == {}  # 0050 直接轉
 
 
 def test_choice_2_builds_at_rule_state_on_select_day():
-    b = initial_setup(2, "C", rule_in=True, plans=PLANS)
+    b = initial_setup(2, "C", rule_in=True, plans=PLANS, current_ratio=0.5)
     assert b["action"] == "build" and b["switch_to_00631L"] is True and b["target_quant"] == 0.5
-    assert initial_setup(None, "B", rule_in=False, plans=PLANS)["switch_to_00631L"] is False
-    assert initial_setup(2, "A", rule_in=True, plans=PLANS) == {"action": "none"}
-    assert initial_setup(2, None, rule_in=True, plans=PLANS) == {"action": "none"}
+    assert initial_setup(None, "B", rule_in=False, plans=PLANS, current_ratio=0.5)["switch_to_00631L"] is False
+    assert initial_setup(2, "A", rule_in=True, plans=PLANS, current_ratio=0.5) == {"action": "none"}
+    assert initial_setup(2, None, rule_in=True, plans=PLANS, current_ratio=0.5) == {"action": "none"}
+
+
+def test_current_ratio_required_and_choice_C_never_moves():
+    """B4：選定日的實際占比必填；選 C 照規格不動（漂到 0.55 也不減碼，交給 1 月）。"""
+    sh = {"0050": 2000, "00631L": 5000}
+    with pytest.raises(TypeError):
+        initial_setup(1, "B", rule_in=True, plans=PLANS, quant_shares=sh)
+    for r in (0.45, 0.5, 0.55, 0.7):
+        assert initial_setup(1, "C", rule_in=True, plans=PLANS, quant_shares=sh, current_ratio=r) == {"action": "none"}
+    b = initial_setup(1, "B", rule_in=True, plans=PLANS, quant_shares=sh, current_ratio=0.55)
+    t = PLANS["B"]["quant"]
+    assert b["action"] == "reduce" and b["orders"]["sell"] == {"00631L": int(5000 * (0.55 - t) / 0.55 + 1e-9)}

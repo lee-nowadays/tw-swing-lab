@@ -95,13 +95,16 @@ def user_line(wan_per_100: float | None) -> float | None:
     return wan_per_100 / 100.0
 
 
-def effective_answer(answers: Sequence[tuple[int, object]], window: int = 10):
+def effective_answer(answers: Sequence[tuple[int, object]], report_day: int | None, window: int = 10):
     """第 2 題答案：answers＝[(第幾個交易日, 值), …]，第一個是原答案。
-    第一個答案後 window 個交易日內可以改一次，改過的那個算數；之後的、或超過期限的都不算（只在 1 月改）。"""
+
+    report_day：使用者看完回報的那個交易日（必填；None＝還沒看完，期限還沒開始算）。
+    看完回報後 window 個交易日內（含第 window 天）可以改一次，改過的那個算數；
+    之後的、或超過期限的都不算（只在 1 月改）。"""
     if not answers:
         return None
     (d0, v0), rest = answers[0], answers[1:]
-    if rest and rest[0][0] - d0 <= window:
+    if rest and (report_day is None or rest[0][0] - report_day <= window):
         return rest[0][1]
     return v0
 
@@ -112,7 +115,8 @@ def effective_answer(answers: Sequence[tuple[int, object]], window: int = 10):
 class Strat:
     """配錢用的一個策略。
 
-    phase：full（全額）、half（半額期）、demoted（降級回模擬）、removed（24 個月內第二次降級）。
+    phase：full（全額）、half（半額期）、paper（模擬、從沒上線過）、demoted（降級回模擬）、
+    removed（24 個月內第二次降級）。其他值一律 raise；config 的 status 用 phase_from_status 轉。
     etf_type：出場時拿 0050 的規則。groups：同一標的或訊號 → 這個策略的風險有幾成在那裡
     （核心加衛星＝{"etf_rule": 0.7, "breakout": 0.3}）。"""
     id: str
@@ -122,11 +126,26 @@ class Strat:
     phase: str = "full"
     groups: Mapping[str, float] = field(default_factory=dict)
 
+    def __post_init__(self):
+        if self.phase not in PHASES:
+            raise ValueError(f"{self.id}：phase {self.phase!r} 不認得（只有 {PHASES}；"
+                             "config 的 status 用 phase_from_status 轉）")
+
     def group_map(self) -> Mapping[str, float]:
         return self.groups or {self.id: 1.0}
 
 
 LIVE_PHASES = ("full", "half")
+PHASES = ("full", "half", "paper", "demoted", "removed")
+
+
+def phase_from_status(status: str, *, half: bool) -> str:
+    """config 的 status → Strat.phase。live 要明確說是不是半額期（half）；paper、research 都不下單 → paper。"""
+    if status == "live":
+        return "half" if half else "full"
+    if status in ("paper", "research"):
+        return "paper"
+    raise ValueError(f"status {status!r} 不認得（只有 live／paper／research）")
 
 
 class MixedQuantError(ValueError):
@@ -216,8 +235,9 @@ def allocate(capital: float, B: float, strats: Iterable[Strat], *, d_hold: bool 
 
 def stress_total(alloc: dict, strats: Iterable[Strat], floor_0050: float = TW_FLOOR) -> float:
     """V2 不變量左邊：Σ占份策略投入_i × S_i ＋ 量化內其餘 0050 × 0050 壓力跌幅（每份 0050 只算一次）。"""
-    S = {s.id: s.S for s in strats}
-    return sum(r["invest"] * S[k] for k, r in alloc["strategies"].items()) + alloc["other_0050"] * floor_0050
+    S = {s.id: s.S for s in strats}  # 不占份的策略（模擬、非 ETF 降級、移除）invest＝0、S 可能是 None：不加
+    return sum(r["invest"] * S[k] for k, r in alloc["strategies"].items() if r["invest"] > 0) \
+        + alloc["other_0050"] * floor_0050
 
 
 # ---------------------------------------------------------------- 錢離開量化（0050 直接轉、只賣 00631L）
@@ -321,7 +341,13 @@ def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, strats:
     if tripped:
         line, mode = tripped
         if mode != st.mode:
-            st = replace(st, pending=st.pending + _orders(mode, dest))
+            keep = st.pending
+            if mode == "exit":  # 還在排隊的 switch_to_0050（被擋住）換掉：出場單會賣 00631L，兩張不能並存
+                keep = tuple(o for o in st.pending if o[0] != "switch_to_0050")
+                for o in st.pending:
+                    if o[0] == "switch_to_0050":
+                        ev.append({"kind": "cancelled", "order": o, "day": day, "by": "exit"})
+            st = replace(st, pending=keep + _orders(mode, dest))
             ev.append({"kind": "breaker", "line": line, "mode": mode, "day": day, "dd": dd, "execute": "next_open"})
         else:
             ev.append({"kind": "retrigger", "line": line, "day": day, "dd": dd})
@@ -379,11 +405,12 @@ def q1_mode(choice, data_paused: bool = False) -> str:
 
 def initial_setup(choice, plan: str | None, *, rule_in: bool, plans: Mapping[str, Mapping[str, float]],
                   breaker_mode: str = "normal", quant_shares: Mapping[str, int] | None = None,
-                  quant_cash: float = 0.0, current_ratio: float = 0.5) -> dict:
+                  quant_cash: float = 0.0, current_ratio: float) -> dict:
     """選定日（答完＋10 個交易日）怎麼做。
 
     choice＝第 1 題（1、2、None）；plan＝第 5 題選的 A／B／C（None＝都不要／不確定）。
-    ①（choice 1）：之前暫時當方案 C 在跑。C 不動；B 降量化那部分轉長期；A 量化全部出清——
+    current_ratio：選定日量化實際占帳戶的比例（必填，不猜）。
+    ①（choice 1）：之前暫時當方案 C 在跑。C 不動（占比漂移也不動，交給 1 月年度調整）；B 降量化那部分轉長期；A 量化全部出清——
       都是 0050 直接轉、只賣 00631L。熔斷出場中（現金）→ 延到恢復日；D 熔斷中（0050）→ 0050 直接轉。
       plan None → 暫時方案 C 繼續。
     ②（含沒答）：照規則當天的狀態建立量化：從長期轉 0050 進量化，在進場狀態就換成 00631L，不等下一次訊號；
@@ -392,6 +419,8 @@ def initial_setup(choice, plan: str | None, *, rule_in: bool, plans: Mapping[str
     if choice == 1:
         if plan is None:
             return {"action": "keep_temporary_C"}
+        if plan == "C":
+            return {"action": "none"}
         target = plans[plan]["quant"]
         if target >= current_ratio - EPS:
             return {"action": "none"}
