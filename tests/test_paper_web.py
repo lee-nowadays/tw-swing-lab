@@ -43,8 +43,9 @@ def test_state_keeps_ledger_fields(setup):
     assert len(rows) == 4 and {r["updated_on"] for r in rows} == {days[-1]}  # 七成跟規則、三成 0050 已拿掉
     for r in rows:
         st = paper._state(r)
-        assert st["config_hash"] == ctx.cfg.fingerprint()
-        assert st["config_history"] == [{"from": days[0], "hash": ctx.cfg.fingerprint()}]
+        assert st["config_hash"] == sim.ledger_fingerprint(ctx)
+        assert st["config_history"] == [{"from": days[0], "hash": sim.ledger_fingerprint(ctx),
+                                          "parts": sim.ledger_parts(ctx)}]
         assert len(st["skipped"]) <= paper.SKIPPED_KEEP
         assert all({"date", "stock_id", "reason"} <= set(x) for x in st["skipped"])
     tr = _trades(eng)
@@ -97,7 +98,7 @@ def test_view_fields(setup):
         if a["same_as"]:
             assert acc[a["same_as"]]["same_as"] is None  # 指到的是代表帳戶
     for k, d in v["detail"].items():
-        assert isinstance(d["skipped"], list) and d["config_hash"] == ctx.cfg.fingerprint()
+        assert isinstance(d["skipped"], list) and d["config_hash"] == sim.ledger_fingerprint(ctx)
         assert [x["date"] for x in d["skipped"]] == sorted((x["date"] for x in d["skipped"]), reverse=True)
 
 

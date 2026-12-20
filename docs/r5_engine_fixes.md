@@ -15,7 +15,7 @@
 | F4a/b/c 模擬帳戶除權息 | Engine.apply_actions、check_catch_up；sim.paper.run_account_daily | 開（只有每天往前跑才有） | — |
 | F7 判定用 raw | backtest._val 等 | 開 | — |
 | N1 重驗直接決定去留 | research/r5_recheck.py；StrategyConfig.removed_by_recheck | — | — |
-| N2 模擬帳戶共識成本 | sim.paper.PAPER_COSTS | 開 | — |
+| N2 模擬帳戶共識成本 | sim.paper.PAPER_COSTS；帳本指紋 sim.paper.ledger_fingerprint（策略設定＋PAPER_COSTS＋引擎開關），切換日自動記進 config_history | 開 | — |
 
 `LEGACY_FIXES`（sim/engine.py）是三個開關全關，就是修正前的引擎；`R5_FIXES` 是登記的全開。`Context(panel, cfg, fixes)` 帶著走。
 
@@ -44,5 +44,4 @@ F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
 ## 已知還沒處理
 
 - 網站資料庫的 stocks 表沒有 delisted_on，模擬帳戶碰不到 F1（持股下市會一直卡著）；要加欄位得改正式資料庫的 schema。
-- 模擬帳戶改用共識成本（N2）的切換日沒有記在帳本（config_history 只記策略設定）。
 - 處置股、注意股：資料庫沒有表就照舊列為已知偏差。

@@ -15,8 +15,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Callable
 
 import pandas as pd
@@ -33,6 +35,7 @@ DEFAULT_CAPITAL = 1_000_000
 # 網站的「模擬組合」（daily.step_portfolios，跟 results/backtest.json 對照用）不改，照引擎預設。
 PAPER_COSTS = Costs(commission_discount=1.0, odd_lot_extra=0.002, odd_lot_separate_order=True)
 DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
+SKIPPED_KEEP = 30  # 帳戶狀態裡留最近幾筆沒成交的單
 BENCHMARK = "hold0050"
 
 SLEEVE_NAMES = {"rule": "跟規則", "0050": "固定 0050", "stocks": "個股", "cash": "現金"}
@@ -277,3 +280,30 @@ def same_as(by_account: dict[str, dict[str, float] | None], benchmark: str = BEN
         else:
             reps.append(k)
     return out
+
+
+# ---------- 帳本欄位（web/paper.step 存進帳戶狀態） ----------
+
+def ledger_parts(ctx: Context, costs: Costs = PAPER_COSTS) -> dict:
+    """帳本指紋的組成：策略設定指紋＋模擬帳戶成本（N2）＋引擎修正開關（F1／F2／F6）。"""
+    return {"strategy": ctx.cfg.fingerprint(), "costs": asdict(costs), "engine_fixes": ctx.fixes.to_dict()}
+
+
+def ledger_fingerprint(ctx: Context, costs: Costs = PAPER_COSTS) -> str:
+    """模擬帳戶帳本的指紋（12 碼）。策略設定、成本、引擎修正任何一個換了指紋就變，config_history 自動多一筆
+    {"from": 切換日, "hash": …}，E9 判定時知道哪天起用哪套成本和引擎（分析師程式審查必改 2，不用改資料庫 schema）。"""
+    raw = json.dumps(ledger_parts(ctx, costs), sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode()).hexdigest()[:12]
+
+
+def ledger_state(prev: dict, skipped: list[dict], fingerprint: str, day: str, parts: dict | None = None) -> dict:
+    """帳戶狀態裡的帳本欄位：沒成交的單（留最近 SKIPPED_KEEP 筆）、帳本指紋和換指紋的日期。
+    parts（指紋的組成，見 ledger_parts）有給的話一起記在那一筆 config_history，hash 看不出來是什麼也查得到。"""
+    keep = [{k: x.get(k) for k in ("date", "stock_id", "reason", "sleeve")} for x in skipped]
+    seen = {(x["date"], x["stock_id"], x["reason"], x.get("sleeve")) for x in prev.get("skipped", [])}
+    new = [x for x in keep if (x["date"], x["stock_id"], x["reason"], x["sleeve"]) not in seen]
+    history = list(prev.get("config_history", []))
+    if not history or history[-1].get("hash") != fingerprint:
+        history.append({"from": day, "hash": fingerprint, **({"parts": parts} if parts else {})})
+    return {"skipped": (list(prev.get("skipped", [])) + new)[-SKIPPED_KEEP:], "config_hash": fingerprint,
+            "config_history": history}

@@ -6,7 +6,8 @@
 
 帳戶狀態（portfolios.state）除了各份資金的持股，還存：
 - skipped：最近 30 筆沒成交的單（日期、股票、原因），網站 detail.skipped 顯示
-- config_hash：跑這一天用的策略設定指紋（strategy.json 規則部分的短 hash），config_history 記每次換設定的日期
+- config_hash：跑這一天用的帳本指紋（策略設定指紋＋模擬帳戶成本 PAPER_COSTS＋引擎修正開關的短 hash，sim.ledger_fingerprint），
+  config_history 記每次換指紋的日期和組成（換策略設定、換成本（N2）、換引擎（F1／F2／F6）都會多一筆）
 帳戶狀態、淨值、成交在同一個 transaction 寫入；同一天重跑不會重複寫成交。
 """
 
@@ -27,7 +28,8 @@ from twswing.web import db
 CONFIG_KEY = "paper_config"
 PREFIX = "paper"
 MIN_CAPITAL, MAX_CAPITAL = 100_000, 100_000_000
-SKIPPED_KEEP = 30  # 帳戶狀態裡留最近幾筆沒成交的單
+SKIPPED_KEEP = sim.SKIPPED_KEEP  # 帳戶狀態裡留最近幾筆沒成交的單
+ledger_state = sim.ledger_state  # 帳本欄位（計算在 sim/paper.py，本機沒有 sqlalchemy 也測得到）
 
 
 def default_config() -> dict:
@@ -77,7 +79,8 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
     if ctx_for is not None and len(days) > 1:
         daily = sim.daily_contexts(lambda d: ctx if d == day else ctx_for(d))
     notes = []
-    fp = ctx.cfg.fingerprint()
+    # 帳本指紋＝策略設定＋PAPER_COSTS＋ctx.fixes（必改 2）：換成本或引擎那天，config_history 自動多一筆
+    fp, parts = sim.ledger_fingerprint(ctx), sim.ledger_parts(ctx)
     for pid, plan in ids.items():
         row = rows.get(pid)
         prev: dict = {}
@@ -95,7 +98,7 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
                                                   skipped=skipped)
         else:
             curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions, skipped=skipped)
-        extra = ledger_state(prev, skipped, fp, day)
+        extra = ledger_state(prev, skipped, fp, day, parts)
         save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd, extra=extra,
                      since=row["updated_on"] if row is not None else None)
         eq = float(curve.iloc[-1]) if len(curve) else capital
@@ -103,18 +106,6 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
     for n in notes:
         print(n, flush=True)
     return notes
-
-
-def ledger_state(prev: dict, skipped: list[dict], fingerprint: str, day: str) -> dict:
-    """帳戶狀態裡的帳本欄位：沒成交的單（留最近 SKIPPED_KEEP 筆）、設定指紋和換設定的日期。"""
-    keep = [{k: x.get(k) for k in ("date", "stock_id", "reason", "sleeve")} for x in skipped]
-    seen = {(x["date"], x["stock_id"], x["reason"], x.get("sleeve")) for x in prev.get("skipped", [])}
-    new = [x for x in keep if (x["date"], x["stock_id"], x["reason"], x["sleeve"]) not in seen]
-    history = list(prev.get("config_history", []))
-    if not history or history[-1].get("hash") != fingerprint:
-        history.append({"from": day, "hash": fingerprint})
-    return {"skipped": (list(prev.get("skipped", [])) + new)[-SKIPPED_KEEP:], "config_hash": fingerprint,
-            "config_history": history}
 
 
 def _upsert(conn, engine, table, rows: list[dict]) -> None:
