@@ -69,9 +69,11 @@ class Signals:
 class Features:
     """各型態共用的指標，一次算好。"""
 
-    def __init__(self, panel: Panel, min_turnover: float = MIN_TURNOVER, universe_top_n: int | None = None):
+    def __init__(self, panel: Panel, min_turnover: float = MIN_TURNOVER, universe_top_n: int | None = None,
+                 ma_traded_days: bool = True):
         stocks = panel.stocks()
         self.panel = panel
+        self.ma_traded_days = ma_traded_days
         # 每天的成交值前 N 名才可以進場（None 或 0 = 不限制）。相對強度照舊在所有流動性夠的股票裡排。
         self.universe = top_turnover(panel, universe_top_n) if universe_top_n else None
         self.c = panel.close[stocks]
@@ -85,8 +87,14 @@ class Features:
         self.rs = ret126.where(self.liquid).rank(axis=1, pct=True)
 
     def ma(self, n: int) -> pd.DataFrame:
+        """n 日均線。ma_traded_days=True（第五輪 F2，預設）：每檔只算有成交的日子（先 dropna 再 rolling n，
+        再對回日期，沒成交的日子維持 NaN），跟網站 web/api.py 的出場提醒一樣。舊算法（False）一天零成交量
+        就讓 n 日線 NaN n 天：這段期間「收盤跌破均線」永遠不成立、「收盤在 200 日線上」的進場也被擋掉。"""
         if n not in self._ma:
-            self._ma[n] = self.c.rolling(n, min_periods=n).mean()
+            if self.ma_traded_days:
+                self._ma[n] = self.c.apply(lambda s: s.dropna().rolling(n, min_periods=n).mean().reindex(s.index))
+            else:
+                self._ma[n] = self.c.rolling(n, min_periods=n).mean()
         return self._ma[n]
 
     def cap_stop(self, stop: pd.DataFrame, max_stop: float) -> pd.DataFrame:

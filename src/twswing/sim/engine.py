@@ -52,12 +52,13 @@ class Fixes:
     """第五輪引擎修正的開關。預設全開；變動歸因表要每個單獨打開跑一次，LEGACY（全關）就是修正前的引擎。
     F3a（零股用實際股數）跟著成本走（Costs.odd_lot_extra > 0 才有差），F3b 是成交選項（Engine 的 odd_fill）。"""
     delist_exit: bool = True  # F1：正式下市的持股在下市日出場
+    ma_traded_days: bool = True  # F2：個股均線只算有成交的日子（analysis/patterns.py 的 Features.ma）
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-LEGACY_FIXES = Fixes(delist_exit=False)
+LEGACY_FIXES = Fixes(delist_exit=False, ma_traded_days=False)
 
 
 @dataclass(frozen=True)

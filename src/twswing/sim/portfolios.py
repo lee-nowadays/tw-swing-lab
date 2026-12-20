@@ -98,7 +98,8 @@ class Context:
         self.regime = combine_with_etf(regime, self.etf_on, cfg.regime, cfg.core_weight, cfg.stocks_follow_light)
         self.etf_targets = target_assets(cfg.etf_rule, panel.market, regime["score"])
         self.has_stocks = len(panel.stocks()) > 0
-        self.features = Features(panel, universe_top_n=cfg.universe_top_n) if self.has_stocks else None
+        self.features = (Features(panel, universe_top_n=cfg.universe_top_n, ma_traded_days=self.fixes.ma_traded_days)
+                         if self.has_stocks else None)
 
     def stock_strategy(self, params: list[PatternParams]) -> StockStrategy:
         return StockStrategy(self.book, self.features, params, self.regime["stock_exposure"], self.cfg.max_positions,
