@@ -52,4 +52,7 @@ F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
 
 - F7：一般分流（模擬實驗／移除）的原因文字格式變了：獲利因子印到小數 3 位、年化印到小數 2 位百分比（判定改用不四捨五入的數字），網站「策略回測」頁顯示的原因會跟著變。
 - 第 3 點：r5_recheck 判定前一般回測和網站模擬組合仍是修正前的引擎（results/backtest.json 有 engine_fixes）；模擬帳戶和每天候選從合併那天起用修正後的引擎，帳本 config_history 自動記切換日。
+- 模擬帳戶補跑（web/paper.step）：原本補跑起點讀帳戶狀態最上層的 last_date（不存在，永遠是 None），補跑好幾天時除權息查不到、也不會逐日重建；改看 updated_on（跟 step_portfolios 一樣），F4a／F4b 在網站上才真的生效。合併後第一次補跑若跨過除權息日，帳戶會照登記處理除權息（以前是漏掉）。
+- 帳本切換日：指紋換了時 config_history 的 from 記這次補跑的第一天（sim.ledger_switch_day），不是最後一天。
+- 法人連續買超重驗（`--recheck institutional`）判定用 R5_FIXES，結果另有 legacy_engine_report_only、removal_snapshot（只報告）。
 - web 層（paper.step、daily.step_portfolios、daily.compute_and_store 的接線）本機只過 py_compile 和讀原始碼的測試：合併前、1 月 Actions 恢復前要在有 fastapi／sqlalchemy 的環境跑一次 web 測試（test_paper_web、test_web 等）。
