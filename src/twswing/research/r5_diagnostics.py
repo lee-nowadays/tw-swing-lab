@@ -4,7 +4,7 @@
 
 跑在 r5_recheck（重驗）之前。輸出裡沒有年化、Sharpe、獲利因子、損益、淨值（測試會檢查），免得診斷變成偷看結果。
 - F1：修正前的引擎（LEGACY_FIXES）跑新高突破和核心加衛星，列出持有中停牌或下市還佔格子的部位（天數、有沒有 delisted_on）；
-  修正後的引擎有幾筆下市出場
+  修正後的引擎有幾筆下市出場、幾筆下市日當天還有開盤價而沒強制出場；有 delisted_on 但當天或之後還有價格的股票清單（資料品質）
 - F2：持有中舊均線是 NaN、新均線（只算有成交的日子）有值的天數；新舊算法進場訊號差幾格
 - F5：成交過、但完全沒有除權息資料的股票，持有期間「開盤 ÷ 前收」超出漲跌幅或停牌 3 天以上的逐筆列出
 - 零股：每筆買進的實際零股比例（實際股數 ÷ 1000 的餘數 ÷ 實際股數），2020-10-26 前後分開
@@ -62,13 +62,30 @@ def f1_report(panel: Panel, cfg: StrategyConfig) -> dict:
     for pid in PORTFOLIOS:
         engines, states, _ = _run(legacy, pid)
         stuck = [r for eng, st in zip(engines, states) for r in stuck_positions(eng.book, st)]
-        _, _, trades = _run(fixed, pid)
+        fixed_engines, _, trades = _run(fixed, pid)
         out[pid] = {"halted_holdings": halted_holdings(engines, min_days=HALT_DAYS),
                     "stuck_at_end": stuck,
                     "delist_exits_after_fix": [{"stock_id": t.sid, "date": t.date, "reason": t.reason}
-                                               for t in trades if t.side == "sell" and "下市" in t.reason]}
+                                               for t in trades if t.side == "sell" and "下市" in t.reason],
+                    # 下市日當天還有開盤價：不算正式下市、沒有強制出場的持股
+                    "delist_not_forced_still_trading": [r for e in fixed_engines for r in e.delist_still_trading]}
     out["delisted_in_panel"] = len(panel.delisted)
+    out["delisted_but_priced"] = delisted_but_priced(panel)
     return out
+
+
+def delisted_but_priced(panel: Panel) -> list[dict]:
+    """資料品質（不是績效）：有 delisted_on、但 delisted_on 當天或之後 panel 還有價格的股票
+    （上櫃轉上市、代號重用、重新上市等）。F1 對這些不強制出場。"""
+    rows = []
+    for sid, d in sorted(panel.delisted.items()):
+        if sid not in panel.close.columns:
+            continue
+        after = panel.close[sid].loc[panel.close.index.astype(str) >= d].dropna()
+        if len(after):
+            rows.append({"stock_id": sid, "delisted_on": d, "priced_days_on_or_after": int(len(after)),
+                         "first_priced_on_or_after": str(after.index[0]), "last_priced": str(after.index[-1])})
+    return rows
 
 
 def f2_report(panel: Panel, cfg: StrategyConfig) -> dict:

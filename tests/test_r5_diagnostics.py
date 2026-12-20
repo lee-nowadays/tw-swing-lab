@@ -25,3 +25,17 @@ def test_runs_on_synthetic_data_without_performance_numbers():
 def test_performance_fields_are_rejected():
     with pytest.raises(ValueError):
         diag.check_no_performance({"f1": [{"stock_id": "1234", "pnl": 3.0}]})
+
+
+def test_delisted_but_priced_lists_stocks_still_trading_after_delisting_date():
+    prices, inst, rev, info = fake_universe(6, start="2019-01-01")
+    info = info.assign(delisted_on=None)
+    last = str(prices["date"].max())[:10]
+    info.loc[info.index[1], "delisted_on"] = "2020-06-01"  # 之後還有價格
+    info.loc[info.index[2], "delisted_on"] = "2099-01-01"  # 之後沒有價格
+    panel = build_panel(prices, None, inst, rev, info)
+    rows = diag.delisted_but_priced(panel)
+    assert [r["delisted_on"] for r in rows] == ["2020-06-01"]
+    assert rows[0]["first_priced_on_or_after"] >= "2020-06-01" and rows[0]["last_priced"] <= last
+    assert rows[0]["priced_days_on_or_after"] > 0
+    diag.check_no_performance(rows)

@@ -7,7 +7,7 @@ import pytest
 from twswing.analysis.panel import build_panel
 from twswing.analysis.patterns import Features, PatternParams
 from twswing.sim.diagnostics import halted_holdings, stuck_positions
-from twswing.sim.engine import LEGACY_FIXES, Book, Costs, Engine, Fixes, State
+from twswing.sim.engine import LEGACY_FIXES, Book, Costs, Engine, Fixes, Position, State
 from twswing.sim.stock_strategy import StockStrategy
 
 COLS = ["stock_id", "date", "open", "high", "low", "close", "volume", "turnover"]
@@ -79,11 +79,44 @@ def test_zero_value_sensitivity():
     assert out.price == 0 and out.fee == 0 and out.pnl == pytest.approx(-(buy.shares * buy.price + buy.fee))
 
 
-def test_still_trading_on_delisting_day_sells_at_open():
+def test_still_trading_on_delisting_day_is_not_forced_out():
+    # 下市日當天還有開盤價：不算正式下市（登記 F1 補句），不強制出場、記進診斷；之後才沒價格也不再判斷
     gone = {"A": set(range(331, N))}
-    _, _, _, trades = run(make({"A": A, "B": B}, VOLS, gone, {"A": D[330]}))
-    (out,) = [t for t in trades if t.sid == "A" and t.side == "sell"]
-    assert out.date == D[330] and out.price == pytest.approx(112.0 * 0.999)
+    eng, st, _, trades = run(make({"A": A, "B": B}, VOLS, gone, {"A": D[330]}))
+    assert not [t for t in trades if t.sid == "A" and t.side == "sell"]
+    assert "A" in st.positions
+    (rec,) = eng.delist_still_trading
+    assert rec["stock_id"] == "A" and rec["date"] == D[330] and rec["delisted_on"] == D[330]
+
+
+def test_still_trading_after_delisting_date_is_never_forced_out():
+    # 分析師的合成案例：有 delisted_on，但之後照常有價格（上櫃轉上市、代號重用）。
+    # 舊程式：下市日開盤賣、之後每次買進隔天又被「下市」賣掉
+    a = np.full(N, 100.0)
+    a[300:] = 112.0
+    a[340:360] = 100.0  # 跌破均線出場
+    a[400:] = 125.0  # 下市日以後再突破、再買
+    vols = {"A": {300: 3_000_000, 400: 3_000_000}}
+    eng, st, _, trades = run(make({"A": a}, vols, None, {"A": D[330]}))
+    buys = [t for t in trades if t.sid == "A" and t.side == "buy"]
+    assert any(t.date < D[330] for t in buys) and any(t.date > D[330] for t in buys)
+    assert not [t for t in trades if "下市" in (t.reason or "")]
+    assert [r["date"] for r in eng.delist_still_trading] == [D[330]]  # 只在第一個 ≥ 下市日的交易日判斷一次
+
+
+def test_bought_on_or_after_delisting_date_is_not_handled():
+    # 只處理下市日以前買的：進場日 ≥ 下市日的部位（例如接續的帳戶狀態）不強制出場
+    panel = make({"A": A, "B": B}, VOLS, GONE, {"A": D[330]})
+    book = Book(panel)
+    eng = Engine(book, None, Costs(), stop_mode="close")
+    st = State(cash=0)
+    st.positions["A"] = Position("A", 1000, 112.0, D[330])
+    trades = []
+    eng.exit_delisted(330, st, trades)
+    assert not trades and "A" in st.positions
+    st.positions["A"] = Position("A", 1000, 112.0, D[329])
+    eng.exit_delisted(330, st, trades)
+    assert len(trades) == 1 and "A" not in st.positions
 
 
 def test_fixes_default_on():

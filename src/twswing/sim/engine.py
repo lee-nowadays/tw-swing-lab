@@ -21,9 +21,11 @@
 還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
 2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
 
-下市（第五輪 F1，Fixes.delist_exit 預設打開）：正式下市（Panel.delisted，來自 stocks.delisted_on，公告就知道）的持股，
-在第一個 ≥ 下市日的交易日開盤前出場：那天還有開盤價就照開盤賣（一般賣出），沒有就用最後一個有成交的收盤價
-（手續費＋證交稅，不加滑價），記成交、釋出格子。長期停牌、之後恢復交易的不動（停牌時真的賣不掉）。
+下市（第五輪 F1）：正式下市（Panel.delisted，來自 stocks.delisted_on，公告就知道）的持股，
+在第一個 ≥ 下市日的交易日開盤前，用最後一個有成交的收盤價出場（手續費＋證交稅，不加滑價），記成交、釋出格子。
+只處理下市日以前買進的持股（下市日以後還買得到，代表那時還在交易，不是下市）；只在第一個 ≥ 下市日的交易日判斷一次：
+那天那檔還有開盤價（還有成交）就不算正式下市（上櫃轉上市、代號重用、重新上市等），不強制出場，記進
+delist_still_trading（診斷用）。長期停牌、之後恢復交易的不動（停牌時真的賣不掉）。
 delist_value="zero" 是敏感度：下市部位當 0 元（經營問題下市、最後收盤賣不到），只報告。
 另外記 halted_days：持有中沒有收盤價（停牌或下市）的天數，給診斷用（twswing.sim.diagnostics），不影響結果。
 
@@ -270,6 +272,7 @@ class Engine:
         self.fixes = fixes or Fixes()
         self.delist_value = delist_value
         self.halted_days: Counter = Counter()  # (股票, 進場日) → 持有中沒有收盤價的天數（診斷用）
+        self.delist_still_trading: list[dict] = []  # 有 delisted_on、但下市日當天還有開盤價（不強制出場，診斷用）
         self.actions = actions or {}
         self.label = label
         self.book = book
@@ -582,20 +585,25 @@ class Engine:
         if not delisted or not state.positions:
             return
         day = self.book.dates[i]
+        prev_day = self.book.dates[i - 1] if i > 0 else None
         for pos in list(state.positions.values()):
             d = delisted.get(pos.sid)
-            if not d or day < d:
+            if not d or day < d or pos.entry_date >= d:
+                continue  # 沒有下市日、還沒到、或下市日以後才買的（那時還在交易，不是下市）
+            if prev_day is not None and prev_day >= d:
+                continue  # 只在第一個 ≥ 下市日的交易日判斷一次
+            op = self.book.px(self.book.open, i, pos.sid)
+            if not math.isnan(op) and op > 0:
+                # 下市日當天還有成交：不算正式下市，不強制出場（只用當天開盤有沒有價格，不看未來）
+                self.delist_still_trading.append({"stock_id": pos.sid, "delisted_on": d, "date": day,
+                                                  "entry_date": pos.entry_date, "sleeve": self.label})
                 continue
             state.pending = [o for o in state.pending if o.sid != pos.sid]
             reason = f"下市（{d}）"
-            op = self.book.px(self.book.open, i, pos.sid)
             if self.delist_value == "zero":
                 trades.append(Trade(day, pos.sid, "sell", pos.shares, 0.0, reason + "：敏感度，當 0 元",
                                     -pos.shares * pos.entry_price, 0.0, self.label))
                 del state.positions[pos.sid]
-            elif not math.isnan(op) and op > 0:
-                self._sell(i, state, pos, op * (1 - self.costs.slippage), reason + "：開盤賣出", trades,
-                           odd_after_hours=False)
             else:
                 last = self._prev_close(i, pos.sid)
                 last = last if not math.isnan(last) and last > 0 else pos.entry_price
