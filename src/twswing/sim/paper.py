@@ -120,7 +120,7 @@ def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None
 
     skipped 有給的話，填入這段期間沒成交的單（日期、股票、原因、哪一份）。"""
     engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), PAPER_COSTS, stop_mode=ctx.cfg.stop_mode, actions=actions,
-                      label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped)
+                      label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped, fixes=ctx.fixes)
                for kind, _ in plan.parts]
     rebalance = ctx.cfg.rebalance if plan.rebalance == "config" else plan.rebalance
     if rebalance == "annual" and len(engines) > 1:

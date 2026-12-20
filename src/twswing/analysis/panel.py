@@ -34,6 +34,8 @@ class Panel:
     common: list[str] = field(default_factory=list)  # 普通股（算大盤寬度、選股用）
     # 還原價用到的除權息（股票, 日期）：每天往前跑的模擬帳戶用來檢查一次補好幾天時有沒有還原錯位（Engine.check_catch_up）
     actions_applied: frozenset = frozenset()
+    # 正式下市日（stocks.delisted_on，公告就知道）：持有中的部位在這天出場（第五輪 F1，見 Engine）
+    delisted: dict[str, str] = field(default_factory=dict)
 
     @property
     def market(self) -> pd.Series:
@@ -54,6 +56,7 @@ class Panel:
             names=self.names,
             common=self.common,
             actions_applied=self.actions_applied,
+            delisted=self.delisted,
         )
         return p
 
@@ -103,6 +106,9 @@ def build_panel(
         panel.names = dict(zip(stocks["stock_id"].astype(str), stocks["name"]))
         if "is_common" in stocks.columns:
             panel.common = sorted(stocks.loc[stocks["is_common"].astype(bool), "stock_id"].astype(str))
+        if "delisted_on" in stocks.columns:
+            d = stocks.dropna(subset=["delisted_on"])
+            panel.delisted = {str(k): str(v)[:10] for k, v in zip(d["stock_id"], d["delisted_on"]) if str(v).strip()}
     if not panel.common:
         panel.common = sorted(c for c in panel.close.columns if c != MARKET_ID and c not in ETF_IDS)
     if not actions.empty:

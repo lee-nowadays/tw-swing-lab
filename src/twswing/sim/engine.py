@@ -21,6 +21,12 @@
 還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
 2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
 
+下市（第五輪 F1，Fixes.delist_exit 預設打開）：正式下市（Panel.delisted，來自 stocks.delisted_on，公告就知道）的持股，
+在第一個 ≥ 下市日的交易日開盤前出場：那天還有開盤價就照開盤賣（一般賣出），沒有就用最後一個有成交的收盤價
+（手續費＋證交稅，不加滑價），記成交、釋出格子。長期停牌、之後恢復交易的不動（停牌時真的賣不掉）。
+delist_value="zero" 是敏感度：下市部位當 0 元（經營問題下市、最後收盤賣不到），只報告。
+另外記 halted_days：持有中沒有收盤價（停牌或下市）的天數，給診斷用（twswing.sim.diagnostics），不影響結果。
+
 成交選項 odd_fill（第五輪 F3b，預設 "open" = 照舊）：
 - "open"：整筆在開盤成交（現在的做法）
 - "after_hours_before_2020"：2020-10-26 盤中零股開始以前，零股只能盤後（13:40～14:30 撮合一次）：
@@ -39,6 +45,19 @@ from typing import Protocol
 import numpy as np
 
 from twswing.analysis.panel import ETF_IDS, Panel
+
+
+@dataclass(frozen=True)
+class Fixes:
+    """第五輪引擎修正的開關。預設全開；變動歸因表要每個單獨打開跑一次，LEGACY（全關）就是修正前的引擎。
+    F3a（零股用實際股數）跟著成本走（Costs.odd_lot_extra > 0 才有差），F3b 是成交選項（Engine 的 odd_fill）。"""
+    delist_exit: bool = True  # F1：正式下市的持股在下市日出場
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+LEGACY_FIXES = Fixes(delist_exit=False)
 
 
 @dataclass(frozen=True)
@@ -232,7 +251,8 @@ class Engine:
     def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs(),
                  stop_mode: str = "intraday", price_limits: bool = True,
                  actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = "",
-                 skip_capped: bool = False, odd_fill: str = "open"):
+                 skip_capped: bool = False, odd_fill: str = "open", fixes: Fixes | None = None,
+                 delist_value: str = "last_close"):
         """actions：{日期: [(股票, 種類, 除權息前收盤, 參考價)]}，只有「每天往前跑」的模擬要給。
 
         回測用的是整段還原價，股利已經算在價格裡；每天往前跑時，持有的部位是用當時的價格買的，
@@ -242,7 +262,12 @@ class Engine:
             raise ValueError(stop_mode)
         if odd_fill not in ODD_FILLS:
             raise ValueError(odd_fill)
+        if delist_value not in ("last_close", "zero"):
+            raise ValueError(delist_value)
         self.odd_fill = odd_fill
+        self.fixes = fixes or Fixes()
+        self.delist_value = delist_value
+        self.halted_days: Counter = Counter()  # (股票, 進場日) → 持有中沒有收盤價的天數（診斷用）
         self.actions = actions or {}
         self.label = label
         self.book = book
@@ -547,15 +572,44 @@ class Engine:
             if pos.stop is not None:
                 pos.stop *= ratio
 
+    # ---------- 下市（F1） ----------
+    def exit_delisted(self, i: int, state: State, trades: list[Trade]) -> None:
+        delisted = getattr(self.book.panel, "delisted", None)
+        if not delisted or not state.positions:
+            return
+        day = self.book.dates[i]
+        for pos in list(state.positions.values()):
+            d = delisted.get(pos.sid)
+            if not d or day < d:
+                continue
+            state.pending = [o for o in state.pending if o.sid != pos.sid]
+            reason = f"下市（{d}）"
+            op = self.book.px(self.book.open, i, pos.sid)
+            if self.delist_value == "zero":
+                trades.append(Trade(day, pos.sid, "sell", pos.shares, 0.0, reason + "：敏感度，當 0 元",
+                                    -pos.shares * pos.entry_price, 0.0, self.label))
+                del state.positions[pos.sid]
+            elif not math.isnan(op) and op > 0:
+                self._sell(i, state, pos, op * (1 - self.costs.slippage), reason + "：開盤賣出", trades,
+                           odd_after_hours=False)
+            else:
+                last = self._prev_close(i, pos.sid)
+                last = last if not math.isnan(last) and last > 0 else pos.entry_price
+                self._sell(i, state, pos, last, reason + "：照最後收盤價出場", trades, odd_after_hours=False)
+
     def open_phase(self, i: int, state: State, trades: list[Trade]) -> None:
         if self.actions:
             self.apply_actions(i, state, trades)
+        if self.fixes.delist_exit:
+            self.exit_delisted(i, state, trades)
         self._execute_open(i, state, trades)
 
     def close_phase(self, i: int, state: State, trades: list[Trade]) -> float:
         self._check_stops(i, state, trades)
         for pos in state.positions.values():
             pos.days += 1
+            if math.isnan(self.book.px(self.book.close, i, pos.sid)):
+                self.halted_days[(pos.sid, pos.entry_date)] += 1
         state.equity = self.equity(i, state)
         state.pending = state.pending + self.strategy.decide(i, self.book, state)
         state.last_date = self.book.dates[i]

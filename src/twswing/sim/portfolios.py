@@ -17,7 +17,7 @@ from twswing.analysis.etf import EtfRule, EtfStrategy, on_signal, target_assets
 from twswing.analysis.panel import Panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams, active_patterns
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import Book, Costs, Engine, Order, State, Trade
+from twswing.sim.engine import Book, Costs, Engine, Fixes, Order, State, Trade
 from twswing.sim.stock_strategy import StockStrategy
 from twswing.status import is_removed_pattern
 
@@ -86,11 +86,12 @@ class StrategyConfig:
 
 
 class Context:
-    """一次算好燈號、ETF 目標、個股指標，給所有組合共用。"""
+    """一次算好燈號、ETF 目標、個股指標，給所有組合共用。fixes：第五輪引擎修正的開關（預設全開，見 sim/engine.py）。"""
 
-    def __init__(self, panel: Panel, cfg: StrategyConfig):
+    def __init__(self, panel: Panel, cfg: StrategyConfig, fixes: Fixes | None = None):
         self.panel = panel
         self.cfg = cfg
+        self.fixes = fixes or Fixes()
         self.book = Book(panel)
         regime = compute_regime(panel, cfg.regime)
         self.etf_on = on_signal(cfg.etf_rule, panel.market, regime["score"])
@@ -175,24 +176,29 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
 
 
 def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None,
-               costs: Costs | None = None, odd_fill: str = "open") -> Engine:
+               costs: Costs | None = None, odd_fill: str = "open", delist_value: str = "last_close") -> Engine:
     return Engine(ctx.book, strat, costs or Costs(), stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions,
-                  skip_capped=ctx.cfg.skip_if_stop_capped, odd_fill=odd_fill)
+                  skip_capped=ctx.cfg.skip_if_stop_capped, odd_fill=odd_fill, fixes=ctx.fixes,
+                  delist_value=delist_value)
 
 
 def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
                   stop_mode: str | None = None, rebalance: str | None = None, stats: dict | None = None,
-                  actions: dict | None = None, costs: Costs | None = None, odd_fill: str = "open"):
+                  actions: dict | None = None, costs: Costs | None = None, odd_fill: str = "open",
+                  delist_value: str = "last_close", engines_out: list | None = None):
     """跑一個組合，回傳 (每日淨值 Series, 成交紀錄)。states 會被更新。
 
     stop_mode、rebalance 沒給就用 ctx.cfg 的設定。stats 有給的話，會填入沒成交的次數統計。
     actions：每天往前跑時才給（除權息、分割），回測不用，見 Engine。
     costs：沒給用 engine 預設（手續費打 6 折）；法人重驗用不打折、零股另加 0.2% 的。
     odd_fill：成交選項（見 sim/engine.py；預設 "open" 照舊，第五輪重驗的 (B) 用 "after_hours_before_2020"）。
+    delist_value："zero" 是下市部位當 0 元的敏感度（只報告）。engines_out 有給的話放進用到的 Engine（診斷用）。
     """
     rebalance = rebalance or ctx.cfg.rebalance
     sl = sleeves(pid, ctx)
-    engines = [engine_for(ctx, strat, stop_mode, actions, costs, odd_fill) for _, strat in sl]
+    engines = [engine_for(ctx, strat, stop_mode, actions, costs, odd_fill, delist_value) for _, strat in sl]
+    if engines_out is not None:
+        engines_out += engines
     if rebalance == "annual" and len(sl) > 1:
         curve, trades = _run_rebalanced(engines, [w for w, _ in sl], states, start, end)
     else:
