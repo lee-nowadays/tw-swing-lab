@@ -615,8 +615,17 @@ def test_preflight_refuses_existing_output(tmp_path, monkeypatch):
         W.preflight()
 
 
-def test_main_outputs_do_not_exist_yet():
-    assert not W.RESULT_PATH.exists() and not W.X_PATH.exists() and not W.SHA_PATH.exists()
+MAIN_RESULT_SHA256 = "719678ca846fcf08986e0b7483279b20c68203f505c2d8722a891bd506238806"  # 1e866fd 主演練，鎖定
+
+
+def test_main_outputs_locked_after_main_run():
+    """主跑（1e866fd）之後：結果檔要在、sha256 和 .sha256 檔、寫死的值三者相同（不准改、不准重跑）。
+    X 封存檔照登記只確認存在，不打開、不算雜湊。"""
+    assert W.RESULT_PATH.exists() and W.SHA_PATH.exists() and W.X_PATH.exists()
+    assert r4.file_sha256(W.RESULT_PATH) == W.SHA_PATH.read_text(encoding="utf-8").strip() == MAIN_RESULT_SHA256
+    log = _git("log", "--format=%H", "--", "results/r5_b_replay.json").splitlines()
+    if log:
+        assert len(log) == 1  # 只 commit 過一次，之後沒再改
 
 
 # ---------------------------------------------------------------- 真資料：V-a、V-b、V-c、V-c2、V-c3（只看相等）
