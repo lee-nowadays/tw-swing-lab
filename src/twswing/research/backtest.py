@@ -191,14 +191,14 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     for p in grid(pattern):
         strat = StockStrategy(ctx.book, ctx.features, [p], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
         curve, trades = engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), IS_START, IS_END)
-        rows.append({"params": p.to_dict(), "in_sample": summarize(curve, trades),
-                     "in_sample_halves": halves(curve, trades)})
+        rows.append({"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),
+                     "in_sample_halves": halves(curve, trades, raw=True)})
     ok = [r for r in rows if (r["in_sample"].get("trades") or 0) >= MIN_TRADES] or rows
     ok.sort(key=lambda r: -r["in_sample"]["cagr"])
     best = PatternParams.from_dict(ok[0]["params"])
     strat = StockStrategy(ctx.book, ctx.features, [best], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
     curve, trades = engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), OOS_START, None)
-    ok[0]["out_of_sample"] = summarize(curve, trades)  # 只報告，不參與挑選
+    ok[0]["out_of_sample"] = stats_of(curve, trades, raw=True)  # 不參與挑選，只拿來否決
     return best, sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
 
 
@@ -220,10 +220,16 @@ def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False) -> d
     return out
 
 
+def _val(a: dict, key: str):
+    """判準用的數字：有 raw（不四捨五入）就用 raw，沒有才用印出來的數字（第五輪 F7：一般分流也一樣）。"""
+    raw = a.get("raw") or {}
+    return raw[key] if key in raw else a.get(key)
+
+
 def _passes(a: dict, bench: dict | None, min_trades: int = 0) -> bool:
-    ok = a["cagr"] > 0 and (a.get("profit_factor") or 0) > 1.05 and (a.get("trades") or 0) >= min_trades
+    ok = _val(a, "cagr") > 0 and (_val(a, "profit_factor") or 0) > 1.05 and (a.get("trades") or 0) >= min_trades
     if ok and bench:
-        ok = a["cagr"] > bench["cagr"]
+        ok = _val(a, "cagr") > _val(bench, "cagr")
     return ok
 
 
@@ -249,14 +255,6 @@ def oos_would_pass(result: dict, bench: dict | None = None) -> bool | None:
     return _passes(b, bench and bench.get("out_of_sample"))
 
 
-def _pf(a: dict) -> float:
-    """獲利因子；有交易但沒有虧損的當成無限大，沒有交易當成 0。"""
-    pf = a.get("profit_factor")
-    if pf is None:
-        return float("inf") if (a.get("trades") or 0) > 0 else 0.0
-    return float(pf)
-
-
 def in_sample_reasons(result: dict, bench: dict | None = None) -> list[str]:
     """樣本內沒過的原因（中文一句一條）；空的就是及格。條件和 is_good 一樣。"""
     out = []
@@ -266,14 +264,15 @@ def in_sample_reasons(result: dict, bench: dict | None = None) -> list[str]:
               for k, h in (result.get("in_sample_halves") or {}).items()]
     for key, a, b, n in parts:
         name = labels.get(key, key)
-        if a["cagr"] <= 0:
-            out.append(f"{name}虧錢（年化 {a['cagr']:.1%}）")
-        if (a.get("profit_factor") or 0) <= 1.05:
-            out.append(f"{name}獲利因子 {a.get('profit_factor') or 0:.2f}，沒有高於 1.05")
+        cagr, pf = _val(a, "cagr"), _val(a, "profit_factor") or 0
+        if cagr <= 0:
+            out.append(f"{name}虧錢（年化 {cagr:.1%}）")
+        if pf <= 1.05:
+            out.append(f"{name}獲利因子 {pf:.3f}，沒有高於 1.05")
         if (a.get("trades") or 0) < n:
             out.append(f"{name}只有 {a.get('trades') or 0} 筆交易，少於 {n} 筆")
-        if b and a["cagr"] <= b["cagr"]:
-            out.append(f"{name}年化 {a['cagr']:.1%}，沒贏 0050 一直抱的 {b['cagr']:.1%}")
+        if b and cagr <= _val(b, "cagr"):
+            out.append(f"{name}年化 {cagr:.2%}，沒贏 0050 一直抱的 {_val(b, 'cagr'):.2%}")
     return out
 
 
@@ -282,10 +281,11 @@ def oos_reasons(name: str, a: dict | None, bench: dict | None) -> list[str]:
     if not a:
         return [f"{name}沒有數字"]
     out = []
-    if _pf(a) < OOS_MIN_PF:
-        out.append(f"{name}獲利因子 {a.get('profit_factor') or 0:.2f}，低於 {OOS_MIN_PF}")
-    if bench is not None and a["cagr"] < bench["cagr"] * OOS_MIN_BENCH_RATIO:
-        out.append(f"{name}年化 {a['cagr']:.1%}，不到 0050 同期 {bench['cagr']:.1%} 的一半")
+    pf = _pf_exact(a)
+    if pf < OOS_MIN_PF:
+        out.append(f"{name}獲利因子 {_fmt_pf(pf)}，低於 {OOS_MIN_PF}")
+    if bench is not None and _val(a, "cagr") < _val(bench, "cagr") * OOS_MIN_BENCH_RATIO:
+        out.append(f"{name}年化 {_val(a, 'cagr'):.2%}，不到 0050 同期 {_val(bench, 'cagr'):.2%} 的一半")
     return out
 
 
@@ -300,20 +300,14 @@ def pattern_status(key: str, best_row: dict, continuous_oos: dict | None, stress
     veto += oos_reasons("樣本外（2015 一路跑、切 2022 以後）", continuous_oos, bench.get("out_of_sample_continuous"))
     if stress_is is None:
         veto.append("沒有成本壓力的數字")
-    elif _pf(stress_is) < STRESS_MIN_PF:
-        veto.append(f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {stress_is.get('profit_factor') or 0:.2f}，"
+    elif _pf_exact(stress_is) < STRESS_MIN_PF:
+        veto.append(f"滑價每邊 {STRESS_SLIPPAGE:.1%} 時樣本內獲利因子 {_fmt_pf(_pf_exact(stress_is))}，"
                     f"低於 {STRESS_MIN_PF}")
     if not in_ok:  # 樣本內就沒過：移除
         return "removed", reasons
     if veto:
         return "removed", veto
     return "paper", ["樣本內、兩種樣本外和成本壓力都過關：進模擬實驗，期滿過前瞻檢驗才談真錢"]
-
-
-def _val(a: dict, key: str):
-    """判準用的數字：有 raw（不四捨五入）就用 raw。"""
-    raw = a.get("raw") or {}
-    return raw[key] if key in raw else a.get(key)
 
 
 def _pf_exact(a: dict) -> float:
@@ -492,7 +486,7 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
         frozen_kept = [k for k in cfg.kept if not is_removed_pattern(k)]
         frozen_params = {k: v for k, v in cfg.patterns.items() if not is_removed_pattern(k)}
         cfg.patterns = dict(frozen_params)
-        bench = bench_0050(panel)
+        bench = bench_0050(panel, raw=True)  # 判定用不四捨五入的數字（F7）
         result["bench_0050"] = bench
         for key in active_patterns():
             best_p, rows = search_pattern(key, ctx)
@@ -501,8 +495,8 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             skipped: dict = {}
             curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, stats=skipped)
             single[key] = (curve, trades, skipped)
-            continuous = cut_stats(curve, trades, OOS_START, None)
-            stress = stress_in_sample(ctx, best_p)
+            continuous = cut_stats(curve, trades, OOS_START, None, raw=True)
+            stress = stress_in_sample(ctx, best_p, raw=True)
             status, reasons = pattern_status(key, best_row, continuous, stress, bench)
             if status == "paper":
                 kept.append(key)

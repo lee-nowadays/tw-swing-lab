@@ -36,6 +36,11 @@ def test_status_and_kept(result):
     for p in pats.values():
         assert p["cost_stress"]["slippage"] == bt.STRESS_SLIPPAGE and "cagr" in p["out_of_sample_continuous"]
     assert res["known_biases"] and "out_of_sample_continuous" in res["bench_0050"]
+    # 第五輪 F7：判定用的數字都帶不四捨五入的 raw
+    best = pats["breakout"]["best"]
+    assert "raw" in best["in_sample"] and "raw" in best["out_of_sample"] and "raw" in best["in_sample_halves"]["first"]
+    assert "raw" in res["bench_0050"]["in_sample"] and "raw" in pats["breakout"]["out_of_sample_continuous"]
+    assert "raw" in pats["breakout"]["cost_stress"]["in_sample"]
 
 
 def test_portfolios_drop_removed_patterns(result):
