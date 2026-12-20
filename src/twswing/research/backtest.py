@@ -202,12 +202,14 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     return best, sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
 
 
-def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False) -> dict:
-    """0050 一直抱的成績，個股型態要贏它才留下。costs 沒給用 engine 預設；raw=True 另外放不四捨五入的數字。"""
+def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False, odd_fill: str = "open") -> dict:
+    """0050 一直抱的成績，個股型態要贏它才留下。costs 沒給用 engine 預設；raw=True 另外放不四捨五入的數字。
+    odd_fill：成交選項（第五輪重驗的 (B) 基準用同一個選項）。"""
     book = Book(panel)
 
     def go(start, end):
-        eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)), costs or Costs())
+        eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)), costs or Costs(),
+                     odd_fill=odd_fill)
         return eng.run(State(cash=INITIAL_CAPITAL), start, end)
     out = {}
     for key, (a, b) in (("in_sample", (IS_START, IS_END)), ("out_of_sample", (OOS_START, None))):
@@ -528,6 +530,16 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
                 po["kept"] = key in frozen_kept
                 if key in frozen_params and frozen_params[key].to_dict() != po["best"]["params"]:
                     po["frozen_params"] = frozen_params[key].to_dict()  # 實際下單用的（和重跑挑出來的不同）
+        # 第五輪 N1：引擎修正後重驗（research/r5_recheck.py）判定移除的，不管凍結或 --reselect-patterns 都不能再選回來
+        for key, why in (cfg.removed_by_recheck or {}).items():
+            cfg.kept = [k for k in cfg.kept if k != key]
+            cfg.patterns.pop(key, None)
+            if key in patterns_out:
+                po = patterns_out[key]
+                po["searched_status"] = po.get("searched_status", po["status"])
+                po["status"], po["kept"] = "removed", False
+                po["status_reasons"] = [f"引擎修正後重驗移除（{why.get('reason', '') if isinstance(why, dict) else why}），"
+                                        "不延期、不再選回來"] + po["status_reasons"]
         result["patterns_frozen"] = not reselect_patterns and bool(frozen_kept)
         result["patterns"] = patterns_out
         ctx = Context(panel, cfg)

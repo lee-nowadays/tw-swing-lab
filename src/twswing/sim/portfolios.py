@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -39,16 +39,22 @@ class StrategyConfig:
     rebalance: str = "none"  # none / annual：核心加衛星每年 1 月第一個交易日調回 core_weight
     skip_if_stop_capped: bool = False  # 型態算出的停損比 max_stop 還遠時不買（預設關，回測另外報告）
     meta: dict | None = None
+    # 第五輪 N1：引擎修正後重驗判定移除的型態（research/r5_recheck.py 寫入）：{型態: {"reason", "date", ...}}，
+    # 讀設定檔時就不讀這些型態，一般回測（包括 --reselect-patterns）也不能選回來
+    removed_by_recheck: dict = field(default_factory=dict)
 
     @classmethod
     def load(cls, path: str | Path = CONFIG_PATH) -> "StrategyConfig":
         d = json.loads(Path(path).read_text(encoding="utf-8"))
         # 第三輪移除的型態：舊設定檔裡就算還有也不讀（每天不算、模擬帳戶不買）；程式留著，重驗用 backtest --recheck
+        # 第五輪引擎修正後重驗移除的（removed_by_recheck）也一樣
+        gone = dict(d.get("removed_by_recheck") or {})
+        out = lambda k: is_removed_pattern(k) or k in gone  # noqa: E731
         return cls(
             regime=RegimeParams(**d["regime"]),
             etf_rule=EtfRule(**d["etf_rule"]),
-            patterns={k: PatternParams.from_dict(v) for k, v in d["patterns"].items() if not is_removed_pattern(k)},
-            kept=[k for k in d["kept"] if not is_removed_pattern(k)],
+            patterns={k: PatternParams.from_dict(v) for k, v in d["patterns"].items() if not out(k)},
+            kept=[k for k in d["kept"] if not out(k)],
             max_positions=d.get("max_positions", 5),
             core_weight=d.get("core_weight", 0.7),
             stocks_follow_light=d.get("stocks_follow_light", False),
@@ -57,6 +63,7 @@ class StrategyConfig:
             rebalance=d.get("rebalance", "none"),
             skip_if_stop_capped=d.get("skip_if_stop_capped", False),
             meta=d.get("meta"),
+            removed_by_recheck=gone,
         )
 
     def to_dict(self) -> dict:
@@ -72,6 +79,8 @@ class StrategyConfig:
             "stop_mode": self.stop_mode,
             "rebalance": self.rebalance,
             "skip_if_stop_capped": self.skip_if_stop_capped,
+            # 空的時候不寫：設定檔和指紋（模擬帳戶的 config_history）跟以前一字不差
+            **({"removed_by_recheck": self.removed_by_recheck} if self.removed_by_recheck else {}),
             "meta": self.meta or {},
         }
 
