@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from twswing.sim.policy import (
-    TW_FLOOR, BreakerState, MixedQuantError, Strat, alert_line, allocate, annual_transfer, anomaly_dd, breaker_step,
+    TW_FLOOR, BreakerState, MixedQuantError, Strat, alert_line, allocate, annual_transfer, annual_transfer_recheck,
+    anomaly_dd, breaker_step,
     effective_answer, initial_setup, load_policy, phase_from_status, move_out, q1_mode, quant_anomaly_dd, recovery_ok,
     setup_day, single_dd_line, stress_dd, stress_total, unit_nav, user_line,
 )
@@ -464,3 +465,110 @@ def test_current_ratio_required_and_choice_C_never_moves():
     b = initial_setup(1, "B", rule_in=True, plans=PLANS, quant_shares=sh, current_ratio=0.55)
     t = PLANS["B"]["quant"]
     assert b["action"] == "reduce" and b["orders"]["sell"] == {"00631L": int(5000 * (0.55 - t) / 0.55 + 1e-9)}
+
+
+# ---------------------------------------------------------------- adv3-amend1：年度轉帳執行細則
+
+def test_amend1_transfer_day_unit_nav_opening_conversion_hand_computed():
+    """轉帳日：nav_o＝轉帳前（開盤成交後）市值 ÷ 單位數；當天報酬＝(1＋前收→開盤)×(1＋轉帳後開盤→收盤)−1。"""
+    # 第 0 天收 100（1 單位＝1.0）；第 1 天開盤 104（前收→開盤 +4%），撥回 54 → 剩 50，收盤 50×1.1＝55
+    vals, flows, base = [100.0, 55.0], [0.0, -54.0], [None, 104.0]
+    nav = unit_nav(vals, flows, flow_base_values=base)
+    assert nav[1] == pytest.approx((1 + 0.04) * (1 + 0.10) - 1 + 1)
+    # 補錢也一樣；之後沒有轉帳的日子＝收盤市值 ÷ 單位數
+    nav = unit_nav([100.0, 120.0 * 1.05, 120.0 * 1.05 * 0.9], [0.0, 20.0, 0.0], flow_base_values=[None, 100.0, None])
+    assert nav == pytest.approx([1.0, 1.05, 1.05 * 0.9])
+    # 和收盤換算（預設）不同：同一組資料，收盤換算把開盤→收盤的損益算進轉帳金額
+    assert unit_nav([100.0, 55.0], [0.0, -54.0])[1] != pytest.approx(1.144)
+
+
+def test_amend1_unit_nav_default_unchanged_and_full_outflow_keeps_nav():
+    vals, flows = [100.0, 110.0, 60.0, 90.0, 81.0], [0, 0, -50.0, 30.0, 0]
+    assert unit_nav(vals, flows) == unit_nav(vals, flows, flow_base_values=None)
+    # 全部轉出後淨值不動；再轉入用前一天淨值換算
+    nav = unit_nav([100.0, 0.0, 0.0, 50.0, 55.0], [0, -100.0, 0, 50.0, 0], flow_base_values=[None, 100.0, None, 0.0, None])
+    assert nav == pytest.approx([1.0, 1.0, 1.0, 1.0, 1.1])
+    with pytest.raises(ValueError):
+        unit_nav([100.0, 50.0], [0, -50.0], flow_base_values=[None, None])  # 有轉帳要給轉帳前市值
+
+
+def _sl(*rows):
+    return [{"value": v, "weight": w, "quant": q} for v, w, q in rows]
+
+
+def test_amend1_one_percent_boundary_two_sleeves():
+    # 總值 1000、量化目標 300；偏離 9.99 → small，10.01 → 不是 small
+    r = annual_transfer(300 - 9.99, 700 + 9.99, 0.3, alert=False)
+    assert r == {"amount": 0.0, "skipped": "small"}
+    r = annual_transfer(300 - 10.01, 700 + 10.01, 0.3, alert=False)
+    assert r["skipped"] is None and r["amount"] == pytest.approx(10.01)
+    # 兩份時 sleeves＝None 和明寫兩份一樣
+    s = _sl((300 - 10.01, 0.3, True), (700 + 10.01, 0.7, False))
+    assert annual_transfer(300 - 10.01, 700 + 10.01, 0.3, alert=False, sleeves=s) == r
+
+
+def test_amend1_three_sleeves_per_sleeve_drift_and_zero_weight():
+    # 半額期：量化兩小份 q/2、q/2，合計剛好在目標（偏離 0），但一小份偏離 20 > 1% → 不是 small、金額 0
+    s = _sl((170.0, 0.15, True), (130.0, 0.15, True), (700.0, 0.7, False))
+    r = annual_transfer(300.0, 700.0, 0.3, alert=False, sleeves=s)
+    assert r["skipped"] is None and r["amount"] == pytest.approx(0.0)
+    # 小份都在 1% 內 → small
+    s = _sl((154.0, 0.15, True), (146.0, 0.15, True), (700.0, 0.7, False))
+    assert annual_transfer(300.0, 700.0, 0.3, alert=False, sleeves=s)["skipped"] == "small"
+    # 權重 0 的閒置現金那份 ≥ 總值 1% → 不是 small（只撥出）；< 1% → small
+    s = _sl((285.0, 0.3, True), (15.0, 0.0, True), (700.0, 0.7, False))
+    r = annual_transfer(300.0, 700.0, 0.3, alert=False, sleeves=s)
+    assert r["skipped"] is None and r["amount"] == pytest.approx(0.0)
+    s = _sl((291.0, 0.3, True), (9.0, 0.0, True), (700.0, 0.7, False))
+    assert annual_transfer(300.0, 700.0, 0.3, alert=False, sleeves=s)["skipped"] == "small"
+    # 對不上的 sleeves 直接 raise
+    with pytest.raises(ValueError):
+        annual_transfer(300.0, 700.0, 0.3, alert=False, sleeves=_sl((290.0, 0.3, True), (700.0, 0.7, False)))
+
+
+def test_amend1_order_breaker_then_small_then_alert():
+    assert annual_transfer(250, 750, 0.3, alert=True, breaker_mode="hold0050")["skipped"] == "breaker"
+    assert annual_transfer(295, 705, 0.3, alert=True)["skipped"] == "small"  # 偏離 < 1%：small 先於警戒
+    assert annual_transfer(250, 750, 0.3, alert=True)["skipped"] == "alert"
+    assert annual_transfer(250, 750, 0.3, alert=False, unpriced_live=True)["skipped"] == "unpriced"
+    r = annual_transfer(350, 650, 0.3, alert=True)  # 警戒中照常撥回
+    assert r["skipped"] is None and r["amount"] == pytest.approx(-50)
+
+
+def test_amend1_postponed_then_breaker_cancels():
+    assert annual_transfer_recheck(-50.0, prev_alert=False, prev_breaker_mode="hold0050") == \
+        {"go": False, "cancelled": "breaker"}
+    assert annual_transfer_recheck(+50.0, prev_alert=False, prev_breaker_mode="exit")["cancelled"] == "breaker"
+
+
+def test_amend1_postponed_then_alert_cancels_only_topup():
+    assert annual_transfer_recheck(+50.0, prev_alert=True, prev_breaker_mode="normal") == \
+        {"go": False, "cancelled": "alert"}
+    assert annual_transfer_recheck(-50.0, prev_alert=True, prev_breaker_mode="normal") == \
+        {"go": True, "cancelled": None}
+    assert annual_transfer_recheck(+50.0, prev_alert=False, prev_breaker_mode="normal",
+                                   unpriced_live=True)["cancelled"] == "unpriced"
+
+
+def test_amend1_postponed_direction_flip_uses_todays_direction():
+    """前一天算出補錢（警戒中會取消），今天算出撥回 → 照今天的方向做，不取消。"""
+    day1 = annual_transfer(250, 750, 0.3, alert=False)
+    assert day1["amount"] > 0
+    day2 = annual_transfer(360, 740, 0.3, alert=True)  # 開盤值變了，方向翻成撥回
+    assert day2["skipped"] is None and day2["amount"] < 0
+    assert annual_transfer_recheck(day2["amount"], prev_alert=True, prev_breaker_mode="normal")["go"]
+    assert not annual_transfer_recheck(day1["amount"], prev_alert=True, prev_breaker_mode="normal")["go"]
+
+
+def test_amend1_policy_file_fields():
+    pol = load_policy()
+    at = pol["annual_transfer"]
+    for k in ("when", "alert", "breaker", "unpriced_live_strategy", "gate_state", "valuation", "min_drift",
+              "direction", "netting", "blocked", "postponed_recheck"):
+        assert k in at, k
+    assert at["min_drift"]["value"] == 0.01
+    assert "adv3-amend1" in pol["spec"] and "adv3-amend1" in pol["formulas"]["percent_basis"]
+    assert "唯一的放寬" in pol["budget"]["drift_after_review"]
+    # 不動的門檻
+    assert pol["strategies"]["etf"]["S"] == S_ETF and pol["strategies"]["etf"]["D"] == D_ETF
+    assert pol["alert"]["factor"] == 0.5 and pol["breaker"]["min_months"] == 6

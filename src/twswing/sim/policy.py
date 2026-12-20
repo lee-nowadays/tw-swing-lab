@@ -32,27 +32,53 @@ def load_policy(path: Path | str | None = None) -> dict:
 
 # ---------------------------------------------------------------- 2.1 量和單位
 
-def unit_nav(values: Sequence[float], flows: Sequence[float] | None = None, start: float = 1.0) -> list[float]:
+def unit_nav(values: Sequence[float], flows: Sequence[float] | None = None, start: float = 1.0,
+             flow_base_values: Sequence[float | None] | None = None) -> list[float]:
     """時間加權單位淨值。
 
-    values[t]＝第 t 天收盤市值（已含當天的轉入轉出）；flows[t]＝第 t 天收盤時的淨轉入（存錢、補錢為正，
-    撥回長期、提款為負）。轉帳以當天淨值換算單位數、不算損益，所以撥回、存提款那天淨值不會因此跳動。
+    values[t]＝第 t 天收盤市值（已含當天的轉入轉出）；flows[t]＝第 t 天的淨轉入（存錢、補錢為正，
+    撥回長期、提款為負）。轉帳換算單位數、不算損益，所以撥回、存提款那天淨值不會因此跳動。
     第 0 天的 values[0] 是第一筆錢（flows[0] 不看）。單位數變 0（全部轉出）後淨值維持不動。
+
+    flow_base_values=None（預設）：轉帳以當天收盤淨值換算（舊做法，既有行為不變）。
+    flow_base_values[t]（adv3-amend1）：第 t 天轉帳前那一刻（開盤成交後、轉帳前）的市值，不是淨值；
+    nav_o＝flow_base_values[t] ÷ 目前單位數，單位數 += flows[t] ÷ nav_o，當天淨值＝values[t] ÷ 新單位數。
+    單位數為 0 時 nav_o 用前一天淨值。沒有轉帳的那天 flow_base_values[t] 不看（可以是 None）。
     """
     flows = list(flows) if flows is not None else [0.0] * len(values)
     if len(flows) != len(values):
         raise ValueError("values 和 flows 長度不同")
+    if flow_base_values is not None and len(flow_base_values) != len(values):
+        raise ValueError("values 和 flow_base_values 長度不同")
     if not values:
         return []
     if values[0] <= 0:
         raise ValueError("第一天要有錢")
     nav, units, out = start, values[0] / start, [start]
-    for v, f in zip(values[1:], flows[1:]):
-        if units > EPS:
-            nav = (v - f) / units
-        if nav <= 0:
-            raise ValueError("單位淨值 ≤ 0")
-        units += f / nav
+    for t in range(1, len(values)):
+        v, f = values[t], flows[t]
+        if flow_base_values is None:
+            if units > EPS:
+                nav = (v - f) / units
+            if nav <= 0:
+                raise ValueError("單位淨值 ≤ 0")
+            units += f / nav
+        else:
+            if f != 0:
+                base = flow_base_values[t]
+                if base is None:
+                    raise ValueError(f"第 {t} 天有轉帳但沒有轉帳前市值")
+                nav_o = base / units if units > EPS else nav
+                if nav_o <= 0:
+                    raise ValueError("轉帳前單位淨值 ≤ 0")
+                units += f / nav_o
+                if units < -EPS:
+                    raise ValueError("轉出超過持有的單位數")
+                units = max(units, 0.0)
+            if units > EPS:
+                nav = v / units
+            if nav <= 0:
+                raise ValueError("單位淨值 ≤ 0")
         out.append(nav)
     return out
 
@@ -376,18 +402,56 @@ def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, strats:
 # ---------------------------------------------------------------- 年度轉帳
 
 def annual_transfer(quant_value: float, long_value: float, quant_ratio: float, *, alert: bool,
-                    breaker_mode: str = "normal", unpriced_live: bool = False) -> dict:
+                    breaker_mode: str = "normal", unpriced_live: bool = False,
+                    sleeves: Sequence[Mapping] | None = None, min_drift: float = 0.01) -> dict:
     """每年 1 月調回方案比例。正數＝長期補錢給量化，負數＝量化撥回長期。
 
-    熔斷中（hold0050／exit）：跳過所有量化⇄長期轉帳。警戒中、或有實際下單策略還沒算出 S、D（QQQ）：
-    不補錢給量化，量化超過目標的部分照常撥回。"""
+    adv3-amend1：alert、breaker_mode 是前一個交易日收盤的狀態（gate_state）；quant_value、long_value 是當天開盤
+    （開盤先執行各份留著的單之後）的市值（valuation）。
+    sleeves：各份開盤市值和權重 [{"value", "weight", "quant": bool}, …]（量化各小份＋長期）；None＝量化、長期兩份，
+    權重 q、1−q。權重可為 0（閒置現金那份：只撥出、不買進）。量化各份合計要等於 quant_value、其餘等於 long_value。
+    判斷順序：熔斷中 → skipped="breaker"；逐份 |市值 − 總值×權重| 的最大值 < min_drift × 總值 → "small"；
+    方向是補錢且警戒中／有未定價的實際下單策略 → "alert"／"unpriced"；其餘回傳 amount＝q × 總值 − 量化合計。
+    回傳形狀不變 {"amount", "skipped"}（真錢 1 月要算金額，不依賴研究用的 r4_rebalance）。"""
     if breaker_mode != "normal":
         return {"amount": 0.0, "skipped": "breaker"}
-    target = (quant_value + long_value) * quant_ratio
+    total = quant_value + long_value
+    if sleeves is None:
+        sleeves = ({"value": quant_value, "weight": quant_ratio, "quant": True},
+                   {"value": long_value, "weight": 1.0 - quant_ratio, "quant": False})
+    sleeves = list(sleeves)
+    qv = sum(x["value"] for x in sleeves if x["quant"])
+    lv = sum(x["value"] for x in sleeves if not x["quant"])
+    qw = sum(x["weight"] for x in sleeves if x["quant"])
+    wsum = sum(x["weight"] for x in sleeves)
+    if any(x["weight"] < 0 for x in sleeves) or wsum <= 0:
+        raise ValueError("sleeves 的權重要 ≥ 0、合計 > 0")
+    tol = 1e-9 * max(1.0, abs(total))
+    if abs(qv - quant_value) > tol or abs(lv - long_value) > tol or abs(qw / wsum - quant_ratio) > 1e-9:
+        raise ValueError("sleeves 跟 quant_value／long_value／quant_ratio 對不上")
+    if total > 0 and max(abs(x["value"] - total * x["weight"] / wsum) for x in sleeves) < min_drift * total:
+        return {"amount": 0.0, "skipped": "small"}
+    target = total * quant_ratio
     amt = target - quant_value
     if amt > 0 and (alert or unpriced_live):
         return {"amount": 0.0, "skipped": "alert" if alert else "unpriced"}
     return {"amount": amt, "skipped": None}
+
+
+def annual_transfer_recheck(direction: float, *, prev_alert: bool, prev_breaker_mode: str,
+                            unpriced_live: bool = False) -> dict:
+    """年度轉帳延後期間，每天開盤用前一天收盤的狀態重判（adv3-amend1 postponed_recheck）。
+
+    direction：當天開盤算出的方向（> 0 補錢給量化、< 0 撥回長期）。
+    熔斷中 → 取消（breaker）；補錢且警戒中 → 取消（alert）；補錢且有未定價的實際下單策略 → 取消（unpriced）；
+    其餘照做（延到做完為止）。取消的記「延後後取消」。"""
+    if prev_breaker_mode != "normal":
+        return {"go": False, "cancelled": "breaker"}
+    if direction > 0 and prev_alert:
+        return {"go": False, "cancelled": "alert"}
+    if direction > 0 and unpriced_live:
+        return {"go": False, "cancelled": "unpriced"}
+    return {"go": True, "cancelled": None}
 
 
 # ---------------------------------------------------------------- 4.3 第 1 題和選定日
