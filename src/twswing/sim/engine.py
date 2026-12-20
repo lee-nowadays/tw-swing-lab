@@ -20,6 +20,13 @@
 沒成交的單記在 skipped（次數）和 skip_log（日期、股票、原因），模擬帳戶會存起來給網站看。
 還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
 2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
+
+成交選項 odd_fill（第五輪 F3b，預設 "open" = 照舊）：
+- "open"：整筆在開盤成交（現在的做法）
+- "after_hours_before_2020"：2020-10-26 盤中零股開始以前，零股只能盤後（13:40～14:30 撮合一次）：
+  零股部分（實際股數 ÷ 1000 的餘數）改在成交日（訊號日隔天）收盤成交，整張照舊開盤；買賣都一樣。
+  成交日收盤漲停，或收盤 ≤ 這筆的停損價時，零股那部分不買（留現金）。不用訊號日收盤（那等於用到訊號當下的價格）。
+  年度再平衡的「部分賣出」不套用（登記的設定不再平衡）。
 """
 
 from __future__ import annotations
@@ -180,6 +187,8 @@ class Book:
 
 
 LIMIT_WIDENED_ON = "2015-06-01"  # 這天起漲跌幅 7% → 10%
+INTRADAY_ODD_LOT_FROM = "2020-10-26"  # 這天起有盤中零股；以前零股只能盤後
+ODD_FILLS = ("open", "after_hours_before_2020")
 LIMIT_MARGIN = 0.005  # 跳動單位讓實際漲跌停價略小於 10%，差 0.5% 以內就當作漲跌停
 
 
@@ -196,6 +205,7 @@ SKIP_TEXT = {
     "buy_gap_up": "開盤比訊號日收盤高 4% 以上，不追",
     "buy_open_below_stop": "開盤就在停損價或更低，沒買",
     "buy_no_cash": "現金不夠買一股",
+    "buy_odd_after_hours_skip": "2020-10-26 以前零股只能盤後買：收盤漲停或在停損價以下，零股那部分沒買",
     "sell_no_open": "沒有開盤價（停牌），明天再賣",
     "sell_locked_limit_down": "鎖跌停賣不掉，明天再賣",
     "stop_locked_limit_down": "鎖跌停，停損賣不掉，明天再看",
@@ -222,7 +232,7 @@ class Engine:
     def __init__(self, book: Book, strategy: Strategy, costs: Costs = Costs(),
                  stop_mode: str = "intraday", price_limits: bool = True,
                  actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = "",
-                 skip_capped: bool = False):
+                 skip_capped: bool = False, odd_fill: str = "open"):
         """actions：{日期: [(股票, 種類, 除權息前收盤, 參考價)]}，只有「每天往前跑」的模擬要給。
 
         回測用的是整段還原價，股利已經算在價格裡；每天往前跑時，持有的部位是用當時的價格買的，
@@ -230,6 +240,9 @@ class Engine:
         """
         if stop_mode not in STOP_MODES:
             raise ValueError(stop_mode)
+        if odd_fill not in ODD_FILLS:
+            raise ValueError(odd_fill)
+        self.odd_fill = odd_fill
         self.actions = actions or {}
         self.label = label
         self.book = book
@@ -279,6 +292,28 @@ class Engine:
             return False
         return hi <= lo * (1 + 1e-6) and hi <= prev * (1 - limit_pct(self.book.dates[i]) + LIMIT_MARGIN)
 
+    def closes_limit_up(self, i: int, sid: str) -> bool:
+        if not self.price_limits or not has_price_limit(sid):
+            return False
+        c, prev = self.book.px(self.book.close, i, sid), self._prev_close(i, sid)
+        if math.isnan(c) or math.isnan(prev) or prev <= 0:
+            return False
+        return c >= prev * (1 + limit_pct(self.book.dates[i]) - LIMIT_MARGIN)
+
+    # ---------- 2020-10-26 以前的盤後零股（F3b 成交選項） ----------
+    def _after_hours_odd(self, i: int) -> bool:
+        return self.odd_fill == "after_hours_before_2020" and self.book.dates[i] < INTRADAY_ODD_LOT_FROM
+
+    def _odd_split(self, i: int, sid: str, shares: int) -> tuple[int, int] | None:
+        """(整張部分股數, 零股部分股數)，都是引擎的股數（還原價）；沒有零股是 None。零股照實際股數判斷。"""
+        f = self.book.real_factor(i, sid)
+        real = int(round(shares / f)) if f != 1.0 else shares
+        odd_real = real % self.costs.board_lot if self.costs.board_lot > 0 else 0
+        if real <= 0 or odd_real == 0:
+            return None
+        odd = shares if odd_real == real else min(shares, int(round(shares * odd_real / real)))
+        return (shares - odd, odd) if odd > 0 else None
+
     # ---------- 成交 ----------
     def _fee(self, i: int, sid: str, shares: int, price: float, sell: bool) -> float:
         """手續費（＋零股加收；賣出再加證交稅）。零股用成交當天的實際股數算（F3a）。"""
@@ -289,7 +324,14 @@ class Engine:
             fee = fee + self.costs.tax(sid, value)
         return fee + self.costs.odd_lot(shares, price, f)
 
-    def _sell(self, i: int, state: State, pos: Position, price: float, reason: str, trades: list[Trade]) -> None:
+    def _sell(self, i: int, state: State, pos: Position, price: float, reason: str, trades: list[Trade],
+              odd_after_hours: bool = True) -> None:
+        if odd_after_hours and self._after_hours_odd(i):
+            split = self._odd_split(i, pos.sid, pos.shares)
+            close = self.book.px(self.book.close, i, pos.sid)
+            if split and close > 0:  # 零股部分在今天收盤（盤後零股）賣
+                board, odd = split
+                price = (board * price + odd * close * (1 - self.costs.slippage)) / pos.shares
         value = pos.shares * price
         fee = self._fee(i, pos.sid, pos.shares, price, sell=True)
         state.cash += value - fee
@@ -363,6 +405,10 @@ class Engine:
                     if not o.add:
                         self._skip(i, o.sid, "buy_no_cash")
                     continue
+            if self._after_hours_odd(i):
+                shares, price, value, fee = self._buy_odd_after_hours(i, o, state, shares, price)
+                if shares <= 0:
+                    continue
             state.cash -= value + fee
             old = state.positions.get(o.sid)
             if old is not None:  # 加碼：平均成本
@@ -375,6 +421,38 @@ class Engine:
                                                   trail_ma=o.trail_ma, max_stop=o.max_stop)
             trades.append(Trade(self.book.dates[i], o.sid, "buy", shares, price, o.reason, None, fee, self.label))
         state.pending = keep
+
+    def _buy_odd_after_hours(self, i: int, o: Order, state: State, shares: int,
+                             price: float) -> tuple[int, float, float, float]:
+        """2020-10-26 以前：整張開盤買、零股成交日收盤買（盤後零股）。回傳 (股數, 平均成交價, 金額, 費用)。"""
+        fee = self._fee(i, o.sid, shares, price, sell=False)
+        split = self._odd_split(i, o.sid, shares)
+        if split is None:
+            return shares, price, shares * price, fee
+        board, odd = split
+        close = self.book.px(self.book.close, i, o.sid)
+        stop = o.stop if o.stop is not None and not math.isnan(o.stop) else None
+        missed = not close > 0 or self.closes_limit_up(i, o.sid) or (stop is not None and close <= stop)
+        if missed:
+            self._skip(i, o.sid, "buy_odd_after_hours_skip")
+            odd, odd_px = 0, 0.0
+        else:
+            odd_px = close * (1 + self.costs.slippage)
+        while True:
+            n = board + odd
+            if n <= 0:
+                if not o.add and not (missed and board == 0 and split[0] == 0):
+                    self._skip(i, o.sid, "buy_no_cash")
+                return 0, price, 0.0, 0.0
+            value = board * price + odd * odd_px
+            avg = value / n
+            fee = self._fee(i, o.sid, n, avg, sell=False)
+            if value + fee <= state.cash:
+                return n, avg, value, fee
+            if odd > 0:  # 收盤比開盤高、錢不夠：先少買零股
+                odd -= 1
+            else:
+                board -= 1
 
     def _check_stops(self, i: int, state: State, trades: list[Trade]) -> None:
         if self.stop_mode == "close":

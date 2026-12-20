@@ -175,23 +175,24 @@ def new_state(pid: str, ctx: Context, capital: float = INITIAL_CAPITAL) -> list[
 
 
 def engine_for(ctx: Context, strat, stop_mode: str | None = None, actions: dict | None = None,
-               costs: Costs | None = None) -> Engine:
+               costs: Costs | None = None, odd_fill: str = "open") -> Engine:
     return Engine(ctx.book, strat, costs or Costs(), stop_mode=stop_mode or ctx.cfg.stop_mode, actions=actions,
-                  skip_capped=ctx.cfg.skip_if_stop_capped)
+                  skip_capped=ctx.cfg.skip_if_stop_capped, odd_fill=odd_fill)
 
 
 def run_portfolio(pid: str, ctx: Context, states: list[State], start: str | None = None, end: str | None = None,
                   stop_mode: str | None = None, rebalance: str | None = None, stats: dict | None = None,
-                  actions: dict | None = None, costs: Costs | None = None):
+                  actions: dict | None = None, costs: Costs | None = None, odd_fill: str = "open"):
     """跑一個組合，回傳 (每日淨值 Series, 成交紀錄)。states 會被更新。
 
     stop_mode、rebalance 沒給就用 ctx.cfg 的設定。stats 有給的話，會填入沒成交的次數統計。
     actions：每天往前跑時才給（除權息、分割），回測不用，見 Engine。
     costs：沒給用 engine 預設（手續費打 6 折）；法人重驗用不打折、零股另加 0.2% 的。
+    odd_fill：成交選項（見 sim/engine.py；預設 "open" 照舊，第五輪重驗的 (B) 用 "after_hours_before_2020"）。
     """
     rebalance = rebalance or ctx.cfg.rebalance
     sl = sleeves(pid, ctx)
-    engines = [engine_for(ctx, strat, stop_mode, actions, costs) for _, strat in sl]
+    engines = [engine_for(ctx, strat, stop_mode, actions, costs, odd_fill) for _, strat in sl]
     if rebalance == "annual" and len(sl) > 1:
         curve, trades = _run_rebalanced(engines, [w for w, _ in sl], states, start, end)
     else:
