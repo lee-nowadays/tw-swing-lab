@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from twswing.sim.policy import (
-    TW_FLOOR, BreakerState, Strat, alert_line, allocate, annual_transfer, anomaly_dd, breaker_step,
+    TW_FLOOR, BreakerState, MixedQuantError, Strat, alert_line, allocate, annual_transfer, anomaly_dd, breaker_step,
     effective_answer, initial_setup, load_policy, move_out, q1_mode, quant_anomaly_dd, recovery_ok,
     setup_day, single_dd_line, stress_dd, stress_total, unit_nav, user_line,
 )
@@ -21,14 +21,19 @@ def etf(phase="full", S=S_ETF, D=D_ETF):
     return Strat("etf", S, D, etf_type=True, phase=phase, groups={"etf_rule": 1.0})
 
 
-def run(navs, *, D=0.5, H=None, etf_type=True, dest="cash", start="2027-01-04", recover=None, peak=None):
+def tstrat(id, S, D, phase="full", groups=None):
+    """測配錢數學用的 ETF 型假策略（這版只支援實際下單全是 ETF 型）。"""
+    return Strat(id, S, D, etf_type=True, phase=phase, groups=groups or {})
+
+
+def run(navs, *, D=0.5, H=None, strats=None, dest="cash", start="2027-01-04", recover=None, peak=None):
     """每天一個假日期（月份照真的走：第 k 天＝start 往後 k 天）。recover：哪幾天恢復條件過。"""
     from datetime import date, timedelta
     d0 = date.fromisoformat(start)
     st, all_ev = BreakerState(peak=peak or navs[0]), []
     for k, nav in enumerate(navs):
         day = (d0 + timedelta(days=k)).isoformat()
-        st, ev = breaker_step(st, day=day, nav=nav, D=D, H=H, etf_type=etf_type, dest=dest,
+        st, ev = breaker_step(st, day=day, nav=nav, D=D, H=H, strats=strats or [etf()], dest=dest,
                               can_recover=bool(recover and recover(day)))
         all_ev += ev
     return st, all_ev
@@ -116,7 +121,7 @@ def test_stress_floor_and_d_le_s_invariant():
         for p95 in (0.2, 0.5109, 0.6745, 0.99):
             assert anomaly_dd(mdd, p95) <= stress_dd(mdd, p95, floor=TW_FLOOR) + 1e-15
     with pytest.raises(ValueError):
-        allocate(100, 50, [Strat("x", 0.5, 0.6)])
+        allocate(100, 50, [tstrat("x", 0.5, 0.6)])
 
 
 def test_user_line_and_amendment():
@@ -138,8 +143,8 @@ def test_single_etf_uses_whole_quant():
 
 
 def test_equal_risk_same_signal_cap_and_no_leverage():
-    cs = Strat("core_satellite", 0.80, 0.75, groups={"etf_rule": 0.7, "breakout": 0.3})
-    bo = Strat("breakout", 0.99, 0.95, groups={"breakout": 1.0})
+    cs = tstrat("core_satellite", 0.80, 0.75, groups={"etf_rule": 0.7, "breakout": 0.3})
+    bo = tstrat("breakout", 0.99, 0.95, groups={"breakout": 1.0})
     B = 50 * S_ETF
     a = allocate(50.0, B, [etf(), cs, bo])
     rows = a["strategies"]
@@ -153,24 +158,40 @@ def test_equal_risk_same_signal_cap_and_no_leverage():
         {k: r["invest"] for k, r in rows.items()}, {"etf": D_ETF, "core_satellite": 0.75, "breakout": 0.95}))
 
 
+def test_D_quant_hand_computed_weighted_mean():
+    # 兩個策略、S 相同 → 等風險投入一樣（各 B/2÷S）；D 不同 → D_量化＝(0.6+0.3)/2，不是 min、也不是 max
+    a = allocate(100.0, 40.0, [tstrat("a", 0.8, 0.6), tstrat("b", 0.8, 0.3)])
+    assert a["strategies"]["a"]["invest"] == pytest.approx(25.0) == a["strategies"]["b"]["invest"]
+    assert a["D_quant"] == pytest.approx(0.45)
+    # S 不同 → 投入 25 和 50，加權 (25×0.6+50×0.3)/75＝0.4
+    a = allocate(100.0, 40.0, [tstrat("a", 0.8, 0.6), tstrat("b", 0.4, 0.3)])
+    assert a["D_quant"] == pytest.approx(0.4)
+    assert quant_anomaly_dd({"a": 25.0, "b": 50.0}, {"a": 0.6, "b": 0.3}) == pytest.approx(0.4)
+
+
 def test_sum_invest_capped_by_capital():
-    low = Strat("short", 0.2, 0.15)  # 壓力小 → B_i ÷ S 會超過本金
+    low = tstrat("short", 0.2, 0.15)  # 壓力小 → B_i ÷ S 會超過本金
     a = allocate(50.0, 50 * S_ETF, [low])
     assert a["strategies"]["short"]["invest"] == pytest.approx(50.0)
 
 
-def test_etf_demoted_and_half_hold_0050_non_etf_to_cash():
-    other = Strat("x", 0.9, 0.8, phase="half")
+def test_etf_demoted_and_half_hold_0050_non_etf_demoted_to_cash():
+    other = tstrat("x", 0.9, 0.8, phase="half")
     a = allocate(50.0, 50 * S_ETF, [etf("demoted"), other])
     e, x = a["strategies"]["etf"], a["strategies"]["x"]
+    # 判斷 2：降級的 ETF 照 S_i 占一份 B_i（不是 0、不讓給別人）
+    assert e["B_i"] == pytest.approx(50 * S_ETF / 2) and x["B_i"] == pytest.approx(50 * S_ETF / 2)
+    assert e["invest"] == pytest.approx(e["B_i"] / S_ETF) and e["invest"] > 0
     assert e["etf_0050"] == pytest.approx(e["invest"]) and e["in_rule"] == 0 and e["cash"] == 0
-    assert x["in_rule"] == pytest.approx(x["invest"] / 2) and x["cash"] == pytest.approx(x["invest"] / 2)
-    assert a["idle_cash"] == pytest.approx(50.0 - e["invest"] - x["invest"] / 2)
+    assert x["in_rule"] == pytest.approx(x["invest"] / 2) and x["etf_0050"] == pytest.approx(x["invest"] / 2)
+    assert a["idle_cash"] == pytest.approx(50.0 - e["invest"] - x["invest"])
     h = allocate(50.0, 50 * S_ETF, [etf("half")])["strategies"]["etf"]
     assert h["in_rule"] == pytest.approx(25.0) and h["etf_0050"] == pytest.approx(25.0) and h["cash"] == 0
     # 非 ETF 型降級不占份、錢照 2.2
     d = allocate(50.0, 50 * S_ETF, [Strat("x", 0.9, 0.8, phase="demoted")])
     assert d["strategies"]["x"]["invest"] == 0 and d["idle_cash"] == pytest.approx(50.0)
+    d = allocate(50.0, 50 * S_ETF, [etf(), Strat("x", 0.9, 0.8, phase="demoted")])  # 不占份 → ETF 拿全部
+    assert d["strategies"]["etf"]["invest"] == pytest.approx(50.0)
 
 
 def test_etf_hits_D_only_its_invest_goes_0050_gap_stays_cash():
@@ -186,7 +207,7 @@ def test_etf_hits_D_only_its_invest_goes_0050_gap_stays_cash():
 def test_removed_0050_stays_and_v2_invariant_holds():
     B = 50 * S_ETF
     leftover = 50 * S_ETF / S_ETF  # 移除那份 0050 留到 1 月
-    cs = Strat("core_satellite", 0.8, 0.75, groups={"etf_rule": 0.7, "breakout": 0.3})
+    cs = tstrat("core_satellite", 0.8, 0.75, groups={"etf_rule": 0.7, "breakout": 0.3})
     a = allocate(60.0, B, [etf("removed"), cs], other_0050=leftover)
     assert a["strategies"]["etf"]["invest"] == 0 and a["other_0050"] == leftover
     assert stress_total(a, [etf("removed"), cs]) <= B + 1e-9
@@ -195,6 +216,9 @@ def test_removed_0050_stays_and_v2_invariant_holds():
             for o in (0.0, 10.0):
                 al = allocate(60.0, B, strats, d_hold=d_hold, other_0050=o)
                 assert stress_total(al, strats) <= B + 1e-9, (strats, d_hold, o)
+                if strats[0].phase == "demoted":  # 降級的 ETF 仍占份：它的 0050 有算進 stress_total
+                    e = al["strategies"]["etf"]
+                    assert e["invest"] > 0 and e["etf_0050"] == pytest.approx(e["invest"]), (strats, d_hold, o)
 
 
 # ---------------------------------------------------------------- 2.3 熔斷
@@ -232,9 +256,23 @@ def test_H_shallower_than_D_triggers_first_and_d_not_min():
     assert st.mode == "hold0050" and st.pending == (("switch_to_0050", "00631L"),)
 
 
-def test_non_etf_D_exits_like_H():
-    st, ev = run([1.0, 0.5], D=0.5, etf_type=False)
-    assert st.mode == "exit" and kinds(ev, "breaker")[0]["line"] == "D"
+def test_mixed_or_unpriced_live_strategies_raise():
+    """必改 2：QQQ（非 ETF 型、S／D 還沒算）實際下單時，配錢和熔斷都不能用這版（2.3 (c)、QQQ 部位不在單裡）。"""
+    qqq = Strat("qqq_200ma", None, None, etf_type=False)
+    qqq_priced = Strat("qqq_200ma", 0.6, 0.5, etf_type=False)
+    etf_unpriced = Strat("etf", None, None, etf_type=True)
+    for strats in ([etf(), qqq], [etf(), qqq_priced], [qqq_priced], [etf(), Strat("x", 0.9, 0.8, phase="half")],
+                   [etf_unpriced], [Strat("etf", None, None, etf_type=True, phase="demoted")]):
+        with pytest.raises(MixedQuantError):
+            allocate(50.0, 50 * S_ETF, strats)
+        if any(s.phase in ("full", "half") for s in strats):
+            with pytest.raises(MixedQuantError):
+                breaker_step(BreakerState(peak=1.0), day="2027-03-01", nav=0.99, D=0.5, strats=strats)
+    with pytest.raises(TypeError):  # strats 必填，沒有預設值
+        breaker_step(BreakerState(peak=1.0), day="2027-03-01", nav=0.99, D=0.5)
+    # 非 ETF 型只在模擬／降級（不實際下單）不擋
+    breaker_step(BreakerState(peak=1.0), day="2027-03-01", nav=0.99, D=0.5,
+                 strats=[etf(), Strat("qqq_200ma", None, None, phase="demoted")])
 
 
 def test_H_to_long_transfers_0050_directly():
@@ -264,6 +302,20 @@ def test_six_months_from_last_trigger_no_early_recovery_and_peak_frozen():
     assert st3.mode == "hold0050" and not kinds(ev3, "recover")  # 條件沒過不恢復
 
 
+def test_line_keeps_cause_after_exit_and_H_recross_restarts():
+    # B1：H 出場後回升、再跌破 D：只重新起算，line 仍是 H（6.3 熔斷紀錄記碰到的是哪一條）
+    navs = [1.0, 0.45, 0.8, 0.65]  # 0.45 碰 H 出場；0.8 回到兩條線之上；0.65 只再跌破 D
+    st, ev = run(navs, D=0.3, H=0.5)
+    assert [x["line"] for x in kinds(ev, "breaker")] == ["H"]
+    assert [(x["line"], x["day"]) for x in kinds(ev, "retrigger")] == [("D", "2027-01-07")]
+    assert st.mode == "exit" and st.line == "H" and st.last_trigger == "2027-01-07"
+    # B2：已出場後回到 H 之上再跌破 H → 重新起算 6 個月
+    navs = [1.0, 0.75] + [0.9] * 30 + [0.75] + [0.75] * 200
+    st, ev = run(navs, D=0.6, H=0.2, recover=lambda d: True)
+    assert [x["day"] for x in kinds(ev, "retrigger")] == ["2027-02-05"]
+    assert kinds(ev, "recover")[0]["day"] == "2027-08-05"
+
+
 def test_H_still_checked_during_D_breaker_and_restarts_clock():
     navs = [1.0, 0.65] + [0.65] * 100 + [0.45] + [0.45] * 200
     st, ev = run(navs, D=0.3, H=0.5, recover=lambda d: True)
@@ -274,21 +326,21 @@ def test_H_still_checked_during_D_breaker_and_restarts_clock():
 
 def test_breaker_and_demotion_same_day_only_breaker_but_counted():
     st = BreakerState(peak=1.0)
-    st, ev = breaker_step(st, day="2027-03-01", nav=0.6, D=0.4, demote=["etf"])
+    st, ev = breaker_step(st, day="2027-03-01", nav=0.6, D=0.4, strats=[etf()], demote=["etf"])
     assert [e["kind"] for e in ev] == ["breaker", "demote_counted"]
     assert ev[1]["executed"] is False
     st = BreakerState(peak=1.0)
-    st, ev = breaker_step(st, day="2027-03-01", nav=0.9, D=0.4, demote=["etf"])
+    st, ev = breaker_step(st, day="2027-03-01", nav=0.9, D=0.4, strats=[etf()], demote=["etf"])
     assert [e["kind"] for e in ev] == ["demote"]
 
 
 def test_blocked_sell_carried_until_tradable():
     st = BreakerState(peak=1.0)
-    st, _ = breaker_step(st, day="2027-03-01", nav=0.6, D=0.4, H=0.3)
-    st, ev = breaker_step(st, day="2027-03-02", nav=0.55, D=0.4, H=0.3, tradable={"00631L": False})
+    st, _ = breaker_step(st, day="2027-03-01", nav=0.6, D=0.4, H=0.3, strats=[etf()])
+    st, ev = breaker_step(st, day="2027-03-02", nav=0.55, D=0.4, H=0.3, strats=[etf()], tradable={"00631L": False})
     assert ("sell", "00631L") in st.pending and ("sell", "0050") not in st.pending
     assert [e["order"] for e in kinds(ev, "executed")] == [("sell", "0050")]
-    st, ev = breaker_step(st, day="2027-03-03", nav=0.55, D=0.4, H=0.3, tradable={"00631L": True})
+    st, ev = breaker_step(st, day="2027-03-03", nav=0.55, D=0.4, H=0.3, strats=[etf()], tradable={"00631L": True})
     assert st.pending == () and [e["order"] for e in kinds(ev, "executed")] == [("sell", "00631L")]
 
 

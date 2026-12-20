@@ -4,6 +4,10 @@
 跌幅一律是「從最高點少了幾成」的正數（0.6745＝少 67.45%）；日期是 YYYY-MM-DD 字串。
 
 ETF 型（目前只有 etf）＝出場時拿 0050 的規則；停用它＝回到出場狀態（0050），不是連 0050 一起賣。
+
+目前只支援「實際下單的策略全部是 ETF 型、而且都有 S、D」：熔斷的單只有 0050／00631L／現金，
+非 ETF 型（例如 QQQ）碰 D 要出場（2.3 (c)）、它的部位也不在單裡。有非 ETF 型或缺 S／D 的實際下單策略時，
+allocate、breaker_step 一律 raise（check_live），等逐策略的版本寫好。
 """
 
 from __future__ import annotations
@@ -112,14 +116,36 @@ class Strat:
     etf_type：出場時拿 0050 的規則。groups：同一標的或訊號 → 這個策略的風險有幾成在那裡
     （核心加衛星＝{"etf_rule": 0.7, "breakout": 0.3}）。"""
     id: str
-    S: float
-    D: float
+    S: float | None
+    D: float | None
     etf_type: bool = False
     phase: str = "full"
     groups: Mapping[str, float] = field(default_factory=dict)
 
     def group_map(self) -> Mapping[str, float]:
         return self.groups or {self.id: 1.0}
+
+
+LIVE_PHASES = ("full", "half")
+
+
+class MixedQuantError(ValueError):
+    """量化裡有非 ETF 型、或還沒算出 S／D 的實際下單策略：這個版本的配錢和熔斷不能用。"""
+
+
+def check_live(strats: Iterable[Strat]) -> list[Strat]:
+    """實際下單（全額、半額）的策略要全部是 ETF 型、都有 S 和 D；回傳這些策略。
+
+    否則 raise MixedQuantError：非 ETF 型碰 D 要出場（2.3 (c)），ETF 型碰 D 只停在 0050（2.3 (b)），
+    不能用同一個 etf_type 決定；而且非 ETF 型的部位（QQQ 等）不在熔斷的單裡、出場時賣不掉。"""
+    live = [s for s in strats if s.phase in LIVE_PHASES]
+    bad = [s.id for s in live if not s.etf_type]
+    if bad:
+        raise MixedQuantError(f"實際下單有非 ETF 型策略 {bad}：要等逐策略的熔斷和出場單寫好")
+    nosd = [s.id for s in live if s.S is None or s.D is None]
+    if nosd:
+        raise MixedQuantError(f"實際下單策略 {nosd} 還沒算出 S／D")
+    return live
 
 
 def _holds_slot(s: Strat) -> bool:
@@ -143,8 +169,11 @@ def allocate(capital: float, B: float, strats: Iterable[Strat], *, d_hold: bool 
       cash＝非 ETF 型的閒錢（照 2.2 去處）。另有 idle_cash（Σ投入 < 本金的差額，加上非 ETF 型的閒錢）。
     """
     strats = list(strats)
+    check_live(strats)
     for s in strats:
-        if s.D > s.S + EPS:
+        if _holds_slot(s) and (s.S is None or s.D is None):
+            raise MixedQuantError(f"{s.id}：占份的策略還沒算出 S／D")
+        if s.S is not None and s.D is not None and s.D > s.S + EPS:
             raise ValueError(f"{s.id}：D 不能大於 S")
     slot = [s for s in strats if _holds_slot(s)]
     budget = max(0.0, B - other_0050 * floor_0050)
@@ -176,7 +205,7 @@ def allocate(capital: float, B: float, strats: Iterable[Strat], *, d_hold: bool 
                 row["etf_0050"] = inv
             elif s.phase == "half":
                 row["in_rule"] = inv / 2
-                row["etf_0050" if s.etf_type else "cash"] = inv / 2
+                row["etf_0050"] = inv / 2  # check_live 保證實際下單的都是 ETF 型
             else:
                 row["in_rule"] = inv
         out[s.id] = row
@@ -215,11 +244,11 @@ def move_out(shares: Mapping[str, int], cash: float, fraction: float, dest: str)
 class BreakerState:
     """量化整份的熔斷狀態（日檢查）。
 
-    mode：normal；hold0050（ETF 型碰到 D，停在規則出場狀態）；exit（碰到使用者的線、或非 ETF 型碰到 D，
-    已出場到第 3 題去處）。peak 只在 normal 時跟著創高，熔斷中凍結，只在恢復那天重設。"""
+    mode：normal；hold0050（ETF 型碰到 D，停在規則出場狀態）；exit（碰到使用者的線，已出場到第 3 題去處）。
+    peak 只在 normal 時跟著創高，熔斷中凍結，只在恢復那天重設。"""
     peak: float
     mode: str = "normal"
-    line: str | None = None  # 最近一次觸發的線：H／D
+    line: str | None = None  # 造成目前 mode 的那條線：H／D（熔斷中再跌破只重新起算，記在事件裡，不改這裡）
     last_trigger: str | None = None
     beyond: frozenset = frozenset()  # 現在跌幅已超過哪幾條線（重新跌破才算新的觸發）
     half_until: str | None = None
@@ -250,17 +279,19 @@ def _orders(kind: str, dest: str) -> tuple:
     return (("sell", "00631L"), ("sell", "0050"))
 
 
-def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, H: float | None = None,
-                 etf_type: bool = True, dest: str = "cash", tradable: Mapping[str, bool] | None = None,
+def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, strats: Sequence[Strat],
+                 H: float | None = None, dest: str = "cash", tradable: Mapping[str, bool] | None = None,
                  can_recover: bool = False, demote: Sequence[str] = ()) -> tuple[BreakerState, list[dict]]:
     """一個交易日：先在開盤執行昨天收盤排的單（被擋的留到能賣那天），再用今天收盤的單位淨值檢查。
 
     nav：今天收盤的量化單位淨值（轉帳不影響它，所以撥回、存提款那天不會觸發）。
     H：使用者的線（None＝沒有）；D：D_量化。兩條分開檢查、同一個最高點、不取 min；D 熔斷中仍檢查 H。
-    etf_type：量化現在的實際下單策略是否都是 ETF 型（碰 D → 停在 0050；否則碰 D 也出場）。
+    strats：量化現在的全部策略（必填，含降級的）；實際下單的要全部是 ETF 型、有 S／D（check_live），碰 D → 停在 0050。
+      有非 ETF 型（2.3 (c) 碰 D 出場、部位不在單裡）或缺 S／D → raise MixedQuantError。
     dest：第 3 題去處（cash／long）。can_recover：期滿的恢復條件今天有沒有過（recovery_ok 算）。
     demote：今天收盤觸發 E10 的策略；同一天有熔斷 → 只執行熔斷，降級照樣記數（events 的 demote_counted）。
     """
+    check_live(strats)
     ev: list[dict] = []
     tradable = tradable or {}
     left = []
@@ -284,7 +315,7 @@ def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, H: floa
         tripped = ("H", "exit")  # 已出場：只把 6 個月重新起算
     elif "D" in new_cross or ("D" in now_beyond and st.mode == "normal"):
         if st.mode == "normal":
-            tripped = ("D", "hold0050" if etf_type else "exit")
+            tripped = ("D", "hold0050")  # 只有 ETF 型（check_live）；非 ETF 型的 (c) 等逐策略版本
         else:
             tripped = ("D", st.mode)  # 熔斷中再跌破 D：只重新起算
     if tripped:
@@ -294,7 +325,7 @@ def breaker_step(state: BreakerState, *, day: str, nav: float, D: float, H: floa
             ev.append({"kind": "breaker", "line": line, "mode": mode, "day": day, "dd": dd, "execute": "next_open"})
         else:
             ev.append({"kind": "retrigger", "line": line, "day": day, "dd": dd})
-        st = replace(st, mode=mode, line=line, last_trigger=day, half_until=None)
+        st = replace(st, mode=mode, line=line if mode != st.mode else st.line, last_trigger=day, half_until=None)
         for k in demote:
             ev.append({"kind": "demote_counted", "id": k, "day": day, "executed": False})
     elif st.mode == "normal":
