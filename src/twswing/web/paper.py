@@ -100,7 +100,9 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
                                                   skipped=skipped)
         else:
             curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions, skipped=skipped)
-        extra = ledger_state(prev, skipped, fp, day, parts)
+        # 指紋換了時 from 記這次補跑的第一天（不是最後一天）：新成本和新引擎從那天就用了（第二次審查建議 1）
+        switch = sim.ledger_switch_day(row["updated_on"] if row is not None else None, days, day)
+        extra = ledger_state(prev, skipped, fp, switch, parts)
         save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd, extra=extra,
                      since=row["updated_on"] if row is not None else None)
         eq = float(curve.iloc[-1]) if len(curve) else capital

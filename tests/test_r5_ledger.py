@@ -59,7 +59,24 @@ def test_web_paper_step_uses_ledger_fingerprint():
     src = ast.unparse(fn)
     assert "fp, parts = (sim.ledger_fingerprint(ctx), sim.ledger_parts(ctx))" in src
     assert "cfg.fingerprint()" not in src
-    assert "ledger_state(prev, skipped, fp, day, parts)" in src
+    assert "ledger_state(prev, skipped, fp, switch, parts)" in src
+    assert "switch = sim.ledger_switch_day(row['updated_on'] if row is not None else None, days, day)" in src
+
+
+def test_switch_day_is_first_catch_up_day():
+    # 第二次審查建議 1：一次補好幾天（前面有資料不完整被擋住的日子），新成本和新引擎從補跑第一天就用了，
+    # 指紋換了時 config_history 的 from 要記補跑第一天，不是最後一天
+    days = ["2027-01-05", "2027-01-06", "2027-01-07"]
+    assert sim.ledger_switch_day("2027-01-04", days, "2027-01-07") == "2027-01-05"
+    assert sim.ledger_switch_day("2027-01-05", days, "2027-01-07") == "2027-01-06"  # 帳戶各自的上次更新日
+    assert sim.ledger_switch_day(None, days, "2027-01-07") == "2027-01-07"  # 新帳戶從 day 開始
+    assert sim.ledger_switch_day("2027-01-06", ["2027-01-07"], "2027-01-07") == "2027-01-07"  # 平常一天一天跑
+    legacy, fwd, _, cfg = _ctxs()
+    prev = {"skipped": [], "config_hash": sim.ledger_fingerprint(legacy),
+            "config_history": [{"from": "2026-12-01", "hash": sim.ledger_fingerprint(legacy)}]}
+    fp = sim.ledger_fingerprint(fwd)
+    out = sim.ledger_state(prev, [], fp, sim.ledger_switch_day("2027-01-04", days, days[-1]), sim.ledger_parts(fwd))
+    assert out["config_history"][-1]["from"] == "2027-01-05" and out["config_hash"] == fp
 
 
 def test_web_paper_step_catch_up_starts_from_updated_on():

@@ -296,9 +296,19 @@ def ledger_fingerprint(ctx: Context, costs: Costs = PAPER_COSTS) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()[:12]
 
 
+def ledger_switch_day(last_date: str | None, days: list[str], day: str) -> str:
+    """這次 step 這個帳戶實際從哪一天開始用新的帳本指紋（config_history 的 from）。一次補好幾天時（前面有資料不完整
+    被擋住的日子），新成本和新引擎從補跑的第一天（上次更新以後的第一個交易日）就用了，不是最後一天
+    （分析師第二次程式審查建議 1）。新帳戶（last_date 是 None）從 day 開始。"""
+    if not last_date:
+        return day
+    return next((d for d in days if d > last_date), day)
+
+
 def ledger_state(prev: dict, skipped: list[dict], fingerprint: str, day: str, parts: dict | None = None) -> dict:
     """帳戶狀態裡的帳本欄位：沒成交的單（留最近 SKIPPED_KEEP 筆）、帳本指紋和換指紋的日期。
-    parts（指紋的組成，見 ledger_parts）有給的話一起記在那一筆 config_history，hash 看不出來是什麼也查得到。"""
+    parts（指紋的組成，見 ledger_parts）有給的話一起記在那一筆 config_history，hash 看不出來是什麼也查得到。
+    day：指紋換了時記成 from 的日子，一次補好幾天時傳 ledger_switch_day（補跑的第一天）。"""
     keep = [{k: x.get(k) for k in ("date", "stock_id", "reason", "sleeve")} for x in skipped]
     seen = {(x["date"], x["stock_id"], x["reason"], x.get("sleeve")) for x in prev.get("skipped", [])}
     new = [x for x in keep if (x["date"], x["stock_id"], x["reason"], x["sleeve"]) not in seen]
