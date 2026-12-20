@@ -56,3 +56,14 @@ def test_diagnostics_pass_fixes_explicitly(monkeypatch):
     out = diag.diagnostics(panel, StrategyConfig.load(), with_actions=set())
     assert seen and all(f is LEGACY_FIXES or f is R5_FIXES for f in seen) and any(f is R5_FIXES for f in seen)
     assert out["engine_fixes"] == {"legacy": LEGACY_FIXES.to_dict(), "fixed": R5_FIXES.to_dict()}
+
+
+def test_f5_filter_counts_only_dividends_and_capital_reductions():
+    # 建議 5：只有分割紀錄、沒有股利資料的股票不能被當成「有除權息資料」而漏掉
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE corporate_actions (stock_id TEXT, date TEXT, kind TEXT, before_price REAL, after_price REAL)")
+    conn.executemany("INSERT INTO corporate_actions VALUES (?, ?, ?, 1, 1)",
+                     [("1101", "2020-07-01", "dividend"), ("2002", "2020-07-01", "capital_reduction"),
+                      ("3003", "2020-07-01", "split")])
+    assert diag.actions_stocks(conn) == {"1101", "2002"}

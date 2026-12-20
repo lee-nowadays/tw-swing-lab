@@ -168,3 +168,28 @@ def test_fills_skipped_reported_per_fill(result):
     assert "buy_odd_after_hours_skip" not in result["fills"]["A"]["fills_skipped"]["from_2015"]["skipped"]
     assert "fills_skipped" in result["report_only"]["delist_zero_B"]
     assert len(result["known_biases"]) == 3 and "盤後零股" in result["known_biases"][0]
+
+
+def test_load_excludes_removed_even_if_added_back_by_hand(tmp_path):
+    # 建議 1：removed_by_recheck 有 breakout，但 kept／patterns 被人手動加回來：讀設定檔時還是排除
+    # （網站每天的候選和模擬帳戶靠的就是這一層）
+    d = json.loads((ROOT / "config" / "strategy.json").read_text(encoding="utf-8"))
+    assert "breakout" in d["kept"] and "breakout" in d["patterns"]
+    d["removed_by_recheck"] = {"breakout": {"reason": "測試", "date": "2027-01-20"}}
+    path = tmp_path / "strategy.json"
+    path.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    cfg = StrategyConfig.load(path)
+    assert "breakout" not in cfg.kept and "breakout" not in cfg.patterns and "breakout" in cfg.removed_by_recheck
+
+
+def test_status_registry_consistent_with_removed_by_recheck():
+    # 建議 2：設定檔移除的型態，status.py 不能還登記成模擬實驗（核心加衛星跟著新高突破走）
+    from twswing import status
+    d = json.loads((ROOT / "config" / "strategy.json").read_text(encoding="utf-8"))
+    removed = d.get("removed_by_recheck") or {}
+    assert r5.status_conflicts(removed, status.EXPERIMENTS, status.PORTFOLIO_STATUS) == []
+    # 檢查本身：移除了卻沒改 status.py 會被抓到
+    bad = r5.status_conflicts({"breakout": {}}, status.EXPERIMENTS, status.PORTFOLIO_STATUS)
+    assert any("breakout" in x for x in bad) and any("core_satellite" in x for x in bad)
+    ok = {k: v for k, v in status.EXPERIMENTS.items() if k not in ("breakout", "core_satellite")}
+    assert r5.status_conflicts({"breakout": {}}, ok, {**status.PORTFOLIO_STATUS, "core_satellite": "removed"}) == []

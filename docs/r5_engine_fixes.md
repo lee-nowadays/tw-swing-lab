@@ -45,3 +45,9 @@ F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
 
 - 網站資料庫的 stocks 表沒有 delisted_on，模擬帳戶碰不到 F1（持股下市會一直卡著）；要加欄位得改正式資料庫的 schema。
 - 處置股、注意股：資料庫沒有表就照舊列為已知偏差。
+
+## 合併時要寫進變更紀錄的
+
+- F7：一般分流（模擬實驗／移除）的原因文字格式變了：獲利因子印到小數 3 位、年化印到小數 2 位百分比（判定改用不四捨五入的數字），網站「策略回測」頁顯示的原因會跟著變。
+- 第 3 點：r5_recheck 判定前一般回測和網站模擬組合仍是修正前的引擎（results/backtest.json 有 engine_fixes）；模擬帳戶和每天候選從合併那天起用修正後的引擎，帳本 config_history 自動記切換日。
+- web 層（paper.step、daily.step_portfolios、daily.compute_and_store 的接線）本機只過 py_compile 和讀原始碼的測試：合併前、1 月 Actions 恢復前要在有 fastapi／sqlalchemy 的環境跑一次 web 測試（test_paper_web、test_web 等）。

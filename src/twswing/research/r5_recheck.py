@@ -249,6 +249,18 @@ def apply_decision(result: dict, config_path: str | Path) -> StrategyConfig:
     return cfg
 
 
+def status_conflicts(removed: dict, experiments: dict, portfolio_status: dict) -> list[str]:
+    """設定檔 removed_by_recheck 有的型態，status.py 不能還登記成模擬實驗；新高突破（核心加衛星的衛星）移除時，
+    核心加衛星也不能還是模擬實驗（分析師程式審查建議 2；測試擋住，人沒照結果改 status.py 就過不了 CI）。"""
+    out = [f"status.py EXPERIMENTS 還有 {k}（設定檔已 removed_by_recheck）" for k in removed if k in experiments]
+    if "breakout" in removed:
+        if "core_satellite" in experiments:
+            out.append("status.py EXPERIMENTS 還有 core_satellite（衛星新高突破已移除，核心加衛星跟著走）")
+        if portfolio_status.get("core_satellite") not in (None, "removed"):
+            out.append(f"status.py PORTFOLIO_STATUS 的 core_satellite 是 {portfolio_status['core_satellite']}，要改 removed")
+    return out
+
+
 def freeze_check(out: Path, sha: str, force: bool) -> str | None:
     """None = 可以跑；否則回傳不跑的原因。sha256 不同一律拒絕（--force 也不行）。"""
     if not out.exists():
@@ -290,7 +302,8 @@ def main(argv: list[str] | None = None) -> int:
           f"（{time.monotonic() - t0:.0f} 秒）")
     if result["status"] == "removed":
         print("設定檔已拿掉新高突破（removed_by_recheck）。請照結果改 twswing/status.py："
-              "EXPERIMENTS 拿掉 breakout、core_satellite，PORTFOLIO_STATUS 的 core_satellite 改 removed")
+              "EXPERIMENTS 拿掉 breakout、core_satellite，PORTFOLIO_STATUS 的 core_satellite 改 removed"
+              "（tests/test_r5_recheck.py 的一致性測試沒改就過不了）")
     return 0
 
 

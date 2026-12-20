@@ -32,6 +32,8 @@ from twswing.sim.portfolios import Context, StrategyConfig, new_state, run_portf
 ROOT = Path(__file__).resolve().parents[3]
 OUT_PATH = ROOT / "results" / "r5_diagnostics.json"
 PORTFOLIOS = ("breakout", "core_satellite")
+# F5 只看股利和減資：分割、面額變更是全市場抓的，有分割紀錄、沒有股利資料的股票不能被漏掉（分析師程式審查建議 5）
+ACTION_KINDS_FOR_F5 = ("dividend", "capital_reduction")
 HALT_DAYS = 3  # 跟 download.py 的 HALT_DAYS_FOR_CAPITAL_REDUCTION 一樣
 FORBIDDEN = {"cagr", "sharpe", "profit_factor", "pnl", "equity", "final", "total_return", "win_rate", "max_drawdown"}
 
@@ -115,7 +117,7 @@ def f2_report(panel: Panel, cfg: StrategyConfig) -> dict:
 
 
 def f5_report(panel: Panel, cfg: StrategyConfig, with_actions: set[str]) -> dict:
-    """with_actions：資料庫裡有任何除權息、減資、分割資料的股票。"""
+    """with_actions：資料庫裡有除權息或減資資料的股票（分割、面額變更是全市場抓的，不算；見 ACTION_KINDS_FOR_F5）。"""
     legacy = Context(panel, cfg, LEGACY_FIXES)
     out = {}
     for pid in PORTFOLIOS:
@@ -167,6 +169,13 @@ def odd_lot_report(panel: Panel, cfg: StrategyConfig) -> dict:
     return out
 
 
+def actions_stocks(conn) -> set[str]:
+    """有股利或減資資料的股票（F5 用）。"""
+    marks = ",".join("?" * len(ACTION_KINDS_FOR_F5))
+    sql = f"SELECT DISTINCT stock_id FROM corporate_actions WHERE kind IN ({marks})"
+    return {str(r[0]) for r in conn.execute(sql, ACTION_KINDS_FOR_F5)}
+
+
 def disposition_tables(db_path: str | None) -> dict:
     if not db_path:
         return {"tables": [], "note": "沒有資料庫"}
@@ -208,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     panel = bt.load_sqlite(args.db)
     conn = sqlite3.connect(args.db)
-    with_actions = {str(r[0]) for r in conn.execute("SELECT DISTINCT stock_id FROM corporate_actions")}
+    with_actions = actions_stocks(conn)
     conn.close()
     out = diagnostics(panel, StrategyConfig.load(args.config), with_actions, args.db)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
