@@ -52,3 +52,31 @@ def test_removed_params_kept_for_recheck_and_held_stocks():
     assert set(REMOVED_PATTERN_PARAMS) == set(REMOVED_PATTERNS)
     assert REMOVED_PATTERN_PARAMS["institutional"]["opts"] == {"days": 3, "who": "trust"}
     assert REMOVED_PATTERN_PARAMS["revenue"]["trail_ma"] == 20 and REMOVED_PATTERN_PARAMS["vcp"]["trail_ma"] == 50
+
+
+def test_every_status_id_has_bucket():
+    """帳戶架構 M1：每個有狀態的 id 都歸長期或量化；分類看規則本身。"""
+    from twswing.status import BUCKET, BUCKET_NAMES, EXPERIMENTS, PORTFOLIO_STATUS, REMOVED_REFERENCE, bucket
+    assert BUCKET_NAMES == {"long": "長期", "quant": "量化"}
+    ids = set(PORTFOLIO_STATUS) | set(EXPERIMENTS) | set(REMOVED_PATTERNS) | set(REMOVED_REFERENCE)
+    ids |= {d.id for d in portfolio_defs()} | {d.id for d in portfolio_defs(True)}
+    ids |= {"qqq_200ma", "spy_bh", "qqq_bh", "s4", "u1"}  # 美股回測的 id、1 月的研究
+    missing = sorted(i for i in ids if bucket(i) is None)
+    assert missing == []
+    assert set(BUCKET.values()) <= set(BUCKET_NAMES)
+    # 擇時（依價格／指標改變曝險）一律量化；固定持有是長期
+    for k in ("etf", "qqq_200ma", "core_satellite", "breakout", "qld_vol", "old_d6", "u1"):
+        assert bucket(k) == "quant", k
+    for k in ("hold_0050", "spy_bh", "qqq_bh"):
+        assert bucket(k) == "long", k
+
+
+def test_us_backtest_ids_have_bucket():
+    import json
+    from pathlib import Path
+    from twswing.status import bucket
+    p = Path(__file__).resolve().parents[1] / "results" / "us_backtest.json"
+    if not p.exists():
+        return
+    ids = [s["id"] for s in json.loads(p.read_text())["strategies"]]
+    assert ids and all(bucket(i) for i in ids)
