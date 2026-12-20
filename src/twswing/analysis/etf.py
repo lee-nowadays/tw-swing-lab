@@ -82,7 +82,10 @@ class EtfStrategy:
     def decide(self, i: int, book: Book, state: State) -> list[Order]:
         target = self.targets[i] if i < len(self.targets) else ""
         held = set(state.positions)
-        orders = [Order(sid, "sell", reason="換標的" if target else "出場") for sid in held if sid != target]
+        # 已經排好要賣的（停牌或鎖跌停沒賣掉、留到明天的）不再重複下單（第五輪 F8：不然停牌幾天就記幾次沒成交）
+        selling = {o.sid for o in state.pending if o.side == "sell"}
+        orders = [Order(sid, "sell", reason="換標的" if target else "出場") for sid in sorted(held)
+                  if sid != target and sid not in selling]
         if target and target not in held:
             orders.append(Order(target, "buy", value=None, tag=self.tag, reason="進場"))
         return orders

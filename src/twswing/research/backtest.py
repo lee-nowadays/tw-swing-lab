@@ -189,14 +189,14 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     樣本外只對挑出來的那組跑一次，報告用。"""
     rows = []
     for p in grid(pattern):
-        strat = StockStrategy(ctx.book, ctx.features, [p], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
+        strat = ctx.stock_strategy([p])  # 跟 run_portfolio 一樣帶 skip_if_stop_capped（第五輪 F8）
         curve, trades = engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), IS_START, IS_END)
         rows.append({"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),
                      "in_sample_halves": halves(curve, trades, raw=True)})
     ok = [r for r in rows if (r["in_sample"].get("trades") or 0) >= MIN_TRADES] or rows
     ok.sort(key=lambda r: -r["in_sample"]["cagr"])
     best = PatternParams.from_dict(ok[0]["params"])
-    strat = StockStrategy(ctx.book, ctx.features, [best], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
+    strat = ctx.stock_strategy([best])
     curve, trades = engine_for(ctx, strat).run(State(cash=INITIAL_CAPITAL), OOS_START, None)
     ok[0]["out_of_sample"] = stats_of(curve, trades, raw=True)  # 不參與挑選，只拿來否決
     return best, sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
@@ -683,7 +683,7 @@ def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> di
         p = RECHECK_PARAMS[key]
 
         def go(start, end):
-            strat = StockStrategy(ctx.book, ctx.features, [p], ctx.regime["stock_exposure"], ctx.cfg.max_positions)
+            strat = ctx.stock_strategy([p])  # 帶 skip_if_stop_capped（第五輪 F8）
             return engine_for(ctx, strat, costs=costs).run(State(cash=INITIAL_CAPITAL), start, end)
         curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法（成本不打折）
         row = {"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),

@@ -53,12 +53,13 @@ class Fixes:
     F3a（零股用實際股數）跟著成本走（Costs.odd_lot_extra > 0 才有差），F3b 是成交選項（Engine 的 odd_fill）。"""
     delist_exit: bool = True  # F1：正式下市的持股在下市日出場
     ma_traded_days: bool = True  # F2：個股均線只算有成交的日子（analysis/patterns.py 的 Features.ma）
+    cash_floor: bool = True  # F6：買進時往下扣股數直到現金付得起（舊做法只扣一股，現金偶爾變負幾元）
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-LEGACY_FIXES = Fixes(delist_exit=False, ma_traded_days=False)
+LEGACY_FIXES = Fixes(delist_exit=False, ma_traded_days=False, cash_floor=False)
 
 
 @dataclass(frozen=True)
@@ -422,8 +423,10 @@ class Engine:
                 shares -= 1
                 value = shares * price
                 fee = self._fee(i, o.sid, shares, price, sell=False)
-                # 有零股加收（或零股另一張委託）時往下扣到現金付得起為止（都沒有時照舊只扣一股，既有結果不變）
-                while (odd > 0 or self.costs.odd_lot_separate_order) and shares > 0 and value + fee > state.cash:
+                # 往下扣到現金付得起為止（F6）。關掉 cash_floor、又沒有零股加收或零股另一張委託時照舊只扣一股
+                # （最低手續費 20 元比預留的高時現金會變負幾元，修正前的行為）
+                while ((self.fixes.cash_floor or odd > 0 or self.costs.odd_lot_separate_order)
+                       and shares > 0 and value + fee > state.cash):
                     shares -= 1
                     value = shares * price
                     fee = self._fee(i, o.sid, shares, price, sell=False)
