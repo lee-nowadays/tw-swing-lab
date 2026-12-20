@@ -26,7 +26,7 @@ from twswing.analysis.panel import Panel
 from twswing.analysis.patterns import Features
 from twswing.research import backtest as bt
 from twswing.sim.diagnostics import halted_holdings, stuck_positions
-from twswing.sim.engine import INTRADAY_ODD_LOT_FROM, LEGACY_FIXES, LIMIT_MARGIN, Fixes, limit_pct
+from twswing.sim.engine import INTRADAY_ODD_LOT_FROM, LEGACY_FIXES, LIMIT_MARGIN, R5_FIXES, limit_pct
 from twswing.sim.portfolios import Context, StrategyConfig, new_state, run_portfolio
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,7 +58,7 @@ def holdings(trades) -> list[dict]:
 
 def f1_report(panel: Panel, cfg: StrategyConfig) -> dict:
     out = {}
-    legacy, fixed = Context(panel, cfg, LEGACY_FIXES), Context(panel, cfg, Fixes())
+    legacy, fixed = Context(panel, cfg, LEGACY_FIXES), Context(panel, cfg, R5_FIXES)
     for pid in PORTFOLIOS:
         engines, states, _ = _run(legacy, pid)
         stuck = [r for eng, st in zip(engines, states) for r in stuck_positions(eng.book, st)]
@@ -89,8 +89,8 @@ def delisted_but_priced(panel: Panel) -> list[dict]:
 
 
 def f2_report(panel: Panel, cfg: StrategyConfig) -> dict:
-    new, old = Features(panel, universe_top_n=cfg.universe_top_n), Features(panel, universe_top_n=cfg.universe_top_n,
-                                                                          ma_traded_days=False)
+    new = Features(panel, universe_top_n=cfg.universe_top_n, ma_traded_days=R5_FIXES.ma_traded_days)
+    old = Features(panel, universe_top_n=cfg.universe_top_n, ma_traded_days=LEGACY_FIXES.ma_traded_days)
     legacy = Context(panel, cfg, LEGACY_FIXES)
     out: dict = {"zero_volume_stock_days": int((panel.volume[panel.stocks()] == 0).sum().sum())}
     for pid in PORTFOLIOS:
@@ -142,7 +142,7 @@ def f5_report(panel: Panel, cfg: StrategyConfig, with_actions: set[str]) -> dict
 
 def odd_lot_report(panel: Panel, cfg: StrategyConfig) -> dict:
     """每筆買進的實際零股比例分布（修正後的引擎、引擎預設成本）。"""
-    ctx = Context(panel, cfg, Fixes())
+    ctx = Context(panel, cfg, R5_FIXES)
     out = {}
     for pid in PORTFOLIOS:
         engines, _, trades = _run(ctx, pid)
@@ -194,6 +194,7 @@ def diagnostics(panel: Panel, cfg: StrategyConfig, with_actions: set[str], db_pa
     out = {"data_through": str(panel.dates[-1]), "f1": f1_report(panel, cfg), "f2": f2_report(panel, cfg),
            "f5": f5_report(panel, cfg, with_actions), "odd_lot": odd_lot_report(panel, cfg),
            "disposition": disposition_tables(db_path),
+           "engine_fixes": {"legacy": LEGACY_FIXES.to_dict(), "fixed": R5_FIXES.to_dict()},
            "note": "只看卡住、缺資料、零股比例，不算績效；跑完再照登記跑 r5_recheck"}
     check_no_performance(out)
     return out

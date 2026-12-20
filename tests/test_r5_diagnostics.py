@@ -39,3 +39,20 @@ def test_delisted_but_priced_lists_stocks_still_trading_after_delisting_date():
     assert rows[0]["first_priced_on_or_after"] >= "2020-06-01" and rows[0]["last_priced"] <= last
     assert rows[0]["priced_days_on_or_after"] > 0
     diag.check_no_performance(rows)
+
+
+def test_diagnostics_pass_fixes_explicitly(monkeypatch):
+    # 分析師程式審查必改 3：診斷的「修正前／修正後」都明確用 LEGACY_FIXES／R5_FIXES，不靠 Fixes() 的預設值
+    from twswing.sim.engine import LEGACY_FIXES, R5_FIXES
+    seen = []
+    real = diag.Context
+
+    def spy(panel, cfg, fixes=None):
+        seen.append(fixes)
+        return real(panel, cfg, fixes)
+    monkeypatch.setattr(diag, "Context", spy)
+    prices, inst, rev, info = fake_universe(8, start="2014-01-01")
+    panel = build_panel(prices, None, inst, rev, info.assign(delisted_on=None))
+    out = diag.diagnostics(panel, StrategyConfig.load(), with_actions=set())
+    assert seen and all(f is LEGACY_FIXES or f is R5_FIXES for f in seen) and any(f is R5_FIXES for f in seen)
+    assert out["engine_fixes"] == {"legacy": LEGACY_FIXES.to_dict(), "fixed": R5_FIXES.to_dict()}

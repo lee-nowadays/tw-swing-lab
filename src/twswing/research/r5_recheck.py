@@ -30,13 +30,15 @@ from pathlib import Path
 from twswing.analysis.panel import Panel
 from twswing.analysis.patterns import PatternParams
 from twswing.research import backtest as bt
-from twswing.sim.engine import INTRADAY_ODD_LOT_FROM, LEGACY_FIXES, Costs, Fixes, State
+from twswing.sim.engine import INTRADAY_ODD_LOT_FROM, LEGACY_FIXES, R5_FIXES, Costs, Fixes, State
 from twswing.sim.portfolios import INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, run_portfolio
 
 ROOT = Path(__file__).resolve().parents[3]
 REG_PATH = ROOT / "config" / "r5_recheck_registration.json"
 RESULTS_PATH = ROOT / "results" / "r5_recheck.json"
 FILLS = {"A": "open", "B": "after_hours_before_2020"}
+# 登記 engine.fixes 的代號 → Fixes 的開關（Fixes 每個開關都要在這裡，新增開關沒對到登記就拒絕執行）
+REG_FIX_FLAGS = {"F1": "delist_exit", "F2": "ma_traded_days", "F6": "cash_floor"}
 
 
 def load_registration(path: str | Path = REG_PATH) -> tuple[dict, str]:
@@ -52,8 +54,21 @@ def judge_costs(reg: dict) -> Costs:
                  odd_lot_separate_order=c["odd_lot_separate_order"])
 
 
-def check_registration(reg: dict, cfg: StrategyConfig) -> PatternParams:
-    """登記和程式、設定檔對不上就拒絕執行（不准默默用別的參數或門檻）。回傳要重驗的參數。"""
+def check_fixes(reg: dict, fixes: Fixes = R5_FIXES) -> list[str]:
+    """登記 engine.fixes 列的修正（F1、F2、F6）跟重驗要用的 fixes（R5_FIXES）一致；回傳對不上的地方。"""
+    listed = set(reg.get("engine", {}).get("fixes", {}))
+    problems = []
+    unmapped = set(dataclasses.asdict(fixes)) - set(REG_FIX_FLAGS.values())
+    if unmapped:
+        problems.append(f"引擎開關 {sorted(unmapped)} 沒有對到登記的修正代號")
+    for code, flag in REG_FIX_FLAGS.items():
+        if (code in listed) != getattr(fixes, flag):
+            problems.append(f"登記{'有' if code in listed else '沒有'} {code}，重驗用的 {flag}={getattr(fixes, flag)}")
+    return problems
+
+
+def check_registration(reg: dict, cfg: StrategyConfig, fixes: Fixes = R5_FIXES) -> PatternParams:
+    """登記和程式、設定檔對不上就拒絕執行（不准默默用別的參數、門檻或引擎修正）。回傳要重驗的參數。"""
     t = reg["target"]
     key = t["pattern"]
     p = PatternParams.from_dict(t["params"])
@@ -76,6 +91,7 @@ def check_registration(reg: dict, cfg: StrategyConfig) -> PatternParams:
         (reg["fills"]["B_cutoff"], INTRADAY_ODD_LOT_FROM),
     ]
     problems += [f"登記的門檻 {a} 跟程式的 {b} 不同" for a, b in want if a != b]
+    problems += check_fixes(reg, fixes)
     if problems:
         raise ValueError("登記和程式／設定檔對不上，拒絕執行：" + "；".join(problems))
     return p
@@ -97,11 +113,13 @@ class Runs:
 
     def bench(self, costs: Costs, fill: str) -> dict:
         if (costs, fill) not in self._bench:
-            self._bench[(costs, fill)] = bt.bench_0050(self.panel, costs=costs, raw=True, odd_fill=fill)
+            self._bench[(costs, fill)] = bt.bench_0050(self.panel, costs=costs, raw=True, odd_fill=fill,
+                                                       fixes=R5_FIXES)
         return self._bench[(costs, fill)]
 
-    def fill(self, costs: Costs, fill: str, fixes: Fixes | None = None, delist_value: str = "last_close") -> dict:
-        return run_fill(self.ctx(fixes or Fixes()), self.p, costs, fill, delist_value, self.bench(costs, fill))
+    def fill(self, costs: Costs, fill: str, fixes: Fixes = R5_FIXES, delist_value: str = "last_close") -> dict:
+        """fixes 沒給就是登記的 R5_FIXES（明確，不靠 Fixes() 的預設值）。"""
+        return run_fill(self.ctx(fixes), self.p, costs, fill, delist_value, self.bench(costs, fill))
 
 
 def run_fill(ctx: Context, p: PatternParams, costs: Costs, fill: str, delist_value: str = "last_close",
@@ -120,7 +138,8 @@ def run_fill(ctx: Context, p: PatternParams, costs: Costs, fill: str, delist_val
                                   odd_fill=fill, delist_value=delist_value)
     continuous = bt.cut_stats(curve, trades, bt.OOS_START, None, raw=True)
     stress = bt.stats_of(*go(dataclasses.replace(costs, slippage=bt.STRESS_SLIPPAGE), bt.IS_START, bt.IS_END), raw=True)
-    bench = bench if bench is not None else bt.bench_0050(ctx.panel, costs=costs, raw=True, odd_fill=fill)
+    bench = bench if bench is not None else bt.bench_0050(ctx.panel, costs=costs, raw=True, odd_fill=fill,
+                                                          fixes=ctx.fixes)
     status, reasons = bt.pattern_status(p.pattern, row, continuous, stress, bench)
     return {"status": status, "reasons": reasons, "best": row, "out_of_sample_continuous": continuous,
             "cost_stress": {"slippage": bt.STRESS_SLIPPAGE, "in_sample": stress}, "bench_0050": bench}
@@ -151,8 +170,8 @@ def attribution(runs: Runs, costs: Costs, log=print) -> list[dict]:
             ("F6 現金不變負", dataclasses.replace(LEGACY_FIXES, cash_floor=True), legacy, "open"),
             ("F3a／零股成本（判定成本）", LEGACY_FIXES, costs, "open"),
             ("F3b 2020-10-26 以前零股盤後成交", LEGACY_FIXES, legacy, FILLS["B"]),
-            ("全部打開 (A)", Fixes(), costs, FILLS["A"]),
-            ("全部打開 (B)", Fixes(), costs, FILLS["B"])]
+            ("全部打開 (A)", R5_FIXES, costs, FILLS["A"]),
+            ("全部打開 (B)", R5_FIXES, costs, FILLS["B"])]
     out = []
     for name, fixes, c, fill in rows:
         r = runs.fill(c, fill, fixes)
@@ -169,19 +188,21 @@ def r5_recheck(panel: Panel, cfg: StrategyConfig, reg: dict, sha: str, with_attr
     runs = Runs(panel, cfg, p)
     fills = {}
     for k, fill in FILLS.items():
-        fills[k] = runs.fill(costs, fill)
+        fills[k] = runs.fill(costs, fill, R5_FIXES)
         log(f"成交 ({k})：{fills[k]['status']}（{'；'.join(fills[k]['reasons'])}）")
     status, reasons = decide(fills)
     report: dict = {}
     for k, fill in FILLS.items():
-        report[f"delist_zero_{k}"] = _brief(runs.fill(costs, fill, delist_value="zero"))
-        report[f"odd_lot_0.5%_{k}"] = _brief(runs.fill(dataclasses.replace(costs, odd_lot_extra=0.005), fill))
-        report[f"discount_0.6_{k}"] = _brief(runs.fill(dataclasses.replace(costs, commission_discount=0.6), fill))
+        report[f"delist_zero_{k}"] = _brief(runs.fill(costs, fill, R5_FIXES, delist_value="zero"))
+        report[f"odd_lot_0.5%_{k}"] = _brief(runs.fill(dataclasses.replace(costs, odd_lot_extra=0.005), fill, R5_FIXES))
+        report[f"discount_0.6_{k}"] = _brief(runs.fill(dataclasses.replace(costs, commission_discount=0.6), fill,
+                                                         R5_FIXES))
     out = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "data_through": str(panel.dates[-1]),
            "registration": {"file": "config/r5_recheck_registration.json", "sha256": sha,
                             "doc": "docs/r5_recheck_registration.md", "registered_on": reg["registered_on"]},
            "pattern": p.pattern, "params": p.to_dict(), "costs": dataclasses.asdict(costs),
+           "engine_fixes": R5_FIXES.to_dict(),
            "status": status, "status_reasons": reasons,
            "core_satellite": status, "core_satellite_reason": "跟著衛星型態（新高突破）走",
            "fills": fills, "report_only": report}

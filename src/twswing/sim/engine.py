@@ -62,6 +62,9 @@ class Fixes:
 
 
 LEGACY_FIXES = Fixes(delist_exit=False, ma_traded_days=False, cash_floor=False)
+# 第五輪重驗登記的修正（F1、F2、F6 全開）。r5_recheck、r5_diagnostics 明確用這個，不靠 Fixes() 的預設值；
+# r5_recheck.check_registration 會比對登記 engine.fixes 列的修正跟這裡一致，對不上就拒絕執行。
+R5_FIXES = Fixes(delist_exit=True, ma_traded_days=True, cash_floor=True)
 
 
 @dataclass(frozen=True)

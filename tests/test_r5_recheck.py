@@ -11,6 +11,7 @@ from synthetic import fake_universe
 from twswing.analysis.panel import build_panel
 from twswing.research import backtest as bt
 from twswing.research import r5_recheck as r5
+from twswing.sim.engine import LEGACY_FIXES, R5_FIXES, Fixes
 from twswing.sim.portfolios import StrategyConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,3 +113,46 @@ def test_freeze(tmp_path):
     assert "--force" in r5.freeze_check(out, "a" * 64, False) and r5.freeze_check(out, "a" * 64, True) is None
     assert "拒絕" in r5.freeze_check(out, "b" * 64, True)
     assert r5.main(["--db", str(tmp_path / "none.sqlite"), "--out", str(out)]) == 1  # 登記不同：還沒讀資料庫就拒絕
+
+
+# ---------- 分析師程式審查必改 3：重驗明確用登記的修正開關（R5_FIXES），不靠 Fixes() 的預設值 ----------
+
+def test_registered_fixes_must_match_r5_fixes(reg):
+    data, _ = reg
+    cfg = StrategyConfig.load()
+    assert r5.check_fixes(data) == []
+    assert R5_FIXES == Fixes(delist_exit=True, ma_traded_days=True, cash_floor=True)
+    with pytest.raises(ValueError, match="F1"):
+        r5.check_registration(data, cfg, fixes=LEGACY_FIXES)
+    with pytest.raises(ValueError, match="F2"):
+        r5.check_registration(data, cfg, fixes=dataclasses.replace(R5_FIXES, ma_traded_days=False))
+    edited = json.loads(json.dumps(data))
+    del edited["engine"]["fixes"]["F6"]  # 登記沒列 F6、程式卻打開 → 拒絕
+    with pytest.raises(ValueError, match="F6"):
+        r5.check_registration(edited, cfg)
+
+
+def test_recheck_passes_registered_fixes_explicitly(reg, monkeypatch):
+    seen_ctx, seen_bench = [], []
+    real_ctx, real_bench = r5.Context, bt.bench_0050
+
+    def spy_ctx(panel, cfg, fixes=None):
+        seen_ctx.append(fixes)
+        return real_ctx(panel, cfg, fixes)
+
+    def spy_bench(*a, **k):
+        seen_bench.append(k.get("fixes"))
+        return real_bench(*a, **k)
+    monkeypatch.setattr(r5, "Context", spy_ctx)
+    monkeypatch.setattr(bt, "bench_0050", spy_bench)
+    out = r5.r5_recheck(_panel(8), StrategyConfig.load(), *reg, with_attribution=False, log=lambda m: None)
+    # 判定和只報告的部分：每一次都明確拿 R5_FIXES 這個常數（不是 None、也不是另外 new 一個 Fixes()）
+    assert seen_ctx and all(f is R5_FIXES for f in seen_ctx)
+    assert seen_bench and all(f is R5_FIXES for f in seen_bench)
+    assert out["engine_fixes"] == R5_FIXES.to_dict()
+
+
+def test_attribution_all_on_rows_use_r5_fixes(result):
+    for row in result["attribution"][-2:]:
+        assert row["fixes"] == R5_FIXES.to_dict()
+    assert result["attribution"][0]["fixes"] == LEGACY_FIXES.to_dict()

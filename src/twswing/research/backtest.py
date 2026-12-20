@@ -47,7 +47,7 @@ from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
 from twswing.analysis.panel import MARKET_ID, Panel, build_panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, active_patterns, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, State
+from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, Fixes, State
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import (
     CONFIG_PATH, INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, portfolio_defs, run_portfolio,
@@ -202,14 +202,15 @@ def search_pattern(pattern: str, ctx: Context) -> tuple[PatternParams, list[dict
     return best, sorted(rows, key=lambda r: -r["in_sample"]["cagr"])
 
 
-def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False, odd_fill: str = "open") -> dict:
+def bench_0050(panel: Panel, costs: Costs | None = None, raw: bool = False, odd_fill: str = "open",
+               fixes: Fixes | None = None) -> dict:
     """0050 一直抱的成績，個股型態要贏它才留下。costs 沒給用 engine 預設；raw=True 另外放不四捨五入的數字。
-    odd_fill：成交選項（第五輪重驗的 (B) 基準用同一個選項）。"""
+    odd_fill：成交選項（第五輪重驗的 (B) 基準用同一個選項）。fixes：引擎修正開關（重驗明確傳 R5_FIXES）。"""
     book = Book(panel)
 
     def go(start, end):
         eng = Engine(book, EtfStrategy(target_assets(EtfRule("hold", on="0050"), panel.market, None)), costs or Costs(),
-                     odd_fill=odd_fill)
+                     odd_fill=odd_fill, fixes=fixes)
         return eng.run(State(cash=INITIAL_CAPITAL), start, end)
     out = {}
     for key, (a, b) in (("in_sample", (IS_START, IS_END)), ("out_of_sample", (OOS_START, None))):
