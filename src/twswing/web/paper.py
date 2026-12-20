@@ -70,7 +70,9 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
     rows = {r["id"]: r for r in db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.in_(list(ids))))
             .to_dict("records")}
     # 上次更新到哪天看 updated_on（跟 daily.step_portfolios 一樣）。帳戶狀態最上層沒有 last_date（last_date 在每個 sleeve
-    # 裡），原本讀 _state(r).get("last_date") 永遠是 None：since 變成 day，補跑時除權息查不到、也不會逐日重建（F4a／F4b 失效）
+    # 裡），57f7308 以前讀 _state(r).get("last_date") 永遠是 None：since 變成 day，除權息查詢是 date > day 且 ≤ day，
+    # **每天**都查不到（不只補跑）：帳戶持股遇到除權息日一律沒處理（股利沒入帳、分割減資沒調股數、停損沒還原）；
+    # 補跑好幾天時也不會逐日重建（F4b 失效）。改了以後每個除權息日都會處理（tests/test_paper_web 的除息測試）
     last_dates = [r["updated_on"] for r in rows.values()]
     since = min([d for d in last_dates if d] or [day])
     acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > since)
