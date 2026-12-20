@@ -36,7 +36,10 @@ delist_value="zero" 是敏感度：下市部位當 0 元（經營問題下市、
 - "after_hours_before_2020"：2020-10-26 盤中零股開始以前，零股只能盤後（13:40～14:30 撮合一次）：
   零股部分（實際股數 ÷ 1000 的餘數）改在成交日（訊號日隔天）收盤成交，整張照舊開盤；買賣都一樣。
   成交日收盤漲停，或收盤 ≤ 這筆的停損價時，零股那部分不買（留現金）。不用訊號日收盤（那等於用到訊號當下的價格）。
-  年度再平衡的「部分賣出」不套用（登記的設定不再平衡）。
+  年度再平衡的「部分賣出」（trim）不套用（登記的設定不再平衡，不影響判定）；全部賣出才套用。
+  賣出那邊成交日收盤鎖跌停時盤後零股不一定賣得掉：照登記仍算成交，只在 report_counts 記次數。
+  已知偏差：盤後零股的買進金額和賣出所得在開盤那一刻就入帳，同一天開盤其他買單看到的現金用到了當天收盤價
+  （量很小：只有零股部分，而且通常是每格固定金額）。
 """
 
 from __future__ import annotations
@@ -290,6 +293,8 @@ class Engine:
         self.delist_value = delist_value
         self.halted_days: Counter = Counter()  # (股票, 進場日) → 持有中沒有收盤價的天數（診斷用）
         self.delist_still_trading: list[dict] = []  # 有 delisted_on、但下市日當天還有開盤價（不強制出場，診斷用）
+        # 只報告的次數（不影響成交）：例如 F3b 盤後零股賣出、成交日收盤在跌停（實際不一定賣得掉）
+        self.report_counts: Counter = Counter()
         self.actions = actions or {}
         self.label = label
         self.book = book
@@ -339,6 +344,14 @@ class Engine:
             return False
         return hi <= lo * (1 + 1e-6) and hi <= prev * (1 - limit_pct(self.book.dates[i]) + LIMIT_MARGIN)
 
+    def closes_limit_down(self, i: int, sid: str) -> bool:
+        if not self.price_limits or not has_price_limit(sid):
+            return False
+        c, prev = self.book.px(self.book.close, i, sid), self._prev_close(i, sid)
+        if math.isnan(c) or math.isnan(prev) or prev <= 0:
+            return False
+        return c <= prev * (1 - limit_pct(self.book.dates[i]) + LIMIT_MARGIN)
+
     def closes_limit_up(self, i: int, sid: str) -> bool:
         if not self.price_limits or not has_price_limit(sid):
             return False
@@ -378,6 +391,9 @@ class Engine:
             close = self.book.px(self.book.close, i, pos.sid)
             if split and close > 0:  # 零股部分在今天收盤（盤後零股）賣
                 board, odd = split
+                if self.closes_limit_down(i, pos.sid):
+                    # 收盤鎖跌停時盤後零股不一定賣得掉：照登記仍算成交，只報告次數（分析師程式審查建議 4）
+                    self.report_counts["sell_odd_after_hours_close_limit_down"] += 1
                 price = (board * price + odd * close * (1 - self.costs.slippage)) / pos.shares
         value = pos.shares * price
         fee = self._fee(i, pos.sid, pos.shares, price, sell=True)

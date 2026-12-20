@@ -156,3 +156,15 @@ def test_attribution_all_on_rows_use_r5_fixes(result):
     for row in result["attribution"][-2:]:
         assert row["fixes"] == R5_FIXES.to_dict()
     assert result["attribution"][0]["fixes"] == LEGACY_FIXES.to_dict()
+
+
+def test_fills_skipped_reported_per_fill(result):
+    # 建議 6：每種成交選項報沒成交和只報告的次數（(B) 有幾次零股沒買）
+    for k, f in result["fills"].items():
+        fs = f["fills_skipped"]
+        assert set(fs) == {"in_sample", "from_2015"}
+        assert set(fs["in_sample"]) == {"skipped", "report_counts"} and set(fs["from_2015"]) == {"skipped", "report_counts"}
+        assert all(isinstance(v, int) for v in fs["from_2015"]["skipped"].values())
+    assert "buy_odd_after_hours_skip" not in result["fills"]["A"]["fills_skipped"]["from_2015"]["skipped"]
+    assert "fills_skipped" in result["report_only"]["delist_zero_B"]
+    assert len(result["known_biases"]) == 3 and "盤後零股" in result["known_biases"][0]

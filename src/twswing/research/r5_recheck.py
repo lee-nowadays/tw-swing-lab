@@ -37,6 +37,13 @@ ROOT = Path(__file__).resolve().parents[3]
 REG_PATH = ROOT / "config" / "r5_recheck_registration.json"
 RESULTS_PATH = ROOT / "results" / "r5_recheck.json"
 FILLS = {"A": "open", "B": "after_hours_before_2020"}
+# 結果檔一起列的已知偏差（不參與判定；分析師程式審查建議 3、4）
+KNOWN_BIASES = [
+    "(B) 盤後零股的買進金額和賣出所得在開盤那一刻就入帳：同一天開盤其他買單看到的現金用到了當天收盤價（量很小，只有零股部分）",
+    "(B) 賣出時成交日收盤鎖跌停，盤後零股不一定賣得掉：照登記仍算成交，次數在 fills_skipped 的 report_counts"
+    "（sell_odd_after_hours_close_limit_down）",
+    "(B) 年度再平衡的部分賣出不套用盤後零股（登記的設定不再平衡，不影響判定）",
+]
 # 登記 engine.fixes 的代號 → Fixes 的開關（Fixes 每個開關都要在這裡，新增開關沒對到登記就拒絕執行）
 REG_FIX_FLAGS = {"F1": "delist_exit", "F2": "ma_traded_days", "F6": "cash_floor"}
 
@@ -126,23 +133,36 @@ def run_fill(ctx: Context, p: PatternParams, costs: Costs, fill: str, delist_val
              bench: dict | None = None) -> dict:
     """一種成交選項：跟一般回測同樣的幾段（樣本內和兩半、兩種樣本外、成本壓力、0050 基準），照 pattern_status 判定。"""
 
-    def go(c: Costs, start, end):
+    def go(c: Costs, start, end, counts: dict | None = None):
         eng = engine_for(ctx, ctx.stock_strategy([p]), costs=c, odd_fill=fill, delist_value=delist_value)
-        return eng.run(State(cash=INITIAL_CAPITAL), start, end)
+        out = eng.run(State(cash=INITIAL_CAPITAL), start, end)
+        if counts is not None:
+            counts.update({"skipped": dict(eng.skipped), "report_counts": dict(eng.report_counts)})
+        return out
 
-    curve, trades = go(costs, bt.IS_START, bt.IS_END)
+    is_counts: dict = {}
+    curve, trades = go(costs, bt.IS_START, bt.IS_END, is_counts)
     row = {"params": p.to_dict(), "in_sample": bt.stats_of(curve, trades, raw=True),
            "in_sample_halves": bt.halves(curve, trades, raw=True)}
     row["out_of_sample"] = bt.stats_of(*go(costs, bt.OOS_START, None), raw=True)
+    skipped: dict = {}
+    engines: list = []
     curve, trades = run_portfolio(p.pattern, ctx, new_state(p.pattern, ctx), bt.IS_START, None, costs=costs,
-                                  odd_fill=fill, delist_value=delist_value)
+                                  odd_fill=fill, delist_value=delist_value, stats=skipped, engines_out=engines)
     continuous = bt.cut_stats(curve, trades, bt.OOS_START, None, raw=True)
     stress = bt.stats_of(*go(dataclasses.replace(costs, slippage=bt.STRESS_SLIPPAGE), bt.IS_START, bt.IS_END), raw=True)
     bench = bench if bench is not None else bt.bench_0050(ctx.panel, costs=costs, raw=True, odd_fill=fill,
                                                           fixes=ctx.fixes)
     status, reasons = bt.pattern_status(p.pattern, row, continuous, stress, bench)
+    report_counts: dict = {}
+    for e in engines:
+        for k, v in e.report_counts.items():
+            report_counts[k] = report_counts.get(k, 0) + v
+    # 沒成交和只報告的次數（建議 6）：例如 (B) 有幾次零股沒買（buy_odd_after_hours_skip）
+    fills_skipped = {"in_sample": is_counts, "from_2015": {"skipped": skipped, "report_counts": report_counts}}
     return {"status": status, "reasons": reasons, "best": row, "out_of_sample_continuous": continuous,
-            "cost_stress": {"slippage": bt.STRESS_SLIPPAGE, "in_sample": stress}, "bench_0050": bench}
+            "cost_stress": {"slippage": bt.STRESS_SLIPPAGE, "in_sample": stress}, "bench_0050": bench,
+            "fills_skipped": fills_skipped}
 
 
 def decide(fills: dict[str, dict]) -> tuple[str, list[str]]:
@@ -158,7 +178,8 @@ def _brief(r: dict) -> dict:
     b = r["best"]
     return {"status": r["status"], "in_sample": b["in_sample"], "in_sample_halves": b["in_sample_halves"],
             "out_of_sample": b["out_of_sample"], "out_of_sample_continuous": r["out_of_sample_continuous"],
-            "cost_stress": r["cost_stress"]["in_sample"]}
+            "cost_stress": r["cost_stress"]["in_sample"],
+            "fills_skipped": r["fills_skipped"]}
 
 
 def attribution(runs: Runs, costs: Costs, log=print) -> list[dict]:
@@ -205,7 +226,8 @@ def r5_recheck(panel: Panel, cfg: StrategyConfig, reg: dict, sha: str, with_attr
            "engine_fixes": R5_FIXES.to_dict(),
            "status": status, "status_reasons": reasons,
            "core_satellite": status, "core_satellite_reason": "跟著衛星型態（新高突破）走",
-           "fills": fills, "report_only": report}
+           "fills": fills, "report_only": report,
+           "known_biases": KNOWN_BIASES}
     if with_attribution:
         out["attribution"] = attribution(runs, costs, log)
     return out

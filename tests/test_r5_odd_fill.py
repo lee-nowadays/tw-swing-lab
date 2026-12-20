@@ -81,3 +81,19 @@ def test_sell_odd_part_at_close_before_2020():
     _, trades = eng.run(st, end=book.dates[1])
     (t,) = trades
     assert t.price == pytest.approx((1000 * 50 * 0.999 + 500 * 48 * 0.999) / 1500)
+
+
+def test_sell_odd_part_on_close_limit_down_still_fills_but_is_counted():
+    # 建議 4：成交日收盤鎖跌停，盤後零股不一定賣得掉；照登記仍算成交，只報告次數
+    book = book_of("2019-03-01", [(50, 50), (49, 45)])  # 收盤 45 = 跌停
+    st = State(cash=0.0, positions={"1234": Position("1234", 1500, 50.0, "2019-02-01")})
+    eng = Engine(book, Script({0: [Order("1234", "sell")]}), Costs(), stop_mode="close", odd_fill=B)
+    _, trades = eng.run(st, end=book.dates[1])
+    (t,) = trades
+    assert t.price == pytest.approx((1000 * 49 * 0.999 + 500 * 45 * 0.999) / 1500)
+    assert eng.report_counts["sell_odd_after_hours_close_limit_down"] == 1 and not eng.skipped
+    book = book_of("2019-03-01", [(50, 50), (50, 48)])  # 沒跌停：不記
+    st = State(cash=0.0, positions={"1234": Position("1234", 1500, 50.0, "2019-02-01")})
+    eng = Engine(book, Script({0: [Order("1234", "sell")]}), Costs(), stop_mode="close", odd_fill=B)
+    eng.run(st, end=book.dates[1])
+    assert not eng.report_counts
