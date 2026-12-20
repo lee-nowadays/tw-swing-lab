@@ -60,3 +60,19 @@ def test_web_paper_step_uses_ledger_fingerprint():
     assert "fp, parts = (sim.ledger_fingerprint(ctx), sim.ledger_parts(ctx))" in src
     assert "cfg.fingerprint()" not in src
     assert "ledger_state(prev, skipped, fp, day, parts)" in src
+
+
+def test_web_paper_step_catch_up_starts_from_updated_on():
+    # 帳戶狀態最上層沒有 last_date（在每個 sleeve 裡），step 要用 updated_on 算補跑起點（跟 daily.step_portfolios 一樣）；
+    # 原本讀 _state(r).get("last_date") 永遠是 None：除權息查不到、也不會逐日重建（F4a／F4b 失效）
+    assert "last_date" not in sim.ledger_state({}, [], "x", "2027-01-05")
+    tree = ast.parse((ROOT / "src" / "twswing" / "web" / "paper.py").read_text(encoding="utf-8"))
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "step")
+    src = ast.unparse(fn)
+    assert "last_dates = [r['updated_on'] for r in rows.values()]" in src
+    assert "'last_date'" not in src and '"last_date"' not in src
+    save = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "save_account")
+    state = next(n.value for n in ast.walk(save) if isinstance(n, ast.Assign)
+                 and getattr(n.targets[0], "id", "") == "state")
+    keys = {k.value for k in state.keys if isinstance(k, ast.Constant)}
+    assert keys == {"sleeves", "plan", "capital", "round"}  # 存進去的狀態最上層沒有 last_date
