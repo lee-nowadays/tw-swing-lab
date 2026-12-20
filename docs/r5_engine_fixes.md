@@ -26,6 +26,7 @@ F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
 | 一般回測（`backtest.run`／`backtest --db`，寫 results/backtest.json）、網站「模擬組合」（daily.step_portfolios） | 沒給 fixes → `DEFAULT_FIXES`，**r5_recheck 判定前 = LEGACY_FIXES**；結果檔記 `engine_fixes` |
 | 模擬帳戶（E9 前瞻紀錄）、每天網站的個股候選 | `FORWARD_FIXES`（= R5_FIXES），web/daily.py 明確傳；跟 N2 成本同一天切換 |
 | r5_recheck、r5_diagnostics | 明確用 `R5_FIXES`／`LEGACY_FIXES`；check_registration 比對登記的 F1／F2／F6 |
+| 法人連續買超重驗（`backtest --recheck institutional`） | 判定明確用 `R5_FIXES`（`backtest.RECHECK_FIXES`，r5 登記 out_of_scope 補句），不走 DEFAULT_FIXES，判定前後跑都一樣；另跑 `LEGACY_FIXES` 只報告（`legacy_engine_report_only`），跟移除時的數字（`removal_snapshot`）放在一起；結果記 `engine_fixes` |
 
 `Fixes()` 的預設值（全開）不改。r5_recheck 判定完、歸因表出來後，用一個 commit 把 `DEFAULT_FIXES` 改成 `R5_FIXES`
 （連同 tests/test_r5_default_fixes.py）並重跑公布。回歸測試（tests/test_r5_regression.py）兩種預設都跑。
@@ -39,7 +40,8 @@ F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
    - 照登記判定；移除時會改 `config/strategy.json`（removed_by_recheck），`twswing/status.py` 要人照結果改
 3. 判定後一個 commit 把 `DEFAULT_FIXES` 改成 `R5_FIXES`，再跑一般回測（`python -m twswing.research.backtest --db ...`），網站數字換成修正後的引擎（變動對得到歸因表）。
 4. 法人連續買超重驗（`--recheck institutional`）在 F3a 之後才跑；成本照 r3 登記的 RECHECK_COSTS
-   （要不要加「兩張委託各收最低手續費」請分析師決定）。
+   （不加「兩張委託各收最低手續費」：r3 登記的成本不動，要看只另外報告）。引擎明確用 R5_FIXES；
+   結果另有 LEGACY_FIXES 只報告的一組和移除時的數字：R5 對 LEGACY＝引擎修正的差，LEGACY 對移除時＝補完的法人資料（和成本：移除時是 6 折、零股不加收）的差。
 
 ## 已知還沒處理
 

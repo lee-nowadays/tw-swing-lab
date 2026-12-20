@@ -47,7 +47,7 @@ from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
 from twswing.analysis.panel import MARKET_ID, Panel, build_panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, active_patterns, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, Fixes, State, default_fixes
+from twswing.sim.engine import LEGACY_FIXES, MAX_GAP_UP, R5_FIXES, Book, Costs, Engine, Fixes, State, default_fixes
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import (
     CONFIG_PATH, INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, portfolio_defs, run_portfolio,
@@ -85,6 +85,24 @@ RECHECK_MIN_TRADES = 100  # E3a 事件型：樣本內至少幾筆
 RECHECK_MIN_TRADES_HALF = 25  # E3a 事件型：樣本內每一半至少幾筆
 OOS_KILL_PF = 1.0  # E6：任一種樣本外算法獲利因子低於這個就淘汰
 RECHECK_EXTRA_SLIPPAGE = 0.005  # 每邊 0.5%：只報告（E4：持有 ≤ 10 天的另外報），不參與判定
+# 法人重驗的引擎（r5 登記 out_of_scope 補句，分析師第二次程式審查必改）：判定明確用 R5_FIXES，不走 DEFAULT_FIXES
+# （DEFAULT_FIXES 在 r5 判定前後會換，同一個登記檢查不該跟執行日期有關）；另跑 LEGACY_FIXES 只報告、不參與判定。
+RECHECK_FIXES = R5_FIXES
+RECHECK_LEGACY_REPORT_FIXES = LEGACY_FIXES
+# 移除時（第三輪）的數字：git 71f37e7 的 results/backtest.json patterns.institutional（資料到 2026-12-17；
+# 那時法人資料只有曾進前 200 名的股票、修正前的引擎、引擎預設成本（手續費 6 折、零股不加收））。只拿來對照，不參與判定。
+RECHECK_REMOVAL_SNAPSHOT = {
+    "institutional": {
+        "source": "git 71f37e7:results/backtest.json patterns.institutional（第三輪移除時）",
+        "data_through": "2026-12-17", "engine": "修正前（LEGACY_FIXES）", "costs": "引擎預設：手續費 6 折、零股不加收",
+        "in_sample": {"cagr": 0.252, "profit_factor": 1.4, "sharpe": 0.82, "trades": 261},
+        "in_sample_halves": {"first": {"cagr": 0.1557, "profit_factor": 1.32, "trades": 145},
+                             "second": {"cagr": 0.3985, "profit_factor": 1.45, "trades": 116}},
+        "out_of_sample": {"cagr": 0.1044, "profit_factor": 1.22, "trades": 225},
+        "out_of_sample_continuous": {"cagr": 0.068, "profit_factor": 1.23, "trades": 235},
+        "cost_stress_in_sample": {"slippage": 0.003, "cagr": 0.2345, "profit_factor": 1.41, "trades": 257},
+    },
+}
 
 
 # ---------- 讀資料 ----------
@@ -682,30 +700,40 @@ def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) ->
     return out
 
 
-def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> dict:
+def _recheck_runs(ctx: Context, key: str, p: PatternParams, costs: Costs) -> tuple[dict, dict]:
+    """重驗的一組回測：樣本內（和兩半）、2022 起新資金、2015 一路跑切 2022 以後。引擎開關跟著 ctx.fixes。"""
+
+    def go(start, end):
+        strat = ctx.stock_strategy([p])  # 帶 skip_if_stop_capped（第五輪 F8）
+        return engine_for(ctx, strat, costs=costs).run(State(cash=INITIAL_CAPITAL), start, end)
+    curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法（成本不打折）
+    row = {"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),
+           "in_sample_halves": halves(curve, trades, raw=True)}
+    row["out_of_sample"] = stats_of(*go(OOS_START, None), raw=True)
+    curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, costs=costs)
+    return row, cut_stats(curve, trades, OOS_START, None, raw=True)
+
+
+def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print, legacy_report: bool = True) -> dict:
     """移除的型態用 RECHECK_PARAMS 的同一組參數重驗（不搜尋、不調參數），判準是 recheck_judgement
     （第三輪共識：樣本內 E3a 事件型、兩種樣本外 E6、E4 成本壓力），所有回測（含 0050 基準、壓力測試、只報告的
-    0.5%）都用手續費不打折、零股部分每邊另加 0.2% 的 RECHECK_COSTS。全部過才回 paper（可以登記進模擬實驗），沒過就 removed。不改設定檔、不改 kept。"""
+    0.5%）都用手續費不打折、零股部分每邊另加 0.2% 的 RECHECK_COSTS。全部過才回 paper（可以登記進模擬實驗），沒過就 removed。不改設定檔、不改 kept。
+
+    引擎明確用 RECHECK_FIXES（= R5_FIXES，r5 登記 out_of_scope），不走 DEFAULT_FIXES。legacy_report=True 時另用
+    LEGACY_FIXES 跑同一組（同成本）只報告，跟移除時的數字（RECHECK_REMOVAL_SNAPSHOT）放在一起，看得出差異來自
+    補完的法人資料還是引擎修正；不參與判定。"""
     unknown = [k for k in keys if k not in RECHECK_PARAMS]
     if unknown:
         raise ValueError(f"沒有重驗參數：{'、'.join(unknown)}（只有 {'、'.join(RECHECK_PARAMS)}）")
     cfg = dataclasses.replace(cfg, patterns={**cfg.patterns, **{k: RECHECK_PARAMS[k] for k in keys}})
-    ctx = Context(panel, cfg)
+    ctx = Context(panel, cfg, RECHECK_FIXES)
     costs = RECHECK_COSTS
-    bench = bench_0050(panel, costs=costs, raw=True)
+    bench = bench_0050(panel, costs=costs, raw=True, fixes=RECHECK_FIXES)
+    lctx = Context(panel, cfg, RECHECK_LEGACY_REPORT_FIXES) if legacy_report else None
     out = {}
     for key in keys:
         p = RECHECK_PARAMS[key]
-
-        def go(start, end):
-            strat = ctx.stock_strategy([p])  # 帶 skip_if_stop_capped（第五輪 F8）
-            return engine_for(ctx, strat, costs=costs).run(State(cash=INITIAL_CAPITAL), start, end)
-        curve, trades = go(IS_START, IS_END)  # 跟 search_pattern 同樣的跑法（成本不打折）
-        row = {"params": p.to_dict(), "in_sample": stats_of(curve, trades, raw=True),
-               "in_sample_halves": halves(curve, trades, raw=True)}
-        row["out_of_sample"] = stats_of(*go(OOS_START, None), raw=True)
-        curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, costs=costs)
-        continuous = cut_stats(curve, trades, OOS_START, None, raw=True)
+        row, continuous = _recheck_runs(ctx, key, p, costs)
         stress = stress_in_sample(ctx, p, base=costs, raw=True)
         extra = stress_in_sample(ctx, p, base=costs, slippage=RECHECK_EXTRA_SLIPPAGE, raw=True)  # 只報告
         status, reasons, checks = recheck_judgement(row, continuous, stress, bench)
@@ -718,9 +746,21 @@ def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> di
                                     "in_sample": stress},
                     "cost_extra_report_only": {"slippage": RECHECK_EXTRA_SLIPPAGE, "odd_lot_extra": costs.odd_lot_extra,
                                                "in_sample": extra},
-                    "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）",
+                    "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）；"
+                            "引擎明確用 R5_FIXES（r5 登記 out_of_scope）",
                     "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "data_through": str(panel.dates[-1])}
+        if lctx is not None:
+            lrow, lcont = _recheck_runs(lctx, key, p, costs)
+            out[key]["legacy_engine_report_only"] = {
+                "engine_fixes": lctx.fixes.to_dict(), "costs": dataclasses.asdict(costs),
+                "note": "只報告、不參與判定：同一份資料、同一套成本（RECHECK_COSTS），只換成修正前的引擎開關"
+                        "（F3a 跟著成本，兩邊都有）。跟上面比＝引擎修正的差；跟 removal_snapshot 比＝補完的法人資料"
+                        "（和成本）的差",
+                "in_sample": lrow["in_sample"], "in_sample_halves": lrow["in_sample_halves"],
+                "out_of_sample": lrow["out_of_sample"], "out_of_sample_continuous": lcont}
+        if key in RECHECK_REMOVAL_SNAPSHOT:
+            out[key]["removal_snapshot"] = RECHECK_REMOVAL_SNAPSHOT[key]
         log(f"重驗 {key}：IS {row['in_sample']['cagr']:.1%} OOS {row['out_of_sample']['cagr']:.1%}／"
             f"{continuous['cagr']:.1%} → {STATUS_NAMES[status]}（{'；'.join(reasons)}）")
     return out
