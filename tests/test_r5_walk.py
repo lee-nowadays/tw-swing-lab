@@ -226,6 +226,24 @@ def test_half_period_january_transfer_uses_three_sleeves_and_idle_merges_in_janu
     assert W.v_f(w)["pass"]
 
 
+def test_breaker_day_after_half_end_clears_half_follow():
+    """審查小建議 2：半額結束隔天就熔斷（hold0050）→ half_follow 清掉；熔斷恢復後的「補買」不會被誤標「半額結束」。
+    00631L 價格放大 3,000 倍：恢復後買進的零頭現金 > 1%，恢復隔天收盤會有一筆補買單（拿掉 half_follow＝None 會被誤記
+    half_end_topup_t2）。"""
+    d0 = T.bdays("2020-02-03", 520)
+    rec = recover_day(d0, "2020-04-27")
+    hu = next(x for x in d0 if x >= add_months(rec, 6))
+    k = 3000.0
+    lev = {d0[0]: 10 * k, d0[20]: 15 * k, d0[40]: 20 * k, "2020-04-27": 13 * k, nxt(d0, hu): 13 * k * 0.2}
+    d, st = build("2020-02-03", 520, lev)
+    w, _ = walk(st, d, D=0.30)
+    assert [e["date"] for e in kinds(w, "breaker")] == ["2020-04-27", nxt(d, hu)]
+    assert [e["date"] for e in kinds(w, "merge_half") if e["why"] == "半額結束"] == [hu]
+    assert kinds(w, "recover")[-1]["date"] == recover_day(d, nxt(d, hu))
+    assert not kinds(w, "half_end_topup_t2")
+    assert {t.date for t in fills(w) if t.reason == "半額結束"} == {nxt(d, hu)}
+
+
 def test_policy_and_r4_rebalance_agree_three_sleeves_and_zero_weight():
     """三份：量化合計在 1% 內但一小份偏離 > 1% → 兩邊都不是 small；權重 0 那份 ≥ 1% 同樣。"""
     d = T.bdays("2021-01-04", 3)
@@ -518,8 +536,11 @@ def test_bootstrap_cell_picks_closest_and_user_line_runs_shape():
     assert W.bootstrap_cell(saved, 0.9)["cell"] == "P_gt_50"
     d, st = _d_scenario()
     t = T.tg(d, [LEVERED] * len(d))
-    runs = W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015="（兩位定的那句話）")
-    assert set(runs) == {"B", "C", "note_2015"} and runs["note_2015"] == "（兩位定的那句話）"
+    reg = json.loads(W.REG_PATH.read_text(encoding="utf-8"))
+    note = reg["user_line_run"]["note_2015"]
+    runs = W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash")
+    assert set(runs) == {"B", "C", "note_2015"} and runs["note_2015"] == note  # 讀登記原文（登記修訂 1）
+    assert W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015=note)["note_2015"] == note
     assert all(set(runs[k]) == {"main", "yearly_d"} for k in ("B", "C"))
     assert kinds(runs["C"]["main"], "breaker")[0]["line"] == "H"
     # 建議 6、8：轉長期要等修正 1 的小修正；2015 那句話沒定不跑；答案檔沒 commit 不准另跑
@@ -527,6 +548,10 @@ def test_bootstrap_cell_picks_closest_and_user_line_runs_shape():
         W.user_line_runs(st, t, {2021: 0.3}, 0.25, "long", note_2015="x")
     with pytest.raises(ValueError):
         W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015=" ")
+    with pytest.raises(ValueError):  # 和登記不同一字就不跑
+        W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", note_2015=note + "。")
+    with pytest.raises(ValueError):  # 登記裡沒有那句話就不跑
+        W.user_line_runs(st, t, {2021: 0.3}, 0.25, "cash", reg={"user_line_run": {}})
     if not W.ANSWERS_PATH.exists():
         with pytest.raises(r4.R4Abort):
             W.user_line_preflight()
@@ -553,6 +578,33 @@ def test_registration_hardcoded_sha_and_committed_alone():
     assert am_files == ["config/account_policy.json", "docs/adv3-amend1.md", "src/twswing/sim/policy.py",
                         "tests/test_policy.py"]
     assert reg["x_lines"]["values"] == [0.2, 0.3, 0.4, 0.5, 0.6]
+
+
+def test_registration_revision_1_committed_alone_before_any_result():
+    """登記修訂 1：主跑前單獨 commit（只有登記檔和 docs），那時 results/ 沒有任何 r5 檔；之後登記沒再改。"""
+    log = _git("log", "--format=%H", "--", "config/r5_b_registration.json").splitlines()
+    if not log:
+        pytest.skip("不在 git 裡")
+    assert log == [W.REG_REV_COMMIT, W.REG_COMMIT]
+    files = _git("show", "--name-only", "--format=", W.REG_REV_COMMIT).splitlines()
+    assert sorted(files) == ["config/r5_b_registration.json", "docs/r5_b_registration.md"]
+    tree = _git("ls-tree", "-r", "--name-only", W.REG_REV_COMMIT, "results/").splitlines()
+    assert not [f for f in tree if "r5" in f]
+    reg = json.loads(W.REG_PATH.read_text(encoding="utf-8"))
+    assert "14" in reg["limits"] and "half_end_topup_t2" in reg["limits"]["14"]
+    assert {"review_same_day_breaker", "breaker_trade_label"} <= set(reg["half_period"])
+    assert {"note_2015", "dest_long_gate"} <= set(reg["user_line_run"])
+
+
+def test_direction_check_tolerates_tiny_amount():
+    """審查小建議 1：|amount| < 總值 0.1% 時不比正負，只核 |qf − amount| 在相抵殘差內。"""
+    total = 1_000_000.0
+    assert W.direction_ok(0.0, 300.0, total, 2)  # 量化內部相抵做完、量化合計幾乎剛好在目標：qf＝0 不中止
+    assert W.direction_ok(-50.0, 300.0, total, 2)
+    assert not W.direction_ok(-25_000.0, 300.0, total, 2)  # 超過相抵殘差（2 份 × 1%）
+    assert W.direction_ok(40_000.0, 50_000.0, total, 2)
+    assert not W.direction_ok(-1.0, 50_000.0, total, 2)  # 一般情況照舊比正負
+    assert not W.direction_ok(1.0, -5_000.0, total, 2)
 
 
 def test_preflight_refuses_existing_output(tmp_path, monkeypatch):

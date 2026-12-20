@@ -50,8 +50,9 @@ from twswing.sim.policy import (
 
 ROOT = Path(__file__).resolve().parents[3]
 REG_PATH = ROOT / "config" / "r5_b_registration.json"
-REG_SHA256 = "e2132ef50ea32e2936ce7d1dd74786f13559243494473b81870c21c1a1c90942"
-REG_COMMIT = "6a2d92e4a540c1ac19d677a291cf25f2ce30b4a5"
+REG_SHA256 = "3542db7a9a0b6b04dd3b56f4d6e01aaca6e806bd99bcbe22f91239bbe6eea4e8"  # 登記修訂 1 之後
+REG_COMMIT = "6a2d92e4a540c1ac19d677a291cf25f2ce30b4a5"  # 原登記
+REG_REV_COMMIT = "223f6c4030f9e8ea98f496eb97210f8985507003"  # 登記修訂 1（主跑前、沒有任何結果）
 RESULT_PATH = ROOT / "results" / "r5_b_replay.json"
 SHA_PATH = ROOT / "results" / "r5_b_replay.json.sha256"
 X_PATH = ROOT / "results" / "r5_b_replay_x.json"
@@ -72,6 +73,19 @@ ETF_STRAT = Strat("etf", S_REF, D_MAIN, etf_type=True, phase="full", groups={"et
 
 class WalkAbort(RuntimeError):
     """規格要求「不符就中止」的情況（assert 對不上、驗證沒過）。"""
+
+
+DIR_TINY = 0.001  # |amount| < 總值 0.1% 時不比正負（審查小建議 1）
+
+
+def direction_ok(qf: float, amount: float, total: float, n_quant: int) -> bool:
+    """年度轉帳做完後：實際量化淨流入 qf 和 policy 的 amount 方向一致。
+
+    |amount| < 總值 0.1%（例如量化內部兩小份相抵做完、量化合計幾乎剛好在目標）時正負可能因一股價格、手續費反號：
+    只核 |qf − amount| 在相抵殘差內（r4_rebalance 每份剩下的偏離 < 總值 1%，量化有 n_quant 份）。"""
+    if abs(amount) < DIR_TINY * total:
+        return abs(qf - amount) <= n_quant * MIN_DRIFT * total
+    return (qf > 0) == (amount > 0)
 
 
 # ---------------------------------------------------------------- 份
@@ -662,7 +676,8 @@ class Walk:
                 raise WalkAbort(f"{day} 年度轉帳各份進出合計不是 0")
             qf = sum(x for s, x in zip(self.sleeves, f) if s.quant)
             lf = sum(x for s, x in zip(self.sleeves, f) if not s.quant)
-            if pol["skipped"] is not None or (qf > 0) != (pol["amount"] > 0):
+            if pol["skipped"] is not None or not direction_ok(qf, pol["amount"], total,
+                                                              sum(1 for s in self.sleeves if s.quant)):
                 raise WalkAbort(f"{day} 年度轉帳實際量化淨流入方向和 policy 的 amount 對不上")
             out["flows"] = (qf, qv, lf, lv)
             out["post"] = (sum(a + c for s, a, c in zip(self.sleeves, after, loss) if s.quant),
@@ -1238,19 +1253,28 @@ def user_line_preflight(root: Path = ROOT) -> None:
         raise R4Abort(f"{rel} 還沒 commit：不准另跑")
 
 
-def user_line_runs(setup: Setup, targets, dsched: dict, H: float, dest: str, note_2015: str) -> dict:
+def user_line_runs(setup: Setup, targets, dsched: dict, H: float, dest: str, note_2015: str | None = None,
+                   reg: dict | None = None) -> dict:
     """第 7 節第 3 步（使用者答了第 2、3 題、存檔並 commit 之後才准呼叫，見 user_line_preflight）：同登記、只換 H、dest，
     方案 B、C 的主跑和逐年 D 版各一次。
     dest="long"（N6）：判斷 9 的修正 1 小修正（unit_nav 相對容忍）兩位簽完、重新登記 blob 之前不准跑。
     note_2015：逐年 D 版加上 H 時 2015 會有警戒（alert_line(H, inf)＝0.5H），和限制 1「2015 全年沒有警戒」字面不一致；
-    另跑前兩位先定的那一句話，原文寫進輸出（審查建議 8）。沒有就不跑。"""
+    那句話已寫進登記 user_line_run.note_2015（登記修訂 1），這裡一律讀登記原文寫進輸出；呼叫時另給的話要和登記
+    一字相同，否則不跑。reg 不給就讀登記檔並核 REG_SHA256。"""
     if dest not in ("cash", "long"):
         raise ValueError("dest 只有 cash／long")
     if dest == "long":
         raise WalkAbort("轉長期另跑要等修正 1 的小修正簽完、重新登記 blob")
-    if not (note_2015 or "").strip():
-        raise ValueError("逐年 D 版加 H 的 2015 警戒那句話還沒定（兩位簽），不跑")
-    out = {"note_2015": note_2015.strip()}
+    if reg is None:
+        reg, reg_sha = load_registration()
+        if reg_sha != REG_SHA256:
+            raise R4Abort("登記檔 sha256 跟寫死的不同：不跑")
+    registered = (reg.get("user_line_run", {}).get("note_2015") or "").strip()
+    if not registered:
+        raise ValueError("登記裡沒有逐年 D 版加 H 的 2015 那句話，不跑")
+    if note_2015 is not None and note_2015.strip() != registered:
+        raise ValueError("note_2015 跟登記 user_line_run.note_2015 不同，不跑")
+    out = {"note_2015": registered}
     for plan, q in (("B", 0.3), ("C", 0.5)):
         out[plan] = {"main": run_walk(setup, targets, WalkCfg(q=q, H=H, dest=dest, name=f"{plan}_user_main")),
                      "yearly_d": run_walk(setup, targets, WalkCfg(q=q, H=H, dest=dest, d_schedule=dsched,
