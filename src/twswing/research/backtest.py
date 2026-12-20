@@ -47,7 +47,7 @@ from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
 from twswing.analysis.panel import MARKET_ID, Panel, build_panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, active_patterns, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, Fixes, State
+from twswing.sim.engine import MAX_GAP_UP, Book, Costs, Engine, Fixes, State, default_fixes
 from twswing.sim.metrics import summarize
 from twswing.sim.portfolios import (
     CONFIG_PATH, INITIAL_CAPITAL, Context, StrategyConfig, engine_for, new_state, portfolio_defs, run_portfolio,
@@ -465,7 +465,9 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
     result: dict = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "data_through": str(panel.dates[-1]), "periods": {"in_sample": [IS_START, IS_END],
                                                                     "out_of_sample": [OOS_START, str(panel.dates[-1])]},
-                    "has_stocks": has_stocks}
+                    "has_stocks": has_stocks,
+                    # 第五輪：一般回測用的引擎修正開關（r5_recheck 判定前是 LEGACY_FIXES，見 sim/engine.py DEFAULT_FIXES）
+                    "engine_fixes": default_fixes().to_dict()}
 
     if search:
         best, etf_rows = search_etf(panel, regime)
@@ -710,7 +712,7 @@ def recheck(panel: Panel, cfg: StrategyConfig, keys: list[str], log=print) -> di
         out[key] = {"name": PATTERNS[key][1], "best": row, "status": status, "status_reasons": reasons,
                     "checks": checks, "criteria": "第三輪共識：E3a 事件型＋兩種樣本外 E6＋E4 成本壓力；手續費不打折，"
                                                      "零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%（含壓力測試和只報告的 0.5%）",
-                    "costs": dataclasses.asdict(costs), "bench_0050": bench,
+                    "costs": dataclasses.asdict(costs), "bench_0050": bench, "engine_fixes": ctx.fixes.to_dict(),
                     "out_of_sample_continuous": continuous,
                     "cost_stress": {"slippage": STRESS_SLIPPAGE, "odd_lot_extra": costs.odd_lot_extra,
                                     "in_sample": stress},

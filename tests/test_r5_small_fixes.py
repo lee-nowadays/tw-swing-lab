@@ -5,7 +5,7 @@ import pytest
 
 from twswing.analysis.etf import EtfStrategy
 from twswing.analysis.panel import build_panel
-from twswing.sim.engine import LEGACY_FIXES, Book, Costs, Engine, Order, Position, State
+from twswing.sim.engine import LEGACY_FIXES, R5_FIXES, Book, Costs, Engine, Order, Position, State
 
 COLS = ["stock_id", "date", "open", "high", "low", "close", "volume", "turnover"]
 
@@ -25,7 +25,7 @@ def book_of(sid, closes, missing=()):
     return Book(build_panel(pd.DataFrame(rows, columns=COLS)))
 
 
-@pytest.mark.parametrize("fixes,negative", [(None, False), (LEGACY_FIXES, True)])
+@pytest.mark.parametrize("fixes,negative", [(R5_FIXES, False), (LEGACY_FIXES, True), (None, True)])
 def test_cash_never_goes_negative(fixes, negative):
     # 現金 2,000、股價 5.03：最低手續費 20 元比預留的多，舊做法只扣一股，現金 −8.8 元
     book = book_of("1234", [5.03] * 3)

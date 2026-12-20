@@ -17,7 +17,7 @@ from twswing.analysis.etf import EtfRule, EtfStrategy, on_signal, target_assets
 from twswing.analysis.panel import Panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_TOP_N, Features, PatternParams, active_patterns
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
-from twswing.sim.engine import Book, Costs, Engine, Fixes, Order, State, Trade
+from twswing.sim.engine import Book, Costs, Engine, Fixes, Order, State, Trade, default_fixes
 from twswing.sim.stock_strategy import StockStrategy
 from twswing.status import is_removed_pattern
 
@@ -95,12 +95,13 @@ class StrategyConfig:
 
 
 class Context:
-    """一次算好燈號、ETF 目標、個股指標，給所有組合共用。fixes：第五輪引擎修正的開關（預設全開，見 sim/engine.py）。"""
+    """一次算好燈號、ETF 目標、個股指標，給所有組合共用。fixes：第五輪引擎修正的開關。沒給用 engine.DEFAULT_FIXES
+    （r5_recheck 判定前 = LEGACY_FIXES）；重驗用 R5_FIXES、模擬帳戶和每天候選用 FORWARD_FIXES，見 sim/engine.py。"""
 
     def __init__(self, panel: Panel, cfg: StrategyConfig, fixes: Fixes | None = None):
         self.panel = panel
         self.cfg = cfg
-        self.fixes = fixes or Fixes()
+        self.fixes = fixes if fixes is not None else default_fixes()
         self.book = Book(panel)
         regime = compute_regime(panel, cfg.regime)
         self.etf_on = on_signal(cfg.etf_rule, panel.market, regime["score"])

@@ -14,6 +14,7 @@ import pytest
 
 from twswing.analysis.panel import build_panel
 from twswing.research import backtest as bt
+from twswing.sim import engine
 from twswing.sim.portfolios import Context, StrategyConfig, new_state, run_portfolio
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,8 +31,20 @@ def market_panel():
 
 
 @pytest.fixture(scope="module")
-def ctx():
-    return Context(market_panel(), StrategyConfig.load(ROOT / "config" / "strategy.json"))
+def panel():
+    return market_panel()
+
+
+# 一般路徑的預設（engine.DEFAULT_FIXES）兩種都跑：現在的 LEGACY_FIXES（r5_recheck 判定前）和之後要切的 R5_FIXES。
+# Context、bench_0050 都不給 fixes，走預設那條路（分析師程式審查第 3 點）
+@pytest.fixture(scope="module", params=["LEGACY_FIXES", "R5_FIXES"])
+def ctx(request, panel):
+    mp = pytest.MonkeyPatch()
+    mp.setattr(engine, "DEFAULT_FIXES", getattr(engine, request.param))
+    c = Context(panel, StrategyConfig.load(ROOT / "config" / "strategy.json"))
+    assert c.fixes is getattr(engine, request.param)
+    yield c
+    mp.undo()
 
 
 def rerun(pid: str, ctx: Context) -> dict:
@@ -50,3 +63,4 @@ def test_etf_groups_match_published_exactly(pid, ctx):
 
 def test_bench_0050_matches_published_exactly(ctx):
     assert bt.bench_0050(ctx.panel) == PUBLISHED["bench_0050"]
+

@@ -31,7 +31,7 @@ from twswing.analysis.panel import ETF_IDS, MARKET_ID, build_panel
 from twswing.analysis.patterns import PATTERNS
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.data.finmind import FinMindClient
-from twswing.sim.engine import State, Trade
+from twswing.sim.engine import FORWARD_FIXES, State, Trade, default_fixes
 from twswing.sim.portfolios import CONFIG_PATH, Context, StrategyConfig, new_state, portfolio_defs, run_portfolio
 from twswing.universe import is_common_stock
 from twswing.sim.paper import actions_by_date, catch_up_days, daily_contexts, rule_reason
@@ -321,9 +321,19 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     if len(panel.dates) == 0 or str(panel.dates[-1]) != day:
         raise RuntimeError(f"資料庫沒有 {day} 的加權指數")
     cfg = StrategyConfig.load(CONFIG_PATH)
-    ctx = Context(panel, cfg)
-    # 模擬帳戶、模擬組合一次補好幾天時，每天用「資料到那天為止」重建的 Context（第五輪 F4b；兩邊共用快取）
-    ctx_for = daily_contexts(lambda d: ctx if d == day else Context(load_panel(engine, d), cfg))
+    # 第五輪（分析師程式審查第 3 點）：每天的個股候選和模擬帳戶（往前跑、E9 前瞻紀錄）用修正後的引擎 FORWARD_FIXES，
+    # 網站「模擬組合」要跟 results/backtest.json 對得起來，用一般路徑的預設（r5_recheck 判定前 = LEGACY_FIXES）
+    ctx = Context(panel, cfg, FORWARD_FIXES)
+    pctx = ctx if default_fixes() == FORWARD_FIXES else Context(panel, cfg)
+    # 模擬帳戶、模擬組合一次補好幾天時，每天用「資料到那天為止」重建的 Context（第五輪 F4b）；同一天的資料只讀一次
+    panels = {day: panel}
+
+    def panel_for(d: str):
+        if d not in panels:
+            panels[d] = load_panel(engine, d)
+        return panels[d]
+    ctx_for = daily_contexts(lambda d: ctx if d == day else Context(panel_for(d), cfg, FORWARD_FIXES))
+    pctx_for = daily_contexts(lambda d: pctx if d == day else Context(panel_for(d), cfg, pctx.fixes))
     market, picks = build_today(ctx)
     db.upsert(engine, db.market_daily, [market])
     with engine.begin() as conn:
@@ -336,7 +346,7 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
         print(f"{day} 資料不完整：模擬帳戶和模擬組合先不往前跑，單留著，補齊後再跑", flush=True)
         return market
     try:  # 模擬組合出錯不影響燈號、買點和模擬帳戶
-        step_portfolios(engine, ctx, day, ctx_for)
+        step_portfolios(engine, pctx, day, pctx_for)
         db.set_kv(engine, "portfolios_error", None)
     except Exception:  # noqa: BLE001
         print(f"模擬組合沒更新：{traceback.format_exc()}", flush=True)

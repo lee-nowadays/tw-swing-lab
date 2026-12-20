@@ -7,7 +7,7 @@ import pytest
 from twswing.analysis.panel import build_panel
 from twswing.analysis.patterns import Features, PatternParams
 from twswing.sim.diagnostics import halted_holdings, stuck_positions
-from twswing.sim.engine import LEGACY_FIXES, Book, Costs, Engine, Fixes, Position, State
+from twswing.sim.engine import LEGACY_FIXES, R5_FIXES, Book, Costs, Engine, Fixes, Position, State
 from twswing.sim.stock_strategy import StockStrategy
 
 COLS = ["stock_id", "date", "open", "high", "low", "close", "volume", "turnover"]
@@ -29,7 +29,7 @@ def make(paths, vols, drop=None, delisted=None):
     return build_panel(pd.DataFrame(rows, columns=COLS), stocks=stocks)
 
 
-def run(panel, fixes=None, delist_value="last_close"):
+def run(panel, fixes=R5_FIXES, delist_value="last_close"):
     book = Book(panel)
     strat = StockStrategy(book, Features(panel, universe_top_n=0), P, pd.Series(1.0, index=panel.dates), 1)
     eng = Engine(book, strat, Costs(), stop_mode="close", fixes=fixes, delist_value=delist_value)

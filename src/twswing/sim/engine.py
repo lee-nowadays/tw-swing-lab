@@ -21,6 +21,8 @@
 還原價的「開盤 ÷ 前一天收盤」剛好等於實際「開盤 ÷ 參考價」，所以用還原價判斷漲跌停是對的。
 2015-06-01 以前台股漲跌幅是 7%，之後是 10%。
 
+第五輪修正（F1、F2、F6）的開關見 Fixes。Engine／Context 沒給 fixes 時用 DEFAULT_FIXES（r5_recheck 判定前 = LEGACY_FIXES，
+一般回測、網站模擬組合）；模擬帳戶和每天候選用 FORWARD_FIXES（= R5_FIXES）；重驗和診斷明確用 R5_FIXES。
 下市（第五輪 F1）：正式下市（Panel.delisted，來自 stocks.delisted_on，公告就知道）的持股，
 在第一個 ≥ 下市日的交易日開盤前，用最後一個有成交的收盤價出場（手續費＋證交稅，不加滑價），記成交、釋出格子。
 只處理下市日以前買進的持股（下市日以後還買得到，代表那時還在交易，不是下市）；只在第一個 ≥ 下市日的交易日判斷一次：
@@ -51,7 +53,8 @@ from twswing.analysis.panel import ETF_IDS, Panel
 
 @dataclass(frozen=True)
 class Fixes:
-    """第五輪引擎修正的開關。預設全開；變動歸因表要每個單獨打開跑一次，LEGACY（全關）就是修正前的引擎。
+    """第五輪引擎修正的開關。Fixes() 是全開（不要改；一般路徑沒給 fixes 時用 DEFAULT_FIXES，見下面）；
+    變動歸因表要每個單獨打開跑一次，LEGACY（全關）就是修正前的引擎。
     F3a（零股用實際股數）跟著成本走（Costs.odd_lot_extra > 0 才有差），F3b 是成交選項（Engine 的 odd_fill）。"""
     delist_exit: bool = True  # F1：正式下市的持股在下市日出場
     ma_traded_days: bool = True  # F2：個股均線只算有成交的日子（analysis/patterns.py 的 Features.ma）
@@ -65,6 +68,17 @@ LEGACY_FIXES = Fixes(delist_exit=False, ma_traded_days=False, cash_floor=False)
 # 第五輪重驗登記的修正（F1、F2、F6 全開）。r5_recheck、r5_diagnostics 明確用這個，不靠 Fixes() 的預設值；
 # r5_recheck.check_registration 會比對登記 engine.fixes 列的修正跟這裡一致，對不上就拒絕執行。
 R5_FIXES = Fixes(delist_exit=True, ma_traded_days=True, cash_floor=True)
+# 一般路徑（Context／Engine 沒給 fixes 時：backtest.run／backtest --db、網站「模擬組合」daily.step_portfolios）用的預設。
+# r5_recheck 照登記判定、變動歸因表出來以前 = LEGACY_FIXES（不在判定前先露出修正後的個股數字；分析師程式審查第 3 點），
+# 判定後用一個 commit 改成 R5_FIXES 並重跑公布。要改就改這裡，不要改 Fixes() 的預設值（重驗、歸因表、測試把它當「全開」）。
+DEFAULT_FIXES = LEGACY_FIXES
+# 往前跑的（模擬帳戶 E9 前瞻紀錄、每天網站的個股候選）用修正後的引擎，跟 N2 成本同一天切換（web/daily.py 明確傳）。
+FORWARD_FIXES = R5_FIXES
+
+
+def default_fixes() -> Fixes:
+    """一般路徑沒給 fixes 時用的（執行時才讀 DEFAULT_FIXES，回歸測試兩種預設都跑）。"""
+    return DEFAULT_FIXES
 
 
 @dataclass(frozen=True)
@@ -272,7 +286,7 @@ class Engine:
         if delist_value not in ("last_close", "zero"):
             raise ValueError(delist_value)
         self.odd_fill = odd_fill
-        self.fixes = fixes or Fixes()
+        self.fixes = fixes if fixes is not None else default_fixes()
         self.delist_value = delist_value
         self.halted_days: Counter = Counter()  # (股票, 進場日) → 持有中沒有收盤價的天數（診斷用）
         self.delist_still_trading: list[dict] = []  # 有 delisted_on、但下市日當天還有開盤價（不強制出場，診斷用）

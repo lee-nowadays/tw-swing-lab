@@ -5,7 +5,7 @@ import pandas as pd
 
 from twswing.analysis.panel import build_panel
 from twswing.analysis.patterns import Features, PatternParams
-from twswing.sim.engine import LEGACY_FIXES, Book, Costs, Engine, Fixes, State
+from twswing.sim.engine import LEGACY_FIXES, R5_FIXES, Book, Costs, Engine, Fixes, State
 from twswing.sim.portfolios import Context, StrategyConfig
 from twswing.sim.stock_strategy import StockStrategy
 
@@ -75,5 +75,6 @@ def test_context_follows_fixes():
     prices, inst, rev, info = fake_universe(10, start="2023-01-01")
     panel = build_panel(prices, None, inst, rev, info)
     cfg = StrategyConfig.load()
-    assert Context(panel, cfg).features.ma_traded_days and Fixes().ma_traded_days
+    assert Context(panel, cfg, R5_FIXES).features.ma_traded_days and Fixes().ma_traded_days
+    assert not Context(panel, cfg).features.ma_traded_days  # 一般路徑預設 LEGACY_FIXES（r5_recheck 判定前）
     assert not Context(panel, cfg, LEGACY_FIXES).features.ma_traded_days

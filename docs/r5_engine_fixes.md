@@ -4,11 +4,11 @@
 
 ## 修正和開關
 
-| 項目 | 程式 | 預設 | 關掉的方法（變動歸因表用） |
+| 項目 | 程式 | 開關／預設 | 關掉的方法（變動歸因表用） |
 |---|---|---|---|
-| F1 下市出場 | Engine.exit_delisted；Panel.delisted 從 stocks.delisted_on 讀 | 開 | `Fixes(delist_exit=False)` |
-| F2 均線只算有成交的日子 | Features.ma | 開 | `Fixes(ma_traded_days=False)` |
-| F6 現金不變負 | Engine 買進往下扣股數 | 開 | `Fixes(cash_floor=False)` |
+| F1 下市出場（只處理下市日以前買的；下市日當天還有開盤價的不算正式下市，不強制出場、記 delist_still_trading） | Engine.exit_delisted；Panel.delisted 從 stocks.delisted_on 讀 | 見下面 | `Fixes(delist_exit=False)` |
+| F2 均線只算有成交的日子 | Features.ma | 見下面 | `Fixes(ma_traded_days=False)` |
+| F6 現金不變負 | Engine 買進往下扣股數 | 見下面 | `Fixes(cash_floor=False)` |
 | F3a 零股用實際股數 | Costs.odd_lot／real_odd、Book.real_factor | 跟著成本：odd_lot_extra > 0 才有差 | 用引擎預設成本（零股不加收） |
 | 兩張委託各收最低手續費 | Costs.odd_lot_separate_order | 關（判定成本、模擬帳戶開） | — |
 | F3b 2020-10-26 以前零股盤後 | Engine(odd_fill="after_hours_before_2020") | 關 | 預設 "open" |
@@ -17,7 +17,18 @@
 | N1 重驗直接決定去留 | research/r5_recheck.py；StrategyConfig.removed_by_recheck | — | — |
 | N2 模擬帳戶共識成本 | sim.paper.PAPER_COSTS | 開 | — |
 
-`LEGACY_FIXES`（sim/engine.py）是三個開關全關，就是修正前的引擎。`Context(panel, cfg, fixes)` 帶著走。
+`LEGACY_FIXES`（sim/engine.py）是三個開關全關，就是修正前的引擎；`R5_FIXES` 是登記的全開。`Context(panel, cfg, fixes)` 帶著走。
+
+F1／F2／F6 誰用哪一套（分析師程式審查第 3 點）：
+
+| 路徑 | 用的開關 |
+|---|---|
+| 一般回測（`backtest.run`／`backtest --db`，寫 results/backtest.json）、網站「模擬組合」（daily.step_portfolios） | 沒給 fixes → `DEFAULT_FIXES`，**r5_recheck 判定前 = LEGACY_FIXES**；結果檔記 `engine_fixes` |
+| 模擬帳戶（E9 前瞻紀錄）、每天網站的個股候選 | `FORWARD_FIXES`（= R5_FIXES），web/daily.py 明確傳；跟 N2 成本同一天切換 |
+| r5_recheck、r5_diagnostics | 明確用 `R5_FIXES`／`LEGACY_FIXES`；check_registration 比對登記的 F1／F2／F6 |
+
+`Fixes()` 的預設值（全開）不改。r5_recheck 判定完、歸因表出來後，用一個 commit 把 `DEFAULT_FIXES` 改成 `R5_FIXES`
+（連同 tests/test_r5_default_fixes.py）並重跑公布。回歸測試（tests/test_r5_regression.py）兩種預設都跑。
 
 ## 1 月的步驟（有資料庫以後）
 
@@ -26,7 +37,7 @@
    - 看 F5 的結果決定要不要擴大除權息下載範圍（要的話先補資料再往下）
 2. 重驗：`python -m twswing.research.r5_recheck --db data/twswing.sqlite` → `results/r5_recheck.json`
    - 照登記判定；移除時會改 `config/strategy.json`（removed_by_recheck），`twswing/status.py` 要人照結果改
-3. 一般回測照舊跑（`python -m twswing.research.backtest --db ...`），網站數字換成修正後的引擎。
+3. 判定後一個 commit 把 `DEFAULT_FIXES` 改成 `R5_FIXES`，再跑一般回測（`python -m twswing.research.backtest --db ...`），網站數字換成修正後的引擎（變動對得到歸因表）。
 4. 法人連續買超重驗（`--recheck institutional`）在 F3a 之後才跑；成本照 r3 登記的 RECHECK_COSTS
    （要不要加「兩張委託各收最低手續費」請分析師決定）。
 
