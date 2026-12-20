@@ -18,7 +18,7 @@ def panel():
 
 
 def _spy(monkeypatch):
-    seen = {"ctx": [], "bench": [], "engine": [], "portfolio": []}
+    seen = {"ctx": [], "bench": [], "engine": [], "engine_costs": [], "portfolio": [], "portfolio_costs": []}
     real_ctx, real_bench, real_eng, real_port = bt.Context, bt.bench_0050, bt.engine_for, bt.run_portfolio
 
     def spy_ctx(panel, cfg, fixes=None):
@@ -31,10 +31,12 @@ def _spy(monkeypatch):
 
     def spy_eng(ctx, strat, costs=None, **kw):
         seen["engine"].append((ctx.fixes, costs.slippage if costs else None))
+        seen["engine_costs"].append((ctx.fixes, costs))
         return real_eng(ctx, strat, costs=costs, **kw)
 
     def spy_port(pid, ctx, *a, **k):
         seen["portfolio"].append(ctx.fixes)
+        seen["portfolio_costs"].append(k.get("costs"))
         return real_port(pid, ctx, *a, **k)
     monkeypatch.setattr(bt, "Context", spy_ctx)
     monkeypatch.setattr(bt, "bench_0050", spy_bench)
@@ -67,6 +69,9 @@ def test_legacy_report_only_runs_beside_the_judgement(panel, monkeypatch, defaul
     # 壓力測試、只報告的 0.5% 只用判定的引擎；LEGACY 只跑基本成本的那幾段
     assert all(f is R5_FIXES for f, s in seen["engine"] if s != bt.RECHECK_COSTS.slippage)
     assert sum(f is LEGACY_FIXES for f, _ in seen["engine"]) == 2 and seen["portfolio"] == [R5_FIXES, LEGACY_FIXES]
+    # LEGACY 只換引擎開關：成本跟判定同一套 RECHECK_COSTS（差異只來自引擎）
+    assert all(c == bt.RECHECK_COSTS for f, c in seen["engine_costs"] if f is LEGACY_FIXES)
+    assert seen["portfolio_costs"] == [bt.RECHECK_COSTS, bt.RECHECK_COSTS]
     r = out["institutional"]
     assert r["engine_fixes"] == R5_FIXES.to_dict()
     leg = r["legacy_engine_report_only"]
