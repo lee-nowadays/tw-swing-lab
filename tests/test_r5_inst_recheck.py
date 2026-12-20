@@ -93,3 +93,24 @@ def test_legacy_report_does_not_change_the_judgement(panel):
 def test_recheck_engine_constants():
     assert bt.RECHECK_FIXES is R5_FIXES and bt.RECHECK_LEGACY_REPORT_FIXES is LEGACY_FIXES
     assert bt.RECHECK_REMOVAL_SNAPSHOT["institutional"]["in_sample"]["trades"] == 261
+
+
+def test_legacy_report_fields_come_from_the_legacy_run(panel, monkeypatch):
+    # 分析師第三次審查建議 1：LEGACY 只報告那組的四個欄位真的取自 LEGACY 那次 _recheck_runs，不是抄 R5 那組。
+    # LEGACY 那次回傳記號值（合成資料上兩組可能剛好一樣，比數字分不出來）；判定那組照常跑
+    real = bt._recheck_runs
+    mark = {"in_sample": "L-is", "in_sample_halves": "L-halves", "out_of_sample": "L-oos"}
+    calls = []
+
+    def spy(ctx, key, p, costs):
+        calls.append(ctx.fixes)
+        if ctx.fixes is LEGACY_FIXES:
+            return dict(mark, params=p.to_dict()), "L-continuous"
+        return real(ctx, key, p, costs)
+    monkeypatch.setattr(bt, "_recheck_runs", spy)
+    r = bt.recheck(panel, StrategyConfig.load(), ["institutional"], log=lambda m: None)["institutional"]
+    assert calls == [R5_FIXES, LEGACY_FIXES]
+    leg = r["legacy_engine_report_only"]
+    assert {k: leg[k] for k in mark} == mark and leg["out_of_sample_continuous"] == "L-continuous"
+    # 判定那組沒被記號值碰到
+    assert all(r["best"][k] != v for k, v in mark.items()) and r["out_of_sample_continuous"] != "L-continuous"
