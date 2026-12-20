@@ -1,0 +1,80 @@
+{
+ "round": 5,
+ "name": "引擎修正後重驗新高突破（r5 recheck）",
+ "registered_on": "2026-12-20",
+ "status_at_registration": "只登記，還沒跑。本機沒有個股資料；引擎修正（F1、F2、F3a、F3b、F6、F7、N1）在這個 commit 之後才寫，任何用修正後引擎跑出來的個股數字都還不存在",
+ "basis": ["review/r5/A-trader-audit.md（交易員稽核）", "review/r5/A-analyst-review.md 第 3 節（分析師覆核：判定程序）",
+           "review/r5/A-trader-reply.md（交易員表態：分析師沒寫死的細節）"],
+ "target": {
+  "pattern": "breakout",
+  "params": {"pattern": "breakout", "trail_ma": 50, "max_stop": 0.1, "opts": {"n": 60, "vol": 1.5}},
+  "rule": "用凍結參數（config/strategy.json 現在的那一組，也就是上面這組），不跑格點、不換參數、不調參數；設定檔的參數跟這裡不同就拒絕執行",
+  "fixed_by_config": {"max_positions": 5, "universe_top_n": 250, "stop_mode": "close", "stocks_follow_light": false,
+                      "skip_if_stop_capped": false, "rebalance": "none", "core_weight": 0.7}
+ },
+ "engine": {
+  "version": "同一個引擎版本，F1、F2、F3a、F6、F7、N1 全部打開；F3b 是成交選項，(B) 才打開",
+  "fixes": {
+   "F1": "正式下市（stocks.delisted_on）的持股：在第一個 ≥ delisted_on 的交易日開盤前，用最後一個有成交的收盤出場並記成交（手續費＋證交稅，不加滑價）。長期停牌、之後恢復的不強制出場",
+   "F2": "個股均線（Features.ma）只算有成交的日子（每檔先 dropna 再 rolling n，沒成交的日子維持 NaN），跟網站 api.py 一樣；regime 不動",
+   "F3a": "零股加收用實際股數算：實際成交價 = 還原成交價 × 成交當天 raw_close ÷ close；實際股數 = round(成交金額 ÷ 實際成交價)；持倉股數照舊",
+   "F6": "買進時往下扣股數直到現金付得起（不再只扣一股），現金不會變負",
+   "F7": "判定一律用不四捨五入的數字（raw）",
+   "N1": "這份登記的判定直接決定去留，不經過一般回測的凍結機制（不會被寫成「只報告、不換」）"
+  }
+ },
+ "costs": {
+  "name": "共識基本成本（第三輪共識、r3 登記、法人重驗同一套），加兩張委託各收最低手續費",
+  "commission_rate": 0.001425,
+  "commission_discount": 1.0,
+  "min_commission": 20,
+  "stock_tax": 0.003,
+  "etf_tax": 0.001,
+  "slippage": 0.001,
+  "odd_lot_extra": 0.002,
+  "board_lot": 1000,
+  "odd_lot_separate_order": true,
+  "odd_lot_separate_order_note": "同一筆有整張也有零股時，實際是兩張委託：整張和零股的手續費分開算、各自最低 20 元（分析師建議、交易員同意放進判定成本，取比較嚴的）",
+  "benchmark": "0050 一直抱用同一套成本、同一個成交選項重跑（不沿用 results/backtest.json 的 bench_0050）",
+  "report_only": ["零股每邊加 0.5%（盤中零股流動性差時的上限）", "手續費 6 折、零股加 0.2% 的版本"]
+ },
+ "fills": {
+  "A": "照現在：收盤決定、隔天開盤成交；零股部分照上面的成本",
+  "B": "2020-10-26 以前（盤中零股開始前），零股部分（實際股數 ÷ 1000 的餘數）改在成交日（訊號日隔天）收盤成交（盤後零股），整張部分照舊開盤；買賣都一樣。成交日收盤漲停，或收盤 ≤ 這筆的停損價時，零股那部分不買、留現金。不准用訊號日收盤",
+  "B_cutoff": "2020-10-26"
+ },
+ "thresholds": {
+  "source": "research/backtest.py pattern_status 的原門檻（第三輪登記），全部用 raw 數字重算，一個都不改",
+  "in_sample": {"start": "2015-01-01", "end": "2021-12-31", "min_trades": 30, "cagr_gt": 0, "profit_factor_gt": 1.05,
+                "beat_0050_cagr": true},
+  "in_sample_halves": {"first": ["2015-01-01", "2018-12-31"], "second": ["2019-01-01", "2021-12-31"], "cagr_gt": 0,
+                       "profit_factor_gt": 1.05, "beat_0050_cagr": true},
+  "out_of_sample": {"start": "2022-01-01", "methods": ["2022 起用新資金重跑", "2015 一路跑、切 2022 以後"],
+                    "profit_factor_ge": 1.1, "cagr_ge_ratio_of_0050": 0.5},
+  "cost_stress": {"slippage": 0.003, "in_sample_profit_factor_ge": 1.05, "note": "在上面的判定成本上把滑價改成每邊 0.3%（零股加收照疊）"}
+ },
+ "decision": {
+  "rule": "(A)、(B) 兩種都過才留在模擬實驗（paper）；任何一種沒過就移除（removed）。不延期、不調參數、不換參數、不換型態",
+  "core_satellite": "核心加衛星跟著衛星型態走：新高突破移除，核心加衛星也移除（衛星沒有型態就等於 ETF）",
+  "on_fail": "程式把新高突破從 config/strategy.json 的 kept 和 patterns 拿掉，寫進 removed_by_recheck；之後一般回測（包括 --reselect-patterns）不能再選回來。twswing/status.py 的模擬實驗登記要人照結果改",
+  "no_extension": true
+ },
+ "report_only": [
+  "F1 下市部位當 0 元的敏感度（經營問題下市、最後收盤賣不到的情況）",
+  "零股每邊加 0.5%",
+  "手續費 6 折、零股加 0.2%",
+  "變動歸因表：F1、F2、F3a／零股成本、F3b、F6 各自單獨打開跑一次，再全部打開跑一次"
+ ],
+ "procedure": [
+  "1. 登記（本檔，單獨 commit，在任何有個股資料的重跑之前）",
+  "2. 修引擎：F3a、F3b 成交選項（預設關）、F7、N1、F1、F2、F6 同一個引擎版本；本機用 data/market 驗 ETF、0050、舊正二跟 results/backtest.json 一字不差",
+  "3. 1 月用資料庫先跑診斷（F1、F2、F5、零股比例、處置股），診斷不看績效",
+  "4. 一次重跑，附變動歸因表",
+  "5. 照本登記判定，寫進 results 和網站"
+ ],
+ "freeze": {
+  "rule": "任何用這份登記跑出的結果（包括初步）出來之後，登記一字不改；要改就算新候選，下一輪用新資料再測",
+  "program": "結果檔記下本檔 sha256；結果已存在而 sha256 不同 → 拒絕執行"
+ },
+ "out_of_scope": ["法人連續買超重驗（照 r3 登記，用 RECHECK_COSTS，F3a 修好之後才跑）", "r3／r3_s4（照各自登記，只另外報告卡住的部位）"]
+}
