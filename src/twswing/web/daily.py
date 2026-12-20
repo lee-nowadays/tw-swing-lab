@@ -34,7 +34,7 @@ from twswing.data.finmind import FinMindClient
 from twswing.sim.engine import State, Trade
 from twswing.sim.portfolios import CONFIG_PATH, Context, StrategyConfig, new_state, portfolio_defs, run_portfolio
 from twswing.universe import is_common_stock
-from twswing.sim.paper import actions_by_date, rule_reason
+from twswing.sim.paper import actions_by_date, catch_up_days, daily_contexts, rule_reason
 from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage
@@ -262,7 +262,8 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
 
 # ---------- 模擬組合 ----------
 
-def step_portfolios(engine, ctx: Context, day: str) -> None:
+def step_portfolios(engine, ctx: Context, day: str, ctx_for=None) -> None:
+    """ctx_for(d)：「資料到 d 為止」的 Context；一次補好幾天時一天一天用那天的 Context 跑（第五輪 F4b，同 paper.step）。"""
     defs = portfolio_defs(ctx.cfg.stocks_follow_light)  # 第三輪移除的型態不在裡面：舊資料列留著，不再往前跑
     ids = {d.id for d in defs}
     existing = {r["id"]: r for r in db.read_df(engine, select(db.portfolios)).to_dict("records")}
@@ -270,6 +271,8 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
     acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > min(last or [day]))
                       .where(db.corporate_actions.c.date <= day))
     actions = actions_by_date(acts)
+    days = catch_up_days(ctx, min(last) if last else None, day)
+    daily = daily_contexts(lambda x: ctx if x == day else ctx_for(x)) if ctx_for is not None and len(days) > 1 else None
     for d in defs:
         if d.needs_stocks and not ctx.has_stocks:
             continue
@@ -283,7 +286,15 @@ def step_portfolios(engine, ctx: Context, day: str) -> None:
             started = row["started_on"]
             if row["updated_on"] and row["updated_on"] >= day:
                 continue
-        curve, trades = run_portfolio(d.id, ctx, states, start=started, actions=actions)
+        if daily is not None:
+            parts, trades = [], []
+            for x in days:
+                c, t = run_portfolio(d.id, daily(x), states, start=started, end=x, actions=actions)
+                parts.append(c)
+                trades += t
+            curve = pd.concat([c for c in parts if len(c)]) if any(len(c) for c in parts) else pd.Series(dtype=float)
+        else:
+            curve, trades = run_portfolio(d.id, ctx, states, start=started, actions=actions)
         db.upsert(engine, db.portfolios, [{
             "id": d.id, "name": d.name, "description": d.description, "started_on": started,
             "state": {"sleeves": [s.to_dict() for s in states]}, "updated_on": day,
@@ -309,7 +320,10 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     panel = load_panel(engine, day, refetch_since)
     if len(panel.dates) == 0 or str(panel.dates[-1]) != day:
         raise RuntimeError(f"資料庫沒有 {day} 的加權指數")
-    ctx = Context(panel, StrategyConfig.load(CONFIG_PATH))
+    cfg = StrategyConfig.load(CONFIG_PATH)
+    ctx = Context(panel, cfg)
+    # 模擬帳戶、模擬組合一次補好幾天時，每天用「資料到那天為止」重建的 Context（第五輪 F4b；兩邊共用快取）
+    ctx_for = daily_contexts(lambda d: ctx if d == day else Context(load_panel(engine, d), cfg))
     market, picks = build_today(ctx)
     db.upsert(engine, db.market_daily, [market])
     with engine.begin() as conn:
@@ -322,14 +336,14 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
         print(f"{day} 資料不完整：模擬帳戶和模擬組合先不往前跑，單留著，補齊後再跑", flush=True)
         return market
     try:  # 模擬組合出錯不影響燈號、買點和模擬帳戶
-        step_portfolios(engine, ctx, day)
+        step_portfolios(engine, ctx, day, ctx_for)
         db.set_kv(engine, "portfolios_error", None)
     except Exception:  # noqa: BLE001
         print(f"模擬組合沒更新：{traceback.format_exc()}", flush=True)
         db.set_kv(engine, "portfolios_error", {"date": day, "error": _last_line()})
         errors.append(f"{day} 模擬組合沒更新：{_last_line()}")
     try:  # 模擬帳戶出錯不影響燈號、買點和模擬組合；錯誤記下來，網站會顯示
-        paper_account.step(engine, ctx, day)
+        paper_account.step(engine, ctx, day, ctx_for=ctx_for)
         db.set_kv(engine, "paper_error", None)
     except Exception:  # noqa: BLE001
         print(f"模擬帳戶沒更新：{traceback.format_exc()}", flush=True)

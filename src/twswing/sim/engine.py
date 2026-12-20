@@ -175,6 +175,10 @@ def has_price_limit(sid: str) -> bool:
 STOP_MODES = ("intraday", "close")
 
 
+class CatchUpError(RuntimeError):
+    """每天往前跑一次補好幾天，期間有已經還原進價格的除權息（要逐日重建，見 Engine.check_catch_up）。"""
+
+
 class Strategy(Protocol):
     def decide(self, i: int, book: Book, state: State) -> list[Order]: ...
 
@@ -386,14 +390,27 @@ class Engine:
     SPLIT_RATIO = 0.6  # 參考價比前一天收盤低四成以上，當成分割或減資：調股數，不是發股利
 
     def apply_actions(self, i: int, state: State, trades: list[Trade]) -> None:
+        """除權息日開盤前：持倉的股利入帳或調股數、停損跟著還原；還沒成交的買單停損也跟著還原。
+
+        - 掛單（昨天收盤排的買單）的停損是訊號日的價格，今天這份 Book 的前一天收盤已經還原過，
+          停損也要乘同一個比例，不然開盤可能被誤判成「低於停損不買」，或買到後停損偏高（F4a）。
+        - 減資（kind=capital_reduction，或參考價高於前一天收盤、比例 > 1）一律調股數、總價值不變；
+          不能當股利，否則「股利」是負的、現金變負（F4c）。現金減資退回的錢沒有另外入帳（缺減資比例資料），
+          用股數近似，總價值是對的。
+        """
         for sid, kind, before, after in self.actions.get(self.book.dates[i], []):
-            pos = state.positions.get(sid)
-            if pos is None or not before or not after or before <= 0 or after <= 0:
+            if not before or not after or before <= 0 or after <= 0:
                 continue
             ratio = after / before
             if abs(ratio - 1) < 1e-9:
                 continue
-            if kind == "split" or ratio < self.SPLIT_RATIO:
+            for o in state.pending:
+                if o.sid == sid and o.side == "buy" and o.stop is not None and not math.isnan(o.stop):
+                    o.stop *= ratio
+            pos = state.positions.get(sid)
+            if pos is None:
+                continue
+            if kind in ("split", "capital_reduction") or ratio < self.SPLIT_RATIO or ratio > 1:
                 shares = int(round(pos.shares / ratio))
                 trades.append(Trade(self.book.dates[i], sid, "split", shares - pos.shares, after,
                                     f"分割或減資：{pos.shares:,} 股變成 {shares:,} 股", None, 0.0, self.label))
@@ -433,13 +450,36 @@ class Engine:
         self.open_phase(i, state, trades)
         return self.close_phase(i, state, trades)
 
-    def run(self, state: State, start: str | None = None, end: str | None = None) -> tuple[list[tuple[str, float]], list[Trade]]:
-        """從 start 跑到 end（含），回傳 (每日淨值, 成交紀錄)。state 會被更新。"""
+    def check_catch_up(self, lo: int, hi: int) -> None:
+        """每天往前跑（有給 actions）一次跑好幾天時，期間（第一天以後）有「這份 Book 已經還原進去」的除權息就報錯（F4b）。
+
+        Book 是用「到最後一天為止」的除權息還原的：除權息日以前的價格都被往下乘了，但持倉的成本、停損是當時的價格，
+        補跑期間新買的部位停損又是還原後的價格，除權息那天 apply_actions 再乘一次就重複調整。
+        正確做法是一天一天跑、每天用「到那天為止」的資料重建 Book（sim.paper.run_account_daily）。
+        第一天的除權息沒關係：那天開盤前 apply_actions 會把持倉和掛單調成跟 Book 一樣。"""
+        if not self.actions or hi - lo <= 1:
+            return
+        applied = getattr(self.book.panel, "actions_applied", None) or frozenset()
+        for d in self.book.dates[lo + 1:hi]:
+            hit = [sid for sid, *_ in self.actions.get(d, []) if (sid, d) in applied]
+            if hit:
+                raise CatchUpError(f"一次往前跑 {hi - lo} 天（{self.book.dates[lo]}～{self.book.dates[hi - 1]}），"
+                                   f"中間 {d} 有除權息（{'、'.join(sorted(set(hit)))}）已經還原進價格："
+                                   "要一天一天用到那天為止的資料重建再跑")
+
+    def window(self, state: State, start: str | None, end: str | None) -> tuple[int, int]:
         dates = self.book.dates
         lo = 0 if start is None else int(np.searchsorted(dates, start))
         hi = len(dates) if end is None else int(np.searchsorted(dates, end, side="right"))
         if state.last_date is not None:
             lo = max(lo, int(np.searchsorted(dates, state.last_date, side="right")))
+        return lo, hi
+
+    def run(self, state: State, start: str | None = None, end: str | None = None) -> tuple[list[tuple[str, float]], list[Trade]]:
+        """從 start 跑到 end（含），回傳 (每日淨值, 成交紀錄)。state 會被更新。"""
+        dates = self.book.dates
+        lo, hi = self.window(state, start, end)
+        self.check_catch_up(lo, hi)
         curve, trades = [], []
         for i in range(lo, hi):
             curve.append((dates[i], self.step(i, state, trades)))

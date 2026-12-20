@@ -22,10 +22,16 @@ from typing import Callable
 import pandas as pd
 
 from twswing.analysis.etf import EtfStrategy
-from twswing.sim.engine import Book, Engine, Order, State, Trade
+from twswing.sim.engine import Book, Costs, Engine, Order, State, Trade
 from twswing.sim.portfolios import Context, _run_rebalanced
 
 DEFAULT_CAPITAL = 1_000_000
+
+# 模擬帳戶的成本（第五輪 N2，選 (a)）：跟研究判定用同一套共識成本——手續費 0.1425% 不打折（最低 20 元）、
+# 零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%。核心加衛星的個股一格約 3 萬，幾乎全是零股，
+# 用引擎預設（6 折、零股不加收）前瞻紀錄每年會高估約 0.8%，E9 要拿這份紀錄判定。四個配法都用這一套。
+# 網站的「模擬組合」（daily.step_portfolios，跟 results/backtest.json 對照用）不改，照引擎預設。
+PAPER_COSTS = Costs(commission_discount=1.0, odd_lot_extra=0.002)
 DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
 BENCHMARK = "hold0050"
 
@@ -113,7 +119,7 @@ def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None
     """往前跑一個模擬帳戶，回傳 (每日淨值, 成交紀錄)。states 會被更新。
 
     skipped 有給的話，填入這段期間沒成交的單（日期、股票、原因、哪一份）。"""
-    engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), stop_mode=ctx.cfg.stop_mode, actions=actions,
+    engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), PAPER_COSTS, stop_mode=ctx.cfg.stop_mode, actions=actions,
                       label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped)
                for kind, _ in plan.parts]
     rebalance = ctx.cfg.rebalance if plan.rebalance == "config" else plan.rebalance
@@ -134,6 +140,46 @@ def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None
             skipped += eng.skip_log
         skipped.sort(key=lambda x: x["date"])
     order = {"dividend": 0, "split": 0, "sell": 1, "buy": 2}
+    return curve, sorted(trades, key=lambda t: (t.date, order.get(t.side, 3)))
+
+
+def catch_up_days(ctx: Context, since: str | None, day: str) -> list[str]:
+    """since（不含）之後到 day（含）的交易日（照 ctx 的日子）。since 是 None 就只有 day。"""
+    if since is None:
+        return [day]
+    return [d for d in ctx.book.dates if since < d <= day] or [day]
+
+
+def daily_contexts(ctx_for: Callable[[str], Context]) -> Callable[[str], Context]:
+    """包一層：每天的 Context 只建一次，而且一定是「資料到那天為止」（最後一天就是那天），不是就報錯。"""
+    cache: dict[str, Context] = {}
+
+    def get(d: str) -> Context:
+        if d not in cache:
+            c = ctx_for(d)
+            last = str(c.book.dates[-1]) if len(c.book.dates) else None
+            if last != d:
+                raise ValueError(f"逐日重建：{d} 的資料最後一天是 {last}，不是 {d}")
+            cache[d] = c
+        return cache[d]
+    return get
+
+
+def run_account_daily(plan: Plan, ctx_for: Callable[[str], Context], states: list[State], days: list[str],
+                      start: str | None = None, actions: dict | None = None,
+                      skipped: list | None = None) -> tuple[pd.Series, list[Trade]]:
+    """一次補好幾天（第五輪 F4b）：一天一天往前跑，每天用「到那天為止」的資料重建的 Context，
+    等於重複每天只跑一天的做法（單日本來就是對的）。ctx_for(d) 要回傳資料最後一天是 d 的 Context。"""
+    get = daily_contexts(ctx_for)
+    curves, trades = [], []
+    for d in days:
+        c, t = run_account(plan, get(d), states, start=start, end=d, actions=actions, skipped=skipped)
+        curves.append(c)
+        trades += t
+    curve = pd.concat([c for c in curves if len(c)]) if any(len(c) for c in curves) else pd.Series(dtype=float)
+    order = {"dividend": 0, "split": 0, "sell": 1, "buy": 2}
+    if skipped is not None:
+        skipped.sort(key=lambda x: x["date"])
     return curve, sorted(trades, key=lambda t: (t.date, order.get(t.side, 3)))
 
 

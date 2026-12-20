@@ -57,8 +57,11 @@ def _state(row: dict) -> dict:
 
 # ---------- 每天更新 ----------
 
-def step(engine, ctx: Context, day: str) -> list[str]:
-    """每個配法往前跑到 day（還沒開始的就從 day 收盤開始）。回傳一行行摘要給 log 看。"""
+def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
+    """每個配法往前跑到 day（還沒開始的就從 day 收盤開始）。回傳一行行摘要給 log 看。
+
+    ctx_for(d)：回傳「資料到 d 為止」的 Context。一次要補好幾天時（例如前面有資料不完整的日子被擋住），
+    一天一天用那天的 Context 往前跑（第五輪 F4b）；沒給又要補好幾天、期間有除權息就報錯，不會默默算錯。"""
     cfg = get_config(engine)
     rnd, capital = int(cfg["round"]), float(cfg["capital"])
     ids = {account_id(rnd, k): p for k, p in sim.plans(ctx.cfg.core_weight).items()}
@@ -69,6 +72,10 @@ def step(engine, ctx: Context, day: str) -> list[str]:
     acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > since)
                       .where(db.corporate_actions.c.date <= day))
     actions = sim.actions_by_date(acts)
+    days = sim.catch_up_days(ctx, since if any(last_dates) else None, day)
+    daily = None
+    if ctx_for is not None and len(days) > 1:
+        daily = sim.daily_contexts(lambda d: ctx if d == day else ctx_for(d))
     notes = []
     fp = ctx.cfg.fingerprint()
     for pid, plan in ids.items():
@@ -83,7 +90,11 @@ def step(engine, ctx: Context, day: str) -> list[str]:
             states = [State.from_dict(s) for s in prev["sleeves"]]
             started = row["started_on"]
         skipped: list[dict] = []
-        curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions, skipped=skipped)
+        if daily is not None:
+            curve, trades = sim.run_account_daily(plan, daily, states, days, start=started, actions=actions,
+                                                  skipped=skipped)
+        else:
+            curve, trades = sim.run_account(plan, ctx, states, start=started, end=day, actions=actions, skipped=skipped)
         extra = ledger_state(prev, skipped, fp, day)
         save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd, extra=extra,
                      since=row["updated_on"] if row is not None else None)

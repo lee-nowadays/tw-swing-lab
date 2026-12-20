@@ -32,6 +32,8 @@ class Panel:
     revenue_yoy: pd.DataFrame | None = None  # 當天已公布的最新月營收年增率
     names: dict[str, str] = field(default_factory=dict)
     common: list[str] = field(default_factory=list)  # 普通股（算大盤寬度、選股用）
+    # 還原價用到的除權息（股票, 日期）：每天往前跑的模擬帳戶用來檢查一次補好幾天時有沒有還原錯位（Engine.check_catch_up）
+    actions_applied: frozenset = frozenset()
 
     @property
     def market(self) -> pd.Series:
@@ -51,6 +53,7 @@ class Panel:
                 "foreign_net", "trust_net", "revenue_high", "revenue_yoy"]},
             names=self.names,
             common=self.common,
+            actions_applied=self.actions_applied,
         )
         return p
 
@@ -102,6 +105,11 @@ def build_panel(
             panel.common = sorted(stocks.loc[stocks["is_common"].astype(bool), "stock_id"].astype(str))
     if not panel.common:
         panel.common = sorted(c for c in panel.close.columns if c != MARKET_ID and c not in ETF_IDS)
+    if not actions.empty:
+        a = actions[(actions["before_price"] > 0) & (actions["after_price"] > 0)]
+        a = a[(a["after_price"] / a["before_price"] - 1).abs() >= 1e-9]
+        have = set(prices["stock_id"])
+        panel.actions_applied = frozenset((str(s), str(d)) for s, d in zip(a["stock_id"], a["date"]) if str(s) in have)
     return panel
 
 

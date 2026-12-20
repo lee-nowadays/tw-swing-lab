@@ -227,6 +227,8 @@ def _run_rebalanced(engines: list[Engine], weights: list[float], states: list[St
     last = [st.last_date for st in states if st.last_date is not None]
     if last:
         lo = max(lo, int(np.searchsorted(dates, max(last), side="right")))
+    for eng in engines:
+        eng.check_catch_up(lo, hi)  # 每天往前跑一次補好幾天、中間有還原進價格的除權息：報錯（要逐日重建）
     curve, trades = [], []
     for i in range(lo, hi):
         started = all(st.last_date is not None for st in states)  # 第一天建倉不算再平衡
