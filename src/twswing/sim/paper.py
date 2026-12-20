@@ -28,10 +28,10 @@ from twswing.sim.portfolios import Context, _run_rebalanced
 DEFAULT_CAPITAL = 1_000_000
 
 # 模擬帳戶的成本（第五輪 N2，選 (a)）：跟研究判定用同一套共識成本——手續費 0.1425% 不打折（最低 20 元）、
-# 零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%。核心加衛星的個股一格約 3 萬，幾乎全是零股，
+# 零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%，整張和零股是兩張委託、各自最低 20 元。核心加衛星的個股一格約 3 萬，幾乎全是零股，
 # 用引擎預設（6 折、零股不加收）前瞻紀錄每年會高估約 0.8%，E9 要拿這份紀錄判定。四個配法都用這一套。
 # 網站的「模擬組合」（daily.step_portfolios，跟 results/backtest.json 對照用）不改，照引擎預設。
-PAPER_COSTS = Costs(commission_discount=1.0, odd_lot_extra=0.002)
+PAPER_COSTS = Costs(commission_discount=1.0, odd_lot_extra=0.002, odd_lot_separate_order=True)
 DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
 BENCHMARK = "hold0050"
 

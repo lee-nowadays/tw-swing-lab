@@ -174,7 +174,8 @@ def test_capital_reduction_adjusts_shares_not_cash():
 # ---------- N2：模擬帳戶用共識成本 ----------
 
 def test_paper_account_uses_consensus_costs():
-    assert paper.PAPER_COSTS.commission_discount == 1.0 and paper.PAPER_COSTS.odd_lot_extra == 0.002
+    c = paper.PAPER_COSTS
+    assert c.commission_discount == 1.0 and c.odd_lot_extra == 0.002 and c.odd_lot_separate_order
     dates, rows, act = _etf_rows(40, div_day=39)
     cfg = StrategyConfig.load()
     ctx = Context(panel_of(rows), cfg)
@@ -182,5 +183,6 @@ def test_paper_account_uses_consensus_costs():
     _, trades = paper.run_account(plan, ctx, paper.new_states(plan, 1_000_000), start=dates[5])
     buy = next(t for t in trades if t.side == "buy")
     value = buy.shares * buy.price
-    expected = max(20, value * 0.001425) + (buy.shares % 1000) * buy.price * 0.002
+    odd = buy.shares % 1000
+    expected = max(20, (value - odd * buy.price) * 0.001425) + max(20, odd * buy.price * 0.001425) + odd * buy.price * 0.002
     assert buy.shares % 1000 and buy.fee == pytest.approx(expected)
