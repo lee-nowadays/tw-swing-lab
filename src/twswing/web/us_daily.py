@@ -203,16 +203,10 @@ def compute(px: pd.DataFrame) -> list[dict]:
 
 
 def summary_text(on: bool, dist: float, changed: bool) -> str:
-    where = f"QQQ 在 200 日線{'上' if dist >= 0 else '下'} {abs(dist):.1%}"
-    if changed and on:
-        return f"{where}，今天轉強：下一個美股交易日買進 QQQ。"
-    if changed:
-        return f"{where}，今天轉弱：下一個美股交易日把 QQQ 賣掉放現金。"
-    if on:
-        tail = "，還在 ±1% 緩衝內，照舊持有" if dist < BAND else ""
-        return f"{where}{tail}。可以持有 QQQ。"
-    tail = "，還在 ±1% 緩衝內，先不買" if dist > -BAND else ""
-    return f"{where}{tail}。QQQ 先不買，放現金。"
+    """存進 us_daily 的一句話：只寫 QQQ 200 日線規則的狀態，不寫「買進 QQQ」「賣掉放現金」
+    （協調者裁定 12/21：網站不對你的真錢做任何買賣建議；文字在 siteinfo.us_rule_state，有測試）。"""
+    from twswing.siteinfo import us_rule_state
+    return us_rule_state(on, dist, BAND, changed)["line"]
 
 
 def compute_and_store(engine) -> dict:

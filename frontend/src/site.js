@@ -69,12 +69,79 @@ export function twRuleWord(target) {
   return "讀不到";
 }
 
-// 今天頁的賣出卡、買進卡最後都過這一關：台股的 0050／00631L 一律拿掉（不管是換檔、回滾、調回、缺口，
-// 還是 API 帶來的持倉警示）。美股、個股照舊。
+// 買賣卡的最後一關（協調者裁定 12/21；第二批擴大）：網站不對你的真錢做任何買賣建議。
+// 第一批只擋台股 0050／00631L；第二批起 QQQ／QLD／TQQQ（含「要買 QQQ（選做）」、跌破 200 日線賣出）、
+// 台股和美股個股（停損、出場均線賣出、照規則的個股買進）也一律拿掉。你登記的持股改成「規則現在的狀態」（holdingRuleCards）。
+// 只留不是買賣卡的（kind rule_state 這類資訊）。
 export const REAL_MONEY_ETFS = new Set(["0050", "00631L"]);
-export function dropRealMoneyEtf(cards) {
-  return (cards || []).filter((c) => c.market === "us" || !REAL_MONEY_ETFS.has(String(c.stock_id).toUpperCase()));
+export const QQQ_FAMILY = new Set(["QQQ", "QLD", "TQQQ"]);
+const ORDER_KINDS = new Set(["alert", "etf", "stock", "swap", "rebal", "buy", "sell"]);
+export function isOrderCard(c) {
+  if (!c) return false;
+  return ORDER_KINDS.has(c.kind) || c.action === "賣出" || c.action === "買進" || c.shares != null || Array.isArray(c.steps);
 }
+export function dropRealMoneyEtf(cards) {
+  return (cards || []).filter((c) => !isOrderCard(c));
+}
+export const dropRealMoneyCards = dropRealMoneyEtf;
+
+// ---------- 你登記的持股：規則現在的狀態（只是資訊） ----------
+
+// 後端的 holding_rules（siteinfo.holding_rule_item）優先；舊後端只有 alerts（「…賣出放現金」）時，
+// 把每一句裡講買賣的那一段拿掉、只留狀態。0050／00631L 不在這裡（看 ETF 換檔規則那張卡）。
+export function holdingRuleCards(rules, legacyAlerts) {
+  const src = Array.isArray(rules) ? rules : (legacyAlerts || []).map((a) => ({
+    holding_id: a.holding_id, stock_id: a.stock_id, name: a.name, market: a.market === "us" ? "us" : "tw",
+    close: a.close, pnl: a.pnl,
+    lines: (a.messages || []).map((m) => m.split(/[，,]/).filter((x) => !/[買賣]/.test(x)).join("，")).filter(Boolean)
+      .map((m) => `規則目前是：${m}。`.replace(/。。$/, "。")),
+  }));
+  return src
+    .filter((r) => r && r.stock_id && !REAL_MONEY_ETFS.has(String(r.stock_id).toUpperCase()) && (r.lines || []).length)
+    .map((r) => ({ key: `r${r.holding_id ?? r.stock_id}`, kind: "rule_state", holding_id: r.holding_id, stock_id: r.stock_id,
+      name: r.name || "", market: r.market === "us" ? "us" : "tw", close: r.close ?? null, pnl: r.pnl ?? null,
+      lines: r.lines.filter((l) => !/買進|賣出|賣掉|要買|要賣/.test(l)), note: RULE_NOT_ADVICE }))
+    .filter((r) => r.lines.length);
+}
+
+// 美股 QQQ 200 日線規則的狀態（和 siteinfo.us_rule_state 同一套字，site.test.js 核對）
+const pct1 = (x) => `${(Math.abs(x) * 100).toFixed(1)}%`;
+export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
+  if (api?.line) return { title: "QQQ 200 日線規則現在的狀態", state: api.state ?? null, line: api.line, note: RULE_NOT_ADVICE };
+  if (on == null) return { title: "QQQ 200 日線規則現在的狀態", state: null, line: "規則目前的狀態讀不到。", note: RULE_NOT_ADVICE };
+  const state = on ? "持有" : "放現金";
+  const where = dist == null ? "" : `（QQQ 在 200 日線${dist >= 0 ? "上" : "下"} ${pct1(dist)}）`;
+  const near = dist != null && Math.abs(dist) < band ? "，在上下 1% 的緩衝內，規則先不換" : "";
+  return { title: "QQQ 200 日線規則現在的狀態", state, line: `規則${changed ? "今天剛轉成" : "目前是"}${state}狀態${where}${near}。`,
+    note: RULE_NOT_ADVICE };
+}
+
+// ---------- 今天要做的事（今天頁的標題、市場首頁的今天卡、「我的」紅點共用） ----------
+
+// 只列要你看、要你決定的事；網站不對你的真錢出買賣卡，所以這裡不會有「買幾檔、賣幾檔」。
+export function todayTodo({ ready = true, registerKind = null, legacyNote = "", forwardNeeds = 0, paused = false,
+  stale = false } = {}) {
+  const items = [];
+  if (registerKind) items.push({ key: "register", to: "/holdings",
+    text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
+  if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
+  if (forwardNeeds > 0) items.push({ key: "forward", to: "/forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，等你決定` });
+  const n = items.length;
+  let headline;
+  if (n) headline = `今天有 ${n} 件事要你看`;
+  else if (!ready) headline = "還沒有資料";
+  else if (paused) headline = "今天不用動（資料更新暫停到 1 月）";
+  else if (stale) headline = "資料沒有更新，今天不用動";
+  else headline = "今天不用動";
+  return { count: n, items, headline, subline: "網站不對你的真錢做買賣建議；這裡只列要你看、要你決定的事。" };
+}
+
+// 「我的」底下的分頁：今天要做的事放第一個，「我的」預設也到這頁（審查 M1）
+export const ME_HOME = "/today";
+export const ME_TABS = [
+  ["/today", "今天要做的事"], ["/paper", "模擬帳戶"], ["/forward", "前瞻檢查"], ["/holdings", "持倉"],
+  ["/exposure", "部位分析"], ["/details", "策略回測"],
+];
 
 // ---------- 持倉登記 ----------
 
@@ -89,8 +156,8 @@ export function needsRegister(args) {
   return registerState(args) !== null;
 }
 export function registerText(state) {
-  if (state === "empty") return "網站還不知道你券商裡有什麼。照券商 App 裡的庫存，把每一檔台股（ETF 和個股）的股數和成本登記到持倉；都登記好了按「台股都登記完了」。在那之前，這頁不會算要買什麼。";
-  if (state === "partial") return "你已經登記了一部分台股。照券商 App 裡的庫存登記完，再按「台股都登記完了」；在那之前，這頁不會算要買什麼。";
+  if (state === "empty") return "網站還不知道你券商裡有什麼。照券商 App 裡的庫存，把每一檔台股（ETF 和個股）的股數和成本登記到持倉；都登記好了按「台股都登記完了」。登記完，持倉頁和這頁才寫得出你每一檔的規則狀態和風險數字（網站不會叫你買賣）。";
+  if (state === "partial") return "你已經登記了一部分台股。照券商 App 裡的庫存登記完，再按「台股都登記完了」；登記完，風險數字才算得準（網站不會叫你買賣）。";
   return "";
 }
 // 按「台股都登記完了」時的確認框
@@ -160,9 +227,10 @@ export function planInfo(plan, names = {}, planNote = null) {
 
 // ---------- 其他 ----------
 
-// 「我的」分頁的紅點：和持倉頁一樣，0050／00631L 不算（後端也不再對它們發提醒）
-export function badgeCount(alerts) {
-  return (alerts || []).filter((a) => !REAL_MONEY_ETFS.has(a.stock_id)).length;
+// 「我的」分頁的紅點：今天要你看的事有幾件（todayTodo）。以前是「幾檔該賣」，第二批起網站不出賣出提醒，
+// alerts 不再算進紅點。
+export function badgeCount(todo) {
+  return Number.isInteger(todo?.count) ? todo.count : 0;
 }
 
 // 個股圖的標記：live＝照規則每天算的型態（藍「訊號」）、paper＝模擬實驗（琥珀「模擬」）、
@@ -188,6 +256,10 @@ export function restartConfirm(capitalText, startedOn) {
     + "・模擬實驗還在跑的期間，最好不要按。\n\n"
     + "確定要重新開始嗎？";
 }
+
+// 模擬帳戶頁的一行說明（審查 S4、第 5 項）：舊單怎麼處理等使用者選，選之前網站不動（docs/r7/paper-reset-choice.md）
+export const PAPER_CHOICE_NOTE = "等你決定：12/18 收盤排好的單裡，「七成跟規則＋個股」帳戶有已經移除的型態（上升趨勢拉回）的買單。"
+  + "1 月新程式上線前會請你選：開第 2 輪（所有模擬帳戶重新開始），或補跑前只把這幾張舊單清掉。你選之前網站不會自己動。";
 
 // 回測數字旁邊的短標（PaperView）：照 API 的 sources，不寫死
 export function backtestTag(sources) {

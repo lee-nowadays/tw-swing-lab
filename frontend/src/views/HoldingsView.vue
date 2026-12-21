@@ -28,7 +28,6 @@
         <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
-      <span v-if="swapFrom" class="muted small">{{ form.stock_id }} 正在換檔：在這裡記的賣出也會算進去，賣得的錢「今天要做的事」會叫你拿去買 {{ settings.core_swap.to }}。</span>
       <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
@@ -36,8 +35,8 @@
       買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
     </p>
     <p class="muted full help">
-      個股收盤跌破出場的均線（多半是 20 日線，看當初是哪一種買點）、或跌破停損價，隔天會提醒賣；除息後停損價會跟著往下調。0050 和 00631L 網站不出賣出提醒，也不算要換多少；「今天要做的事」只寫 ETF 換檔規則現在的狀態，不是對你真錢的建議。
-      美股代號用英文（QQQ、AAPL）：QQQ、QLD、TQQQ 在 QQQ 跌破 200 日線時提醒賣出，其他美股照停損價和 20 日線提醒；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
+      網站不對你的真錢做任何買賣建議，也不出賣出提醒。登記之後，每一檔下面會寫規則現在的狀態：個股看停損價（除息後跟著往下調）和出場的均線（多半是 20 日線）；QQQ、QLD、TQQQ 看 QQQ 對 200 日線；0050 和 00631L 看「今天要做的事」的 ETF 換檔規則狀態。這些都是規則的狀態，要不要賣由你決定。
+      美股代號用英文（QQQ、AAPL）；新加的美股要等下一次美股更新（台灣時間清晨）才有收盤價。
     </p>
   </form>
   <p v-if="msg" class="muted msg">{{ msg }}<RouterLink v-if="msg.startsWith('存好了') || msg.startsWith('記好了')" to="/today" class="back">回今天要做的事</RouterLink></p>
@@ -52,13 +51,11 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
   <template v-else>
-    <div v-if="!rows.length" class="card muted">還沒有持倉。按「＋ 加入」，系統就會在該賣的時候提醒你。</div>
+    <div v-if="!rows.length" class="card muted">還沒有持倉。按「＋ 加入」照券商庫存登記，每一檔下面會寫規則現在的狀態（不是買賣建議）。</div>
     <div v-else class="card list">
       <button v-for="h in rows" :key="h.id" class="item" @click="openForm(h)">
         <div class="line1">
           <strong>{{ h.stock_id }}</strong><span class="name">{{ h.name }}</span>
-          <span v-if="alertIds.has(h.id)" class="chip sell">該賣</span>
-          <span v-else-if="settings.core_swap?.from === h.stock_id && h.market !== 'us'" class="chip sell">換檔中</span>
           <span class="chip">{{ h.market === "us" ? "美股" : "台股" }}</span>
         </div>
         <div class="nums">
@@ -67,6 +64,8 @@
           <strong class="num" :class="sign(ret(h))">{{ pct(ret(h)) }}</strong>
         </div>
         <div v-if="h.stop" class="muted small">停損 {{ price(h.stop) }}<template v-if="h.close">（距 {{ pct(h.stop / h.close - 1) }}）</template></div>
+        <!-- 規則現在的狀態（只是資訊；site.js holdingRuleCards） -->
+        <div v-for="l in ruleLines[h.id] || []" :key="l" class="muted small">{{ l }}</div>
       </button>
     </div>
     <p v-if="rows.length" class="muted small">點一檔可以修改、記下賣出或刪掉。</p>
@@ -99,13 +98,13 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { loadSettings, settings } from "../settings.js";
 import { addPnl, recordSale, undoSale } from "../sell.js";
+import { holdingRuleCards } from "../site.js";
 
-const ETFS = new Set(["0050", "00631L"]);
 const route = useRoute();
 const router = useRouter();
 
 const rows = ref([]);
-const alertIds = ref(new Set());
+const ruleLines = ref({}); // holding_id → 規則現在的狀態那幾句
 const loading = ref(true);
 const error = ref("");
 const saving = ref(false);
@@ -118,7 +117,6 @@ const form = ref(empty());
 const trades = ref([]);
 const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
 const sell = ref({ shares: null, price: null, sold_on: "" });
-const swapFrom = computed(() => !!(form.value.id && settings.core_swap?.from === form.value.stock_id));
 // 記完賣出（或刪掉記錯的）之後，問要不要把賺賠算進本金
 const pnlDone = ref(null);
 const pnlAsk = computed(() => {
@@ -132,7 +130,7 @@ const pnlAsk = computed(() => {
   const label = x.market === "us" ? "美股本金" : "台股本金";
   return x.undo
     ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
-    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？算進去：本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}，網站照你實際有的錢算。不要：本金不變，${x.pnl < 0 ? `之後網站會叫你另外拿 ${unit}${money(Math.abs(x.pnl))} 補回去買` : "多賺的錢網站不會拿去買"}。`, yes: "算進去（建議）" };
+    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？算進去：本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}，網站的風險數字照你實際有的錢算。不要：本金不變。`, yes: "算進去" };
 });
 function takePnl(yes) {
   const x = pnlDone.value;
@@ -148,8 +146,11 @@ async function load() {
   try { rows.value = await api.get("/holdings"); error.value = ""; } catch (e) { error.value = e.message; }
   try { trades.value = await api.get("/trades"); } catch { trades.value = []; }
   loading.value = false;
-  // 0050／00631L 的換檔不看這裡的提醒：照配法要賣多少在「今天」頁算（上面的「換檔中」）
-  try { alertIds.value = new Set(((await getToday(true)).alerts || []).filter((a) => !ETFS.has(a.stock_id)).map((a) => a.holding_id)); } catch { /* 略過 */ }
+  // 規則現在的狀態（0050／00631L 不在這裡，看「今天要做的事」的 ETF 換檔規則狀態）
+  try {
+    const t = await getToday(true);
+    ruleLines.value = Object.fromEntries(holdingRuleCards(t.holding_rules, t.alerts).map((r) => [r.holding_id, r.lines]));
+  } catch { /* 略過 */ }
 }
 let timer;
 function search() {

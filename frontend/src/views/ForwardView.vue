@@ -1,0 +1,93 @@
+<template>
+  <MeTabs />
+  <header class="head">
+    <h1>前瞻檢查</h1>
+    <p v-if="page" class="muted">{{ page.intro }}</p>
+  </header>
+  <Loading v-if="loading" />
+  <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <button @click="load(true)">再試一次</button></div>
+  <template v-else-if="page">
+    <p v-if="page.placeholder" class="banner">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
+
+    <h2>三個模擬實驗 <span class="count">模擬，不是真錢</span></h2>
+    <div class="card list">
+      <div v-for="x in page.experiments" :key="x.id" class="item">
+        <div class="line1">
+          <strong>{{ x.name }}</strong>
+          <span class="chip mk">{{ x.market }}</span>
+          <span class="chip" :class="`t-${x.tone}`">{{ x.chip }}</span>
+        </div>
+        <div class="muted small">{{ x.period }}</div>
+        <div v-if="x.progress" class="small">{{ x.progress }}</div>
+        <div v-if="x.trades" class="small">{{ x.trades }}</div>
+        <p v-if="x.plain" class="plain">{{ x.plain }}</p>
+        <div v-if="x.basis" class="muted small">期限：{{ x.basis }}</div>
+      </div>
+    </div>
+
+    <h2>實際在用的兩條規則</h2>
+    <div class="card list">
+      <div v-for="r in page.rules" :key="r.id" class="item">
+        <div class="line1">
+          <strong>{{ r.name }}</strong>
+          <span class="chip" :class="`t-${r.tone}`">{{ r.chip }}</span>
+        </div>
+        <p class="plain">{{ r.text }}</p>
+      </div>
+    </div>
+
+    <h2>每條檢查在看什麼</h2>
+    <div class="card">
+      <dl class="checks">
+        <template v-for="c in page.checks" :key="c.key">
+          <dt>{{ c.title }}</dt>
+          <dd>{{ c.text }}</dd>
+        </template>
+      </dl>
+    </div>
+    <p class="muted note">{{ page.disclosure }}</p>
+    <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
+  </template>
+  <div v-else class="card muted">網站後端還沒有前瞻檢查（要等新版程式上線）。</div>
+</template>
+
+<script setup>
+import { onMounted, ref } from "vue";
+import Loading from "../components/Loading.vue";
+import MeTabs from "../components/MeTabs.vue";
+import Terms from "../components/Terms.vue";
+import { forwardPage } from "../forward.js";
+import { getForward } from "../todo.js";
+
+const page = ref(null);
+const loading = ref(true);
+const error = ref("");
+
+async function load(fresh = false) {
+  loading.value = true;
+  error.value = "";
+  try { page.value = forwardPage(await getForward(fresh)); } catch (e) { error.value = e.message; }
+  loading.value = false;
+}
+onMounted(() => load());
+</script>
+
+<style scoped>
+.head { padding: 8px 4px 0; }
+.head h1 { font-size: 1.45rem; margin: 0 0 4px; }
+.head p { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.55; }
+.list { padding: 0 16px; }
+.item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.item:last-child { border-bottom: 0; }
+.line1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip.mk { margin-left: auto; }
+.chip.t-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.chip.t-on { color: var(--on); }
+.small { font-size: 0.85rem; }
+.plain { margin: 4px 0 0; line-height: 1.55; font-size: 0.9rem; }
+.checks { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+.checks dt { font-weight: 600; margin-top: 10px; }
+.checks dt:first-child { margin-top: 0; }
+.checks dd { margin: 2px 0 0; color: var(--muted); }
+.note { margin: -4px 4px 12px; line-height: 1.5; font-size: 0.82rem; }
+</style>

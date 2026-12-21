@@ -1,0 +1,27 @@
+{
+  "note": "網站「前瞻檢查」頁和各頁模擬實驗期限讀這個檔（twswing.forwardsite）。status.py 是登記過的檔（blob 要和登記一致），EXPERIMENT_MONTHS 還是 6，不改它；網站一律以這裡為準。r6 正式登記檔（config/r6_forward_registration.json）commit 之後，experiments[id].t_end 要和這裡一樣（tests/test_r7_forward.py 有核對，登記檔存在時才核）。",
+  "source": "T-decisions-v3 B1（交易員、分析師代定 2026-12-21；推定授權，不是本人答覆）：新高突破、核心加衛星延長成 12 個月到 2027-12-17。QLD 照 r6 登記草稿 experiments.qld_vol.t_end（6 個月；2027-06-18 美股休市，取前一個交易日 2027-06-17）。",
+  "experiments": {
+    "breakout": {
+      "market": "tw",
+      "since": "2026-12-18",
+      "until": "2027-12-17",
+      "months": 12,
+      "basis": "兩位代定延長成 12 個月（B1）；登記後期限不能改，你隨時可以說「不考慮這兩個」"
+    },
+    "core_satellite": {
+      "market": "tw",
+      "since": "2026-12-18",
+      "until": "2027-12-17",
+      "months": 12,
+      "basis": "兩位代定延長成 12 個月（B1）；登記後期限不能改，你隨時可以說「不考慮這兩個」"
+    },
+    "qld_vol": {
+      "market": "us",
+      "since": "2026-12-18",
+      "until": "2027-06-17",
+      "months": 6,
+      "basis": "照原登記 6 個月（2027-06-18 美股休市，取前一個交易日）"
+    }
+  }
+}

@@ -26,11 +26,12 @@
         <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
         <div><span class="chip">台股個股</span>
           <template v-if="liveNames.length">照規則每天算的型態：{{ liveNames.join("、") }}。</template>
-          <template v-if="paperPats.length">模擬實驗中（模擬帳戶每天照跑，還不是真錢的建議）：<template v-for="(p, i) in paperPats" :key="p.name">{{ i ? "、" : "" }}{{ p.name }}<template v-if="p.experiment">（{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期）</template></template>，每天照自己的條件列出，跟大盤強弱無關。</template>
+          <template v-if="paperPats.length">模擬實驗中（模擬帳戶每天照跑，還不是真錢的建議）：<template v-for="(p, i) in paperPats" :key="p.name">{{ i ? "、" : "" }}{{ p.name }}<template v-if="p.experiment">（{{ deadlineText(p.experiment) }}）</template></template>，每天照自己的條件列出，跟大盤強弱無關。</template>
           <template v-if="!liveNames.length && !paperPats.length">目前沒有在算的型態，個股那份先空著。</template>
           <template v-if="removedNames.length">已移除（每天不算）：{{ removedNames.join("、") }}。</template>
         </div>
-        <div><span class="chip">美股</span>QQQ 收盤站上 200 日線 1% 以上持有，跌破 1% 以上賣出放現金，中間維持原狀；訊號隔一個美股交易日照做。</div>
+        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間維持原狀。<span class="kept st-paper">待你確認有沒有照做</span></div>
+        <div v-for="r in research" :key="r.id"><span class="chip">研究中</span>{{ r.name }}：{{ r.text }}</div>
       </div>
     </section>
 
@@ -39,12 +40,12 @@
       <p class="muted note">{{ src.portfolios }}{{ src.backtest }}</p>
       <div class="card list">
         <div class="legend muted">
-          <span>年化：2015–21／2022 後（一路跑、切開算）</span><span>最大跌幅</span>
+          <span>每年平均（年化）：2015–21 找規則那段／2022 後驗證那段</span><span>最慘跌幅</span>
         </div>
         <template v-for="p in d.portfolios" :key="p.id">
         <button class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
           <span class="pname">{{ p.name }}<span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span><span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
-            <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
+            <span v-if="p.experiment" class="muted live">{{ deadlineText(p.experiment) }}</span>
             <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span>（只供對照，不是實驗成績）</span>
           </span>
           <span class="num cagr">
@@ -96,12 +97,13 @@
       <div v-if="!us" class="card muted">讀不到美股資料。</div>
       <template v-else>
         <div class="card list">
-          <div class="legend muted"><span>策略</span><span>年化：2000–21／2022 後</span></div>
+          <div class="legend muted"><span>策略</span><span>每年平均（年化）：2000–21／2022 後</span></div>
           <div v-for="s in us.backtest.strategies || []" :key="s.id" class="prow static" :class="{ main: s.main }">
-            <span class="pname">{{ s.name }}<span v-if="STATUS[s.status]" class="kept" :class="'st-' + s.status">{{ STATUS[s.status] }}</span><span v-if="s.bucket_name && s.status !== 'removed'" class="kept st-bucket">{{ s.bucket_name }}</span>
-              <span class="muted live">最大跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.status !== 'removed' && s.id in us.today">・今天 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
+            <span class="pname">{{ s.name }}<span v-if="STATUS[s.status]" class="kept" :class="'st-' + s.status">{{ STATUS[s.status] }}</span><span v-if="s.confirm" class="kept st-paper">{{ s.confirm }}</span><span v-if="s.bucket_name && s.status !== 'removed'" class="kept st-bucket">{{ s.bucket_name }}</span>
+              <span class="muted live">最慘跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.status !== 'removed' && s.id in us.today">・規則今天的部位 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
               <span v-if="s.removed_note" class="muted live">{{ s.removed_note }}</span>
-              <span v-else-if="s.experiment" class="muted live">{{ s.experiment.since }} 登記，{{ s.experiment.until }} 到期</span>
+              <span v-else-if="s.experiment" class="muted live">{{ deadlineText(s.experiment) }}</span>
+              <span v-if="s.note" class="muted live">{{ s.note }}</span>
             </span>
             <span class="num cagr">
               <span :class="sign(s.in_sample.cagr)">{{ pct(s.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(s.out_of_sample.cagr)">{{ pct(s.out_of_sample.cagr) }}</span>
@@ -111,9 +113,13 @@
         <div v-for="s in (us.backtest.strategies || []).filter((x) => (x.id.endsWith('vol') || x.main) && x.status !== 'removed')" :key="s.id + 'd'" class="muted note">
           <strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。
         </div>
+        <div v-for="r in usResearch" :key="r.id" class="prow static">
+          <span class="pname">{{ r.name }}<span class="kept st-paper">研究中</span><span v-if="r.bucket_name" class="kept st-bucket">{{ r.bucket_name }}</span>
+            <span class="muted live">{{ r.text }}</span></span>
+        </div>
         <p class="muted note">
-          「今天」是 {{ us.date || "—" }} 美股收盤算出的建議部位。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
-          QQQ 200 日線是規則（「今天」是規則的建議部位，不是對你真錢的建議）；QLD 波動度版是模擬實驗；TQQQ 波動度版已移除，每天不算，只留這一行歷史數字對照。這些美股數字是之前研究時算的，還沒在 1 月重新驗證。
+          「規則今天的部位」是 {{ us.date || "—" }} 美股收盤照規則算出來的部位，是規則的狀態，不是對你真錢的建議。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
+          QQQ 200 日線你有沒有照做還待你確認（先不寫「實際下單」）；QLD 波動度版是模擬實驗，目前只每天算規則的部位，沒有含成本的模擬帳戶，正式成績 1 月起用重放算（看「前瞻檢查」）；TQQQ 波動度版已移除，每天不算，只留這一行歷史數字對照。這些美股數字是之前研究時算的，還沒在 1 月重新驗證。
         </p>
         <p v-if="b6" class="card plan"><strong>{{ b6.title }}</strong> <span class="kept st-bucket">{{ b6.label }}</span><br />{{ b6.text }}</p>
         <div v-if="usSeries.length" class="card">
@@ -130,20 +136,25 @@
         <ul class="muted"><li v-for="b in biases" :key="b">{{ b }}</li></ul>
       </div>
       <div class="card list">
-        <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 起新資金重跑</span></div>
+        <div class="legend muted"><span>型態・狀態</span><span>每年平均（年化）：2015–21／2022 起新資金重跑</span></div>
         <div v-for="(p, k) in shownPatterns" :key="k" class="prow static">
           <span class="pname">{{ p.name }}<span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span><span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
-            <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
+            <span v-if="p.experiment" class="muted live">{{ deadlineText(p.experiment) }}</span>
             <span v-if="(p.status_reasons || []).length" class="muted live">{{ p.status_reasons.join("；") }}</span></span>
           <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
           <span class="num dd">{{ pct(p.best.out_of_sample.max_drawdown, 0) }}</span>
         </div>
         <div v-if="!Object.keys(shownPatterns).length" class="muted prow static">還沒有完整資料的回測結果。</div>
+        <div v-for="r in research" :key="r.id" class="prow static">
+          <span class="pname">{{ r.name }}<span class="kept st-paper">研究中</span><span v-if="r.bucket_name" class="kept st-bucket">{{ r.bucket_name }}</span>
+            <span class="muted live">{{ r.text }}</span></span>
+        </div>
       </div>
       <p v-if="b1" class="card plan"><strong>{{ b1.title }}</strong> <span class="kept st-bucket">{{ b1.label }}</span><br />{{ b1.text }}</p>
       <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
-      <p class="muted note">{{ src.backtest }}年化：2015–21／2022 後；跌幅是 2022 後。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態只有四種：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（每一列寫了登記日和到期日），期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
+      <p class="muted note">{{ src.backtest }}每年平均（年化）：2015–21 找規則那段／2022 後驗證那段；跌幅是 2022 後最慘的一次。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（每一列寫了登記日和到期日），期滿過前瞻檢查才談真錢，沒過或中途表現太差就移除（看「前瞻檢查」）；基準＝只拿來比；移除＝每天不算；研究中＝1 月才跑，還不是模擬實驗。原因寫在每個型態下面。</p>
     </section>
+    <Terms :keys="['年化', '最大跌幅', '樣本內', '樣本外', '回測', '模擬實驗', '基準', '波動度版', '滑價', '200 日線']" />
   </div>
 </template>
 
@@ -157,6 +168,8 @@ import StockChart from "../components/StockChart.vue";
 import { api, money, pct, price, sign } from "../api.js";
 import plansJson from "../plans.json";
 import { decisionItem } from "../site.js";
+import { deadlineText } from "../forward.js";
+import Terms from "../components/Terms.vue";
 
 const route = useRoute();
 const fromStock = computed(() => !!route.query.stock);
@@ -190,6 +203,9 @@ const patsWith = (st) => Object.values(shownPatterns.value).filter((p) => status
 const liveNames = computed(() => patsWith("live").map((p) => p.name));
 const paperPats = computed(() => patsWith("paper"));
 const removedNames = computed(() => (d.value?.removed_patterns || []).map((p) => p.name));
+// 研究中、1 月才跑的（台股營收加速 S4、美股多資產輪動 U1）：後端 siteinfo.research_rows
+const research = computed(() => d.value?.research || []);
+const usResearch = computed(() => us.value?.research || []);
 const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
 // 三套數字的來源（後端 siteinfo.number_sources）：回測＝修正前的算法；對照組合＝只供對照，不是實驗成績
 const src = computed(() => ({

@@ -37,6 +37,7 @@
       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
       信用欄是 {{ S0.credit_date || "—" }} 的融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
+      <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" />
   </div>
 </template>
 
@@ -48,6 +49,7 @@ import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, revenueText } from "../freshness.js";
+import Terms from "../components/Terms.vue";
 
 const route = useRoute();
 const router = useRouter();

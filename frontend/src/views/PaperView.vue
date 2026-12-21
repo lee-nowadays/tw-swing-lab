@@ -8,6 +8,7 @@
       <p class="muted">網站每天收盤後照策略自己下單，隔一個交易日開盤成交，扣手續費和稅。不動真錢。</p>
       <p class="muted">{{ paperSource }}</p>
       <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
+      <p class="muted">{{ PAPER_CHOICE_NOTE }}</p>
       <p v-if="d.data_date" class="muted">資料日：{{ md(d.data_date) }} 收盤（帳戶最新用到的那天）<template v-if="behind">，最新應該是 {{ md(fresh.expected) }}，資料還沒更新或還沒收齊，帳戶先停在這天</template></p>
     </header>
 
@@ -28,6 +29,7 @@
     </div>
 
     <template v-else>
+      <p v-if="acc.ledger?.text" class="card muted twin-note"><strong>帳本切換日</strong>：{{ acc.ledger.text }}</p>
       <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
       <div class="tiles">
         <div class="tile">
@@ -132,9 +134,9 @@
       <div v-for="g in groups" :key="g.rep.id" class="grp">
         <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
           <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（基準）</span>
-            <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ g.rep.experiment.since }} 登記，{{ g.rep.experiment.until }} 到期</span>
-            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}{{ btTag }}</span>
-            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}{{ btTag }}</span>
+            <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ deadlineText(g.rep.experiment) }}</span>
+            <span class="muted bt" v-if="plansBt[g.rep.id]">回測每年平均 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最慘跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}{{ btTag }}</span>
+            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測每年平均 {{ pct(r.all?.cagr) }}、最慘跌幅 {{ pct(r.all?.max_drawdown, 0) }}{{ btTag }}</span>
           </span>
           <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
         </button>
@@ -162,14 +164,15 @@
     <details class="card how">
       <summary>模擬怎麼算</summary>
       <ul>
-        <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價。</li>
-        <li>手續費 0.1425% 打 6 折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股。</li>
+        <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價（實際成交價和想要的價格差一點點）。</li>
+        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。這是修正版的成本，換上之前的那段用的是舊的成本（看上面的帳本切換日）。</li>
         <li>開盤就漲停的不買、整天鎖跌停的賣不掉，留到下一天；開盤已經低於停損價的不買。</li>
         <li>個股收盤跌破停損價或出場均線，下一個交易日開盤賣。</li>
-        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。</li>
+        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。舊程式這一步沒做到（少算股利），修好的版本換上那天會寫在上面的帳本切換日。</li>
         <li>這裡不會送出任何真的單。之後要接真的券商，下單的開關由你自己打開。</li>
       </ul>
     </details>
+    <Terms :keys="['模擬帳戶', '模擬實驗', '回測', '年化', '最大跌幅', '滑價', '零股', '基準']" />
   </div>
 </template>
 
@@ -181,7 +184,9 @@ import LineChart from "../components/LineChart.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
-import { backtestTag, decisionItem, restartConfirm } from "../site.js";
+import { PAPER_CHOICE_NOTE, backtestTag, decisionItem, restartConfirm } from "../site.js";
+import { deadlineText } from "../forward.js";
+import Terms from "../components/Terms.vue";
 import plansJson from "../plans.json";
 
 const d = ref(null);

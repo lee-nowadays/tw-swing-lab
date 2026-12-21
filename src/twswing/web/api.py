@@ -25,13 +25,13 @@ from sqlalchemy import delete, select, update
 from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
 from twswing.analysis.patterns import PATTERNS
-from twswing.analysis.regime import LIGHT_TEXT
 from twswing.sim.portfolios import portfolio_defs, with_drawdown
-from twswing import siteinfo
+from twswing import forwardsite, siteinfo
 from twswing.sitenames import chart_signals, display_name, label
+from twswing.status import PLAN_EXPERIMENT
 from twswing.status import (
     EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, REMOVED_REFERENCE,
-    experiment, is_removed_pattern, normalize_pattern_status, portfolio_status,
+    is_removed_pattern, normalize_pattern_status, portfolio_status,
 )
 from twswing.web import db
 from twswing.web import paper as paper_account
@@ -89,6 +89,12 @@ def site_texts() -> dict | None:
     return siteinfo.site_texts(siteinfo.load_json(siteinfo.NOTICE_PATH))
 
 
+def experiment(key: str) -> dict | None:
+    """模擬實驗的登記日和到期日：照 config/forward_windows.json（B1：新高突破、核心加衛星 12 個月），
+    不用 status.experiment（status.py 是登記過的檔，還寫 6 個月）。"""
+    return forwardsite.experiment(key, forwardsite.load())
+
+
 # 「我的錢」台股配法的顯示名稱（現況 half；其他是已拿掉、之前選了的人才看得到）
 PLAN_NAMES = {k: display_name(k) for k in ("half", "seventy", "all", "stocks")}
 
@@ -106,7 +112,8 @@ def today():
     if md.empty:
         notice, q1 = site_state(None, expected_tw_day(holidays))
         return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過", "us": us_today(e),
-                "alerts": holding_alerts(e, None, q1["mode"]), "calendar": calendar_info(holidays),
+                "alerts": holding_alerts(e, None, q1["mode"]), "holding_rules": holding_rules(e, None),
+                "calendar": calendar_info(holidays),
                 "notice": notice, "q1": q1, "q1_mode": q1["mode"], "sources": siteinfo.number_sources(bt),
                 "plan_names": PLAN_NAMES, "decisions": site_texts(), "etf_rule": siteinfo.etf_rule_state(None, None)}
     m = records(md)[0]
@@ -120,14 +127,16 @@ def today():
         "ready": True,
         "date": day,
         "light": m["light"],
-        "light_text": (ETF_LIGHT_TEXT if (m["detail"] or {}).get("stocks_follow_light") is False
-                       else LIGHT_TEXT).get(m["light"], ""),
+        # 不用 regime.LIGHT_TEXT（「可以買」「今天不要買」）：網站不對真錢做買賣建議，只寫大盤強弱
+        "light_text": ETF_LIGHT_TEXT.get(m["light"], ""),
         "score": m["score"],
         "exposure": m["exposure"],
         "summary": (m["detail"] or {}).get("summary", ""),
         "detail": m["detail"],
         "picks": records(p if m["light"] != "red" else p[p["kind"] == "stock"]),
         "alerts": holding_alerts(e, m, q1["mode"]),
+        # 第七輪第二批：你登記的持股（個股、美股、QQQ／QLD／TQQQ）只顯示規則現在的狀態，不出買賣提醒
+        "holding_rules": holding_rules(e, m),
         "updated_at": last_run.get("at"),
         "expected": expected_tw_day(holidays),
         "stale": day < expected_tw_day(holidays),
@@ -243,7 +252,9 @@ def us_today(e) -> dict | None:
         return None
     d = m["detail"] or {}
     last_run = db.get_kv(e, "us_last_run", {}) or {}
-    return {"date": m["date"], "on": bool(m["on"]), "exposure": m["exposure"], "summary": d.get("summary", ""),
+    # 摘要不用資料庫存的舊句子（「下一個美股交易日買進 QQQ」），改成規則的狀態（siteinfo.us_rule_state）
+    rule = siteinfo.us_rule_state(bool(m["on"]), d.get("dist"), d.get("band") or 0.01, bool(d.get("changed")))
+    return {"date": m["date"], "on": bool(m["on"]), "exposure": m["exposure"], "summary": rule["line"], "rule": rule,
             "detail": d, "expected": expected_us_day(), "stale": m["date"] < expected_us_day(),
             "health": run_health(last_run, db.get_kv(e, "us_last_error", None)), "updated_at": last_run.get("at")}
 
@@ -277,32 +288,43 @@ def recent_bars(e, stock_ids: list[str], days: int = 120) -> pd.DataFrame:
 
 
 def holding_alerts(e, market: dict | None = None, q1: str = "wait") -> list[dict]:
-    """只在該賣的時候提醒：跌破停損價、收盤跌破 20 日線。
-    0050／00631L 不發任何提醒（協調者裁定：不對真錢做買賣建議；規則狀態在 /api/today 的 etf_rule）。
-    q1 留著只是為了呼叫端不用改，這裡不再用。"""
+    """以前的「該賣」提醒。協調者裁定（12/21，第二批擴大）：網站不對你的真錢做任何買賣建議，
+    0050／00631L、QQQ／QLD／TQQQ、台股和美股個股都不出賣出提醒，一律回空清單（欄位留著，舊前端不會壞）。
+    規則現在的狀態改由 holding_rules 帶。"""
+    return []
+
+
+def holding_rules(e, market: dict | None = None) -> list[dict]:
+    """你登記的每一檔持股，規則現在的狀態（只是資訊）：個股看停損價和出場均線、QQQ／QLD／TQQQ 看 QQQ 200 日線。
+    0050／00631L 不在這裡（看 etf_rule）。讀不到資料的那一邊就略過，不影響其他。"""
     h = db.read_df(e, select(db.holdings))
     if h.empty:
         return []
     us = h["stock_id"].map(db.is_us)
     try:
-        us_alerts = us_holding_alerts(e, h[us])
+        us_rows = us_holding_rules(e, h[us])
     except Exception:  # noqa: BLE001
-        us_alerts = []
-    return tw_holding_alerts(e, h[~us], market, q1) + us_alerts
+        us_rows = []
+    try:
+        tw_rows = tw_holding_rules(e, h[~us])
+    except Exception:  # noqa: BLE001
+        tw_rows = []
+    return tw_rows + us_rows
 
 
-def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None, q1: str = "wait") -> list[dict]:
+def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
+    if h.empty:
+        return []
+    h = h[~h["stock_id"].astype(str).str.upper().isin(siteinfo.REAL_MONEY_ETFS)]  # 0050／00631L 看 etf_rule
     if h.empty:
         return []
     prices, actions = recent_bars(e, list(h["stock_id"]))
     if prices.empty or "TAIEX" not in set(prices["stock_id"]):
         return []
     panel = build_panel(prices, actions)
-    detail = (market or {}).get("detail") or {}
-    target = detail.get("etf_target")
     names = dict(db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.name)).values)
     trails = trail_days(e, h)
-    alerts = []
+    out = []
     for r in h.itertuples(index=False):
         sid = r.stock_id
         if sid not in panel.close.columns:
@@ -312,28 +334,19 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None, q1: str = "wait")
         if c.empty:
             continue
         last, last_raw = float(c.iloc[-1]), float(raw.iloc[-1])
-        name = names.get(sid, "")
-        msgs = []
-        if not siteinfo.holding_alert_allowed(sid):
-            # 0050／00631L：不管規則進場、出場、第 1 題答了沒，都不發賣出提醒（siteinfo.holding_alert_allowed）
-            continue
-        else:
-            if r.stop is not None and not pd.isna(r.stop):
-                # 停損價是買進那天的價格；之後除息、除權，股價會掉一截但沒有真的跌，
-                # 所以用還原股價比：停損價也跟著除息往下調
-                stop_now = r.stop * adj_ratio(c, raw, r.bought_on) / (last / last_raw)
-                if last_raw <= stop_now:
-                    adj = "" if abs(stop_now - r.stop) < 0.005 else f"（除息後相當於 {stop_now:,.2f}）"
-                    msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}{adj}")
-            n = trails.get(int(r.id), 20)
-            ma = c.rolling(n).mean().iloc[-1]
-            if not pd.isna(ma) and last < ma:
-                msgs.append(f"收盤跌破 {n} 日線（{ma * last_raw / last:,.2f}）")
-        if msgs:
-            pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
-            alerts.append({"holding_id": int(r.id), "stock_id": sid, "name": name, "action": "賣出",
-                           "messages": msgs, "close": last_raw, "pnl": pnl})
-    return alerts
+        stop = stop_now = None
+        if r.stop is not None and not pd.isna(r.stop):
+            # 停損價是買進那天的價格；之後除息、除權，股價會掉一截但沒有真的跌，
+            # 所以用還原股價比：停損價也跟著除息往下調
+            stop, stop_now = float(r.stop), r.stop * adj_ratio(c, raw, r.bought_on) / (last / last_raw)
+        n = trails.get(int(r.id), 20)
+        ma = c.rolling(n).mean().iloc[-1]
+        lines = siteinfo.stock_rule_lines(last_raw, stop, stop_now, n, None if pd.isna(ma) else ma * last_raw / last)
+        pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
+        item = siteinfo.holding_rule_item(r.id, sid, names.get(sid, ""), "tw", lines, last_raw, pnl)
+        if item:
+            out.append(item)
+    return out
 
 
 def adj_ratio(c: pd.Series, raw: pd.Series, day) -> float:
@@ -379,8 +392,8 @@ def us_names(e) -> dict[str, str]:
     return {k: v for k, v in zip(df["stock_id"], df["name"]) if isinstance(v, str)}
 
 
-def us_holding_alerts(e, h: pd.DataFrame) -> list[dict]:
-    """QQQ／QLD／TQQQ：QQQ 跌破 200 日線（燈號轉弱）就提醒賣；其他美股：跌破停損價或 20 日線。"""
+def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
+    """美股持股的規則狀態：QQQ／QLD／TQQQ 看 QQQ 對 200 日線；其他美股看停損價和 20 日線。只是資訊，不寫賣出。"""
     if h.empty:
         return []
     ids = list({s.upper() for s in h["stock_id"]})
@@ -390,30 +403,28 @@ def us_holding_alerts(e, h: pd.DataFrame) -> list[dict]:
                    .where(db.us_prices.c.date >= since).order_by(db.us_prices.c.date))
     m = us_latest(e)
     on = bool(m["on"]) if m else None
+    dist = (m["detail"] or {}).get("dist") if m else None
     names = us_names(e)
-    alerts = []
+    out = []
     for r in h.itertuples(index=False):
         sid = r.stock_id.upper()
         bars = p[p["stock_id"] == sid]
         if bars.empty:
             continue
         last_raw = float(bars["close"].iloc[-1])
-        msgs = []
         if sid in QQQ_FAMILY:
-            if on is False:
-                msgs.append(f"QQQ 收盤跌破 200 日線（{m['detail'].get('dist', 0):+.1%}），{sid} 賣出放現金")
+            lines = [siteinfo.qqq_family_rule_line(sid, on, dist)]
         else:
-            if r.stop is not None and not pd.isna(r.stop) and last_raw <= r.stop:
-                msgs.append(f"收盤 {last_raw:g} 跌破你設的停損價 {r.stop:g}")
             adj = bars["adj_close"].astype(float)
             ma20 = adj.rolling(20).mean().iloc[-1]
-            if not pd.isna(ma20) and adj.iloc[-1] < ma20:
-                msgs.append(f"收盤跌破 20 日線（{ma20 * last_raw / adj.iloc[-1]:,.2f}）")
-        if msgs:
-            pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
-            alerts.append({"holding_id": int(r.id), "stock_id": sid, "name": names.get(sid, ""), "action": "賣出",
-                           "messages": msgs, "close": last_raw, "pnl": pnl, "market": "us"})
-    return alerts
+            stop = None if r.stop is None or pd.isna(r.stop) else float(r.stop)
+            lines = siteinfo.stock_rule_lines(last_raw, stop, None, 20,
+                                              None if pd.isna(ma20) else ma20 * last_raw / adj.iloc[-1])
+        pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
+        item = siteinfo.holding_rule_item(r.id, sid, names.get(sid, ""), "us", lines, last_raw, pnl)
+        if item:
+            out.append(item)
+    return out
 
 
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
@@ -675,6 +686,7 @@ def list_portfolios():
             "sources": siteinfo.number_sources(bt),
             "decisions": site_texts(),
             "experiments": {k: experiment(k) for k in EXPERIMENTS},
+            "research": siteinfo.research_rows("tw"),
             "etf_rule": (bt.get("config") or {}).get("etf_rule")}
 
 
@@ -719,7 +731,35 @@ def read_paper():
     out["calendar"] = calendar_info(tw_holidays(e))
     out["sources"] = siteinfo.number_sources(db.get_kv(e, "backtest", {}) or {})
     out["decisions"] = site_texts()
+    # web/paper.py 是 r6 登記鎖定的檔（web_lock），不改它；期限和帳本切換日在這裡補上
+    rnd = int(out["config"]["round"])
+    ids = [paper_account.account_id(rnd, a["id"]) for a in out["accounts"]]
+    states = {r["id"]: r for r in records(db.read_df(e, select(db.portfolios.c.id, db.portfolios.c.state)
+                                                     .where(db.portfolios.c.id.in_(ids))))}
+    for a in out["accounts"]:
+        a["experiment"] = experiment(PLAN_EXPERIMENT.get(a["id"], ""))
+        st = (states.get(paper_account.account_id(rnd, a["id"])) or {}).get("state") or {}
+        if isinstance(st, str):
+            st = json.loads(st)
+        a["ledger"] = siteinfo.ledger_switch(st.get("config_history"), a.get("started_on"))
     return out
+
+
+@app.get("/api/forward", dependencies=[Depends(check_key)])
+def forward():
+    """前瞻檢查（第七輪第 10 項）：有 results/forward_status.json 就照它，還沒有就用登記日和交易日曆算佔位。
+    怎麼組在 forwardsite.forward_view（有測試）；這裡只讀檔、讀休市日。"""
+    try:  # 檔案可能是清單（每策略一筆），所以不用 load_json（它只收物件）
+        status = json.loads(forwardsite.STATUS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        status = None
+    try:
+        holidays = tw_holidays(engine())
+    except Exception:  # noqa: BLE001  資料庫讀不到：休市日當成不知道，期限照平日算（頁面會寫「先照平日算」）
+        holidays = set()
+    today_ = datetime.now(TAIPEI).date().isoformat()
+    notice = siteinfo.notice_state(siteinfo.load_json(siteinfo.NOTICE_PATH), None, None)
+    return forwardsite.forward_view(status, forwardsite.load(), today_, holidays, paused=notice is not None)
 
 
 @app.put("/api/paper", dependencies=[Depends(check_key)])
@@ -832,14 +872,9 @@ def us_details(days: int = 260):
     for s in bt.get("strategies") or []:
         sid = s.get("id", "")
         s.update(label(sid, s.get("name")))  # 名字照 sitenames.DISPLAY_NAMES（拿掉「使用中」這類舊字），加長期／量化
-        if sid in REMOVED_REFERENCE:
-            s["status"], s["removed_note"] = "removed", REMOVED_REFERENCE[sid]
-        elif s.get("main"):
-            s["status"] = "live"
-        elif sid in EXPERIMENTS:
-            s["status"], s["experiment"] = "paper", experiment(sid)
-        elif sid.endswith("_bh"):
-            s["status"] = "benchmark"
+        # 狀態對應在 siteinfo.us_strategy_status（有測試）：QQQ 標「待你確認有沒有照做」、QLD 寫清楚沒有模擬帳戶
+        s.update(siteinfo.us_strategy_status(sid, bool(s.get("main")), REMOVED_REFERENCE.get(sid),
+                                             experiment(sid) if sid in EXPERIMENTS else None))
     md = db.read_df(e, select(db.us_daily).order_by(db.us_daily.c.date.desc()).limit(days))
     history = []
     for r in records(md.iloc[::-1]):
@@ -850,4 +885,6 @@ def us_details(days: int = 260):
     if latest:
         alt = latest["detail"].get("alternatives") or {}
         today_w = {"qqq_200ma": latest["exposure"], "qld_vol": alt.get("QLD")}  # TQQQ 版已移除，不算今天的部位
-    return {"backtest": bt, "today": today_w, "date": latest["date"] if latest else None, "history": history}
+    return {"backtest": bt, "today": today_w, "date": latest["date"] if latest else None, "history": history,
+            "research": siteinfo.research_rows("us"),
+            "rule": siteinfo.us_rule_state(bool(latest["on"]), (latest["detail"] or {}).get("dist")) if latest else None}

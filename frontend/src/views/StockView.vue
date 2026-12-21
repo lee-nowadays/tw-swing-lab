@@ -121,6 +121,7 @@
         </div>
       </template>
     </template>
+      <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" />
   </div>
 </template>
 
@@ -136,6 +137,7 @@ import Few from "../components/market/Few.vue";
 import { accumText } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+import Terms from "../components/Terms.vue";
 
 // 報酬：10% 以內留一位小數，免得 -0.1 變成 -0
 const R = (x) => S(x, x != null && Math.abs(x) < 10 ? 1 : 0);

@@ -97,20 +97,22 @@ def test_api_site_state_only_reads_files_and_calls_siteinfo():
 
 # ---------- 0050／00631L：不出任何買賣提醒，只有規則的狀態（協調者裁定 12/21） ----------
 
-def test_no_holding_alert_for_real_money_etfs():
-    for sid in ("0050", "00631L", "00631l"):
+def test_no_holding_alert_for_anything():
+    """第一批只擋 0050／00631L；第二批（協調者裁定擴大）：QQQ／QLD／TQQQ、台股和美股個股也都不出賣出提醒。"""
+    for sid in ("0050", "00631L", "00631l", "2330", "QQQ", "QLD", "TQQQ", "AAPL", "006208"):
         assert siteinfo.holding_alert_allowed(sid) is False
-    for sid in ("2330", "QQQ", "006208"):
-        assert siteinfo.holding_alert_allowed(sid) is True
 
 
-def test_api_skips_etf_holdings_before_any_message():
-    """tw_holding_alerts 在算任何訊息之前就跳過 0050／00631L，不再有 etf_switch_message。"""
+def test_api_has_no_sell_alerts_at_all():
+    """api.holding_alerts 一律回空清單；整個 api.py 沒有任何「賣出」提醒、沒有 etf_switch_message。"""
     src = (siteinfo.ROOT / "src" / "twswing" / "web" / "api.py").read_text(encoding="utf-8")
-    body = src[src.index("def tw_holding_alerts("):src.index("def us_holding_alerts(")]
-    assert re.search(r"if not siteinfo\.holding_alert_allowed\(sid\):\n(\s*#[^\n]*\n)*\s*continue\n", body)
+    body = src[src.index("def holding_alerts("):src.index("def holding_rules(")]
+    assert re.search(r'"""\n    return \[\]\n', body)
+    assert '"action": "賣出"' not in src and "tw_holding_alerts" not in src and "us_holding_alerts" not in src
     assert "etf_switch_message" not in src and not hasattr(siteinfo, "etf_switch_message")
-    assert "換成" not in body
+    # 持股的規則狀態都經過 siteinfo（0050／00631L 不在裡面）
+    assert src.count("siteinfo.holding_rule_item(") == 2
+    assert "siteinfo.REAL_MONEY_ETFS" in src[src.index("def tw_holding_rules("):src.index("def adj_ratio(")]
 
 
 def test_etf_rule_state_is_information_only():

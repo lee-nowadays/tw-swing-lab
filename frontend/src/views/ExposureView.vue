@@ -8,7 +8,7 @@
       <p class="muted">用你登記的持倉和 {{ scr?.date }} 收盤算。台股和美股分開算（沒有匯率資料）。</p>
     </header>
 
-    <div v-if="!tw.length && !us.length" class="card muted">還沒有持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算曝險和風險。</div>
+    <div v-if="!tw.length && !us.length" class="card muted">還沒有持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算錢押在哪裡（曝險）和風險。</div>
 
     <template v-if="tw.length">
       <div class="tiles">
@@ -16,11 +16,11 @@
           <div class="d">{{ tw.length }} 檔・最大一檔占 {{ N(top1, 0) }}%</div></div>
         <div class="tile"><div class="k">未實現損益</div><div class="v" :class="cls(pnl)">{{ S(pnl / 1e4, 1) }} 萬</div>
           <div class="d"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（有填成本的）</div></div>
-        <div class="tile"><div class="k">組合 Beta</div><div class="v">{{ N(beta, 2) }}</div>
+        <div class="tile"><div class="k">跟大盤連動多少（Beta）</div><div class="v">{{ N(beta, 2) }}</div>
           <div class="d">大盤跌 10%，持倉估計跌 {{ N(beta * 10, 1) }}%</div></div>
-        <div class="tile"><div class="k">組合波動（年化）</div><div class="v">{{ N(vol, 0) }}%</div>
+        <div class="tile"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ N(vol, 0) }}%</div>
           <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估</div></div>
-        <div class="tile"><div class="k">前三大占比</div><div class="v">{{ N(top3, 0) }}%</div>
+        <div class="tile"><div class="k">前三大占比（集中度）</div><div class="v">{{ N(top3, 0) }}%</div>
           <div class="d">{{ top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
         <div class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(above50, 0) }}%</div>
           <div class="d">照市值算，有多少部位還在上升趨勢</div></div>
@@ -28,7 +28,7 @@
 
       <div class="grid2">
         <div class="card">
-          <h3>產業曝險</h3>
+          <h3>錢分在哪些產業（產業曝險）</h3>
           <p class="why">照市值算的權重。ETF 自己算一類。</p>
           <div v-for="g in sectors" :key="g.ind" class="bar">
             <span class="lbl">{{ g.ind }}</span>
@@ -56,6 +56,7 @@
       <h3>美股（美元）</h3>
       <SortTable :cols="usCols" :rows="us" :sort="1" :row-key="(r) => r.id" />
     </div>
+      <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度']" />
   </div>
 </template>
 
@@ -67,6 +68,7 @@ import MeTabs from "../components/MeTabs.vue";
 import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener } from "../components/market/data.js";
+import Terms from "../components/Terms.vue";
 
 const loading = ref(true);
 const error = ref("");

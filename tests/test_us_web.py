@@ -88,20 +88,24 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     assert t["ready"] is False  # 台股還沒資料，美股照樣顯示
     assert t["us"]["date"] == SESSION and t["us"]["on"] is False and t["us"]["detail"]["dist"] < 0
 
-    # 美股持倉：代號轉大寫；QQQ 在燈號轉弱時提醒賣出
+    # 美股持倉：代號轉大寫；QQQ 在燈號轉弱時只顯示規則的狀態（第七輪第二批：不出賣出提醒）
     hid = c.post("/api/holdings", headers=h, json={"stock_id": "qqq", "shares": 10, "cost": 300}).json()["id"]
     rows = c.get("/api/holdings", headers=h).json()
     assert rows[0]["stock_id"] == "QQQ" and rows[0]["market"] == "us" and rows[0]["close"] > 0
     assert rows[0]["name"].startswith("Invesco")
-    alerts = c.get("/api/today", headers=h).json()["alerts"]
-    assert any(a["holding_id"] == hid and "200 日線" in a["messages"][0] for a in alerts)
+    t = c.get("/api/today", headers=h).json()
+    assert t["alerts"] == []
+    rule = next(r for r in t["holding_rules"] if r["holding_id"] == hid)
+    assert "200 日線" in rule["lines"][0] and "放現金狀態" in rule["lines"][0] and "賣" not in rule["lines"][0]
+    assert "買" not in t["us"]["summary"] and "賣" not in t["us"]["summary"]
 
     # 其他美股：停損與 20 日線，下一次更新才開始抓
     c.post("/api/holdings", headers=h, json={"stock_id": "AAPL", "shares": 5, "cost": 100, "stop": 1e9})
     assert "AAPL" in us_daily.tickers_to_track(engine)
     us_daily.run(engine, fetchers=(("yfinance", ok),), now=NOW)
-    alerts = c.get("/api/today", headers=h).json()["alerts"]
-    assert any(a["stock_id"] == "AAPL" and "停損" in a["messages"][0] for a in alerts)
+    t = c.get("/api/today", headers=h).json()
+    assert t["alerts"] == []
+    assert any(r["stock_id"] == "AAPL" and "停損" in r["lines"][0] for r in t["holding_rules"])
 
     d = c.get("/api/us", headers=h).json()
     assert d["date"] == SESSION and d["today"]["qqq_200ma"] == 0
@@ -110,8 +114,12 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     st = {s["id"]: s for s in d["backtest"]["strategies"]}
     assert len(st) == 5  # 研究頁還留 TQQQ 那一行歷史數字，標「已移除，只留對照」
     assert st["tqqq_vol"]["status"] == "removed" and "只留對照" in st["tqqq_vol"]["removed_note"]
-    assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-18"
-    assert st["qqq_200ma"]["status"] == "live" and st["spy_bh"]["status"] == "benchmark"
+    # 期限照 config/forward_windows.json（QLD 照原登記：2027-06-18 美股休市，取 6/17）
+    assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-17"
+    assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
+    assert st["qqq_200ma"]["status"] == "live" and st["qqq_200ma"]["confirm"] == "待你確認有沒有照做"
+    assert st["spy_bh"]["status"] == "benchmark"
+    assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("研究中，1 月跑")
     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]
     ch = c.get("/api/chart/qqq", headers=h).json()
     assert ch["stock_id"] == "QQQ" and "ma20" in ch["bars"][-1]

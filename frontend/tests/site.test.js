@@ -77,35 +77,39 @@ test("ETF 換檔規則卡：只寫狀態、規則的做法拿哪一檔、日期�
   assert.equal(twRuleWord("0050"), "出場（規則拿 0050）");
 });
 
-test("賣出卡、買進卡的最後一關：台股 0050／00631L 一律拿掉，美股和個股照舊", () => {
-  // 分析師嚴重-1 的情境：第 1 題沒答、持有 00631L＋0050、1 月、00631L 漲比較多 → 以前出「賣 00631L」調回單
-  // 嚴重-2 的情境：規則轉出場 00631L 全部賣、換檔回滾賣 00631L、0050 缺口分 4 週買
+test("買賣卡的最後一關（第二批擴大）：0050／00631L、QQQ 家族、台股和美股個股的買賣卡一律拿掉，資訊卡留著", () => {
+  // 分析師嚴重-1、嚴重-2 的情境（調回、換檔、缺口），加上協調者第二批：要買 QQQ（選做）、QQQ 跌破 200 日線賣出、個股停損賣出
   const cards = [
     { key: "rebal", kind: "rebal", stock_id: "00631L", market: "tw" },
     { key: "swap", kind: "swap", stock_id: "00631L", market: "tw" },
     { key: "core-0050", kind: "etf", stock_id: "0050", market: "tw" },
-    { key: "core-00631L", kind: "etf", stock_id: "00631l", market: "tw" },
-    { key: "alert-0050", kind: "alert", stock_id: "0050" },  // API 帶來的警示（沒寫 market＝台股）
+    { key: "alert-0050", kind: "alert", stock_id: "0050" },
     { key: "s1", kind: "alert", stock_id: "2330", market: "tw" },
-    { key: "us-qqq", kind: "etf", stock_id: "QQQ", market: "us" },
+    { key: "us-qqq", kind: "etf", stock_id: "QQQ", market: "us", optional: true },
+    { key: "us-qld", action: "賣出", stock_id: "QLD", market: "us" },
+    { key: "aapl", kind: "alert", stock_id: "AAPL", market: "us" },
+    { key: "p2330", kind: "stock", stock_id: "2330", market: "tw" },
+    { key: "x", stock_id: "2317", shares: 1000 },
+    { key: "y", stock_id: "2317", steps: ["…"] },
+    { key: "info", kind: "rule_state", stock_id: "2330", market: "tw" },
   ];
-  assert.deepEqual(dropRealMoneyEtf(cards).map((c) => c.key), ["s1", "us-qqq"]);
+  assert.deepEqual(dropRealMoneyEtf(cards).map((c) => c.key), ["info"]);
   assert.deepEqual(dropRealMoneyEtf(undefined), []);
 });
 
-test("今天頁（.vue）沒有任何 0050／00631L 買賣卡的程式，賣出卡和買進卡都過 dropRealMoneyEtf", () => {
+test("今天頁（.vue）沒有任何買賣卡的程式：沒有要買、要賣、我買了、我賣了、股數、下單步驟", () => {
   const v = read("frontend/src/views/TodayView.vue");
   const script = v.slice(v.indexOf("<script setup>"));
-  // 換檔、回滾、1 月調回、缺口分批買的程式都拿掉了（改壞時把它們加回來會在這裡抓到）
   for (const gone of ["core_swap:", "rebalUpdate", "etfPlan", "coreUpdate", 'kind: "swap"', 'kind: "rebal"', "swapPending",
-    "blocksBuy", "buyTarget", "settings.rebal", "settings.sleeve", "分 4 週"]) {
+    "blocksBuy", "buyTarget", "settings.rebal", "settings.sleeve", "分 4 週", "sellCards", "const buys", "我買了", "我賣了",
+    "buySteps", "sellSteps", "sharesFor", "markSold", "markBought", "chip sell", "chip buy", "要買 QQQ", "us-qqq", "mustBuys",
+    "已經該賣的照樣"]) {
     assert.ok(!v.includes(gone), `TodayView 還有 ${gone}`);
   }
-  // sellCards、buys 兩個都是 return dropRealMoneyEtf(...)
-  const body = (name) => script.slice(script.indexOf(`const ${name} = computed(`), script.indexOf("\n});", script.indexOf(`const ${name} = computed(`)));
-  assert.match(body("sellCards"), /return dropRealMoneyEtf\(out\);$/);
-  assert.match(body("buys"), /return dropRealMoneyEtf\(rows\);$/);
-  assert.match(body("buys"), /if \(!d \|\| register\.value\) return \[\];/);
+  // 持股只顯示規則的狀態（後端 holding_rules；舊後端的 alerts 也轉成狀態）
+  assert.match(script, /holdingRuleCards\(data\.value\?\.holding_rules, data\.value\?\.alerts\)/);
+  assert.match(script, /usRuleCard\(/);
+  assert.match(v, /\{\{ usRule\.note \}\}/);
   // 規則狀態卡和代定清單有接上
   assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
   assert.match(v, /\{\{ rule\.note \}\}/);
@@ -114,11 +118,11 @@ test("今天頁（.vue）沒有任何 0050／00631L 買賣卡的程式，賣出�
   assert.match(read("frontend/src/components/MeTabs.vue"), /\{\{ HEADER_SHORT \}\}/);
 });
 
-test("紅點和持倉頁一樣：0050／00631L 不算", () => {
-  const alerts = [{ stock_id: "0050" }, { stock_id: "00631L" }, { stock_id: "2330" }, { stock_id: "QQQ", market: "us" }];
-  assert.equal(badgeCount(alerts), 2);
-  assert.equal(badgeCount([]), 0);
+test("紅點＝今天要你看的事有幾件（todayTodo），不再算「幾檔該賣」", () => {
+  assert.equal(badgeCount({ count: 2 }), 2);
+  assert.equal(badgeCount({ count: 0 }), 0);
   assert.equal(badgeCount(undefined), 0);
+  assert.equal(badgeCount([{ stock_id: "2330" }]), 0);  // 舊的 alerts 陣列不算
 });
 
 // ---------- 嚴重-3：只看台股（ETF＋個股），登記完才算買單 ----------

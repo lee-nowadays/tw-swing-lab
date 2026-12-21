@@ -9,6 +9,7 @@ import TodayView from "./views/TodayView.vue";
 import HoldingsView from "./views/HoldingsView.vue";
 import ExposureView from "./views/ExposureView.vue";
 import DetailsView from "./views/DetailsView.vue";
+import ForwardView from "./views/ForwardView.vue";
 import "./style.css";
 import "./components/market/market.css";
 
@@ -18,9 +19,10 @@ const router = createRouter({
     { path: "/", component: MarketView },
     { path: "/screen", component: ScreenView },
     { path: "/stock/:id?", component: StockView },
-    // 「我的」：模擬帳戶（策略自己跑）、自己的操作、持倉、部位分析、策略回測
-    { path: "/paper", component: PaperView },
+    // 「我的」：今天要做的事（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
     { path: "/today", component: TodayView },
+    { path: "/paper", component: PaperView },
+    { path: "/forward", component: ForwardView },
     { path: "/holdings", component: HoldingsView },
     { path: "/exposure", component: ExposureView },
     { path: "/details", component: DetailsView },

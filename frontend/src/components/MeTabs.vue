@@ -7,9 +7,9 @@
 </template>
 
 <script setup>
-import { HEADER_SHORT } from "../site.js";
-// 「我的」底下的分頁：模擬帳戶（策略自己跑）、自己的操作、持倉、部位分析、策略回測
-const tabs = [["/paper", "模擬帳戶"], ["/today", "今天要做的事"], ["/holdings", "持倉"], ["/exposure", "部位分析"], ["/details", "策略回測"]];
+import { HEADER_SHORT, ME_TABS } from "../site.js";
+// 「我的」底下的分頁（site.js ME_TABS）：今天要做的事放第一個，接著模擬帳戶、前瞻檢查、持倉、部位分析、策略回測
+const tabs = ME_TABS;
 </script>
 
 <style scoped>

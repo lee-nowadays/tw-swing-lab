@@ -6,8 +6,13 @@
       <h1>{{ headline }}</h1>
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
-      <p v-if="alerts" class="banner"><RouterLink to="/holdings">持倉有 {{ alerts }} 檔該賣，去看 →</RouterLink></p>
     </header>
+    <!-- 今天卡（審查 M1）：今天有沒有要你看的事，點了到「今天要做的事」。網站不對你的真錢出買賣建議，這裡不會有買賣。 -->
+    <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
+      <strong>{{ todo.headline }}</strong>
+      <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
+      <span class="muted">{{ todo.subline }} 看今天要做的事 →</span>
+    </RouterLink>
 
     <nav class="seg" role="tablist" aria-label="儀表板分頁">
       <button v-for="t in tabs" :key="t[0]" role="tab" :aria-selected="tab === t[0]" @click="go(t[0])">{{ t[1] }}</button>
@@ -301,13 +306,15 @@
           <li>季報 EPS、毛利率</li>
         </ol></div>
     </section>
+      <Terms :keys="['年化', '年化波動', '融資', '融券', '借券', '騰落線', 'McClellan', '200 日線']" />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, getToday } from "../api.js";
+import { api } from "../api.js";
+import { loadTodo } from "../todo.js";
 import Loading from "../components/Loading.vue";
 import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
@@ -317,6 +324,7 @@ import Few from "../components/market/Few.vue";
 import { accumText, getFreshness, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
+import Terms from "../components/Terms.vue";
 
 
 const route = useRoute();
@@ -336,11 +344,12 @@ async function load() {
     error.value = e.message;
   } finally { loading.value = false; }
 }
-const alerts = ref(0);
+// 今天卡：site.js todayTodo（今天頁、紅點同一套）；讀不到就不顯示
+const todo = ref(null);
 const fresh = ref(null);
 onMounted(() => {
   load();
-  getToday().then((t) => (alerts.value = (t.alerts || []).length)).catch(() => {});
+  loadTodo().then((t) => (todo.value = t)).catch(() => {});
   getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
 
@@ -470,4 +479,8 @@ const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", g: (x) => 
 .head h1 { font-size: 1.3rem; line-height: 1.4; margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
 .banner { background: var(--card-2); border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.88rem; margin: 0 0 12px; }
+.todaycard { display: grid; gap: 4px; color: var(--text); text-decoration: none; margin: 4px 0 12px; }
+.todaycard.has { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.todaycard .todo-item { font-size: 0.92rem; }
+.todaycard .muted { font-size: 0.82rem; }
 </style>
