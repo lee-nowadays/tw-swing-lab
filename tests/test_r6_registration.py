@@ -45,14 +45,22 @@ def _commit(repo: Path, path: str, text: str, msg: str) -> str:
     return _git(repo, "rev-parse", "HEAD")
 
 
+PAPER_V0 = "def step():\n    since = state.get('last_date')\n    return since\n"
+PAPER_V1 = "def step():\n    since = row['updated_on']  # 修正 1\n    return since\n"
+PAPER_V2 = "def step():\n    since = row['updated_on']  # 修正 1、2：每天都查得到除權息\n    return since\n"
+
+
 @pytest.fixture()
 def repo(tmp_path):
+    """main：起點 → 漏息修正 1 → 漏息修正 2；r6-forward：QLD 重放器、判定程式；main 上另有一個 commit。"""
     r = tmp_path / "repo"
     r.mkdir()
     _git(r, "init", "-q", "-b", "main")
-    base1 = _commit(r, "a.txt", "1", "漏息修正 1")
-    base2 = _commit(r, "a.txt", "2", "漏息修正 2")
+    _commit(r, "src/twswing/web/paper.py", PAPER_V0, "起點")
+    base1 = _commit(r, "src/twswing/web/paper.py", PAPER_V1, "漏息修正 1")
+    base2 = _commit(r, "src/twswing/web/paper.py", PAPER_V2, "漏息修正 2")
     _git(r, "checkout", "-q", "-b", "r6-forward")
+    _commit(r, "src/twswing/forward.py", "def e9_verdict():\n    pass\n", "判定程式")
     qld = _commit(r, "src/twswing/forward_replay.py", "def exposure_replay(\n    pass\n", "QLD 重放器")
     _git(r, "checkout", "-q", "main")
     other = _commit(r, "b.txt", "x", "main 上別的")
@@ -60,33 +68,76 @@ def repo(tmp_path):
     return {"path": r, "base": (base1, base2), "qld": qld, "other": other}
 
 
+def _sha_text(t: str) -> str:
+    import hashlib
+    return hashlib.sha256(t.encode("utf-8")).hexdigest()
+
+
+R_FILES = {"src/twswing/forward_replay.py": _sha_text("def exposure_replay(\n    pass\n")}
+
+
 def test_check_base_passes_when_commit_contains_fixes_and_replayer(repo):
     r, base, qld = repo["path"], repo["base"], repo["qld"]
-    assert REG["check_base"](r, qld, qld, "r6-forward", base) == []
+    assert REG["check_base"](r, qld, R_FILES, "r6-forward", base) == []
 
 
 def test_check_base_refuses(repo):
     r, base, qld, other = repo["path"], repo["base"], repo["qld"], repo["other"]
     cb = REG["check_base"]
-    errs = cb(r, base[1], qld, "r6-forward", base)  # r_lock.commit 在 QLD 重放器之前
-    assert any("不含" in e for e in errs)
-    errs = cb(r, other, qld, "r6-forward", base)  # 在 main 上、不含 QLD 重放器、不在 r6-forward
-    assert any("不在 r6-forward" in e for e in errs) and any("不含" in e for e in errs)
-    errs = cb(r, qld, base[0], "r6-forward", base)  # 給錯 QLD commit（那邊沒有 forward_replay.py）
+    errs = cb(r, base[1], R_FILES, "r6-forward", base)  # r_lock.commit 在 QLD 重放器之前：樹裡沒有 forward_replay.py
+    assert any("裡沒有 src/twswing/forward_replay.py" in e for e in errs)
+    errs = cb(r, other, R_FILES, "r6-forward", base)  # 在 main 上、不含重放器、不在 r6-forward
+    assert any("不在 r6-forward" in e for e in errs) and any("forward_replay.py" in e for e in errs)
+    errs = cb(r, qld, {}, "r6-forward", base)
     assert any("沒有 QLD 重放器" in e for e in errs)
-    errs = cb(r, qld, None, "r6-forward", base)
-    assert any("QLD 重放器的 commit 沒給" in e for e in errs)
-    errs = cb(r, qld, qld, "r6-forward", base + ("deadbeef",))
+    only_judge = {"src/twswing/forward.py": _sha_text("def e9_verdict():\n    pass\n")}  # sha 對、但沒有重放器
+    errs = cb(r, qld, only_judge, "r6-forward", base)
+    assert errs and all("沒有 QLD 重放器" in e for e in errs)
+    errs = cb(r, qld, R_FILES, "r6-forward", base + ("deadbeef",))
     assert any("認不得" in e for e in errs)
     _git(r, "checkout", "-q", "main")
-    errs = cb(r, qld, qld, "r6-forward", base)
+    errs = cb(r, qld, R_FILES, "r6-forward", base)
     assert any("登記要在 r6-forward" in e for e in errs)
 
 
+def test_mi_check_base_refuses_revert_of_fix(repo):
+    """M-i 第 1 點：漏息修正被 git revert（或手動改回）之後，祖先關係還在，但內容不在 → 拒絕。"""
+    r, base = repo["path"], repo["base"]
+    cb = REG["check_base"]
+    _git(r, "revert", "--no-edit", base[1])
+    reverted = _git(r, "rev-parse", "HEAD")
+    assert REG["is_ancestor"](r, base[1], reverted)  # 舊檢查（只看祖先）會過
+    errs = cb(r, reverted, R_FILES, "r6-forward", base)
+    assert any("被 revert 或改回" in e for e in errs)
+    manual = _commit(r, "src/twswing/web/paper.py", PAPER_V0, "手動改回舊的")
+    assert any("被 revert 或改回" in e for e in cb(r, manual, R_FILES, "r6-forward", base))
+    fixed = _commit(r, "src/twswing/web/paper.py", PAPER_V2, "再改回修正版")
+    assert cb(r, fixed, R_FILES, "r6-forward", base) == []
+
+
+def test_mi_lock_file_sha_must_match_commit_tree(repo):
+    """M-i 第 2 點：登記檔記一個 commit、配另一棵樹的檔案 sha → 拒絕（QLD 重放器的 sha 也這樣核）。"""
+    r, base, qld = repo["path"], repo["base"], repo["qld"]
+    bad = {"src/twswing/forward_replay.py": _sha_text("def exposure_replay(\n    return 1\n")}
+    errs = REG["check_base"](r, qld, bad, "r6-forward", base)
+    assert any("forward_replay.py] 的 sha 不是" in e for e in errs)
+    assert REG["lock_files_ok"](r, qld, {"src/twswing/forward.py": _sha_text("def e9_verdict():\n    pass\n")},
+                                "judge_lock") == []
+    assert REG["lock_files_ok"](r, qld, {"src/twswing/nope.py": "0" * 64}, "judge_lock")
+
+
+def test_c2_required_base_pinned():
+    """改壞 C2：REQUIRED_BASE 少一個不能沒人發現。釘死成這兩個，而且都認得到。"""
+    assert REG["REQUIRED_BASE"] == ("57f7308", "aa001b9")
+    full = [REG["git"](ROOT, "rev-parse", c).stdout.strip() for c in REG["REQUIRED_BASE"]]
+    assert full == ["57f7308e49f4899ec565278d3eda5b47e2136c39", "aa001b9377dee888cd4e12ac765f003ac75ec81d"]
+
+
 def test_this_repo_head_contains_dividend_fixes():
-    """這個工作區（r6-forward）已含 57f7308、aa001b9；QLD 重放器還沒 commit。"""
+    """這個工作區（r6-forward）已含 57f7308、aa001b9，而且內容還在（M-i）。"""
     for c in REG["REQUIRED_BASE"]:
         assert REG["is_ancestor"](ROOT, c, "HEAD")
+    assert REG["fixes_present"](ROOT, "HEAD", REG["REQUIRED_BASE"]) == []
 
 
 def _policy():
@@ -98,8 +149,12 @@ def _final_reg(draft: dict, commit: str) -> dict:
     reg.pop("draft")
     reg.pop("draft_note")
     reg["r_lock"]["commit"] = reg["web_lock"]["commit"] = reg["judge_lock"]["commit"] = commit
-    reg["base_check"]["qld_replayer_commit"] = commit
+    reg["r_lock"]["files"] = dict(R_FILES)
+    reg["web_lock"]["files"] = {"src/twswing/web/paper.py": _sha_text(PAPER_V2)}
+    reg["judge_lock"]["files"] = {"src/twswing/forward.py": _sha_text("def e9_verdict():\n    pass\n")}
     reg["registered_at"] = "2026-12-22T10:00:00+08:00"
+    reg["known_market_cutoff"].update({"tw": "2026-12-21", "us": "2026-12-19",
+                                       "forward_days_elapsed": {"tw": 1, "us": 1}})
     return reg
 
 
@@ -123,17 +178,25 @@ def draft() -> dict:
 def test_seal_writes_sha_that_forward_accepts(repo, draft):
     qld = repo["qld"]
     reg_path, sha_path = _setup_seal(repo, _final_reg(draft, qld))
-    sha = REG["seal"](repo["path"], reg_path, sha_path, qld, "r6-forward", repo["base"])
+    sha = REG["seal"](repo["path"], reg_path, sha_path, "r6-forward", repo["base"])
     text = sha_path.read_text(encoding="utf-8")
     assert text == sha + "\n" and len(sha) == 64
     assert fw.reg_sha_ok(reg_path.read_bytes(), text)
     assert fw.load_registration(reg_path.read_bytes(), text)["registration_branch"] == "r6-forward"
 
 
-@pytest.mark.parametrize("what", ["draft", "base", "e9", "branch_field", "qld_mismatch"])
+SEAL_BREAKS = ["draft", "base", "e9", "branch_field", "replayer_sha", "registered_at", "cutoff_tw", "cutoff_us",
+               "elapsed_tw", "elapsed_us", "web_commit", "judge_commit", "web_sha", "judge_sha", "dist_sha", "oc_sha",
+               "ref_ledger_sha", "revert"]
+
+
+@pytest.mark.parametrize("what", SEAL_BREAKS)
 def test_seal_refuses_and_writes_nothing(repo, draft, what):
+    """M-i 第 3 點：registered_at、known_market_cutoff、web_lock／judge_lock commit 為 null 不准 seal；
+    dist_sha、oc_sha、ref_ledger_sha 這時要是 null；三份鎖的 sha＝commit 裡的檔；漏息修正被 revert 不准 seal。"""
     qld, base = repo["qld"], repo["base"]
     reg = _final_reg(draft, qld)
+    kmc = reg["known_market_cutoff"]
     if what == "draft":
         reg["draft"] = True
     elif what == "base":
@@ -142,12 +205,108 @@ def test_seal_refuses_and_writes_nothing(repo, draft, what):
         reg["experiments"]["qld_vol"]["e9_type"] = "non_etf"
     elif what == "branch_field":
         reg["registration_branch"] = "main"
+    elif what == "replayer_sha":
+        reg["r_lock"]["files"]["src/twswing/forward_replay.py"] = "0" * 64
+    elif what == "registered_at":
+        reg["registered_at"] = None
+    elif what in ("cutoff_tw", "cutoff_us"):
+        kmc[what[-2:]] = None
+    elif what in ("elapsed_tw", "elapsed_us"):
+        kmc["forward_days_elapsed"][what[-2:]] = None
+    elif what == "web_commit":
+        reg["web_lock"]["commit"] = None
+    elif what == "judge_commit":
+        reg["judge_lock"]["commit"] = None
+    elif what == "web_sha":
+        reg["web_lock"]["files"]["src/twswing/web/paper.py"] = _sha_text(PAPER_V0)
+    elif what == "judge_sha":
+        reg["judge_lock"]["files"] = {"src/twswing/forward.py": "1" * 64}
+    elif what == "dist_sha":
+        reg["distribution"]["dist_sha"] = "b" * 64
+    elif what == "oc_sha":
+        reg["oc"]["oc_sha"] = "b" * 64
+    elif what == "ref_ledger_sha":
+        reg["r_lock"]["ref_ledger_sha"] = "b" * 64
     else:
-        reg["base_check"]["qld_replayer_commit"] = base[0]
+        _git(repo["path"], "revert", "--no-edit", base[1])
+        head = _git(repo["path"], "rev-parse", "HEAD")
+        reg["r_lock"]["commit"] = reg["web_lock"]["commit"] = reg["judge_lock"]["commit"] = head
+        reg["web_lock"]["files"] = {"src/twswing/web/paper.py": _sha_text(PAPER_V1)}
     reg_path, sha_path = _setup_seal(repo, reg)
     with pytest.raises(REG["RefuseError"]):
-        REG["seal"](repo["path"], reg_path, sha_path, qld, "r6-forward", base)
+        REG["seal"](repo["path"], reg_path, sha_path, "r6-forward", base)
     assert not sha_path.exists()
+
+
+def test_seal_content_errors_list_every_null():
+    """登記檔欄位檢查不碰 git：一次列出全部缺的。"""
+    reg = {"registration_branch": "r6-forward", "registered_at": "2026-12-22T10:00:00",  # 沒時區
+           "known_market_cutoff": {"tw": None, "us": None, "forward_days_elapsed": {"tw": None, "us": -1}},
+           "r_lock": {"commit": "x", "ref_ledger_sha": None}, "web_lock": {}, "judge_lock": {"commit": None},
+           "distribution": {"dist_sha": None}, "oc": {"oc_sha": None}}
+    errs = REG["seal_content_errors"](reg)
+    for k in ("registered_at", "known_market_cutoff.tw", "known_market_cutoff.us", "forward_days_elapsed.tw",
+              "forward_days_elapsed.us", "web_lock.commit", "judge_lock.commit"):
+        assert any(k in e for e in errs), k
+
+
+# ================================================================ M-j：快照從 T0 那個 commit 取
+
+
+def test_mj_t0_snapshot_from_t0_commit_and_same_as_now():
+    values, prov = REG["t0_snapshot"](ROOT)
+    assert prov["commit"] == REG["T0_COMMIT"]
+    st = subprocess.run(["git", "-C", str(ROOT), "show", f"{REG['T0_COMMIT']}:config/strategy.json"],
+                        capture_output=True).stdout
+    import hashlib
+    assert prov["files"]["config/strategy.json"] == hashlib.sha256(st).hexdigest()
+    # 這個 repo：T0（1ae71d3）到現在 strategy.json 只差 meta.backtest_at，status.py 移除清單相同 → 內容相同
+    assert prov["same_as_worktree"] and prov["strategy_json_non_meta_same"] and prov["status_removed_same"]
+    assert prov["meta_changed_since_t0"] == ["backtest_at"] and "內容相同" in prov["note"]
+    assert values["removed_patterns_t0"] == sorted(REG["removed_patterns_from_source"](
+        subprocess.run(["git", "-C", str(ROOT), "show", f"{REG['T0_COMMIT']}:src/twswing/status.py"],
+                       capture_output=True, text=True).stdout))
+
+
+def test_mj_snapshot_ignores_later_edits(tmp_path):
+    """T0 之後改了 strategy.json（max_positions）和 status.py（多移除 breakout）：快照照 T0 commit，不照現在的檔。"""
+    r = tmp_path / "repo"
+    r.mkdir()
+    _git(r, "init", "-q", "-b", "r6-forward")
+    st = (ROOT / "config" / "strategy.json").read_text(encoding="utf-8")
+    ss = (ROOT / "src" / "twswing" / "status.py").read_text(encoding="utf-8")
+    _commit(r, "src/twswing/status.py", ss, "status")
+    t0 = _commit(r, "config/strategy.json", st, "T0")
+    d = json.loads(st)
+    d["max_positions"] = 9
+    (r / "config" / "strategy.json").write_text(json.dumps(d), encoding="utf-8")
+    (r / "src" / "twswing" / "status.py").write_text(ss.replace('REMOVED_PATTERNS = {', 'REMOVED_PATTERNS = {\n    "breakout": "測試",'),
+                                                     encoding="utf-8")
+    values, prov = REG["t0_snapshot"](r, t0)
+    assert values["max_positions"] == json.loads(st)["max_positions"] != 9
+    assert "breakout" in values["kept"] and "breakout" not in values["removed_patterns_t0"]
+    assert prov["same_as_worktree"] is False and not prov["strategy_json_non_meta_same"]
+    assert not prov["status_removed_same"] and "不同" in prov["note"]
+
+
+def test_mj_t0_removed_list_filters_snapshot():
+    """改壞 Mj2：T0 那版 status.py 的移除清單要真的濾掉快照裡的型態（不是只記在 removed_patterns_t0）。"""
+    st = (ROOT / "config" / "strategy.json").read_text(encoding="utf-8")
+    cfg = REG["config_from_json_text"](st, {"breakout": "T0 時已移除（測試）"})
+    assert "breakout" not in cfg.kept and "breakout" not in cfg.patterns
+    ss = (ROOT / "src" / "twswing" / "status.py").read_text(encoding="utf-8")
+    ss2 = ss.replace("REMOVED_PATTERNS = {", 'REMOVED_PATTERNS = {\n    "breakout": "測試",')
+    v = REG["_values_from_texts"](st, ss2)
+    assert "breakout" not in v["kept"] and "breakout" in v["removed_patterns_t0"]
+
+
+def test_mj_config_from_json_text_equals_load_with_same_removed():
+    st = (ROOT / "config" / "strategy.json").read_text(encoding="utf-8")
+    from twswing import status
+    from twswing.sim.portfolios import StrategyConfig
+    a = REG["config_from_json_text"](st, status.REMOVED_PATTERNS).to_dict()
+    b = StrategyConfig.load(ROOT / "config" / "strategy.json").to_dict()
+    assert a == b
 
 
 # ================================================================ 草稿內容（第 19 項）
@@ -207,6 +366,26 @@ def test_draft_sources_and_reconcile_readable_by_forward(draft):
     nav = pd.Series([1.0, 1.0], index=days)
     assert fw.reconcile([], nav, [], nav, draft, {}).mismatches == ()
     assert set(draft["reconcile"]["known_causes"]) == fw.SPEC_KNOWN_CAUSES
+
+
+def test_draft_judgement_conditions(draft):
+    """A-codereview2 判斷點的條件：E4／site 成本、DTB3 上限、deviations 三條、C11 種類、快照來源、歷史長度都在草稿。"""
+    from twswing import forward_replay as fr
+    for k in ("qld_vol", "qqq_200ma"):
+        exp = draft["experiments"][k]
+        rc = fr.us_report_costs(exp)
+        assert rc["e4"].commission_rate == 0.002 and rc["e4"].min_commission == 0.0
+        assert rc["site"].commission_rate == 0.0005 and rc["site"].slippage == 0.0
+        assert fr.us_costs_from(exp).commission_rate == 0.0025  # 判定照 U1 base
+        assert exp["rf_max_gap_trading_days"] == 5
+    whats = " ".join(d["what"] for d in draft["deviations"])
+    for word in ("t+1 原始開盤直接成交", "整股", "qqq_200ma", "DTB3"):
+        assert word in whats, word
+    assert set(draft["c11"]["error_kinds"]) <= {"data_gap", "data_revised", "missing_action_suspect",
+                                                "reconcile_mismatch"}
+    assert draft["config_snapshot_source"]["commit"] == REG["T0_COMMIT"]
+    assert draft["replay"]["tw_window_days"] == 600 and draft["replay"]["us_signal_window_days"] == 760
+    assert "qld_replayer_commit" not in draft["base_check"]
 
 
 def test_draft_e9_type_matches_account_policy(draft):

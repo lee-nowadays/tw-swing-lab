@@ -6,6 +6,8 @@
   `StrategyConfig.load` 的移除清單濾除；status.py 的移除清單在 T0 的值凍結在快照裡）。
 - 不讀資料庫、不連網：資料由呼叫端（1 月的 web/forward_io.py，或測試、登記腳本）用 DataFrame 傳進來，
   每天只看得到「資料到那天為止」（`tw_ctx_for`、`us_data_for` 檢查；超過截止日 → LookAhead）。
+- S4（A-codereview2）：呼叫端只給資料（`TwData`），不給回呼。設定由登記快照直建、引擎修正從登記檔讀、
+  訊號歷史長度從登記檔 `replay.tw_window_days` 讀，都在這裡決定；每天的 Context 再核一次（不同 → ReplayError）。
 
 台股（breakout、core_satellite、etf、基準 0050）：照 sim.paper.run_account_daily 從 T0 收盤現金一天一天往前跑，
 成本 PAPER_COSTS（零股加收）、引擎修正照登記（R5 全開）。
@@ -189,6 +191,20 @@ class Ledger:
 # ================================================================ 台股：每天的 Context
 
 
+@dataclass(frozen=True, eq=False)
+class TwData:
+    """S4：台股 R 的資料（只有資料，沒有設定、引擎修正、歷史長度：那些由重放器從登記檔決定）。
+    prices：日K長表（stock_id、date、open、high、low、close、volume…）；actions：除權息表；cutoff：資料截止日
+    （登記、測試時＝本機資料最後一天；1 月起＝判定當天）。"""
+
+    prices: pd.DataFrame
+    actions: pd.DataFrame | None
+    cutoff: str
+    institutional: pd.DataFrame | None = None
+    revenue: pd.DataFrame | None = None
+    stocks: pd.DataFrame | None = None
+
+
 def tw_ctx_for(prices: pd.DataFrame, actions: pd.DataFrame | None, cfg: StrategyConfig, fixes: Fixes,
                window_days: int, cutoff: str, institutional: pd.DataFrame | None = None,
                revenue: pd.DataFrame | None = None, stocks: pd.DataFrame | None = None) -> Callable[[str], Context]:
@@ -247,14 +263,25 @@ def _fixes(reg: Mapping, exp_id: str) -> Fixes:
     return Fixes(**_need(exp, "engine_fixes", exp_id))
 
 
+def board_odd(shares: int, price: float, factor: float) -> tuple[int, int]:
+    """S3：一筆成交的 (整張部分實際股數, 零股部分實際股數)。引擎一筆 Trade 不拆整張／零股，股數是引擎的股數
+    （還原價基準）；實際股數照 Costs.real_odd 的算法（factor＝成交當天實際價 ÷ 還原價）。
+    例：00631L 4,800 股 → (4,000, 800)：4,000 股整張進 C4 平均、800 股零股另報（2.4）。"""
+    odd, _ = sim_paper.PAPER_COSTS.real_odd(int(shares), float(price), float(factor))
+    real = int(shares) if (factor == 1.0 or not factor > 0) else int(round(int(shares) / factor))
+    return real - odd, odd
+
+
 def _trade_rows(trades: Sequence[Trade], prev_day: Mapping[str, str],
-                open_px: Callable[[str, str], float]) -> tuple[list[dict], list[dict]]:
+                open_px: Callable[[str, str], float],
+                factor: Callable[[str, str], float]) -> tuple[list[dict], list[dict]]:
     fills, acts = [], []
     for t in trades:
         sleeve = SLEEVE_KEYS.get(t.sleeve, t.sleeve)
         if t.side in ("buy", "sell"):
+            board, odd = board_odd(int(t.shares), float(t.price), factor(t.date, t.sid))
             fills.append({"date": t.date, "fill_date": t.date, "signal_date": prev_day.get(t.date), "sid": t.sid,
-                          "side": t.side, "shares": int(t.shares), "odd_lot": int(t.shares) % 1000,
+                          "side": t.side, "shares": int(t.shares), "board_shares": board, "odd_shares": odd,
                           "price": float(t.price), "sim_price": float(t.price), "data_open": open_px(t.date, t.sid),
                           "fee": float(t.fee), "sleeve": sleeve, "reason": t.reason})
         else:
@@ -264,13 +291,28 @@ def _trade_rows(trades: Sequence[Trade], prev_day: Mapping[str, str],
     return fills, acts
 
 
+def _ctx_ok(ctx: Context, d: str, cfg: StrategyConfig, fixes: Fixes, window_days: int) -> Context:
+    """S4：每天的 Context 一定要用重放器決定的設定、引擎修正、歷史長度；不同 → ReplayError。"""
+    if ctx.cfg is not cfg and ctx.cfg != cfg:
+        raise ReplayError(f"{d} 的 Context 設定不是登記快照建的設定（不收呼叫端換過的設定）")
+    if ctx.fixes != fixes:
+        raise ReplayError(f"{d} 的 Context 引擎修正 {asdict(ctx.fixes)} 不是登記的 {asdict(fixes)}")
+    dates = [str(x) for x in ctx.book.dates]
+    since = (date.fromisoformat(d) - timedelta(days=int(window_days))).isoformat()
+    if not dates or dates[-1] != d or dates[0] < since:
+        raise ReplayError(f"{d} 的 Context 資料範圍 {dates[:1]}～{dates[-1:]} 不是登記的 {window_days} 日曆天")
+    return ctx
+
+
 def _run_plans(plan_ids: Sequence[str], ctx_for: Callable[[str], Context], days: Sequence[str], capital: float,
-               actions: Mapping) -> dict[str, dict]:
+               actions: Mapping, cfg: StrategyConfig, fixes: Fixes, window_days: int) -> dict[str, dict]:
     """幾個配法一起從 days[0]（T0）收盤現金開始，一天一天跑：每天只建一次「資料到那天為止」的 Context，
     每個配法各叫一次 run_account_daily（等於網站逐日更新）；Context 用完就丟（全市場個股一天一份，留著會吃光記憶體）。
+    cfg、fixes、window_days 是重放器自己從登記檔決定的；每天的 Context 都核一次（S4）。
     回傳 {配法: 每天每份的淨值、成交、除權息、沒成交的單}。"""
-    ctx0 = ctx_for(days[0])
-    plans = sim_paper.plans(ctx0.cfg.core_weight)
+    checked = lambda x: _ctx_ok(ctx_for(x), x, cfg, fixes, window_days)  # noqa: E731
+    ctx0 = checked(days[0])
+    plans = sim_paper.plans(cfg.core_weight)
     prev_day = {d: p for p, d in zip(days[:-1], days[1:])}
     run = {}
     for pid in plan_ids:
@@ -278,17 +320,20 @@ def _run_plans(plan_ids: Sequence[str], ctx_for: Callable[[str], Context], days:
         run[pid] = {"plan": plan, "states": sim_paper.new_states(plan, capital), "names": [k for k, _ in plan.parts],
                     "rows": [], "fills": [], "actions": [], "skipped": []}
     for d in days:
-        ctx = ctx0 if d == days[0] else ctx_for(d)
-        one = lambda x, _c=ctx, _d=d: _c if x == _d else ctx_for(x)  # noqa: E731
+        ctx = ctx0 if d == days[0] else checked(d)
+        one = lambda x, _c=ctx, _d=d: _c if x == _d else checked(x)  # noqa: E731
 
         def open_px(day: str, sid: str, _c=ctx) -> float:
             return float(_c.book.px(_c.book.open, _c.book.index[day], sid))  # 當天的 Book：d 的價格沒被還原過＝原始開盤
+
+        def factor(day: str, sid: str, _c=ctx) -> float:
+            return float(_c.book.real_factor(_c.book.index[day], sid))  # 成交當天實際價 ÷ 還原價（S3）
         for pid in plan_ids:
             r = run[pid]
             sk: list[dict] = []
             _, tr = sim_paper.run_account_daily(r["plan"], one, r["states"], [d], start=days[0], actions=actions,
                                                 skipped=sk)
-            fills, acts = _trade_rows(tr, prev_day, open_px)
+            fills, acts = _trade_rows(tr, prev_day, open_px, factor)
             r["fills"] += fills
             r["actions"] += acts
             r["skipped"] += [{"date": x["date"], "sid": str(x.get("stock_id")), "side": "skip", "code": x.get("kind"),
@@ -316,14 +361,25 @@ def _subset(run: dict, sleeve: str | None) -> dict:
             "actions": [a for a in run["actions"] if keep(a)], "skipped": [s for s in run["skipped"] if keep(s)]}
 
 
-def run_tw_replay(reg: Mapping, ctx_for_snapshot: Callable[[StrategyConfig, Fixes], Callable[[str], Context]],
-                  days: Sequence[str], actions: Mapping, exp_ids: Sequence[str] = tuple(TW_EXPERIMENTS),
+def tw_window_days(reg: Mapping) -> int:
+    """S4：台股訊號的歷史長度（日曆天）從登記檔 replay.tw_window_days 讀，不由呼叫端傳。"""
+    w = _need(_need(reg, "replay", "reg"), "tw_window_days", "replay")
+    if isinstance(w, bool) or not isinstance(w, int) or w <= 0:
+        raise ReplayError(f"replay.tw_window_days 要是正整數：{w!r}")
+    return w
+
+
+def run_tw_replay(reg: Mapping, data: TwData, days: Sequence[str], exp_ids: Sequence[str] = tuple(TW_EXPERIMENTS),
                   benchmarks: Sequence[str] = tuple(TW_BENCHMARKS)) -> dict[str, Ledger]:
     """台股 R：每個實驗用自己的登記快照直建設定（M1），從 T0 收盤現金跑到 days[-1]。
-    ctx_for_snapshot(cfg, fixes) → ctx_for(d)（資料到 d 為止）。同一份快照、引擎修正、本金的實驗和基準一起逐日跑
-    （每天一個 Context）；共用同一帳戶的實驗（breakout、core_satellite）只跑一次。基準用第一個實驗的快照和本金。
-    回傳 {實驗 id: Ledger, "bench:0050": Ledger}。"""
+    S4：呼叫端只給資料（TwData）；設定（快照直建）、引擎修正（登記 engine_fixes）、訊號歷史長度（登記
+    replay.tw_window_days）、(T0, days[-1]] 的除權息都由這裡決定，每天的 Context 再核一次。給回呼 → ReplayError。
+    同一份快照、引擎修正、本金的實驗和基準一起逐日跑（每天一個 Context）；共用同一帳戶的實驗（breakout、
+    core_satellite）只跑一次。基準用第一個實驗的快照和本金。回傳 {實驗 id: Ledger, "bench:0050": Ledger}。"""
+    if not isinstance(data, TwData):
+        raise ReplayError("run_tw_replay 只收資料（TwData），不收回呼：設定、引擎修正、歷史長度由重放器從登記檔決定（S4）")
     _tw_check(reg, exp_ids)
+    window_days = tw_window_days(reg)
     exps = _need(reg, "experiments", "reg")
     days = list(days)
     t0 = days[0]
@@ -347,16 +403,20 @@ def run_tw_replay(reg: Mapping, ctx_for_snapshot: Callable[[StrategyConfig, Fixe
         key = wanted[0][1]
         if TW_BENCHMARKS[b] not in groups[key]["plans"]:
             groups[key]["plans"].append(TW_BENCHMARKS[b])
+    actions = actions_upto(data.actions, days[0], days[-1])
     runs = {}
     for key, g in groups.items():
         cfg = config_from_snapshot(g["values"])
-        runs[key] = _run_plans(g["plans"], ctx_for_snapshot(cfg, g["fixes"]), days, g["cap"], actions)
+        ctx_for = tw_ctx_for(data.prices, data.actions, cfg, g["fixes"], window_days, data.cutoff,
+                             institutional=data.institutional, revenue=data.revenue, stocks=data.stocks)
+        runs[key] = _run_plans(g["plans"], ctx_for, days, g["cap"], actions, cfg, g["fixes"], window_days)
     out: dict[str, Ledger] = {}
     for exp_id, key, plan_id, sleeve in wanted:
         part = _subset(runs[key][plan_id], sleeve)
         out[exp_id] = Ledger(exp_id, "tw", "TWD", part["rows"], part["fills"], part["actions"], part["skipped"],
                              {"plan": plan_id, "sleeve": sleeve, "slip_model": sim_paper.PAPER_COSTS.slippage,
-                              "capital": groups[key]["cap"], "snapshot_sha256": _snapshot_sha_of(reg, exp_id)})
+                              "capital": groups[key]["cap"], "snapshot_sha256": _snapshot_sha_of(reg, exp_id),
+                              "engine_fixes": asdict(groups[key]["fixes"]), "window_days": window_days})
     for b in benchmarks:
         key = wanted[0][1]
         r = runs[key][TW_BENCHMARKS[b]]
@@ -416,11 +476,26 @@ class UsCosts:
         return max(self.min_commission, value * self.commission_rate) if value > 0 else 0.0
 
 
+_US_COST_KEYS = ("commission_rate", "min_commission_usd", "slippage", "fx", "dividend_withholding",
+                 "cash_interest_share")
+
+
+def _us_costs(c: Mapping, what: str) -> UsCosts:
+    return UsCosts(*(float(_need(c, k, what)) for k in _US_COST_KEYS))
+
+
 def us_costs_from(exp: Mapping) -> UsCosts:
-    c = _need(exp, "costs", "美股實驗")
-    return UsCosts(*(float(_need(c, k, "costs")) for k in
-                     ("commission_rate", "min_commission_usd", "slippage", "fx", "dividend_withholding",
-                      "cash_interest_share")))
+    return _us_costs(_need(exp, "costs", "美股實驗"), "costs")
+
+
+def us_report_costs(exp: Mapping) -> dict[str, UsCosts]:
+    """判斷點（A-codereview2 有條件同意）：E4、site 兩組只報告的成本登記時就寫死在 costs_report_only，
+    報告用哪組不是事後選。回傳 {"e4": UsCosts, "site": UsCosts}；缺 → ReplayError。"""
+    rep = _need(exp, "costs_report_only", "美股實驗")
+    out = {k: _us_costs(_need(rep, k, "costs_report_only"), f"costs_report_only.{k}") for k in ("e4", "site")}
+    if set(rep) - {"e4", "site", "note"}:
+        raise ReplayError(f"costs_report_only 只准 e4、site：{sorted(rep)}")
+    return out
 
 
 def asof(s: pd.Series, d: str, strict: bool) -> float:
@@ -481,9 +556,39 @@ def us_data_for(frames: Mapping[str, pd.DataFrame], cutoff: str) -> Callable[[st
 # ================================================================ 美股：部位比例重放（核心迴圈）
 
 
+class RfGap(ReplayError):
+    """DTB3 缺值沿用超過登記上限（U1 rf_fallback.max_gap_trading_days），或整條沒有值。"""
+
+
+def rf_lookup(rf_y: pd.Series | None, cal: Sequence[str], max_gap: int | None) -> Callable[[str], float]:
+    """回傳 rate(d)：日期 < d 最新一筆有值的 DTB3（年化 %）。判斷點 3（A-codereview2 有條件同意）：
+    沿用的那筆和 d 之間缺幾個交易日（cal 裡的日子；cal 開始前用利率表自己的日子）> max_gap → RfGap；
+    整條沒有值 → RfGap（不再靜默不計息）。max_gap＝None 只給和 U1 對照的測試用。"""
+    x = rf_y.dropna() if rf_y is not None else pd.Series(dtype=float)
+    if len(x) == 0:
+        raise RfGap("DTB3 整條沒有值：空手現金沒辦法計息（不靜默當 0）")
+    idx = np.asarray([str(i)[:10] for i in x.index])
+    order = np.argsort(idx, kind="stable")
+    idx, vals = idx[order], x.to_numpy(float)[order]
+    first = str(cal[0]) if len(cal) else ""
+    raw_days = [str(i)[:10] for i in rf_y.index] if rf_y is not None else []
+    known = np.asarray(sorted({str(d) for d in cal} | {d for d in raw_days if d < first}))
+
+    def rate(d: str) -> float:
+        pos = int(np.searchsorted(idx, d, side="left")) - 1
+        if pos < 0:
+            raise RfGap(f"{d} 以前沒有 DTB3")
+        obs = idx[pos]
+        gap = int(np.searchsorted(known, d, side="left") - np.searchsorted(known, obs, side="right"))
+        if max_gap is not None and gap > max_gap:
+            raise RfGap(f"{d} 的 DTB3 要沿用 {obs} 的值，中間缺 {gap} 個交易日，超過登記上限 {max_gap}")
+        return float(vals[pos])
+    return rate
+
+
 def exposure_replay(cal: Sequence[str], o: np.ndarray, c: np.ndarray, dv: np.ndarray, want: Sequence[float],
                     rf_y: pd.Series, capital: float, costs: UsCosts, units: str, sid: str,
-                    sleeve: str) -> dict:
+                    sleeve: str, rf_max_gap: int | None = None) -> dict:
     """cal[0]＝T0（收盤現金 capital）；want[i]＝cal[i] 收盤決定的部位比例，cal[i+1] 開盤照做（只在比例改變時調整，
     不追漂移；U1 exposure_sim 同一做法）。
 
@@ -495,6 +600,7 @@ def exposure_replay(cal: Sequence[str], o: np.ndarray, c: np.ndarray, dv: np.nda
     if units not in ("whole", "fractional"):
         raise ReplayError(f"units 只能 whole／fractional：{units}")
     n = len(cal)
+    rate = rf_lookup(rf_y, cal, rf_max_gap)
     u, cash, level = 0.0, float(capital), 0.0
     rows = [{"date": cal[0], "sleeve": sleeve, "equity": float(capital), "cash": float(capital), "flow": 0.0,
              "n_pos": 0}]
@@ -544,17 +650,17 @@ def exposure_replay(cal: Sequence[str], o: np.ndarray, c: np.ndarray, dv: np.nda
                     u = 0.0
                 prev = cal[i - 1]
                 fills.append({"date": d, "fill_date": d, "signal_date": prev, "sid": sid, "side": side,
-                              "shares": k if units == "fractional" else int(k), "odd_lot": 0, "price": px,
+                              "shares": k if units == "fractional" else int(k),
+                              "board_shares": k if units == "fractional" else int(k), "odd_shares": 0, "price": px,
                               "sim_price": px, "data_open": op, "fee": fee, "sleeve": sleeve,
                               "reason": f"部位比例 {w:.2f}"})
                 if u <= 0:
                     u = 0.0
                     cur["sell"] = d
                     cur = None
-        y = asof(rf_y, d, strict=True)
+        y = rate(d)
         days = (date.fromisoformat(d) - date.fromisoformat(cal[i - 1])).days
-        if np.isfinite(y):
-            cash *= (1 + costs.cash_share * y / 100) ** (days / 365)
+        cash *= (1 + costs.cash_share * y / 100) ** (days / 365)
         eq = u * cl + cash
         rows.append({"date": d, "sleeve": sleeve, "equity": eq, "cash": cash, "flow": 0.0, "n_pos": int(u > 0)})
     return {"rows": rows, "fills": fills, "divs": divs, "episodes": episodes, "shares": u, "cash": cash}
@@ -625,8 +731,15 @@ def run_us_replay(reg: Mapping, data_for: Callable[[str], dict[str, pd.DataFrame
         _us_snapshot_ok(snap)
         costs = us_costs_from(exp)
         units = _need(exp, "units", exp_id)
+        gap = _need(exp, "rf_max_gap_trading_days", exp_id)
+        if isinstance(gap, bool) or not isinstance(gap, int) or gap < 0:
+            raise ReplayError(f"{exp_id}.rf_max_gap_trading_days 要是非負整數：{gap!r}")
+        rp = reg.get("replay") if isinstance(reg, Mapping) else None
+        if isinstance(rp, Mapping) and "us_signal_window_days" in rp and \
+                rp["us_signal_window_days"] != snap.get("signal_window_days"):
+            raise ReplayError(f"{exp_id} 快照的 signal_window_days 和登記 replay.us_signal_window_days 不同")
         cap = capital_usd(float(_need(exp, "capital_twd", exp_id)), fx, t0, costs.fx)
-        first = first or (costs, units, cap)
+        first = first or (costs, units, cap, gap)
         signal, window = snap["signal_asset"], snap.get("signal_window_days")
         want = []
         for d in days:
@@ -636,24 +749,26 @@ def run_us_replay(reg: Mapping, data_for: Callable[[str], dict[str, pd.DataFrame
             if window is not None:
                 q = q[q.index >= (date.fromisoformat(d) - timedelta(days=int(window))).isoformat()]
             want.append(us_signal(snap, q))
-        out[exp_id] = _us_ledger(exp_id, snap["asset"], want, days, last, rf_y, cap, costs, units)
+        out[exp_id] = _us_ledger(exp_id, snap["asset"], want, days, last, rf_y, cap, costs, units, gap)
+        out[exp_id].meta["snapshot_sha256"] = _snapshot_sha_of(reg, exp_id)
     if benchmark is not None:
         if first is None:
             raise ReplayError("基準要跟著至少一個實驗跑（用它的成本、本金）")
-        costs, units, cap = first
+        costs, units, cap, gap = first
         out[f"bench:{benchmark}"] = _us_ledger(f"bench:{benchmark}", benchmark, [1.0] * len(days), days, last,
-                                               rf_y, cap, costs, units)
+                                               rf_y, cap, costs, units, gap)
     return out
 
 
 def _us_ledger(key: str, tk: str, want: Sequence[float], days: Sequence[str], last: Mapping[str, pd.DataFrame],
-               rf_y: pd.Series, cap: float, costs: UsCosts, units: str) -> Ledger:
+               rf_y: pd.Series, cap: float, costs: UsCosts, units: str, rf_max_gap: int) -> Ledger:
     df = last[tk].reindex(list(days))
     if df[["open", "close"]].iloc[1:].isna().any().any():
         miss = list(df.index[df[["open", "close"]].isna().any(axis=1)])
         raise ReplayError(f"{tk} 缺 {miss[:3]} 的開盤或收盤")
     res = exposure_replay(list(days), df["open"].to_numpy(float), df["close"].to_numpy(float),
-                          df["dividend"].fillna(0.0).to_numpy(float), want, rf_y, cap, costs, units, tk, key)
+                          df["dividend"].fillna(0.0).to_numpy(float), want, rf_y, cap, costs, units, tk, key,
+                          rf_max_gap=rf_max_gap)
     return Ledger(key, "us", "USD", res["rows"], res["fills"], res["divs"], [],
                   {"capital_usd": cap, "slip_model": costs.slippage, "units": units, "want": list(want),
                    "episodes": res["episodes"], "dividend_check": dividend_check(last[tk])})
@@ -662,15 +777,15 @@ def _us_ledger(key: str, tk: str, want: Sequence[float], days: Sequence[str], la
 # ================================================================ 6 節的 run_replay：台股、美股一起
 
 
-def run_replay(reg: Mapping, *, tw_ctx_for_snapshot: Callable | None = None, tw_days: Sequence[str] | None = None,
-               tw_actions: Mapping | None = None, us_data_for: Callable | None = None,
+def run_replay(reg: Mapping, *, tw_data: TwData | None = None, tw_days: Sequence[str] | None = None,
+               us_data_for: Callable | None = None,
                us_days: Sequence[str] | None = None, rf_y: pd.Series | None = None, fx: pd.Series | None = None,
                us_exp_ids: Sequence[str] = ("qld_vol",)) -> dict[str, Ledger]:
     """spec 6 節 run_replay：給了台股資料就跑台股三個實驗＋0050 基準，給了美股資料就跑美股實驗＋QQQ 基準；
     回傳 {id: Ledger}（基準的 id 是 "bench:0050"、"bench:QQQ"）。"""
     out: dict[str, Ledger] = {}
-    if tw_ctx_for_snapshot is not None:
-        out.update(run_tw_replay(reg, tw_ctx_for_snapshot, list(tw_days), tw_actions or {}))
+    if tw_data is not None:
+        out.update(run_tw_replay(reg, tw_data, list(tw_days)))
     if us_data_for is not None:
         out.update(run_us_replay(reg, us_data_for, list(us_days), rf_y, fx, exp_ids=us_exp_ids))
     if not out:

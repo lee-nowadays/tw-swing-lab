@@ -78,9 +78,10 @@ FORWARD_RESULT_PATHS: tuple[str, ...] = ("results/forward_status.json", "results
 # 2.1 ledger_sha 正規化：金額到 0.01、價格到 1e-4、股數整數（規格寫死的格式，不是判定門檻）
 MONEY_FIELDS = frozenset({"equity", "flow", "cash", "fee", "amount", "pnl", "dividend", "value", "tax"})
 PRICE_FIELDS = frozenset({"sim_price", "data_open", "official_open", "price", "close", "open"})
-SHARE_FIELDS = frozenset({"shares", "n_pos"})
-# 2.4 每天的比率欄位（單位淨值、高點、跌幅、曝險、基準淨值、累計超額）到 1e-8（A-codereview1 M-e；規格 2.1 要補這句）
-RATIO_FIELDS = frozenset({"unit_nav", "peak", "dd", "exposure"})
+SHARE_FIELDS = frozenset({"shares", "n_pos", "board_shares", "odd_shares"})
+# 2.4 每天的比率欄位（單位淨值、高點、跌幅、曝險、基準淨值、累計超額）和每筆成交的 slip_model、d_exec、gap 到 1e-8
+# （A-codereview1 M-e、A-codereview2 L-a；規格 2.1 補句待分析師簽）
+RATIO_FIELDS = frozenset({"unit_nav", "peak", "dd", "exposure", "slip_model", "d_exec", "gap"})
 RATIO_PREFIXES = ("bench_nav", "excess_cum")  # bench_nav[0050]、excess_cum:comp 這類每個基準一欄
 _Q_MONEY, _Q_PRICE, _Q_RATIO, _Q_SHARE = Decimal("0.01"), Decimal("0.0001"), Decimal("1E-8"), Decimal("1")
 
@@ -675,9 +676,33 @@ def d_exec(side: str, sim_price: float, slip_model: float, official_open: float)
     return base / official_open - 1
 
 
+def lot_split(f: Mapping) -> tuple[float, float]:
+    """S3（A-codereview2）：一筆成交的 (整張部分實際股數, 零股部分實際股數)。
+    - 有 board_shares／odd_shares（R 帳本的格式；forward_replay.board_odd 照實際股數算）→ 用它們：
+      整張加零股混在同一筆（例：00631L 4,800 股＝4,000＋800）時，整張部分照樣進 C4 平均、零股部分另報。
+    - 舊格式只有 odd_lot：只收 True／False（整筆零股／整筆整張）；給整數（例如股數 % 1000）→ ForwardError，
+      因為分不出混合單（S3 的錯就是把餘數當旗標，整筆當零股）。都沒有 → 整筆整張。"""
+    if "board_shares" in f or "odd_shares" in f:
+        b, o = f.get("board_shares"), f.get("odd_shares")
+        for v, what in ((b, "board_shares"), (o, "odd_shares")):
+            if isinstance(v, bool) or not isinstance(v, (int, float, np.integer, np.floating)) or not v >= 0:
+                raise ForwardError(f"{f.get('date')} {f.get('sid')} 的 {what} 要是 ≥ 0 的數：{v!r}")
+        if b + o <= 0:
+            raise ForwardError(f"{f.get('date')} {f.get('sid')} 整張、零股都是 0 股")
+        return float(b), float(o)
+    ol = f.get("odd_lot", False)
+    if not isinstance(ol, (bool, np.bool_)):
+        raise ForwardError(f"{f.get('date')} {f.get('sid')} 的 odd_lot 只收 True／False（{ol!r}）："
+                           "整張加零股混在一筆要給 board_shares、odd_shares（S3）")
+    sh = float(f.get("shares", 1) or 1)
+    return (0.0, sh) if ol else (sh, 0.0)
+
+
 def exec_check(fills: Sequence[Mapping], official_open: Sequence[float | None], tol: float, rule: str,
                is_new: bool, ci_level: float, source_verifiable: bool) -> ExecCheck:
     """3.3 C4（D12＋N2）。只用整股成交；零股另報、不混進平均。
+    S3：每筆照 lot_split 拆整張／零股：有整張部分的筆（含整張＋零股混合單）進 n，official_open 是整張的開盤價；
+    有零股部分的筆另數 odd_lot（混合單的零股部分要另給 official_open_odd，沒給算零股未驗）。
 
     1. n＝0 且也沒有零股成交 → 新進（is_new）不過（D7）；etf 退回後過（adv3 2.3）。
        只有零股成交（整股 0 筆）→ unverified（有成交、只是驗不了；M-b）。
@@ -689,11 +714,12 @@ def exec_check(fills: Sequence[Mapping], official_open: Sequence[float | None], 
     params = (tol, rule, ci_level, bool(is_new), bool(source_verifiable))
     board, odd, odd_unv = [], 0, 0
     for f, o in zip(fills, official_open):
-        if bool(f.get("odd_lot", False)):
+        b, od = lot_split(f)
+        if od > 0:
             odd += 1
-            odd_unv += int(o is None)
-            continue
-        board.append((f, o))
+            odd_unv += int((f.get("official_open_odd") if b > 0 else o) is None)
+        if b > 0:
+            board.append((f, o))
     n = len(board)
     if n == 0 and odd > 0:
         # M-b：有成交、只是全是零股（零股不進 d_exec 平均，2.4）→ 不是「沒有成交」，是驗不了 → 未驗
@@ -1222,7 +1248,7 @@ def reconcile(web_fills: Sequence[Mapping], web_nav: pd.Series, rprime_fills: Se
             mism.append({"date": k[0], "kind": "fill_missing", "sid": k[1], "side": k[2],
                          "side_missing": "web" if a is None else "replay"})
             continue
-        odd = any(bool(f.get("odd_lot")) for f in a + b)
+        odd = any(lot_split(f)[1] > 0 for f in a + b)
         tol = int(share_tol["odd" if odd else "board"])
         diff = abs(sum(int(f["shares"]) for f in a) - sum(int(f["shares"]) for f in b))
         if diff > tol:
@@ -1273,6 +1299,8 @@ def _chk(applies: bool, required: bool, ok: bool | None, value=None, limit=None,
 
 
 CS_REASON = "沒過的原因是 ETF 換檔規則落後 0050，不是三成個股那份。"
+# A-codereview2 回應第六節 2：etf 恢復欄沒過（或最終無法判定）→ removed；照 adv3 2.3「ETF 型的錢」第 3 點
+RECOVERY_REMOVED_MONEY = "那份 0050 留到 1 月檢討、不在移除當天賣。"
 
 # e9_verdict 不收的輸入（S1、S2：呼叫端算好的交易、會讓窗外資料或寬鬆參數混進來）
 _E9_REFUSED_INPUTS = ("trades",)
@@ -1308,16 +1336,133 @@ def _in_window(d, win: Window) -> bool:
     return win.start < str(d) <= win.end
 
 
+# ---------------------------------------------------------------- M-h：e9_verdict 自己重算的輸入
+
+
+def complete_month_ends(calendar: Iterable[str]) -> list[str]:
+    """月底＝某月最後一個交易日，而且日曆裡它之後還有下個月的交易日（U1 month_end_rule）；日曆尾端那個月不算。"""
+    cal = sorted({str(d) for d in calendar})
+    return [m for m in month_ends(cal) if cal and m < cal[-1]]
+
+
+def days_after(calendar: Iterable[str], end: str, asof: str) -> int:
+    """end 之後到 asof（含）的交易日數（end 隔天＝1）。日曆沒到 asof → DataMissing（L7）。"""
+    cal = sorted({str(d) for d in calendar})
+    if not cal or cal[-1] < asof:
+        raise DataMissing(f"日曆只到 {cal[-1] if cal else '無'}，算不到 {asof} 距 {end} 幾個交易日")
+    return sum(1 for d in cal if end < d <= asof)
+
+
+def dist_entry(dist_bytes: bytes, reg: Mapping, exp_id: str) -> Mapping:
+    """M-h：分布結果檔（bytes）的 sha256 要等於登記 distribution.dist_sha，再從裡面讀這個實驗的 p10、mdd_bt。
+    格式：{"experiments": {id: {"p10": {"R": x, "excess": {基準: y}}, "mdd_bt": z（模擬實驗）}}}。"""
+    if not isinstance(dist_bytes, (bytes, bytearray)):
+        raise ForwardError("dist_bytes 要是分布結果檔的原始 bytes（核 dist_sha 用）")
+    want = _need(_sec(reg, "distribution"), "dist_sha", "distribution")
+    got = _sha(bytes(dist_bytes))
+    if got != want:
+        raise ForwardError(f"分布結果檔 sha256 {got[:12]}… 不是登記的 dist_sha {str(want)[:12]}…")
+    try:
+        d = json.loads(bytes(dist_bytes).decode("utf-8"))
+    except ValueError as exc:
+        raise ForwardError(f"分布結果檔不是 JSON：{exc}") from exc
+    return _need(_need(d, "experiments", "分布結果檔"), exp_id, "分布結果檔 experiments")
+
+
+def _ledger_parts(x, what: str) -> tuple[str, str]:
+    """(ledger_sha, 快照 sha)。x＝forward_replay.Ledger（有 sha_inputs()、meta）或 {rows, fills, snapshot_sha256}。"""
+    if hasattr(x, "sha_inputs"):
+        rows, fills = x.sha_inputs()
+        snap = (getattr(x, "meta", None) or {}).get("snapshot_sha256")
+    elif isinstance(x, Mapping) and "rows" in x and "fills" in x:
+        rows, fills, snap = x["rows"], x["fills"], x.get("snapshot_sha256")
+    else:
+        raise ForwardError(f"{what} 要是 R 帳本（sha_inputs()）或 {{rows, fills, snapshot_sha256}}")
+    if not snap:
+        raise ForwardError(f"{what} 沒記快照 sha（snapshot_sha256）")
+    return ledger_sha(rows, fills), str(snap)
+
+
+def c2_from_ledgers(ledgers: Mapping, reg: Mapping, exp_id: str) -> C2Result:
+    """M-h：C2 由這裡從兩版 R 帳本（locked＝r_lock 那版、current＝現行程式）和登記快照 sha 自己算。
+    任一版用的快照 sha 不是登記的 → broken。"""
+    if not isinstance(ledgers, Mapping) or "locked" not in ledgers or "current" not in ledgers:
+        raise ForwardError("C2 要給兩版 R 帳本 ledgers＝{locked, current}，由 e9_verdict 自己算 ledger_sha")
+    fp_t0 = _need(_need(_sec(reg, "config_snapshot"), exp_id, "config_snapshot"), "sha256", exp_id)
+    sha_l, snap_l = _ledger_parts(ledgers["locked"], "ledgers.locked")
+    sha_c, snap_c = _ledger_parts(ledgers["current"], "ledgers.current")
+    if snap_l != fp_t0:
+        return C2Result("broken")
+    return c2_check(sha_l, sha_c, fp_t0, snap_c)
+
+
+def c10_signals_followed(r_fills: Sequence[Mapping], r_skipped: Sequence[Mapping], web: Mapping,
+                         win: Window) -> tuple[bool, list[dict]]:
+    """M-h：C10「R 的每個訊號在網站帳戶隔天有對應單或引擎原因碼」由這裡算。R 的訊號＝窗內每筆成交
+    （date、sid、side）和每筆沒成交的單（date、sid）；網站那天同股同方向有成交，或同股有原因碼（skipped 的 code）
+    → 有對應。回傳 (全部對應, 沒對應的訊號)。網站資料缺那天 → 沒對應（沒有證據不算過）。"""
+    wf = {(str(f["date"]), str(f["sid"]), str(f["side"])) for f in web.get("fills", ())}
+    ws = {(str(x["date"]), str(x["sid"])) for x in web.get("skipped", ()) if x.get("code")}
+    wf2 = {(d, s) for d, s, _ in wf}
+    missing = []
+    for f in r_fills:
+        if not _in_window(f["date"], win):
+            continue
+        k = (str(f["date"]), str(f["sid"]), str(f["side"]))
+        if k not in wf and k[:2] not in ws:
+            missing.append({"date": k[0], "sid": k[1], "side": k[2]})
+    for x in r_skipped:
+        if not _in_window(x["date"], win):
+            continue
+        k = (str(x["date"]), str(x["sid"]))
+        if k not in ws and k not in wf2:
+            missing.append({"date": k[0], "sid": k[1], "side": "skip"})
+    return not missing, missing
+
+
+def c11_unresolved_events(events: Sequence[Mapping], reg: Mapping, exp_id: str, win: Window) -> list[str]:
+    """M-h：C11「窗內沒有未解決的程式或資料錯誤事件」由這裡從事件檔算。哪幾種 kind 算錯誤事件從登記
+    c11.error_kinds 讀（無預設）；事件屬於這個實驗（strategy＝exp_id 或 "all"）、trigger_date 在 (T0, T_end]、
+    沒被後來的事件 supersedes（5.3：更正＝新增一筆引用舊 event_id）→ 未解決。回傳未解決的 event_id（排序）。"""
+    kinds = frozenset(_need(_sec(reg, "c11"), "error_kinds", "c11"))
+    done = {str(e["supersedes"]) for e in events if e.get("supersedes")}
+    out = []
+    for e in events:
+        if e.get("kind") not in kinds or e.get("strategy") not in (exp_id, "all"):
+            continue
+        if not _in_window(e.get("trigger_date", ""), win):
+            continue
+        eid = e.get("event_id") or _event_id(e)
+        if eid not in done:
+            out.append(str(eid))
+    return sorted(out)
+
+
+def _trig_key(t: Trigger) -> tuple:
+    return (t.kind, t.date, t.bench or "")
+
+
 def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     """3.3 E9 期滿判定（只報告）。
 
-    inputs：exp_id、asof、window（Window）、nav（R 單位淨值；core_satellite＝整個帳戶）、bench_nav（{基準: Series}）、
-    fills（R 那份的原始成交；core_satellite＝個股那份）：每筆 {date, sid, side, shares, price, fee（round_trips 用）,
-    sim_price, slip_model, odd_lot, official_open（None＝拿不到）, open_source（official_open 有值時必填）}、
-    divs、marks、exit_cost（round_trips 用）、c2（C2Result）、e10_triggers、
-    p10（{"R": x, "excess": {基準: y}}）、days_since_end、track（"new"｜"etf_recovery"）；
-    選填：exec（呼叫端算的 ExecCheck，只拿來核對，不採用）、r_fix_pending（M3 合格修正待跑）、c10_ok、c11_unresolved、
-    linked（連動對象的 Verdict）。
+    inputs：exp_id、asof、calendar（交易日曆，要到 asof）、nav（R 單位淨值；core_satellite＝整個帳戶）、
+    bench_nav（{基準: Series}）、fills（R 那份的原始成交；core_satellite＝個股那份）：每筆 {date, sid, side, shares, price,
+    fee（round_trips 用）, sim_price, slip_model, board_shares／odd_shares（或舊格式 odd_lot 布林）,
+    official_open（None＝拿不到）, open_source（official_open 有值時必填）}、divs、marks、exit_cost（round_trips 用）、
+    track（"new"｜"etf_recovery"）、ledgers（{locked, current} 兩版 R 帳本，C2 用）、
+    dist_bytes（分布結果檔原始 bytes，核 dist_sha 後讀 p10、mdd_bt；恢復欄不看 C5～C9 時可不給）；
+    選填：web（{fills, skipped} 網站帳戶，C10 用）、r_skipped（R 沒成交的單）、events（事件檔，C11 用）、
+    nav_history／bench_history（實際下單 E10 落後 (b) 要的 T0 前 R 重放淨值）、dd_limit_live（2 個以上實際下單時的 D_i）、
+    r_fix_pending（M3 合格修正待跑）、linked（連動對象的 Verdict）。
+    只拿來核對、不採用（M-h；給了和重算不同 → ForwardError）：window、days_since_end、c2、p10、e10_triggers、
+    c10_ok、c11_unresolved、exec。
+
+    M-h：window 由 calendar 重算；days_since_end 由日曆算；C2 由兩版帳本的 ledger_sha 和登記快照 sha 算；
+        p10、mdd_bt 從核過 dist_sha 的分布結果檔讀；C9 由這裡呼叫 e10_check（月底由日曆算、asof＝T_end）；
+        C10 由網站帳戶的成交、原因碼和 R 的訊號比對；C11 由事件檔和登記 c11.error_kinds 算。
+        不能在這裡重算的：nav／fills 本身（R 帳本，C2 管它是不是鎖定版）、official_open（第二來源，C4 核來源 id）、
+        網站帳戶的成交（資料庫，1 月 forward_io 讀）、T0 前歷史淨值（要整段 R 重放資料）、dd_limit_live
+        （account_policy 的 D_i）；這幾項沒給 → 該條沒有證據（要過的條不過）或拒絕判定。
 
     S1：C4 由這裡用登記檔的 c4_tol、c4_rule、c4_ci_level 重算；is_new 由 track 推（new → True、etf_recovery → False）；
         來源由 sources[exp_id] 決定（c4_sources）；呼叫端給的 exec 和重算的不同 → ForwardError。
@@ -1332,12 +1477,23 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     th = _sec(reg, "thresholds")
     exp_id = inputs["exp_id"]
     exp = _Req(exp_id, _need(_need(reg, "experiments", "reg"), exp_id, "experiments"))
-    win: Window = inputs["window"]
-    if win.exp_id != exp_id:
-        raise ForwardError(f"window 是 {win.exp_id} 的，不是 {exp_id}")
+    if "calendar" not in inputs:
+        raise ForwardError("e9_verdict 要交易日曆 calendar：窗、期滿後天數、月底都由這裡算（M-h）")
+    cal = sorted({str(d) for d in inputs["calendar"]})
+    win = window(exp_id, reg, cal)
+    given_win = inputs.get("window")
+    if given_win is not None:
+        if given_win.exp_id != exp_id:
+            raise ForwardError(f"window 是 {given_win.exp_id} 的，不是 {exp_id}")
+        if given_win != win:
+            raise ForwardError(f"呼叫端給的 window（{given_win.start}～{given_win.end}）和登記檔、日曆重算的"
+                               f"（{win.start}～{win.end}）不同")
     asof = inputs["asof"]
     if asof < win.end:
         return Verdict("pending", {}, ("還沒到期",))
+    since_end = days_after(cal, win.end, asof)
+    if "days_since_end" in inputs and inputs["days_since_end"] != since_end:
+        raise ForwardError(f"呼叫端給的 days_since_end {inputs['days_since_end']} 和日曆算的 {since_end} 不同")
     e9_type = _e9_type(exp)
     track = inputs["track"]
     if track not in ("new", "etf_recovery"):
@@ -1355,8 +1511,7 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     all_fills = list(inputs["fills"])
     late_fills = [f for f in all_fills if str(f["date"]) > win.end]
     fills = [f for f in all_fills if str(f["date"]) <= win.end]
-    all_trig = list(inputs["e10_triggers"])
-    trig = [t for t in all_trig if _in_window(t.date, win)]
+    all_trig = list(inputs.get("e10_triggers") or ())
     out_trig = [t for t in all_trig if not _in_window(t.date, win)]
     dropped = {}
     if late_fills:
@@ -1370,10 +1525,12 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     nav = _series(inputs["nav"], "nav")
     missing = [d for d in win.days if d not in nav.index or pd.isna(nav.get(d))]
     checks["C1"] = _chk(True, True, not missing, len(missing), 0)
-    c2: C2Result = inputs["c2"]
+    c2 = c2_from_ledgers(inputs.get("ledgers"), reg, exp_id)
+    if "c2" in inputs and inputs["c2"] != c2:
+        raise ForwardError(f"呼叫端給的 C2 {inputs['c2'].state} 和兩版帳本重算的 {c2.state} 不同")
     checks["C2"] = _chk(True, True, c2.state != "broken", c2.state, None,
                         "帳本不同只觸發兩版並報" if c2.state == "two_versions" else "")
-    final = inputs["days_since_end"] >= grace  # T_end 後第 grace 個交易日仍無法判 → 最終
+    final = since_end >= grace  # T_end 後第 grace 個交易日仍無法判 → 最終
     if missing or c2.state == "broken" or inputs.get("r_fix_pending"):
         why = ("R 淨值缺 %d 天" % len(missing)) if missing else (
             "設定快照 hash 變了（R 程式錯）" if c2.state == "broken" else "R 程式修正中")
@@ -1421,12 +1578,15 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
                         ex.mean_abs_d, th["c4_tol"], c4_note)
     # C5～C9
     if not recovery:
+        de = dist_entry(inputs.get("dist_bytes"), reg, exp_id)
+        p10 = _need(de, "p10", f"分布結果檔 {exp_id}")
+        if "p10" in inputs and _canon(inputs["p10"]) != _canon(p10):
+            raise ForwardError(f"呼叫端給的 p10 {inputs['p10']} 和分布結果檔（dist_sha 核過）的 {p10} 不同")
         pf = profit_factor(trades)
         checks["C5"] = _chk(True, True, pf is not None and pf >= th["c5_min_pf"], pf, th["c5_min_pf"],
                             "PF 無值（0 筆或全 0）→ 不過" if pf is None else "")
         r = float(nav[e] / nav[s] - 1)
         cg = cagr(nav, s, e)
-        p10 = inputs["p10"]
         checks["C7"] = _chk(True, True, r >= p10["R"], r, p10["R"])
         for b in benches:
             bn = _series(inputs["bench_nav"][b], b)
@@ -1434,13 +1594,74 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
             checks[f"C6:{b}"] = _chk(True, True, half_rule(cg, cb, th["c6_rule"], th["c6_mult"]), cg, cb)
             xb = r - float(bn[e] / bn[s] - 1)
             checks[f"C8:{b}"] = _chk(True, True, xb >= p10["excess"][b], xb, p10["excess"][b])
-        checks["C9"] = _chk(True, True, not trig, len(trig), 0)
-    # C10、C11（M-a：C10 要過時沒資料 → 不過，D7「沒有證據不算過」；undetermined 只來自 R 或 C4 第 2 步）
-    c10 = inputs.get("c10_ok")
-    c11 = list(inputs.get("c11_unresolved", []))
-    checks["C10"] = _chk(True, recovery, bool(c10) if c10 is not None else False, None, None,
+        # C9（M-h）：E10 觸發由這裡呼叫 e10_check 重算（月底由日曆算、asof＝T_end），呼叫端給的只核對
+        kind = _need(exp, "kind", exp_id)
+        nh, bh = inputs.get("nav_history"), inputs.get("bench_history") or {}
+        if kind != "paper" and (nh is None or not all(b in bh for b in benches)):
+            raise ForwardError(f"{exp_id} 是實際下單：E10 落後 (b) 要 T0 前歷史（nav_history、每個基準的 bench_history，"
+                               "R 重放「全部跟規則」帳戶和 hold0050），e9_verdict 沒辦法自己重算這段")
+        e10_nav = _series(inputs["nav"], "nav")
+        e10_bench = {b: _series(inputs["bench_nav"][b], b) for b in benches}
+        hist_days: list[str] = []
+        if nh is not None:
+            h = _series(nh, "nav_history")
+            if len(h) and h.index[-1] > win.start:
+                raise ForwardError("nav_history 只能是 T0（含）以前的 R 重放淨值")
+            hist_days = list(h.index)
+            # T0 以前的歷史接上：用 T0 那天的比例把前瞻淨值接到歷史尾端
+            if win.start in h.index:
+                e10_nav = pd.concat([h[h.index < win.start], e10_nav * float(h[win.start]) / float(e10_nav[win.start])])
+            for b in benches:
+                if b in bh:
+                    hb = _series(bh[b], b)
+                    if win.start in hb.index:
+                        e10_bench[b] = pd.concat([hb[hb.index < win.start],
+                                                  e10_bench[b] * float(hb[win.start]) / float(e10_bench[b][win.start])])
+        e10_in = {"exp_id": exp_id, "nav": e10_nav, "bench_nav": e10_bench, "fills": fills, "divs": inputs["divs"],
+                  "marks": inputs["marks"], "exit_cost": inputs["exit_cost"],
+                  "month_ends": complete_month_ends(set(cal) | set(hist_days))}
+        if kind == "paper":
+            e10_in["mdd_bt"] = _need(de, "mdd_bt", f"分布結果檔 {exp_id}")
+        elif not _need(exp, "single_live", exp_id):
+            if inputs.get("dd_limit_live") is None:
+                raise ForwardError(f"{exp_id} 是 2 個以上實際下單之一：要給 dd_limit_live（account_policy 的 D_i）")
+            e10_in["dd_limit_live"] = inputs["dd_limit_live"]
+        e10 = e10_check(e10_in, reg, win.end)
+        trig = [t for t in e10.triggers if _in_window(t.date, win)]
+        if "e10_triggers" in inputs:
+            given_in = sorted(_trig_key(t) for t in all_trig if _in_window(t.date, win))
+            if given_in != sorted(_trig_key(t) for t in trig):
+                raise ForwardError(f"呼叫端給的窗內 E10 觸發 {given_in} 和重算的 {[_trig_key(t) for t in trig]} 不同")
+        checks["C9"] = _chk(True, True, not trig, len(trig), 0,
+                            "；".join(f"{t.kind} {t.date}" + (f"（{t.bench}）" if t.bench else "") for t in trig))
+    elif "e10_triggers" in inputs and [t for t in all_trig if _in_window(t.date, win)]:
+        raise ForwardError("退回後恢復欄不看 C9，不收窗內 E10 觸發")
+    # C10、C11（M-a：要過時沒資料 → 不過，D7「沒有證據不算過」；undetermined 只來自 R 或 C4 第 2 步）
+    # M-h：兩條都由這裡從原始資料算，呼叫端給的 c10_ok、c11_unresolved 只核對；沒給原始資料就不收它們
+    web = inputs.get("web")
+    c10_missing: list[dict] = []
+    if web is not None:
+        c10, c10_missing = c10_signals_followed(fills, list(inputs.get("r_skipped") or ()), web, win)
+    else:
+        c10 = None
+    if "c10_ok" in inputs:
+        if web is None:
+            raise ForwardError("不收單獨一個 c10_ok：要給網站帳戶的成交、原因碼（web），由這裡比對（M-h）")
+        if bool(inputs["c10_ok"]) != c10:
+            raise ForwardError(f"呼叫端給的 c10_ok {inputs['c10_ok']} 和重算的 {c10} 不同")
+    events = inputs.get("events")
+    c11 = c11_unresolved_events(events, reg, exp_id, win) if events is not None else None
+    if "c11_unresolved" in inputs:
+        if events is None:
+            raise ForwardError("不收單獨的 c11_unresolved：要給事件檔（events），由這裡算（M-h）")
+        g = sorted(str(x.get("event_id") if isinstance(x, Mapping) else x) for x in inputs["c11_unresolved"])
+        if g != c11:
+            raise ForwardError(f"呼叫端給的 c11_unresolved {g} 和事件檔重算的 {c11} 不同")
+    checks["C10"] = _chk(True, recovery, c10 if c10 is not None else False, len(c10_missing), 0,
                          "" if c10 is not None else "沒有資料：沒有證據不算過（D7）")
-    checks["C11"] = _chk(True, recovery, not c11, len(c11), 0)
+    checks["C11"] = _chk(True, recovery, (not c11) if c11 is not None else False,
+                         len(c11) if c11 is not None else None, 0,
+                         "" if c11 is not None else "沒有事件檔：沒有證據不算過（D7）")
     # 連動
     link_to = exp.get("linked_to")
     if link_to:
@@ -1685,7 +1906,7 @@ def status_row(e9: Verdict | None, e10: E10Result, meta: Mapping) -> dict:
         raise ForwardError(f"proposed_status {proposed} 不在 status.py 的四種裡")
     row = {
         "id": meta["id"], "name": meta.get("name", meta["id"]), "kind": kind,
-        "status": meta["status"],
+        "status": meta["status"], "recovery": bool(meta.get("recovery")),
         "proposed_status": proposed, "proposal": proposal,
         "window": {"start": win.start, "end": win.end, "trading_days_done": done, "trading_days_left": left},
         "data_through": meta.get("data_through", ""), "ledger": "replay",
@@ -1781,6 +2002,8 @@ def plain_text(row: Mapping) -> str:
         need = row.get("live_streak_need")
         lines.append(f"{name}全部檢查都過。這只代表可以開始談要不要用真錢，不是建議投入。還要先：網站模擬帳戶即時跑滿"
                      f" {need} 個交易日……。這套檢查沒優勢時也有約 {_pct(oc.get('pass_if_no_edge'))} 會過。")
+    elif e9["state"] == "fail" and row.get("recovery"):
+        lines.append(f"{name}退回後的恢復檢查期滿沒過：{'、'.join(e9['failed'])}。照共識建議移除。{RECOVERY_REMOVED_MONEY}")
     elif e9["state"] == "fail":
         lines.append(f"{name}期滿沒過：{'、'.join(e9['failed'])}。照規則不延期，建議移除；要再試要等新的 {row['window_months']} 個月資料。")
         if CS_REASON in e9["reason"]:
@@ -1792,6 +2015,8 @@ def plain_text(row: Mapping) -> str:
                          "原因是資料供應，不是策略。照規則不延期，建議移除；原因不是策略本身；要不要移除由你決定。")
         else:
             lines.append(f"{name}期滿無法判定：{e9['reason']}")
+        if row.get("recovery") and row.get("proposal") == "e9_remove":
+            lines.append(RECOVERY_REMOVED_MONEY)
     return "\n".join(lines)
 
 

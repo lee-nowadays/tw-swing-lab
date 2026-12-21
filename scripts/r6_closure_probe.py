@@ -14,6 +14,7 @@ twswing.web.*，否則閉包就不對了。本身在 scripts/，不是 twswing �
 
 from __future__ import annotations
 
+import json
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -39,6 +40,18 @@ QQQ200_SNAPSHOT = {"asset": "QQQ", "signal_asset": "QQQ", "rule": "band_trend", 
                    "signal_source": "src/twswing/web/us_daily.py band_trend（forward_replay 逐字抄、測試核對 AST）"}
 US_COSTS = {"commission_rate": 0.0025, "min_commission_usd": 15.0, "slippage": 0.0005, "fx": 0.001,
             "dividend_withholding": 0.3, "cash_interest_share": 0.7}
+# 只報告的兩組成本（A-codereview2 判斷點：登記時就寫死，報告用哪組不是事後選）
+US_COSTS_REPORT = {
+    "e4": {"commission_rate": 0.002, "min_commission_usd": 0.0, "slippage": 0.0, "fx": 0.001,
+           "dividend_withholding": 0.3, "cash_interest_share": 0.7},
+    "site": {"commission_rate": 0.0005, "min_commission_usd": 0.0, "slippage": 0.0, "fx": 0.001,
+             "dividend_withholding": 0.3, "cash_interest_share": 0.7},
+    "note": "e4＝E4 美股每邊 0.2%（全放手續費率、無最低、不另加滑價）；site＝U1 costs.site（網站 us_backtest 口徑）；"
+            "兩組都只報告，判定用 costs（U1 base）",
+}
+RF_MAX_GAP = 5  # U1 data.rf_fallback.max_gap_trading_days
+TW_WINDOW_DAYS = 600  # 和網站 web/daily.py WINDOW_DAYS 一樣
+US_SIGNAL_WINDOW_DAYS = 760  # 和網站美股資料庫留的天數 KEEP_DAYS 一樣
 
 
 # ================================================================ 登記檔裡重放要用的部分（登記腳本也用這裡）
@@ -57,12 +70,14 @@ def us_snapshot_entry(values: dict) -> dict:
 def replay_parts(tw_values: dict, t0_tw: str, t0_us: str, capital_twd: float = 1_000_000) -> dict:
     """登記檔裡 R 重放讀的欄位：experiments 的 t0、本金、成本、引擎修正、整股；config_snapshot。"""
     tw = {"t0": t0_tw, "capital_twd": capital_twd, "costs": asdict(PAPER_COSTS), "engine_fixes": asdict(R5_FIXES)}
+    us = {"t0": t0_us, "capital_twd": capital_twd, "costs": dict(US_COSTS), "units": "whole",
+          "rf_max_gap_trading_days": RF_MAX_GAP, "costs_report_only": json.loads(json.dumps(US_COSTS_REPORT))}
     return {
         "experiments": {
             "breakout": dict(tw), "core_satellite": dict(tw), "etf": dict(tw),
-            "qld_vol": {"t0": t0_us, "capital_twd": capital_twd, "costs": dict(US_COSTS), "units": "whole"},
-            "qqq_200ma": {"t0": t0_us, "capital_twd": capital_twd, "costs": dict(US_COSTS), "units": "whole"},
+            "qld_vol": json.loads(json.dumps(us)), "qqq_200ma": json.loads(json.dumps(us)),
         },
+        "replay": {"tw_window_days": TW_WINDOW_DAYS, "us_signal_window_days": US_SIGNAL_WINDOW_DAYS},
         "config_snapshot": {"breakout": tw_snapshot_entry(tw_values), "core_satellite": tw_snapshot_entry(tw_values),
                             "etf": tw_snapshot_entry(tw_values), "qld_vol": us_snapshot_entry(QLD_SNAPSHOT),
                             "qqq_200ma": us_snapshot_entry(QQQ200_SNAPSHOT)},
@@ -162,10 +177,7 @@ def probe(n_days: str = "6") -> None:
     us_days = cal[-n:]
     reg = replay_parts(values, days[0], us_days[0])
 
-    def ctx_maker(c, fixes):
-        return fr.tw_ctx_for(prices, acts, c, fixes, 600, LOCAL_THROUGH, stocks=stocks)
-    out = fr.run_replay(reg, tw_ctx_for_snapshot=ctx_maker, tw_days=days,
-                        tw_actions=fr.actions_upto(acts, days[0], days[-1]),
+    out = fr.run_replay(reg, tw_data=fr.TwData(prices, acts, LOCAL_THROUGH, stocks=stocks), tw_days=days,
                         us_data_for=fr.us_data_for(fr.us_frames(us_px), us_days[-1]), us_days=us_days, rf_y=rf, fx=fx,
                         us_exp_ids=("qld_vol", "qqq_200ma"))
     want = {"breakout", "core_satellite", "etf", "bench:0050", "qld_vol", "qqq_200ma", "bench:QQQ"}

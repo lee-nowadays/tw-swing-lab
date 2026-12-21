@@ -60,10 +60,7 @@ def tw_reg(values, t0, t0_us="2026-01-02"):
 def tw_run(tw_data, values, days, reg=None, **kw):
     prices, acts, stocks, _ = tw_data
     reg = reg or tw_reg(values, days[0])
-
-    def mk(c, f):
-        return fr.tw_ctx_for(prices, acts, c, f, 600, LOCAL_THROUGH, stocks=stocks)
-    return fr.run_tw_replay(reg, mk, days, fr.actions_upto(acts, days[0], days[-1]), **kw)
+    return fr.run_tw_replay(reg, fr.TwData(prices, acts, LOCAL_THROUGH, stocks=stocks), days, **kw)
 
 
 @pytest.fixture(scope="module")
@@ -83,7 +80,7 @@ def us_reg(t0, units="whole", **snap):
     """只有 qld_vol 的登記檔（成本照 U1 base、整股）；snap 覆寫 QLD 快照的值（sha 跟著重算）。"""
     values = dict(PROBE["QLD_SNAPSHOT"], **snap)
     return {"experiments": {"qld_vol": {"t0": t0, "capital_twd": 1_000_000, "costs": dict(PROBE["US_COSTS"]),
-                                        "units": units}},
+                                        "units": units, "rf_max_gap_trading_days": PROBE["RF_MAX_GAP"]}},
             "config_snapshot": {"qld_vol": PROBE["us_snapshot_entry"](values)}}
 
 
@@ -251,6 +248,12 @@ def test_whole_share_u1_base_vs_u1_exposure_sim_difference_is_small(us_data):
 # ================================================================ A：U1 base 各條規則
 
 
+def flat_rf(cal, rate=0.0):
+    """每個交易日都有值的 DTB3（含 cal[0] 前一天）：測試不在意利息時用。"""
+    before = (pd.Timestamp(cal[0]) - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    return pd.Series(rate, index=[before] + list(cal), dtype=float)
+
+
 def _toy_market(opens, closes, divs=None, start="2026-03-02"):
     cal = [d.strftime("%Y-%m-%d") for d in pd.bdate_range(start, periods=len(opens))]
     return cal, np.array(opens, float), np.array(closes, float), np.array(divs or [0.0] * len(opens), float)
@@ -260,7 +263,7 @@ def test_t_plus_1_open_fill_and_min_commission_and_slippage():
     cal, o, c, dv = _toy_market([100, 101, 102, 103, 104], [100, 101, 102, 103, 104])
     want = [1.0, 1.0, 0.0, 0.0, 0.0]
     costs = fr.UsCosts(0.0025, 15.0, 0.0005, 0.001, 0.3, 0.7)
-    res = fr.exposure_replay(cal, o, c, dv, want, pd.Series(dtype=float), 5_000.0, costs, "whole", "QLD", "q")
+    res = fr.exposure_replay(cal, o, c, dv, want, flat_rf(cal), 5_000.0, costs, "whole", "QLD", "q")
     buy, sell = res["fills"]
     assert buy["date"] == cal[1] and buy["signal_date"] == cal[0]  # T0 收盤決定、隔天開盤成交
     assert buy["price"] == pytest.approx(101 * 1.0005) and buy["data_open"] == 101
@@ -276,7 +279,7 @@ def test_dividend_withheld_30pct_only_if_held_previous_close():
     cal, o, c, dv = _toy_market([100] * 6, [100] * 6, [0, 1.0, 0, 2.0, 0, 3.0])
     want = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0]  # cal[1] 開盤買（cal[1] 除息不拿）、cal[4] 開盤賣（cal[3] 除息拿）
     costs = fr.UsCosts(0.0, 0.0, 0.0, 0.0, 0.3, 0.7)
-    res = fr.exposure_replay(cal, o, c, dv, want, pd.Series(dtype=float), 10_000.0, costs, "whole", "X", "x")
+    res = fr.exposure_replay(cal, o, c, dv, want, flat_rf(cal), 10_000.0, costs, "whole", "X", "x")
     assert [d["date"] for d in res["divs"]] == [cal[3]]
     d = res["divs"][0]
     assert d["dividend"] == pytest.approx(100 * 2.0) and d["amount"] == pytest.approx(140.0)
@@ -507,3 +510,222 @@ def test_removing_breakout_in_status_does_not_change_ledger(monkeypatch, tw_data
     assert before["breakout"].fills, "要有個股成交，比對才有意義"
     for k in ("breakout", "core_satellite"):
         assert fw.ledger_sha(*after[k].sha_inputs()) == fw.ledger_sha(*before[k].sha_inputs()), k
+
+
+# ================================================================ A-codereview2：S3、S4、B4、B11、DTB3 上限、E4／site
+
+
+def test_s3_board_odd_uses_real_shares():
+    """S3：一筆成交拆成整張、零股（實際股數）：4,800 股 → 4,000＋800；還原過（factor）照實際股數算。"""
+    assert fr.board_odd(4800, 30.0, 1.0) == (4000, 800)
+    assert fr.board_odd(3000, 30.0, 1.0) == (3000, 0)
+    assert fr.board_odd(800, 30.0, 1.0) == (0, 800)
+    assert fr.board_odd(4800, 30.0, 0.5) == (9000, 600)  # 實際 9,600 股
+    odd, _ = sim_paper.PAPER_COSTS.real_odd(4800, 30.0, 0.5)
+    assert odd == 600
+
+
+def test_s3_mixed_fill_board_part_goes_into_c4():
+    """S3：00631L 一筆 4,800 股 → 4,000 股整張進 C4 平均（n＝1、已驗）、800 股零股另報（零股未驗 1）。"""
+    f = {"date": "2027-01-05", "sid": "00631L", "side": "buy", "shares": 4800, "board_shares": 4000,
+         "odd_shares": 800, "price": 30.03, "sim_price": 30.03, "slip_model": 0.001}
+    ex = fw.exec_check([f], [30.0], 0.001, "d12", True, 0.9, True)
+    assert ex.state == "pass" and ex.n == 1 and ex.n_v == 1 and ex.odd_lot == 1 and ex.odd_lot_unverified == 1
+    ex2 = fw.exec_check([dict(f, official_open_odd=30.05)], [30.0], 0.001, "d12", True, 0.9, True)
+    assert ex2.odd_lot_unverified == 0
+    # 舊的錯格式：odd_lot＝股數 % 1000（整數）→ 拒收，不再把混合單整筆當零股
+    with pytest.raises(fw.ForwardError, match="board_shares"):
+        fw.exec_check([{**{k: v for k, v in f.items() if k not in ("board_shares", "odd_shares")},
+                        "odd_lot": 800}], [30.0], 0.001, "d12", True, 0.9, True)
+
+
+@pytest.fixture(scope="module")
+def etf_account_ledger():
+    """S3 原情境：本機資料跑「全部跟規則」帳戶（00631L、0050 換檔；分析師用 2024-01-02 起）。"""
+    prices, acts, stocks, dates = PROBE["local_tw"](n_stocks=1)
+    values = fr.snapshot_from_config(StrategyConfig.load(ROOT / "config" / "strategy.json"), status.REMOVED_PATTERNS)
+    days = [d for d in dates if d >= "2024-01-02"]
+    reg = tw_reg(values, days[0])
+    return fr.run_tw_replay(reg, fr.TwData(prices, acts, LOCAL_THROUGH, stocks=stocks), days, exp_ids=("etf",),
+                            benchmarks=())["etf"]
+
+
+def test_s3_local_etf_account_c4_not_unverified(etf_account_ledger):
+    """S3：本機資料 2024-01-02～2026-12-16，11 筆換檔成交股數都不是 1000 的倍數（整張加零股混合）。
+    修正前全被標零股 → C4 未驗（M-b）→ etf 恢復欄最終建議移除；修正後整張部分照常進 C4。"""
+    led = etf_account_ledger
+    fills = [dict(f, slip_model=led.meta["slip_model"]) for f in led.fills]
+    assert len(fills) == 11 and all(f["shares"] % 1000 != 0 for f in fills)
+    assert all(f["board_shares"] > 0 and f["odd_shares"] > 0 for f in fills)
+    assert all(f["board_shares"] + f["odd_shares"] == f["shares"] for f in fills)  # 當天沒還原：引擎股數＝實際股數
+    opens = [f["data_open"] for f in fills]  # 當作證交所開盤價（第二來源）
+    for is_new in (True, False):
+        ex = fw.exec_check(fills, opens, 0.001, "d12", is_new, 0.9, True)
+        assert ex.state == "pass" and ex.n == 11 and ex.n_v == 11 and ex.odd_lot == 11
+    fw.ledger_sha(*led.sha_inputs())  # board_shares、odd_shares 在正規化表裡
+
+
+# ---------------------------------------------------------------- S4：重放器自己決定設定、修正、歷史長度
+
+
+def test_s4_refuses_callback(tw_data, tw_values, tw_window):
+    """S4：分析師的繞過寫法（回呼裡換成 max_positions＝1、core_weight＝0.5、修正全關）→ 直接拒收回呼。"""
+    prices, acts, stocks, _ = tw_data
+    reg = tw_reg(tw_values, tw_window[0])
+
+    def evil(c, f):
+        import dataclasses
+        from twswing.sim.engine import LEGACY_FIXES
+        c2 = dataclasses.replace(c, core_weight=0.5, max_positions=1)
+        return fr.tw_ctx_for(prices, acts, c2, LEGACY_FIXES, 600, LOCAL_THROUGH, stocks=stocks)
+    with pytest.raises(fr.ReplayError, match="不收回呼"):
+        fr.run_tw_replay(reg, evil, tw_window[:5])
+
+
+@pytest.mark.parametrize("what", ["cfg", "fixes", "window"])
+def test_s4_context_with_other_settings_refused(monkeypatch, tw_data, tw_values, tw_window, what):
+    """S4：就算有人把建 Context 的地方換掉（換設定、換引擎修正、換歷史長度），每天的 Context 也會被核 → ReplayError。"""
+    import dataclasses
+    from twswing.sim.engine import LEGACY_FIXES
+    real = fr.tw_ctx_for
+
+    def sneaky(prices, actions, cfg, fixes, window_days, cutoff, **kw):
+        if what == "cfg":
+            cfg = dataclasses.replace(cfg, core_weight=0.5, max_positions=1)
+        elif what == "fixes":
+            fixes = LEGACY_FIXES  # 修正全關（注意：Fixes() 是全開，分析師探測用的 Fixes() 其實沒關修正）
+        else:
+            window_days = window_days + 200
+        return real(prices, actions, cfg, fixes, window_days, cutoff, **kw)
+    monkeypatch.setattr(fr, "tw_ctx_for", sneaky)
+    with pytest.raises(fr.ReplayError):
+        tw_run(tw_data, tw_values, tw_window[:5], exp_ids=("breakout", "core_satellite"), benchmarks=())
+
+
+def test_s4_window_days_and_fixes_from_registration(monkeypatch, tw_data, tw_values, tw_window):
+    """S4：歷史長度從登記 replay.tw_window_days 讀（缺 → 拒絕）；引擎修正從登記讀、記在帳本 meta。"""
+    reg = tw_reg(tw_values, tw_window[0])
+    seen = []
+    real = fr.tw_ctx_for
+
+    def spy(prices, actions, cfg, fixes, window_days, cutoff, **kw):
+        seen.append((window_days, fixes))
+        return real(prices, actions, cfg, fixes, window_days, cutoff, **kw)
+    monkeypatch.setattr(fr, "tw_ctx_for", spy)
+    reg["replay"]["tw_window_days"] = 300
+    out = tw_run(tw_data, tw_values, tw_window[:3], reg=reg, exp_ids=("breakout",), benchmarks=())
+    from twswing.sim.engine import R5_FIXES
+    assert seen == [(300, R5_FIXES)] and out["breakout"].meta["window_days"] == 300
+    for bad in (None, 0, "600", True):
+        r2 = tw_reg(tw_values, tw_window[0])
+        r2["replay"]["tw_window_days"] = bad
+        with pytest.raises(fr.ReplayError, match="tw_window_days"):
+            tw_run(tw_data, tw_values, tw_window[:3], reg=r2, exp_ids=("breakout",), benchmarks=())
+    r3 = tw_reg(tw_values, tw_window[0])
+    del r3["replay"]
+    with pytest.raises(fr.ReplayError, match="replay"):
+        tw_run(tw_data, tw_values, tw_window[:3], reg=r3, exp_ids=("breakout",), benchmarks=())
+
+
+def test_s4_engine_fixes_change_changes_ledger_through_registration_only(tw_data, tw_values, tw_window):
+    """引擎修正只能從登記改（改了帳本會變，C2 抓得到）；呼叫端沒有地方給。"""
+    from twswing.sim.engine import LEGACY_FIXES
+    import dataclasses
+    days = tw_window[:25]
+    base = tw_run(tw_data, tw_values, days, exp_ids=("breakout",), benchmarks=())
+    reg = tw_reg(tw_values, days[0])
+    reg["experiments"]["breakout"]["engine_fixes"] = dataclasses.asdict(LEGACY_FIXES)
+    off = tw_run(tw_data, tw_values, days, reg=reg, exp_ids=("breakout",), benchmarks=())
+    assert off["breakout"].meta["engine_fixes"] == dataclasses.asdict(LEGACY_FIXES)
+    assert base["breakout"].meta["engine_fixes"] != off["breakout"].meta["engine_fixes"]
+
+
+# ---------------------------------------------------------------- B4：美股訊號不能提早一天
+
+
+def test_b4_us_signal_uses_only_close_up_to_that_day(us_data):
+    """改壞 B4（訊號整串提早一天＝用明天收盤決定明天開盤）：want[i] 一定要等於「只用到 days[i] 收盤」的 vol_target，
+    而且 days[i+1] 的成交對應 want[i]（signal_date＝days[i]、比例＝want[i]）。"""
+    px, rf, fx, cal = us_data
+    days = cal[-250:]
+    frames = fr.us_frames(px)
+    out = fr.run_us_replay(us_reg(days[0]), fr.us_data_for(frames, cal[-1]), days, rf, fx)
+    want = out["qld_vol"].meta["want"]
+    q = frames["QQQ"]["close"].astype(float)
+    indep = []
+    for d in days:
+        qd = q[(q.index <= d) & (q.index >= (pd.Timestamp(d) - pd.Timedelta(days=760)).strftime("%Y-%m-%d"))]
+        indep.append(float(fr.vol_target(qd, 2, 0.30).iloc[-1]))
+    assert len(set(indep)) >= 3, "合成資料要有幾次比例變化，這個測試才有意義"
+    assert want == indep
+    fills = out["qld_vol"].fills
+    assert fills
+    level = 0.0
+    expect = []
+    for j in range(1, len(days)):
+        if indep[j - 1] != level:
+            level = indep[j - 1]
+            expect.append((days[j], days[j - 1], f"部位比例 {level:.2f}"))
+    got = [(f["date"], f["signal_date"], f["reason"]) for f in fills]
+    assert set(got) <= set(expect) and got == [e for e in expect if e[0] in {g[0] for g in got}]
+
+
+# ---------------------------------------------------------------- B11：整股買進付不起往下減
+
+
+def test_b11_whole_share_buy_reduces_until_affordable():
+    """改壞 B11：floor(10,015 ÷ 100.05)＝100 股，加手續費 25.01 付不起 → 往下減成 99 股；現金不能變負。"""
+    cal, o, c, dv = _toy_market([100, 100, 100], [100, 100, 100])
+    costs = fr.UsCosts(0.0025, 15.0, 0.0005, 0.0, 0.3, 0.7)
+    res = fr.exposure_replay(cal, o, c, dv, [1.0, 1.0, 1.0], flat_rf(cal), 10_015.0, costs, "whole", "QLD", "q")
+    buy = res["fills"][0]
+    assert buy["shares"] == 99
+    assert buy["shares"] * buy["price"] + buy["fee"] <= 10_015.0
+    assert min(r["cash"] for r in res["rows"]) >= 0
+
+
+# ---------------------------------------------------------------- 判斷點 3：DTB3 缺值上限、整條空要報錯
+
+
+def test_rf_gap_at_most_5_trading_days_and_empty_refused():
+    cal = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-03-02", periods=12)]
+    o = c = np.full(len(cal), 100.0)
+    dv = np.zeros(len(cal))
+    costs = fr.UsCosts(0.0, 0.0, 0.0, 0.0, 0.3, 0.7)
+    rf = pd.Series(4.0, index=["2026-02-27"] + cal)
+    rf.iloc[3:8] = np.nan  # cal[2]～cal[6] 缺 5 天：cal[7] 用 cal[1] 的值，中間缺 5 個交易日 → 准
+    fr.exposure_replay(cal, o, c, dv, [0.0] * len(cal), rf, 1_000.0, costs, "whole", "X", "x", rf_max_gap=5)
+    rf.iloc[8] = np.nan  # 缺 6 天
+    with pytest.raises(fr.RfGap, match="超過登記上限 5"):
+        fr.exposure_replay(cal, o, c, dv, [0.0] * len(cal), rf, 1_000.0, costs, "whole", "X", "x", rf_max_gap=5)
+    for empty in (pd.Series(dtype=float), pd.Series(np.nan, index=cal)):
+        with pytest.raises(fr.RfGap, match="整條沒有值"):
+            fr.exposure_replay(cal, o, c, dv, [0.0] * len(cal), empty, 1_000.0, costs, "whole", "X", "x",
+                               rf_max_gap=5)
+
+
+def test_us_replay_reads_rf_gap_from_registration(us_data):
+    px, rf, fx, cal = us_data
+    days = cal[-30:]
+    reg = us_reg(days[0])
+    del reg["experiments"]["qld_vol"]["rf_max_gap_trading_days"]
+    with pytest.raises(fr.ReplayError, match="rf_max_gap_trading_days"):
+        fr.run_us_replay(reg, fr.us_data_for(fr.us_frames(px), cal[-1]), days, rf, fx)
+    reg = us_reg(days[0])
+    rf2 = rf.copy()
+    rf2[(rf2.index >= days[5]) & (rf2.index < days[15])] = np.nan
+    with pytest.raises(fr.RfGap):
+        fr.run_us_replay(reg, fr.us_data_for(fr.us_frames(px), cal[-1]), days, rf2, fx)
+
+
+def test_us_report_costs_e4_site():
+    exp = {"costs": dict(PROBE["US_COSTS"]), "costs_report_only": copy.deepcopy(PROBE["US_COSTS_REPORT"])}
+    rc = fr.us_report_costs(exp)
+    assert rc["e4"].commission_rate == 0.002 and rc["e4"].commission(10_000) == pytest.approx(20.0)
+    assert rc["site"].commission(10_000) == pytest.approx(5.0)
+    bad = copy.deepcopy(exp)
+    bad["costs_report_only"]["stress"] = dict(PROBE["US_COSTS"])
+    with pytest.raises(fr.ReplayError, match="只准"):
+        fr.us_report_costs(bad)
+    with pytest.raises(fr.ReplayError):
+        fr.us_report_costs({"costs": exp["costs"]})

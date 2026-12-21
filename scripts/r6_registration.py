@@ -1,24 +1,36 @@
 """第六輪前瞻監控：登記檔草稿、基底檢查、登記 sha（spec-v3 4.1～4.4、增補、A-review3 6.2 B、第 19、21 項）。
 
     PYTHONPATH=src python scripts/r6_registration.py draft          # 寫 config/r6_registration.draft.json（草稿，不 commit）
-    PYTHONPATH=src python scripts/r6_registration.py check-base --commit <r_lock commit> --qld-commit <QLD 重放器 commit>
-    PYTHONPATH=src python scripts/r6_registration.py seal --qld-commit <QLD 重放器 commit>
+    PYTHONPATH=src python scripts/r6_registration.py check-base --commit <r_lock commit> [--reg <登記檔或草稿>]
+    PYTHONPATH=src python scripts/r6_registration.py seal
         # 正式登記（兩位簽完才做）：讀 config/r6_forward_registration.json，基底檢查過了才寫 config/r6_reg.sha256
 
-基底檢查（A-review3 B）：r_lock.commit 一定要同時含 57f7308、aa001b9（漏除權息修正）和 QLD 重放器那個 commit
-（`git merge-base --is-ancestor`），而且登記在 r6-forward 分支；不符 → 拒絕產生 sha 檔。
+基底檢查（A-review3 B；A-codereview2 M-i）：
+- r_lock.commit 是 57f7308、aa001b9（漏除權息修正）的後代，**而且修正內容還在**：兩個 commit 對它們改過的檔
+  （src、tests 底下）的合併 diff，要能在 r_lock.commit 的樹上反向套用（`git apply --cached --check -R`）；
+  之後被 revert 或手動改回 → 反向套不上 → 拒絕。
+- 三份鎖（r_lock、web_lock、judge_lock）登記的每個檔 sha256＝各自 commit 裡那個檔（`git show <commit>:<path>`）；
+  QLD 重放器＝r_lock.files 裡的 src/twswing/forward_replay.py（不再另傳 QLD commit）。
+- 三份鎖的 commit 都在 r6-forward 分支上；目前也在 r6-forward。
+seal 另擋：草稿、registered_at／known_market_cutoff（tw、us、forward_days_elapsed）／三份鎖的 commit 任一為 null；
+dist_sha、oc_sha、ref_ledger_sha 這時不是 null（4.3 第 1 步）。不符 → 拒絕產生 sha 檔。
+設定快照（M-j）從 T0 那個 commit（T0_COMMIT：status.py 登記 T0 的 commit）的 config/strategy.json、status.py 取，不是現在的檔。
 這支程式只讀 repo 和本機資料，不連網、不讀資料庫、不 commit、不 push。
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import platform
 import runpy
+import os
 import subprocess
 import sys
+import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -30,14 +42,18 @@ if str(ROOT / "src") not in sys.path:
 
 from twswing import forward as fw  # noqa: E402
 from twswing import forward_replay as fr  # noqa: E402
-from twswing.sim.portfolios import StrategyConfig  # noqa: E402
-from twswing.status import REMOVED_PATTERNS  # noqa: E402
+from twswing.analysis.etf import EtfRule  # noqa: E402
+from twswing.analysis.patterns import PatternParams  # noqa: E402
+from twswing.analysis.regime import RegimeParams  # noqa: E402
+from twswing.sim.portfolios import UNIVERSE_TOP_N, StrategyConfig  # noqa: E402
 
 PROBE_PATH = ROOT / "scripts" / "r6_closure_probe.py"
 PROBE = runpy.run_path(str(PROBE_PATH))
 
 REG_BRANCH = "r6-forward"  # 登記 commit 在這個分支（A-review3 B）
-REQUIRED_BASE = ("57f7308", "aa001b9")  # 漏除權息修正：r_lock.commit 一定要含
+REQUIRED_BASE = ("57f7308", "aa001b9")  # 漏除權息修正：r_lock.commit 一定要含（內容也要還在，M-i）
+T0_COMMIT = "1ae71d379ae26abe4853f3ab8ef80642163b8fa5"  # status.py 登記 T0（12-19 00:44 台北）的 commit；快照從這裡取（M-j）
+REPLAYER = "src/twswing/forward_replay.py"  # QLD 重放器在 r_lock.files 裡
 DRAFT_PATH = ROOT / "config" / "r6_registration.draft.json"
 REG_PATH = ROOT / "config" / "r6_forward_registration.json"
 SHA_PATH = ROOT / "config" / "r6_reg.sha256"
@@ -73,27 +89,94 @@ def is_ancestor(repo: Path, ancestor: str, commit: str) -> bool:
     return p.returncode == 0
 
 
-def check_base(repo: Path, commit: str | None, qld_commit: str | None, branch: str = REG_BRANCH,
+def git_blob_sha(repo: Path, commit: str, path: str) -> str | None:
+    """commit 樹裡那個檔內容的 sha256；沒有那個檔 → None。"""
+    p = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:{path}"], capture_output=True)
+    return hashlib.sha256(p.stdout).hexdigest() if p.returncode == 0 else None
+
+
+def lock_files_ok(repo: Path, commit: str, files: dict | None, what: str) -> list[str]:
+    """M-i：登記的每個檔 sha256 要等於 commit 裡那個檔（登記檔不能記一個 commit、配另一棵樹的 sha）。"""
+    if not files:
+        return [f"{what}.files 沒填"]
+    errs = []
+    for path, want in sorted(files.items()):
+        got = git_blob_sha(repo, commit, path)
+        if got is None:
+            errs.append(f"{what}.commit {commit[:12]} 裡沒有 {path}")
+        elif got != want:
+            errs.append(f"{what}.files[{path}] 的 sha 不是 {commit[:12]} 裡那個檔（登記 {str(want)[:12]}…，"
+                        f"commit 裡 {got[:12]}…）")
+    return errs
+
+
+def _commit_time(repo: Path, c: str) -> int:
+    return int(git(repo, "show", "-s", "--format=%ct", c).stdout.strip())
+
+
+def fixes_present(repo: Path, commit: str, required: tuple[str, ...]) -> list[str]:
+    """M-i：修正內容還在 commit 的樹上。required 照時間排、要在同一條線上；把它們對自己改過的檔（src／tests 底下；
+    都不在那兩處就用全部改過的檔）的合併 diff（第一個的父 → 最後一個）在 commit 的樹上反向套用，套得上＝修正還在；
+    被 revert、手動改回 → 套不上 → 回傳原因。只用暫存 index，不動工作區、不動 repo 的 index。"""
+    if not required:
+        return []
+    order = sorted(required, key=lambda c: _commit_time(repo, c))
+    for a, b in zip(order, order[1:]):
+        if not is_ancestor(repo, a, b):
+            return [f"基底 commit {a} 不是 {b} 的祖先：修正不在同一條線上，沒辦法核內容"]
+    files: set[str] = set()
+    for c in order:
+        files |= {f for f in git(repo, "show", "--format=", "--name-only", c).stdout.split("\n") if f}
+    keep = sorted(f for f in files if f.startswith(("src/", "tests/"))) or sorted(files)
+    parent = git(repo, "rev-parse", "--verify", "-q", f"{order[0]}^", check=False)
+    base = parent.stdout.strip() if parent.returncode == 0 else git(repo, "hash-object", "-t", "tree",
+                                                                    "/dev/null").stdout.strip()
+    diff = git(repo, "diff", "--binary", base, order[-1], "--", *keep).stdout
+    if not diff.strip():
+        return [f"基底 commit {', '.join(order)} 沒有改到檔案，沒辦法核內容"]
+    fd, idx = tempfile.mkstemp(prefix="r6idx")
+    os.close(fd)
+    os.unlink(idx)
+    try:
+        env = dict(os.environ, GIT_INDEX_FILE=idx)
+        r = subprocess.run(["git", "-C", str(repo), "read-tree", commit], capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            return [f"讀不到 {commit} 的樹：{r.stderr.strip()}"]
+        r = subprocess.run(["git", "-C", str(repo), "apply", "--cached", "--check", "-R", "-"], input=diff,
+                           capture_output=True, text=True, env=env)
+    finally:
+        if os.path.exists(idx):
+            os.unlink(idx)
+    if r.returncode != 0:
+        return [f"r_lock.commit {commit[:12]} 的樹上找不到 {'、'.join(order)} 的修正內容（{'、'.join(keep)}）："
+                "被 revert 或改回了"]
+    return []
+
+
+def check_base(repo: Path, commit: str | None, r_files: dict | None, branch: str = REG_BRANCH,
                required: tuple[str, ...] = REQUIRED_BASE) -> list[str]:
-    """A-review3 B：r_lock.commit 要含漏除權息修正和 QLD 重放器，而且在登記分支上。回傳不合的原因（空＝過）。"""
+    """A-review3 B＋M-i：r_lock.commit 含漏除權息修正（祖先關係＋內容還在）、r_lock.files 的 sha＝commit 裡的檔
+    （含 QLD 重放器 forward_replay.py）、commit 在登記分支上。回傳不合的原因（空＝過）。"""
     errs: list[str] = []
     cur = git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if cur != branch:
         errs.append(f"目前在 {cur} 分支，登記要在 {branch}")
     if not commit:
         return errs + ["r_lock.commit 沒填"]
-    if not qld_commit:
-        errs.append("QLD 重放器的 commit 沒給")
-    for c in required + ((qld_commit,) if qld_commit else ()):
+    anc_ok = True
+    for c in required:
         try:
             if not is_ancestor(repo, c, commit):
                 errs.append(f"r_lock.commit {commit[:12]} 不含 {c}")
+                anc_ok = False
         except RefuseError as exc:
             errs.append(str(exc))
-    if qld_commit:
-        show = git(repo, "show", f"{qld_commit}:src/twswing/forward_replay.py", check=False)
-        if show.returncode != 0 or "def exposure_replay(" not in show.stdout:
-            errs.append(f"{qld_commit} 裡沒有 QLD 重放器（forward_replay.exposure_replay）")
+            anc_ok = False
+    if anc_ok:
+        errs += fixes_present(repo, commit, required)
+    if not r_files or REPLAYER not in r_files:
+        errs.append(f"r_lock.files 沒有 QLD 重放器 {REPLAYER}")
+    errs += lock_files_ok(repo, commit, r_files, "r_lock")
     try:
         if not is_ancestor(repo, commit, f"refs/heads/{branch}"):
             errs.append(f"r_lock.commit {commit[:12]} 不在 {branch} 分支上")
@@ -137,6 +220,75 @@ def e9_type_check(reg: dict, policy: dict) -> list[str]:
     return errs
 
 
+# ================================================================ M-j：設定快照從 T0 那個 commit 取
+
+
+def removed_patterns_from_source(text: str) -> dict:
+    """status.py 原始碼裡的 REMOVED_PATTERNS（AST literal_eval，不執行那份程式）。"""
+    for node in ast.parse(text).body:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(isinstance(t, ast.Name) and t.id == "REMOVED_PATTERNS" for t in targets):
+                return dict(ast.literal_eval(node.value))
+    raise RefuseError("status.py 裡找不到 REMOVED_PATTERNS")
+
+
+def config_from_json_text(text: str, removed) -> StrategyConfig:
+    """和 StrategyConfig.load 同一套讀法，但移除清單用給的（T0 那版 status.py），不是現在 import 的。"""
+    d = json.loads(text)
+    gone = dict(d.get("removed_by_recheck") or {})
+    out = lambda k: k in removed or k in gone  # noqa: E731
+    return StrategyConfig(
+        regime=RegimeParams(**d["regime"]), etf_rule=EtfRule(**d["etf_rule"]),
+        patterns={k: PatternParams.from_dict(v) for k, v in d["patterns"].items() if not out(k)},
+        kept=[k for k in d["kept"] if not out(k)], max_positions=d.get("max_positions", 5),
+        core_weight=d.get("core_weight", 0.7), stocks_follow_light=d.get("stocks_follow_light", False),
+        universe_top_n=d.get("universe_top_n", UNIVERSE_TOP_N), stop_mode=d.get("stop_mode", "close"),
+        rebalance=d.get("rebalance", "none"), skip_if_stop_capped=d.get("skip_if_stop_capped", False),
+        meta=d.get("meta"), removed_by_recheck=gone)
+
+
+def _values_from_texts(strategy_text: str, status_text: str) -> dict:
+    removed = removed_patterns_from_source(status_text)
+    return fr.snapshot_from_config(config_from_json_text(strategy_text, removed), removed)
+
+
+def t0_snapshot(repo: Path = ROOT, commit: str = T0_COMMIT) -> tuple[dict, dict]:
+    """M-j：快照值從 T0 那個 commit 的 config/strategy.json、src/twswing/status.py 取（git show），不讀現在的檔。
+    回傳 (快照值, 來源說明)。來源說明記 commit、兩個檔在那個 commit 的 sha256、和現在工作區的檔比：內容（快照值）
+    同不同、strategy.json 除了 meta 以外有沒有差、哪些 meta 欄位變了。"""
+    if not is_ancestor(repo, commit, "HEAD"):
+        raise RefuseError(f"T0 commit {commit[:12]} 不是 HEAD 的祖先")
+    st_raw = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:config/strategy.json"], capture_output=True)
+    ss_raw = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:src/twswing/status.py"], capture_output=True)
+    if st_raw.returncode or ss_raw.returncode:
+        raise RefuseError(f"{commit[:12]} 裡讀不到 config/strategy.json 或 src/twswing/status.py")
+    st, ss = st_raw.stdout.decode("utf-8"), ss_raw.stdout.decode("utf-8")
+    values = _values_from_texts(st, ss)
+    now_st = (repo / "config" / "strategy.json").read_text(encoding="utf-8")
+    now_ss = (repo / "src" / "twswing" / "status.py").read_text(encoding="utf-8")
+    now_values = _values_from_texts(now_st, now_ss)
+    a, b = json.loads(st), json.loads(now_st)
+    meta_changed = sorted(k for k in set(a.get("meta") or {}) | set(b.get("meta") or {})
+                          if (a.get("meta") or {}).get(k) != (b.get("meta") or {}).get(k))
+    a.pop("meta", None)
+    b.pop("meta", None)
+    same = values == now_values
+    prov = {
+        "commit": commit,
+        "files": {"config/strategy.json": hashlib.sha256(st_raw.stdout).hexdigest(),
+                  "src/twswing/status.py": hashlib.sha256(ss_raw.stdout).hexdigest()},
+        "same_as_worktree": same,
+        "strategy_json_non_meta_same": a == b,
+        "status_removed_same": removed_patterns_from_source(ss) == removed_patterns_from_source(now_ss),
+        "meta_changed_since_t0": meta_changed,
+        "note": ("T0 那個 commit 和現在工作區的快照內容相同（strategy.json 只差 meta："
+                 + ("、".join(meta_changed) or "無") + "；status.py 移除清單相同）") if same and a == b else
+                "T0 那個 commit 和現在工作區的快照內容不同：登記用 T0 的（現在的檔不進快照）",
+    }
+    return values, prov
+
+
 # ================================================================ 第 21 項：known_state（粗估）
 
 
@@ -151,14 +303,10 @@ def known_state_etf(m: str = KNOWN_STATE_MONTH, through: str = LOCAL_THROUGH, st
     if str(px["date"].max()) > through:
         raise RefuseError(f"本機 prices.csv 超過 {through}")
     px, acts = px[px["date"] <= through], acts[acts["date"] <= through]
-    cfg = StrategyConfig.load(ROOT / "config" / "strategy.json")
-    values = fr.snapshot_from_config(cfg, REMOVED_PATTERNS)
+    values, _ = t0_snapshot(ROOT)  # M-j：T0 那個 commit 的設定
     days = sorted(d for d in px.loc[px["stock_id"] == "TAIEX", "date"].unique() if start <= d <= through)
     reg = PROBE["replay_parts"](values, days[0], days[0])
-
-    def mk(c, f):
-        return fr.tw_ctx_for(px, acts, c, f, 600, through)
-    led = fr.run_tw_replay(reg, mk, days, fr.actions_upto(acts, days[0], days[-1]), exp_ids=("etf",))
+    led = fr.run_tw_replay(reg, fr.TwData(px, acts, through), days, exp_ids=("etf",))
     nav_s, nav_b = led["etf"].equity(), led["bench:0050"].equity()
     mes = fw.month_ends(days)
     if m not in mes:
@@ -175,7 +323,7 @@ def known_state_etf(m: str = KNOWN_STATE_MONTH, through: str = LOCAL_THROUGH, st
     return {
         "label": "粗估；資料只到 12-16、不得算 T0 之後",
         "source": "本機 data/market/prices.csv、corporate_actions.csv（到 2026-12-16）",
-        "method": (f"R 同一支重放器（forward_replay.run_tw_replay：設定快照直建、PAPER_COSTS、R5 修正全開、逐日 ctx_for、"
+        "method": (f"R 同一支重放器（forward_replay.run_tw_replay：T0 commit 的設定快照直建、PAPER_COSTS、R5 修正全開、逐日 ctx_for、"
                    f"除權息入帳）從 {days[0]} 收盤現金跑「全部跟規則」帳戶和一直拿 0050；excess_roll6＝"
                    "(規則淨值(m)/規則淨值(m₆)−1)−(0050 淨值(m)/0050 淨值(m₆)−1)；從高點跌幅＝收盤淨值÷起跑以來最高−1"),
         "etf_rule_excess_roll6": {m: roll, "m6": m6, "rule_ret_6m": r6(nav_s), "hold0050_ret_6m": r6(nav_b),
@@ -246,7 +394,24 @@ DEVIATIONS = [
     {"what": "D10 加一句：etf 退回後半額恢復前同樣要滿足 2.2 即時運行", "direction": "較嚴",
      "vs": "adv3 2.3（已簽）", "note": "只管 E10 降級後的恢復；不適用熔斷恢復（留給 account_policy 1 月檢討）",
      "signed_by": [], "date": None},
+    {"what": "美股 R 是 t 收盤算、t+1 原始開盤直接成交（不掛限價、不算交割天數）", "direction": "不定",
+     "vs": "U1 主版本（限價單 ±1%、交割 T+1～T+3、期間現金不計息）",
+     "note": "spec-v3 2.1 已定；U1 的 ideal 敏感度就是這個做法", "signed_by": [], "date": None},
+    {"what": "QLD（qld_vol）整股：floor(比例×淨值÷(開盤×(1＋滑價)))，付不起往下減", "direction": "較嚴（取整、最低手續費）",
+     "vs": "U1 qqq_200 基準可分割單位；U1 主版本本身也是整股 floor",
+     "note": "A-codereview2 判斷點同意；tests 有付不起往下減的測試", "signed_by": [], "date": None},
+    {"what": "另加 qqq_200ma 重放：同一支美股重放器、U1 base 成本、整股", "direction": "較嚴（比 U1 qqq_200 基準）",
+     "vs": "U1 qqq_200 基準（每邊 0.05%、可分割）", "note": "規格 1 節有 qqq_200ma；更貼近真錢",
+     "signed_by": [], "date": None},
+    {"what": "DTB3 缺值沿用前一筆有值的，最多 5 個交易日；超過、或整條沒有值 → 拒絕重放", "direction": "不定",
+     "vs": "U1 data.rf_fallback（缺值逐日用 ^IRX 補、max_gap_trading_days＝5）",
+     "note": "R 不另下載 ^IRX；上限照 U1；A-codereview2 判斷點 3 有條件同意", "signed_by": [], "date": None},
 ]
+
+# C11「程式或資料錯誤事件」是 5.3 的哪幾種 kind（forward.c11_unresolved_events 讀；待分析師簽）
+C11 = {"error_kinds": ["data_gap", "data_revised", "missing_action_suspect", "reconcile_mismatch"],
+       "resolved_by": "後來的事件 supersedes 它的 event_id（5.3：更正＝新增一筆引用舊 event_id）",
+       "note": "fingerprint_change、code_change、backfill、two_version_verdict 是作業紀錄不是錯誤；待分析師簽"}
 
 
 def draft_experiments(values: dict) -> dict:
@@ -264,6 +429,7 @@ def draft_experiments(values: dict) -> dict:
                            "core_weight": values["core_weight"], "ledger": "整個帳戶；交易只算個股那份",
                            "comp": "nav_comp＝0.7·nav_all/nav_all(T0)＋0.3·nav_0050/nav_0050(T0)（rebalance＝none，不再平衡）"},
         "qld_vol": {**us_common, **e["qld_vol"], "etf_type": False, "e9_type": "etf", "kind": "paper",
+                    "costs_note": "判定用 costs（U1 base）；costs_report_only 的 e4、site 只報告，登記時寫死",
                     "t_end": "2027-06-17", "benchmarks": ["QQQ"], "report_only": ["0050（台幣）", "vs qqq_200ma"]},
         "etf": {**tw_common, **e["etf"], "etf_type": True, "e9_type": "etf", "kind": "live", "single_live": True,
                 "t_end": "2027-06-18", "benchmarks": ["0050"], "ledger": "「全部跟規則」帳戶重放"},
@@ -274,8 +440,7 @@ def draft_experiments(values: dict) -> dict:
 
 
 def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: list[str] | None = None) -> dict:
-    cfg = StrategyConfig.load(repo / "config" / "strategy.json")
-    values = fr.snapshot_from_config(cfg, REMOVED_PATTERNS)
+    values, snap_source = t0_snapshot(repo)  # M-j：T0 那個 commit 的 strategy.json、status.py
     if values["rebalance"] != "none":
         raise RefuseError("core_satellite rebalance 不是 none：comp 要改用同一再平衡規則重放（1 節）")
     rp = PROBE["replay_parts"](values, T0, T0)
@@ -296,10 +461,14 @@ def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: lis
         "known_state": known_state,
         "experiments": draft_experiments(values),
         "config_snapshot": rp["config_snapshot"],
-        "replay": {"tw_window_days": 600, "tw_window_note": "和網站 web/daily.py WINDOW_DAYS 一樣（每天讀 600 日曆天日K）",
-                   "us_signal_window_days": 760, "us_note": "和網站美股資料庫留的天數 KEEP_DAYS 一樣"},
-        "base_check": {"must_contain": list(REQUIRED_BASE), "qld_replayer_commit": None,
-                       "how": "git merge-base --is-ancestor <每個> <r_lock.commit>；r_lock.commit 在 r6-forward 分支上"},
+        "config_snapshot_source": snap_source,
+        "replay": {**rp["replay"],
+                   "tw_window_note": "和網站 web/daily.py WINDOW_DAYS 一樣（每天讀 600 日曆天日K）；重放器自己讀這個值（S4）",
+                   "us_note": "和網站美股資料庫留的天數 KEEP_DAYS 一樣；要等於美股快照的 signal_window_days"},
+        "base_check": {"must_contain": list(REQUIRED_BASE),
+                       "how": ("每個是 r_lock.commit 的祖先，而且合併 diff 在 r_lock.commit 的樹上反向套得上（擋 revert）；"
+                               "三份鎖的 files sha＝各自 commit 裡的檔；QLD 重放器＝r_lock.files 的 "
+                               f"{REPLAYER}；三份鎖的 commit 在 r6-forward 分支上")},
         "r_lock": {"commit": None, "closure_entry": CLOSURE_ENTRY, "files": rel_shas(repo, closure),
                    "ref_ledger_sha": None,
                    "env": {"python": platform.python_version(), "numpy": np.__version__, "pandas": pd.__version__}},
@@ -332,6 +501,7 @@ def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: lis
             "qqq_200ma": {"official_open": "unverifiable", "same_source": ["yfinance"], "note": "同 qld_vol"},
         },
         # 2.2 對帳（forward.reconcile 讀）：已知原因白名單只准規格列的三種；engine_unfixed 不准列（M2）
+        "c11": dict(C11),
         "reconcile": {"tol_daily": 0.0005, "share_tol": {"board": 1000, "odd": 1},
                       "known_causes": ["dividend_late", "data_source", "capital_change"],
                       "note": "除權息資料晚到、資料源差異、改本金；網站跑未修正引擎造成的差異不得排除（M2）"},
@@ -350,19 +520,58 @@ def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: lis
 # ================================================================ 正式登記：基底檢查過了才寫 sha
 
 
-def seal(repo: Path, reg_path: Path, sha_path: Path, qld_commit: str | None, branch: str = REG_BRANCH,
-         required: tuple[str, ...] = REQUIRED_BASE) -> str:
-    """4.1／4.4：讀正式登記檔，基底檢查、e9_type 一致、不是草稿 → 寫 r6_reg.sha256（一行 64 位 hex）。回傳 sha。"""
-    raw = Path(reg_path).read_bytes()
-    reg = json.loads(raw.decode("utf-8"))
+def _ts_ok(x) -> bool:
+    try:
+        return isinstance(x, str) and datetime.fromisoformat(x).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def seal_content_errors(reg: dict, branch: str = REG_BRANCH) -> list[str]:
+    """M-i 第 3 點：登記檔本身的欄位（不碰 git）。"""
     errs = []
     if reg.get("draft"):
         errs.append("這是草稿（draft＝true）")
     if reg.get("registration_branch") != branch:
         errs.append(f"registration_branch 不是 {branch}")
-    if reg.get("base_check", {}).get("qld_replayer_commit") != qld_commit:
-        errs.append("登記檔 base_check.qld_replayer_commit 和給的不同")
-    errs += check_base(repo, (reg.get("r_lock") or {}).get("commit"), qld_commit, branch, required)
+    if not _ts_ok(reg.get("registered_at")):
+        errs.append("registered_at 沒填（要台北時間 ISO、含時區）")
+    kmc = reg.get("known_market_cutoff") or {}
+    for m in ("tw", "us"):
+        if not kmc.get(m):
+            errs.append(f"known_market_cutoff.{m} 沒填")
+        n = (kmc.get("forward_days_elapsed") or {}).get(m)
+        if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+            errs.append(f"known_market_cutoff.forward_days_elapsed.{m} 沒填（要非負整數）")
+    for lock in ("r_lock", "web_lock", "judge_lock"):
+        if not (reg.get(lock) or {}).get("commit"):
+            errs.append(f"{lock}.commit 沒填")
+    for path in (("distribution", "dist_sha"), ("oc", "oc_sha"), ("r_lock", "ref_ledger_sha")):
+        if ((reg.get(path[0]) or {}).get(path[1])) is not None:
+            errs.append(f"{'.'.join(path)} 登記時要是 null（4.3 第 1 步：登記後才凍結、走修訂填一次）")
+    return errs
+
+
+def seal(repo: Path, reg_path: Path, sha_path: Path, branch: str = REG_BRANCH,
+         required: tuple[str, ...] = REQUIRED_BASE) -> str:
+    """4.1／4.4：讀正式登記檔，欄位齊全、基底檢查（含內容、三份鎖 sha＝commit 裡的檔）、e9_type 一致 →
+    寫 r6_reg.sha256（一行 64 位 hex）。回傳 sha。"""
+    raw = Path(reg_path).read_bytes()
+    reg = json.loads(raw.decode("utf-8"))
+    errs = seal_content_errors(reg, branch)
+    r_lock = reg.get("r_lock") or {}
+    errs += check_base(repo, r_lock.get("commit"), r_lock.get("files"), branch, required)
+    for lock in ("web_lock", "judge_lock"):
+        c = (reg.get(lock) or {}).get("commit")
+        if not c:
+            continue
+        try:
+            if not is_ancestor(repo, c, f"refs/heads/{branch}"):
+                errs.append(f"{lock}.commit {c[:12]} 不在 {branch} 分支上")
+        except RefuseError as exc:
+            errs.append(str(exc))
+            continue
+        errs += lock_files_ok(repo, c, (reg.get(lock) or {}).get("files"), lock)
     errs += e9_type_check(reg, load_policy(repo / "config" / "account_policy.json"))
     if errs:
         raise RefuseError("拒絕產生登記 sha：" + "；".join(errs))
@@ -381,9 +590,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--skip-known-state", action="store_true")
     c = sub.add_parser("check-base")
     c.add_argument("--commit", required=True)
-    c.add_argument("--qld-commit", required=True)
-    s = sub.add_parser("seal")
-    s.add_argument("--qld-commit", required=True)
+    c.add_argument("--reg", default=str(DRAFT_PATH), help="讀 r_lock.files 的登記檔（預設草稿）")
+    sub.add_parser("seal")
     a = ap.parse_args(argv)
     if a.cmd == "draft":
         ks = None if a.skip_known_state else known_state_etf()
@@ -391,10 +599,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"寫好 {a.out}（草稿）")
         return 0
     if a.cmd == "check-base":
-        errs = check_base(ROOT, a.commit, a.qld_commit)
+        files = json.loads(Path(a.reg).read_text(encoding="utf-8"))["r_lock"]["files"]
+        errs = check_base(ROOT, a.commit, files)
         print("過" if not errs else "\n".join(errs))
         return 0 if not errs else 1
-    sha = seal(ROOT, REG_PATH, SHA_PATH, a.qld_commit)
+    sha = seal(ROOT, REG_PATH, SHA_PATH)
     print(f"{SHA_PATH.name}：{sha}")
     return 0
 
