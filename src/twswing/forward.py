@@ -1383,6 +1383,85 @@ def _ledger_parts(x, what: str) -> tuple[str, str]:
     return ledger_sha(rows, fills), str(snap)
 
 
+# ---------------------------------------------------------------- M-l：判定用的淨值、成交綁到核過 C2 的那本帳
+
+LEDGER_ACCOUNT = "_account"  # 和 forward_replay.ACCOUNT 一樣（測試核對；judge 不 import 重放器）
+E9_FILL_SLEEVE = {"core_satellite": "stocks"}  # 3.3：core_satellite 的成交、沒成交的單只看個股那份；淨值看整個帳戶
+_BIND_FILL_FIELDS = ("date", "sid", "side", "shares", "price", "fee", "sim_price", "board_shares", "odd_shares")
+
+
+def _ledger_content(x, what: str) -> tuple[list[dict], list[dict], Mapping]:
+    if hasattr(x, "sha_inputs"):
+        rows, rest = x.sha_inputs()
+        return rows, rest, (getattr(x, "meta", None) or {})
+    if isinstance(x, Mapping) and "rows" in x and "fills" in x:
+        return list(x["rows"]), list(x["fills"]), x
+    raise ForwardError(f"{what} 要是 R 帳本（sha_inputs()）或 {{rows, fills, snapshot_sha256}}")
+
+
+def locked_parts(ledger, exp_id: str) -> dict:
+    """M-l：從核過 C2 的鎖定版 R 帳本取判定要的東西：nav（帳本淨值 equity；一份就是那份、好幾份是整個帳戶那一列）、
+    fills（買賣成交；core_satellite 只取個股那份）、skipped（沒成交的單）、actions（除權息）、slip_model。
+    R 不會有資金進出（2.1：從 T0 收盤現金起跑，改本金不影響 R）：帳本列 flow 不是 0 → 拒絕。"""
+    rows, rest, meta = _ledger_content(ledger, "ledgers.locked")
+    sleeves = sorted({str(r["sleeve"]) for r in rows})
+    if not sleeves:
+        raise ForwardError("ledgers.locked 沒有帳本列")
+    sleeve = sleeves[0] if len(sleeves) == 1 else LEDGER_ACCOUNT
+    pts = sorted((str(r["date"]), float(r["equity"]), float(r.get("flow") or 0.0)) for r in rows
+                 if str(r["sleeve"]) == sleeve)
+    if not pts:
+        raise ForwardError(f"ledgers.locked 沒有 {sleeve} 的帳本列")
+    if any(fl != 0 for _, _, fl in pts):
+        raise ForwardError("ledgers.locked 有資金進出（flow≠0）：R 不該有（2.1）")
+    vals = {d: eq for d, eq, _ in pts}
+    part = E9_FILL_SLEEVE.get(exp_id)
+    mine = (lambda f: True) if part is None else (lambda f: f.get("sleeve", part) == part)  # noqa: E731
+    return {"nav": pd.Series(vals, dtype=float),
+            "fills": [f for f in rest if f.get("side") in ("buy", "sell") and mine(f)],
+            "skipped": [f for f in rest if f.get("side") == "skip" and mine(f)],
+            "actions": [f for f in rest if f.get("side") not in ("buy", "sell", "skip")],
+            "slip_model": meta.get("slip_model")}
+
+
+def _same_num(a, b) -> bool:
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) \
+            and not isinstance(b, bool):
+        return math.isclose(float(a), float(b), rel_tol=1e-12, abs_tol=1e-12)
+    return _canon(a) == _canon(b)
+
+
+def bind_to_locked(inputs: Mapping, lk: Mapping) -> list[dict]:
+    """M-l：判定用的 nav、fills、r_skipped 要等於核過 C2 的鎖定版帳本（ledger_sha 就是從它算的）。
+    nav：有值的日子、每天的值都要和帳本淨值一樣（容 1e-12；整本帳等比例縮放也算不同）；fills：一筆一筆比帳本有的欄位
+    （日、股、方向、股數、價、費用、模擬價、整張／零股股數），帳本記了 slip_model 的話每筆也要一樣；
+    r_skipped：(日、股、原因碼) 一樣。不同 → ForwardError。回傳 r_skipped（沒給就用帳本的）。"""
+    g = _series(inputs["nav"], "nav").dropna().astype(float)
+    u = lk["nav"]
+    if list(g.index) != list(u.index):
+        raise ForwardError(f"判定用的 nav 日子和核過 C2 的鎖定版帳本不同（M-l）：{len(g)} 天 vs {len(u)} 天")
+    bad = [d for d in g.index if not math.isclose(float(g[d]), float(u[d]), rel_tol=1e-12, abs_tol=1e-12)]
+    if bad:
+        raise ForwardError(f"判定用的 nav 和核過 C2 的鎖定版帳本不同（M-l）：{bad[:3]}")
+    key = lambda f: (str(f["date"]), str(f["sid"]), str(f["side"]), int(f["shares"]), float(f["price"]))  # noqa: E731
+    gf, lf = sorted(inputs["fills"], key=key), sorted(lk["fills"], key=key)
+    if len(gf) != len(lf):
+        raise ForwardError(f"判定用的 fills {len(gf)} 筆和核過 C2 的鎖定版帳本 {len(lf)} 筆不同（M-l）")
+    for a, b in zip(gf, lf):
+        for k in _BIND_FILL_FIELDS:
+            if k in b and (k not in a or not _same_num(a[k], b[k])):
+                raise ForwardError(f"判定用的成交 {a.get('date')} {a.get('sid')} 的 {k} 和鎖定版帳本不同（M-l）")
+        if lk.get("slip_model") is not None and "slip_model" in a and not _same_num(a["slip_model"], lk["slip_model"]):
+            raise ForwardError(f"判定用的成交 {a.get('date')} {a.get('sid')} 的 slip_model 和鎖定版帳本不同（M-l）")
+    sk = lambda x: (str(x["date"]), str(x["sid"]), str(x.get("code")))  # noqa: E731
+    led_sk = [dict(x) for x in lk["skipped"]]
+    if "r_skipped" in inputs and inputs["r_skipped"] is not None:
+        if sorted(map(sk, inputs["r_skipped"])) != sorted(map(sk, led_sk)):
+            raise ForwardError("判定用的 r_skipped 和核過 C2 的鎖定版帳本不同（M-l）")
+        return list(inputs["r_skipped"])
+    return led_sk
+
+
 def c2_from_ledgers(ledgers: Mapping, reg: Mapping, exp_id: str) -> C2Result:
     """M-h：C2 由這裡從兩版 R 帳本（locked＝r_lock 那版、current＝現行程式）和登記快照 sha 自己算。
     任一版用的快照 sha 不是登記的 → broken。"""
@@ -1420,22 +1499,152 @@ def c10_signals_followed(r_fills: Sequence[Mapping], r_skipped: Sequence[Mapping
     return not missing, missing
 
 
-def c11_unresolved_events(events: Sequence[Mapping], reg: Mapping, exp_id: str, win: Window) -> list[str]:
-    """M-h：C11「窗內沒有未解決的程式或資料錯誤事件」由這裡從事件檔算。哪幾種 kind 算錯誤事件從登記
-    c11.error_kinds 讀（無預設）；事件屬於這個實驗（strategy＝exp_id 或 "all"）、trigger_date 在 (T0, T_end]、
-    沒被後來的事件 supersedes（5.3：更正＝新增一筆引用舊 event_id）→ 未解決。回傳未解決的 event_id（排序）。"""
-    kinds = frozenset(_need(_sec(reg, "c11"), "error_kinds", "c11"))
-    done = {str(e["supersedes"]) for e in events if e.get("supersedes")}
-    out = []
+# ---------------------------------------------------------------- S5：C11 的錯誤種類和「已解決」（事前寫死）
+
+# C11 只算真正影響判定正確性的錯：R 的資料缺（data_gap）、R 可能漏除權息（missing_action_suspect）、
+# 對帳追查後確認是 R 本身錯（replay_error，指向那筆 reconcile_mismatch）。
+# 不算：reconcile_mismatch（2.2／D10：對帳差異是作業事件和晉升前置條件，不進 E9；查出是 R 錯才另記 replay_error）、
+# data_revised（2.3／第 3 節：月結 ledger_sha 變了 → 兩版判定取較嚴，不進 C11）。
+C11_ERROR_KINDS = ("data_gap", "missing_action_suspect", "replay_error")
+C11_NEVER_KINDS = ("reconcile_mismatch", "data_revised")
+RESOLVED_KIND = "error_resolved"
+# 每種錯誤唯一合格的解決條件（程式核，不准手動標）
+C11_RESOLUTIONS = {"data_gap": ("nav_filled",),
+                   "missing_action_suspect": ("action_present", "confirmed_none"),
+                   "replay_error": ("r_fixed",)}
+_PROGRAM_ONLY_KINDS = (RESOLVED_KIND, "replay_error")
+
+
+def c11_kinds(reg: Mapping) -> frozenset[str]:
+    """登記 c11.error_kinds 要剛好是 C11_ERROR_KINDS（不准多 reconcile_mismatch、data_revised，也不准少）。"""
+    kinds = _need(_sec(reg, "c11"), "error_kinds", "c11")
+    got = [str(k) for k in kinds]
+    bad = [k for k in got if k in C11_NEVER_KINDS]
+    if bad:
+        raise RegistrationError(f"c11.error_kinds 不能有 {bad}：對帳差異不進 E9（2.2、D10），資料修正走兩版取較嚴（2.3）")
+    if sorted(set(got)) != sorted(C11_ERROR_KINDS) or len(got) != len(set(got)):
+        raise RegistrationError(f"c11.error_kinds 要剛好是 {list(C11_ERROR_KINDS)}：{got}")
+    return frozenset(got)
+
+
+def _eid(e: Mapping) -> str:
+    return str(e.get("event_id") or _event_id(e))
+
+
+def _action_dates(actions: Sequence[Mapping] | None) -> set[tuple[str, str]]:
+    return {(str(a["date"]), str(a["sid"])) for a in (actions or ())}
+
+
+def resolution_check(err: Mapping, reason: str, evidence: Mapping, reg: Mapping, nav: pd.Series | None = None,
+                     actions: Sequence[Mapping] | None = None) -> str | None:
+    """S5：錯誤事件 err 照 reason 算不算已解決。回傳 None＝成立，字串＝不成立的原因。
+    - data_gap／nav_filled：判定用的 R 淨值（核過 C2 的那本帳，M-l）在 trigger_date 有值。
+    - missing_action_suspect／action_present：R 帳本的除權息有 (trigger_date, sid)。
+    - missing_action_suspect／confirmed_none：evidence.checks 有 2 個以上**不同**的登記來源（c11.action_sources）
+      都查過、結果 none。
+    - replay_error／r_fixed：evidence 照 M3 `r_fix_ok` 合格（只用合成或 T0 前資料、舊版失敗新版通過、修正早於
+      第一次用到那段帳本的判定）。"""
+    kind, d = err.get("kind"), str(err.get("trigger_date", ""))
+    if reason not in C11_RESOLUTIONS.get(kind, ()):
+        return f"{kind} 不能用 {reason} 解決（只准 {list(C11_RESOLUTIONS.get(kind, ()))}）"
+    vals = err.get("values") or {}
+    if reason == "nav_filled":
+        if nav is None:
+            return "沒有判定用的 R 淨值，核不了"
+        v = nav.get(d)
+        return None if v is not None and not pd.isna(v) and math.isfinite(float(v)) else f"R 淨值 {d} 還是缺"
+    if reason == "action_present":
+        sid = vals.get("sid")
+        if sid is None:
+            return "missing_action_suspect 沒記 sid"
+        return None if (d, str(sid)) in _action_dates(actions) else f"R 帳本的除權息沒有 {d} {sid}"
+    if reason == "confirmed_none":
+        srcs = set(_need(_sec(reg, "c11"), "action_sources", "c11"))
+        checks = evidence.get("checks") or ()
+        ok = {str(c.get("source")) for c in checks if c.get("result") == "none" and str(c.get("source")) in srcs}
+        return None if len(ok) >= 2 else f"要 2 個不同的登記來源（{sorted(srcs)}）都確認沒有，只有 {sorted(ok)}"
+    if reason == "r_fixed":
+        exps = _need(reg, "experiments", "reg")
+        st = str(err.get("strategy"))
+        t0 = _need(_need(exps, st, "experiments"), "t0", st) if st != "all" else \
+            min(_need(e, "t0", k) for k, e in exps.items())  # "all"：取最早的 T0（最嚴）
+        try:
+            ok = r_fix_ok(evidence["test_result_old"], evidence["test_result_new"], evidence["commit_time"],
+                          evidence.get("first_use_time"), evidence.get("test_data_through"), t0)
+        except (KeyError, ValueError, ForwardError) as x:
+            return f"修正證據不完整：{x}"
+        return None if ok else "修正不合格（M3）：照兩版取較嚴，這筆不算解決"
+    return f"不認得的解決條件 {reason}"
+
+
+def resolution_event(errors: Sequence[Mapping], target_id: str, reason: str, evidence: Mapping, reg: Mapping,
+                     asof: str, nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None) -> dict:
+    """S5：唯一產生 error_resolved 事件的地方。條件不成立 → ForwardError（不准手動標解決）。
+    dedup_key＝(strategy, error_resolved, 原事件 event_id)；values 記 resolves、reason、evidence。"""
+    by_id = {_eid(e): e for e in errors}
+    err = by_id.get(str(target_id))
+    if err is None:
+        raise ForwardError(f"找不到要解決的事件 {target_id}")
+    why = resolution_check(err, reason, evidence, reg, nav, actions)
+    if why:
+        raise ForwardError(f"{target_id} 不能標已解決：{why}")
+    ev = {"dedup_key": [err.get("strategy"), RESOLVED_KIND, str(target_id)], "supersedes": None,
+          "strategy": err.get("strategy"), "kind": RESOLVED_KIND, "trigger_date": err.get("trigger_date"),
+          "detected_on": asof, "values": {"resolves": str(target_id), "reason": reason, "evidence": dict(evidence)},
+          "thresholds": None, "registration_sha": err.get("registration_sha", ""), "ledger_sha": None,
+          "after_the_fact": False}
+    ev["event_id"] = _event_id(ev)
+    return ev
+
+
+def replay_error_event(recon_event: Mapping, test_id: str, test_result_locked: bool, asof: str) -> dict:
+    """S5：對帳差異追查後確認是 R 本身錯 → 記 replay_error（指向那筆 reconcile_mismatch）。要有一個在鎖定版
+    失敗的測試（test_result_locked＝False）；只是對帳對不上不算。"""
+    if recon_event.get("kind") != "reconcile_mismatch":
+        raise ForwardError("replay_error 只能指向 reconcile_mismatch 事件")
+    if test_result_locked is not False or not test_id:
+        raise ForwardError("確認 R 本身錯要附一個在鎖定版失敗的測試（2.2：查出是 R 錯才影響 E9）")
+    ev = {"dedup_key": [recon_event.get("strategy"), "replay_error", recon_event.get("trigger_date")],
+          "supersedes": None, "strategy": recon_event.get("strategy"), "kind": "replay_error",
+          "trigger_date": recon_event.get("trigger_date"), "detected_on": asof,
+          "values": {"from_event": _eid(recon_event), "test": str(test_id), "test_result_locked": False},
+          "thresholds": None, "registration_sha": recon_event.get("registration_sha", ""), "ledger_sha": None,
+          "after_the_fact": False}
+    ev["event_id"] = _event_id(ev)
+    return ev
+
+
+def c11_unresolved_events(events: Sequence[Mapping], reg: Mapping, exp_id: str, win: Window,
+                          nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None) -> list[str]:
+    """C11「窗內沒有未解決的程式或資料錯誤事件」由這裡從事件檔算（M-h、S5）。
+    錯誤事件＝kind 在 c11.error_kinds（要剛好是 C11_ERROR_KINDS）、屬於這個實驗或 "all"、trigger_date 在 (T0, T_end]。
+    同鍵更正（supersedes）只是換成新版那筆，新版照樣要解決；「已解決」＝有一筆 error_resolved 指向它
+    （values.resolves＝它的 event_id），而且解決條件用這次判定的 R 淨值、R 除權息重核仍成立。
+    error_resolved 指向不存在或不是錯誤的事件、或條件重核不成立 → ForwardError（不准手動標解決）。
+    回傳未解決的 event_id（排序）。"""
+    kinds = c11_kinds(reg)
+    replaced = {str(e["supersedes"]) for e in events if e.get("supersedes") and e.get("kind") != RESOLVED_KIND}
+    errs: dict[str, Mapping] = {}
     for e in events:
-        if e.get("kind") not in kinds or e.get("strategy") not in (exp_id, "all"):
+        if e.get("kind") in kinds and e.get("strategy") in (exp_id, "all") \
+                and _in_window(e.get("trigger_date", ""), win):
+            errs[_eid(e)] = e
+    all_errs = {_eid(e): e for e in events if e.get("kind") in C11_ERROR_KINDS}
+    resolved: set[str] = set()
+    for r in events:
+        if r.get("kind") != RESOLVED_KIND:
             continue
-        if not _in_window(e.get("trigger_date", ""), win):
+        v = r.get("values") or {}
+        tid = str(v.get("resolves"))
+        if tid not in all_errs:
+            raise ForwardError(f"error_resolved {_eid(r)[:12]} 指向的 {tid} 不是事件檔裡的錯誤事件")
+        if tid not in errs:
             continue
-        eid = e.get("event_id") or _event_id(e)
-        if eid not in done:
-            out.append(str(eid))
-    return sorted(out)
+        why = resolution_check(errs[tid], str(v.get("reason")), v.get("evidence") or {}, reg, nav, actions)
+        if why:
+            raise ForwardError(f"error_resolved {_eid(r)[:12]}（{tid}）重核不成立：{why}")
+        resolved.add(tid)
+    return sorted(eid for eid in errs if eid not in replaced and eid not in resolved)
 
 
 def _trig_key(t: Trigger) -> tuple:
@@ -1460,7 +1669,13 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     M-h：window 由 calendar 重算；days_since_end 由日曆算；C2 由兩版帳本的 ledger_sha 和登記快照 sha 算；
         p10、mdd_bt 從核過 dist_sha 的分布結果檔讀；C9 由這裡呼叫 e10_check（月底由日曆算、asof＝T_end）；
         C10 由網站帳戶的成交、原因碼和 R 的訊號比對；C11 由事件檔和登記 c11.error_kinds 算。
-        不能在這裡重算的：nav／fills 本身（R 帳本，C2 管它是不是鎖定版）、official_open（第二來源，C4 核來源 id）、
+    M-l：nav、fills、r_skipped 要等於核過 C2 的那本帳（ledgers.locked；兩版並報時現行版那次綁 ledgers.current，
+        由 e9_two_versions 設 ledger_version）：nav 每天的值、每筆成交帳本有的欄位、沒成交的單都一樣，不同 → ForwardError；
+        沒給就直接從帳本取。
+    S5：C11 只算 c11.error_kinds（＝C11_ERROR_KINDS：data_gap、missing_action_suspect、replay_error；不含
+        reconcile_mismatch、data_revised）；「已解決」＝有 error_resolved 指向它、而且條件用這次的帳本重核成立；
+        未解決 → C11 無法判定（undetermined，原因不是策略本身），不是不過。
+        不能在這裡重算的：official_open（第二來源，C4 核來源 id）、
         網站帳戶的成交（資料庫，1 月 forward_io 讀）、T0 前歷史淨值（要整段 R 重放資料）、dd_limit_live
         （account_policy 的 D_i）；這幾項沒給 → 該條沒有證據（要過的條不過）或拒絕判定。
 
@@ -1507,6 +1722,18 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     checks: dict[str, dict] = {}
     reasons: list[str] = []
 
+    # M-l：判定用的 nav、fills、r_skipped 綁到核過 C2 的那本帳（ledgers.locked）
+    c2 = c2_from_ledgers(inputs.get("ledgers"), reg, exp_id)
+    ver = inputs.get("ledger_version", "locked")  # 2.3 兩版並報時，現行版那次判定綁 current（e9_two_versions 設）
+    if ver not in ("locked", "current"):
+        raise ForwardError(f"ledger_version 只能 locked／current：{ver}")
+    lk = locked_parts(inputs["ledgers"][ver], exp_id)
+    inputs = dict(inputs)
+    if inputs.get("nav") is None:  # 沒給 → 直接用核過 C2 的那本帳
+        inputs["nav"] = lk["nav"]
+    if inputs.get("fills") is None:  # 沒給 → 帳本的成交（沒有第二來源開盤價：C4 算未驗）
+        inputs["fills"] = [dict(f) for f in lk["fills"]]
+    r_skipped = bind_to_locked(inputs, lk)
     # S2：窗外資料丟掉並記錄
     all_fills = list(inputs["fills"])
     late_fills = [f for f in all_fills if str(f["date"]) > win.end]
@@ -1525,7 +1752,6 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     nav = _series(inputs["nav"], "nav")
     missing = [d for d in win.days if d not in nav.index or pd.isna(nav.get(d))]
     checks["C1"] = _chk(True, True, not missing, len(missing), 0)
-    c2 = c2_from_ledgers(inputs.get("ledgers"), reg, exp_id)
     if "c2" in inputs and inputs["c2"] != c2:
         raise ForwardError(f"呼叫端給的 C2 {inputs['c2'].state} 和兩版帳本重算的 {c2.state} 不同")
     checks["C2"] = _chk(True, True, c2.state != "broken", c2.state, None,
@@ -1641,7 +1867,7 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     web = inputs.get("web")
     c10_missing: list[dict] = []
     if web is not None:
-        c10, c10_missing = c10_signals_followed(fills, list(inputs.get("r_skipped") or ()), web, win)
+        c10, c10_missing = c10_signals_followed(fills, r_skipped, web, win)
     else:
         c10 = None
     if "c10_ok" in inputs:
@@ -1650,7 +1876,8 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
         if bool(inputs["c10_ok"]) != c10:
             raise ForwardError(f"呼叫端給的 c10_ok {inputs['c10_ok']} 和重算的 {c10} 不同")
     events = inputs.get("events")
-    c11 = c11_unresolved_events(events, reg, exp_id, win) if events is not None else None
+    c11 = c11_unresolved_events(events, reg, exp_id, win, nav=_series(inputs["nav"], "nav"),
+                                actions=lk["actions"]) if events is not None else None
     if "c11_unresolved" in inputs:
         if events is None:
             raise ForwardError("不收單獨的 c11_unresolved：要給事件檔（events），由這裡算（M-h）")
@@ -1659,9 +1886,12 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
             raise ForwardError(f"呼叫端給的 c11_unresolved {g} 和事件檔重算的 {c11} 不同")
     checks["C10"] = _chk(True, recovery, c10 if c10 is not None else False, len(c10_missing), 0,
                          "" if c10 is not None else "沒有資料：沒有證據不算過（D7）")
-    checks["C11"] = _chk(True, recovery, (not c11) if c11 is not None else False,
+    # S5：未解決的錯誤事件是 R 本身（資料缺、漏除權息、R 程式錯）的問題 → 那條「無法判定」（3.3：undetermined
+    # 只來自 R 本身），不是不過；沒有事件檔 → 沒有證據不算過（D7）
+    checks["C11"] = _chk(True, recovery, (None if c11 else True) if c11 is not None else False,
                          len(c11) if c11 is not None else None, 0,
-                         "" if c11 is not None else "沒有事件檔：沒有證據不算過（D7）")
+                         ("" if not c11 else "未解決：" + "、".join(x[:12] for x in c11) + "（原因不是策略本身）")
+                         if c11 is not None else "沒有事件檔：沒有證據不算過（D7）")
     # 連動
     link_to = exp.get("linked_to")
     if link_to:
@@ -1684,6 +1914,8 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
         state = "undetermined"
         if "C4" in unknown:
             reasons.append(f"C4 未驗：{c4_note or '第二來源開盤價缺'}；有 {ex.n} 筆成交、{ex.n_v} 筆可核對")
+        if "C11" in unknown:
+            reasons.append(f"C11 有 {len(c11 or ())} 筆未解決的資料或 R 程式錯誤事件，等解決才判；原因不是策略本身")
         for k in unknown:
             if k.startswith("LINK:"):
                 reasons.append(f"連動的 {k.split(':', 1)[1]} 無法判定")
@@ -1698,7 +1930,16 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
 
 def e9_two_versions(inputs_locked: Mapping, inputs_current: Mapping, reg: Mapping) -> tuple[Verdict, dict | None]:
     """2.3：帳本不同 → 新舊兩版都判；一致照報，翻盤取較嚴並回傳 two_version_verdict 事件內容。"""
-    a, b = e9_verdict(inputs_locked, reg), e9_verdict(inputs_current, reg)
+    # M-l：兩次判定用同一對帳本（ledger_sha 一樣），鎖定版那次綁 locked、現行版那次綁 current
+    pair = [tuple(_ledger_parts(x["ledgers"][k], f"ledgers.{k}")[0] for k in ("locked", "current"))
+            for x in (inputs_locked, inputs_current)]
+    if pair[0] != pair[1]:
+        raise ForwardError("兩版判定要用同一對 R 帳本（ledgers 的 ledger_sha 不同）")
+    for x, want in ((inputs_locked, "locked"), (inputs_current, "current")):
+        if x.get("ledger_version", want) != want:
+            raise ForwardError(f"兩版判定的 ledger_version 要是 {want}")
+    a = e9_verdict(dict(inputs_locked, ledger_version="locked"), reg)
+    b = e9_verdict(dict(inputs_current, ledger_version="current"), reg)
     if a.state == b.state:
         return a, None
     pick = stricter(a, b)
@@ -2038,6 +2279,8 @@ def new_events(prev: Sequence[Mapping], row: Mapping, asof: str, ledger_sha_: st
         cands.append({"kind": "exec_unverified", "trigger_date": row["window"]["end"],
                       "values": {"fills": row["execution"]["fills"], "verified": row["execution"]["verified"]}})
     for x in row.get("extra_events", []):
+        if x.get("kind") in _PROGRAM_ONLY_KINDS:
+            raise ForwardError(f"{x.get('kind')} 只能由 resolution_event／replay_error_event 依條件產生（S5：不准手動標）")
         cands.append(dict(x))
     latest: dict[tuple, Mapping] = {}
     for p in prev:
