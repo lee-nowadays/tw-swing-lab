@@ -414,7 +414,7 @@ DEVIATIONS = [
      "note": "R 不另下載 ^IRX；上限照 U1；A-codereview2 判斷點 3 有條件同意", "signed_by": [], "date": None},
 ]
 
-# C11「程式或資料錯誤事件」（S5，A-codereview3；forward.c11_kinds 核要剛好等於 forward.C11_ERROR_KINDS；待分析師簽）
+# C11「程式或資料錯誤事件」（S5，A-codereview3；S6、M-m、M-n，A-codereview4；forward.c11_kinds 核要剛好等於 forward.C11_ERROR_KINDS；待分析師簽）
 C11 = {"error_kinds": ["data_gap", "missing_action_suspect", "replay_error"],
        "resolutions": {"data_gap": ["nav_filled"], "missing_action_suspect": ["action_present", "confirmed_none"],
                        "replay_error": ["r_fixed"]},
@@ -423,8 +423,13 @@ C11 = {"error_kinds": ["data_gap", "missing_action_suspect", "replay_error"],
                       "依條件產生；判定時用核過 C2 的那本帳重核，不成立 → 拒絕。同鍵更正（supersedes）不算解決",
        "conditions": {"nav_filled": "判定用的 R 淨值（ledgers.locked）在那天有值",
                       "action_present": "R 帳本的除權息有 (那天, 那支)",
-                      "confirmed_none": "c11.action_sources 裡 2 個不同來源都查過、結果沒有",
-                      "r_fixed": "修正照 M3 r_fix_ok 合格（不合格照兩版取較嚴，這筆不算解決）"},
+                      "confirmed_none": "c11.action_sources 裡 2 個不同來源都查過、結果沒有；每筆附 queried_at（錯誤偵測日"
+                                        "以後、解決日以內）、response_file、response_sha256，判定時重算回應檔 sha（M-m）",
+                      "r_fixed": "修正照 M3 r_fix_ok 合格（不合格照兩版取較嚴，這筆不算解決）；first_use_time 由事件檔算"
+                                 "（該策略最早的 e9_verdict／two_version_verdict 的 detected_on 當天 00:00 台北），給的只核對（M-n）"},
+       "cutoff": "C11 只看 detected_on ≤ min(asof, F) 的事件（錯誤、error_resolved、同鍵更正都一樣），F＝T_end 後第 "
+                 "undetermined_grace_days 個交易日；asof ≥ F 以 F 那天為準，F 仍未解決 → 最終 undetermined、建議移除，"
+                 "之後才解決不翻成 pass（要恢復重走新的恢復窗）；F 之後的錯誤或解決只列報告提醒、不改定案（S6，待分析師簽）",
        "unresolved": "C11 無法判定（不是不過）→ E9 undetermined，原因不是策略本身；T_end 後 20 交易日仍未解決照 3.3",
        "note": "reconcile_mismatch 不算（2.2、D10），追查出是 R 本身錯（附在鎖定版失敗的測試）才記 replay_error；"
                "data_revised 不算（2.3 兩版取較嚴）；fingerprint_change、code_change、backfill、two_version_verdict "
