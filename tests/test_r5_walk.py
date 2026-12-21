@@ -644,10 +644,26 @@ def real():
     return {"reg": reg, "data": data, "setup": setup, "t": t, "saved": saved, "us": us}
 
 
+# 整合分支（r7-site）：演練結果是在 r5-walk 的程式上算的（結果 commit 1e866fd）。之後併入 r5-engine 的引擎修正
+# 和第六輪的 e9_type，所以 HEAD 的這三個檔和登記不同是預期的；網站顯示演練結果時要標「修正前引擎算的」。
+R5_RESULTS_COMMIT = "1e866fd"
+CHANGED_SINCE_WALK = {"config/account_policy.json", "src/twswing/sim/engine.py", "src/twswing/sim/portfolios.py"}
+
+
 def test_real_v_a_hashes_and_blobs():
     reg, sha = W.load_registration()
     va = W.v_a(reg, sha)
-    assert va["pass"], [k for k, v in va.items() if v is False or (isinstance(v, dict) and not all(v.values()))]
+    bad_blobs = {k for k, ok in va["blobs"].items() if not ok}
+    assert bad_blobs <= CHANGED_SINCE_WALK, f"多出未預期的程式變動：{sorted(bad_blobs - CHANGED_SINCE_WALK)}"
+    others = {k: v for k, v in va.items() if k not in ("blobs", "pass")}
+    assert all(v is True or (isinstance(v, dict) and all(v.values())) for v in others.values()), others
+    # 演練當時的程式（1e866fd）必須和登記的 blob 完全一致
+    blobs = {**reg["amend1"]["blobs"], **reg["blobs_at_259c612"]}
+    at = {k: subprocess.run(["git", "-C", str(ROOT), "rev-parse", f"{R5_RESULTS_COMMIT}:{k}"],
+                            capture_output=True, text=True).stdout.strip() for k in blobs}
+    if not any(at.values()):
+        pytest.skip("這個 repo 沒有 1e866fd")
+    assert at == blobs
 
 
 def test_real_uncontrolled_matches_r4_risk(real):

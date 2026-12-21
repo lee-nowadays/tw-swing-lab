@@ -21,7 +21,7 @@ if str(SRC) not in sys.path:
 from twswing import forward as fw  # noqa: E402
 
 POLICY = ROOT / "config" / "account_policy.json"
-BASE_REF = "259c612"  # r4-arch 上 account_policy.json 的來源 commit
+BASE_REF = "11a393d"  # 整合分支：r5-walk 最後一次改 account_policy（adv3 修正 1），之後只加 e9_type
 D8_ETF = {"qld_vol", "qqq_200ma"}  # D8：etf_type 仍 false、e9_type＝etf
 
 
