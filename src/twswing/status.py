@@ -66,6 +66,41 @@ PLAN_EXPERIMENT = {"stocks": "core_satellite"}
 REMOVED_PLANS = {"seventy": "core_satellite"}  # 配法 → 它是誰旁邊的對照線
 
 
+# 帳戶架構（review r4 adv3 規格 v4 第 3 節）：每個有狀態的 id 歸長期或量化。
+# 分類寫死：看規則本身、不看績效。依價格／指標／排名改變曝險或標的＝量化；固定比例、固定日期＝長期。
+# 之後不准因表現換邊（警戒或熔斷中也不准改分類）。
+BUCKET_NAMES = {"long": "長期", "quant": "量化"}
+BUCKET = {
+    # 實際下單
+    "etf": "quant",  # ETF 換檔規則：0050＋擇時加一倍槓桿（00631L）
+    "qqq_200ma": "quant",  # 美股 QQQ 200 日線（擇時；狀態待美股問卷第 1 題）
+    # 模擬實驗
+    "breakout": "quant",
+    "core_satellite": "quant",  # 整份算量化；七成和 ETF 規則同一訊號，配錢時合併計算
+    "qld_vol": "quant",
+    # 研究（1 月跑）
+    "s4": "quant",
+    "u1": "quant",  # 依過去報酬換標的＝擇時
+    # 基準
+    "hold_0050": "long",  # 長期 L1 的對照
+    "spy_bh": "long",
+    "qqq_bh": "long",
+    "old_d6": "quant",  # 舊正二滿倉：站上 40 日線全買 00631L、跌破全賣＝擇時
+    # 移除（程式留著；分類照規則本身）
+    "vcp": "quant",
+    "pullback": "quant",
+    "momentum": "quant",
+    "revenue": "quant",
+    "institutional": "quant",
+    "tqqq_vol": "quant",
+}
+
+
+def bucket(key: str) -> str | None:
+    """id 歸長期（long）或量化（quant）；沒登記的是 None。"""
+    return BUCKET.get(key)
+
+
 def add_months(d: str, months: int) -> str:
     """YYYY-MM-DD 加幾個月；那個月沒有這一天就用月底。"""
     y, m, day = (int(x) for x in d.split("-"))

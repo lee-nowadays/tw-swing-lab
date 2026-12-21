@@ -1,0 +1,256 @@
+{
+ "round": 5,
+ "hypothesis": "R5-B",
+ "title": "長期＋量化架構的歷史演練（描述性，只報告）",
+ "registered_on": "2026-12-20",
+ "spec": "第五輪 B 規格 v4（分析師定案、交易員確認；review/r5/B-spec-v4.md）；說明見 docs/r5_b_registration.md",
+ "note": "第五輪 B 事前登記。在任何演練結果出來之前單獨 commit；跑完一字不改。research/r5_walk.py 寫死這份檔案的 sha256，不符就不跑。主跑＋逐年 D 版只跑一次。",
+ "freeze": {
+  "rule": "任何演練結果出來之後這份登記一字不改；發現程式錯誤要重跑：保留舊輸出、寫明原因、兩位同意，記入 known_biases",
+  "program": "results/r5_b_replay.json、.sha256、r5_b_replay_x.json 任一已存在就拒跑（不覆寫）；登記檔、資料、r4_risk.json、第 3 節 blob 任一不符就不跑；src/、config/ 有未 commit 的修改就不跑；驗證沒過或中止時只寫 results/r5_b_replay.failed.json（pass/fail、中止步驟，無數字）和封存 results/r5_b_replay_abort.txt；有失敗紀錄就拒跑，重跑要兩位同意並帶 --after-failure 原因，結果記 rerun 和 known_biases。"
+ },
+ "amend1": {
+  "commit": "11a393dd40ba3f6ef781985b970857f23d536967",
+  "message": "adv3 修正 1：年度轉帳執行細則",
+  "doc": "docs/adv3-amend1.md",
+  "blobs": {
+   "src/twswing/sim/policy.py": "c4a1c38c7f4966eb422998dbfab0571e9212c938",
+   "config/account_policy.json": "54639837fa79039f52ed4183aa52a668173ee76d"
+  }
+ },
+ "blobs_at_259c612": {
+  "src/twswing/sim/engine.py": "2c5dda85ba544ebab9ece983546493aa1f75ce10",
+  "src/twswing/research/r4_risk.py": "ab09e842a8cf09aff2a8fee9af9e0544baf075f0",
+  "src/twswing/sim/portfolios.py": "ead3a769bc7caa2b4218812d236f1f48b1af0e25",
+  "src/twswing/status.py": "9c0b1348cf2c19ae86969602bdec9b17d780687f",
+  "config/strategy.json": "a94b657ba47d1321e368ec0847a2224c95a9fd84"
+ },
+ "r4_risk": {
+  "file": "results/r4_risk.json",
+  "sha256": "501412d465825ae6b6bb8279558a0efc5112e198b31561fc3681e0a87f799ee6",
+  "registration": "config/r4_h1_registration.json",
+  "registration_sha256": "783d8f89e117419e833493f5d3690f0540f7cd694b9a4216c72967c80d8bf8b4"
+ },
+ "data": {
+  "prices_csv": "data/market/prices.csv",
+  "actions_csv": "data/market/corporate_actions.csv",
+  "sha256": {
+   "prices": "eb14cfb99d56093b5d341fea62310986e2f24dd143be68d86427c90b441f9497",
+   "actions": "96bc149cf44b9eb16b83edfff0efb0b6eae0169633f3b0ad55214b7def86a3bc"
+  },
+  "us_prices": "不用（r4_risk.load_data 照樣讀、照樣核 sha256：708cf1cc…，演練不用它的值）",
+  "loader": "r4_risk.load_data／actual_setup（同 r4 主表）"
+ },
+ "period": {
+  "all": [
+   "2015-01-05",
+   "2026-12-16"
+  ],
+  "from": "2015-11-02",
+  "in_sample": [
+   "2015-01-01",
+   "2021-12-31"
+  ],
+  "out_of_sample": [
+   "2022-01-01",
+   null
+  ],
+  "this_wave": {
+   "peak_from": "2026-10-06",
+   "to": "2026-12-16",
+   "rule": "從 2026-10-06 收盤起的區間最高點算最深跌幅（2026-10-06 收盤是區間第一個高點）"
+  }
+ },
+ "capital": 1000000,
+ "plans": {
+  "A": {
+   "long": 1.0,
+   "quant": 0.0
+  },
+  "B": {
+   "long": 0.7,
+   "quant": 0.3
+  },
+  "C": {
+   "long": 0.5,
+   "quant": 0.5
+  }
+ },
+ "rule": {
+  "source": "config/strategy.json etf_rule",
+  "rule_id": "43dd47e0"
+ },
+ "costs": {
+  "source": "r4_h1_registration.json costs.main（主表成本：0.1425% 不打折、最低 20 元、ETF 稅 0.1%、滑價 0.1%、零股加收 0.2%、1,000 股一張）",
+  "stress_version": "不跑"
+ },
+ "execution": {
+  "signal": "t 收盤訊號、t+1 開盤成交",
+  "blocked": "漲跌停、停牌、被擋單（2.1）照 r4 登記",
+  "engine": "r4_risk 的 R4Engine、EtfStrategy、r4_rebalance、RawOddLot，不改、不複製改寫",
+  "first_day": "2015-01-05 收盤下建倉單、2015-01-06 開盤成交；單位淨值起點＝2015-01-05 收盤（1.0）",
+  "annual_trigger": "dates[i][:4] != dates[i-1][:4] 且已開始",
+  "daily_order": "開盤：各份執行留著的單 → 年度轉帳（policy 開關，狀態取 t−1 收盤；通過才呼叫 r4_rebalance；延後中每天照 postponed_recheck 重判；每次 assert policy 的 small、方向＝r4_rebalance）→ 收盤：市值、單位淨值 → breaker_step → 改量化目標、拆份／併份記帳 → 策略下單、閒置現金"
+ },
+ "annual_transfer": "照修正後的 account_policy annual_transfer、budget.drift_after_review（amend1）",
+ "long": "L1 只放 0050，不再平衡",
+ "architecture": {
+  "S": 0.68025,
+  "D_main": 0.6745,
+  "alert_factor": 0.5,
+  "breaker_min_months": 6,
+  "months_from": "最後一次觸發",
+  "half_months": 6,
+  "single_strategy_dd_line": null,
+  "recover_day": "最後一次觸發起 6 個月（status.add_months），不是交易日取第一個 ≥ 該日的交易日；當天收盤拆份、下單，隔天開盤成交",
+  "recovery_condition": "期滿即視為通過（can_recover=True）",
+  "E10": "不模擬（demote=()）",
+  "breaker_args": "strats=[etf]、tradable 由引擎當天開盤實際結果餵（停牌、鎖跌停＝False）"
+ },
+ "yearly_D": {
+  "formula": "D_y＝1.5 × 100% 規則單位淨值（新管線無管制 w＝1，V-c2 保證＝r4_risk actual[100]）從 2015-01-05 到 y−1 年最後一個交易日收盤的最大跌幅（含暖機期，min(V/cummax(V)−1)）",
+  "effective": "y 年 1 月第一個交易日收盤的檢查起生效；第一個有值的是 2016",
+  "y2015": "2015 全年沒有 D、沒有警戒（只記最高點）",
+  "freeze": "y 年 1 月第一個交易日的前一天收盤在警戒或熔斷中 → D_y 延到第一個「前一天收盤是 normal 且不警戒」的交易日才生效；延後期間警戒照舊 D 算；記「D 更新延後」和生效日",
+  "upper_bound": "D＝min(1.5×MDD, P95)，這裡只算 1.5×MDD 那一半 → 上限；碰觸次數、警戒天數是下限",
+  "alert_line": "0.5×D_y（有 H 時 0.5×min(H, D_y)）",
+  "trials": "和主跑合記 1 次；不能用來挑 D 的公式"
+ },
+ "half_period": {
+  "split": "恢復日 t 收盤記帳拆份：投入＝min(q×帳戶, 量化（不含 Q_idle）市值)（t 收盤值），Q_rule、Q_0050 各一半；超過投入的部分 ≥ 帳戶 1% → Q_idle（目標現金、先拿現金、不夠撥 0050 股數無條件捨去，撥進的 0050 同天收盤下賣單 t+1 開盤賣），< 1% 不分",
+  "from_hold0050": "Q_0050 拿 floor(投入一半 ÷ t 收盤 0050 價) 股（不超過持股）；現金全部給 Q_rule（扣 Q_idle）；其餘 0050 給 Q_rule",
+  "from_exit": "Q_0050 拿投入一半的現金、下買 0050；Q_rule 拿其餘（扣 Q_idle）照規則目標下單",
+  "q_idle": "只在 1 月內部檢討（併回 Q_rule）和 move_out 時動；期滿併回、再熔斷都不併；目標一律現金、不 topup；再次恢復時保留、新超額加進去；H 轉長期時現金跟著轉，沒賣掉的 0050 直接轉長期、那張賣單撤掉",
+  "merge": "第一個 ≥ half_until 的交易日收盤記帳把 Q_0050 併進 Q_rule，由 Q_rule 自己換檔；記「半額結束」",
+  "re_break": "觸發那天收盤先把 Q_rule、Q_0050 記帳併回再照熔斷目標下單；Q_idle 不併",
+  "annual": "份數 q/2、q/2（、Q_idle 權重 0）、1−q 交給 r4_rebalance；policy sleeves 同一組；延後中份數改變 → 隔天起用新份數",
+  "one_nav": "量化各份市值相加算一個單位淨值",
+  "review_same_day_breaker": "年度轉帳那天（含延後後才做完、和差太小不轉的那天）開盤做完或判定不轉、同一天收盤觸發熔斷：那年不做內部檢討（Q_idle 不併回 Q_rule、也不切新的 Q_idle），記 review_skipped_breaker_same_day。",
+  "breaker_trade_label": "使用者表第 8 項『熔斷造成的筆數』只算：熔斷中各單、恢復日當天下的單、半額結束當天下的單和它順延 t+2 的補買；Q_0050 半額期補買、1 月內部檢討切出 Q_idle 後的賣單不算。"
+ },
+ "x_lines": {
+  "values": [
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6
+  ],
+  "wan_per_100": [
+   20,
+   30,
+   40,
+   50,
+   60
+  ],
+  "D": "只用主跑的 D（0.6745）",
+  "dest": "cash（O4）",
+  "alert_line": "0.5×min(X, D)",
+  "plans": [
+   "B",
+   "C"
+  ],
+  "note": "登記後不改；X 也改變警戒線"
+ },
+ "user_line_run": {
+  "when": "第 7 節第 3 步：使用者答了第 2、3 題、存檔並 commit 之後",
+  "variants": [
+   "main",
+   "yearly_d"
+  ],
+  "changes_only": [
+   "H",
+   "dest"
+  ],
+  "dest_long": "N6（move_out，0050 直接轉長期、只賣 00631L）",
+  "bootstrap_tail": {
+   "from": "r4_risk.json bootstrap.60.weights.100.drawdown",
+   "keys": [
+    "P_gt_30",
+    "P_gt_40",
+    "P_gt_50"
+   ],
+   "rule": "取最接近使用者那條線的一格，不新跑"
+  },
+  "note_2015": "使用者的線另跑的逐年 D 版：2015 年沒有 D_y，但 H 從 2015-01-05 起生效、警戒線＝0.5×H，所以 2015 可能有警戒、可能碰 H，2016-01 的年度轉帳也可能因警戒被擋；限制 1『2015 全年沒有 D、不可能警戒』只適用於不加 H 的逐年 D 版。",
+  "dest_long_gate": "dest＝long 另跑要等修正 1 的 unit_nav 相對容忍小修正兩位簽完，另立補充登記（新檔，寫明新 blob），本檔不改。"
+ },
+ "numbers": {
+  "drawdown": "min(V/cummax(V) − 1)，同 r4_risk",
+  "wan": "跌幅 × 100 萬，顯示四捨五入到 0.1 萬，計算用未四捨五入值",
+  "gap_Q9": "每次熔斷觸發：觸發那天收盤時線的位置 vs 隔天實際出場／換 0050 的成交（開盤成交後的量化市值換算單位淨值跌幅），多虧多少（量化每 100 萬，萬元）"
+ },
+ "trials": {
+  "trials_added": 1,
+  "counted": [
+   "主跑＋逐年 D 版（A／B／C、一次）合記 1 次（adv3 V3）"
+  ],
+  "not_counted": [
+   "X 格（封存）記 0",
+   "使用者的線另跑記 0（照 adv3 4.3）"
+  ]
+ },
+ "outputs": {
+  "main": "results/r5_b_replay.json",
+  "sha256": "results/r5_b_replay.json.sha256",
+  "x_archive": "results/r5_b_replay_x.json（主檔只放它的 sha256）",
+  "meta": "results/r5_b_replay.meta.json（run_at，不進雜湊）",
+  "user_table": "程式從 JSON 機械產生，欄位照 4.1，不依結果增減；不放期末值、Q7 期末差額、任何報酬率"
+ },
+ "validation": [
+  "V-a 資料、登記、r4_risk.json、blob 雜湊全部相符，否則不跑",
+  "V-b 方案 A vs r4_risk actual[0] 每一欄完全相同",
+  "V-c 無管制 B、C vs actual[30]、[50] 每一欄完全相同；對不上不准看主跑",
+  "V-c2 無管制 w＝1 vs actual[100] 各欄完全相同",
+  "V-c3 無管制 B、C 每天兩份市值 vs r4_risk run_accounts 的 sleeve_equity 逐日完全相同",
+  "V-d 有管制 C（主跑、逐年 D 版）：被擋／取消的年度轉帳注入無管制引擎，第一次熔斷前逐日市值完全相同",
+  "V-e 方案 B 同 V-d",
+  "V-f 帳務：(1) 長期＋量化＝帳戶；(2) 轉帳日單位淨值獨立檢查 < 1bp；(3) D_y ≤ S；(4) allocate 那天 stress_total ≤ B＋0.01×帳戶×S_ref（健全性檢查）",
+  "V-g X 跑到第一個不同決定前逐日相同；單調性不成立時逐筆解釋，不直接判 fail",
+  "V-h 合成資料單元測試 N1～N6 等（tests/test_r5_walk.py）",
+  "V-i 同輸入跑兩次 sha256 相同（排除 run_at；只在測試環境）"
+ ],
+ "disclosure": [
+  "第 1 題先答，不附任何演練結果",
+  "第 2、3 題答完、存進 account_policy_answers.json 並 commit 之前：只能回報 validation pass/fail、雜湊、有沒有中止，不能有任何演練數字（含計數）",
+  "答了線：用他的線在主跑、逐年 D 版各另跑一次，照 4.1 固定欄位報，附拔靴尾端那一格",
+  "答不要另外設／不確定、或線深到從沒碰過：主跑、逐年 D 版照 4.1 完整給看",
+  "X 封存檔：使用者的線定案前連審查者都只看 V-g pass/fail",
+  "三個方案的結果和第 5 題方案表一起、在第 2、3 題答完之後給看；不放期末值",
+  "每次給看都附限制 1、2、3、5 和 4.1 第 10 項固定附文"
+ ],
+ "fixed_text": {
+  "q1_main": "主跑的 D 是用同一段歷史算出來的，而且依定義大於 100% 規則自己的最大跌幅，所以主跑碰不到是算法造成的，不是證據；請看旁邊逐年 D 版。",
+  "yearly_bound": "逐年 D 版的 D 是上限，碰到次數是下限",
+  "user_line": "歷史 0 次不代表不會碰到"
+ },
+ "limits": {
+  "1": "門檻是樣本內的：主跑的 S、D、警戒都是用 2015–2026（到 2026-12-16）的資料算的，再套回同一段；D 依定義大於 100% 規則自己的最大跌幅，所以「主跑 D 沒碰到」是算法造成的，不是證據。逐年 D 版只用前一年底以前的資料，但只算 1.5×MDD 那一半（上限）→ 碰到次數是下限。另外，逐年 D 版 2015 全年沒有 D（不可能碰 D、不可能警戒），2016-01 的年度轉帳開關用 2015-12-31 收盤狀態、不可能因警戒被擋；兩者也讓逐年 D 版偏寬。",
+  "2": "只有一條路徑、一個策略；量化和長期幾乎同漲同跌；14 次換檔裡 3 次在 2026-11。警戒段數、熔斷次數不是機率。",
+  "3": "E10 沒模擬。照已定案的條文，PF 那條在窗內已平倉 < 5 筆時不判（ETF 規則一年多半不到 5 筆），落後那條是累計差連續 6 個月底；ETF 型在帳戶架構下怎麼判還沒定案，所以實際可能降級的時點沒有反映在這裡，方向不明。",
+  "4": "恢復條件（執行正確）、半額轉全額條件歷史上無法檢查，一律當過。",
+  "5": "從 2015-01-05 起就當作方案已選定；不含問卷第 1 題 ①／②、選定日 +10 交易日、長期冷靜期、資料暫停期；不含使用者自己臨時賣（例如這次 44,000→38,000 的實際操作）。",
+  "6": "樣本大多多頭，沒有 2008、2000；長歷史等 1 月 V4。",
+  "7": "日檢查、隔天開盤執行，跳空用實際開盤價；真實執行可能更晚。",
+  "8": "稅（股利、二代健保）沒算；股利經還原價。",
+  "9": "只有 L1；L2／L3 等 1 月。",
+  "10": "年度轉帳 1% 慣例來自 adv3-amend1（沿用 r4_risk），不是 adv3 原文；內部檢討差 < 帳戶 1% 不分閒置現金是 amend1 唯一的放寬（stress 最多超過 B 帳戶 1%×S_ref）。",
+  "11": "X 是假設值，不是使用者的線；X 的結果不能用來挑 H 或挑方案。D_y 比 X 小的年份（例如 2016～2020 的 D_y≈31%，X＝40～60 時）在 X 格沒有反映。",
+  "12": "A 稽核的引擎問題：F3b——2020-10-26 以前實際不能在盤中（開盤）買賣零股，演練（含熔斷出場）照樣在開盤成交零股，金額小（零股約 3～6%）；F8——「開盤跌停、盤中打開」照開盤價全數成交，熔斷出場偏樂觀（例如 2020-03、2024-08-05、2025-04-07），Q9 列出跳空。F1、F2、F5 是個股問題、F4 只影響模擬帳戶、F3a／F6 已由 R4Engine 修掉、F7 已用未四捨五入值，對本演練無影響。",
+  "13": "exit 期間的現金沒有利息。",
+  "14": "期滿併回（半額結束）時，若規則目標不是 0050、且 Q_rule 已持有規則目標（例如 00631L），Q_0050 併進 Q_rule 後只會賣 0050；賣得的錢由引擎在賣單成交那天收盤補買規則目標、隔天開盤買進（賣單沒被擋時是 t+2），比賣出晚一天，多一天現金。這筆補買標「半額結束」，events 記 half_end_topup_t2。半額期內再次觸發熔斷且熔斷目標為只抱 0050（hold0050）時，若 Q_rule 已持有 0050，賣掉其他持股的錢同樣在賣單成交後隔天才補買 0050、多一天現金；這筆補買在熔斷中，標「熔斷 D／H」，不記 half_end_topup_t2。規則目標就是 0050、規則目標尚未持有、或熔斷目標為現金時，沒有這筆補買。"
+ },
+ "user_table_fields": [
+  "量化線 D（量化每 100 萬，萬元；逐年 D 版列 2016～2026 每年的值和生效日）",
+  "D 碰到幾次；每次觸發日、停多久、恢復日（0 次也列「0 次」）",
+  "全期離 D 最近：差幾個百分點、日期",
+  "警戒：幾段、警戒中天數占比、最長一段起訖",
+  "年度轉帳：被擋／延後後取消的年份和原因",
+  "最大跌幅（帳戶每 100 萬，萬元）：長期、量化、合計；全期、這一波",
+  "量化占比（月底）：最小、最大",
+  "成交筆數、其中熔斷造成的筆數、成本元",
+  "和不分兩份（同比例、50/50）比：最大跌幅差、這一波差",
+  "固定附文：Q1 那句；限制 1、2、3、5；逐年 D 版上限句"
+ ],
+ "not_reported": "Sharpe、年化報酬排名、任何「哪個方案好」的比較"
+}
