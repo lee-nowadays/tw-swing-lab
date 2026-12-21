@@ -1,0 +1,635 @@
+{
+ "round": 4,
+ "strategy": "R4-U1",
+ "name": "美股多資產 ETF 每月輪動（雙動能，分格持有）",
+ "registered_on": "2026-12-19",
+ "spec": "review/r4/adv2-spec-v5.md（對抗式第 2 題，定案 v5；分析師 adv2-analyst4.md、交易員 adv2-trader-reply4.md）",
+ "status_at_registration": "還沒有任何 U1 結果：真資料沒下載、沒跑過任何績效；results/r4_u1.json 不存在",
+ "freeze": {
+  "rule": "這份登記單獨 commit 之後才准跑；任何 U1 結果出來之後一字不改。使用者在跑之前回答的事項（見 user_answers）只能在任何 U1 結果出來之前改登記，改登記也是單獨 commit",
+  "program": "results/r4_u1.json 已存在 → 拒絕執行；登記檔 sha256 跟程式寫死的值不同 → 拒絕執行（研究程式 r4_u1.py 的 REG_SHA256）",
+  "after_result": "跑完不准依結果改比例、成本、格點、門檻；E11：同一輪不准改版重測"
+ },
+ "universe": {
+  "risk_assets": [
+   "SPY",
+   "QQQ",
+   "TLT",
+   "GLD"
+  ],
+  "rank_tie_order": [
+   "SPY",
+   "QQQ",
+   "TLT",
+   "GLD"
+  ],
+  "parking_asset": "SHY",
+  "benchmark_only": [
+   "IEF"
+  ],
+  "efa_variant": {
+   "risk_assets": [
+    "SPY",
+    "EFA",
+    "TLT",
+    "GLD"
+   ],
+   "rank_tie_order": [
+    "SPY",
+    "EFA",
+    "TLT",
+    "GLD"
+   ],
+   "use": "只報告、不能拿來選，記 1 次試驗"
+  },
+  "report_only": [
+   "QLD"
+  ],
+  "report_only_note": "QLD 只給第 5 節「QLD 波動度版」重算（只報告）；它的資料檢查不過只記在輸出，不中止主結果",
+  "expected_first_dates": {
+   "SPY": "1993-01-29",
+   "QQQ": "1999-03-10",
+   "TLT": "2002-07-下旬",
+   "GLD": "2004-11-18",
+   "SHY": "2002-07-下旬",
+   "IEF": "2002-07-下旬",
+   "EFA": "2001-08",
+   "QLD": "2006-06"
+  },
+  "first_dates_rule": "CI 實際抓到的每檔第一天寫進結果 data.first_dates；SPY、QQQ、TLT、GLD、SHY、IEF 任一檔在 2004-11-30 沒有資料（第一個訊號日 2005-12-30 的 L＝12 起點），或 EFA 在 2005-01-31 前沒有資料 → 中止"
+ },
+ "data": {
+  "download_start": "2004-01-01",
+  "prices_source": "yfinance：yf.download(tickers, start=\"2004-01-01\", auto_adjust=False, actions=True, group_by=\"ticker\", threads=False)",
+  "yfinance_version": "0.2.65",
+  "yfinance_version_rule": "研究 workflow 安裝這個版本；程式核對 yfinance.__version__，不符 → 中止。pandas 版本記在輸出",
+  "fred": {
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}",
+   "fx": "DEXTAUS",
+   "rf": "DTB3"
+  },
+  "rf_fallback": {
+   "ticker": "^IRX",
+   "how": "逐日補缺（只補 DTB3 缺的日子，不整條換）",
+   "unit_check_days": 250,
+   "unit_check_max_mean_abs_diff_pp": 0.2,
+   "max_gap_trading_days": 5
+  },
+  "files": {
+   "prices": "data/research/r4_u1_prices.csv",
+   "fx": "data/research/r4_u1_fx.csv",
+   "rf": "data/research/r4_u1_rf.csv"
+  },
+  "prices_columns": [
+   "stock_id",
+   "date",
+   "open",
+   "high",
+   "low",
+   "close",
+   "adj_close",
+   "volume",
+   "dividend",
+   "split",
+   "capital_gain"
+  ],
+  "storage": "只放研究分支 research-r4-us／artifact，不進 main、不寫 Neon；記 sha256",
+  "date_rule": "取 index.date 的 %Y-%m-%d，不做時區換算",
+  "calendar_rule": "SPY 有資料的日子＝美股交易日（回測用）。其他標的上市後在 SPY 有開的日子缺資料 → 中止並列出；某標的有、SPY 沒有 → 中止",
+  "month_end_rule": "月底 M＝某月最後一個 SPY 交易日，而且資料裡 M 之後存在一個日期在下個月的 SPY 交易日；資料尾端不完整的月份不算月底",
+  "price_fields": "close/open/high/low 只做分割還原（auto_adjust=False），算股數、限價、手續費；動能用自算總報酬 TR；adj_close 只做一致性檢查",
+  "total_return": "TR(第一天)＝1；TR(t)＝TR(t−1)×(close(t)＋div(t))÷close(t−1)，div 是除息日每股稅前股利",
+  "split_rule": "2004-01-01 之後 split 全為 0 或 1，否則中止並列出",
+  "capital_gain_rule": "欄位有非 0 → 中止並列出",
+  "dividend_owner": "股利歸除息日前一個交易日收盤時的持股：除息日開盤賣出仍拿、除息日開盤買進不拿；入帳＝股數×每股股利×(1−預扣稅)，記入該格現金、日期用除息日、不再投入（閒置現金另依 idle_cash）",
+  "dividend_checks": {
+   "duplicate_ex_date": "中止",
+   "tr_vs_adj_close_year_diff_pp": 0.5,
+   "max_bad_years_per_ticker": 2,
+   "rule": "TR 對 adj_close 的每年報酬差 > 0.5 個百分點的「標的×年」列出；任一標的超過 2 年 → 中止"
+  },
+  "open_quality": {
+   "rule": "列出 open＝high＝low＝close 且 volume>0 的日子；成交日中超過 2% → 加報「收盤成交」版本（只報告）",
+   "threshold": 0.02
+  },
+  "volume_zero": "列出所有 volume＝0 的日子；落在成交日的另外標出（只報告，不中止）",
+  "delisting": "7 檔都還在交易；選這幾檔本身是事後知道它們活下來（known_biases 2）"
+ },
+ "calendar_live": {
+  "module": "src/twswing/research/r4_u1_calendar.py",
+  "holidays": [
+   "元旦",
+   "MLK（1 月第三個週一）",
+   "總統日（2 月第三個週一）",
+   "耶穌受難日",
+   "陣亡將士（5 月最後一個週一）",
+   "六月節（6-19，2022 起）",
+   "獨立紀念日",
+   "勞動節（9 月第一個週一）",
+   "感恩節（11 月第四個週四）",
+   "聖誕節"
+  ],
+  "weekend_rule": "週日的假日改週一休；週六的假日改前一個週五休，例外：那個週五是月底（會計期間結束）就不休（元旦落週六時 12-31 照常開：2010-12-31、2021-12-31、2027-12-31）",
+  "special_closures": [
+   "2007-01-02",
+   "2012-10-29",
+   "2012-10-30",
+   "2018-12-05",
+   "2025-01-09"
+  ],
+  "month_end_rule": "d 是交易日，且照假日表 d 之後的下一個交易日在下個月",
+  "unexpected_closure": "假日表說 d 有開、SPY 沒有 d → 當天中止、不出訊號、標「可能臨時停市或資料延遲」；確認停市後把 d 加進臨時停市清單重跑（月底改為 d 之前最後一個交易日，在 d 之後第一個交易日開盤成交）；重跑晚於 d 之後第一個交易日開盤 → 照「沒成交隔天重下」、記停市延誤；事前公告的停市在公告當天加入清單；資料延遲但有開 → 照原月底重跑，晚於開盤記停市延誤",
+  "validation": "CI 用真資料：假日表推的交易日 vs SPY 2006–最新，任何不一致 → 測試失敗並列出",
+  "fx_live": "模擬帳戶每日用 yfinance TWD=X 收盤（日期 < t 的最新一筆）；抓不到 → DEXTAUS 最新一筆；兩者都 > 5 天沒更新 → 帳戶層級台幣淨值標「匯率過期」；用哪一個寫進每日輸出"
+ },
+ "rule": {
+  "signal_time": "每月月底 M 收盤後",
+  "momentum": "R_L(x,M)＝TR(x,M)÷TR(x,M_L)−1；M_L＝往前 L 個月那個月的月底交易日（月底對月底）",
+  "rank": "風險資產依 R_L 由大到小；同分（差 < 1e-12）照 rank_tie_order",
+  "tie_eps": 1e-12,
+  "absolute_momentum": "前 N 名中 R_L(x) > R_L(SHY) 才拿 x；否則那一格拿 SHY（同分拿 SHY）",
+  "slots": "N 格各自記帳（股數、現金），期初本金平分，編號 1..N；不做跨格再平衡",
+  "slot_keep": "目標裡每個標的要幾格；目前持有它的格子依編號由小到大保留到格數用完；其餘要換",
+  "slot_assign": "要換的格子賣掉舊標的、用自己的錢買；還沒滿足的目標標的依排名順序（SHY 排最後）分給要換的格子，編號小的先",
+  "no_change_month": "不交易（閒置現金補買除外）",
+  "first_signal_date": "2005-12-30",
+  "first_trade_date": "2006-01-03"
+ },
+ "grid": {
+  "L_months": [
+   6,
+   12
+  ],
+  "N": [
+   1,
+   2
+  ],
+  "main": [
+   12,
+   2
+  ],
+  "neighbors": [
+   [
+    6,
+    2
+   ],
+   [
+    12,
+    1
+   ]
+  ],
+  "report_only": [
+   [
+    6,
+    1
+   ]
+  ],
+  "median_rank": 3,
+  "median_rule": "4 組依樣本內超額 Sharpe（不四捨五入、原值、不套比值分支）由高到低排序，第 3 名"
+ },
+ "execution": {
+  "order_type": "限價單，T1＝M 後第一個美股交易日開盤",
+  "sell_limit_mult": 0.99,
+  "buy_limit_mult": 1.01,
+  "sell_fill": "開盤 ≥ 限價 → 開盤價；開盤 < 限價但最高 ≥ 限價 → 限價；最高 < 限價 → 沒成交，隔天用新前收重下",
+  "buy_fill": "開盤 ≤ 限價 → 開盤價；開盤 > 限價但最低 ≤ 限價 → 限價；否則隔天重下",
+  "slippage_applied_after_fill": "上面是滑價前成交價；再加（買）／減（賣）滑價",
+  "unfilled": "每天重下、記延誤天數；到下一個月底還沒成交 → 撤單、照新訊號重算",
+  "settlement": {
+   "rule": "主版本：賣出款在交割日開盤才可買；以美股交易日算；期間現金不計息",
+   "schedule": [
+    {
+     "before": "2017-09-05",
+     "days": 3
+    },
+    {
+     "before": "2024-05-28",
+     "days": 2
+    },
+    {
+     "before": null,
+     "days": 1
+    }
+   ]
+  },
+  "shares": "整股 floor：從 floor(可用現金÷(限價×(1＋滑價))) 往下減到 股數×限價×(1＋滑價)＋手續費 ≤ 可用現金；不做碎股",
+  "sensitivities_report_only": {
+   "same_day_cash": "賣出款同日可用",
+   "ideal": "T1 開盤價直接成交、無限價、同日可用（只扣滑價和手續費）",
+   "close_fill": "收盤成交（只有 open_quality 觸發才做）"
+  },
+  "initial_build": "2006-01-03（樣本內）／2022-01-03（樣本外新資金）同一套規則建倉"
+ },
+ "costs": {
+  "base": {
+   "commission_rate": 0.0025,
+   "min_commission_usd": 15.0,
+   "slippage": 0.0005,
+   "fx": 0.001
+  },
+  "stress": {
+   "commission_rate": 0.005,
+   "min_commission_usd": 35.0,
+   "slippage": 0.0015,
+   "fx": 0.003
+  },
+  "site": {
+   "commission_rate": 0.0005,
+   "min_commission_usd": 0.0,
+   "slippage": 0.0,
+   "fx": 0.001,
+   "note": "跟網站 us_backtest 同口徑（每邊 0.05%、無最低手續費、不另加滑價）；只報告，不判門檻"
+  },
+  "dividend_withholding": 0.3,
+  "dividend_withholding_note": "策略和所有基準同一假設（60/40 的 IEF、EW4 的 TLT、SHY 都扣 30%）；871(k) 不建模",
+  "cash_interest": 0.0,
+  "cash_interest_note": "交割戶現金當 0；QQQ 200 重算例外（DTB3 的 70%）",
+  "fx_note": "換匯只影響帳戶層級：期初台幣→美元、期末美元→台幣各扣 fx；跨幣別轉移金額扣 fx",
+  "per_trade_fx_variant": {
+   "rate": 0.001,
+   "stress_rate": 0.003,
+   "rule": "「每筆換匯」版：每筆買進、賣出的成交金額另扣換匯；只在 user_answers.account_type 決定判定用哪一版"
+  }
+ },
+ "capital": {
+  "twd": 1000000,
+  "conversion": "用 DEXTAUS（日期 ≤ 第一個訊號日的最新一筆）換美元、扣 base.fx",
+  "small_account_twd": 300000,
+  "small_account_note": "只報告",
+  "min_order_usd": 500.0,
+  "report_unit": "每 100 萬台幣"
+ },
+ "idle_cash": {
+  "rule": "每月 T1，某格現金 ≥ max(US$1,500, 一股價格＋手續費) → 用限價規則加買該格現有標的整股；所有格點、基準一致",
+  "min_usd": 1500.0,
+  "benchmark_multi_asset": "多資產基準（60/40、EW4）只有一個帳戶：加買「目前權重最低於目標」的那一檔"
+ },
+ "benchmarks": {
+  "spy_bh": "期初買 SPY 一直抱，股利照 idle_cash",
+  "sixty_forty": {
+   "weights": {
+    "SPY": 0.6,
+    "IEF": 0.4
+   },
+   "rebalance": "每年 1 月第一個美股交易日（決策在 12 月月底收盤）",
+   "band_pp": 0.01,
+   "band_rule": "所有標的偏離目標都 < 1 個百分點 → 不動"
+  },
+  "ew4": {
+   "weights": {
+    "SPY": 0.25,
+    "QQQ": 0.25,
+    "TLT": 0.25,
+    "GLD": 0.25
+   },
+   "rebalance": "同 60/40",
+   "band_pp": 0.01
+  },
+  "shy_bh": "期初買 SHY 一直抱",
+  "rebalance_execution": "先下偏高那幾檔的賣單（股數＝floor(超出金額÷前收)），交割後用可用現金依偏低金額比例買偏低那幾檔；限價、滑價、手續費、交割同策略",
+  "same_cut": "兩半、樣本外·一路跑切＝同一條 2006 起一路跑的基準淨值切段；樣本外·新資金＝基準也在 2022-01-03 從現金建倉",
+  "qqq_200": {
+   "rule": "收盤 > 200 日線×1.01 持有 QQQ、< ×0.99 賣、中間維持；t 收盤算、t+1 開盤成交",
+   "cost_per_side": 0.0005,
+   "dividend_withholding": 0.3,
+   "cash_interest": "DTB3 的 70%",
+   "units": "跟網站研究一樣用淨值計（可分割單位），不套限價、不等交割",
+   "reconcile": "跟 results/us_backtest.json 同期間 CAGR 差 > 0.3 個百分點 → 列出（只報告，不擋）",
+   "reconcile_pp": 0.3
+  },
+  "qld_vol": {
+   "rule": "QQQ 站上 200 日線（band 0）時部位＝30%÷(2×QQQ 近 20 日年化波動)，上限 1，取 0/25/50/75/100%，變動 ≥ 25% 或歸零才換；t 收盤算、t+1 開盤成交；空手同 qqq_200 計息",
+   "use": "D9(a) 相關只報告"
+  }
+ },
+ "periods": {
+  "in_sample": [
+   "2006-01-03",
+   "2021-12-31"
+  ],
+  "halves": [
+   [
+    "2006-01-03",
+    "2013-12-31"
+   ],
+   [
+    "2014-01-02",
+    "2021-12-31"
+   ]
+  ],
+  "oos_fresh": {
+   "signal": "2021-12-31",
+   "start": "2022-01-03",
+   "end": "資料最後一個完整月份的月底"
+  },
+  "oos_cut": {
+   "start": "2022-01-03",
+   "end": "資料最後一個完整月份的月底",
+   "cut_before_close": "2021-12-31"
+  },
+  "account_level": {
+   "in_sample": [
+    "2015-11-02",
+    "2021-12-31"
+   ],
+   "oos_start": "2022-01-03"
+  },
+  "segment_rule": "每段指標用段內淨值重新正規化：起點＝段開始前最後一個收盤的淨值（樣本內＝期初本金）",
+  "end_rule": "所有段最後一天＝資料最後一個完整月份的月底（不完整月份不進任何指標）"
+ },
+ "metrics": {
+  "cagr": "(期末÷期初)^(1/年)−1，年＝日曆天數÷365.25",
+  "max_drawdown": "日淨值 min(V/cummax−1)",
+  "excess_sharpe": "r_t 日報酬；rf_t＝(1＋y/100)^(Δ/365)−1，y＝日期 < t 的最新 DTB3（缺用 ^IRX 逐日補）、Δ＝上一個交易日到 t 的日曆天數；mean(r−rf)÷std(r−rf, ddof=1)×√250",
+  "excess_sharpe_numerator": "mean(r−rf)×250",
+  "ratio": "CAGR÷|最大跌幅|（分子＝CAGR）",
+  "raw_sharpe": "sim/metrics.summarize 的 sharpe（只報告）",
+  "no_rounding": "門檻比較一律用未四捨五入的值",
+  "annualization_days": 250,
+  "trade": "一格持有一檔非 SHY 標的，從買進成交到賣出成交，含手續費、滑價、稅後股利；跨多個月算一筆（加買併入同一筆）；SHY 期間不算",
+  "pf": "獲利筆總額÷|虧損筆總額|；沒有虧損筆（且有獲利筆）→ +∞；0 筆或所有筆剛好 0 → 無值；D5、D7、D8(a) 遇無值不過",
+  "open_at_end": "段末沒賣的部位用段末收盤當賣出、扣賣出手續費和滑價（不套限價、不等交割），算進 PF；筆數門檻只數已平倉（賣出成交日在段內）",
+  "held_at_start": "段開始時已持有的部位以段開始前最後一個收盤價當成本（不扣買進成本），股利只算段內入帳；段內賣出算一筆已平倉；段末沒賣照期末估值。適用兩半、兩種樣本外、E10 窗",
+  "ratio_rule": {
+   "applies_to": [
+    "D1",
+    "D2",
+    "D4b",
+    "D4c",
+    "D7",
+    "D8c",
+    "D8d",
+    "D9b"
+   ],
+   "positive_benchmark": "基準比值 > 0：照原條件（含倍數）",
+   "nonpositive_benchmark": "基準比值 ≤ 0：改比分子，策略分子 ≥ 基準分子就過（不打折、不乘倍數；D9(b) 為分子較高）",
+   "max_benchmark": "max(60/40, EW4)：較大比值 > 0 → 照原條件比它；兩個都 ≤ 0 → 策略分子 ≥ 兩者分子較大的",
+   "zero_denominator": "標準差 0 或最大跌幅 0 → 中止並列出"
+  }
+ },
+ "thresholds": {
+  "D1": {
+   "what": "樣本內超額 Sharpe ≥ max(60/40, EW4)",
+   "mult": 1.0
+  },
+  "D2": {
+   "what": "樣本內 年化÷最大跌幅 ≥ max(60/40, EW4)×1.10",
+   "mult": 1.1
+  },
+  "D3": {
+   "what": "樣本內最大跌幅不深於 60/40（相等算過）"
+  },
+  "D4": {
+   "what": "兩半各自：(a) 年化 > SHY 同期＋2 個百分點（相等不過）；(b) 年化÷最大跌幅 ≥ EW4 同期；(c) 超額 Sharpe ≥ 60/40 同期",
+   "a_margin": 0.02
+  },
+  "D5": {
+   "what": "已平倉交易 ≥ 40 筆、每一半 ≥ 15 筆；PF ≥ 1.2",
+   "min_trades": 40,
+   "min_trades_half": 15,
+   "min_pf": 1.2
+  },
+  "D6": {
+   "what": "中位數組（第 3 名）過 D1～D5；鄰居 2 組至少 1 組過 D1～D5",
+   "neighbors_min_pass": 1
+  },
+  "D7": {
+   "what": "壓力成本（基準也壓力）：D1、D2 仍成立，PF ≥ 1.05",
+   "min_pf": 1.05
+  },
+  "D8": {
+   "what": "兩種樣本外各自：(a) PF ≥ 1.1；(b) 年化 ≥ 60/40×50%（60/40 年化 ≤ 0 → 策略年化 ≥ 60/40 年化）；(c) 超額 Sharpe ≥ 60/40×50%（≤0 比分子）；(d) 年化÷跌幅 ≥ 60/40×50%（≤0 比分子）；(e) 最大跌幅不深於 60/40＋5 個百分點",
+   "min_pf": 1.1,
+   "eliminate_pf_below": 1.0,
+   "mult": 0.5,
+   "dd_margin": 0.05
+  },
+  "D9a": {
+   "what": "U1 月報酬（美元）扣 SPY 後跟 QQQ 200（扣 SPY）的樣本內相關 ≥ 0.7 → U1 必須在樣本內 D1～D5 每一項都贏它（嚴格大於；D3 跌幅較淺；D4 兩半各三項；D5 比 PF）；QLD 波動度版同樣相關只報告；談真錢時用當時 live 的所有策略重做",
+   "corr_min": 0.7
+  },
+  "D9b": {
+   "what": "帳戶層級樣本內：加入 U1 後超額 Sharpe 較高（現況 ≤ 0 時比分子），且最大跌幅最多深 3 個百分點；配置是使用者回答的 → 進模擬的門檻；配置是假設 → 進模擬時只報告、談真錢前必須用實際配置代入一次並通過",
+   "dd_margin": 0.03
+  },
+  "D10": {
+   "what": "D10 只在談真錢（E9）時判、進模擬（含 1 月這次）一律只報告：使用者已在比例題選定方案，且 U1 的投入 × S_U1 ≤ U1 分到的 B_i，其中 S_U1＝max(1.5 × U1 單獨最大跌幅〔樣本內 2006–2021 和樣本外 2022– 取較深的〕, U1 日報酬拔靴 L60 P95〔方法、路徑數、種子照 r4_risk 現在登記〕, SPY 和 QQQ 壓力跌幅中較深的)，全部輸入照 adv3 2.1 凍結。",
+   "limit_source": "使用者在比例題（adv3-user-questions.md 第 5 題）選定的方案＋review/r4/adv3-spec-v4.md 2.2（U1 分到的 B_i）",
+   "unanswered": "沒選方案 → 不談真錢",
+   "gating_now": "進模擬（含 2027-01 這次）一律只報告、不擋；只在談真錢（E9）時判",
+   "s_u1": {
+    "stress_mult": 1.5,
+    "formula": "S_U1＝max(stress_mult×|U1 最深最大跌幅|, U1 拔靴 L60 P95, max(S_SPY, S_QQQ))；S_X＝max(stress_mult×|X 最深最大跌幅|, X 拔靴 L60 P95)",
+    "u1": "主選 (12, 2)、基本成本、主版本執行（交割等待、限價成交）的美元淨值",
+    "mdd_deepest": "樣本內（2006-01-03～2021-12-31，一路跑切段）、樣本外·一路跑切（2022-01-03～）、樣本外·新資金（2021-12-31 訊號建倉）、一路跑全期（2005-12-30～最後完整月底）四段的最大跌幅取最深的（「樣本外 2022–」兩種都算；全期那段補上跨 2021／2022 交界的跌幅）",
+    "bootstrap": {
+     "series": "主選一路跑的美元日淨值（第一點＝第一個訊號日 2005-12-30 的期初本金，最後一點＝資料最後一個完整月份的月底）相鄰兩天的日報酬；N＝日報酬天數",
+     "method": "循環式移動區塊拔靴：固定長度 L，起點均勻抽 0…N−1，每塊 L 天，超過尾端接回頭，接到 N 天為止（照 r4-risk 分支 config/r4_h1_registration.json 的 bootstrap.method）",
+     "L": 60,
+     "paths": 2000,
+     "seed": "numpy.random.default_rng(20261219 + 60)：每條路徑依序 rng.integers(0, N, size=ceil(N/L)) 抽起點（照 r4_risk 的 block_indices、bootstrap_paths）",
+     "shared_starts": "U1、SPY、QQQ 三條序列天數相同，用同一組起點序列（照 r4_risk 的 shared_starts）",
+     "path_mdd": "每條路徑淨值＝1 接上 1×累乘(1＋抽到的日報酬)；最大跌幅＝−min(淨值÷累計最高−1)（含起點 1）",
+     "quantile": "P95＝2000 個最大跌幅由小到大第 round(2000×0.95)＝1900 名（照 r4_risk 的 order_stat）"
+    },
+    "floor": "SPY、QQQ 各自整筆持有（照 benchmarks.spy_bh 的寫法：第一個訊號日從現金買進一直抱、股利照 idle_cash、基本成本、同一執行規則；QQQ 同樣寫法），各算 S_X（最大跌幅照 mdd_deepest 四段取最深、拔靴照 bootstrap，序列換成該檔一路跑的美元日淨值），取較深的",
+    "currency": "全部用美元淨值（不含台幣匯率）",
+    "freeze": "照 adv3 2.1 凍結：U1、SPY、QQQ 的最大跌幅（四段和最深）、P95、S 存成未四捨五入的數字＋資料截止日（最後完整月底）＋價格檔 sha256；1 月資料到了之後、E9 之前照這個公式算，不准換公式；之後只在 1 月檢討更新，變鬆要兩位簽核"
+   },
+   "account_level_report": "帳戶層級（加入 U1 後、評估假設配置）的樣本內、樣本外最大跌幅和較深者只報告，不進 D10",
+   "answer_file": "config/r4_h1_q3_answer.json 是使用者原話紀錄，不再當 D10 輸入；檔案不改、第一筆雜湊檢查保留（第一筆被改 → 中止）",
+   "supersedes": "這一欄取代登記其他地方關於 D10 上限的舊說法（user_answers.max_loss 寫的「談真錢前必須答並通過」改照本欄 gating_now、unanswered）",
+   "amendment": {
+    "original_registration": "d6914a9",
+    "reason": "兩位共識：分析師 review/r4/adv2-codereview2.md S3（樣本外也要能否決，要在任何結果出來前寫進登記）；交易員 adv3-trader2.md 第四節最終定義，寫進 review/r4/adv3-spec-v4.md 4.4（D10 改比 U1 分到的預算 B_i，帳戶層級「能接受跌多少」不再當上限）",
+    "results_at_amendment": "修訂時沒有任何 U1 結果：真資料沒下載、沒跑過任何績效，results/r4_u1.json 不存在"
+   }
+  }
+ },
+ "forward": {
+  "experiment_months": 12,
+  "experiment_months_why": "共識是 6 個月；月頻 6 次決策不夠，對共識的偏離（status.py 逐項期限另案）",
+  "execution_checks": [
+   "模擬成交價 vs 實際開盤價：平均差的 90% 信賴區間包含 0，或平均絕對差 ≤ 0.10%",
+   "限價沒成交頻率",
+   "停市延誤（跟限價沒成交分開列次數和天數）",
+   "手續費",
+   "股利入帳和預扣",
+   "匯率記錄"
+  ],
+  "execution_mean_abs_diff_max": 0.001,
+  "perf_checks": {
+   "i": "前瞻 12 個月總報酬（美元、基本成本）≥ 樣本內主選滾動 12 個月報酬的第 10 百分位",
+   "ii": "前瞻 12 個月「主選減 60/40」報酬 ≥ 樣本內同一種滾動 12 個月差的第 10 百分位（相減）"
+  },
+  "percentile": {
+   "q": 10,
+   "method": "linear",
+   "equal_passes": true
+  },
+  "windows": {
+   "start_first": "2005-12-30",
+   "start_last": "2020-12-31",
+   "count": 181,
+   "rule": "起點＝月底訊號日 M 的帳戶淨值（還沒建倉那一窗＝期初本金），終點＝第 12 個月後月底的淨值；報酬＝終點÷起點−1"
+  },
+  "e10": {
+   "dd_mult": 1.5,
+   "rolling_pf_min": 1.0,
+   "rolling_pf_min_trades": 5,
+   "lag_months": 6,
+   "lag_pp": 0.15,
+   "lag_rule": "前瞻開始以來累計報酬 主選−60/40 < −15 個百分點，連續 6 個月底都成立 → 移除",
+   "pf_rule": "滾動 12 個月窗內已平倉 < 5 筆 → 不判；≥ 5 筆 PF < 1.0 → 移除；窗開始時已持有照 held_at_start",
+   "backtest_mdd": "U1 主選 (12, 2)、基本成本、主版本執行的美元淨值最大跌幅，取 thresholds.D10.s_u1.mdd_deepest 那幾段最深的（＝2027-01 這次 results/r4_u1.json 的 evaluation.D10.s_u1.u1.mdd_deepest，和 S_U1 用同一個數；review/r4/adv3-spec-v4.md 4.4 第 4 點）；未四捨五入，照 thresholds.D10.s_u1.freeze 凍結，前瞻期間不更新",
+   "dd_rule": "前瞻跌幅＝前瞻開始（現金）以來 U1 美元淨值每個交易日收盤從最高點的最大跌幅（負數）；前瞻跌幅 < dd_mult × backtest_mdd（比 1.5 倍深；相等不觸發）→ 移除。只用於模擬期；談真錢之後改用 review/r4/adv3-spec-v4.md 2.3 的 D_U1",
+   "amendment": {
+    "number": 2,
+    "original_registration": "d6914a9",
+    "reason": "review/r4/adv3-spec-v4.md 4.4 第 4 點、adv3-trader4.md W3：原登記沒寫 backtest_mdd 取哪一段、前瞻跌幅用哪個頻率；結果出來後才選就是事後挑規則",
+    "results_at_amendment": "修訂時沒有任何 U1 結果：真資料沒下載、沒跑過任何績效，results/r4_u1.json 不存在"
+   }
+  }
+ },
+ "account_level": {
+  "allocation_is_assumption": true,
+  "assumed_allocation": {
+   "etf_rule": 0.5,
+   "hold_0050": 0.3,
+   "u1": 0.2
+  },
+  "assumed_us_live_share": 0.0,
+  "us_live_share_note": "使用者沒答 → 0，報告標「未知」",
+  "current_without_u1": "「現況」＝同一份配置拿掉 U1、其他各份按比例放大（ETF 規則 62.5%／0050 37.5%／QQQ 200 0）",
+  "etf_rule_id": "43dd47e0",
+  "tw_parts": "ETF 規則、0050 用 research/allocations.py 的 plan_curve（單一部分、不再平衡）產生台幣淨值",
+  "timing": "帳戶日淨值（台北第 t 個台股交易日）：台股用 t 收盤；美股用 US 日期 < t 的最新收盤；匯率用日期 < t 的最新 DEXTAUS",
+  "rebalance": "每年 1 月第一個台股交易日 t；決策只用台股 t−1 收盤、US 日期 < t 的美股收盤、日期 < t 的 DEXTAUS；各份照決策時的淨值調回配置",
+  "costs": "跨幣別轉移金額扣 fx（base 0.1%、stress 0.3%）；台股腿依 sim/engine.Costs 預設換算每邊成本：買 0.1855%（手續費 0.1425%×0.6＋滑價 0.1%）、賣 0.2855%（再加 ETF 證交稅 0.1%）",
+  "tw_leg_buy": 0.001855,
+  "tw_leg_sell": 0.002855,
+  "not_modeled": "台股賣出交割 T+2、匯款入外幣戶延遲、反方向先花還沒拿到的錢（known_biases 12）",
+  "same_rule_both": "現況和加入後用同一個再平衡規則（同日、同成本、同匯率）",
+  "forbidden_words_when_assumption": [
+   "建議",
+   "應該放",
+   "建議比例"
+  ],
+  "label_when_assumption": "評估假設"
+ },
+ "user_answers": {
+  "note": "使用者還沒回答。每項寫明「未知時怎麼處理」；回答後只能在任何 U1 結果出來之前改登記（單獨 commit，記來源「使用者 YYYY-MM-DD 回答」）",
+  "qqq200_live": {
+   "question": "adv2-user-questions.md 第 1 題",
+   "answer": null,
+   "if_unknown": "assumed_us_live_share＝0，報告標「未知」"
+  },
+  "account_type": {
+   "question": "adv2-user-questions.md 第 2 題",
+   "answer": null,
+   "if_usd": "主版本（外幣交割）判定",
+   "if_twd_debit": "跑前改登記加「每筆換匯」版，判定用「每筆換匯」版，主版本只報告",
+   "if_unknown": "主版本照外幣交割判定，「每筆換匯」版只報告"
+  },
+  "allocation": {
+   "question": "adv2-user-questions.md 第 3、4 題",
+   "answer": null,
+   "if_unknown": "用 assumed_allocation，allocation_is_assumption＝true；D9(b) 進模擬時只報告，談真錢前用實際配置代入一次"
+  },
+  "commission": {
+   "question": "adv2-user-questions.md 第 5 題",
+   "answer": null,
+   "if_unknown": "用 costs.base／stress 的常見級距（known_biases 10）"
+  },
+  "max_loss": {
+   "question": "不在 U1 清單：跟第 1 題共用「從最高點算，每 100 萬最多能接受少多少萬？」",
+   "answer_file": "config/r4_h1_q3_answer.json",
+   "if_unknown": "D10 進模擬時只報告、不擋；談真錢前必須答並通過"
+  }
+ },
+ "trials": {
+  "trials_added": 5,
+  "counted": [
+   "格點 4 組",
+   "QQQ 換 EFA 對照 1 次"
+  ],
+  "not_counted": [
+   "成本敏感度",
+   "同日可用",
+   "理想版",
+   "收盤成交",
+   "網站成本版",
+   "每筆換匯版",
+   "小帳戶",
+   "長歷史代理版"
+  ],
+  "deflated_sharpe_trials": [
+   5,
+   20
+  ]
+ },
+ "report_only": {
+  "drawdown_events": [
+   [
+    "2007-10-01",
+    "2009-03-31"
+   ],
+   [
+    "2008-01-01",
+    "2008-12-31"
+   ],
+   [
+    "2011-08-01",
+    "2011-09-30"
+   ],
+   [
+    "2013-01-01",
+    "2013-12-31"
+   ],
+   [
+    "2015-08-01",
+    "2016-02-29"
+   ],
+   [
+    "2018-10-01",
+    "2018-12-31"
+   ],
+   [
+    "2020-02-01",
+    "2020-03-31"
+   ],
+   [
+    "2022-01-01",
+    "2022-12-31"
+   ]
+  ],
+  "proxy_long_history": {
+   "start": "2000",
+   "proxies": {
+    "TLT": "VUSTX",
+    "GLD": "GC=F",
+    "SHY": "DTB3 現金報酬",
+    "IEF": "VFITX"
+   },
+   "label": "合成、只報告；GC=F 是連續近月期貨，換月有跳點；抓不到 → 寫「沒做」，不中止"
+  },
+  "bootstrap": {
+   "what": "主選 vs 60/40 月超額報酬的區塊拔靴 90% 信賴區間",
+   "block_months": 12,
+   "n": 10000,
+   "seed": 20261219
+  },
+  "diversification": "U1（台幣）跟 0050、ETF 規則的月報酬相關（2015-11～）；0050 最差 10 個月 U1 同月報酬；主選同時持 SPY＋QQQ 的時間比例",
+  "costs_side_by_side": [
+   "base",
+   "stress",
+   "site"
+  ],
+  "raw_sharpe": true
+ },
+ "outputs": {
+  "main": "results/r4_u1.json",
+  "refuse_if_exists": true,
+  "site_reads": false
+ }
+}
