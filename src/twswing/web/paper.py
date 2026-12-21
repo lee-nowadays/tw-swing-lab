@@ -22,7 +22,8 @@ from sqlalchemy import delete, func, select
 from twswing.sim import paper as sim
 from twswing.sim.engine import State
 from twswing.sim.portfolios import Context
-from twswing.status import PLAN_EXPERIMENT, REMOVED_PLANS, display_name, experiment, label
+from twswing.sitenames import display_name, label
+from twswing.status import PLAN_EXPERIMENT, REMOVED_PLANS, experiment
 from twswing.web import db
 
 CONFIG_KEY = "paper_config"

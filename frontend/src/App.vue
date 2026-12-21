@@ -38,8 +38,8 @@ const route = useRoute();
 const wide = computed(() => route.path === "/" || ["/screen", "/stock", "/exposure"].some((p) => route.path.startsWith(p)));
 const mine = computed(() => ["/paper", "/today", "/holdings", "/exposure", "/details"].includes(route.path));
 
-// 「我的」分頁上的數字：有幾檔該賣。和持倉頁一樣只算個股和美股（0050／00631L 的換檔照配法在今天頁算，
-// 一直拿的那份 0050 不會被算成該賣）。讀不到就不顯示，不影響其他頁。
+// 「我的」分頁上的數字：有幾檔該賣。和持倉頁一樣只算個股和美股（0050／00631L 網站不出買賣提醒，
+// 今天頁只顯示 ETF 換檔規則的狀態）。讀不到就不顯示，不影響其他頁。
 const alertCount = ref(0);
 onMounted(async () => {
   try { alertCount.value = badgeCount((await getToday()).alerts); } catch { /* 略過 */ }

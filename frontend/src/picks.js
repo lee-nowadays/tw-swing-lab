@@ -28,6 +28,6 @@ export function stocksPlanNote(patterns) {
   if (!Array.isArray(patterns)) return "";
   if (patterns.some((p) => p.status === "live")) return "";
   const names = patterns.filter((p) => p.status === "paper").map((p) => p.name || p.key).filter(Boolean);
-  const which = names.length ? `${names.join("、")}現在是模擬實驗` : "現在沒有實際下單的個股型態";
+  const which = names.length ? `${names.join("、")}現在是模擬實驗` : "現在沒有照規則每天算的個股型態";
   return `上面的回測數字含個股的交易，但${which}，網站不會叫你買個股；選這個配法，個股那份實際上先放現金。`;
 }

@@ -1,83 +1,117 @@
-// 第七輪網站：配法唯讀、第 1 題沒答不新買 00631L、持倉空白先登記、紅點、個股圖箭頭、重新開始確認框、暫停公告
+// 第七輪網站：代定文字、真錢那句、ETF 換檔規則只顯示狀態（0050／00631L 不出任何買賣卡）、台股持倉登記完才算買單、
+// 配法唯讀（網站算數字用的）、舊使用者遷移、紅點、個股圖標記、重新開始確認框、暫停公告
 // node --test（不用裝任何套件）
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  LEGACY_SEEN, PLAN_W, badgeCount, blocksBuy, buyTarget, chartMarkers, entryHeld, needsRegister, planInfo, planKey,
-  realMoneyLine, restartConfirm,
+  FALLBACK_A3, FALLBACK_HEADER, FALLBACK_MONEY, HEADER_SHORT, LEGACY_SEEN, PLAN_NAMES, PLAN_W, RULE_NOT_ADVICE,
+  backtestTag, badgeCount, chartMarkers, decisionItem, decisionsView, dropRealMoneyEtf, etfRuleCard, migratedPlan,
+  needsRegister, planInfo, planKey, realMoneyLine, registerDoneConfirm, registerState, registerText, restartConfirm,
+  twRuleWord,
 } from "../src/site.js";
 import { noticeText, staleText } from "../src/freshness.js";
 
-const names = { half: "一半照 ETF 換檔規則、一半一直拿 0050", stocks: "核心加衛星（七成 ETF 換檔規則＋三成個股）" };
+const root = new URL("../../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf-8");
+const NOTICE = JSON.parse(read("config/site_notice.json"));
 
-test("配法：現況一半一半，唯讀，沒有「建議」，比例 1 月由你選", () => {
-  const p = planInfo("half", names);
-  assert.equal(p.key, "half");
-  assert.equal(p.legacy, false);
-  assert.equal(p.legacyNote, "");
-  assert.match(p.current, /^現況：一半照 ETF 換檔規則、一半一直拿 0050/);
-  assert.match(p.later, /比例 1 月由你選/);
-  assert.deepEqual(p.parts.map((x) => [x.bucket, x.share]), [["長期", 0.5], ["量化", 0.5]]);
-  const all = JSON.stringify(p);
-  assert.doesNotMatch(all, /建議/);
-  // 讀不到或亂填的配法：照現況
-  assert.equal(planKey(undefined), "half");
-  assert.equal(planKey("xyz"), "half");
-  assert.equal(planInfo(null).key, "half");
+// ---------- 代定文字、頁首、真錢 ----------
+
+test("內建的頁首、第 1 題、真錢三句和 config/site_notice.json 一字不差", () => {
+  assert.equal(FALLBACK_HEADER, NOTICE.decisions.header);
+  assert.equal(FALLBACK_MONEY, NOTICE.decisions.money);
+  assert.equal(FALLBACK_A3, NOTICE.decisions.a3);
+  // 頁首短句和後端（siteinfo.HEADER_SHORT）一樣
+  assert.match(read("src/twswing/siteinfo.py"), new RegExp(`HEADER_SHORT = "${HEADER_SHORT}"`));
+  assert.equal(HEADER_SHORT, "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。");
 });
 
-test("之前選了已拿掉的配法：說明一次、不自動改，看過就不再說", () => {
-  for (const k of ["seventy", "all", "stocks"]) {
-    const p = planInfo(k, names);
-    assert.equal(p.key, k);  // 不自動改成 half
-    assert.equal(p.legacy, true);
-    assert.match(p.legacyNote, /已經拿掉/);
-    assert.match(p.legacyNote, /沒有自動幫你改/);
-    assert.match(p.current, /你之前選的/);
-    assert.equal(planInfo(k, names, LEGACY_SEEN).legacyNote, "");
+test("你的真錢：照定稿的 money 句，含「不含美股，如果有」和「不做任何買賣或比例建議」", () => {
+  for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
+    assert.equal(line, FALLBACK_MONEY);
+    assert.match(line, /（不含美股，如果有）/);
+    assert.match(line, /不對你的真錢做任何買賣或比例建議/);
+    assert.doesNotMatch(line, /建議維持|建議改/);
   }
-  // 個股那份：沒有實際下單的個股型態，先放現金
-  const st = planInfo("stocks", names);
-  assert.deepEqual(st.parts.map((x) => [x.bucket, Math.round(x.share * 100)]), [["量化", 70], ["量化", 30]]);
-  // 全部跟規則：沒有長期那一塊
-  assert.deepEqual(planInfo("all").parts.map((x) => x.bucket), ["量化"]);
-  assert.equal(PLAN_W.half.rule, 0.5);
+  const api = { short: "s", header: "h", money: "m", items: [{ key: "a1", title: "t", text: "x", label: "l" }] };
+  assert.equal(realMoneyLine(api), "m");
 });
 
-test("真錢那一列只寫你說的和日期", () => {
-  assert.equal(realMoneyLine(), "你說過（12/19 前後）：一半 00631L、一半 0050。");
+test("代定清單：API 有就照 API；讀不到就用內建三句，不會空白", () => {
+  const fb = decisionsView(undefined);
+  assert.equal(fb.complete, false);
+  assert.equal(fb.short, HEADER_SHORT);
+  assert.deepEqual(fb.items.map((x) => x.key), ["a3", "money"]);
+  assert.equal(decisionItem(undefined, "a3").label, "沒有代定");
+  assert.equal(decisionItem(undefined, "b1"), null);
+  const api = { short: "s", header: "h", money: "m", items: [{ key: "b1", title: "t", text: "延長", label: "兩位代定" }, { key: "x" }] };
+  const v = decisionsView(api);
+  assert.equal(v.complete, true);
+  assert.deepEqual(v.items.map((x) => x.key), ["b1"]);  // 沒有文字的不列
+  assert.equal(decisionItem(api, "b1").text, "延長");
 });
 
-test("第 1 題沒答：規則轉進場，手上沒有 00631L 就新買 0050、不買 00631L", () => {
-  assert.equal(buyTarget("00631L", "wait", false), "0050");
-  assert.equal(buyTarget("00631L", undefined, false), "0050");  // 讀不到當成 wait
-  assert.equal(buyTarget("00631L", "temporary_C", false), "00631L");
-  // 手上已經有 00631L：不叫你賣（規則照舊是 00631L），但也不加買（blocksBuy）
-  assert.equal(buyTarget("00631L", "wait", true), "00631L");
-  assert.equal(blocksBuy("00631L", "wait"), true);
-  assert.equal(blocksBuy("00631L", null), true);
-  assert.equal(blocksBuy("00631L", "temporary_C"), false);
-  assert.equal(blocksBuy("0050", "wait"), false);
-  // 出場不受影響
-  assert.equal(buyTarget("0050", "wait", true), "0050");
-  assert.equal(buyTarget(null, "wait", false), null);
+// ---------- 嚴重-1、嚴重-2：0050／00631L 不出任何買賣卡，只有規則狀態 ----------
+
+test("ETF 換檔規則卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
+  const on = etfRuleCard(null, "00631L", "2026-12-18");
+  assert.equal(on.title, "ETF 換檔規則現在的狀態");
+  assert.equal(on.line, "規則目前是進場狀態（規則的做法是拿 00631L）。");
+  assert.equal(on.dateText, "資料日期 12/18（收盤）");
+  assert.equal(on.note, "這是規則的狀態，不是對你真錢的建議。");
+  assert.equal(RULE_NOT_ADVICE, on.note);
+  const off = etfRuleCard(undefined, "0050", "2026-12-18");
+  assert.equal(off.line, "規則目前是出場狀態（規則的做法是拿 0050）。");
+  assert.equal(etfRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
+  assert.equal(etfRuleCard(null, null, null).dateText, "還沒有資料");
+  // 後端有帶就照後端
+  const api = { title: "ETF 換檔規則現在的狀態", state: "出場", line: "規則目前是出場狀態（規則的做法是拿 0050）。", date: "2026-12-17" };
+  assert.equal(etfRuleCard(api, "00631L", "2026-12-18").line, api.line);
+  assert.equal(etfRuleCard(api, "00631L", "2026-12-18").date, "2026-12-17");
+  for (const c of [on, off]) {
+    const text = `${c.line}${c.dateText}`;
+    for (const bad of ["買", "賣", "換成", "股", "比例", "%"]) assert.ok(!text.includes(bad), bad);
+  }
+  assert.equal(twRuleWord("00631L"), "進場（規則拿 00631L）");
+  assert.equal(twRuleWord("0050"), "出場（規則拿 0050）");
 });
 
-test("第 1 題沒答時才顯示「先不新買 00631L」的說明", () => {
-  assert.equal(entryHeld("00631L", "wait", false), true);
-  assert.equal(entryHeld("00631L", "wait", true), false);
-  assert.equal(entryHeld("00631L", "temporary_C", false), false);
-  assert.equal(entryHeld("0050", "wait", false), false);
+test("賣出卡、買進卡的最後一關：台股 0050／00631L 一律拿掉，美股和個股照舊", () => {
+  // 分析師嚴重-1 的情境：第 1 題沒答、持有 00631L＋0050、1 月、00631L 漲比較多 → 以前出「賣 00631L」調回單
+  // 嚴重-2 的情境：規則轉出場 00631L 全部賣、換檔回滾賣 00631L、0050 缺口分 4 週買
+  const cards = [
+    { key: "rebal", kind: "rebal", stock_id: "00631L", market: "tw" },
+    { key: "swap", kind: "swap", stock_id: "00631L", market: "tw" },
+    { key: "core-0050", kind: "etf", stock_id: "0050", market: "tw" },
+    { key: "core-00631L", kind: "etf", stock_id: "00631l", market: "tw" },
+    { key: "alert-0050", kind: "alert", stock_id: "0050" },  // API 帶來的警示（沒寫 market＝台股）
+    { key: "s1", kind: "alert", stock_id: "2330", market: "tw" },
+    { key: "us-qqq", kind: "etf", stock_id: "QQQ", market: "us" },
+  ];
+  assert.deepEqual(dropRealMoneyEtf(cards).map((c) => c.key), ["s1", "us-qqq"]);
+  assert.deepEqual(dropRealMoneyEtf(undefined), []);
 });
 
-test("持倉和賣出紀錄都是空的：先登記，不出買單", () => {
-  assert.equal(needsRegister({ holdings: [], trades: [] }), true);
-  assert.equal(needsRegister({ holdings: undefined, trades: undefined }), true);
-  assert.equal(needsRegister({ holdings: [], trades: [], tradesFailed: true }), true);
-  // 讀不到賣出紀錄：不知道有沒有，也先登記
-  assert.equal(needsRegister({ holdings: [], trades: [{ id: 1 }], tradesFailed: true }), true);
-  assert.equal(needsRegister({ holdings: [], trades: [{ id: 1 }] }), false);  // 賣光了：照原本的算
-  assert.equal(needsRegister({ holdings: [{ id: 1, stock_id: "0050" }], trades: [] }), false);
+test("今天頁（.vue）沒有任何 0050／00631L 買賣卡的程式，賣出卡和買進卡都過 dropRealMoneyEtf", () => {
+  const v = read("frontend/src/views/TodayView.vue");
+  const script = v.slice(v.indexOf("<script setup>"));
+  // 換檔、回滾、1 月調回、缺口分批買的程式都拿掉了（改壞時把它們加回來會在這裡抓到）
+  for (const gone of ["core_swap:", "rebalUpdate", "etfPlan", "coreUpdate", 'kind: "swap"', 'kind: "rebal"', "swapPending",
+    "blocksBuy", "buyTarget", "settings.rebal", "settings.sleeve", "分 4 週"]) {
+    assert.ok(!v.includes(gone), `TodayView 還有 ${gone}`);
+  }
+  // sellCards、buys 兩個都是 return dropRealMoneyEtf(...)
+  const body = (name) => script.slice(script.indexOf(`const ${name} = computed(`), script.indexOf("\n});", script.indexOf(`const ${name} = computed(`)));
+  assert.match(body("sellCards"), /return dropRealMoneyEtf\(out\);$/);
+  assert.match(body("buys"), /return dropRealMoneyEtf\(rows\);$/);
+  assert.match(body("buys"), /if \(!d \|\| register\.value\) return \[\];/);
+  // 規則狀態卡和代定清單有接上
+  assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
+  assert.match(v, /\{\{ rule\.note \}\}/);
+  assert.match(v, /realMoneyLine\(data\.decisions\)/);
+  // 頁首短句在「我的」每一頁（MeTabs）
+  assert.match(read("frontend/src/components/MeTabs.vue"), /\{\{ HEADER_SHORT \}\}/);
 });
 
 test("紅點和持倉頁一樣：0050／00631L 不算", () => {
@@ -87,21 +121,104 @@ test("紅點和持倉頁一樣：0050／00631L 不算", () => {
   assert.equal(badgeCount(undefined), 0);
 });
 
-test("個股圖：實際下單畫買點、模擬實驗畫模擬，其他不畫", () => {
+// ---------- 嚴重-3：只看台股（ETF＋個股），登記完才算買單 ----------
+
+test("持倉登記：只登記了美股＝台股還是空的，要先登記（分析師情境 a）", () => {
+  assert.equal(registerState({ holdings: [{ stock_id: "QQQ", market: "us" }] }), "empty");
+  assert.equal(needsRegister({ holdings: [{ stock_id: "QQQ", market: "us" }] }), true);
+});
+
+test("持倉登記：賣出紀錄不算數（分析師情境 b）", () => {
+  // 舊版只要有任何一筆賣出紀錄就當成登記過；現在根本不看賣出紀錄
+  assert.equal(registerState({ holdings: [], trades: [{ id: 1, stock_id: "2330" }] }), "empty");
+  assert.equal(registerState({ holdings: undefined }), "empty");
+});
+
+test("持倉登記：登記到一半（只登了 0050）不算登記完，不出買單（分析師情境 c）", () => {
+  const half = [{ stock_id: "0050", market: "tw" }];
+  assert.equal(registerState({ holdings: half }), "partial");
+  assert.equal(needsRegister({ holdings: half, done: false }), true);
+  assert.equal(needsRegister({ holdings: half, done: "true" }), true);  // 只認 true
+  assert.equal(registerState({ holdings: half, done: true }), null);
+  // 按了登記完、台股真的一檔都沒有：也算登記完
+  assert.equal(registerState({ holdings: [{ stock_id: "QQQ", market: "us" }], done: true }), null);
+  assert.match(registerText("empty"), /台股都登記完了/);
+  assert.match(registerText("partial"), /一部分/);
+  assert.equal(registerText(null), "");
+  assert.match(registerDoneConfirm(0), /0 筆/);
+  assert.match(registerDoneConfirm(2), /2 筆/);
+});
+
+// ---------- 配法（網站算數字用的） ----------
+
+test("配法：唯讀，寫明只是網站算數字的假設、不是給你真錢的比例建議", () => {
+  const p = planInfo("half", {});
+  assert.equal(p.key, "half");
+  assert.equal(p.legacy, false);
+  assert.equal(p.legacyNote, "");
+  assert.equal(p.current, "網站算數字用的配法：一半照 ETF 換檔規則、一半一直拿 0050。");  // 舊後端沒帶名字也不會顯示 half
+  assert.match(p.later, /不是給你真錢的比例建議/);
+  assert.match(p.later, /比例 1 月由你選/);
+  assert.deepEqual(p.parts.map((x) => [x.bucket, x.share]), [["長期", 0.5], ["量化", 0.5]]);
+  assert.doesNotMatch(JSON.stringify(p), /建議維持|建議改|（建議）/);
+  assert.equal(planKey(undefined), "half");
+  assert.equal(planKey("xyz"), "half");
+  assert.equal(planInfo(null).key, "half");
+  assert.equal(PLAN_W.half.rule, 0.5);
+});
+
+test("配法的內建名字和後端 sitenames.DISPLAY_NAMES 一樣", () => {
+  const py = read("src/twswing/sitenames.py");
+  for (const [k, name] of Object.entries(PLAN_NAMES)) assert.ok(py.includes(`"${k}": "${name}"`), k);
+});
+
+test("之前選了已拿掉的配法：說明一次、不自動改、不寫內部理由", () => {
+  for (const k of ["seventy", "all", "stocks"]) {
+    const p = planInfo(k, {});
+    assert.equal(p.key, k);
+    assert.equal(p.legacy, true);
+    assert.match(p.legacyNote, /已經拿掉/);
+    assert.match(p.legacyNote, /沒有自動幫你改/);
+    assert.doesNotMatch(p.legacyNote, /量化比長期多|附加的那份/);  // 輕-7：C 的內部理由不寫給使用者
+    assert.equal(planInfo(k, {}, LEGACY_SEEN).legacyNote, "");
+  }
+  assert.deepEqual(planInfo("stocks").parts.map((x) => [x.bucket, Math.round(x.share * 100)]), [["量化", 70], ["量化", 30]]);
+  assert.deepEqual(planInfo("all").parts.map((x) => x.bucket), ["量化"]);
+});
+
+test("舊使用者遷移：網站上沒存過配法、填過本金 → half，不再設成已拿掉的 stocks（中-3）", () => {
+  assert.equal(migratedPlan(false, undefined), "half");
+  assert.equal(migratedPlan(false, null), "half");
+  assert.equal(migratedPlan(false, "seventy"), "seventy");  // 這台裝置之前自己選的：留著，提醒一次
+  assert.equal(migratedPlan(false, "yolo"), "half");
+  assert.equal(migratedPlan(true, undefined), null);  // 網站上存過：不動
+  const s = read("frontend/src/settings.js");
+  assert.ok(!s.includes('"stocks"'), "settings.js 不該再出現已拿掉的 stocks");
+  assert.ok(s.includes('if (mp) { merged.plan = mp; dirty.add("plan"); }'));
+  assert.match(s, /migratedPlan\(stored\.has\("plan"\), local\.plan\)/);
+  assert.match(s, /"holdings_done"/);
+});
+
+// ---------- 其他 ----------
+
+test("個股圖：規則型態畫訊號、模擬實驗畫模擬、ETF 規則狀態畫灰點「規則」，其他不畫", () => {
   const sig = [
     { date: "2026-12-05", status: "paper" },
     { date: "2026-12-01", status: "live" },
     { date: "2026-12-02", status: "removed" },
     { date: "2026-12-03" },
+    { date: "2026-12-04", status: "rule" },
     { date: "2025-01-01", status: "live" },
   ];
-  const dates = new Set(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05"]);
+  const dates = new Set(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
   assert.deepEqual(chartMarkers(sig, dates), [
-    { time: "2026-12-01", status: "live", text: "買點", color: "--on" },
-    { time: "2026-12-05", status: "paper", text: "模擬", color: "--warn" },
+    { time: "2026-12-01", status: "live", text: "訊號", color: "--on", shape: "arrowUp" },
+    { time: "2026-12-04", status: "rule", text: "規則", color: "--muted", shape: "circle" },
+    { time: "2026-12-05", status: "paper", text: "模擬", color: "--warn", shape: "arrowUp" },
   ]);
+  assert.ok(!chartMarkers(sig, dates).some((m) => m.text === "買點"));
   assert.deepEqual(chartMarkers(undefined, dates), []);
-  assert.equal(chartMarkers(sig).length, 3);  // 不給日期就不過濾日期
+  assert.equal(chartMarkers(sig).length, 4);
 });
 
 test("重新開始的確認框說清楚會怎樣", () => {
@@ -113,15 +230,33 @@ test("重新開始的確認框說清楚會怎樣", () => {
   assert.match(restartConfirm("5", null), /開始那天起的紀錄/);
 });
 
+test("回測短標照 API 的 sources，不寫死（輕-5）", () => {
+  assert.equal(backtestTag(undefined), "（修正前的算法）");
+  assert.equal(backtestTag({ backtest: { engine: "legacy" } }), "（修正前的算法）");
+  assert.equal(backtestTag({ backtest: { engine: "fixed" } }), "（修正後的算法）");
+  assert.ok(!read("frontend/src/views/PaperView.vue").includes("（修正前的算法）</span>"));
+});
+
 test("資料暫停公告取代「晚上 8 點以後再看」", () => {
   const f = { datasets: { prices: { date: "2026-12-18" } }, expected: "2026-12-21", stale: true,
     notice: { text: "網站的每日資料更新暫停到 1 月。", data_paused: true } };
   assert.equal(noticeText(f), "網站的每日資料更新暫停到 1 月。");
   assert.equal(staleText(f), "網站的每日資料更新暫停到 1 月。");
   assert.doesNotMatch(staleText(f), /晚上 8 點/);
-  // 沒有公告：照舊
   const g = { ...f, notice: null };
   assert.equal(noticeText(g), "");
   assert.match(staleText(g), /晚上 8 點/);
   assert.equal(staleText({ ...g, stale: false, expected: "2026-12-18" }), "");
+  // 公告本文不寫第 1 題那句（輕-2）
+  assert.doesNotMatch(NOTICE.text, /那一題|00631L/);
+});
+
+test("策略回測頁：沒有「實際下單＝用真錢照做」，狀態 live 顯示「規則」，b1／b6 放在對應位置（中-5）", () => {
+  const v = read("frontend/src/views/DetailsView.vue");
+  assert.ok(!v.includes("用真錢照做"));
+  assert.ok(!v.includes("實際下單只有 QQQ"));
+  assert.match(v, /const STATUS = \{ live: "規則",/);
+  assert.match(v, /decisionItem\(d\.value\?\.decisions, "b1"\)/);
+  assert.match(v, /decisionItem\(d\.value\?\.decisions, "b6"\)/);
+  assert.ok(!v.includes("從登記日起 6 個月"));  // 輕-8：期限照每一列的登記日和到期日
 });

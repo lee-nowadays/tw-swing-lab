@@ -14,7 +14,7 @@
         <div v-if="chartError" class="error sub">{{ chartError }}</div>
         <template v-if="chart">
           <div class="sub"><strong>{{ chart.stock_id }} {{ chart.name }}</strong></div>
-          <div class="muted small">藍線 20 日線、琥珀線 60 日線。箭頭只畫還在算的型態：藍色「買點」是實際下單的，琥珀色「模擬」只在模擬帳戶裡跑、不是買進建議；已經移除的型態不畫。K 線紅漲綠跌。</div>
+          <div class="muted small">藍線 20 日線、琥珀線 60 日線。箭頭只畫還在算的型態：藍色「訊號」是照規則每天算的型態，琥珀色「模擬」只在模擬帳戶裡跑、不是買進建議；0050／00631L 上的灰色圓點「規則」是那天 ETF 換檔規則的狀態，不是買點，也不是對你真錢的建議；已經移除的型態不畫。K 線紅漲綠跌。</div>
           <StockChart :data="chart" />
         </template>
       </div>
@@ -25,7 +25,7 @@
       <div class="card rules-list">
         <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
         <div><span class="chip">台股個股</span>
-          <template v-if="liveNames.length">實際下單的型態：{{ liveNames.join("、") }}。</template>
+          <template v-if="liveNames.length">照規則每天算的型態：{{ liveNames.join("、") }}。</template>
           <template v-if="paperPats.length">模擬實驗中（模擬帳戶每天照跑，還不是真錢的建議）：<template v-for="(p, i) in paperPats" :key="p.name">{{ i ? "、" : "" }}{{ p.name }}<template v-if="p.experiment">（{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期）</template></template>，每天照自己的條件列出，跟大盤強弱無關。</template>
           <template v-if="!liveNames.length && !paperPats.length">目前沒有在算的型態，個股那份先空著。</template>
           <template v-if="removedNames.length">已移除（每天不算）：{{ removedNames.join("、") }}。</template>
@@ -113,8 +113,9 @@
         </div>
         <p class="muted note">
           「今天」是 {{ us.date || "—" }} 美股收盤算出的建議部位。回測已扣手續費和股息預扣稅；{{ us.backtest.note }}
-          實際下單只有 QQQ 200 日線；QLD 波動度版是模擬實驗；TQQQ 波動度版已移除，每天不算，只留這一行歷史數字對照。
+          QQQ 200 日線是規則（「今天」是規則的建議部位，不是對你真錢的建議）；QLD 波動度版是模擬實驗；TQQQ 波動度版已移除，每天不算，只留這一行歷史數字對照。這些美股數字是之前研究時算的，還沒在 1 月重新驗證。
         </p>
+        <p v-if="b6" class="card plan"><strong>{{ b6.title }}</strong> <span class="kept st-bucket">{{ b6.label }}</span><br />{{ b6.text }}</p>
         <div v-if="usSeries.length" class="card">
           <div class="muted small">QQQ（藍）與 200 日線（琥珀）</div>
           <LineChart :series="usSeries" :height="220" />
@@ -139,8 +140,9 @@
         </div>
         <div v-if="!Object.keys(shownPatterns).length" class="muted prow static">還沒有完整資料的回測結果。</div>
       </div>
+      <p v-if="b1" class="card plan"><strong>{{ b1.title }}</strong> <span class="kept st-bucket">{{ b1.label }}</span><br />{{ b1.text }}</p>
       <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
-      <p class="muted note">{{ src.backtest }}年化：2015–21／2022 後；跌幅是 2022 後。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態只有四種：實際下單＝用真錢照做；模擬實驗＝模擬帳戶每天照跑，從登記日起 6 個月，期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除、不延期；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
+      <p class="muted note">{{ src.backtest }}年化：2015–21／2022 後；跌幅是 2022 後。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態只有四種：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（每一列寫了登記日和到期日），期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
     </section>
   </div>
 </template>
@@ -154,6 +156,7 @@ import LineChart from "../components/LineChart.vue";
 import StockChart from "../components/StockChart.vue";
 import { api, money, pct, price, sign } from "../api.js";
 import plansJson from "../plans.json";
+import { decisionItem } from "../site.js";
 
 const route = useRoute();
 const fromStock = computed(() => !!route.query.stock);
@@ -176,9 +179,10 @@ const usSeries = computed(() => {
 });
 
 const bt = (p, period, key) => p.backtest?.[period]?.[key] ?? null;
-// 狀態只有四種：live＝實際下單、paper＝模擬實驗（有登記日和 6 個月期限）、benchmark＝基準、removed＝移除。
+// 狀態只有四種：live＝規則（網站每天照算、模擬裡照跑；不是對真錢的建議）、paper＝模擬實驗（有登記日和期限）、
+// benchmark＝基準、removed＝移除。
 // 後端已經把舊的回測結果（live／watch／out 或只有 kept）換好，也把移除的型態拿掉；這裡再保險一次
-const STATUS = { live: "實際下單", paper: "模擬實驗", benchmark: "基準", removed: "移除" };
+const STATUS = { live: "規則", paper: "模擬實驗", benchmark: "基準", removed: "移除" };
 const statusOf = (p) => (p && STATUS[p.status] ? p.status : p?.kept ? "live" : "removed");
 const shownPatterns = computed(() => Object.fromEntries(Object.entries(d.value?.patterns || {})
   .filter(([, p]) => statusOf(p) !== "removed")));
@@ -194,6 +198,9 @@ const src = computed(() => ({
 }));
 // 「七成跟規則、三成 0050」：模擬帳戶拿掉了，回測數字（plans.json）留成核心加衛星旁邊的對照線
 const refLine = computed(() => plansJson.plans?.seventy || null);
+// 代定事項放在對應的位置：b1（兩個新策略實驗延長）放型態回測、b6（QQQ 有沒有照做）放美股（後端 config/site_notice.json）
+const b1 = computed(() => decisionItem(d.value?.decisions, "b1"));
+const b6 = computed(() => decisionItem(d.value?.decisions, "b6"));
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
 const etfText = computed(() => {
   const r = d.value?.etf_rule;

@@ -13,21 +13,39 @@
       </p>
     </header>
     <div v-for="b in banners" :key="b" class="banner">{{ b }}</div>
-    <!-- 持倉和賣出紀錄都是空的：先登記券商裡的庫存，不出買單 -->
+    <!-- 你不在的時候兩位代定的事（T-decisions-v3 定稿文字，config/site_notice.json） -->
+    <details class="card decide">
+      <summary><strong>{{ decide.header }}</strong></summary>
+      <dl>
+        <template v-for="x in decide.items" :key="x.key">
+          <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
+          <dd>{{ x.text }}</dd>
+        </template>
+      </dl>
+    </details>
+    <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記，不出買單 -->
     <div v-if="register" class="card">
-      <h2 class="inline">先登記你券商裡現在有的股票</h2>
-      <p class="plan">網站還不知道你券商裡有什麼。照券商 App 裡的庫存，把每一檔的股數和成本登記到持倉，網站才會照你手上真的有的東西提醒；登記好之前，這頁不會算要買什麼。</p>
-      <div class="acts"><button class="primary" @click="router.push('/holdings')">照券商庫存登記</button></div>
+      <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
+      <p class="plan">{{ registerText(registerKind) }}</p>
+      <div class="acts">
+        <button class="primary" @click="router.push('/holdings')">照券商庫存登記</button>
+        <button @click="markRegistered">台股都登記完了</button>
+      </div>
     </div>
-    <!-- 第 1 題沒答：規則轉進場也先不新買 00631L -->
-    <p v-if="holdEntry" class="card plan">{{ data.q1?.wait_text || "規則轉進場了，但你還沒選比例，照你的預設先不新買 00631L。" }}</p>
+    <!-- ETF 換檔規則現在的狀態：只是資訊，網站不對你真錢的 0050／00631L 出買賣卡（協調者裁定） -->
+    <div class="card">
+      <h2 class="inline">{{ rule.title }}</h2>
+      <p class="plan">{{ rule.line }}</p>
+      <p class="muted plan">{{ rule.dateText }}</p>
+      <p class="caution plan">{{ rule.note }}</p>
+    </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
     <div v-if="done" class="card">
       <p class="plan">{{ done.text }}</p>
       <template v-if="pnlAsk">
-        <p class="plan">要把這筆{{ done.pnl >= 0 ? "賺" : "賠" }}的錢算進{{ pnlAsk.label }}嗎？算進去：本金從 {{ pnlAsk.unit }}{{ money(pnlAsk.from) }} 變成 {{ pnlAsk.unit }}{{ money(pnlAsk.to) }}，網站照你實際有的錢算。不要：本金不變，{{ done.pnl < 0 ? `之後網站會叫你另外拿 ${pnlAsk.unit}${money(-done.pnl)} 補回去買` : "多賺的錢網站不會拿去買" }}。<template v-if="done.kind === 'swap'">今天換檔要買的股數兩種都一樣。</template></p>
+        <p class="plan">要把這筆{{ done.pnl >= 0 ? "賺" : "賠" }}的錢算進{{ pnlAsk.label }}嗎？算進去：本金從 {{ pnlAsk.unit }}{{ money(pnlAsk.from) }} 變成 {{ pnlAsk.unit }}{{ money(pnlAsk.to) }}，網站照你實際有的錢算。不要：本金不變。</p>
         <div class="acts">
-          <button class="primary" @click="takePnl(true)">算進去（建議）</button>
+          <button class="primary" @click="takePnl(true)">算進去</button>
           <button @click="takePnl(false)">不要</button>
         </div>
       </template>
@@ -125,23 +143,8 @@
       </div>
     </template>
 
-    <!-- 每年 1 月調回配法 -->
-    <div v-if="rebal" class="card">
-      <h2 class="inline">1 月：把配法調回來</h2>
-      <p class="plan">一年漲跌下來，兩檔的比例會跑掉。{{ shortDate(rebal.day) }} 照當時的市值算好了，這個月都照這個做：</p>
-      <ul class="plan">
-        <li>賣 {{ rebal.s.id }} {{ lotsText(rebal.s.shares) }}（約 NT${{ money(rebal.s.value) }}）{{ rebal.sellLeft > 0 ? "" : "：記好了" }}</li>
-        <li>買 {{ rebal.b.id }} {{ lotsText(rebal.b.shares) }}（約 NT${{ money(rebal.b.value) }}）{{ rebal.buyDone ? "：記好了" : "" }}</li>
-      </ul>
-      <p class="muted plan">上面「要賣」「要買」的卡片就是這兩張單。成交後在卡片上按「我賣了」「我買了」登記，兩張都登記好網站會自動算調好；沒在網站登記也調好了，就按下面。</p>
-      <div class="acts"><button class="primary" @click="markRebalanced">今年調好了</button></div>
-    </div>
-
-    <p v-for="w in coreWaits" :key="w.id" class="card muted">
-      {{ w.id }} 分 4 週買：已經買了約 NT${{ money(w.have) }}，下一批 {{ shortDate(w.next) }} 起再買。
-    </p>
-    <p v-if="!register && !sellCards.length && !buys.length && data.ready && !coreWaits.length && !rebal" class="card muted">
-      {{ holdings.length ? "沒有要賣的，也沒有要買的。照舊拿著就好。" : "沒有要賣的。填下面的本金，網站會算出現在該買多少。" }}
+    <p v-if="!register && !sellCards.length && !buys.length && data.ready" class="card muted">
+      {{ holdings.length ? "沒有要賣的，也沒有要買的。" : "沒有要賣的。" }}0050／00631L 網站不出買賣卡，規則的狀態看上面。
     </p>
 
     <!-- 我的錢 -->
@@ -158,7 +161,7 @@
         <span class="muted">美元</span>
       </label>
       <div class="plans">
-        <strong class="legend">台股的錢怎麼分</strong>
+        <strong class="legend">網站算數字用的配法</strong>
         <p class="plan">{{ planNow.current }}</p>
         <div v-for="x in planNow.parts" :key="x.text" class="planopt">
           <span class="chip">{{ x.bucket }}</span>
@@ -170,12 +173,11 @@
       </div>
       <div class="realmoney">
         <strong>你的真錢</strong> <span class="chip">你說的</span>
-        <p class="plan">{{ realMoneyLine() }}</p>
+        <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
       </div>
-      <label class="check"><input v-model="stage" type="checkbox" /> ETF 剛開始買時分 4 週買（每週買四分之一）</label>
       <p v-if="twLeft" class="muted plan">{{ twLeft }}</p>
       <p v-if="usLeft" class="muted plan">{{ usLeft }}</p>
-      <p class="muted plan">{{ planText }}股數已經扣掉手續費。本金和配法存在網站上，換手機也一樣。</p>
+      <p class="muted plan">{{ planText }}本金存在網站上，換手機也一樣。</p>
       <label class="capital">
         <span>手續費折扣</span>
         <input v-model.lazy="feeDiscount" type="number" inputmode="decimal" min="0.1" max="100" step="0.05" />
@@ -212,14 +214,14 @@
       </div>
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
-    <p class="muted note">藍色＝拿 00631L／持有 QQQ，灰色＝拿 0050／QQQ 放現金，琥珀色＝在界線附近，還沒換。條上中間那條線是 200 日線。</p>
+    <p class="muted note">藍色＝規則進場（台股規則拿 00631L／QQQ 規則持有），灰色＝規則出場（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。這些都是規則的狀態，不是對你真錢的建議。</p>
 
     <!-- 說明 -->
     <details class="card help">
       <summary>第一次下單要準備什麼？</summary>
       <ul>
         <li>要先開<b>證券戶</b>（在券商開，例如用手機 App 開戶）和<b>交割戶</b>（綁定的銀行帳戶，買股票的錢從這裡扣）。開好通常要幾天。</li>
-        <li>00631L 是槓桿型 ETF：第一次買之前，要先在券商簽<b>槓桿型 ETF 風險預告書</b>，券商可能還會確認你的交易經驗。一開戶就先辦好、問券商確定買得了，不要等換檔那天賣了 0050 才發現買不了。</li>
+        <li>00631L 是槓桿型 ETF：要買之前，要先在券商簽<b>槓桿型 ETF 風險預告書</b>，券商可能還會確認你的交易經驗。</li>
         <li>在券商 App 下單時選：<b>現股</b>（不要選融資、融券）、<b>限價</b>、<b>ROD</b>（當天有效）。</li>
         <li>1,000 股以上用「整股」下單；不到 1,000 股的部分用「零股」另外下一張單。例如「買 2 張＋零股 692 股」就是兩張單。</li>
         <li>美股 QQQ 要另外開複委託或美股券商帳戶，是選做的，沒有也沒關係。</li>
@@ -230,12 +232,10 @@
       <ul>
         <li>買賣訊號都用收盤價算，<b>隔天才下單</b>。每張卡片都寫好了要下哪幾張單、什麼時間、價格填多少，照著做就好。</li>
         <li><b>整股</b>（1,000 股的倍數）8:30 到 9:00 就能先掛單；<b>零股</b>（不到 1,000 股的部分）要 9:00 以後用「盤中零股」下，只能掛限價。例如「2 張＋零股 692 股」就是兩張單。</li>
-        <li><b>買 ETF</b>：限價填「收盤價加約 2%」（已經對齊券商能填的價格）。當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算），不要自己往上追。</li>
         <li><b>賣</b>：限價填「收盤價減約 2%」，確保賣掉，成交還是照當時的市價。開盤後還沒賣掉，整股改市價、零股改成當時的買價。</li>
-        <li><b>換檔那天</b>（0050 和 00631L 互換）：先賣，賣出成交後同一天就用拿回的錢買另一檔。要賣多少在換檔那天就算好，之後不會變。</li>
+        <li>0050、00631L 網站不出買賣卡：上面只寫 ETF 換檔規則現在的狀態，不是對你真錢的建議。</li>
         <li>停損是看「收盤價」：收盤跌破，網站隔天提醒你賣。隔天開盤如果跳空大跌，實際虧的會比停損價多。</li>
         <li>券商顯示成交後才按「我買了」「我賣了」，照成交回報填股數和價格。網站才會知道你手上有什麼，該賣的時候提醒你。</li>
-        <li>每年 1 月，網站會算一次兩檔要怎麼調回現在的比例，那個月都照那一次的數字做。</li>
         <li>美股 QQQ 要用複委託或美股券商帳戶買，開盤是台北時間晚上。</li>
       </ul>
     </details>
@@ -243,9 +243,9 @@
       <summary>看不懂的詞</summary>
       <dl>
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
-        <dt>跟規則的那份</dt><dd>台股的錢裡跟著 200 日線換檔的部分：加權在線上拿 00631L，線下拿 0050。</dd>
-        <dt>一直拿的那份</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
-        <dt>配法</dt><dd>上面兩份各佔多少。現在是一半一半；比例 1 月由你選。</dd>
+        <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是進場狀態（規則拿 00631L），下 2% 以下是出場狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
+        <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
+        <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議，比例 1 月由你選。</dd>
         <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
         <dt>200 日線</dt><dd>過去 200 個交易日（大約一年）收盤價的平均。指數在它上面，通常代表長期往上。</dd>
@@ -266,24 +266,27 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
-import { addDays, todayTaipei, twDay, twSession, usSession } from "../when.js";
-import { loadSettings, netSale, normDiscount, settings, sharesFor } from "../settings.js";
+import { todayTaipei, twDay, twSession, usSession } from "../when.js";
+import { loadSettings, normDiscount, settings, sharesFor } from "../settings.js";
 import { addPnl, recordSale } from "../sell.js";
-import { buyLimit, stockLimit, buySteps, lotsText, sellSteps } from "../orders.js";
+import { stockLimit, buySteps, lotsText, sellSteps } from "../orders.js";
 import { paperPatternText, splitStockPicks, stocksPlanNote } from "../picks.js";
-import { LEGACY_SEEN, PLAN_W, blocksBuy, buyTarget, entryHeld, needsRegister, planInfo, planKey, realMoneyLine } from "../site.js";
+import {
+  LEGACY_SEEN, PLAN_W, decisionsView, dropRealMoneyEtf, etfRuleCard, planInfo, planKey, realMoneyLine,
+  registerDoneConfirm, registerState, registerText, twRuleWord,
+} from "../site.js";
 import PLAN_STATS from "../plans.json";
 
 const ETFS = new Set(["0050", "00631L"]);
-// 配法（PLAN_W 在 site.js）：只剩現況 half 的唯讀顯示，比例 1 月由使用者選；之前選了舊配法的照原本的算，不自動改
+// 配法（PLAN_W 在 site.js）：只是網站算回測和風險數字的假設，唯讀；比例 1 月由使用者選
+// 協調者裁定（12/21）：0050／00631L 不出任何買賣卡，賣出卡、買進卡最後都過 site.js dropRealMoneyEtf
 const STOCK_W = 0.06;
-const ETF_NAMES = { "0050": "元大台灣50", "00631L": "元大台灣50正2" };
 const QQQ_FAMILY = new Set(["QQQ", "QLD", "TQQQ"]);
 const MAX_STOCKS = 5;
 
@@ -298,7 +301,7 @@ const trades = ref([]);
 const tradesFailed = ref("");
 const sellForm = ref({}); // 每張賣出卡片自己的「賣了幾股、多少錢」，一開始是空的，照券商成交回報填
 
-// 本金、配法、換檔紀錄：存在網站上（settings.js），換裝置也一樣
+// 本金、配法：存在網站上（settings.js），換裝置也一樣
 const field = (k) => computed({ get: () => settings[k] ?? "", set: (v) => { settings[k] = v === "" || v == null ? null : Number(v); } });
 const capital = field("capital");
 const usCapital = field("capital_us");
@@ -311,9 +314,9 @@ const stocksOn = computed(() => plan.value === "stocks");
 const months = (days) => Math.round(days / 30.4);
 const planText = computed(() => {
   const w = W.value;
-  if (plan.value === "stocks") return `台股的錢：七成照 ETF 換檔規則；個股每檔約 6%，最多 5 檔；沒用到的放著。${liveStockPatterns.value ? "" : "現在沒有實際下單的個股型態，網站不會叫你買個股，個股那份先放著。"}`;
-  if (!w.base) return "台股的錢：全部跟規則。";
-  return `台股的錢：${Math.round(w.rule * 10)} 成跟規則、${Math.round(w.base * 10)} 成一直拿 0050，每年 1 月調回。`;
+  if (plan.value === "stocks") return `網站算數字時：七成照 ETF 換檔規則；個股每檔約 6%，最多 5 檔。${liveStockPatterns.value ? "" : "現在沒有照規則每天算的個股型態，網站不會叫你買個股。"}`;
+  if (!w.base) return "網站算數字時：全部照 ETF 換檔規則。";
+  return `網站算數字時：${Math.round(w.rule * 10)} 成照 ETF 換檔規則、${Math.round(w.base * 10)} 成一直拿 0050（模擬裡每年 1 月調回）。`;
 });
 // 現況配法的回測數字（plans.json）：標明是修正前的算法
 const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
@@ -323,7 +326,6 @@ const planStat = computed(() => {
   return `回測每年平均 ${pct(p.all.cagr, 0)}；最慘從高點跌 ${(Math.abs(p.all.max_drawdown) * 100).toFixed(0)}%，${p.worst_year.year} 年整年 ${pct(p.worst_year.return, 0)}，最久 ${months(p.longest_underwater_days)} 個月沒回到高點（資料到 ${p.data_through}）。${backtestSource.value}`;
 });
 const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
-const stage = computed({ get: () => settings.stage4 !== false, set: (v) => { settings.stage4 = !!v; } });
 const cap = computed(() => Number(capital.value) || 0);
 const usCap = computed(() => Number(usCapital.value) || 0);
 
@@ -332,7 +334,7 @@ async function load(fresh = false) {
   error.value = "";
   const [t, h, tr] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), api.get("/trades"), loadSettings(fresh)]);
   trades.value = tr.status === "fulfilled" ? tr.value : [];
-  // 換檔和調回賣了多少是看賣出紀錄算的：讀不到就不能當成「還沒賣」，不然會叫人再賣一次
+  // 讀不到賣出紀錄：已經賣掉的合計先不算
   tradesFailed.value = tr.status !== "fulfilled" ? tr.reason.message : "";
   if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
   // 讀不到持倉時不能當成空手，不然會叫人把已經買的再買一次
@@ -368,10 +370,7 @@ const banners = computed(() => {
   } else if (d?.ready && (d.stale || twFailed.value)) {
     out.push(`台股${twFailed.value ? `每天的更新沒跑完（${timeOf(twFailed.value)}）` : "每天的更新好像停了"}：現在看到的是 ${shortDate(d.date)} 收盤的資料，最新應該是 ${shortDate(d.expected)}。要買的先等；已經該賣的照樣賣。晚上 8 點以後再打開看看。${cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""}`);
   }
-  if (d?.ready && d.core?.target && !pricesOk.value) {
-    out.push(`這次更新沒抓到 0050 或 00631L 的價格（資料 ${shortDate(d.date)}），今天 ETF 先不要動，晚上 8 點以後再打開看看。`);
-  }
-  if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），換檔和 1 月調回先不要動，過幾分鐘重新整理。`);
+  if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），已經賣掉的合計先不算，過幾分鐘重新整理。`);
   const u = d?.us;
   if (u && (u.stale || usFailed.value)) {
     out.push(`美股${usFailed.value ? `的更新沒跑完（${timeOf(usFailed.value)}）` : "的更新好像停了"}：現在看到的是 ${shortDate(u.date)} 收盤的資料，最新應該是 ${shortDate(u.expected)}。要買的先等；已經該賣的照樣賣。早上 7 點以後再打開看看。`);
@@ -393,166 +392,37 @@ const heldStockIds = computed(() => new Set(twHold.value.filter((h) => !ETFS.has
 const sellingIds = computed(() => new Set((data.value?.alerts || []).filter((a) => !ETFS.has(a.stock_id)).map((a) => a.stock_id)));
 const heldStockCount = computed(() => [...heldStockIds.value].filter((id) => !sellingIds.value.has(id)).length);
 const slotsLeft = computed(() => (stocksOn.value ? Math.max(0, MAX_STOCKS - heldStockCount.value) : 0));
-// 用買進成本算「已經投入多少」：賠掉的錢不會被當成還能再買，不會越跌越加碼
+// 用買進成本算「已經投入多少」
 const costOf = (h) => h.shares * (h.cost ?? h.close ?? 0);
-const valueOf = (h) => h.shares * (h.close ?? h.cost ?? 0);
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
-// 同一檔的每一筆，先買的排前面（賣的時候先賣舊的）
-const lotsOf = (id) => twHold.value.filter((h) => h.stock_id === id)
-  .sort((a, b) => (a.bought_on || "").localeCompare(b.bought_on || "") || a.id - b.id);
-const sharesOf = (id) => sum(lotsOf(id).map((h) => h.shares));
-// 換檔、調回賣了多少：直接看賣出紀錄（換檔那天以後賣的那一檔都算），在持倉頁記的、刪掉重記的都對得上
-const soldSince = (id, day) => trades.value.filter((t) => t.market !== "us" && t.stock_id === id && (t.sold_on || "") >= (day || ""));
-const soldToday = (id) => trades.value.some((t) => t.stock_id === id && t.sold_on === todayTaipei());
-const since = (id, day) => twHold.value.filter((h) => h.stock_id === id && (h.bought_on || "") >= (day || ""));
 
-// ---------- 核心 ETF ----------
-const T = computed(() => data.value?.core?.target || null);
-// 第 1 題（比例選好前規則轉進場要不要先買 00631L）：沒答＝wait，先不新買 00631L。讀不到當成 wait
-const q1Mode = computed(() => data.value?.q1_mode ?? "wait");
-const holds00631L = computed(() => sharesOf("00631L") > 0);
-// 新買的照哪一檔：規則是 00631L、第 1 題沒答、手上還沒有 00631L → 0050
-const buyT = computed(() => buyTarget(T.value, q1Mode.value, holds00631L.value));
-// 持倉和賣出紀錄都是空的：先登記，不出買單
-const register = computed(() => needsRegister({ holdings: holdings.value, trades: trades.value, tradesFailed: !!tradesFailed.value }));
-const holdEntry = computed(() => !!(data.value?.ready && !register.value && !swap.value && entryHeld(T.value, q1Mode.value, holds00631L.value)));
-const px = computed(() => data.value?.core?.prices || {});
-const pricesOk = computed(() => !!(data.value?.ready && T.value && px.value["0050"] > 0 && px.value["00631L"] > 0));
-const thisYear = computed(() => todayTaipei().slice(0, 4));
-// 「跟規則的那份」現在在哪一檔。存過就用存的；沒存過從持倉推：有 00631L 就是 00631L；
-// 配法沒有一直拿的 0050 時，手上有 0050 就是 0050；其他照今天的規則
-const sleeve = computed(() => {
-  if (settings.sleeve) return settings.sleeve;
-  if (sharesOf("00631L") > 0) return "00631L";
-  const held0050 = sum(lotsOf("0050").map((h) => Math.max(costOf(h), valueOf(h))));
-  // 手上的 0050 比「一直拿的那份」多出一截：多的那部分就是跟規則的那份，現在在 0050
-  if (held0050 > 0 && (W.value.base === 0 || (cap.value > 0 && held0050 > W.value.base * cap.value * 1.05))) return "0050";
-  return buyT.value;
-});
-const swap = computed(() => (settings.core_swap?.to ? settings.core_swap : null));
-const swapSold = computed(() => (swap.value ? sum(soldSince(swap.value.from, swap.value.day).map((t) => t.shares)) : 0));
-// 換檔拿回的錢（扣掉手續費和證交稅）；carry 是規則換回去時，上一次換檔還沒用掉的錢
-const swapAmount = computed(() => {
-  const sw = swap.value;
-  if (!sw) return 0;
-  const got = sum(soldSince(sw.from, sw.day).map((t) => netSale(t.stock_id, t.shares, t.price)));
-  // 多賣的（例如把一直拿的那份也賣了）不算進換檔要買回的錢，留給你自己決定
-  const k = swapSold.value > (sw.plan || 0) && sw.plan > 0 ? sw.plan / swapSold.value : 1;
-  return Math.round((sw.carry || 0) + got * k);
-});
-const swapPending = computed(() => {
-  const sw = swap.value;
-  return sw ? Math.max(0, Math.min((sw.plan || 0) - swapSold.value, sharesOf(sw.from))) : 0;
-});
-const swapLeft = computed(() => {
-  const sw = swap.value;
-  return sw ? swapAmount.value - sum(since(sw.to, sw.day).map(costOf)) : 0;
-});
-
-// 換檔和 1 月調回：只在那一天算一次，存起來；之後照存的數字做，不會每天變
-// 回傳要改的設定（沒有要改就是 null），下面的 watch 套上去
-const coreUpdate = computed(() => {
-  const d = data.value;
-  if (!d || loading.value || !settings.synced || !pricesOk.value || tradesFailed.value) return null;
-  const t = T.value, w = W.value, sw = swap.value, today = todayTaipei();
-  const wait = blocksBuy("00631L", q1Mode.value);
-  if (!sw) {
-    const holdsEtf = sharesOf("0050") + sharesOf("00631L") > 0;
-    if (!settings.sleeve && holdsEtf) return { sleeve: sleeve.value };
-    if (sleeve.value === t) return rebalUpdate();
-    // 第 1 題沒答：規則轉進場也不出 0050→00631L 的換檔，0050 照舊拿著（00631L 出場照舊）
-    if (t === "00631L" && wait) return null;
-    const from = sleeve.value;
-    // 00631L 全部賣；0050 只賣跟規則的那份（一直拿的那份留著）
-    const n = from === "00631L" ? sharesOf("00631L") : Math.round(sharesOf("0050") * w.rule / (w.rule + w.base));
-    if (!(n > 0)) return { sleeve: t };
-    return { sleeve: from, rebal: null, core_swap: { from, to: t, plan: n, carry: 0, day: today } };
-  }
-  // 換到 00631L 的換檔還沒做完、第 1 題沒答：當成規則回到 0050（還沒賣就取消；已經賣了就把錢買回 0050）
-  const goal = sw.to === "00631L" && wait ? "0050" : t;
-  if (sw.to !== goal) {
-    // 換到一半，規則又換回去：還沒賣就取消；已經賣了，就把剛買的（和還沒用的錢）換回來
-    if (!(swapAmount.value > 0)) return { core_swap: null, sleeve: sw.from };
-    const got = since(sw.to, sw.day);
-    return { sleeve: sw.to, core_swap: { from: sw.to, to: goal, plan: sum(got.map((h) => h.shares)),
-      carry: Math.max(0, Math.round(swapAmount.value - sum(got.map(costOf)))), day: today } };
-  }
-  if (swapPending.value <= 0 && swapLeft.value <= Math.max(swapAmount.value * 0.05, px.value[sw.to])) return { sleeve: sw.to, core_swap: null };
-  return null;
-});
-// 每年 1 月：照當時的市值，把兩檔調回配法的比例。算一次存起來，這個月照著做
-function rebalUpdate() {
-  const w = W.value, y = thisYear.value;
-  if (T.value !== "00631L" || !(w.base > 0) || todayTaipei().slice(5, 7) !== "01") return null;
-  if (settings.rebalanced === y || settings.rebal?.year === y) return null;
-  const v = { "0050": sharesOf("0050") * px.value["0050"], "00631L": sharesOf("00631L") * px.value["00631L"] };
-  const total = v["0050"] + v["00631L"];
-  if (!(total > 0)) return { rebalanced: y };
-  const diff = total * w.rule / (w.rule + w.base) - v["00631L"]; // 00631L 還差多少（負的是多了）
-  if (Math.abs(diff) < total * w.rule * 0.05) return { rebalanced: y };
-  const out = diff > 0 ? "0050" : "00631L", into = diff > 0 ? "00631L" : "0050";
-  if (blocksBuy(into, q1Mode.value)) return null; // 第 1 題沒答：調回也不新買 00631L
-  const n = Math.min(sharesOf(out), Math.ceil(Math.abs(diff) / px.value[out]));
-  const got = netSale(out, n, px.value[out]);
-  return { rebal: { year: y, day: todayTaipei(), rows: [
-    { side: "sell", id: out, shares: n, close: px.value[out], value: Math.round(n * px.value[out]) },
-    { side: "buy", id: into, shares: sharesFor(got, buyLimit(into, px.value[into])), close: px.value[into], value: Math.round(got) },
-  ] } };
+// ---------- ETF 換檔規則的狀態（只是資訊） ----------
+const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
+const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
+// 代定事項（頁首、各項、真錢那句）：API 讀不到就用 site.js 內建的
+const decide = computed(() => decisionsView(data.value?.decisions));
+// 台股持倉沒登記完（只看台股 ETF＋個股；按「台股都登記完了」之前都算沒登記完）：先登記，不出買單
+const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
+const register = computed(() => registerKind.value !== null);
+function markRegistered() {
+  if (window.confirm(registerDoneConfirm(twHold.value.length))) settings.holdings_done = true;
 }
-watch(coreUpdate, (u) => { if (u) Object.assign(settings, u); });
-
-const rebal = computed(() => {
-  const r = settings.rebal;
-  if (!r || tradesFailed.value || blocksBuy(r.rows?.[1]?.id, q1Mode.value) || r.year !== thisYear.value || todayTaipei().slice(5, 7) !== "01" || settings.rebalanced === r.year || swap.value || T.value !== "00631L") return null;
-  const [s, b] = r.rows;
-  const boughtCost = sum(since(b.id, r.day).map(costOf));
-  return { ...r, sellLeft: Math.max(0, Math.min(s.shares - sum(soldSince(s.id, r.day).map((t) => t.shares)), sharesOf(s.id))), buyDone: boughtCost >= b.value * 0.9, s, b };
-});
-
-// 1 月調回：賣和買都登記了就自動算調好
-watch(() => rebal.value && rebal.value.sellLeft <= 0 && rebal.value.buyDone, (fin) => { if (fin) markRebalanced(); });
 
 // ---------- 要賣 ----------
 const sellCards = computed(() => {
   const d = data.value;
   if (!d) return [];
   const out = [];
-  const sw = swap.value;
-  if (sw && pricesOk.value && !tradesFailed.value && swapPending.value > 0 && !blocksBuy(sw.to, q1Mode.value)) {
-    const n = swapPending.value, close = px.value[sw.from];
-    const backPx = px.value[sw.to];
-    const est = swapAmount.value + netSale(sw.from, n, close);
-    const then = swapAmount.value > 0
-      ? `已經賣的部分，換回的錢在下面「要買」那張。剩下的 ${money(n)} 股賣出成交後，回這裡按「我賣了」，要買的股數會跟著加上去。`
-      : `賣出成交後，回這裡按「我賣了」，下面會出現買 ${sw.to} 要下哪幾張單（大約 ${money(sharesFor(est, buyLimit(sw.to, backPx)))} 股），同一天就買，不分批。賣的錢兩天後才進銀行，但今天就可以買，兩筆會同一天一起結算。${sw.to === "00631L" && !(sharesOf("00631L") > 0) ? "賣之前先確定：券商的槓桿型 ETF 風險預告書已經簽好、買得了 00631L，不然賣了 0050 會買不回來。" : ""}`;
-    const why = sw.from === "00631L"
-      ? "加權跌破 200 日線下 2%，規則換回 0050：跟規則的那份 00631L 全部賣掉，拿回的錢同一天買 0050。"
-      : W.value.base > 0
-        ? `加權站上 200 日線上 2%，規則換成 00631L：你的 0050 裡跟規則的那份（換檔那天算好是 ${money(sw.plan)} 股）賣掉換 00631L，一直拿的那份留著。`
-        : "加權站上 200 日線上 2%，規則換成 00631L：0050 全部賣掉，拿回的錢同一天買 00631L。";
-    out.push({ key: "swap", kind: "swap", stock_id: sw.from, name: ETF_NAMES[sw.from], market: "tw", shares: n, close,
-      lots: lotsOf(sw.from), why, progress: swapSold.value ? `已經賣了 ${money(swapSold.value)} 股，還要賣 ${money(n)} 股。` : "",
-      then,
-      steps: sellSteps({ id: sw.from, shares: n, close, day: twNext.value }) });
-  }
-  const r = rebal.value;
-  if (r && r.sellLeft > 0) {
-    out.push({ key: "rebal", kind: "rebal", stock_id: r.s.id, name: ETF_NAMES[r.s.id], market: "tw", shares: r.sellLeft, close: r.s.close,
-      lots: lotsOf(r.s.id), why: `1 月調回配法：${r.s.id} 這一年漲得比較多，賣掉多出來的部分，錢拿去買 ${r.b.id}（數字是 ${shortDate(r.day)} 算好的，這個月都照這個做）。`,
-      then: `賣出成交後，回這裡按「我賣了」，再用賣得的錢（約 NT$${money(r.b.value)}）買 ${r.b.id} ${lotsText(r.b.shares)}，同一天買。`,
-      steps: sellSteps({ id: r.s.id, shares: r.sellLeft, close: r.s.close, day: twNext.value }) });
-  }
-  // 個股和美股的賣出提醒照網站算的；0050／00631L 的換檔改由上面處理（照你的配法算要賣多少）
+  // 個股和美股的賣出提醒照網站算的；0050／00631L 不出（後端也不再發，這裡和最後的 dropRealMoneyEtf 再擋兩次）
   const byId = Object.fromEntries(holdings.value.map((h) => [h.id, h]));
   for (const a of d.alerts || []) {
-    if (ETFS.has(a.stock_id)) continue;
     const us = a.market === "us";
     const held = byId[a.holding_id]?.shares;
     out.push({ key: `s${a.holding_id}`, kind: "alert", holding_id: a.holding_id, stock_id: a.stock_id, name: a.name, market: us ? "us" : "tw",
       shares: held, close: a.close, pnl: a.pnl, why: a.messages.join("；"),
       steps: us ? [`${usSellWhen.value}・限價掛比現價低一點，確保賣掉。`] : sellSteps({ id: a.stock_id, shares: held, close: a.close, day: twNext.value }) });
   }
-  return out;
+  return dropRealMoneyEtf(out);
 });
 
 // ---------- 要買 ----------
@@ -565,7 +435,7 @@ const paperSignals = computed(() => stockSplit.value.paper);
 const unknownPicks = computed(() => stockSplit.value.unknown);
 const patternLine = computed(() => {
   const live = (data.value?.patterns || []).filter((p) => p.status === "live").map((p) => p.name);
-  return live.length ? `個股候選用實際下單的型態：${live.join("、")}。` : "";
+  return live.length ? `個股候選用照規則每天算的型態：${live.join("、")}。` : "";
 });
 const paperNote = computed(() => {
   const what = paperPatternText(data.value?.patterns);
@@ -574,68 +444,10 @@ const paperNote = computed(() => {
 const pickedStocks = computed(() => stockSplit.value.live.filter((p) => !heldStockIds.value.has(p.stock_id)));
 const extraPicks = computed(() => pickedStocks.value.slice(slotsLeft.value));
 
-// 還沒買滿的 ETF（照買進成本算，不會因為漲跌一直加碼或減碼；比例跑掉等 1 月調回）
-const etfPlan = computed(() => {
-  const out = { rows: [], waits: [] };
-  // 讀不到賣出紀錄時，1 月調回還沒做完就先不算缺口，免得叫你把剛賣的買回來
-  if (register.value || !pricesOk.value || swap.value || rebal.value || (tradesFailed.value && settings.rebal)) return out;
-  const t = buyT.value, w = W.value;
-  if (!(cap.value > 0)) {
-    if (!twHold.value.some((h) => ETFS.has(h.stock_id))) out.rows.push({ id: t, shares: null, batch: "" });
-    return out;
-  }
-  const want = { "0050": w.base * cap.value, "00631L": 0 };
-  want[t] += w.rule * cap.value;
-  // 還有多少錢可以買照買進成本算（加了本金就能照常買）；每一檔還差多少用成本和市值取大的（賠了不叫你補，漲了不叫你再買）
-  const avail = cap.value - sum(twHold.value.map(costOf));
-  if (avail <= cap.value * 0.05) return out;
-  const gaps = ["00631L", "0050"].map((id) => ({ id, want: want[id], have: sum(lotsOf(id).map((h) => Math.max(costOf(h), valueOf(h)))) }))
-    .map((g) => ({ ...g, gap: g.want - g.have })).filter((g) => g.want > 0 && g.gap > g.want * 0.05 && !blocksBuy(g.id, q1Mode.value));
-  const k = Math.min(1, avail / (sum(gaps.map((g) => g.gap)) || 1));
-  for (const g of gaps) {
-    const lim = buyLimit(g.id, px.value[g.id]);
-    let amount = g.gap * k, batch = `一次買足（這一檔目標約 NT$${money(g.want)}）`;
-    if (stage.value && g.have < g.want * 0.75) {
-      const last = lotsOf(g.id).map((h) => h.bought_on).filter(Boolean).sort().at(-1);
-      if (last && last > addDays(todayTaipei(), -7)) { out.waits.push({ id: g.id, have: g.have, next: addDays(last, 7) }); continue; }
-      const n = Math.min(4, Math.floor(g.have / (g.want / 4) + 0.5) + 1);
-      amount = Math.min(amount, g.want / 4);
-      batch = `分 4 週買的第 ${n} 批（這一檔目標約 NT$${money(g.want)}，每批約 NT$${money(g.want / 4)}）。回測裡分批只有大約 4 成的機會比一次買好，平均起來開始買的那一年少賺約 1.5%；好處是不會剛好全部買在最高點。`;
-    }
-    const shares = sharesFor(amount, lim);
-    if (shares > 0) out.rows.push({ id: g.id, shares, batch });
-  }
-  return out;
-});
-const coreWaits = computed(() => etfPlan.value.waits);
-
 const buys = computed(() => {
   const d = data.value;
   if (!d || register.value) return [];
   const rows = [];
-  const t = buyT.value;
-  const etfRow = (id, shares, extra) => ({ key: `core-${id}`, stock_id: id, name: ETF_NAMES[id], market: "tw", kind: "etf", etf: true,
-    close: px.value[id], shares, warn: id === "00631L" ? `00631L 是兩倍槓桿：漲跌大約是 0050 的兩倍，一天跌 20% 發生過。${sharesOf("00631L") > 0 ? "" : "第一次買之前，要先在券商簽好槓桿型 ETF 的風險預告書，券商可能還會確認你的交易經驗；先問券商確定買得了再下單。"}` : "",
-    to: `/details?stock=${id}`, ...extra });
-  const sw = swap.value;
-  if (sw && pricesOk.value && !tradesFailed.value && !blocksBuy(sw.to, q1Mode.value) && swapAmount.value > 0 && swapLeft.value > Math.max(swapAmount.value * 0.05, px.value[sw.to])) {
-    rows.push(etfRow(sw.to, sharesFor(swapLeft.value, buyLimit(sw.to, px.value[sw.to])), { same: swapPending.value > 0 || soldToday(sw.from), funded: true,
-      reason: `換檔：用賣掉拿回的錢買 ${sw.to}，一次買回不分批（還有約 NT$${money(swapLeft.value)} 要買）。` }));
-  }
-  const r = rebal.value;
-  if (r && !r.buyDone) {
-    rows.push(etfRow(r.b.id, r.b.shares, { same: r.sellLeft > 0 || soldToday(r.s.id), funded: true, fixed: true, close: r.b.close,
-      reason: `1 月調回配法：用賣掉 ${r.s.id} 的錢買 ${r.b.id}。` }));
-  }
-  for (const c of etfPlan.value.rows) {
-    const base = c.id === "0050" && t === "00631L";
-    rows.push(etfRow(c.id, c.shares, { batch: c.batch,
-      reason: base
-        ? "你的配法裡一直拿的那份 0050，不管規則怎麼換都拿著，每年 1 月調回比例。"
-        : c.id === "0050"
-          ? "跟規則的那份：加權指數在 200 日線下，規則是拿 0050，等站上 200 日線上 2% 再換 00631L。"
-          : "跟規則的那份：加權指數在 200 日線上，規則是拿 00631L，跌破 200 日線下 2% 再換回 0050。" }));
-  }
   // 美股：狀態是持有、手上還沒有 QQQ 就要買（不只轉強那一天）
   const u = d.us;
   const holdsQqq = usHold.value.some((h) => QQQ_FAMILY.has(h.stock_id));
@@ -652,7 +464,7 @@ const buys = computed(() => {
       reason: p.reason, close: p.close, stop: p.stop, shares: cap.value > 0 && p.close ? sharesFor(cap.value * STOCK_W, stockLimit(p.stock_id, p.close)) : null,
       to: `/details?stock=${p.stock_id}` });
   }
-  return rows;
+  return dropRealMoneyEtf(rows);
 });
 // 個股理由都一樣時（通常是同一個型態），寫一次就好，清單短一點
 const sharedReason = computed(() => {
@@ -678,17 +490,16 @@ function steps(b) {
 // ---------- 剩下多少錢 ----------
 const twLeft = computed(() => {
   if (!(cap.value > 0)) return "";
-  if (register.value) return "台股：還沒登記持倉，網站算不出已經買了多少，先照上面登記你券商裡的庫存。";
+  if (register.value) return "台股：持倉還沒登記完，網站算不出已經買了多少，先照上面登記你券商裡的庫存。";
   const invested = sum(twHold.value.map(costOf));
-  if (tradesFailed.value && (swap.value || settings.rebal)) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。讀不到賣出紀錄，換檔或調回的錢先不算，重新整理後再看。`;
   const now = sum(buys.value.filter((b) => b.market === "tw" && b.shares > 0 && !b.funded).map((b) => b.shares * b.close));
   const left = cap.value - invested - now;
   if (left < 0) return now ? `台股：已經買進約 NT$${money(invested)}（照買進成本算），加上這次要買的，超過本金約 NT$${money(-left)}。超過的部分先不要買。` : `台股：已經買進約 NT$${money(invested)}（照買進成本算），比本金多，不用再買。`;
   const funded = buys.value.find((b) => b.funded && b.shares > 0);
   if (funded && !now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。上面買 ${funded.stock_id} 的錢是賣掉換來的，不用另外拿錢。`;
   if (!now && left <= cap.value * 0.05) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），本金差不多都用上了。`;
-  if (!now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算），剩約 NT$${money(left)} 先放著${coreWaits.value.length ? "，等 ETF 下一批" : "。ETF 照現在的市值已經到目標，這次先不加碼，等價格回來或 1 月調回再看"}。`;
-  return `台股：已經買進約 NT$${money(invested)}（照買進成本算），這次要另外拿錢買約 NT$${money(now)}，剩約 NT$${money(left)} 先放著${stocksOn.value ? "，等有新的個股候選" : ""}${coreWaits.value.length ? "，等 ETF 下一批" : ""}。`;
+  if (!now) return `台股：已經買進約 NT$${money(invested)}（照買進成本算）。`;
+  return `台股：已經買進約 NT$${money(invested)}（照買進成本算），這次個股要另外拿錢買約 NT$${money(now)}。`;
 });
 const usLeft = computed(() => {
   if (!(usCap.value > 0)) return "";
@@ -752,7 +563,7 @@ async function markSold(s) {
   if (!(f?.shares > 0) || !(f?.price > 0)) { alert("填賣了幾股和成交價（照券商的成交回報）"); return; }
   const max = s.lots ? sum(s.lots.map((h) => h.shares)) : s.shares;
   if (f.shares > max) { alert(`你登記的持倉只有 ${money(max)} 股`); return; }
-  if (f.shares > s.shares && !confirm(`這張卡片只要你賣 ${money(s.shares)} 股，你填了 ${money(f.shares)} 股。多賣的${s.kind === "swap" ? "是配法裡要一直拿著的部分" : "不在這次的計畫裡"}，確定是賣了這麼多？`)) return;
+  if (f.shares > s.shares && !confirm(`這張卡片只要你賣 ${money(s.shares)} 股，你填了 ${money(f.shares)} 股。確定是賣了這麼多？`)) return;
   if (s.close && Math.abs(f.price / s.close - 1) > 0.1 && !confirm(`成交價 ${f.price} 和收盤價 ${s.close} 差了一成以上，確定沒打錯？`)) return;
   busy.value = true;
   const parts = s.lots ? splitFifo(s.lots, f.shares) : [{ holdingId: s.holding_id, shares: f.shares }];
@@ -783,26 +594,21 @@ function takePnl(yes) {
   if (yes && done.value) addPnl(done.value.market, done.value.pnl);
   done.value = { ...done.value, pnl: 0, text: `${done.value.text}${yes ? "本金改好了。" : "本金不變。"}` };
 }
-function markRebalanced() { settings.rebalanced = thisYear.value; settings.rebal = null; }
 function seenLegacyPlan() { settings.plan_note = LEGACY_SEEN; }
 
 const taskCount = computed(() => sellCards.value.length + mustBuys.value.length);
 const headline = computed(() => {
   const d = data.value;
   if (!d.ready && !d.us) return "還沒有資料";
-  if (register.value) return "先登記你券商裡現在有的股票";
+  if (register.value) return registerKind.value === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票";
   if (twStale.value) return d.notice ? "資料更新暫停到 1 月" : "資料沒有更新";
   const n = taskCount.value;
   if (!(cap.value > 0) && !n) return "先填台股本金，今天先不要下單";
-  const sw = swap.value;
-  if ((sw || settings.rebal) && tradesFailed.value) return "讀不到你的賣出紀錄，換檔先暫停，過幾分鐘重新整理";
-  if (sw && swapPending.value > 0) return `今天換檔：先賣 ${sw.from}，成交後同一天買 ${sw.to}`;
-  if (rebal.value?.sellLeft > 0) return `1 月調回：先賣 ${rebal.value.s.id}，成交後同一天買 ${rebal.value.b.id}`;
   return n ? `今天要做 ${n} 件事` : "今天不用動";
 });
 const subline = computed(() => {
   if (!data.value.ready) return data.value.message;
-  if (register.value) return "網站還不知道你券商裡有什麼，登記好之前不會算要買什麼。";
+  if (register.value) return "台股持倉登記完之前，不會算要買什麼。";
   if (twStale.value) return data.value.notice ? "這段期間不會有新的訊號，下面是最後一次更新的資料，先別照著下單" : "下面的清單是舊的，先別照著下單";
   const parts = [];
   if (sellCards.value.length) parts.push(`賣 ${sellCards.value.length} 檔`);
@@ -820,10 +626,10 @@ const markets = computed(() => {
     const target = d.core?.target ?? t.etf_target;
     const on = target === "00631L";
     const where = dist == null ? "" : `加權在 200 日線${dist >= 0 ? "上" : "下"} ${Math.abs(dist * 100).toFixed(1)}%，`;
-    const rule = `規則：加權在 200 日線上 2% 以上拿 00631L、下 2% 以下拿 0050，中間不換${d.core?.rule_id ? `（規則版本 ${d.core.rule_id}）` : ""}。`;
-    out.push({ key: "tw", label: "台股 ETF", word: on ? "拿 00631L" : target === "0050" ? "拿 0050" : "先不買",
+    const ruleText = `規則：加權在 200 日線上 2% 以上是進場狀態（規則拿 00631L）、下 2% 以下是出場狀態（規則拿 0050），中間不換${d.core?.rule_id ? `（規則版本 ${d.core.rule_id}）` : ""}。`;
+    out.push({ key: "tw", label: "ETF 換檔規則", word: twRuleWord(target),
       state: dist != null && Math.abs(dist) < 0.02 ? "warn" : on ? "on" : "off", dist, band: 0.02,
-      summary: target ? `${where}跟規則的那份拿 ${target}。${on ? "跌破 200 日線下 2% 換成 0050。" : "站回 200 日線上 2% 換成 00631L。"}${rule}` : d.summary,
+      summary: target ? `${where}${etfRuleCard(null, target).line}${ruleText}${etfRuleCard(null, target).note}` : d.summary,
       numbers: t.taiex ? `加權 ${money(t.taiex)}・200 日線 ${money(t.ma_long)}・上下 2% 的界線 ${money(t.ma_long * 1.02)}／${money(t.ma_long * 0.98)}・資料 ${d.date}` : "" });
   } else {
     out.push({ key: "tw", label: "台股 ETF", word: "沒有資料", state: "off", dist: null, summary: d.message });

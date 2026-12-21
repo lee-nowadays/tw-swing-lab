@@ -191,21 +191,36 @@ def test_holidays_saved_weekly(engine):
     assert FakeHttp.calls == n  # 一週內不重抓
 
 
-def test_etf_swap_alerts_both_ways(client, engine):
+def test_no_alerts_for_real_money_etfs(client, engine):
+    """協調者裁定（第七輪）：登記的 0050／00631L 不管規則進場、出場、第 1 題答了沒，都不發賣出提醒；
+    /api/today 改帶 etf_rule（只是規則的狀態）。"""
     h = {"X-Api-Key": "secret"}
     today = client.get("/api/today", headers=h).json()
-    target = today["core"]["target"]
-    if target is None:
-        return
-    other = "0050" if target == "00631L" else "00631L"
-    hid = client.post("/api/holdings", headers=h, json={"stock_id": other, "shares": 1000}).json()["id"]
+    rule = today["etf_rule"]
+    assert rule["title"] == "ETF 換檔規則現在的狀態" and rule["note"] == "這是規則的狀態，不是對你真錢的建議。"
+    assert "買" not in rule["line"] and "賣" not in rule["line"] and "換成" not in rule["line"]
+    ids = [client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000}).json()["id"]
+           for sid in ("0050", "00631L")]
     alerts = client.get("/api/today", headers=h).json()["alerts"]
-    if other == "0050" and today["q1_mode"] == "wait":
-        # 第 1 題沒答（或資料暫停中）：不發「0050 換成 00631L」（第七輪）
-        assert not any(a["holding_id"] == hid for a in alerts)
-    else:
-        assert any(a["holding_id"] == hid and target in a["messages"][0] for a in alerts)
-    client.delete(f"/api/holdings/{hid}", headers=h)
+    assert not any(a["holding_id"] in ids for a in alerts)
+    assert not any(a["stock_id"] in ("0050", "00631L") for a in alerts)
+    for hid in ids:
+        client.delete(f"/api/holdings/{hid}", headers=h)
+
+
+def test_today_carries_site_texts_and_q1(client):
+    """api.today／site_state 的接線（審查 P7、P8、P9）：q1_mode 一定有，公告顯示中 q1_mode 一定是 wait，
+    代定文字照 config/site_notice.json。"""
+    h = {"X-Api-Key": "secret"}
+    t = client.get("/api/today", headers=h).json()
+    assert t["q1_mode"] in ("wait", "temporary_C") and t["q1"]["mode"] == t["q1_mode"]
+    if t["notice"]:
+        assert t["notice"]["data_paused"] is True and t["q1_mode"] == "wait"
+    dec = t["decisions"]
+    assert dec["short"] == "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。"
+    assert "（不含美股，如果有）" in dec["money"]
+    assert {x["key"] for x in dec["items"]} >= {"a1", "a3", "b1", "b6", "money"}
+    assert client.get("/api/portfolios", headers=h).json()["decisions"]["short"] == dec["short"]
 
 
 def test_partial_sell_records_trade(client):
@@ -245,6 +260,8 @@ def test_settings_round_trip(client):
     assert client.put("/api/settings", headers=h, json={**body, "fee_discount": 60}).json()["fee_discount"] == 0.6
     assert client.put("/api/settings", headers=h, json={**body, "plan": "yolo"}).status_code == 422
     assert client.put("/api/settings", headers=h, json={**body, "plan": "stocks", "sleeve": "0050"}).json()["plan"] == "stocks"
+    # 「台股都登記完了」存得進去（第七輪）
+    assert client.put("/api/settings", headers=h, json={**body, "holdings_done": True}).json()["holdings_done"] is True
     client.put("/api/settings", headers=h, json={})
 
 

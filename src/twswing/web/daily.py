@@ -246,18 +246,19 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
     stocks = [p for p in picks if p["kind"] == "stock"]
     if not stocks_follow_light:
         # 燈號只管 ETF，個股另外看自己的條件
+        # 只寫規則的狀態，不寫 0050／00631L 要怎麼動（協調者裁定：不對真錢做買賣建議）
         if target == "0050":
-            return "加權指數在 200 日線下，核心 ETF 拿 0050；手上的 00631L 照規則換成 0050。"
+            return "加權指數在 200 日線下，ETF 換檔規則是出場狀態（規則的做法是拿 0050）。"
         if target == "00631L":
-            return "加權指數在 200 日線上，核心 ETF 拿 00631L；手上的 0050 照規則換成 00631L。"
-        return "加權指數在 200 日線附近，核心 ETF 照舊。"
+            return "加權指數在 200 日線上，ETF 換檔規則是進場狀態（規則的做法是拿 00631L）。"
+        return "加權指數在 200 日線附近，ETF 換檔規則維持原本的狀態。"
     if light == "red":
-        return "加權指數轉弱，今天不要新買。手上的 00631L 照規則換成 0050。"
+        return "加權指數轉弱（大盤紅燈），個股今天不列候選。"
     if light == "yellow":
         if stocks:
-            return f"大盤普通，ETF 可以買，個股最多 {len(stocks)} 檔、每檔小量。"
-        return "大盤普通，ETF 可以買，個股今天先不要。"
-    return f"大盤偏強，ETF 和個股都可以買。" if stocks else "大盤偏強，ETF 可以買；今天沒有符合條件的個股。"
+            return f"大盤普通，個股候選最多 {len(stocks)} 檔、每檔小量。"
+        return "大盤普通，個股今天沒有候選。"
+    return "大盤偏強，今天有個股候選。" if stocks else "大盤偏強，今天沒有符合條件的個股。"
 
 
 # ---------- 模擬組合 ----------

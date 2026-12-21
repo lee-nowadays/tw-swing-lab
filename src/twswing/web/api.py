@@ -28,9 +28,10 @@ from twswing.analysis.patterns import PATTERNS
 from twswing.analysis.regime import LIGHT_TEXT
 from twswing.sim.portfolios import portfolio_defs, with_drawdown
 from twswing import siteinfo
+from twswing.sitenames import chart_signals, display_name, label
 from twswing.status import (
-    EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, REMOVED_REFERENCE, chart_signals, display_name,
-    experiment, is_removed_pattern, label, normalize_pattern_status, portfolio_status,
+    EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, REMOVED_REFERENCE,
+    experiment, is_removed_pattern, normalize_pattern_status, portfolio_status,
 )
 from twswing.web import db
 from twswing.web import paper as paper_account
@@ -78,18 +79,22 @@ def health():
 # ---------- 今天 ----------
 
 def site_state(data_date: str | None, expected: str | None) -> tuple[dict | None, dict]:
-    """資料暫停公告和第 1 題的狀態（判斷都在 twswing.siteinfo，這裡只讀設定檔）。
-    公告顯示中＝資料暫停：第 1 題就算答了 ①，也照 ② 先不新買 00631L（policy.q1_mode）。"""
-    notice = siteinfo.notice_state(siteinfo.load_json(siteinfo.NOTICE_PATH), data_date, expected)
-    q1 = siteinfo.q1_state(siteinfo.load_json(siteinfo.ANSWERS_PATH), data_paused=notice is not None)
-    return notice, q1
+    """資料暫停公告和第 1 題的狀態：這裡只讀設定檔，怎麼組在 siteinfo.site_state（有測試）。"""
+    return siteinfo.site_state(siteinfo.load_json(siteinfo.NOTICE_PATH), siteinfo.load_json(siteinfo.ANSWERS_PATH),
+                               data_date, expected)
+
+
+def site_texts() -> dict | None:
+    """代定事項的網站文字（config/site_notice.json 的 decisions）。"""
+    return siteinfo.site_texts(siteinfo.load_json(siteinfo.NOTICE_PATH))
 
 
 # 「我的錢」台股配法的顯示名稱（現況 half；其他是已拿掉、之前選了的人才看得到）
 PLAN_NAMES = {k: display_name(k) for k in ("half", "seventy", "all", "stocks")}
 
 # 個股不看燈號時，燈號只管 ETF
-ETF_LIGHT_TEXT = {"green": "ETF 可以買", "yellow": "ETF 可以買", "red": "ETF 先不要買"}
+# 0050／00631L 不寫「可以買」（協調者裁定：網站不對真錢做買賣建議），只寫大盤強弱
+ETF_LIGHT_TEXT = {"green": "大盤偏強", "yellow": "大盤普通", "red": "大盤轉弱"}
 
 
 @app.get("/api/today", dependencies=[Depends(check_key)])
@@ -103,7 +108,7 @@ def today():
         return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過", "us": us_today(e),
                 "alerts": holding_alerts(e, None, q1["mode"]), "calendar": calendar_info(holidays),
                 "notice": notice, "q1": q1, "q1_mode": q1["mode"], "sources": siteinfo.number_sources(bt),
-                "plan_names": PLAN_NAMES}
+                "plan_names": PLAN_NAMES, "decisions": site_texts(), "etf_rule": siteinfo.etf_rule_state(None, None)}
     m = records(md)[0]
     day = m["date"]
     notice, q1 = site_state(day, expected_tw_day(holidays))
@@ -131,12 +136,14 @@ def today():
         "calendar": calendar_info(holidays),
         "us": us_today(e),
         "patterns": pattern_list(bt),
-        # 第七輪：資料暫停公告、第 1 題（沒答＝先不新買 00631L）、三套數字的來源
+        # 第七輪：資料暫停公告、第 1 題、三套數字的來源、代定事項的文字、ETF 換檔規則的狀態（只是資訊）
         "notice": notice,
         "q1": q1,
         "q1_mode": q1["mode"],
         "sources": siteinfo.number_sources(bt),
         "plan_names": PLAN_NAMES,
+        "decisions": site_texts(),
+        "etf_rule": siteinfo.etf_rule_state((m["detail"] or {}).get("etf_target"), day),
     }
 
 
@@ -270,8 +277,9 @@ def recent_bars(e, stock_ids: list[str], days: int = 120) -> pd.DataFrame:
 
 
 def holding_alerts(e, market: dict | None = None, q1: str = "wait") -> list[dict]:
-    """只在該賣的時候提醒：跌破停損價、收盤跌破 20 日線、ETF 規則轉換。
-    q1＝第 1 題的 mode：wait（沒答，預設）時不發「0050 換成 00631L」。"""
+    """只在該賣的時候提醒：跌破停損價、收盤跌破 20 日線。
+    0050／00631L 不發任何提醒（協調者裁定：不對真錢做買賣建議；規則狀態在 /api/today 的 etf_rule）。
+    q1 留著只是為了呼叫端不用改，這裡不再用。"""
     h = db.read_df(e, select(db.holdings))
     if h.empty:
         return []
@@ -306,11 +314,9 @@ def tw_holding_alerts(e, h: pd.DataFrame, market: dict | None, q1: str = "wait")
         last, last_raw = float(c.iloc[-1]), float(raw.iloc[-1])
         name = names.get(sid, "")
         msgs = []
-        if sid in ("00631L", "0050"):
-            # 第 1 題沒答（wait）時不發「0050 換成 00631L」；00631L 出場照舊（siteinfo.etf_switch_message）
-            msg = siteinfo.etf_switch_message(sid, target, q1)
-            if msg:
-                msgs.append(msg)
+        if not siteinfo.holding_alert_allowed(sid):
+            # 0050／00631L：不管規則進場、出場、第 1 題答了沒，都不發賣出提醒（siteinfo.holding_alert_allowed）
+            continue
         else:
             if r.stop is not None and not pd.isna(r.stop):
                 # 停損價是買進那天的價格；之後除息、除權，股價會掉一截但沒有真的跌，
@@ -539,7 +545,8 @@ def delete_trade(tid: int):
 # ---------- 設定：本金等，存在資料庫，換裝置也一樣 ----------
 
 DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None,
-                    "plan": "half", "rebalanced": None, "sleeve": None, "rebal": None, "plan_note": None}
+                    "plan": "half", "rebalanced": None, "sleeve": None, "rebal": None, "plan_note": None,
+                    "holdings_done": False}
 PLANS = ("half", "seventy", "all", "stocks")
 
 
@@ -554,6 +561,7 @@ class SettingsIn(BaseModel):
     sleeve: str | None = Field(default=None, max_length=10)  # 跟規則的那份最後換完是哪一檔
     rebal: dict | None = None  # 今年 1 月算好的調回單
     plan_note: str | None = Field(default=None, max_length=20)
+    holdings_done: bool = False  # 按過「台股都登記完了」（今天頁在那之前不算要買什麼）
 
     @field_validator("fee_discount")
     @classmethod
@@ -655,7 +663,7 @@ def list_portfolios():
     for r in rows:
         r["status"] = portfolio_status(r["id"], {k: v["status"] for k, v in pats.items()})
         r["experiment"] = experiment(r["id"])
-        r.update(label(r["id"], r["name"]))  # 名字照 status.DISPLAY_NAMES，加長期／量化
+        r.update(label(r["id"], r["name"]))  # 名字照 sitenames.DISPLAY_NAMES，加長期／量化
         r["description"] = defs[r["id"]].description  # 說明照程式現在的（舊回測結果裡的說明可能過時）
         if r["id"] in PATTERNS:  # 單一型態組合：說明加上單獨照做的最大跌幅（從回測結果讀）
             r["description"] = with_drawdown(r["description"], (r["backtest"] or {}).get("all"))
@@ -665,6 +673,7 @@ def list_portfolios():
             "removed_patterns": [{"key": k, "name": display_name(k, PATTERNS[k][1]), "reason": why}
                                  for k, why in REMOVED_PATTERNS.items()],
             "sources": siteinfo.number_sources(bt),
+            "decisions": site_texts(),
             "experiments": {k: experiment(k) for k in EXPERIMENTS},
             "etf_rule": (bt.get("config") or {}).get("etf_rule")}
 
@@ -709,6 +718,7 @@ def read_paper():
     out["last_run"] = db.get_kv(e, "last_run")
     out["calendar"] = calendar_info(tw_holidays(e))
     out["sources"] = siteinfo.number_sources(db.get_kv(e, "backtest", {}) or {})
+    out["decisions"] = site_texts()
     return out
 
 
@@ -733,7 +743,7 @@ def chart(sid: str, days: int = 250):
         raise HTTPException(404, "找不到這檔股票的資料")
     picks = db.read_df(e, select(db.picks.c.date, db.picks.c.reason, db.picks.c.stop, db.picks.c.pattern,
                                  db.picks.c.kind).where(db.picks.c.stock_id == sid))
-    # 只畫還在算的型態：實際下單（買點）、模擬實驗（模擬）；移除的和讀不到狀態的不畫（status.chart_signals）
+    # 只畫還在算的型態：規則（live）、模擬實驗（模擬）、ETF 那列標規則；移除的和讀不到狀態的不畫（sitenames.chart_signals）
     statuses = {p["key"]: p["status"] for p in pattern_list(db.get_kv(e, "backtest", {}) or {})}
     c = p["close"]
     p["ma20"] = c.rolling(20).mean()
@@ -821,7 +831,7 @@ def us_details(days: int = 260):
     bt = json.loads(US_BACKTEST_PATH.read_text(encoding="utf-8")) if US_BACKTEST_PATH.exists() else {}
     for s in bt.get("strategies") or []:
         sid = s.get("id", "")
-        s.update(label(sid, s.get("name")))  # 名字照 status.DISPLAY_NAMES（拿掉「使用中」這類舊字），加長期／量化
+        s.update(label(sid, s.get("name")))  # 名字照 sitenames.DISPLAY_NAMES（拿掉「使用中」這類舊字），加長期／量化
         if sid in REMOVED_REFERENCE:
             s["status"], s["removed_note"] = "removed", REMOVED_REFERENCE[sid]
         elif s.get("main"):

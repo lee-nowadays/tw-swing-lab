@@ -7,6 +7,7 @@
       <h1>模擬帳戶</h1>
       <p class="muted">網站每天收盤後照策略自己下單，隔一個交易日開盤成交，扣手續費和稅。不動真錢。</p>
       <p class="muted">{{ paperSource }}</p>
+      <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
       <p v-if="d.data_date" class="muted">資料日：{{ md(d.data_date) }} 收盤（帳戶最新用到的那天）<template v-if="behind">，最新應該是 {{ md(fresh.expected) }}，資料還沒更新或還沒收齊，帳戶先停在這天</template></p>
     </header>
 
@@ -132,8 +133,8 @@
         <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
           <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（基準）</span>
             <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ g.rep.experiment.since }} 登記，{{ g.rep.experiment.until }} 到期</span>
-            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}（修正前的算法）</span>
-            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}（修正前的算法）</span>
+            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}{{ btTag }}</span>
+            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}{{ btTag }}</span>
           </span>
           <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
         </button>
@@ -180,7 +181,7 @@ import LineChart from "../components/LineChart.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
-import { restartConfirm } from "../site.js";
+import { backtestTag, decisionItem, restartConfirm } from "../site.js";
 import plansJson from "../plans.json";
 
 const d = ref(null);
@@ -233,20 +234,24 @@ const groups = computed(() => {
 });
 // 帳戶停在比「應該要有的那天」舊
 const behind = computed(() => !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
-// 個股只買還在算的型態（實際下單或模擬實驗；移除的後端已經拿掉）
+// 個股只買還在算的型態（規則或模擬實驗；移除的後端已經拿掉）
 const hasStocks = (a) => !!a && /個股/.test(`${a.name}${a.description || ""}`);
 const patternLine = computed(() => {
   const ps = patterns.value.filter((p) => p.status === "live" || p.status === "paper");
   if (!patterns.value.length) return "";
   if (!ps.length) return "目前沒有在算的個股型態，個股那份先放現金。";
-  return `個股只買這些型態：${ps.map((p) => `${p.name}（${p.status === "paper" ? "模擬實驗" : "實際下單"}）`).join("、")}。`;
+  return `個股只買這些型態：${ps.map((p) => `${p.name}（${p.status === "paper" ? "模擬實驗" : "規則"}）`).join("、")}。`;
 });
-// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字；名字照 API（status.DISPLAY_NAMES）
+// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字；名字照 API（sitenames.DISPLAY_NAMES）
 const refLines = (a) => (a?.reference_plans || []).filter((k) => plansBt[k])
   .map((k) => ({ ...plansBt[k], name: a.reference_names?.[k] || plansBt[k].name }));
 // 數字的來源（後端 siteinfo.number_sources）
 const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
 const backtestSource = computed(() => d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
+// 回測數字旁邊的短標：照 API 的 sources（1 月重跑成修正後的算法就自動改），不寫死
+const btTag = computed(() => backtestTag(d.value?.sources));
+// 代定事項放在對應的位置：b3（股息修正版）、b5（不讀網站資料庫）都和模擬帳戶的數字有關
+const paperDecisions = computed(() => ["b3", "b5"].map((k) => decisionItem(d.value?.decisions, k)).filter(Boolean));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");

@@ -25,9 +25,10 @@ function draw() {
   ma("ma20", cssColor("--on"));
   ma("ma60", cssColor("--warn"));
   const dates = new Set(bars.map((b) => b.date));
-  // 實際下單畫「買點」、模擬實驗畫「模擬」（琥珀色）；移除的型態後端不給（site.js chartMarkers 再擋一次）
+  // 照規則每天算的型態畫「訊號」、模擬實驗畫「模擬」（琥珀色）、0050／00631L 的 ETF 換檔規則狀態畫灰色圓點「規則」
+  // （不是買點）；移除的型態後端不給（site.js chartMarkers 再擋一次）
   candles.setMarkers(chartMarkers(props.data.signals, dates)
-    .map((m) => ({ time: m.time, position: "belowBar", color: cssColor(m.color), shape: "arrowUp", text: m.text })));
+    .map((m) => ({ time: m.time, position: "belowBar", color: cssColor(m.color), shape: m.shape, text: m.text })));
   chart.timeScale().fitContent();
 }
 onMounted(draw);

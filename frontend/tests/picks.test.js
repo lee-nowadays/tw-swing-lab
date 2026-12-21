@@ -46,7 +46,7 @@ test("配法「七成跟規則＋個股」的說明：沒有實際下單的個�
   assert.match(note, /型態A現在是模擬實驗/);
   assert.match(note, /個股那份實際上先放現金/);
   assert.doesNotMatch(note, /型態C/);
-  assert.match(stocksPlanNote([]), /現在沒有實際下單的個股型態/);
+  assert.match(stocksPlanNote([]), /現在沒有照規則每天算的個股型態/);
   assert.equal(stocksPlanNote([{ key: "a", name: "型態A", status: "live" }, { key: "b", name: "型態B", status: "paper" }]), "");
   assert.equal(stocksPlanNote(undefined), "");  // 還沒讀到狀態：先不顯示
 });
