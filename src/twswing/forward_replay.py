@@ -369,11 +369,53 @@ def tw_window_days(reg: Mapping) -> int:
     return w
 
 
+TW_CALENDAR_ID = "TAIEX"  # M-k：台股交易日曆＝資料裡 TAIEX 有日K的日子
+
+
+def tw_calendar(prices: pd.DataFrame) -> list[str]:
+    """M-k：資料本身的台股交易日（TAIEX 有日K的日子，排序）。"""
+    if prices is None or prices.empty or "stock_id" not in prices:
+        return []
+    return sorted({str(d) for d in prices.loc[prices["stock_id"].astype(str) == TW_CALENDAR_ID, "date"]})
+
+
+def tw_replay_days(data: TwData, t0: str, end: str) -> list[str]:
+    """M-k：重放要跑的日子＝資料裡 [T0, end] 的 TAIEX 交易日（呼叫端可以直接用這個，不用自己排）。"""
+    return [d for d in tw_calendar(data.prices) if t0 <= d <= end]
+
+
+def check_tw_days_and_history(data: TwData, days: Sequence[str], window_days: int) -> None:
+    """M-k：days 要剛好等於資料裡 [T0, days[-1]] 的 TAIEX 交易日（少一天、多一天、排錯都拒絕）；
+    日K 要涵蓋 T0−window_days 日曆天：最早一筆 ≤ T0−window_days，或兩者之間只隔週末（容第一個交易日）。"""
+    cal = tw_calendar(data.prices)
+    if not cal:
+        raise ReplayError(f"日K沒有 {TW_CALENDAR_ID}：重放器沒辦法從資料決定交易日曆（M-k）")
+    days = [str(d) for d in days]
+    if not days:
+        raise ReplayError("days 是空的")
+    t0, last = days[0], days[-1]
+    want = [d for d in cal if t0 <= d <= last]
+    if days != want:
+        lack = sorted(set(want) - set(days))
+        extra = sorted(set(days) - set(want))
+        raise ReplayError(f"days 不是資料裡 {t0}～{last} 的交易日（M-k）：少 {lack[:5]}、多 {extra[:5]}"
+                          + ("、順序不對" if not lack and not extra else ""))
+    since = date.fromisoformat(t0) - timedelta(days=int(window_days))
+    first = date.fromisoformat(cal[0])
+    if first > since:
+        gap = [since + timedelta(days=i) for i in range((first - since).days)]
+        if any(x.weekday() < 5 for x in gap):
+            raise ReplayError(f"日K歷史不足（M-k）：最早 {cal[0]}，要涵蓋 T0 {t0} 往前 {window_days} 日曆天"
+                              f"（{since.isoformat()}）")
+
+
 def run_tw_replay(reg: Mapping, data: TwData, days: Sequence[str], exp_ids: Sequence[str] = tuple(TW_EXPERIMENTS),
                   benchmarks: Sequence[str] = tuple(TW_BENCHMARKS)) -> dict[str, Ledger]:
     """台股 R：每個實驗用自己的登記快照直建設定（M1），從 T0 收盤現金跑到 days[-1]。
     S4：呼叫端只給資料（TwData）；設定（快照直建）、引擎修正（登記 engine_fixes）、訊號歷史長度（登記
     replay.tw_window_days）、(T0, days[-1]] 的除權息都由這裡決定，每天的 Context 再核一次。給回呼 → ReplayError。
+    M-k：days 要等於資料裡 [T0, days[-1]] 的 TAIEX 交易日（`tw_replay_days` 可直接產生），日K 要涵蓋
+    T0−tw_window_days（容第一個交易日）；不合 → ReplayError。
     同一份快照、引擎修正、本金的實驗和基準一起逐日跑（每天一個 Context）；共用同一帳戶的實驗（breakout、
     core_satellite）只跑一次。基準用第一個實驗的快照和本金。回傳 {實驗 id: Ledger, "bench:0050": Ledger}。"""
     if not isinstance(data, TwData):
@@ -381,7 +423,8 @@ def run_tw_replay(reg: Mapping, data: TwData, days: Sequence[str], exp_ids: Sequ
     _tw_check(reg, exp_ids)
     window_days = tw_window_days(reg)
     exps = _need(reg, "experiments", "reg")
-    days = list(days)
+    days = [str(d) for d in days]
+    check_tw_days_and_history(data, days, window_days)  # M-k：交易日曆、歷史長度由資料本身決定並核
     t0 = days[0]
     groups: dict[tuple, dict] = {}  # (快照 sha, 引擎修正, 本金) → {values, fixes, cap, plans: set}
     wanted: list[tuple[str, tuple, str, str | None]] = []

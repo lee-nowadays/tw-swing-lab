@@ -115,6 +115,37 @@ def test_mi_check_base_refuses_revert_of_fix(repo):
     assert cb(r, fixed, R_FILES, "r6-forward", base) == []
 
 
+def test_n17_revert_only_src_keeps_tests_refused(tmp_path):
+    """N17：真 repo 的修正 commit 同時改 src／tests；只把 src 改回（測試檔留著）也要拒絕。
+    （fixes_present 要核 src 和 tests 兩處，不能只比 tests。）"""
+    r = tmp_path / "repo2"
+    r.mkdir()
+    _git(r, "init", "-q", "-b", "main")
+    _commit(r, "src/twswing/web/paper.py", PAPER_V0, "起點")
+    _commit(r, "tests/test_r5_ledger.py", "def test_a():\n    assert True\n", "測試起點")
+
+    def both(paper, test, msg):
+        for path, text in (("src/twswing/web/paper.py", paper), ("tests/test_r5_ledger.py", test)):
+            (r / path).write_text(text, encoding="utf-8")
+            _git(r, "add", path)
+        _git(r, "commit", "-q", "-m", msg)
+        return _git(r, "rev-parse", "HEAD")
+    t1 = "def test_a():\n    assert True\n\n\ndef test_since():\n    assert 'updated_on' in SRC\n"
+    t2 = t1 + "\n\ndef test_since_each_day():\n    assert 'since' in SRC\n"
+    b1 = both(PAPER_V1, t1, "漏息修正 1（含測試）")
+    b2 = both(PAPER_V2, t2, "漏息修正 2（含測試）")
+    _git(r, "checkout", "-q", "-b", "r6-forward")
+    head = _commit(r, "src/twswing/forward.py", "def e9_verdict():\n    pass\n", "判定程式")
+    assert REG["fixes_present"](r, head, (b1, b2)) == []
+    only_src = _commit(r, "src/twswing/web/paper.py", PAPER_V0, "只把 src 改回，測試檔不動")
+    errs = REG["fixes_present"](r, only_src, (b1, b2))
+    assert errs and "被 revert 或改回" in errs[0] and "src/twswing/web/paper.py" in errs[0]
+    back = _commit(r, "src/twswing/web/paper.py", PAPER_V2, "改回修正版")
+    assert REG["fixes_present"](r, back, (b1, b2)) == []
+    only_tests = _commit(r, "tests/test_r5_ledger.py", "def test_a():\n    assert True\n", "只把測試改回")
+    assert REG["fixes_present"](r, only_tests, (b1, b2))
+
+
 def test_mi_lock_file_sha_must_match_commit_tree(repo):
     """M-i 第 2 點：登記檔記一個 commit、配另一棵樹的檔案 sha → 拒絕（QLD 重放器的 sha 也這樣核）。"""
     r, base, qld = repo["path"], repo["base"], repo["qld"]
@@ -381,11 +412,21 @@ def test_draft_judgement_conditions(draft):
     whats = " ".join(d["what"] for d in draft["deviations"])
     for word in ("t+1 原始開盤直接成交", "整股", "qqq_200ma", "DTB3"):
         assert word in whats, word
-    assert set(draft["c11"]["error_kinds"]) <= {"data_gap", "data_revised", "missing_action_suspect",
-                                                "reconcile_mismatch"}
+    assert sorted(draft["c11"]["error_kinds"]) == sorted(fw.C11_ERROR_KINDS)  # S5：不含對帳差異、資料修正
+    fw.c11_kinds(draft)
     assert draft["config_snapshot_source"]["commit"] == REG["T0_COMMIT"]
     assert draft["replay"]["tw_window_days"] == 600 and draft["replay"]["us_signal_window_days"] == 760
     assert "qld_replayer_commit" not in draft["base_check"]
+
+
+def test_s5_registration_c11_matches_code():
+    """S5：登記腳本寫的 c11 和判定程式寫死的一樣（錯誤種類、每種的解決條件、兩個以上除權息來源）。"""
+    c11 = REG["C11"]
+    assert sorted(c11["error_kinds"]) == sorted(fw.C11_ERROR_KINDS)
+    assert "reconcile_mismatch" not in c11["error_kinds"] and "data_revised" not in c11["error_kinds"]
+    assert {k: tuple(v) for k, v in c11["resolutions"].items()} == fw.C11_RESOLUTIONS
+    assert len(set(c11["action_sources"])) >= 2
+    assert fw.c11_kinds({"c11": c11}) == frozenset(fw.C11_ERROR_KINDS)
 
 
 def test_draft_e9_type_matches_account_policy(draft):

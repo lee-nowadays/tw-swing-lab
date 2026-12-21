@@ -30,7 +30,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -292,9 +292,10 @@ def t0_snapshot(repo: Path = ROOT, commit: str = T0_COMMIT) -> tuple[dict, dict]
 # ================================================================ 第 21 項：known_state（粗估）
 
 
-def known_state_etf(m: str = KNOWN_STATE_MONTH, through: str = LOCAL_THROUGH, start: str = "2016-01-04") -> dict:
+def known_state_etf(m: str = KNOWN_STATE_MONTH, through: str = LOCAL_THROUGH, start: str | None = None) -> dict:
     """ETF 換檔規則（「全部跟規則」帳戶）和一直拿 0050 用 R 同一支重放器（快照直建、PAPER_COSTS、R5 修正、逐日、含息）
     從 start 收盤現金跑到 through（本機資料最後一天，T0 之前），算 m 的 excess_roll6、從高點跌幅。
+    start 沒給 → 本機資料裡第一個「往前 replay.tw_window_days 日曆天都有日K」的交易日（M-k：歷史不足重放器會拒絕）。
     本機資料只到 12-16：cutoff 月（12 月）算不到，不得為此下載、不得算 T0 之後。"""
     if m > through or through >= T0:
         raise RefuseError("known_state 只能用 T0 以前的本機資料")
@@ -304,7 +305,12 @@ def known_state_etf(m: str = KNOWN_STATE_MONTH, through: str = LOCAL_THROUGH, st
         raise RefuseError(f"本機 prices.csv 超過 {through}")
     px, acts = px[px["date"] <= through], acts[acts["date"] <= through]
     values, _ = t0_snapshot(ROOT)  # M-j：T0 那個 commit 的設定
-    days = sorted(d for d in px.loc[px["stock_id"] == "TAIEX", "date"].unique() if start <= d <= through)
+    cal = sorted(d for d in px.loc[px["stock_id"] == fr.TW_CALENDAR_ID, "date"].unique() if d <= through)
+    if start is None:
+        w = fr.tw_window_days(PROBE["replay_parts"](values, cal[0], cal[0]))
+        first = date.fromisoformat(cal[0])
+        start = next(d for d in cal if date.fromisoformat(d) - timedelta(days=w) >= first)
+    days = [d for d in cal if start <= d]
     reg = PROBE["replay_parts"](values, days[0], days[0])
     led = fr.run_tw_replay(reg, fr.TwData(px, acts, through), days, exp_ids=("etf",))
     nav_s, nav_b = led["etf"].equity(), led["bench:0050"].equity()
@@ -408,10 +414,21 @@ DEVIATIONS = [
      "note": "R 不另下載 ^IRX；上限照 U1；A-codereview2 判斷點 3 有條件同意", "signed_by": [], "date": None},
 ]
 
-# C11「程式或資料錯誤事件」是 5.3 的哪幾種 kind（forward.c11_unresolved_events 讀；待分析師簽）
-C11 = {"error_kinds": ["data_gap", "data_revised", "missing_action_suspect", "reconcile_mismatch"],
-       "resolved_by": "後來的事件 supersedes 它的 event_id（5.3：更正＝新增一筆引用舊 event_id）",
-       "note": "fingerprint_change、code_change、backfill、two_version_verdict 是作業紀錄不是錯誤；待分析師簽"}
+# C11「程式或資料錯誤事件」（S5，A-codereview3；forward.c11_kinds 核要剛好等於 forward.C11_ERROR_KINDS；待分析師簽）
+C11 = {"error_kinds": ["data_gap", "missing_action_suspect", "replay_error"],
+       "resolutions": {"data_gap": ["nav_filled"], "missing_action_suspect": ["action_present", "confirmed_none"],
+                       "replay_error": ["r_fixed"]},
+       "action_sources": ["twse", "finmind"],
+       "resolved_by": "error_resolved 事件（values.resolves＝原 event_id、reason、evidence），只由 forward.resolution_event "
+                      "依條件產生；判定時用核過 C2 的那本帳重核，不成立 → 拒絕。同鍵更正（supersedes）不算解決",
+       "conditions": {"nav_filled": "判定用的 R 淨值（ledgers.locked）在那天有值",
+                      "action_present": "R 帳本的除權息有 (那天, 那支)",
+                      "confirmed_none": "c11.action_sources 裡 2 個不同來源都查過、結果沒有",
+                      "r_fixed": "修正照 M3 r_fix_ok 合格（不合格照兩版取較嚴，這筆不算解決）"},
+       "unresolved": "C11 無法判定（不是不過）→ E9 undetermined，原因不是策略本身；T_end 後 20 交易日仍未解決照 3.3",
+       "note": "reconcile_mismatch 不算（2.2、D10），追查出是 R 本身錯（附在鎖定版失敗的測試）才記 replay_error；"
+               "data_revised 不算（2.3 兩版取較嚴）；fingerprint_change、code_change、backfill、two_version_verdict "
+               "是作業紀錄；待分析師簽"}
 
 
 def draft_experiments(values: dict) -> dict:

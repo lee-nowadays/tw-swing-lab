@@ -27,7 +27,7 @@ SRC_OK = "vendor"  # 登記指名、非同源的第二來源
 SRC_FALLBACK = "same_feed"  # 和模擬價同源（e9_type＝etf 時不算）
 SNAP_SHA = "c" * 64  # 合成登記檔的設定快照 sha（C2 用）
 EXP_IDS = ("breakout", "core_satellite", "qld_vol", "etf", "qqq_200ma")
-C11_KINDS = ["data_gap", "data_revised", "missing_action_suspect", "reconcile_mismatch"]
+C11_KINDS = ["data_gap", "missing_action_suspect", "replay_error"]  # S5：對帳差異、資料修正不進 C11
 
 
 # ================================================================ 合成資料
@@ -75,7 +75,7 @@ def make_reg(**over) -> dict:
         "reconcile": {"tol_daily": 0.0005, "share_tol": {"board": 1000, "odd": 1},
                       "known_causes": ["dividend_late", "data_source", "capital_change"]},
         "config_snapshot": {k: {"sha256": SNAP_SHA} for k in EXP_IDS},
-        "c11": {"error_kinds": list(C11_KINDS)},
+        "c11": {"error_kinds": list(C11_KINDS), "action_sources": ["twse", "finmind"]},
         "amendments": [], "known_biases": [], "deviations": [],
     }
     for k, v in over.items():
@@ -139,11 +139,18 @@ def dist_file(reg, p10s: dict, mdd_bt: float = -0.30) -> bytes:
     return raw
 
 
-def ledger_pair(nav, c2: str = "same") -> dict:
-    """C2 用的兩版 R 帳本（只要 ledger_sha 和快照 sha）：same／two_versions（帳本不同）／broken（快照 sha 變了）。"""
-    rows = [{"date": d, "sleeve": "x", "equity": float(v)} for d, v in nav.items()]
-    locked = {"rows": rows, "fills": [], "snapshot_sha256": SNAP_SHA}
-    cur = {"rows": [dict(r) for r in rows], "fills": [], "snapshot_sha256": SNAP_SHA}
+LEDGER_FILL_KEYS = ("date", "sid", "side", "shares", "price", "fee", "sim_price", "board_shares", "odd_shares")
+
+
+def ledger_pair(nav, c2: str = "same", fills=(), skipped=(), actions=()) -> dict:
+    """C2 用的兩版 R 帳本：same／two_versions（帳本不同）／broken（快照 sha 變了）。
+    M-l：鎖定版帳本的淨值、成交、沒成交的單就是判定用的那些（fills 只留帳本會有的欄位）。"""
+    rows = [{"date": d, "sleeve": "x", "equity": float(v)} for d, v in nav.items() if not pd.isna(v)]
+    rest = [{k: f[k] for k in LEDGER_FILL_KEYS if k in f} for f in fills]
+    rest += [{"date": x["date"], "sid": x["sid"], "side": "skip", "code": x.get("code")} for x in skipped]
+    rest += [dict(a) for a in actions]
+    locked = {"rows": rows, "fills": rest, "snapshot_sha256": SNAP_SHA}
+    cur = {"rows": [dict(r) for r in rows], "fills": [dict(x) for x in rest], "snapshot_sha256": SNAP_SHA}
     if c2 == "two_versions":
         cur["rows"][-1]["equity"] += 1.0
     elif c2 == "broken":
@@ -186,14 +193,24 @@ def e9_inputs(reg, exp_id="breakout", **over):
         "exp_id": exp_id, "asof": asof, "calendar": cal, "window": win, "nav": nav, "bench_nav": bench,
         "fills": fills, "divs": [], "marks": marks, "exit_cost": no_cost, "track": "new",
         "dist_bytes": dist_file(reg, {exp_id: p10} if p10 is not None else {}),
-        "ledgers": ledger_pair(nav, c2.state), "c2": c2,
+        "c2": c2,
         "web": {"fills": web_fills, "skipped": []}, "r_skipped": r_skipped, "c10_ok": c10_ok,
         "events": events, "c11_unresolved": list(c11),
     }
     if p10 is not None:
         inp["p10"] = p10
     inp.update(over)
+    if "ledgers" not in over:  # M-l：鎖定版帳本照最後的 nav、fills、r_skipped 建
+        inp["ledgers"] = ledger_pair(inp["nav"], c2.state, inp["fills"], inp.get("r_skipped") or ())
     return inp
+
+
+def relock(inp, **over):
+    """改了判定用的 nav／fills／r_skipped 之後，鎖定版帳本跟著換（模擬 R 本身就是那樣），C2 狀態照舊。"""
+    out = dict(inp, **over)
+    st = out.get("c2", fw.C2Result("same")).state
+    out["ledgers"] = ledger_pair(out["nav"], st, out["fills"], out.get("r_skipped") or ())
+    return out
 
 
 def no_cost(sid, value):
@@ -837,14 +854,31 @@ def test_stricter():
         fw.stricter("pass", "triggered")
 
 
+def _two_version_inputs(a, b):
+    """同一對帳本：locked＝a 的 R、current＝b 的 R（M-l：兩次判定各綁自己那一版）。"""
+    la = ledger_pair(a["nav"], "same", a["fills"], a.get("r_skipped") or ())["locked"]
+    lb = ledger_pair(b["nav"], "same", b["fills"], b.get("r_skipped") or ())["locked"]
+    led = {"locked": la, "current": lb}
+    strip = lambda x: {k: v for k, v in x.items() if k != "c2"}  # noqa: E731
+    return dict(strip(a), ledgers=led), dict(strip(b), ledgers=led)
+
+
 def test_e9_two_versions_flip_takes_stricter():
     reg = make_reg()
     a = e9_inputs(reg)
     b = e9_inputs(reg, trades=[rt(10.0)] * 5)
-    v, ev = fw.e9_two_versions(a, b, reg)
+    a2, b2 = _two_version_inputs(a, b)
+    v, ev = fw.e9_two_versions(a2, b2, reg)
     assert v.state == "fail" and ev["kind"] == "two_version_verdict"
     v2, ev2 = fw.e9_two_versions(a, a, reg)
     assert v2.state == "pass" and ev2 is None
+    # M-l：現行版那次判定用的成交不是現行版帳本的 → 拒絕；兩次用不同對帳本 → 拒絕
+    with pytest.raises(fw.ForwardError, match="M-l"):
+        fw.e9_two_versions(a2, dict(b2, fills=a["fills"]), reg)
+    with pytest.raises(fw.ForwardError, match="同一對"):
+        fw.e9_two_versions(a2, b, reg)
+    with pytest.raises(fw.ForwardError, match="ledger_version"):
+        fw.e9_two_versions(dict(a2, ledger_version="current"), b2, reg)
 
 
 # ================================================================ M3：修 R 的錯
@@ -1037,7 +1071,7 @@ def test_e9_d8_unsigned_falls_back_to_etf_type():
 def test_e9_missing_nav_undetermined_and_final_after_grace():
     reg = make_reg()
     inp = e9_inputs(reg)
-    inp["nav"] = inp["nav"].drop(inp["window"].days[10])
+    inp = relock(inp, nav=inp["nav"].drop(inp["window"].days[10]))  # R 本身就缺那天（M-l：帳本跟著）
     v = fw.e9_verdict(inp, reg)
     assert v.state == "undetermined" and not v.final
     after = [d for d in TW_CAL if d > inp["window"].end]
@@ -1559,7 +1593,7 @@ def test_s2_c4_only_window_fills():
     inp = _qld(reg)
     after = [d for d in US_CAL if d > inp["window"].end]
     bad = [make_fill(after[1], "Z", "buy", 100.0, d=0.05), make_fill(after[2], "Z", "sell", 100.0, d=0.05)]
-    v = fw.e9_verdict(dict(inp, fills=inp["fills"] + bad), reg)
+    v = fw.e9_verdict(relock(inp, fills=inp["fills"] + bad), reg)
     assert v.state == "pass" and v.exec.n == 8
 
 
@@ -2188,7 +2222,7 @@ def test_mh_c10_recomputed_from_web_and_given_value_only_checked():
         fw.e9_verdict({k: x for k, x in ok.items() if k != "web"}, reg)
     # R 沒成交的單：網站要有原因碼或那天同股有單
     sk = [{"date": win.days[7], "sid": "00631L", "code": "buy_no_cash"}]
-    v = fw.e9_verdict({**{k: x for k, x in ok.items() if k != "c10_ok"}, "r_skipped": sk}, reg)
+    v = fw.e9_verdict(relock({k: x for k, x in ok.items() if k != "c10_ok"}, r_skipped=sk), reg)
     assert v.checks["C10"]["pass"] is False
 
 
@@ -2197,7 +2231,8 @@ def test_mh_c11_from_events_and_reg_kinds():
     win = fw.window("etf", reg, TW_CAL)
     ev = [{"event_id": "e1", "kind": "data_gap", "strategy": "etf", "trigger_date": win.days[4]},
           {"event_id": "e2", "kind": "code_change", "strategy": "etf", "trigger_date": win.days[4]},  # 不是錯誤
-          {"event_id": "e3", "kind": "data_revised", "strategy": "breakout", "trigger_date": win.days[4]},  # 別人的
+          {"event_id": "e3", "kind": "missing_action_suspect", "strategy": "breakout",
+           "trigger_date": win.days[4]},  # 別人的
           {"event_id": "e4", "kind": "missing_action_suspect", "strategy": "all",
            "trigger_date": [d for d in TW_CAL if d > win.end][2]}]  # 窗外
     assert fw.c11_unresolved_events(ev, reg, "etf", win) == ["e1"]
@@ -2206,7 +2241,9 @@ def test_mh_c11_from_events_and_reg_kinds():
     assert fw.c11_unresolved_events(fixed, reg, "etf", win) == ["e5"]
     base = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
     v = fw.e9_verdict({**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": ev}, reg)
-    assert v.checks["C11"]["pass"] is False and v.state == "fail"
+    # S5：未解決的錯誤事件是 R 本身的問題 → C11 無法判定（不是不過），原因寫「不是策略本身」
+    assert v.checks["C11"]["pass"] is None and v.state == "undetermined"
+    assert any("C11" in r and "不是策略本身" in r for r in v.reasons)
     with pytest.raises(fw.ForwardError, match="c11_unresolved"):  # 呼叫端說沒有、事件檔有 → 拒收
         fw.e9_verdict(dict(base, events=ev, c11_unresolved=[]), reg)
     with pytest.raises(fw.ForwardError, match="c11_unresolved"):  # 沒給事件檔 → 不收單獨的清單
@@ -2217,6 +2254,142 @@ def test_mh_c11_from_events_and_reg_kinds():
     del bad["c11"]
     with pytest.raises(fw.RegistrationError):
         fw.c11_unresolved_events(ev, bad, "etf", win)
+
+
+# ---------------------------------------------------------------- S5（A-codereview3）：C11 的錯誤種類、已解決
+
+
+def _etf_row(extra):
+    return {"id": "etf", "e10": {"triggers": []}, "e9": {"state": "pending"}, "execution": {},
+            "extra_events": extra}
+
+
+def test_s5_c11_kinds_must_be_exact_and_exclude_reconcile_and_revised():
+    """2.2／D10：對帳差異不進 E9；2.3：data_revised 走兩版取較嚴。登記檔列了它們、或少列 → 拒絕。"""
+    win = fw.window("etf", make_reg(), TW_CAL)
+    for kinds in (["data_gap", "missing_action_suspect", "replay_error", "reconcile_mismatch"],
+                  ["data_gap", "missing_action_suspect", "replay_error", "data_revised"],
+                  ["data_gap", "missing_action_suspect"],
+                  ["data_gap", "missing_action_suspect", "replay_error", "replay_error"]):
+        reg = make_reg()
+        reg["c11"]["error_kinds"] = kinds
+        with pytest.raises(fw.RegistrationError, match="c11.error_kinds"):
+            fw.c11_unresolved_events([], reg, "etf", win)
+    assert set(fw.C11_ERROR_KINDS) == set(C11_KINDS)
+
+
+def test_s5_reconcile_mismatch_and_data_revised_do_not_affect_c11():
+    """分析師探測 c11_probe 的情境加上對帳差異：都不進 C11，etf 恢復欄 C11 照過。"""
+    reg = make_reg()
+    base = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
+    win = base["window"]
+    d = win.days[10]
+    ev = fw.new_events([], _etf_row([
+        {"kind": "data_revised", "trigger_date": d, "values": {"month": d[:7], "old": "aaa", "new": "bbb"}},
+        {"kind": "reconcile_mismatch", "trigger_date": win.days[12],
+         "values": {"date": win.days[12], "kind": "daily_return", "gap": 0.003}}]), d)
+    assert fw.c11_unresolved_events(ev, reg, "etf", win) == []
+    inp = {**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": ev}
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C11"]["pass"] is True and v.state == "pass"
+
+
+def test_s5_same_key_correction_is_not_resolution():
+    """c11_probe：同鍵更正（values 加「追查是 FinMind 補資料，R 無誤」）只是換成新版，新版仍未解決。"""
+    reg = make_reg()
+    win = fw.window("etf", reg, TW_CAL)
+    d = win.days[10]
+    ev1 = fw.new_events([], _etf_row([{"kind": "data_gap", "trigger_date": d, "values": {"date": d}}]), d)
+    ev2 = fw.new_events(ev1, _etf_row([{"kind": "data_gap", "trigger_date": d,
+                                         "values": {"date": d, "resolved": "追查是 FinMind 補資料，R 無誤"}}]),
+                        win.days[20])
+    assert ev2 and ev2[0]["supersedes"] == ev1[0]["event_id"]
+    assert fw.c11_unresolved_events(ev1 + ev2, reg, "etf", win) == [ev2[0]["event_id"]]
+
+
+def test_s5_error_resolved_only_by_program_condition():
+    """error_resolved 只能由 resolution_event 依條件產生；手動寫、條件不成立、指向不存在的事件 → 拒絕。"""
+    reg = make_reg()
+    base = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
+    win, nav = base["window"], base["nav"]
+    d = win.days[10]
+    gap = fw.new_events([], _etf_row([{"kind": "data_gap", "trigger_date": d, "values": {"date": d}}]), d)
+    gid = gap[0]["event_id"]
+    # 手動標：new_events 不收 error_resolved、replay_error
+    for k in ("error_resolved", "replay_error"):
+        with pytest.raises(fw.ForwardError, match="只能由"):
+            fw.new_events(gap, _etf_row([{"kind": k, "trigger_date": d, "values": {"resolves": gid}}]), d)
+    # 條件不成立：淨值那天還缺
+    with pytest.raises(fw.ForwardError, match="不能標已解決"):
+        fw.resolution_event(gap, gid, "nav_filled", {}, reg, d, nav=nav.drop(d))
+    with pytest.raises(fw.ForwardError, match="只准"):  # 種類配錯的解決條件
+        fw.resolution_event(gap, gid, "confirmed_none", {}, reg, d, nav=nav)
+    res = fw.resolution_event(gap, gid, "nav_filled", {}, reg, win.days[11], nav=nav)
+    assert res["kind"] == "error_resolved" and res["values"]["resolves"] == gid and res["supersedes"] is None
+    assert fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav) == []
+    v = fw.e9_verdict({**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": gap + [res]}, reg)
+    assert v.checks["C11"]["pass"] is True and v.state == "pass"
+    # 判定時重核：用這次判定的淨值（M-l 綁的那本帳）那天還缺 → 這筆解決事件不成立 → 拒絕
+    with pytest.raises(fw.ForwardError, match="重核不成立"):
+        fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav.drop(d))
+    # 沒給淨值就核不了 → 拒絕（不默默當已解決）
+    with pytest.raises(fw.ForwardError, match="重核不成立"):
+        fw.c11_unresolved_events(gap + [res], reg, "etf", win)
+    forged = dict(res, values=dict(res["values"], resolves="nope"))
+    with pytest.raises(fw.ForwardError, match="不是事件檔裡的錯誤事件"):
+        fw.c11_unresolved_events(gap + [forged], reg, "etf", win, nav=nav)
+    # 解決的是舊版，新版（同鍵更正）照樣要自己解決
+    gap2 = fw.new_events(gap, _etf_row([{"kind": "data_gap", "trigger_date": d, "values": {"date": d, "n": 2}}]), d)
+    assert fw.c11_unresolved_events(gap + [res] + gap2, reg, "etf", win, nav=nav) == [gap2[0]["event_id"]]
+
+
+def test_s5_missing_action_suspect_resolution():
+    reg = make_reg()
+    win = fw.window("etf", reg, TW_CAL)
+    d = win.days[10]
+    ev = fw.new_events([], _etf_row([{"kind": "missing_action_suspect", "trigger_date": d,
+                                       "values": {"sid": "0050", "gap": -0.031}}]), d)
+    eid = ev[0]["event_id"]
+    acts = [{"date": d, "sid": "0050", "side": "div", "shares": 1000, "price": 1.0}]
+    with pytest.raises(fw.ForwardError, match="除權息沒有"):
+        fw.resolution_event(ev, eid, "action_present", {}, reg, d, actions=[dict(acts[0], sid="00631L")])
+    r1 = fw.resolution_event(ev, eid, "action_present", {}, reg, d, actions=acts)
+    assert fw.c11_unresolved_events(ev + [r1], reg, "etf", win, actions=acts) == []
+    # 兩個「不同」的登記來源都確認沒有才算；同一來源兩次、未登記的來源都不算
+    for checks in ([{"source": "twse", "result": "none"}, {"source": "twse", "result": "none"}],
+                   [{"source": "twse", "result": "none"}, {"source": "blog", "result": "none"}],
+                   [{"source": "twse", "result": "none"}, {"source": "finmind", "result": "found"}]):
+        with pytest.raises(fw.ForwardError, match="2 個不同的登記來源"):
+            fw.resolution_event(ev, eid, "confirmed_none", {"checks": checks}, reg, d)
+    two = {"checks": [{"source": "twse", "result": "none"}, {"source": "finmind", "result": "none"}]}
+    r2 = fw.resolution_event(ev, eid, "confirmed_none", two, reg, d)
+    assert fw.c11_unresolved_events(ev + [r2], reg, "etf", win) == []
+
+
+def test_s5_reconcile_counts_only_after_traced_to_replay():
+    """2.2：對帳差異只有追查出是 R 本身錯（附在鎖定版失敗的測試）才變成 C11 的錯誤事件；
+    合格修正（M3 r_fix_ok）才算解決，不合格 → 不算（判定照 M3 兩版取較嚴）。"""
+    reg = make_reg()
+    win = fw.window("etf", reg, TW_CAL)
+    d = win.days[12]
+    recon = fw.new_events([], _etf_row([{"kind": "reconcile_mismatch", "trigger_date": d,
+                                          "values": {"date": d, "kind": "shares"}}]), d)
+    assert fw.c11_unresolved_events(recon, reg, "etf", win) == []
+    with pytest.raises(fw.ForwardError, match="鎖定版失敗的測試"):
+        fw.replay_error_event(recon[0], "tests/test_x.py::t", True, d)
+    with pytest.raises(fw.ForwardError, match="reconcile_mismatch"):
+        fw.replay_error_event(dict(recon[0], kind="data_gap"), "tests/test_x.py::t", False, d)
+    rerr = fw.replay_error_event(recon[0], "tests/test_x.py::t", False, d)
+    evs = recon + [rerr]
+    assert fw.c11_unresolved_events(evs, reg, "etf", win) == [rerr["event_id"]]
+    good = {"test_result_old": False, "test_result_new": True, "commit_time": "2027-02-01T10:00:00+08:00",
+            "first_use_time": None, "test_data_through": None}
+    with pytest.raises(fw.ForwardError, match="不合格"):
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", dict(good, test_data_through="2027-01-05"), reg, d)
+    with pytest.raises(fw.ForwardError, match="不完整"):
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", {"test_result_old": False}, reg, d)
+    res = fw.resolution_event(evs, rerr["event_id"], "r_fixed", good, reg, d)
+    assert fw.c11_unresolved_events(evs + [res], reg, "etf", win) == []
 
 
 def test_complete_month_ends_drops_unfinished_tail():
@@ -2246,3 +2419,107 @@ def test_plain_recovery_removed_keeps_0050_until_january():
     assert "不是策略" in row2["plain"] and "由你決定" in row2["plain"] and fw.RECOVERY_REMOVED_MONEY in row2["plain"]
     row3 = fw.status_row(v, _e10_ok(), _meta(reg))  # 不是恢復欄：沒有那句
     assert fw.RECOVERY_REMOVED_MONEY not in row3["plain"]
+
+
+# ---------------------------------------------------------------- M-l（A-codereview3）：判定用的淨值、成交綁鎖定版帳本
+
+
+def test_ml_bind_probe_ledgers_differ_from_nav_refused():
+    """分析師 bind_probe：兩版帳本淨值砍半、判定用的 nav／fills 不變 → 以前 pass、C2＝same；現在拒絕。"""
+    reg = make_reg()
+    inp = e9_inputs(reg)
+    assert fw.e9_verdict(inp, reg).state == "pass"
+    led = copy.deepcopy(inp["ledgers"])
+    for side in ("locked", "current"):
+        for r in led[side]["rows"]:
+            r["equity"] = r["equity"] * 0.5
+    inp2 = {k: v for k, v in dict(inp, ledgers=led).items() if k != "c2"}
+    with pytest.raises(fw.ForwardError, match="M-l"):
+        fw.e9_verdict(inp2, reg)
+
+
+def test_ml_nav_fills_skipped_must_equal_locked():
+    reg = make_reg()
+    inp = e9_inputs(reg)
+    win = inp["window"]
+    nav = inp["nav"].copy()
+    nav[win.days[30]] *= 1.01
+    with pytest.raises(fw.ForwardError, match="nav 和核過 C2"):
+        fw.e9_verdict(dict(inp, nav=nav), reg)
+    with pytest.raises(fw.ForwardError, match="nav 日子"):
+        fw.e9_verdict(dict(inp, nav=inp["nav"].drop(win.days[30])), reg)
+    f2 = [dict(f) for f in inp["fills"]]
+    f2[0]["price"] *= 1.01
+    with pytest.raises(fw.ForwardError, match="M-l"):
+        fw.e9_verdict(dict(inp, fills=f2), reg)
+    with pytest.raises(fw.ForwardError, match="M-l"):  # 少一筆
+        fw.e9_verdict(dict(inp, fills=inp["fills"][1:]), reg)
+    f3 = [dict(f) for f in inp["fills"]]
+    f3[0]["shares"] = 2
+    with pytest.raises(fw.ForwardError, match="M-l"):
+        fw.e9_verdict(dict(inp, fills=f3), reg)
+    with pytest.raises(fw.ForwardError, match="r_skipped"):
+        fw.e9_verdict(dict(inp, r_skipped=[{"date": win.days[3], "sid": "S", "code": "buy_no_cash"}]), reg)
+    # 沒給 nav、fills、r_skipped → 直接用鎖定版帳本的
+    bare = {k: v for k, v in inp.items() if k not in ("nav", "fills", "r_skipped")}
+    v = fw.e9_verdict(bare, reg)
+    assert v.checks["C1"]["pass"] is True and v.checks["C3"]["value"] == fw.e9_verdict(inp, reg).checks["C3"]["value"]
+    # 帳本記的 slip_model 和成交上的不同 → 拒絕
+    led = copy.deepcopy(inp["ledgers"])
+    led["locked"]["slip_model"] = SLIP * 2
+    with pytest.raises(fw.ForwardError, match="slip_model"):
+        fw.e9_verdict({k: v for k, v in dict(inp, ledgers=led).items() if k != "c2"}, reg)
+
+
+def test_ml_locked_parts_core_satellite_and_flows():
+    rows = [{"date": "2026-12-18", "sleeve": "stocks", "equity": 300.0, "flow": 0.0},
+            {"date": "2026-12-18", "sleeve": "etf", "equity": 700.0, "flow": 0.0},
+            {"date": "2026-12-18", "sleeve": fw.LEDGER_ACCOUNT, "equity": 1000.0, "flow": 0.0},
+            {"date": "2026-12-21", "sleeve": "stocks", "equity": 310.0, "flow": 0.0},
+            {"date": "2026-12-21", "sleeve": "etf", "equity": 700.0, "flow": 0.0},
+            {"date": "2026-12-21", "sleeve": fw.LEDGER_ACCOUNT, "equity": 1010.0, "flow": 0.0}]
+    fills = [{"date": "2026-12-21", "sid": "2330", "side": "buy", "shares": 1, "price": 1.0, "sleeve": "stocks"},
+             {"date": "2026-12-21", "sid": "0050", "side": "buy", "shares": 1, "price": 1.0, "sleeve": "etf"},
+             {"date": "2026-12-21", "sid": "0050", "side": "div", "shares": 1, "price": 1.0, "sleeve": "etf"},
+             {"date": "2026-12-21", "sid": "2317", "side": "skip", "code": "buy_no_cash", "sleeve": "stocks"}]
+    led = {"rows": rows, "fills": fills, "snapshot_sha256": SNAP_SHA}
+    lk = fw.locked_parts(led, "core_satellite")
+    assert list(lk["nav"]) == [1000.0, 1010.0]  # 淨值看整個帳戶
+    assert [f["sid"] for f in lk["fills"]] == ["2330"] and [x["sid"] for x in lk["skipped"]] == ["2317"]
+    assert [a["side"] for a in lk["actions"]] == ["div"]
+    assert len(fw.locked_parts(led, "etf")["fills"]) == 2
+    bad = copy.deepcopy(led)
+    bad["rows"][2]["flow"] = 5.0
+    with pytest.raises(fw.ForwardError, match="資金進出"):
+        fw.locked_parts(bad, "core_satellite")
+
+
+# ---------------------------------------------------------------- N6、N11（A-codereview3 改壞沒抓到的）
+
+
+def test_n6_c10_side_must_match():
+    """N6：R 買、網站同日同股是賣 → 不算對應（C10 要比方向）。"""
+    reg = make_reg()
+    win = fw.window("etf", reg, TW_CAL)
+    d = win.days[3]
+    r_fills = [{"date": d, "sid": "0050", "side": "buy"}]
+    ok, miss = fw.c10_signals_followed(r_fills, [], {"fills": [{"date": d, "sid": "0050", "side": "sell"}]}, win)
+    assert ok is False and miss == [{"date": d, "sid": "0050", "side": "buy"}]
+    ok, _ = fw.c10_signals_followed(r_fills, [], {"fills": [{"date": d, "sid": "0050", "side": "buy"}]}, win)
+    assert ok is True
+    fills = [make_fill(d, "0050", "buy", 100.0)]
+    inp = e9_inputs(reg, "etf", track="etf_recovery", trades=[], fills=fills, marks={"0050": {win.end: 100.0}})
+    rev = {"fills": [dict(fills[0], side="sell")], "skipped": []}
+    v = fw.e9_verdict(dict({k: x for k, x in inp.items() if k != "c10_ok"}, web=rev), reg)
+    assert v.checks["C10"]["pass"] is False and v.state == "fail"
+
+
+def test_n11_nav_history_only_up_to_t0():
+    """N11：實際下單 E10 落後 (b) 用的 T0 前歷史淨值不能過 T0（擋偷看）。"""
+    reg = make_reg()
+    inp = e9_inputs(reg, "qqq_200ma", track="etf_recovery", trades=[], p10={"R": 9.9, "excess": {"QQQ": 9.9}})
+    hist = nav_series(bdays("2026-05-01", T0), 0.0005)
+    assert fw.e9_verdict(dict(inp, nav_history=hist, bench_history={"QQQ": hist}), reg).state in ("pass", "fail")
+    peek = nav_series(bdays("2026-05-01", "2026-12-21"), 0.0005)  # 多到 T0 後一天
+    with pytest.raises(fw.ForwardError, match="只能是 T0"):
+        fw.e9_verdict(dict(inp, nav_history=peek, bench_history={"QQQ": hist}), reg)

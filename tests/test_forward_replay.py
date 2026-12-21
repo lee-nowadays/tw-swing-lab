@@ -729,3 +729,73 @@ def test_us_report_costs_e4_site():
         fr.us_report_costs(bad)
     with pytest.raises(fr.ReplayError):
         fr.us_report_costs({"costs": exp["costs"]})
+
+
+# ================================================================ M-k（A-codereview3）：交易日曆、歷史長度由資料決定
+
+
+def test_mk_days_must_equal_data_trading_days(tw_data, tw_values, tw_window):
+    """days 少一天、多一個週六、順序不對 → 拒絕；tw_replay_days 從資料產生的就是要的那串。"""
+    prices, acts, stocks, _ = tw_data
+    data = fr.TwData(prices, acts, LOCAL_THROUGH, stocks=stocks)
+    days = tw_window[:12]
+    assert fr.tw_replay_days(data, days[0], days[-1]) == list(days)
+    reg = tw_reg(tw_values, days[0])
+    for bad, why in ((days[:5] + days[6:], "少"), (days[:5] + ["2026-07-04"] + days[5:], "多"),
+                     (days[:3] + [days[4], days[3]] + days[5:], "順序")):
+        with pytest.raises(fr.ReplayError, match="M-k") as e:
+            fr.run_tw_replay(reg, data, bad, exp_ids=("breakout",), benchmarks=())
+        assert why in str(e.value)
+    no_taiex = fr.TwData(prices[prices["stock_id"] != "TAIEX"], acts, LOCAL_THROUGH, stocks=stocks)
+    with pytest.raises(fr.ReplayError, match="TAIEX"):
+        fr.run_tw_replay(reg, no_taiex, days, exp_ids=("breakout",), benchmarks=())
+
+
+def test_mk_calendar_is_taiex_days_only(tw_data, tw_window):
+    """交易日曆只看 TAIEX：別的股票多一列（例如週六的錯資料）不會變成交易日；TAIEX 沒有的日子也不是。"""
+    prices, acts, stocks, _ = tw_data
+    days = list(tw_window[:12])
+    stray = prices[(prices["stock_id"] == "0050") & (prices["date"] == days[3])].copy()
+    stray["date"] = "2026-07-04"  # 週六
+    px = pd.concat([prices, stray], ignore_index=True)
+    data = fr.TwData(px, acts, LOCAL_THROUGH, stocks=stocks)
+    assert fr.tw_replay_days(data, days[0], days[-1]) == days
+    fr.check_tw_days_and_history(data, days, 600)
+    no_day = fr.TwData(px[~((px["stock_id"] == "TAIEX") & (px["date"] == days[5]))], acts, LOCAL_THROUGH,
+                       stocks=stocks)
+    assert days[5] not in fr.tw_replay_days(no_day, days[0], days[-1])
+    with pytest.raises(fr.ReplayError, match="M-k"):
+        fr.check_tw_days_and_history(no_day, days, 600)
+
+
+def test_mk_history_must_cover_window_days(tw_data, tw_values, tw_window):
+    """日K要涵蓋 T0−tw_window_days（600 日曆天）；只給 T0 前 40 天 → 拒絕；剛好從那天（或之後只隔週末）起 → 過。"""
+    prices, acts, stocks, dates = tw_data
+    days = tw_window[:3]
+    reg = tw_reg(tw_values, days[0])
+    i0 = dates.index(days[0])
+    short = fr.TwData(prices[prices["date"] >= dates[i0 - 40]], acts, LOCAL_THROUGH, stocks=stocks)
+    with pytest.raises(fr.ReplayError, match="歷史不足"):
+        fr.run_tw_replay(reg, short, days, exp_ids=("breakout",), benchmarks=())
+    from datetime import date as _d, timedelta as _td
+    since = (_d.fromisoformat(days[0]) - _td(days=600)).isoformat()
+    first_ok = min(d for d in dates if d >= since)
+    later = min(d for d in dates if d > first_ok)
+    at_edge = fr.TwData(prices[prices["date"] >= first_ok], acts, LOCAL_THROUGH, stocks=stocks)
+    fr.check_tw_days_and_history(at_edge, days, 600)  # 容第一個交易日
+    one_late = fr.TwData(prices[prices["date"] >= later], acts, LOCAL_THROUGH, stocks=stocks)
+    gap_has_weekday = any((_d.fromisoformat(since) + _td(days=k)).weekday() < 5
+                          for k in range((_d.fromisoformat(later) - _d.fromisoformat(since)).days))
+    assert gap_has_weekday
+    with pytest.raises(fr.ReplayError, match="歷史不足"):
+        fr.check_tw_days_and_history(one_late, days, 600)
+    # 登記的長度變長，同一份資料也要跟著夠
+    r2 = tw_reg(tw_values, days[0])
+    r2["replay"]["tw_window_days"] = (_d.fromisoformat(days[0]) - _d.fromisoformat(dates[0])).days + 30
+    with pytest.raises(fr.ReplayError, match="歷史不足"):
+        tw_run(tw_data, tw_values, days, reg=r2, exp_ids=("breakout",), benchmarks=())
+
+
+def test_ml_ledger_account_constant_matches_replayer():
+    assert fw.LEDGER_ACCOUNT == fr.ACCOUNT
+    assert fw.E9_FILL_SLEEVE["core_satellite"] == fr.TW_EXPERIMENTS["breakout"][1]
