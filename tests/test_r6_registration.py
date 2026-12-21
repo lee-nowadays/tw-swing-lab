@@ -156,7 +156,7 @@ def test_seal_refuses_and_writes_nothing(repo, draft, what):
 def test_draft_has_spec_fields_and_is_marked_draft(draft):
     need = {"registered_at", "spec_sha256", "known_market_cutoff", "local_data_through", "known_state", "experiments",
             "config_snapshot", "r_lock", "web_lock", "judge_lock", "thresholds", "distribution", "oc", "sources",
-            "decisions", "user_answers", "deviations", "known_biases", "amendments"}
+            "reconcile", "decisions", "user_answers", "deviations", "known_biases", "amendments"}
     assert need <= set(draft)
     assert draft["draft"] is True and draft["registration_branch"] == "r6-forward"
     assert draft["distribution"]["dist_sha"] is None and draft["oc"]["oc_sha"] is None
@@ -191,9 +191,22 @@ def test_draft_works_with_forward_functions(draft):
     new = copy.deepcopy(draft)
     new["distribution"]["dist_sha"] = "b" * 64
     new["amendments"] = [{"what": "dist_sha", "old": None, "new": "b" * 64, "why": "4.3", "known_market_cutoff": {}}]
-    assert fw.amendment_ok(draft, new, fw.DIRECTION_TABLE)[0]
+    assert fw.amendment_ok(draft, new)[0]
     new["thresholds"]["c5_min_pf"] = 1.0
-    assert not fw.amendment_ok(draft, new, fw.DIRECTION_TABLE)[0]
+    assert not fw.amendment_ok(draft, new)[0]
+
+
+def test_draft_sources_and_reconcile_readable_by_forward(draft):
+    """S1：forward.c4_sources 讀得懂草稿的 sources；QLD 指不出 → 未驗；etf（C4 要過）不算同源的 FinMind。
+    M-d：forward.reconcile 讀得懂草稿的 reconcile（白名單只有規格的三種）。"""
+    got = {k: fw.c4_sources(draft, k, exp["e9_type"]) for k, exp in draft["experiments"].items()}
+    assert got["breakout"][0] and "finmind" in got["breakout"][1]
+    assert got["etf"] == (True, ("twse",), "")
+    assert got["qld_vol"][0] is False and got["qqq_200ma"][0] is False
+    days = ["2027-01-04", "2027-01-05"]
+    nav = pd.Series([1.0, 1.0], index=days)
+    assert fw.reconcile([], nav, [], nav, draft, {}).mismatches == ()
+    assert set(draft["reconcile"]["known_causes"]) == fw.SPEC_KNOWN_CAUSES
 
 
 def test_draft_e9_type_matches_account_policy(draft):

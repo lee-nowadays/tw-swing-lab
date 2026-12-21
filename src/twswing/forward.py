@@ -1,6 +1,6 @@
 """第六輪：模擬實驗前瞻監控（E9 晉升、E10 降級）的純函式。
 
-規格：review/r6/spec-v3.md（主規格）＋spec-v3-addendum.md（A-review3 的 M1～M3）。
+規格：docs/r6/spec-v3.md（主規格）＋docs/r6/spec-v3-addendum.md（A-review3 的 M1～M3）＋docs/r6/A-review3.md。
 這個檔案是 `judge_lock`（判定程式本身）。
 
 規則（寫死在設計裡，不是參數）：
@@ -18,8 +18,10 @@ import json
 import math
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
+from types import MappingProxyType
 from typing import Callable, Iterable, Mapping, Sequence
 
 import numpy as np
@@ -48,7 +50,8 @@ class DataMissing(ForwardError):
 # ================================================================ 寫死的規則表（規格條文，不是門檻）
 
 # 4.2 只准改嚴的方向表：up＝新值只能 ≥ 舊值；down＝只能 ≤ 舊值。表外的門檻一律不准改。
-DIRECTION_TABLE: dict[str, str] = {
+# 內建、唯讀（MappingProxyType）：amendment_ok 只用這張，呼叫端不能傳表、也不能在執行期改它（A-codereview1 M-g）。
+DIRECTION_TABLE: Mapping[str, str] = MappingProxyType({
     "c3_min_trades": "up",
     "c5_min_pf": "up",
     "c6_mult": "up",
@@ -60,7 +63,7 @@ DIRECTION_TABLE: dict[str, str] = {
     "lag_months": "down",
     "live_ratio": "up",
     "live_streak": "up",
-}
+})
 
 # 4.2 唯一例外：從 null 填一次（4.3 凍結順序）
 FILL_ONCE_PATHS: tuple[tuple[str, ...], ...] = (
@@ -76,9 +79,18 @@ FORWARD_RESULT_PATHS: tuple[str, ...] = ("results/forward_status.json", "results
 MONEY_FIELDS = frozenset({"equity", "flow", "cash", "fee", "amount", "pnl", "dividend", "value", "tax"})
 PRICE_FIELDS = frozenset({"sim_price", "data_open", "official_open", "price", "close", "open"})
 SHARE_FIELDS = frozenset({"shares", "n_pos"})
+# 2.4 每天的比率欄位（單位淨值、高點、跌幅、曝險、基準淨值、累計超額）到 1e-8（A-codereview1 M-e；規格 2.1 要補這句）
+RATIO_FIELDS = frozenset({"unit_nav", "peak", "dd", "exposure"})
+RATIO_PREFIXES = ("bench_nav", "excess_cum")  # bench_nav[0050]、excess_cum:comp 這類每個基準一欄
+_Q_MONEY, _Q_PRICE, _Q_RATIO, _Q_SHARE = Decimal("0.01"), Decimal("0.0001"), Decimal("1E-8"), Decimal("1")
 
-# 2.2＋M2：這種原因造成的對帳差異不得列為「已知原因」排除
+# 2.2＋M2：這種原因造成的對帳差異不得列為「已知原因」排除（登記檔的白名單裡也不准出現）
 NON_EXCLUDABLE_CAUSES = frozenset({"engine_unfixed"})
+# 2.2 寫死的三種已知原因（除權息資料晚到、資料源差異、改本金）：登記檔的白名單只能是它的子集（M-d）
+SPEC_KNOWN_CAUSES = frozenset({"dividend_late", "data_source", "capital_change"})
+
+# status.py 的四種狀態（STATUS_NAMES）；proposed_status 只能是其中之一或 None（A-codereview1 L1）
+STATUS_VALUES = ("live", "paper", "benchmark", "removed")
 
 E9_STATES = ("pass", "undetermined", "fail")  # 由寬到嚴
 E10_STATES = ("ok", "triggered")
@@ -169,6 +181,12 @@ class ExecCheck:
     odd_lot: int
     odd_lot_unverified: int
     reason: str
+    # 這次檢查用的參數（S1：e9_verdict 用登記檔的值重算並逐欄核對，呼叫端不能換）
+    tol: float | None = None
+    rule: str | None = None
+    ci_level: float | None = None
+    is_new: bool | None = None
+    source_verifiable: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -229,6 +247,8 @@ class Verdict:
     reasons: tuple[str, ...] = ()
     final: bool = False  # 期滿且不再等資料
     notes: tuple[str, ...] = ()
+    exec: ExecCheck | None = None  # e9_verdict 用登記檔參數自己算的 C4（S1）
+    dropped: dict = field(default_factory=dict)  # 窗外丟掉的資料（S2）：fills、e10_triggers 各幾筆、哪幾天
 
     @property
     def reason(self) -> str:
@@ -659,12 +679,14 @@ def exec_check(fills: Sequence[Mapping], official_open: Sequence[float | None], 
                is_new: bool, ci_level: float, source_verifiable: bool) -> ExecCheck:
     """3.3 C4（D12＋N2）。只用整股成交；零股另報、不混進平均。
 
-    1. n＝0 → 新進（is_new）不過（D7）；etf 退回後過（adv3 2.3）。
+    1. n＝0 且也沒有零股成交 → 新進（is_new）不過（D7）；etf 退回後過（adv3 2.3）。
+       只有零股成交（整股 0 筆）→ unverified（有成交、只是驗不了；M-b）。
     2. 第二來源指不出（source_verifiable＝False）或已驗 < n／2 → unverified。
     3. 用已驗筆：rule＝"d12"：mean|d| ≤ tol 或 平均的 t 區間整段在 ±tol 內 → 過；
        rule＝"u1"：t 區間含 0 或 mean|d| ≤ tol → 過。已驗 < 2 筆算不出區間 → 只看 mean|d|（L2）。"""
     if len(fills) != len(official_open):
         raise ForwardError("fills 和 official_open 長度不同")
+    params = (tol, rule, ci_level, bool(is_new), bool(source_verifiable))
     board, odd, odd_unv = [], 0, 0
     for f, o in zip(fills, official_open):
         if bool(f.get("odd_lot", False)):
@@ -673,20 +695,24 @@ def exec_check(fills: Sequence[Mapping], official_open: Sequence[float | None], 
             continue
         board.append((f, o))
     n = len(board)
+    if n == 0 and odd > 0:
+        # M-b：有成交、只是全是零股（零股不進 d_exec 平均，2.4）→ 不是「沒有成交」，是驗不了 → 未驗
+        return ExecCheck("unverified", 0, 0, None, None, None, odd, odd_unv,
+                         f"資料供應：只有零股成交 {odd} 筆、整股 0 筆（零股不混進平均），C4 驗不了；不是策略", *params)
     if n == 0:
         st = "fail" if is_new else "pass"
         why = "沒有成交：新進策略沒有證據不算過（D7）" if is_new else "沒有成交：沒換檔就沒有可錯的成交（adv3 2.3）"
-        return ExecCheck(st, 0, 0, None, None, None, odd, odd_unv, why)
+        return ExecCheck(st, 0, 0, None, None, None, odd, odd_unv, why, *params)
     ds = [d_exec(f["side"], float(f["sim_price"]), float(f["slip_model"]), float(o)) for f, o in board if o is not None]
     n_v = len(ds)
     mean = float(np.mean(ds)) if ds else None
     mabs = float(np.mean(np.abs(ds))) if ds else None
     if not source_verifiable:
         return ExecCheck("unverified", n, n_v, mean, mabs, None, odd, odd_unv,
-                         "資料供應：登記時指不出非同源的第二來源開盤價，不是策略")
+                         "資料供應：登記時指不出非同源的第二來源開盤價，不是策略", *params)
     if 2 * n_v < n:
         return ExecCheck("unverified", n, n_v, mean, mabs, None, odd, odd_unv,
-                         f"資料供應（第二來源開盤價缺：{n_v}/{n} 筆已驗），不是策略")
+                         f"資料供應（第二來源開盤價缺：{n_v}/{n} 筆已驗），不是策略", *params)
     ci = None
     if n_v >= 2:
         sd = float(np.std(ds, ddof=1))
@@ -700,7 +726,7 @@ def exec_check(fills: Sequence[Mapping], official_open: Sequence[float | None], 
     else:
         raise RegistrationError(f"不認得的 C4 規則：{rule}")
     return ExecCheck("pass" if ok else "fail", n, n_v, mean, mabs, ci, odd, odd_unv,
-                     "" if ok else "模擬成交價和第二來源開盤價有系統差異")
+                     "" if ok else "模擬成交價和第二來源開盤價有系統差異", *params)
 
 
 # ================================================================ 9：comp
@@ -753,7 +779,9 @@ def fresh_start_windows(run_fn: Callable[[str, str], Mapping], starts: Sequence[
         for k, v in bench.items():
             assert_through(v.index, cutoff, f"窗 {s} 的基準 {k}")
         closed = list(res.get("closed", []))
-        assert_through([c.get("exit") for c in closed], cutoff, f"窗 {s} 的出場日")
+        if any(c.get("exit") is None for c in closed):
+            raise ForwardError(f"窗 {s} 的已平倉缺出場日（L4）")
+        assert_through([c["exit"] for c in closed], cutoff, f"窗 {s} 的出場日")
         days = cal[i:i + n_days + 1]
         pos = {d: k for k, d in enumerate(days)}
         r = float(nav[e] / nav[s] - 1)
@@ -847,11 +875,20 @@ def oc_trade_level(pool: Sequence[Mapping], pool_open: Sequence[Mapping], window
     pf_months = _need(th, "pf_window_months", "thresholds")
     grid = list(_need(oc, "min_trades_grid", "oc"))
     tol = _need(oc, "shift_tol", "oc")
-    for it in list(pool) + list(pool_open):
-        if "exit_date" in it:
-            assert_through([it["exit_date"]], cutoff, "交易池")
+    # L4：缺日期一律報錯（不是略過）；已平倉看出場日、窗末未平倉看估值日、窗看終點
+    for it in pool:
+        if it.get("exit_date") is None:
+            raise ForwardError(f"交易池缺 exit_date：{it}")
+    for it in pool_open:
+        if it.get("mark_date") is None:
+            raise ForwardError(f"pool_open 缺 mark_date（窗末估值日）：{it}")
+    assert_through([it["exit_date"] for it in pool], cutoff, "交易池")
+    assert_through([it["mark_date"] for it in pool_open], cutoff, "pool_open")
     wins = windows.to_dict("records") if isinstance(windows, pd.DataFrame) else list(windows)
-    assert_through([w["end"] for w in wins if "end" in w], cutoff, "窗")
+    for w_ in wins:
+        if w_.get("end") is None:
+            raise ForwardError("窗缺 end")
+    assert_through([w_["end"] for w_ in wins], cutoff, "窗")
     if not pool or not wins:
         raise ForwardError("交易池或窗是空的")
     r = np.array([float(x["r"]) for x in pool])
@@ -1010,21 +1047,34 @@ def file_shas(paths: Iterable[str | Path]) -> dict[str, str]:
     return {str(p): _sha(Path(p).read_bytes()) for p in paths}
 
 
+def _half_up(v, q: Decimal) -> Decimal:
+    """四捨五入（ROUND_HALF_UP，0.125 → 0.13）；用 repr 取浮點的最短十進位表示再進位，-0 一律寫成 0。"""
+    x = float(v)
+    if not math.isfinite(x):
+        raise ForwardError(f"ledger_sha：數值不是有限數 {v!r}")
+    d = Decimal(repr(x)).quantize(q, rounding=ROUND_HALF_UP)
+    return d.copy_abs() if d == 0 else d
+
+
+def _is_ratio(k: str) -> bool:
+    return k in RATIO_FIELDS or any(k == p or k.startswith(p + "[") or k.startswith(p + ":") for p in RATIO_PREFIXES)
+
+
 def _norm_value(k: str, v) -> str:
     if v is None or (isinstance(v, float) and math.isnan(v)):
         return ""
     if isinstance(v, bool):
         return "1" if v else "0"
     if k in SHARE_FIELDS:
-        return str(int(round(float(v))))
+        return f"{_half_up(v, _Q_SHARE):f}"
     if k in MONEY_FIELDS:
-        x = round(float(v), 2)
-        return f"{0.0 if x == 0 else x:.2f}"
+        return f"{_half_up(v, _Q_MONEY):f}"
     if k in PRICE_FIELDS:
-        x = round(float(v), 4)
-        return f"{0.0 if x == 0 else x:.4f}"
+        return f"{_half_up(v, _Q_PRICE):f}"
+    if _is_ratio(k):
+        return f"{_half_up(v, _Q_RATIO):f}"
     if isinstance(v, (float, np.floating)):
-        raise ForwardError(f"ledger_sha：數值欄位 {k} 不在正規化表（金額／價格／股數）裡")
+        raise ForwardError(f"ledger_sha：數值欄位 {k} 不在正規化表（金額／價格／股數／比率）裡")
     return str(v).replace("\n", " ").replace(",", ";")
 
 
@@ -1038,7 +1088,9 @@ def _csv(rows: Sequence[Mapping], keys: Sequence[str]) -> list[str]:
 
 
 def ledger_sha(ledger_rows: Sequence[Mapping], fills: Sequence[Mapping]) -> str:
-    """2.1：R 輸出的正規化 CSV（UTF-8、LF；依 date／sleeve／欄位排序；金額 0.01、價格 1e-4、股數整數）之 sha256。"""
+    """2.1：R 輸出的正規化 CSV（UTF-8、LF；依 date／sleeve／欄位排序；金額 0.01、價格 1e-4、股數整數、
+    比率欄位（unit_nav、peak、dd、exposure、bench_nav*、excess_cum*）1e-8；一律 ROUND_HALF_UP）之 sha256。
+    fills 也進 sha（成交、除權息、沒成交的單）。"""
     lines = ["#ledger"] + _csv(ledger_rows, ("date", "sleeve"))
     lines += ["#fills"] + _csv(fills, ("fill_date", "date", "sleeve", "sid", "side"))
     return _sha("\n".join(lines) + "\n")
@@ -1100,17 +1152,22 @@ def resolve_r_fix(verdict_locked: Verdict, verdict_fixed: Verdict | None, fix_ok
 
 
 def live_run_check(run_log: Sequence[Mapping], l0: str | None, window_end: str, ratio: float, streak: int,
-                   recon, calendar: Sequence[str], fixed_from: str | None) -> LiveRun:
+                   recon, calendar: Sequence[str], fixed_from: str | None, asof: str) -> LiveRun:
     """2.2（D10）＋M2：晉升前置條件，不進 E9。
 
-    run_log：每列 {date, run_at, deadline, backfilled}；某天「即時」＝不是補跑且 run_at 早於 deadline
-    （隔天開盤：台股 09:00 台北、美股 09:30 美東，由呼叫端算好）。
-    條件 1：L0～window_end 的即時天數 ≥ 交易日數×ratio。
-    條件 2：連續 ≥ streak 個即時交易日，期間沒有未解決對帳差異；只從網站跑修正版那天（fixed_from）起算。"""
+    run_log：每列 {date, run_at, deadline, backfilled}；某天「即時」＝不是補跑且 run_at **嚴格早於** deadline
+    （隔天開盤：台股 09:00 台北、美股 09:30 美東，由呼叫端算好；剛好等於不算）。
+    條件 1：L0～window_end（窗內）的即時天數 ≥ 窗內 L0 後交易日數×ratio。L0 在窗後（QLD 窗後才有美股模擬帳戶）
+            → 窗內沒有 L0 後的交易日，條件 1 不適用，只看條件 2（spec 2.2「晉升前要先另跑滿 60 個交易日」）。
+    條件 2：L0 起到 asof（可以超過 window_end：只影響晉升前置，不進 E9；A-codereview1 M-c）連續 ≥ streak 個
+            即時交易日，期間沒有未解決對帳差異；只從網站跑修正版那天（fixed_from）起算（M2）。"""
     bf = sum(1 for r in run_log if r.get("backfilled"))
     if l0 is None:
         return LiveRun(None, 0, 0, bf, None, 0, False)
-    days = [d for d in sorted(calendar) if l0 <= d <= window_end]
+    cal = sorted(str(d) for d in calendar)
+    if cal and cal[-1] < asof:
+        raise DataMissing(f"日曆只到 {cal[-1]}，算不到 {asof}")
+    days = [d for d in cal if l0 <= d <= window_end]
     live = set()
     for r in run_log:
         if r.get("backfilled") or not r.get("run_at") or not r.get("deadline"):
@@ -1119,9 +1176,10 @@ def live_run_check(run_log: Sequence[Mapping], l0: str | None, window_end: str, 
             live.add(str(r["date"]))
     bad = recon.unresolved_dates if isinstance(recon, ReconCheck) else frozenset(recon or ())
     n_live = sum(1 for d in days if d in live)
-    cond1 = len(days) > 0 and Fraction(n_live) >= Fraction(str(ratio)) * len(days)
+    cond1_applies = l0 <= window_end
+    cond1 = (len(days) > 0 and Fraction(n_live) >= Fraction(str(ratio)) * len(days)) if cond1_applies else True
     run = best = 0
-    for d in days:
+    for d in (x for x in cal if l0 <= x <= asof):
         ok = d in live and d not in bad and (fixed_from is None or d >= fixed_from)
         run = run + 1 if ok else 0
         best = max(best, run)
@@ -1135,10 +1193,20 @@ def _daily_ret(nav: pd.Series) -> pd.Series:
 
 
 def reconcile(web_fills: Sequence[Mapping], web_nav: pd.Series, rprime_fills: Sequence[Mapping],
-              rprime_nav: pd.Series, tol_daily: float, share_tol: Mapping[str, int],
-              known_causes: Mapping[str, str]) -> ReconCheck:
-    """2.2 對帳：網站 vs R′。交易同日同股同方向、股數差 ≤ share_tol（board／odd）；
-    日報酬差 ≤ tol_daily，已知原因日排除（M2：engine_unfixed 不得排除）。只產生作業事件，不影響 E9。"""
+              rprime_nav: pd.Series, reg: Mapping, known_causes: Mapping[str, str]) -> ReconCheck:
+    """2.2 對帳：網站 vs R′。交易同日同股同方向、股數差 ≤ share_tol（board／odd）；日報酬差 ≤ tol_daily，
+    已知原因日排除。容忍度和「已知原因」白名單都從登記檔 reg["reconcile"] 讀（A-codereview1 M-d）：
+    白名單只准 2.2 列的三種（除權息資料晚到、資料源差異、改本金），白名單外的原因一律不排除；
+    engine_unfixed（M2）連登記都不准登。只產生作業事件，不影響 E9。"""
+    rc = _sec(reg, "reconcile")
+    tol_daily = rc["tol_daily"]
+    share_tol = _Req("reconcile.share_tol", rc["share_tol"])
+    allowed = frozenset(rc["known_causes"])
+    if allowed & NON_EXCLUDABLE_CAUSES:
+        raise RegistrationError(f"reconcile.known_causes 不准有 {sorted(allowed & NON_EXCLUDABLE_CAUSES)}（M2）")
+    if not allowed <= SPEC_KNOWN_CAUSES:
+        raise RegistrationError(f"reconcile.known_causes 只准 2.2 的三種，多了 {sorted(allowed - SPEC_KNOWN_CAUSES)}")
+
     def key(f):
         return (str(f["date"]), str(f["sid"]), str(f["side"]))
 
@@ -1169,7 +1237,7 @@ def reconcile(web_fills: Sequence[Mapping], web_nav: pd.Series, rprime_fills: Se
             continue
         cause = known_causes.get(d)
         item = {"date": d, "kind": "daily_return", "gap": gap, "cause": cause}
-        if cause and cause not in NON_EXCLUDABLE_CAUSES:
+        if cause and cause in allowed and cause not in NON_EXCLUDABLE_CAUSES:
             excl.append(item)
         else:
             mism.append(item)
@@ -1206,25 +1274,74 @@ def _chk(applies: bool, required: bool, ok: bool | None, value=None, limit=None,
 
 CS_REASON = "沒過的原因是 ETF 換檔規則落後 0050，不是三成個股那份。"
 
+# e9_verdict 不收的輸入（S1、S2：呼叫端算好的交易、會讓窗外資料或寬鬆參數混進來）
+_E9_REFUSED_INPUTS = ("trades",)
+
+
+def c4_sources(reg: Mapping, exp_id: str, e9_type: str) -> tuple[bool, tuple[str, ...], str]:
+    """S1／D8：從登記檔 sources[exp_id] 讀 C4 第二來源。回傳 (指得出來源, 准用的來源 id, 指不出時的原因)。
+
+    格式：{"official_open": [來源 id，照備援順序] 或 "unverifiable", "same_source": [和模擬價同源的 id]}。
+    - sources、sources[exp_id]、official_open 任一缺 → 指不出（C4 未驗；C4 要過的實驗最多 undetermined）。
+    - e9_type＝etf（C4 要過）：same_source 要明寫（沒寫 → 證明不了非同源 → 指不出）；同源的來源不算（D8）。"""
+    sec = reg.get("sources") if isinstance(reg, Mapping) else None
+    if not isinstance(sec, Mapping):
+        return False, (), "登記檔沒有 sources：指不出第二來源"
+    src = sec.get(exp_id)
+    if not isinstance(src, Mapping):
+        return False, (), f"登記檔 sources 沒有 {exp_id}：指不出第二來源"
+    oo = src.get("official_open")
+    if oo is None or oo == "unverifiable" or oo == "" or oo == []:
+        return False, (), "登記時指不出第二來源開盤價"
+    ids = (oo,) if isinstance(oo, str) else tuple(str(x) for x in oo)
+    if e9_type == "etf":
+        same = src.get("same_source")
+        if same is None:
+            return False, (), "登記檔沒寫第二來源是否和模擬價同源：證明不了非同源（D8）"
+        ids = tuple(x for x in ids if x not in set(same))
+        if not ids:
+            return False, (), "登記的第二來源都和模擬價同源（D8）"
+    return True, ids, ""
+
+
+def _in_window(d, win: Window) -> bool:
+    return win.start < str(d) <= win.end
+
 
 def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     """3.3 E9 期滿判定（只報告）。
 
     inputs：exp_id、asof、window（Window）、nav（R 單位淨值；core_satellite＝整個帳戶）、bench_nav（{基準: Series}）、
-    trades（RoundTrip；core_satellite＝個股那份）、exec（ExecCheck）、c2（C2Result）、e10_triggers、
-    p10（{"R": x, "excess": {基準: y}}）、days_since_end（T_end 後已過交易日數）、track（"new"｜"etf_recovery"）；
-    選填：r_fix_pending（M3 合格修正待跑）、c10_ok、c11_unresolved、linked（連動對象的 Verdict）。
+    fills（R 那份的原始成交；core_satellite＝個股那份）：每筆 {date, sid, side, shares, price, fee（round_trips 用）,
+    sim_price, slip_model, odd_lot, official_open（None＝拿不到）, open_source（official_open 有值時必填）}、
+    divs、marks、exit_cost（round_trips 用）、c2（C2Result）、e10_triggers、
+    p10（{"R": x, "excess": {基準: y}}）、days_since_end、track（"new"｜"etf_recovery"）；
+    選填：exec（呼叫端算的 ExecCheck，只拿來核對，不採用）、r_fix_pending（M3 合格修正待跑）、c10_ok、c11_unresolved、
+    linked（連動對象的 Verdict）。
+
+    S1：C4 由這裡用登記檔的 c4_tol、c4_rule、c4_ci_level 重算；is_new 由 track 推（new → True、etf_recovery → False）；
+        來源由 sources[exp_id] 決定（c4_sources）；呼叫端給的 exec 和重算的不同 → ForwardError。
+    S2：交易（C3、C5）和 C4 只用 (T0, T_end] 的成交（round_trips 的 end＝T_end：窗末未平倉照 T_end 收盤估值）；
+        E10 觸發只取 (T0, T_end]；窗外的丟掉，記在 Verdict.dropped 和 notes。
+    days_since_end＝T_end 之後已過的交易日數，不含 T_end 本身（T_end 隔天＝1）；≥ undetermined_grace_days → 最終（L7）。
     網站對帳、即時運行都不進來（D10）。"""
     require_frozen(reg)
+    for k in _E9_REFUSED_INPUTS:
+        if k in inputs:
+            raise ForwardError(f"e9_verdict 不收呼叫端算好的 {k}：交易由這裡從原始成交、限在窗內算（S2）")
     th = _sec(reg, "thresholds")
     exp_id = inputs["exp_id"]
     exp = _Req(exp_id, _need(_need(reg, "experiments", "reg"), exp_id, "experiments"))
     win: Window = inputs["window"]
+    if win.exp_id != exp_id:
+        raise ForwardError(f"window 是 {win.exp_id} 的，不是 {exp_id}")
     asof = inputs["asof"]
     if asof < win.end:
         return Verdict("pending", {}, ("還沒到期",))
     e9_type = _e9_type(exp)
-    track = inputs.get("track", "new")
+    track = inputs["track"]
+    if track not in ("new", "etf_recovery"):
+        raise ForwardError(f"track 只能 new／etf_recovery：{track}")
     notes = []
     if track == "etf_recovery" and not _need(exp, "etf_type", exp_id):
         track = "new"
@@ -1233,6 +1350,21 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     grace = _need(th, "undetermined_grace_days", "thresholds")
     checks: dict[str, dict] = {}
     reasons: list[str] = []
+
+    # S2：窗外資料丟掉並記錄
+    all_fills = list(inputs["fills"])
+    late_fills = [f for f in all_fills if str(f["date"]) > win.end]
+    fills = [f for f in all_fills if str(f["date"]) <= win.end]
+    all_trig = list(inputs["e10_triggers"])
+    trig = [t for t in all_trig if _in_window(t.date, win)]
+    out_trig = [t for t in all_trig if not _in_window(t.date, win)]
+    dropped = {}
+    if late_fills:
+        dropped["fills"] = {"n": len(late_fills), "dates": sorted({str(f["date"]) for f in late_fills})}
+        notes.append(f"T_end（{win.end}）之後的成交 {len(late_fills)} 筆不進判定（S2）")
+    if out_trig:
+        dropped["e10_triggers"] = {"n": len(out_trig), "dates": sorted({t.date for t in out_trig})}
+        notes.append(f"窗外的 E10 觸發 {len(out_trig)} 筆不進 C9（S2）")
 
     # C1：每個交易日都有 R 淨值
     nav = _series(inputs["nav"], "nav")
@@ -1249,28 +1381,45 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
             reasons.append(f"無法判定；照共識不延期，建議移除；原因不是策略本身（{why}）；要不要移除由你決定")
         else:
             reasons.append(f"等資料或修正：{why}")
-        return Verdict("undetermined", checks, tuple(reasons), final, tuple(notes))
+        return Verdict("undetermined", checks, tuple(reasons), final, tuple(notes), None, dropped)
 
     nav = nav.loc[list(win.days)].astype(float)
     s, e = win.start, win.end
-    trades: list[RoundTrip] = list(inputs["trades"])
+    trades = round_trips(fills, inputs["divs"], inputs["marks"], s, e, inputs["exit_cost"])
     benches = list(_need(exp, "benchmarks", exp_id))
 
-    # C3
+    # C3（只數賣出成交日在窗內的已平倉）
     nc = n_closed(trades)
     c3_applies = (e9_type != "etf") and not recovery
     checks["C3"] = _chk(c3_applies, c3_applies, (nc >= th["c3_min_trades"]) if c3_applies else None,
                         nc, th["c3_min_trades"])
-    # C4
-    ex: ExecCheck = inputs["exec"]
-    src = reg.get("sources", {}).get(exp_id, {})
-    ex_state = ex.state
-    if src.get("official_open") == "unverifiable" and ex_state == "pass":
-        ex_state = "unverified"
+    # C4（S1：參數全從登記檔，is_new 由 track 推，來源由登記檔決定）
+    verifiable, src_ids, src_why = c4_sources(reg, exp_id, e9_type)
+    win_fills = [f for f in fills if _in_window(f["date"], win)]
+    opens, foreign = [], 0
+    for f in win_fills:
+        o = f.get("official_open")
+        if o is not None:
+            if "open_source" not in f or f["open_source"] is None:
+                raise ForwardError(f"{f['date']} {f['sid']} 有 official_open 卻沒寫 open_source")
+            if str(f["open_source"]) not in src_ids:
+                foreign += 1  # 不是登記檔指名（或是同源）的來源 → 這筆算未驗
+                o = None
+        opens.append(o)
+    ex = exec_check(win_fills, opens, th["c4_tol"], th["c4_rule"], not recovery, th["c4_ci_level"], verifiable)
+    given = inputs.get("exec")
+    if given is not None and given != ex:
+        raise ForwardError("呼叫端給的 ExecCheck 和用登記檔 c4_tol／c4_rule／c4_ci_level、track 推出的 is_new、"
+                           f"登記來源重算的不同：給的 {given}，重算 {ex}")
+    c4_note = ex.reason or ""
+    if not verifiable:
+        c4_note = f"{src_why}；{c4_note}" if c4_note else src_why
+    if foreign:
+        c4_note += f"（{foreign} 筆開盤價不是登記指名的來源，算未驗）"
     c4_req = e9_type == "etf" or recovery
-    checks["C4"] = _chk(True, c4_req, {"pass": True, "fail": False, "unverified": None}[ex_state],
-                        ex.mean_abs_d, th["c4_tol"], ex.reason)
-    # C5～C8
+    checks["C4"] = _chk(True, c4_req, {"pass": True, "fail": False, "unverified": None}[ex.state],
+                        ex.mean_abs_d, th["c4_tol"], c4_note)
+    # C5～C9
     if not recovery:
         pf = profit_factor(trades)
         checks["C5"] = _chk(True, True, pf is not None and pf >= th["c5_min_pf"], pf, th["c5_min_pf"],
@@ -1285,12 +1434,12 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
             checks[f"C6:{b}"] = _chk(True, True, half_rule(cg, cb, th["c6_rule"], th["c6_mult"]), cg, cb)
             xb = r - float(bn[e] / bn[s] - 1)
             checks[f"C8:{b}"] = _chk(True, True, xb >= p10["excess"][b], xb, p10["excess"][b])
-        trig = list(inputs["e10_triggers"])
         checks["C9"] = _chk(True, True, not trig, len(trig), 0)
-    # C10、C11
+    # C10、C11（M-a：C10 要過時沒資料 → 不過，D7「沒有證據不算過」；undetermined 只來自 R 或 C4 第 2 步）
     c10 = inputs.get("c10_ok")
     c11 = list(inputs.get("c11_unresolved", []))
-    checks["C10"] = _chk(True, recovery, c10, None, None, "" if c10 is not None else "沒有資料")
+    checks["C10"] = _chk(True, recovery, bool(c10) if c10 is not None else False, None, None,
+                         "" if c10 is not None else "沒有資料：沒有證據不算過（D7）")
     checks["C11"] = _chk(True, recovery, not c11, len(c11), 0)
     # 連動
     link_to = exp.get("linked_to")
@@ -1313,19 +1462,17 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     elif unknown:
         state = "undetermined"
         if "C4" in unknown:
-            reasons.append(f"C4 未驗：{ex.reason or '第二來源開盤價缺'}；有 {ex.n} 筆成交、{ex.n_v} 筆可核對")
+            reasons.append(f"C4 未驗：{c4_note or '第二來源開盤價缺'}；有 {ex.n} 筆成交、{ex.n_v} 筆可核對")
         for k in unknown:
             if k.startswith("LINK:"):
                 reasons.append(f"連動的 {k.split(':', 1)[1]} 無法判定")
-            elif k == "C10":
-                reasons.append("C10 沒有資料")
         if final:
             reasons.append("照共識不延期，建議移除；原因不是策略本身；要不要移除由你決定")
     else:
         state = "pass"
     if state != "undetermined":
         final = True
-    return Verdict(state, checks, tuple(reasons), final, tuple(notes))
+    return Verdict(state, checks, tuple(reasons), final, tuple(notes), ex, dropped)
 
 
 def e9_two_versions(inputs_locked: Mapping, inputs_current: Mapping, reg: Mapping) -> tuple[Verdict, dict | None]:
@@ -1430,14 +1577,15 @@ def _get(d: Mapping, path: Sequence[str]):
     return d
 
 
-def amendment_ok(old_reg: Mapping, new_reg: Mapping, direction_table: Mapping[str, str]) -> tuple[bool, list[str]]:
-    """4.2 只准改嚴。回傳 (是否合格, 不合格的原因)。
+def amendment_ok(old_reg: Mapping, new_reg: Mapping) -> tuple[bool, list[str]]:
+    """4.2 只准改嚴。回傳 (是否合格, 不合格的原因)。方向表只用內建唯讀的 DIRECTION_TABLE（呼叫端不能傳；M-g）。
 
     准：thresholds 照方向表改嚴（表外不准動）；experiments[*].benchmarks 只加不減；
     dist_sha、oc_sha、r_lock.ref_ledger_sha 從 null 填一次；amendments 只能在尾端加一筆（含 what、old、new、why、
     known_market_cutoff）；known_biases 只能在尾端加。其餘（T0、T_end、etf_type／e9_type、分布方法、成本、種子、
     快照、三份鎖登記值…）一律不准改。"""
     errs: list[str] = []
+    direction_table = DIRECTION_TABLE
     old, new = json.loads(_canon(old_reg)), json.loads(_canon(new_reg))
 
     ot, nt = old.pop("thresholds", {}), new.pop("thresholds", {})
@@ -1449,10 +1597,15 @@ def amendment_ok(old_reg: Mapping, new_reg: Mapping, direction_table: Mapping[st
         dirn = direction_table.get(k)
         if dirn is None:
             errs.append(f"{k} 不在方向表，不准改")
-        elif not all(isinstance(x, (int, float)) for x in (ot[k], nt[k])):
+        elif dirn not in ("up", "down"):
+            errs.append(f"{k} 方向表寫錯：{dirn}")
+        elif not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (ot[k], nt[k])):
             errs.append(f"{k} 不是數值")
         elif (dirn == "up" and nt[k] < ot[k]) or (dirn == "down" and nt[k] > ot[k]):
             errs.append(f"{k} 改鬆：{ot[k]} → {nt[k]}")
+        elif k == "c6_mult" and nt.get("c6_rule") != "u1_ratio":
+            # L5：literal 規則下基準 < 0 時倍數調高其實是改鬆；只有 u1_ratio（基準 ≤ 0 不看倍數）才保證調高是改嚴
+            errs.append("c6_mult 只在 c6_rule＝u1_ratio 時准調高（literal 下基準為負時調高是改鬆）")
 
     oe, ne = old.pop("experiments", {}), new.pop("experiments", {})
     if set(oe) != set(ne):
@@ -1499,14 +1652,18 @@ def freeze_order_ok(dist_commit_tree_paths: Iterable[str]) -> bool:
 # ================================================================ 17：網站列、白話、事件
 
 
-def _proposed(kind: str, e9: Verdict | None, e10: E10Result, recovery: bool) -> str | None:
+def _proposed(kind: str, e9: Verdict | None, e10: E10Result, recovery: bool) -> tuple[str | None, str | None]:
+    """(proposed_status, proposal)。proposed_status 只用 status.py 的四種（L1）；proposal 說明是哪一種提議：
+    e10_remove（模擬實驗觸發 E10 → 移除）、e10_demote（實際下單觸發 E10 → 退回模擬）、
+    promotion_review（E9 過：可以開始談真錢，pass ≠ 晉升，還要晉升前置條件和使用者同意）、
+    live_half（etf 退回後恢復欄過：建議半額恢復）、e9_remove（E9 不過或最終無法判定 → 建議移除）。"""
     if e10.triggers:
-        return "removed" if kind == "paper" else "paper"
+        return ("removed", "e10_remove") if kind == "paper" else ("paper", "e10_demote")
     if e9 is None or not e9.final or e9.state == "pending":
-        return None
+        return None, None
     if e9.state == "pass":
-        return "live_half" if recovery else "promotion_review"
-    return "removed"
+        return "live", ("live_half" if recovery else "promotion_review")
+    return "removed", "e9_remove"
 
 
 def status_row(e9: Verdict | None, e10: E10Result, meta: Mapping) -> dict:
@@ -1515,7 +1672,7 @@ def status_row(e9: Verdict | None, e10: E10Result, meta: Mapping) -> dict:
     win: Window = meta["window"]
     done, left = win.progress(meta["asof"])
     kind = meta["kind"]
-    ex: ExecCheck | None = meta.get("exec")
+    ex: ExecCheck | None = e9.exec if (e9 is not None and e9.exec is not None) else meta.get("exec")
     lr: LiveRun | None = meta.get("live_run")
     c2: C2Result | None = meta.get("c2")
     e9_state = "pending" if e9 is None else e9.state
@@ -1523,10 +1680,13 @@ def status_row(e9: Verdict | None, e10: E10Result, meta: Mapping) -> dict:
     if meta.get("c3_limit") is not None:
         prog.append({"id": "C3", "value": meta.get("n_closed", 0), "limit": meta["c3_limit"]})
     first = e10.triggers[0] if e10.triggers else None
+    proposed, proposal = _proposed(kind, e9, e10, bool(meta.get("recovery")))
+    if proposed is not None and proposed not in STATUS_VALUES:
+        raise ForwardError(f"proposed_status {proposed} 不在 status.py 的四種裡")
     row = {
         "id": meta["id"], "name": meta.get("name", meta["id"]), "kind": kind,
         "status": meta["status"],
-        "proposed_status": _proposed(kind, e9, e10, bool(meta.get("recovery"))),
+        "proposed_status": proposed, "proposal": proposal,
         "window": {"start": win.start, "end": win.end, "trading_days_done": done, "trading_days_left": left},
         "data_through": meta.get("data_through", ""), "ledger": "replay",
         "live_run": {"L0": lr.l0 if lr else None, "live_days": lr.live_days if lr else 0,
@@ -1556,6 +1716,9 @@ def status_row(e9: Verdict | None, e10: E10Result, meta: Mapping) -> dict:
         "live_streak_need": meta.get("live_streak_need"),
         "n_closed": meta.get("n_closed", 0), "c3_limit": meta.get("c3_limit"),
         "pace_note": meta.get("pace_note", ""),
+        # L2：白話裡的月數從登記檔來（D1 改 12 個月時不會寫錯）；L3：事件要記當時的門檻
+        "window_months": meta["window_months"], "pf_window_months": meta["pf_window_months"],
+        "thresholds": dict(meta["thresholds"]),
     }
     row["needs_user"] = row["proposed_status"] is not None
     row["plain"] = plain_text(row)
@@ -1594,7 +1757,7 @@ def plain_text(row: Mapping) -> str:
         lines.append("這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。")
     for t in trig:
         if t["kind"] == "pf12" and row["kind"] == "paper":
-            lines.append(f"{name}在 {_md(t['date'])} 碰到『最近 12 個月賺的不夠賠的』條件。"
+            lines.append(f"{name}在 {_md(t['date'])} 碰到『最近 {row['pf_window_months']} 個月賺的不夠賠的』條件。"
                          f"參考：跟回測一樣好的策略，在這條也有約 {_pct(oc.get('e10_false_kill'))} 會碰到。"
                          "照事先定的規則建議移除這個模擬實驗；不影響真錢。你同意前網站照舊。")
         elif t["kind"] in ("lag_a", "lag_b") and row["kind"] == "live":
@@ -1619,7 +1782,7 @@ def plain_text(row: Mapping) -> str:
         lines.append(f"{name}全部檢查都過。這只代表可以開始談要不要用真錢，不是建議投入。還要先：網站模擬帳戶即時跑滿"
                      f" {need} 個交易日……。這套檢查沒優勢時也有約 {_pct(oc.get('pass_if_no_edge'))} 會過。")
     elif e9["state"] == "fail":
-        lines.append(f"{name}期滿沒過：{'、'.join(e9['failed'])}。照規則不延期，建議移除；要再試要等新的 6 個月資料。")
+        lines.append(f"{name}期滿沒過：{'、'.join(e9['failed'])}。照規則不延期，建議移除；要再試要等新的 {row['window_months']} 個月資料。")
         if CS_REASON in e9["reason"]:
             lines.append(CS_REASON)
     elif e9["state"] == "undetermined":
@@ -1663,7 +1826,7 @@ def new_events(prev: Sequence[Mapping], row: Mapping, asof: str, ledger_sha_: st
             continue
         ev = {"dedup_key": list(key), "supersedes": old["event_id"] if old else None, "strategy": row["id"],
               "kind": c["kind"], "trigger_date": c["trigger_date"], "detected_on": asof,
-              "values": c.get("values"), "thresholds": c.get("thresholds"),
+              "values": c.get("values"), "thresholds": c.get("thresholds", row.get("thresholds")),
               "registration_sha": row.get("registration_sha", ""), "ledger_sha": ledger_sha_,
               "after_the_fact": c["trigger_date"] in bf}
         ev["event_id"] = _event_id(ev)

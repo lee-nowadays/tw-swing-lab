@@ -23,6 +23,8 @@ from twswing import forward as fw  # noqa: E402
 FWD_PATH = SRC / "twswing" / "forward.py"
 T0 = "2026-12-18"
 SHA = "a" * 64
+SRC_OK = "vendor"  # 登記指名、非同源的第二來源
+SRC_FALLBACK = "same_feed"  # 和模擬價同源（e9_type＝etf 時不算）
 
 
 # ================================================================ 合成資料
@@ -65,7 +67,10 @@ def make_reg(**over) -> dict:
                "shift_tol": 1e-6, "ci_level": 0.90, "oc_sha": SHA},
         "r_lock": {"commit": "abc", "files": {"src/twswing/sim/engine.py": "1" * 64}, "ref_ledger_sha": SHA},
         "web_lock": {"commit": "abc", "files": {}}, "judge_lock": {"commit": "abc", "files": {}},
-        "sources": {"qld_vol": {"official_open": "somevendor"}},
+        "sources": {k: {"official_open": [SRC_OK, SRC_FALLBACK], "same_source": [SRC_FALLBACK]}
+                    for k in ("breakout", "core_satellite", "qld_vol", "etf", "qqq_200ma")},
+        "reconcile": {"tol_daily": 0.0005, "share_tol": {"board": 1000, "odd": 1},
+                      "known_causes": ["dividend_late", "data_source", "capital_change"]},
         "amendments": [], "known_biases": [], "deviations": [],
     }
     for k, v in over.items():
@@ -85,15 +90,52 @@ def ok_exec() -> fw.ExecCheck:
     return fw.ExecCheck("pass", 10, 10, 0.0, 0.0002, (-0.0001, 0.0001), 0, 0, "")
 
 
+SLIP = 0.001
+
+
+def _open_for(side: str, price: float, d: float = 0.0) -> float:
+    """讓 d_exec＝d 的第二來源開盤價。"""
+    base = price / (1 + SLIP) if side == "buy" else price / (1 - SLIP)
+    return base / (1 + d)
+
+
+def make_fill(date, sid, side, price, shares=1, d=0.0, source=SRC_OK, odd_lot=False, verified=True):
+    return {"date": date, "sid": sid, "side": side, "shares": shares, "price": price, "fee": 0.0,
+            "sim_price": price, "slip_model": SLIP, "odd_lot": odd_lot,
+            "official_open": _open_for(side, price, d) if verified else None,
+            "open_source": source if verified else None}
+
+
+def trade_fills(win, closed=(), open_=(), start_k=1):
+    """合成 R 的原始成交：closed 每個 pnl＝一筆買 1 股 100、隔天賣 100+pnl（窗內出場）；open_ 每個 pnl＝窗內買、
+    窗末沒賣，T_end 收盤 100+pnl。回傳 (fills, marks)。"""
+    days = list(win.days)
+    fills, marks = [], {}
+    k = start_k
+    for i, pnl in enumerate(closed):
+        b, sday = days[k], days[k + 1]
+        fills += [make_fill(b, f"C{i}", "buy", 100.0), make_fill(sday, f"C{i}", "sell", 100.0 + pnl)]
+        k = k + 1 if k + 2 < len(days) - 1 else start_k
+    for i, pnl in enumerate(open_):
+        fills.append(make_fill(days[-3], f"O{i}", "buy", 100.0))
+        marks[f"O{i}"] = {win.end: 100.0 + pnl}
+    return fills, marks
+
+
 def e9_inputs(reg, exp_id="breakout", **over):
+    """E9 的合成輸入。舊寫法 trades=[rt(...)] 會轉成原始成交（e9_verdict 不收算好的交易，S2）。"""
     cal = US_CAL if reg["experiments"][exp_id]["market"] == "us" else TW_CAL
-    win = fw.window(exp_id, reg, cal)
+    win = over.get("window") or fw.window(exp_id, reg, cal)
     nav = nav_series(win.days, 0.002)
     bench = {b: nav_series(win.days, 0.0005) for b in reg["experiments"][exp_id]["benchmarks"]}
+    trades = over.pop("trades", None)
+    if trades is None:
+        trades = [rt(10.0) for _ in range(28)] + [rt(-5.0) for _ in range(4)]
+    fills, marks = trade_fills(win, [t.pnl for t in trades if t.closed], [t.pnl for t in trades if not t.closed])
     inp = {
         "exp_id": exp_id, "asof": win.end, "window": win, "nav": nav, "bench_nav": bench,
-        "trades": [rt(10.0) for _ in range(28)] + [rt(-5.0) for _ in range(4)],
-        "exec": ok_exec(), "c2": fw.C2Result("same"), "e10_triggers": [],
+        "fills": fills, "divs": [], "marks": marks, "exit_cost": no_cost,
+        "c2": fw.C2Result("same"), "e10_triggers": [],
         "p10": {"R": -0.10, "excess": {b: -0.20 for b in bench}}, "days_since_end": 1, "track": "new",
         "c10_ok": True, "c11_unresolved": [],
     }
@@ -124,8 +166,8 @@ def test_static_imports_have_no_db_web_or_network():
         assert not any(m == f or m.startswith(f + ".") for f in FORBIDDEN), m
         assert not m.startswith("."), "不准相對 import 其他 twswing 模組"
         assert not m.startswith("twswing"), m
-    assert mods <= {"__future__", "hashlib", "json", "math", "dataclasses", "datetime", "fractions", "pathlib",
-                    "typing", "numpy", "pandas"}
+    assert mods <= {"__future__", "hashlib", "json", "math", "dataclasses", "datetime", "decimal", "fractions",
+                    "pathlib", "types", "typing", "numpy", "pandas"}
 
 
 # 執行期擋第三方資料庫、網站、網路套件（標準庫 urllib／http 是 pandas 自己用的，只做靜態檢查）
@@ -526,9 +568,13 @@ def test_composite_nav_equals_no_rebalance_replay():
 # ================================================================ 10：作業特性
 
 
-def _pool(n=200, seed=3):
+def _pool(n=200, seed=3, key="exit_date"):
     rng = np.random.default_rng(seed)
-    return [{"r": float(x), "w": 0.06} for x in rng.normal(0.02, 0.1, n)]
+    return [{"r": float(x), "w": 0.06, key: "2020-06-30"} for x in rng.normal(0.02, 0.1, n)]
+
+
+def _pool_open(n=30, seed=9):
+    return _pool(n, seed, key="mark_date")
 
 
 def _oc_windows(k=8):
@@ -552,7 +598,7 @@ def test_shift_for_pf_hits_target():
 
 def test_oc_trade_level_same_seed_same_result_and_shared_draws():
     reg = make_reg()
-    pool, po, wins = _pool(), _pool(30, seed=9), _oc_windows()
+    pool, po, wins = _pool(), _pool_open(), _oc_windows()
     a = fw.oc_trade_level(pool, po, wins, reg, 7, 400, T0)
     b = fw.oc_trade_level(pool, po, wins, reg, 7, 400, T0)
     pd.testing.assert_frame_equal(a, b)
@@ -567,8 +613,8 @@ def test_oc_trade_level_same_seed_same_result_and_shared_draws():
 def test_oc_trade_level_draws_open_from_pool_open():
     reg = make_reg()
     pool, wins = _pool(), _oc_windows()
-    good = [{"r": 0.0, "w": 0.06}]
-    bad = [{"r": -50.0, "w": 0.06}]  # 未平倉巨虧 → 只要真的從 pool_open 抽，C5 幾乎全不過
+    good = [{"r": 0.0, "w": 0.06, "mark_date": "2020-06-30"}]
+    bad = [{"r": -50.0, "w": 0.06, "mark_date": "2020-06-30"}]  # 未平倉巨虧 → 只要真的從 pool_open 抽，C5 幾乎全不過
     a = fw.oc_trade_level(pool, good, wins, reg, 7, 200, T0)
     b = fw.oc_trade_level(pool, bad, wins, reg, 7, 200, T0)
     assert b["p_c5"].max() < a["p_c5"].min()
@@ -665,11 +711,11 @@ def test_oc_rejects_pool_after_cutoff():
     reg = make_reg()
     pool = _pool(20) + [{"r": 0.1, "w": 0.06, "exit_date": "2026-12-21"}]
     with pytest.raises(fw.LookAheadError):
-        fw.oc_trade_level(pool, _pool(5), _oc_windows(), reg, 1, 10, T0)
+        fw.oc_trade_level(pool, _pool_open(5), _oc_windows(), reg, 1, 10, T0)
     wins = _oc_windows()
     wins[0]["end"] = "2027-01-05"
     with pytest.raises(fw.LookAheadError):
-        fw.oc_trade_level(_pool(20), _pool(5), wins, reg, 1, 10, T0)
+        fw.oc_trade_level(_pool(20), _pool_open(5), wins, reg, 1, 10, T0)
 
 
 def test_oc_window_level_rejects_after_cutoff():
@@ -797,28 +843,28 @@ def _run_log(days, live_mask, backfilled=()):
 def test_live_run_ratio_94_vs_95():
     days = bdays("2027-01-04", "2027-12-31")[:100]
     l94 = _run_log(days, [i >= 6 for i in range(100)])
-    r = fw.live_run_check(l94, days[0], days[-1], 0.95, 60, [], days, None)
+    r = fw.live_run_check(l94, days[0], days[-1], 0.95, 60, [], days, None, asof=days[-1])
     assert r.live_days == 94 and not r.met
     l95 = _run_log(days, [i >= 5 for i in range(100)])
-    r = fw.live_run_check(l95, days[0], days[-1], 0.95, 60, [], days, None)
+    r = fw.live_run_check(l95, days[0], days[-1], 0.95, 60, [], days, None, asof=days[-1])
     assert r.live_days == 95 and r.streak == 95 and r.met
 
 
 def test_live_run_recon_breaks_streak_and_backfill_not_live():
     days = bdays("2027-01-04", "2027-12-31")[:100]
     log = _run_log(days, [True] * 100)
-    r = fw.live_run_check(log, days[0], days[-1], 0.95, 60, [days[50]], days, None)
+    r = fw.live_run_check(log, days[0], days[-1], 0.95, 60, [days[50]], days, None, asof=days[-1])
     assert r.streak == 50 and not r.met
     log2 = _run_log(days, [True] * 100, backfilled=set(days[:10]))
-    r2 = fw.live_run_check(log2, days[0], days[-1], 0.95, 60, [], days, None)
+    r2 = fw.live_run_check(log2, days[0], days[-1], 0.95, 60, [], days, None, asof=days[-1])
     assert r2.live_days == 90 and r2.backfilled_days == 10 and not r2.met
-    assert fw.live_run_check(log, None, days[-1], 0.95, 60, [], days, None).met is False
+    assert fw.live_run_check(log, None, days[-1], 0.95, 60, [], days, None, asof=days[-1]).met is False
 
 
 def test_live_run_streak_only_after_fixed_engine_m2():
     days = bdays("2027-01-04", "2027-12-31")[:100]
     log = _run_log(days, [True] * 100)
-    r = fw.live_run_check(log, days[0], days[-1], 0.95, 60, [], days, fixed_from=days[45])
+    r = fw.live_run_check(log, days[0], days[-1], 0.95, 60, [], days, fixed_from=days[45], asof=days[-1])
     assert r.live_days == 100 and r.streak == 55 and not r.met  # 條件 1 照算，條件 2 從修正版那天起算
 
 
@@ -840,7 +886,7 @@ def test_reconcile_only_events_and_m2_cause():
           {"date": "2027-01-06", "sid": "B", "side": "buy", "shares": 30, "odd_lot": True}]
     rf = [{"date": "2027-01-05", "sid": "A", "side": "buy", "shares": 1000},
           {"date": "2027-01-06", "sid": "B", "side": "buy", "shares": 32, "odd_lot": True}]
-    rc = fw.reconcile(wf, web, rf, rep, 0.0005, {"board": 1000, "odd": 1},
+    rc = fw.reconcile(wf, web, rf, rep, make_reg(),
                       {"2027-01-06": "dividend_late", "2027-01-07": "engine_unfixed"})
     kinds = sorted((m["date"], m["kind"]) for m in rc.mismatches)
     assert kinds == [("2027-01-06", "shares"), ("2027-01-07", "daily_return")]
@@ -880,25 +926,43 @@ def test_e9_zero_trades_pf_none_fails_c5():
     assert v.state == "fail" and v.checks["C5"]["pass"] is False and v.checks["C3"]["pass"] is False
 
 
+def _with_opens(inp, d=None, unverified=(), source=None):
+    """把 inp 的成交改成：d_exec＝d（None 不改）、第 i 筆沒有第二來源（unverified）、來源換成 source。"""
+    out = []
+    for i, f in enumerate(inp["fills"]):
+        g = dict(f)
+        if i in set(unverified):
+            g["official_open"], g["open_source"] = None, None
+        else:
+            if d is not None:
+                g["official_open"] = _open_for(g["side"], g["sim_price"], d)
+            if source is not None:
+                g["open_source"] = source
+        out.append(g)
+    return dict(inp, fills=out)
+
+
 def test_e9_type_etf_c3_not_applicable_c4_required():
     reg = make_reg()
     inp = e9_inputs(reg, "qld_vol", trades=[rt(10.0)] * 3 + [rt(-2.0)])
     v = fw.e9_verdict(inp, reg)
     assert v.checks["C3"]["applies"] is False and v.checks["C4"]["required"] is True and v.state == "pass"
-    bad = fw.ExecCheck("fail", 5, 5, 0.01, 0.01, (0.005, 0.015), 0, 0, "x")
-    assert fw.e9_verdict(e9_inputs(reg, "qld_vol", trades=inp["trades"], exec=bad), reg).state == "fail"
+    assert v.exec.n == 8 and v.exec.n_v == 8
+    bad = _with_opens(inp, d=0.01)
+    assert fw.e9_verdict(bad, reg).state == "fail"
     # 非 ETF 型 C4 只報告
-    assert fw.e9_verdict(e9_inputs(reg, exec=bad), reg).state == "pass"
+    assert fw.e9_verdict(_with_opens(e9_inputs(reg), d=0.01), reg).state == "pass"
 
 
 def test_e9_c4_unverified_undetermined_reason_data_supply():
     reg = make_reg()
-    f = _fills([0.0] * 10)
-    ex = fw.exec_check(f, [100.0] * 4 + [None] * 6, 0.001, "d12", True, 0.9, True)
-    v = fw.e9_verdict(e9_inputs(reg, "qld_vol", trades=[rt(10.0)] * 3 + [rt(-2.0)], exec=ex), reg)
+    inp = e9_inputs(reg, "qld_vol", trades=[rt(10.0)] * 4 + [rt(-2.0)])  # 10 筆整股成交
+    v = fw.e9_verdict(_with_opens(inp, unverified=range(6)), reg)
+    assert v.exec.n == 10 and v.exec.n_v == 4
     assert v.state == "undetermined" and "資料供應" in v.reason
     # 其他必要條件沒過 → 不過（較嚴）
-    v2 = fw.e9_verdict(e9_inputs(reg, "qld_vol", trades=[rt(-2.0)], exec=ex), reg)
+    inp2 = e9_inputs(reg, "qld_vol", trades=[rt(-2.0)] * 5)
+    v2 = fw.e9_verdict(_with_opens(inp2, unverified=range(6)), reg)
     assert v2.state == "fail"
 
 
@@ -1055,11 +1119,11 @@ def test_amendment_stricter_ok_looser_fails():
     new["thresholds"]["c3_min_trades"] = 31
     new["thresholds"]["lag_pp"] = 0.10
     new["amendments"].append({"what": "c3", "old": 30, "new": 31, "why": "x", "known_market_cutoff": "2027-01-05"})
-    ok, errs = fw.amendment_ok(old, new, fw.DIRECTION_TABLE)
+    ok, errs = fw.amendment_ok(old, new)
     assert ok, errs
     loose = copy.deepcopy(new)
     loose["thresholds"]["c5_min_pf"] = 1.05
-    assert not fw.amendment_ok(old, loose, fw.DIRECTION_TABLE)[0]
+    assert not fw.amendment_ok(old, loose)[0]
 
 
 @pytest.mark.parametrize("path,val", [
@@ -1083,7 +1147,7 @@ def test_amendment_forbidden_changes(path, val):
         node = node[k]
     node[path[-1]] = val
     new["amendments"].append({"what": "x", "old": 1, "new": 2, "why": "x", "known_market_cutoff": "2027-01-05"})
-    assert not fw.amendment_ok(old, new, fw.DIRECTION_TABLE)[0]
+    assert not fw.amendment_ok(old, new)[0]
 
 
 def test_amendment_benchmarks_only_add():
@@ -1091,10 +1155,10 @@ def test_amendment_benchmarks_only_add():
     new = copy.deepcopy(old)
     new["experiments"]["breakout"]["benchmarks"].append("comp")
     new["amendments"].append({"what": "x", "old": 1, "new": 2, "why": "x", "known_market_cutoff": "2027-01-05"})
-    assert fw.amendment_ok(old, new, fw.DIRECTION_TABLE)[0]
+    assert fw.amendment_ok(old, new)[0]
     swap = copy.deepcopy(new)
     swap["experiments"]["breakout"]["benchmarks"] = ["TAIEX"]
-    assert not fw.amendment_ok(old, swap, fw.DIRECTION_TABLE)[0]
+    assert not fw.amendment_ok(old, swap)[0]
 
 
 def test_amendment_fill_once():
@@ -1106,19 +1170,19 @@ def test_amendment_fill_once():
     for sec, key in fw.FILL_ONCE_PATHS:
         first[sec][key] = "b" * 64
     first["amendments"].append({"what": "fill", "old": None, "new": "b", "why": "4.3", "known_market_cutoff": "x"})
-    assert fw.amendment_ok(old, first, fw.DIRECTION_TABLE)[0]
+    assert fw.amendment_ok(old, first)[0]
     for sec, key in fw.FILL_ONCE_PATHS:
         second = copy.deepcopy(first)
         second[sec][key] = "c" * 64
         second["amendments"].append({"what": "fill", "old": "b", "new": "c", "why": "x", "known_market_cutoff": "x"})
-        assert not fw.amendment_ok(first, second, fw.DIRECTION_TABLE)[0]
+        assert not fw.amendment_ok(first, second)[0]
 
 
 def test_amendment_needs_exactly_one_record():
     old = make_reg()
     new = copy.deepcopy(old)
     new["thresholds"]["c3_min_trades"] = 31
-    assert not fw.amendment_ok(old, new, fw.DIRECTION_TABLE)[0]
+    assert not fw.amendment_ok(old, new)[0]
 
 
 def test_reg_sha_ok_and_forward_py_independent():
@@ -1149,7 +1213,8 @@ def _meta(reg, exp_id="breakout", **over):
     win = fw.window(exp_id, reg, TW_CAL if reg["experiments"][exp_id]["market"] == "tw" else US_CAL)
     m = {"id": exp_id, "name": "新高突破", "kind": reg["experiments"][exp_id]["kind"], "status": "paper",
          "window": win, "asof": "2027-02-01", "n_closed": 4, "c3_limit": 30, "pace_note": "，照過去速度 6 個月約 15～21 筆",
-         "exec": ok_exec(), "c2": fw.C2Result("same"), "live_streak_need": 60, "registration_sha": SHA}
+         "exec": ok_exec(), "c2": fw.C2Result("same"), "live_streak_need": 60, "registration_sha": SHA,
+         "window_months": 6, "pf_window_months": 12, "thresholds": reg["thresholds"]}
     m.update(over)
     return m
 
@@ -1179,7 +1244,7 @@ def test_status_row_triggers_and_verdicts():
     assert row2["proposed_status"] == "removed" and "ETF 換檔規則" in row2["plain"]
     vp = fw.Verdict("pass", {}, (), True)
     row3 = fw.status_row(vp, _e10_ok(), _meta(reg, "qld_vol", name="QLD 版"))
-    assert row3["proposed_status"] == "promotion_review" and "60 個交易日" in row3["plain"]
+    assert row3["proposed_status"] == "live" and row3["proposal"] == "promotion_review" and "60 個交易日" in row3["plain"]
     ex = fw.ExecCheck("unverified", 10, 4, 0.0, 0.0, None, 0, 0, "資料供應")
     vu = fw.Verdict("undetermined", {}, ("C4 未驗",), True)
     row4 = fw.status_row(vu, _e10_ok(), _meta(reg, "qld_vol", name="QLD 版", exec=ex))
@@ -1254,3 +1319,661 @@ def test_e9_ignores_reconcile_results():
     rc = fw.ReconCheck(({"date": "2027-01-05", "kind": "shares"},), (), ())
     v = fw.e9_verdict(e9_inputs(reg, recon=rc), reg)
     assert v.state == "pass"
+
+
+# ================================================================ A-codereview1：S1、S2、中問題、沒抓到的改壞（每個都對應一個改壞 id）
+
+
+def _per_fill_opens(inp, ds):
+    """第 i 筆成交的 d_exec＝ds[i]（循環用）。"""
+    out = []
+    for i, f in enumerate(inp["fills"]):
+        g = dict(f)
+        g["official_open"] = _open_for(g["side"], g["sim_price"], ds[i % len(ds)])
+        out.append(g)
+    return dict(inp, fills=out)
+
+
+def _qld(reg, n_win=3, n_loss=1, **over):
+    return e9_inputs(reg, "qld_vol", trades=[rt(10.0)] * n_win + [rt(-2.0)] * n_loss, **over)
+
+
+# ---------------------------------------------------------------- S1：C4 綁登記檔
+
+
+def test_s1_c4_tol_from_reg_not_from_caller():
+    """S1：平均絕對差 0.4%、登記 0.1% → QLD C4 不過；呼叫端拿 tol＝1% 算的 ExecCheck 塞進來 → 拒收。"""
+    reg = make_reg()
+    inp = _with_opens(_qld(reg), d=0.004)
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C4"]["pass"] is False and v.state == "fail"
+    assert v.exec.tol == reg["thresholds"]["c4_tol"] and v.exec.mean_abs_d == pytest.approx(0.004)
+    loose = fw.exec_check(inp["fills"], [f["official_open"] for f in inp["fills"]], 0.01, "d12", True, 0.9, True)
+    assert loose.state == "pass"
+    with pytest.raises(fw.ForwardError, match="ExecCheck"):
+        fw.e9_verdict(dict(inp, exec=loose), reg)
+    # 和登記檔參數一樣算出來的 → 收（只核對、結果一樣）
+    same = fw.exec_check(inp["fills"], [f["official_open"] for f in inp["fills"]], 0.001, "d12", True, 0.9, True)
+    assert fw.e9_verdict(dict(inp, exec=same), reg).state == "fail"
+    # 登記檔改嚴／改鬆 → 結果跟著登記檔走
+    reg2 = make_reg()
+    reg2["thresholds"]["c4_tol"] = 0.005
+    assert fw.e9_verdict(inp, reg2).checks["C4"]["pass"] is True
+
+
+def test_s1_is_new_from_track_not_caller():
+    """S1／D7：新進 QLD 0 筆整股成交 → C4 不過；呼叫端給 is_new＝False 的 ExecCheck → 拒收。"""
+    reg = make_reg()
+    inp = e9_inputs(reg, "qld_vol", trades=[])
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C4"]["pass"] is False and v.exec.is_new is True
+    fake = fw.exec_check([], [], 0.001, "d12", False, 0.9, True)
+    assert fake.state == "pass"
+    with pytest.raises(fw.ForwardError):
+        fw.e9_verdict(dict(inp, exec=fake), reg)
+    # etf 退回後恢復（etf_type true）→ is_new＝False → 0 筆過
+    rec = e9_inputs(reg, "etf", trades=[], track="etf_recovery")
+    assert fw.e9_verdict(rec, reg).exec.is_new is False
+    with pytest.raises(fw.ForwardError):
+        fw.e9_verdict(dict(inp, track="whatever"), reg)
+
+
+def test_s1_rule_from_reg():
+    reg = make_reg()
+    inp = _per_fill_opens(_qld(reg), [0.01, -0.01])  # 平均 0、分散大：u1 過、d12 不過
+    assert fw.e9_verdict(inp, reg).checks["C4"]["pass"] is False
+    reg["thresholds"]["c4_rule"] = "u1"
+    assert fw.e9_verdict(inp, reg).checks["C4"]["pass"] is True
+
+
+def test_s1_ci_level_from_reg():
+    """平均絕對差 0.15%（> 0.1%），但平均 0、20 筆：90% 區間在 ±0.1% 內 → 過；99.99% 區間太寬 → 不過。"""
+    reg = make_reg()
+    inp = _per_fill_opens(_qld(reg, n_win=8, n_loss=2), [0.0015, -0.0015])
+    v = fw.e9_verdict(inp, reg)
+    assert v.exec.n == 20 and v.exec.mean_abs_d > reg["thresholds"]["c4_tol"]
+    assert v.checks["C4"]["pass"] is True
+    reg["thresholds"]["c4_ci_level"] = 0.9999
+    assert fw.e9_verdict(inp, reg).checks["C4"]["pass"] is False
+
+
+@pytest.mark.parametrize("break_it", ["no_section", "no_exp", "no_official_open", "unverifiable", "no_same_source",
+                                      "all_same_source"])
+def test_s1_sources_missing_at_most_undetermined(break_it):
+    """S1／D8：登記檔指不出（非同源）來源 → QLD C4 未驗 → 最多 undetermined，不會 pass。"""
+    reg = make_reg()
+    if break_it == "no_section":
+        del reg["sources"]
+    elif break_it == "no_exp":
+        del reg["sources"]["qld_vol"]
+    elif break_it == "no_official_open":
+        del reg["sources"]["qld_vol"]["official_open"]
+    elif break_it == "unverifiable":
+        reg["sources"]["qld_vol"]["official_open"] = "unverifiable"
+    elif break_it == "no_same_source":
+        del reg["sources"]["qld_vol"]["same_source"]
+    else:
+        reg["sources"]["qld_vol"]["same_source"] = [SRC_OK, SRC_FALLBACK]
+    v = fw.e9_verdict(_qld(reg), reg)
+    assert v.state == "undetermined" and v.checks["C4"]["pass"] is None and v.exec.source_verifiable is False
+    assert fw.e9_verdict(_qld(make_reg()), make_reg()).state == "pass"  # 對照：來源齊 → 過
+
+
+def test_s1_open_from_unnamed_or_same_source_is_unverified():
+    reg = make_reg()
+    for src in (SRC_FALLBACK, "yfinance"):
+        v = fw.e9_verdict(_with_opens(_qld(reg), source=src), reg)
+        assert v.state == "undetermined" and v.exec.n_v == 0 and "不是登記指名" in v.checks["C4"]["note"]
+    # 非 ETF 型（C4 只報告）：備援來源照 2.4 可用
+    vb = fw.e9_verdict(_with_opens(e9_inputs(reg), source=SRC_FALLBACK), reg)
+    assert vb.exec.n_v == vb.exec.n and vb.state == "pass"
+    bad = _qld(reg)
+    bad["fills"][0] = dict(bad["fills"][0], open_source=None)
+    with pytest.raises(fw.ForwardError, match="open_source"):
+        fw.e9_verdict(bad, reg)
+
+
+def test_s1_breakout_without_sources_c4_unverified_report_only():
+    reg = make_reg()
+    del reg["sources"]
+    v = fw.e9_verdict(e9_inputs(reg), reg)
+    assert v.checks["C4"]["pass"] is None and v.checks["C4"]["required"] is False and v.state == "pass"
+
+
+def test_s1_s2_refuses_precomputed_trades():
+    reg = make_reg()
+    inp = e9_inputs(reg)
+    inp["trades"] = [rt(10.0)] * 40
+    with pytest.raises(fw.ForwardError, match="trades"):
+        fw.e9_verdict(inp, reg)
+
+
+# ---------------------------------------------------------------- S2：交易、E10 觸發限在窗內
+
+
+def test_s2_trades_after_t_end_not_counted_and_recorded():
+    """S2：25 筆窗內出場＋7 筆窗內買、T_end 後才賣＋5 筆 T_end 後才買 → C3 只數 25（不過）；窗外成交記下來。"""
+    reg = make_reg()
+    win = fw.window("breakout", reg, TW_CAL)
+    fills, marks = trade_fills(win, [10.0] * 25)
+    after = [d for d in TW_CAL if d > win.end]
+    for i in range(7):  # 窗內買、窗後賣：窗末未平倉，照 T_end 收盤估值、不算筆數
+        fills += [make_fill(win.days[-2], f"X{i}", "buy", 100.0), make_fill(after[3], f"X{i}", "sell", 200.0)]
+        marks[f"X{i}"] = {win.end: 90.0}
+    for i in range(5):  # 整筆在窗後
+        fills += [make_fill(after[1], f"Y{i}", "buy", 100.0), make_fill(after[2], f"Y{i}", "sell", 150.0)]
+    inp = e9_inputs(reg, fills=fills, marks=marks, asof=after[10], days_since_end=10)
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C3"]["value"] == 25 and v.checks["C3"]["pass"] is False and v.state == "fail"
+    assert v.dropped["fills"]["n"] == 17 and any("T_end" in n for n in v.notes)
+    # PF 用 T_end 收盤估值（每筆 −10），不是窗後的賣價（+100）
+    assert v.checks["C5"]["value"] == pytest.approx(250.0 / 70.0)
+
+
+def test_s2_e10_trigger_after_t_end_ignored():
+    reg = make_reg()
+    win = fw.window("breakout", reg, TW_CAL)
+    after = [d for d in TW_CAL if d > win.end]
+    late = fw.Trigger("lag_a", after[5], -0.3, -0.15, "0050")
+    v = fw.e9_verdict(e9_inputs(reg, e10_triggers=[late]), reg)
+    assert v.checks["C9"]["pass"] is True and v.state == "pass" and v.dropped["e10_triggers"]["n"] == 1
+    inside = fw.Trigger("lag_a", win.days[-1], -0.3, -0.15, "0050")
+    assert fw.e9_verdict(e9_inputs(reg, e10_triggers=[late, inside]), reg).state == "fail"
+
+
+def test_s2_c4_only_window_fills():
+    reg = make_reg()
+    inp = _qld(reg)
+    after = [d for d in US_CAL if d > inp["window"].end]
+    bad = [make_fill(after[1], "Z", "buy", 100.0, d=0.05), make_fill(after[2], "Z", "sell", 100.0, d=0.05)]
+    v = fw.e9_verdict(dict(inp, fills=inp["fills"] + bad), reg)
+    assert v.state == "pass" and v.exec.n == 8
+
+
+def test_la9_round_trips_ignore_fills_after_end():
+    """LA9：end 之後的賣出不算平倉（照 end 收盤估值）；end 之後才買的整筆不算。"""
+    end = "2027-06-18"
+    fills = [{"date": "2027-06-01", "sid": "A", "side": "buy", "shares": 1, "price": 10.0, "fee": 0},
+             {"date": "2027-06-25", "sid": "A", "side": "sell", "shares": 1, "price": 20.0, "fee": 0},
+             {"date": "2027-06-22", "sid": "B", "side": "buy", "shares": 1, "price": 10.0, "fee": 0},
+             {"date": "2027-06-23", "sid": "B", "side": "sell", "shares": 1, "price": 30.0, "fee": 0}]
+    out = fw.round_trips(fills, [], {"A": {end: 12.0}}, T0, end, no_cost)
+    assert len(out) == 1
+    (a,) = out
+    assert a.sid == "A" and not a.closed and a.open_at_end and a.exit_date is None and a.pnl == pytest.approx(2.0)
+
+
+# ---------------------------------------------------------------- 中問題
+
+
+def test_ma_c10_no_data_fails_recovery():
+    """M-a：etf 退回後恢復，C10 沒資料 → 不過（D7），不是無法判定。"""
+    reg = make_reg()
+    inp = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
+    assert fw.e9_verdict(inp, reg).state == "pass"
+    v = fw.e9_verdict(dict(inp, c10_ok=None), reg)
+    assert v.state == "fail" and v.checks["C10"]["pass"] is False and "C10" in v.reason
+    # 新進的 C10 只報告：沒資料不影響
+    assert fw.e9_verdict(e9_inputs(reg, c10_ok=None), reg).state == "pass"
+
+
+def test_mb_odd_lot_only_is_unverified_not_zero_fills():
+    """M-b：只有零股成交 → 未驗（不是「沒有成交」）。"""
+    f = _fills([0.0, 0.0], odd={0, 1})
+    for is_new in (True, False):
+        r = fw.exec_check(f, [100.0, None], 0.001, "d12", is_new, 0.9, True)
+        assert r.state == "unverified" and r.n == 0 and r.odd_lot == 2 and "零股" in r.reason
+    reg = make_reg()
+    inp = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
+    win = inp["window"]
+    odd = [make_fill(win.days[3], "E", "buy", 100.0, odd_lot=True), make_fill(win.days[5], "E", "sell", 100.0,
+                                                                              odd_lot=True)]
+    v = fw.e9_verdict(dict(inp, fills=odd), reg)
+    assert v.state == "undetermined" and v.checks["C4"]["pass"] is None
+
+
+def test_mc_live_run_streak_can_extend_past_window_end():
+    """M-c：條件 2 的連續天數可以延伸到窗後（修正版 5/1 才上線的情境）；條件 1 照窗內算。"""
+    days = bdays("2027-01-04", "2027-12-31")
+    w_end = "2027-06-18"
+    log = _run_log(days, [True] * len(days))
+    fixed = "2027-05-03"
+    r_end = fw.live_run_check(log, days[0], w_end, 0.95, 60, [], days, fixed, asof=w_end)
+    assert r_end.streak < 60 and not r_end.met
+    later = days[days.index(fixed) + 59]
+    r = fw.live_run_check(log, days[0], w_end, 0.95, 60, [], days, fixed, asof=later)
+    assert r.streak == 60 and r.met and r.eligible_days == len([d for d in days if d <= w_end])
+    # QLD：窗後才有美股模擬帳戶 → 條件 1 不適用，只看連續 60 日
+    l0 = days[days.index(w_end) + 5]
+    q = fw.live_run_check(log, l0, w_end, 0.95, 60, [], days, None, asof=days[days.index(l0) + 59])
+    assert q.met and q.eligible_days == 0
+    q2 = fw.live_run_check(log, l0, w_end, 0.95, 60, [], days, None, asof=days[days.index(l0) + 58])
+    assert not q2.met
+
+
+def test_md_reconcile_known_causes_whitelist_from_reg():
+    days = ["2027-01-04", "2027-01-05", "2027-01-06"]
+    web = pd.Series([1.0, 1.02, 1.04], index=days)
+    rep = pd.Series([1.0, 1.01, 1.02], index=days)
+    reg = make_reg()
+    rc = fw.reconcile([], web, [], rep, reg, {"2027-01-05": "capital_change", "2027-01-06": "whatever"})
+    assert [x["date"] for x in rc.excluded] == ["2027-01-05"] and rc.unresolved_dates == {"2027-01-06"}
+    reg["reconcile"]["known_causes"] = ["dividend_late"]  # 登記只准一種 → 其他的不排除
+    rc2 = fw.reconcile([], web, [], rep, reg, {"2027-01-05": "capital_change"})
+    assert rc2.excluded == () and "2027-01-05" in rc2.unresolved_dates
+    for bad in (["engine_unfixed"], ["dividend_late", "my_excuse"]):
+        reg["reconcile"]["known_causes"] = bad
+        with pytest.raises(fw.RegistrationError):
+            fw.reconcile([], web, [], rep, reg, {})
+    del reg["reconcile"]
+    with pytest.raises(fw.RegistrationError):
+        fw.reconcile([], web, [], rep, reg, {})
+
+
+def test_me_ledger_sha_ratio_fields_and_half_up():
+    """M-e：2.4 的比率欄位可算 sha（1e-8），雜訊不影響、超過 1e-8 的差會改；四捨五入是 HALF_UP。"""
+    base_row = {"date": "2027-01-04", "sleeve": "s", "equity": 1000.0, "unit_nav": 1.0123456789, "peak": 1.02,
+                "dd": -0.0075, "exposure": 0.3, "bench_nav[0050]": 1.01, "excess_cum[0050]": 0.0023456789}
+    a = fw.ledger_sha([base_row], [])
+    assert fw.ledger_sha([dict(base_row, unit_nav=1.0123456789 + 1e-12)], []) == a
+    assert fw.ledger_sha([dict(base_row, unit_nav=1.0123457789)], []) != a
+    assert fw.ledger_sha([dict(base_row, **{"excess_cum[0050]": 0.0023457789})], []) != a
+    f = {"fill_date": "2027-01-04", "sid": "A", "side": "buy", "shares": 1, "fee": 0.125}
+    assert fw.ledger_sha([], [f]) == fw.ledger_sha([], [dict(f, fee=0.13)])  # 0.125 → 0.13（不是銀行家 0.12）
+    assert fw._norm_value("fee", 0.125) == "0.13" and fw._norm_value("fee", -0.001) == "0.00"
+
+
+def test_mg_amendment_ok_has_no_caller_table():
+    import inspect
+    assert list(inspect.signature(fw.amendment_ok).parameters) == ["old_reg", "new_reg"]
+    old = make_reg()
+    new = copy.deepcopy(old)
+    new["thresholds"]["lag_pp"] = 0.30
+    new["amendments"].append({"what": "x", "old": 1, "new": 2, "why": "x", "known_market_cutoff": "x"})
+    with pytest.raises(TypeError):
+        fw.amendment_ok(old, new, {"lag_pp": "up"})
+    with pytest.raises(TypeError):
+        fw.DIRECTION_TABLE["lag_pp"] = "up"  # 唯讀
+    assert not fw.amendment_ok(old, new)[0]
+
+
+# ---------------------------------------------------------------- 只准改嚴（STR1、STR3、STR7、STR8）
+
+
+SPEC_DIRECTIONS = {"c3_min_trades": "up", "c5_min_pf": "up", "c6_mult": "up", "c4_tol": "down", "dd_mult": "down",
+                   "pf_min": "up", "min_trades": "down", "lag_pp": "down", "lag_months": "down", "live_ratio": "up",
+                   "live_streak": "up"}
+
+
+def test_direction_table_is_spec_4_2():
+    assert dict(fw.DIRECTION_TABLE) == SPEC_DIRECTIONS
+
+
+def _amend(**changes):
+    old = make_reg()
+    new = copy.deepcopy(old)
+    for k, v in changes.items():
+        new["thresholds"][k] = v
+    new["amendments"].append({"what": "x", "old": 1, "new": 2, "why": "x", "known_market_cutoff": "x"})
+    return old, new
+
+
+@pytest.mark.parametrize("key,looser,stricter", [
+    ("lag_pp", 0.20, 0.10), ("dd_mult", 2.0, 1.2), ("min_trades", 6, 4), ("c4_tol", 0.002, 0.0005),
+    ("lag_months", 7, 5),
+    ("c3_min_trades", 29, 31), ("c5_min_pf", 1.05, 1.2), ("c6_mult", 0.4, 0.6), ("pf_min", 0.9, 1.1),
+    ("live_ratio", 0.9, 0.97), ("live_streak", 59, 61),
+])
+def test_amendment_each_direction(key, looser, stricter):
+    """STR1／STR3／STR8：每個門檻往鬆的方向改 → 不准；往嚴的方向 → 准。down 的門檻調高一律不准。"""
+    old, new = _amend(**{key: looser})
+    ok, errs = fw.amendment_ok(old, new)
+    assert not ok and any(key in e for e in errs)
+    old, new = _amend(**{key: stricter})
+    assert fw.amendment_ok(old, new)[0]
+
+
+def test_amendment_threshold_field_delete_or_add_rejected():
+    """STR7：門檻欄位刪掉（等於沒有門檻）或新增 → 不准。"""
+    old = make_reg()
+    for mutate in ("del", "add"):
+        new = copy.deepcopy(old)
+        if mutate == "del":
+            del new["thresholds"]["min_trades"]
+        else:
+            new["thresholds"]["new_gate"] = 1
+        new["amendments"].append({"what": "x", "old": 1, "new": 2, "why": "x", "known_market_cutoff": "x"})
+        ok, errs = fw.amendment_ok(old, new)
+        assert not ok and any("增減" in e for e in errs)
+
+
+# ---------------------------------------------------------------- 拒收 T0 後資料（LA1～LA3）
+
+
+def test_la1_fresh_start_rejects_exit_after_cutoff():
+    cal = bdays("2026-01-01", "2027-03-31")
+    st = fw.window_starts(cal, "2026-01-01", 21, 63, T0)
+
+    def run(s, e):
+        days = [d for d in cal if s <= d <= e]
+        return {"nav": nav_series(days, 0.001), "bench": {"0050": nav_series(days, 0.0005)},
+                "closed": [{"r": 0.1, "w": 0.06, "exit": "2026-12-21"}], "open": []}
+    with pytest.raises(fw.LookAheadError):
+        fw.fresh_start_windows(run, st[:1], 63, T0, cal)
+
+    def run_none(s, e):
+        out = run(s, e)
+        out["closed"] = [{"r": 0.1, "w": 0.06, "exit": None}]
+        return out
+    with pytest.raises(fw.ForwardError):
+        fw.fresh_start_windows(run_none, st[:1], 63, T0, cal)
+
+
+def test_la2_fresh_start_rejects_bench_after_cutoff():
+    cal = bdays("2026-01-01", "2027-03-31")
+    st = fw.window_starts(cal, "2026-01-01", 21, 63, T0)
+
+    def run(s, e):
+        days = [d for d in cal if s <= d <= e]
+        return {"nav": nav_series(days, 0.001), "bench": {"0050": nav_series(days + ["2026-12-21"], 0.0005)},
+                "closed": [{"r": 0.1, "w": 0.06, "exit": days[5]}], "open": []}
+    with pytest.raises(fw.LookAheadError):
+        fw.fresh_start_windows(run, st[:1], 63, T0, cal)
+
+
+def test_la3_u1_style_rejects_bench_after_cutoff():
+    cal = bdays("2025-01-01", "2026-12-18")
+    with pytest.raises(fw.LookAheadError):
+        fw.u1_style_windows(nav_series(cal, 0.0005), fw.month_ends(cal), 6, T0,
+                            {"0050": nav_series(cal + ["2026-12-21"], 0.0002)})
+
+
+def test_l4_oc_missing_dates_error():
+    reg = make_reg()
+    with pytest.raises(fw.ForwardError):
+        fw.oc_trade_level([{"r": 0.1, "w": 0.06}], _pool_open(5), _oc_windows(), reg, 1, 10, T0)
+    with pytest.raises(fw.ForwardError):
+        fw.oc_trade_level(_pool(20), [{"r": 0.0, "w": 0.06}], _oc_windows(), reg, 1, 10, T0)
+    wins = _oc_windows()
+    del wins[0]["end"]
+    with pytest.raises(fw.ForwardError):
+        fw.oc_trade_level(_pool(20), _pool_open(5), wins, reg, 1, 10, T0)
+    with pytest.raises(fw.LookAheadError):
+        fw.oc_trade_level(_pool(20), [{"r": 0.0, "w": 0.06, "mark_date": "2026-12-21"}], _oc_windows(), reg, 1, 10,
+                          T0)
+
+
+# ---------------------------------------------------------------- ledger_sha、登記 sha、凍結、較嚴
+
+
+def test_sha1_fills_enter_ledger_sha():
+    rows = [{"date": "2027-01-04", "sleeve": "s", "equity": 1000.0}]
+    f = [{"fill_date": "2027-01-04", "sid": "2330", "side": "buy", "shares": 1000, "sim_price": 500.0, "fee": 71.25}]
+    base = fw.ledger_sha(rows, f)
+    assert fw.ledger_sha(rows, []) != base
+    assert fw.ledger_sha(rows, [dict(f[0], shares=2000)]) != base
+    assert fw.ledger_sha(rows, [dict(f[0], sid="2317")]) != base
+
+
+def test_sha4_price_rounded_to_1e_4_not_cents():
+    f = {"fill_date": "2027-01-04", "sid": "2330", "side": "buy", "shares": 1000, "sim_price": 500.0, "fee": 71.25}
+    base = fw.ledger_sha([], [f])
+    assert fw.ledger_sha([], [dict(f, sim_price=500.003)]) != base
+    assert fw.ledger_sha([], [dict(f, sim_price=500.00004)]) == base
+
+
+def test_reg1_registration_sha_full_compare():
+    import hashlib
+    reg_bytes = b'{"x": 1}'
+    sha = hashlib.sha256(reg_bytes).hexdigest()
+    forged = sha[:16] + ("0" if sha[16] != "0" else "1") + sha[17:]
+    assert fw.reg_sha_ok(reg_bytes, sha)
+    assert not fw.reg_sha_ok(reg_bytes, forged)
+    forged_tail = sha[:-1] + ("0" if sha[-1] != "0" else "1")
+    assert not fw.reg_sha_ok(reg_bytes, forged_tail)
+
+
+@pytest.mark.parametrize("path", [("distribution", "dist_sha"), ("oc", "oc_sha"), ("r_lock", "ref_ledger_sha")])
+def test_reg2_require_frozen_each_sha(path):
+    reg = make_reg()
+    reg[path[0]][path[1]] = None
+    with pytest.raises(fw.RegistrationError):
+        fw.require_frozen(reg)
+    with pytest.raises(fw.RegistrationError):
+        fw.e9_verdict(e9_inputs(make_reg()), reg)
+    del reg[path[0]][path[1]]
+    with pytest.raises(fw.RegistrationError):
+        fw.require_frozen(reg)
+
+
+def test_c2b_undetermined_is_less_strict_than_fail():
+    assert fw.stricter("undetermined", "fail") == "fail"
+    assert fw.stricter("fail", "undetermined") == "fail"
+    a = fw.Verdict("undetermined", {}, ("u",), True)
+    b = fw.Verdict("fail", {}, ("f",), True)
+    assert fw.stricter(a, b) is b and fw.stricter(b, a) is b
+    assert fw.resolve_r_fix(a, b, False, True).state == "fail"
+
+
+def test_rf2_commit_at_first_use_is_not_earlier():
+    t = f"2027-03-01T10:00:00{TZ}"
+    assert fw.r_fix_ok(False, True, t, t, None, T0) is False
+    assert fw.r_fix_ok(False, True, f"2027-03-01T09:59:59{TZ}", t, None, T0) is True
+
+
+def test_live4_run_at_equal_deadline_not_live():
+    days = bdays("2027-01-04", "2027-12-31")[:61]
+    log = [{"date": d, "run_at": f"{d}T23:00:00+08:00", "deadline": f"{d}T23:00:00+08:00", "backfilled": False}
+           for d in days]
+    r = fw.live_run_check(log, days[0], days[-1], 0.95, 60, [], days, None, asof=days[-1])
+    assert r.live_days == 0 and r.streak == 0 and not r.met
+
+
+# ---------------------------------------------------------------- C4、交易、作業特性
+
+
+def test_ex1_d12_interval_must_be_fully_inside():
+    """EX1：平均絕對差 > 0.1%、區間下端在 ±0.1% 內、上端在外 → d12 不過。"""
+    ds = [0.0035, -0.0015] * 10
+    r = fw.exec_check(_fills(ds), [100.0] * len(ds), 0.001, "d12", True, 0.9, True)
+    assert r.mean_abs_d > 0.001 and -0.001 <= r.ci[0] <= 0.001 and r.ci[1] > 0.001
+    assert r.state == "fail"
+
+
+def test_rt1_buy_on_ex_date_gets_no_dividend():
+    fills = [{"date": "2027-01-20", "sid": "A", "side": "buy", "shares": 1, "price": 10.0, "fee": 0},
+             {"date": "2027-02-01", "sid": "A", "side": "sell", "shares": 1, "price": 10.0, "fee": 0}]
+    (t,) = fw.round_trips(fills, [{"date": "2027-01-20", "sid": "A", "amount": 1.0}], {}, T0, "2027-06-18", no_cost)
+    assert t.pnl == pytest.approx(0.0)
+    (t2,) = fw.round_trips(fills, [{"date": "2027-01-21", "sid": "A", "amount": 1.0}], {}, T0, "2027-06-18", no_cost)
+    assert t2.pnl == pytest.approx(1.0)
+
+
+def test_oc1_each_target_reseeds():
+    """OC1：每個 p 重設同一種子 → 同一個 p 的結果和它在清單裡的位置無關。"""
+    reg_a, reg_b = make_reg(), make_reg()
+    reg_b["oc"]["pf_targets"] = ["backtest"]
+    pool, po, wins = _pool(), _pool_open(), _oc_windows()
+    a = fw.oc_trade_level(pool, po, wins, reg_a, 7, 300, T0)
+    b = fw.oc_trade_level(pool, po, wins, reg_b, 7, 300, T0)
+    ra = a[a.p == "backtest"].drop(columns="p").reset_index(drop=True)
+    pd.testing.assert_frame_equal(ra, b.drop(columns="p").reset_index(drop=True))
+
+
+def test_oc2_h0_subtracts_edge():
+    """OC2：H0 每筆扣 c0 → 獲利全變虧損時 H0 通過率 0，H1 仍 1。"""
+    reg = make_reg()
+    cal = bdays("2019-01-01", "2020-12-31")
+    wins = []
+    for j in range(4):
+        days = cal[j * 21: j * 21 + 127]
+        tr = [{"pnl": 0.01, "amount": 0.06, "exit": days[10 + 3 * k]} for k in range(32)]
+        wins.append(_window_obj(days, 0.001, tr, cal=cal))
+    out = fw.oc_window_level(wins, reg, "breakout", 0.5, 11, 50, {"R": -0.9, "excess": {"0050": -0.9}}, -0.3, T0)
+    assert out["h1"]["pass_rate"] == 1.0 and out["h0"]["pass_rate"] == 0.0
+    assert out["h0"]["checks"]["C5"] == 0.0
+
+
+# ---------------------------------------------------------------- PF、跌幅、落後的邊界（PF2、PF5、DD4、LAG4）
+
+
+def test_pf2_c5_exactly_threshold_passes():
+    reg = make_reg()
+    inp = e9_inputs(reg, "qld_vol", trades=[rt(11.0), rt(-10.0)])
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C5"]["value"] == 1.1 and v.checks["C5"]["pass"] is True
+
+
+def test_pf5_rolling_pf_exactly_pf_min_not_triggered():
+    fills = []
+    for k, (b, sl) in enumerate([(10, 12), (10, 9), (10, 9), (10, 10), (10, 10)]):
+        fills += [{"date": f"2027-0{k + 1}-04", "sid": f"S{k}", "side": "buy", "shares": 1, "price": float(b), "fee": 0},
+                  {"date": f"2027-0{k + 1}-20", "sid": f"S{k}", "side": "sell", "shares": 1, "price": float(sl),
+                   "fee": 0}]
+    pc = fw.rolling_pf(fills, [], {}, "2027-06-30", T0, 12, 5, 1.0, MES_TW, no_cost)
+    assert pc.judged and pc.pf == 1.0 and not pc.triggered
+
+
+def test_dd4_peak_only_from_t0():
+    """DD4：跌幅的高點從 T0 起算，T0 前的歷史高點不算。"""
+    reg = make_reg()
+    hist = bdays("2026-11-02", "2026-12-17")
+    days = [d for d in TW_CAL if d >= T0]
+    nav = pd.Series([2.0] * len(hist) + [1.0] * 5 + [0.9] * (len(days) - 5), index=hist + days)
+    inp = _e10_inputs(reg, nav=nav, mdd_bt=-0.3)
+    inp["month_ends"] = fw.month_ends(hist + TW_CAL)
+    r = fw.e10_check(inp, reg, "2027-01-29")
+    assert not any(t.kind == "dd" for t in r.triggers) and r.checks["dd"]["value"] == pytest.approx(-0.1)
+
+
+def test_lag4_roll_exactly_minus_pp_not_triggered():
+    s, b, mes = _lag_navs([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.25])
+    lc = fw.lag_checks(s, b, mes, T0, 0.25, 6, 6, "2027-06-30", T0)
+    assert lc.rows[-1]["excess_roll"] == -0.25 and lc.b_first is None
+    s, b, mes = _lag_navs([0.0] * 6 + [-0.25 - 2 ** -20])
+    assert fw.lag_checks(s, b, mes, T0, 0.25, 6, 6, "2027-06-30", T0).b_first == "2027-06-30"
+
+
+def test_half2_bench_zero_branch_is_equivalent():
+    """HALF2（等價改壞）：基準＝0 時兩個分支都是 CAGR_s ≥ 0，結果一樣；這裡只釘住行為。"""
+    assert fw.half_rule(0.0, 0.0, "u1_ratio", 0.5) is True
+    assert fw.half_rule(-1e-9, 0.0, "u1_ratio", 0.5) is False
+
+
+# ---------------------------------------------------------------- E9 各條（E9a～d、i、n）
+
+
+def test_e9a_c3_exactly_30_passes():
+    reg = make_reg()
+    v = fw.e9_verdict(e9_inputs(reg, trades=[rt(10.0)] * 30), reg)
+    assert v.checks["C3"]["value"] == 30 and v.checks["C3"]["pass"] is True and v.state == "pass"
+
+
+def test_e9b_c3_does_not_count_open_at_end():
+    reg = make_reg()
+    v = fw.e9_verdict(e9_inputs(reg, trades=[rt(10.0)] * 29 + [rt(10.0, closed=False)]), reg)
+    assert v.checks["C3"]["value"] == 29 and v.checks["C3"]["pass"] is False and v.state == "fail"
+
+
+def test_e9c_c7_exactly_p10_passes():
+    reg = make_reg()
+    inp = e9_inputs(reg)
+    nav = inp["nav"]
+    r = float(nav[inp["window"].end] / nav[inp["window"].start] - 1)
+    v = fw.e9_verdict(dict(inp, p10={"R": r, "excess": {"0050": -0.2}}), reg)
+    assert v.checks["C7"]["value"] == r and v.checks["C7"]["pass"] is True
+
+
+def test_e9d_c8_every_benchmark():
+    """E9d：core_satellite 對 0050 過、對 comp 不過 → 不過（C8 每個基準都要過）。"""
+    reg = make_reg()
+    good_b = fw.Verdict("pass", {}, (), True)
+    inp = e9_inputs(reg, "core_satellite", linked=good_b, p10={"R": -0.1, "excess": {"0050": -0.2, "comp": 0.9}})
+    v = fw.e9_verdict(inp, reg)
+    assert v.checks["C8:0050"]["pass"] is True and v.checks["C8:comp"]["pass"] is False
+    assert v.state == "fail" and "C8:comp" in v.reason and fw.CS_REASON not in v.reason
+
+
+def test_e9i_linked_undetermined_caps_core_satellite():
+    reg = make_reg()
+    for st in ("undetermined", "pending"):
+        v = fw.e9_verdict(e9_inputs(reg, "core_satellite", linked=fw.Verdict(st, {}, (), False)), reg)
+        assert v.state == "undetermined" and "連動的 breakout 無法判定" in v.reason
+    # core_satellite 自己的不過仍優先
+    v = fw.e9_verdict(e9_inputs(reg, "core_satellite", linked=fw.Verdict("undetermined", {}, (), False),
+                                c2=fw.C2Result("same"), trades=[rt(10.0)] * 3), reg)
+    assert v.state == "fail"
+
+
+def test_e9n_d11_reason_only_when_only_0050_fails():
+    reg = make_reg()
+    good_b = fw.Verdict("pass", {}, (), True)
+    win = fw.window("core_satellite", reg, TW_CAL)
+    bench = {"0050": nav_series(win.days, 0.004), "comp": nav_series(win.days, 0.004)}
+    # 兩個基準都沒過 → 不寫「只輸 0050」的原因句
+    v = fw.e9_verdict(e9_inputs(reg, "core_satellite", linked=good_b, bench_nav=bench,
+                                p10={"R": -0.1, "excess": {"0050": 0.0, "comp": 0.0}}), reg)
+    assert v.state == "fail" and fw.CS_REASON not in v.reason
+    # 只輸 0050，但 C5 也沒過 → 不寫
+    bench2 = {"0050": nav_series(win.days, 0.004), "comp": nav_series(win.days, 0.0005)}
+    v2 = fw.e9_verdict(e9_inputs(reg, "core_satellite", linked=good_b, bench_nav=bench2,
+                                 trades=[rt(1.0)] * 30 + [rt(-10.0)] * 3,
+                                 p10={"R": -0.1, "excess": {"0050": 0.0, "comp": -0.2}}), reg)
+    assert v2.state == "fail" and "C5" in v2.reason and fw.CS_REASON not in v2.reason
+
+
+# ---------------------------------------------------------------- 輸出（PROP1、L1～L3）
+
+
+def test_prop1_no_proposal_until_final():
+    reg = make_reg()
+    vu = fw.Verdict("undetermined", {}, ("等資料",), False)
+    row = fw.status_row(vu, _e10_ok(), _meta(reg, asof="2027-06-25"))
+    assert row["proposed_status"] is None and row["proposal"] is None and not row["needs_user"]
+    vf = fw.Verdict("undetermined", {}, ("無法判定",), True)
+    row2 = fw.status_row(vf, _e10_ok(), _meta(reg, asof="2027-07-20"))
+    assert row2["proposed_status"] == "removed" and row2["proposal"] == "e9_remove"
+
+
+def test_l1_proposed_status_values_are_status_py():
+    from twswing import status as st
+    assert set(fw.STATUS_VALUES) == set(st.STATUS_NAMES)
+    reg = make_reg()
+    trig = fw.E10Result((fw.Trigger("pf12", "2027-03-31", 0.6, 1.0),), _e10_ok().checks)
+    vals = set()
+    for e9, e10, kw in [
+        (None, trig, {}), (None, trig, {"exp": "etf"}),
+        (fw.Verdict("pass", {}, (), True), _e10_ok(), {}),
+        (fw.Verdict("pass", {}, (), True), _e10_ok(), {"exp": "etf", "recovery": True}),
+        (fw.Verdict("fail", {}, (), True), _e10_ok(), {}),
+    ]:
+        exp = kw.pop("exp", "breakout")
+        row = fw.status_row(e9, e10, _meta(reg, exp, status="live" if exp == "etf" else "paper", **kw))
+        vals.add(row["proposed_status"])
+    assert vals <= set(fw.STATUS_VALUES) and vals == {"removed", "paper", "live"}
+
+
+def test_l2_plain_text_months_from_reg():
+    reg = make_reg()
+    v = fw.Verdict("fail", {"C3": {"required": True, "pass": False}}, ("沒過：C3",), True)
+    row = fw.status_row(v, _e10_ok(), _meta(reg, window_months=12))
+    assert "新的 12 個月資料" in row["plain"]
+    trig = fw.E10Result((fw.Trigger("pf12", "2027-03-31", 0.6, 1.0),), _e10_ok().checks)
+    row2 = fw.status_row(None, trig, _meta(reg, pf_window_months=9))
+    assert "最近 9 個月" in row2["plain"]
+
+
+def test_l3_events_carry_thresholds():
+    reg = make_reg()
+    trig = fw.E10Result((fw.Trigger("dd", "2026-12-22", -0.5, -0.45),), _e10_ok().checks)
+    ev = fw.new_events([], fw.status_row(None, trig, _meta(reg)), "2027-01-05")
+    assert ev[0]["thresholds"] == reg["thresholds"]
+
+
+def test_l5_c6_mult_up_only_under_u1_ratio():
+    old, new = _amend(c6_mult=0.6)
+    assert fw.amendment_ok(old, new)[0]
+    old["thresholds"]["c6_rule"] = new["thresholds"]["c6_rule"] = "literal"
+    assert not fw.amendment_ok(old, new)[0]
+    # literal 下基準為負：倍數調高反而更容易過（這就是不准的理由）
+    assert fw.half_rule(-0.055, -0.10, "literal", 0.6) and not fw.half_rule(-0.055, -0.10, "literal", 0.5)
