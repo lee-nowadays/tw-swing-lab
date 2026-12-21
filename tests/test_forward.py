@@ -188,7 +188,8 @@ def e9_inputs(reg, exp_id="breakout", **over):
             web_fills = web_fills[1:]
         else:
             r_skipped = [{"date": win.days[3], "sid": "S", "code": "buy_no_cash"}]
-    events = [{"event_id": str(x), "kind": "data_gap", "strategy": exp_id, "trigger_date": win.days[5]} for x in c11]
+    events = [{"event_id": str(x), "kind": "data_gap", "strategy": exp_id, "trigger_date": win.days[5],
+               "detected_on": win.days[5]} for x in c11]
     inp = {
         "exp_id": exp_id, "asof": asof, "calendar": cal, "window": win, "nav": nav, "bench_nav": bench,
         "fills": fills, "divs": [], "marks": marks, "exit_cost": no_cost, "track": "new",
@@ -2229,16 +2230,17 @@ def test_mh_c10_recomputed_from_web_and_given_value_only_checked():
 def test_mh_c11_from_events_and_reg_kinds():
     reg = make_reg()
     win = fw.window("etf", reg, TW_CAL)
-    ev = [{"event_id": "e1", "kind": "data_gap", "strategy": "etf", "trigger_date": win.days[4]},
-          {"event_id": "e2", "kind": "code_change", "strategy": "etf", "trigger_date": win.days[4]},  # 不是錯誤
+    d4 = win.days[4]
+    ev = [{"event_id": "e1", "kind": "data_gap", "strategy": "etf", "trigger_date": d4, "detected_on": d4},
+          {"event_id": "e2", "kind": "code_change", "strategy": "etf", "trigger_date": d4},  # 不是錯誤
           {"event_id": "e3", "kind": "missing_action_suspect", "strategy": "breakout",
-           "trigger_date": win.days[4]},  # 別人的
+           "trigger_date": d4, "detected_on": d4},  # 別人的
           {"event_id": "e4", "kind": "missing_action_suspect", "strategy": "all",
-           "trigger_date": [d for d in TW_CAL if d > win.end][2]}]  # 窗外
-    assert fw.c11_unresolved_events(ev, reg, "etf", win) == ["e1"]
+           "trigger_date": [d for d in TW_CAL if d > win.end][2], "detected_on": d4}]  # 窗外
+    assert fw.c11_unresolved_events(ev, reg, "etf", win, cutoff=win.end) == ["e1"]
     fixed = ev + [{"event_id": "e5", "kind": "data_gap", "strategy": "etf", "trigger_date": win.days[9],
-                   "supersedes": "e1"}]
-    assert fw.c11_unresolved_events(fixed, reg, "etf", win) == ["e5"]
+                   "detected_on": win.days[9], "supersedes": "e1"}]
+    assert fw.c11_unresolved_events(fixed, reg, "etf", win, cutoff=win.end) == ["e5"]
     base = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
     v = fw.e9_verdict({**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": ev}, reg)
     # S5：未解決的錯誤事件是 R 本身的問題 → C11 無法判定（不是不過），原因寫「不是策略本身」
@@ -2253,7 +2255,7 @@ def test_mh_c11_from_events_and_reg_kinds():
     bad = make_reg()
     del bad["c11"]
     with pytest.raises(fw.RegistrationError):
-        fw.c11_unresolved_events(ev, bad, "etf", win)
+        fw.c11_unresolved_events(ev, bad, "etf", win, cutoff=win.end)
 
 
 # ---------------------------------------------------------------- S5（A-codereview3）：C11 的錯誤種類、已解決
@@ -2274,7 +2276,7 @@ def test_s5_c11_kinds_must_be_exact_and_exclude_reconcile_and_revised():
         reg = make_reg()
         reg["c11"]["error_kinds"] = kinds
         with pytest.raises(fw.RegistrationError, match="c11.error_kinds"):
-            fw.c11_unresolved_events([], reg, "etf", win)
+            fw.c11_unresolved_events([], reg, "etf", win, cutoff=win.end)
     assert set(fw.C11_ERROR_KINDS) == set(C11_KINDS)
 
 
@@ -2288,7 +2290,7 @@ def test_s5_reconcile_mismatch_and_data_revised_do_not_affect_c11():
         {"kind": "data_revised", "trigger_date": d, "values": {"month": d[:7], "old": "aaa", "new": "bbb"}},
         {"kind": "reconcile_mismatch", "trigger_date": win.days[12],
          "values": {"date": win.days[12], "kind": "daily_return", "gap": 0.003}}]), d)
-    assert fw.c11_unresolved_events(ev, reg, "etf", win) == []
+    assert fw.c11_unresolved_events(ev, reg, "etf", win, cutoff=win.end) == []
     inp = {**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": ev}
     v = fw.e9_verdict(inp, reg)
     assert v.checks["C11"]["pass"] is True and v.state == "pass"
@@ -2304,7 +2306,7 @@ def test_s5_same_key_correction_is_not_resolution():
                                          "values": {"date": d, "resolved": "追查是 FinMind 補資料，R 無誤"}}]),
                         win.days[20])
     assert ev2 and ev2[0]["supersedes"] == ev1[0]["event_id"]
-    assert fw.c11_unresolved_events(ev1 + ev2, reg, "etf", win) == [ev2[0]["event_id"]]
+    assert fw.c11_unresolved_events(ev1 + ev2, reg, "etf", win, cutoff=win.end) == [ev2[0]["event_id"]]
 
 
 def test_s5_error_resolved_only_by_program_condition():
@@ -2326,21 +2328,22 @@ def test_s5_error_resolved_only_by_program_condition():
         fw.resolution_event(gap, gid, "confirmed_none", {}, reg, d, nav=nav)
     res = fw.resolution_event(gap, gid, "nav_filled", {}, reg, win.days[11], nav=nav)
     assert res["kind"] == "error_resolved" and res["values"]["resolves"] == gid and res["supersedes"] is None
-    assert fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav) == []
+    assert fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav, cutoff=win.end) == []
     v = fw.e9_verdict({**{k: x for k, x in base.items() if k != "c11_unresolved"}, "events": gap + [res]}, reg)
     assert v.checks["C11"]["pass"] is True and v.state == "pass"
     # 判定時重核：用這次判定的淨值（M-l 綁的那本帳）那天還缺 → 這筆解決事件不成立 → 拒絕
     with pytest.raises(fw.ForwardError, match="重核不成立"):
-        fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav.drop(d))
+        fw.c11_unresolved_events(gap + [res], reg, "etf", win, nav=nav.drop(d), cutoff=win.end)
     # 沒給淨值就核不了 → 拒絕（不默默當已解決）
     with pytest.raises(fw.ForwardError, match="重核不成立"):
-        fw.c11_unresolved_events(gap + [res], reg, "etf", win)
+        fw.c11_unresolved_events(gap + [res], reg, "etf", win, cutoff=win.end)
     forged = dict(res, values=dict(res["values"], resolves="nope"))
     with pytest.raises(fw.ForwardError, match="不是事件檔裡的錯誤事件"):
-        fw.c11_unresolved_events(gap + [forged], reg, "etf", win, nav=nav)
+        fw.c11_unresolved_events(gap + [forged], reg, "etf", win, nav=nav, cutoff=win.end)
     # 解決的是舊版，新版（同鍵更正）照樣要自己解決
     gap2 = fw.new_events(gap, _etf_row([{"kind": "data_gap", "trigger_date": d, "values": {"date": d, "n": 2}}]), d)
-    assert fw.c11_unresolved_events(gap + [res] + gap2, reg, "etf", win, nav=nav) == [gap2[0]["event_id"]]
+    assert fw.c11_unresolved_events(gap + [res] + gap2, reg, "etf", win, nav=nav,
+                                    cutoff=win.end) == [gap2[0]["event_id"]]
 
 
 def test_s5_missing_action_suspect_resolution():
@@ -2354,16 +2357,24 @@ def test_s5_missing_action_suspect_resolution():
     with pytest.raises(fw.ForwardError, match="除權息沒有"):
         fw.resolution_event(ev, eid, "action_present", {}, reg, d, actions=[dict(acts[0], sid="00631L")])
     r1 = fw.resolution_event(ev, eid, "action_present", {}, reg, d, actions=acts)
-    assert fw.c11_unresolved_events(ev + [r1], reg, "etf", win, actions=acts) == []
+    assert fw.c11_unresolved_events(ev + [r1], reg, "etf", win, actions=acts, cutoff=win.end) == []
     # 兩個「不同」的登記來源都確認沒有才算；同一來源兩次、未登記的來源都不算
-    for checks in ([{"source": "twse", "result": "none"}, {"source": "twse", "result": "none"}],
-                   [{"source": "twse", "result": "none"}, {"source": "blog", "result": "none"}],
-                   [{"source": "twse", "result": "none"}, {"source": "finmind", "result": "found"}]):
+    resp = {f"{x}.json": f'{{"src": "{x}", "date": "{d}", "rows": []}}'.encode() for x in ("twse", "finmind", "blog")}
+    for checks in ([_chk_none("twse", d, resp), _chk_none("twse", d, resp)],
+                   [_chk_none("twse", d, resp), _chk_none("blog", d, resp)],
+                   [_chk_none("twse", d, resp), dict(_chk_none("finmind", d, resp), result="found")]):
         with pytest.raises(fw.ForwardError, match="2 個不同的登記來源"):
-            fw.resolution_event(ev, eid, "confirmed_none", {"checks": checks}, reg, d)
-    two = {"checks": [{"source": "twse", "result": "none"}, {"source": "finmind", "result": "none"}]}
-    r2 = fw.resolution_event(ev, eid, "confirmed_none", two, reg, d)
-    assert fw.c11_unresolved_events(ev + [r2], reg, "etf", win) == []
+            fw.resolution_event(ev, eid, "confirmed_none", {"checks": checks}, reg, d, responses=resp)
+    two = {"checks": [_chk_none("twse", d, resp), _chk_none("finmind", d, resp)]}
+    r2 = fw.resolution_event(ev, eid, "confirmed_none", two, reg, d, responses=resp)
+    assert fw.c11_unresolved_events(ev + [r2], reg, "etf", win, cutoff=win.end, responses=resp) == []
+
+
+def _chk_none(src, d, resp, t="T15:00:00+08:00"):
+    """M-m：confirmed_none 的一筆查詢：來源、結果 none、查詢時間、存下來的回應檔和它的 sha256。"""
+    f = f"{src}.json"
+    return {"source": src, "result": "none", "queried_at": d + t, "response_file": f,
+            "response_sha256": fw._sha(resp[f])}
 
 
 def test_s5_reconcile_counts_only_after_traced_to_replay():
@@ -2374,22 +2385,202 @@ def test_s5_reconcile_counts_only_after_traced_to_replay():
     d = win.days[12]
     recon = fw.new_events([], _etf_row([{"kind": "reconcile_mismatch", "trigger_date": d,
                                           "values": {"date": d, "kind": "shares"}}]), d)
-    assert fw.c11_unresolved_events(recon, reg, "etf", win) == []
+    assert fw.c11_unresolved_events(recon, reg, "etf", win, cutoff=win.end) == []
     with pytest.raises(fw.ForwardError, match="鎖定版失敗的測試"):
         fw.replay_error_event(recon[0], "tests/test_x.py::t", True, d)
     with pytest.raises(fw.ForwardError, match="reconcile_mismatch"):
         fw.replay_error_event(dict(recon[0], kind="data_gap"), "tests/test_x.py::t", False, d)
     rerr = fw.replay_error_event(recon[0], "tests/test_x.py::t", False, d)
     evs = recon + [rerr]
-    assert fw.c11_unresolved_events(evs, reg, "etf", win) == [rerr["event_id"]]
+    assert fw.c11_unresolved_events(evs, reg, "etf", win, cutoff=win.end) == [rerr["event_id"]]
     good = {"test_result_old": False, "test_result_new": True, "commit_time": "2027-02-01T10:00:00+08:00",
             "first_use_time": None, "test_data_through": None}
+    fd = "2027-02-01"  # 修正 commit 當天才能記解決（commit 不能晚於解決日）
     with pytest.raises(fw.ForwardError, match="不合格"):
-        fw.resolution_event(evs, rerr["event_id"], "r_fixed", dict(good, test_data_through="2027-01-05"), reg, d)
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", dict(good, test_data_through="2027-01-05"), reg, fd)
     with pytest.raises(fw.ForwardError, match="不完整"):
-        fw.resolution_event(evs, rerr["event_id"], "r_fixed", {"test_result_old": False}, reg, d)
-    res = fw.resolution_event(evs, rerr["event_id"], "r_fixed", good, reg, d)
-    assert fw.c11_unresolved_events(evs + [res], reg, "etf", win) == []
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", {"test_result_old": False}, reg, fd)
+    with pytest.raises(fw.ForwardError, match="晚於解決日"):
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", good, reg, d)
+    res = fw.resolution_event(evs, rerr["event_id"], "r_fixed", good, reg, fd)
+    assert fw.c11_unresolved_events(evs + [res], reg, "etf", win, cutoff=win.end) == []
+
+
+# ---------------------------------------------------------------- S6（A-codereview4）：C11 的時間上限
+
+
+def _s6_case(reg):
+    """分析師探測 P1：etf 恢復欄，窗內一筆 missing_action_suspect（窗內第 10 天偵測）。"""
+    base = e9_inputs(reg, "etf", track="etf_recovery", trades=[])
+    win = base["window"]
+    d = win.days[10]
+    mas = fw.new_events([], _etf_row([{"kind": "missing_action_suspect", "trigger_date": d,
+                                        "values": {"sid": "0050", "gap": -0.03}}]), d)
+    after = [x for x in TW_CAL if x > win.end]
+    resp = {f"{x}.json": f'{{"src": "{x}", "rows": []}}'.encode() for x in ("twse", "finmind")}
+    return win, d, mas, after, resp
+
+
+def _s6_verdict(reg, events, resp, n):
+    b = e9_inputs(reg, "etf", track="etf_recovery", trades=[], days_since_end=n)
+    inp = {**{k: x for k, x in b.items() if k != "c11_unresolved"}, "events": events, "c11_responses": resp}
+    return fw.e9_verdict(inp, reg)
+
+
+def _s6_resolve(mas, reg, resp, when):
+    two = {"checks": [_chk_none("twse", when, resp), _chk_none("finmind", when, resp)]}
+    return fw.resolution_event(mas, mas[0]["event_id"], "confirmed_none", two, reg, when, responses=resp)
+
+
+def test_s6_resolution_after_asof_not_used():
+    """P1：asof＝T_end＋20（＝F）重判，T_end 後第 41 個交易日才產生的解決事件不算（不偷看未來）；asof＝T_end 也一樣。"""
+    reg = make_reg()
+    win, d, mas, after, resp = _s6_case(reg)
+    res = _s6_resolve(mas, reg, resp, after[40])
+    for n, final in ((0, False), (5, False), (20, True)):
+        v = _s6_verdict(reg, mas + [res], resp, n)
+        assert v.state == "undetermined" and v.final is final and v.checks["C11"]["pass"] is None, n
+    # cutoff＝min(asof, F)
+    assert fw.c11_cutoff(TW_CAL, win.end, after[4], 20) == (after[4], after[19])
+    assert fw.c11_cutoff(TW_CAL, win.end, after[44], 20) == (after[19], after[19])
+    # 解決日早於錯誤偵測日 → 拒絕
+    with pytest.raises(fw.ForwardError, match="S6"):
+        fw.resolution_event(mas, mas[0]["event_id"], "action_present", {}, reg, win.days[9],
+                            actions=[{"date": d, "sid": "0050"}])
+
+
+def test_s6_resolution_after_f_stays_final_undetermined():
+    """3.3：T_end 後第 20 個交易日（F）仍未解決 → 最終無法判定、建議移除；之後才解決，asof＝T_end＋45 也不翻成 pass，
+    只在 notes／dropped 列出提醒。F 以前解決的照算（對照組 → pass）。"""
+    reg = make_reg()
+    win, d, mas, after, resp = _s6_case(reg)
+    late = _s6_resolve(mas, reg, resp, after[40])
+    v = _s6_verdict(reg, mas + [late], resp, 45)
+    assert v.state == "undetermined" and v.final and v.checks["C11"]["pass"] is None
+    assert fw._proposed("paper", v, fw.E10Result((), {}), True) == ("removed", "e9_remove")
+    assert v.dropped["c11_events"]["n"] == 1 and v.dropped["c11_events"]["ids"] == [late["event_id"]]
+    assert any("S6" in x and after[19] in x for x in v.notes)
+    # 判定事件不因為之後補的解決事件改版（e9_verdict 事件只記 state、reason）
+    v20 = _s6_verdict(reg, mas, resp, 20)
+    assert (v.state, v.reason) == (v20.state, v20.reason)
+    # 對照：F 當天（含）以前解決 → pass、final
+    for when in (after[10], after[19]):
+        ok = _s6_resolve(mas, reg, resp, when)
+        v = _s6_verdict(reg, mas + [ok], resp, 45)
+        assert v.state == "pass" and v.final and "c11_events" not in v.dropped, when
+
+
+def test_s6_error_detected_after_asof_or_f_not_used():
+    """asof 之後才偵測到的錯誤事件不算；F 之後才偵測到的錯誤不改已定案的 pass，只列提醒；
+    F 之後的同鍵更正也不改 F 那天的狀態。"""
+    reg = make_reg()
+    win, d, mas, after, resp = _s6_case(reg)
+    later = fw.new_events([], _etf_row([{"kind": "data_gap", "trigger_date": win.days[30],
+                                          "values": {"date": win.days[30]}}]), after[5])
+    assert _s6_verdict(reg, later, resp, 0).state == "pass"  # asof＝T_end，after[5] 才偵測到
+    v = _s6_verdict(reg, later, resp, 5)  # asof＝after[4]：還沒偵測到
+    assert v.state == "pass"
+    v = _s6_verdict(reg, later, resp, 6)  # asof＝after[5]：偵測到了、還沒到 F → 等
+    assert v.state == "undetermined" and not v.final
+    after_f = fw.new_events([], _etf_row([{"kind": "data_gap", "trigger_date": win.days[30],
+                                            "values": {"date": win.days[30]}}]), after[30])
+    v = _s6_verdict(reg, after_f, resp, 45)
+    assert v.state == "pass" and v.final and v.dropped["c11_events"]["n"] == 1
+    # F 之後的同鍵更正（supersedes）不讓 F 那天就有的錯誤消失
+    fix = fw.new_events(mas, _etf_row([{"kind": "missing_action_suspect", "trigger_date": d,
+                                         "values": {"sid": "0050", "gap": -0.02}}]), after[30])
+    assert fix[0]["supersedes"] == mas[0]["event_id"]
+    cut = fw.c11_cutoff(TW_CAL, win.end, after[44], 20)[0]
+    assert fw.c11_unresolved_events(mas + fix, reg, "etf", win, cutoff=cut) == [mas[0]["event_id"]]
+    # 事件沒有 detected_on → 拒絕（判不了判定當天知不知道）
+    with pytest.raises(fw.ForwardError, match="detected_on"):
+        fw.c11_unresolved_events([{k: x for k, x in mas[0].items() if k != "detected_on"}], reg, "etf", win,
+                                 cutoff=win.end)
+
+
+# ---------------------------------------------------------------- M-m、M-n（A-codereview4）
+
+
+def test_mm_confirmed_none_needs_query_time_and_response_sha():
+    reg = make_reg()
+    win, d, mas, after, resp = _s6_case(reg)
+    eid = mas[0]["event_id"]
+    when = win.days[15]
+    good = [_chk_none("twse", when, resp), _chk_none("finmind", when, resp)]
+
+    def bad(i, **kw):
+        c = [dict(x) for x in good]
+        c[i].update(kw)
+        return {"checks": c}
+
+    # 分析師 P2：只有兩行文字（沒有查詢時間、回應檔）→ 不成立
+    two_text = {"checks": [{"source": "twse", "result": "none"}, {"source": "finmind", "result": "none"}]}
+    with pytest.raises(fw.ForwardError, match="queried_at"):
+        fw.resolution_event(mas, eid, "confirmed_none", two_text, reg, when, responses=resp)
+    for ev, msg in ((bad(0, queried_at=win.days[9] + "T23:00:00+08:00"), "查詢時間"),  # 偵測日以前查的
+                    (bad(1, queried_at=win.days[16] + "T09:00:00+08:00"), "查詢時間"),  # 解決日以後
+                    (bad(0, queried_at=when + "T15:00:00"), "時區"),
+                    (bad(0, response_sha256="0" * 64), "對不上"),
+                    (bad(1, response_file="nope.json"), "回應檔"),
+                    (bad(1, response_file="twse.json", response_sha256=fw._sha(resp["twse.json"])), "同一份")):
+        with pytest.raises(fw.ForwardError, match=msg):
+            fw.resolution_event(mas, eid, "confirmed_none", ev, reg, when, responses=resp)
+    with pytest.raises(fw.ForwardError, match="回應檔"):  # 沒給回應檔
+        fw.resolution_event(mas, eid, "confirmed_none", {"checks": good}, reg, when)
+    res = fw.resolution_event(mas, eid, "confirmed_none", {"checks": good}, reg, when, responses=resp)
+    assert fw.c11_unresolved_events(mas + [res], reg, "etf", win, cutoff=win.end, responses=resp) == []
+    # 判定時重算：回應檔換掉、或沒給 → 重核不成立 → 拒絕
+    for r2 in (dict(resp, **{"twse.json": b"{}"}), None):
+        with pytest.raises(fw.ForwardError, match="重核不成立"):
+            fw.c11_unresolved_events(mas + [res], reg, "etf", win, cutoff=win.end, responses=r2)
+    # P2：手寫 error_resolved（純文字證據）直接放進事件檔 → 判定拒絕
+    hand = dict(res, values=dict(res["values"], evidence=two_text))
+    with pytest.raises(fw.ForwardError, match="重核不成立"):
+        fw.c11_unresolved_events(mas + [hand], reg, "etf", win, cutoff=win.end, responses=resp)
+    v = _s6_verdict(reg, mas + [res], resp, 0)
+    assert v.state == "pass"
+
+
+def test_mn_first_use_time_from_event_file():
+    """M-n：第一次用到那段帳本的判定時間由事件檔算（該策略最早的 e9_verdict／two_version_verdict），給的只核對。
+    分析師 P4：給 None 但事件檔已有 e9_verdict → 不成立。"""
+    reg = make_reg()
+    win = fw.window("etf", reg, TW_CAL)
+    d = win.days[12]
+    after = [x for x in TW_CAL if x > win.end]
+    recon = fw.new_events([], _etf_row([{"kind": "reconcile_mismatch", "trigger_date": d, "values": {"date": d}}]), d)
+    rerr = fw.replay_error_event(recon[0], "tests/x.py::t", False, d)
+    used = after[5]
+    e9ev = {"event_id": "v1", "kind": "e9_verdict", "strategy": "etf", "trigger_date": win.end, "detected_on": used,
+            "values": {"state": "undetermined"}}
+    other = dict(e9ev, event_id="v0", strategy="breakout", detected_on=win.days[20])  # 別的策略的判定不算
+    evs = recon + [rerr, other, e9ev]
+    assert fw.first_use_date(evs, "etf") == used and fw.first_use_date(evs, "all") == win.days[20]
+    tv = dict(e9ev, event_id="v2", kind="two_version_verdict", detected_on=after[2])
+    assert fw.first_use_date(evs + [tv], "etf") == after[2]
+
+    def fix(commit, **kw):
+        return dict({"test_result_old": False, "test_result_new": True, "commit_time": commit + "T10:00:00+08:00",
+                     "test_data_through": None}, **kw)
+
+    late = after[30]
+    with pytest.raises(fw.ForwardError, match="M-n"):  # P4
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", fix(after[30], first_use_time=None), reg, late)
+    with pytest.raises(fw.ForwardError, match="M-n"):  # 給的日期和事件檔不同
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", fix(after[1], first_use_time=after[9] + "T09:00:00+08:00"),
+                            reg, late)
+    with pytest.raises(fw.ForwardError, match="不合格"):  # 修正晚於第一次判定
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", fix(after[30]), reg, late)
+    with pytest.raises(fw.ForwardError, match="不合格"):  # 判定當天才修，也算晚（detected_on 只有日期，取 00:00）
+        fw.resolution_event(evs, rerr["event_id"], "r_fixed", fix(used), reg, late)
+    ok = fw.resolution_event(evs, rerr["event_id"], "r_fixed", fix(after[1], first_use_time=used + "T16:00:00+08:00"),
+                             reg, late)
+    assert fw.c11_unresolved_events(evs + [ok], reg, "etf", win, cutoff=late) == []
+    # 呼叫端只給沒有判定事件的子集 → resolution_event 過得了，但判定時用整份事件檔重核 → 拒絕
+    sneaky = fw.resolution_event(recon + [rerr], rerr["event_id"], "r_fixed", fix(after[30], first_use_time=None),
+                                 reg, late)
+    with pytest.raises(fw.ForwardError, match="重核不成立"):
+        fw.c11_unresolved_events(evs + [sneaky], reg, "etf", win, cutoff=late)
 
 
 def test_complete_month_ends_drops_unfinished_tail():

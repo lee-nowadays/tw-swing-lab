@@ -17,7 +17,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -1535,15 +1535,45 @@ def _action_dates(actions: Sequence[Mapping] | None) -> set[tuple[str, str]]:
     return {(str(a["date"]), str(a["sid"])) for a in (actions or ())}
 
 
+_TPE = timezone(timedelta(hours=8))
+VERDICT_KINDS = ("e9_verdict", "two_version_verdict")  # 用到前瞻帳本的判定事件（M-n：first_use_time 由這些算）
+
+
+def _day_start(d: str) -> datetime:
+    """交易日 d 的 00:00（台北）。事件的 detected_on 只有日期，和帶時區的時間比先後用這個（取最早，最嚴）。"""
+    return datetime.fromisoformat(str(d)[:10]).replace(tzinfo=_TPE)
+
+
+def _detected(e: Mapping) -> str:
+    d = e.get("detected_on")
+    if not d:
+        raise ForwardError(f"事件 {_eid(e)[:12]}（{e.get('kind')}）沒有 detected_on：判不了判定當天是不是已經知道（S6）")
+    return str(d)
+
+
+def first_use_date(events: Sequence[Mapping], strategy: str) -> str | None:
+    """M-n：第一次用到這個策略前瞻帳本的判定＝事件檔裡該策略最早的 e9_verdict／two_version_verdict 的 detected_on
+    （strategy＝"all" → 所有策略最早的）。沒有 → None（還沒用過）。"""
+    ds = [_detected(e) for e in events
+          if e.get("kind") in VERDICT_KINDS and (strategy == "all" or e.get("strategy") == strategy)]
+    return min(ds) if ds else None
+
+
 def resolution_check(err: Mapping, reason: str, evidence: Mapping, reg: Mapping, nav: pd.Series | None = None,
-                     actions: Sequence[Mapping] | None = None) -> str | None:
+                     actions: Sequence[Mapping] | None = None, *, asof: str | None = None,
+                     events: Sequence[Mapping] | None = None,
+                     responses: Mapping[str, bytes] | None = None) -> str | None:
     """S5：錯誤事件 err 照 reason 算不算已解決。回傳 None＝成立，字串＝不成立的原因。
+    asof＝解決事件的 detected_on；events＝當時的事件檔（r_fixed 算 first_use_time 用）；
+    responses＝{response_file: 原始 bytes}（confirmed_none 重算 sha 用）。
     - data_gap／nav_filled：判定用的 R 淨值（核過 C2 的那本帳，M-l）在 trigger_date 有值。
     - missing_action_suspect／action_present：R 帳本的除權息有 (trigger_date, sid)。
-    - missing_action_suspect／confirmed_none：evidence.checks 有 2 個以上**不同**的登記來源（c11.action_sources）
-      都查過、結果 none。
+    - missing_action_suspect／confirmed_none（M-m）：evidence.checks 有 2 個以上**不同**的登記來源（c11.action_sources）
+      都查過、結果 none；每筆都要附 queried_at（帶時區，在錯誤事件 detected_on 當天 00:00 以後、asof 當天以內）、
+      response_file、response_sha256，用 responses 裡那個檔的原始 bytes 重算 sha256 要一樣；兩個來源的回應檔不能同一份。
     - replay_error／r_fixed：evidence 照 M3 `r_fix_ok` 合格（只用合成或 T0 前資料、舊版失敗新版通過、修正早於
-      第一次用到那段帳本的判定）。"""
+      第一次用到那段帳本的判定）。M-n：第一次用到的時間由 events 算（first_use_date，取那天 00:00 台北），
+      evidence 給的 first_use_time 只核對（日期不同、或事件檔已有判定卻給 None → 不成立）；commit_time 不能晚於 asof 當天。"""
     kind, d = err.get("kind"), str(err.get("trigger_date", ""))
     if reason not in C11_RESOLUTIONS.get(kind, ()):
         return f"{kind} 不能用 {reason} 解決（只准 {list(C11_RESOLUTIONS.get(kind, ()))}）"
@@ -1560,17 +1590,54 @@ def resolution_check(err: Mapping, reason: str, evidence: Mapping, reg: Mapping,
         return None if (d, str(sid)) in _action_dates(actions) else f"R 帳本的除權息沒有 {d} {sid}"
     if reason == "confirmed_none":
         srcs = set(_need(_sec(reg, "c11"), "action_sources", "c11"))
-        checks = evidence.get("checks") or ()
-        ok = {str(c.get("source")) for c in checks if c.get("result") == "none" and str(c.get("source")) in srcs}
-        return None if len(ok) >= 2 else f"要 2 個不同的登記來源（{sorted(srcs)}）都確認沒有，只有 {sorted(ok)}"
+        if asof is None:
+            return "沒有解決日（asof），核不了查詢時間"
+        lo, hi = _day_start(_detected(err)), _day_start(asof) + timedelta(days=1)
+        ok: dict[str, str] = {}
+        for c in evidence.get("checks") or ():
+            src = str(c.get("source"))
+            if c.get("result") != "none" or src not in srcs:
+                continue
+            qa, f, sha = c.get("queried_at"), c.get("response_file"), c.get("response_sha256")
+            if not qa or not f or not sha:
+                return f"{src} 的查詢要附 queried_at、response_file、response_sha256（M-m）"
+            try:
+                t = _parse_ts(str(qa))
+            except (ValueError, ForwardError) as x:
+                return f"{src} 的 queried_at 不合格：{x}"
+            if not (lo <= t < hi):
+                return (f"{src} 的查詢時間 {qa} 要在錯誤偵測日 {_detected(err)} 以後、解決日 {asof} 以內（M-m）")
+            if responses is None or str(f) not in responses:
+                return f"沒有 {src} 的查詢回應檔 {f}，核不了 sha256（M-m）"
+            if _sha(bytes(responses[str(f)])) != str(sha):
+                return f"{src} 的查詢回應檔 {f} 重算 sha256 對不上（M-m）"
+            ok.setdefault(src, str(sha))
+        if len(ok) >= 2 and len(set(ok.values())) == len(ok):
+            return None
+        if len(ok) >= 2:
+            return "不同來源附的是同一份查詢回應檔（M-m）"
+        return f"要 2 個不同的登記來源（{sorted(srcs)}）都確認沒有，只有 {sorted(ok)}"
     if reason == "r_fixed":
         exps = _need(reg, "experiments", "reg")
         st = str(err.get("strategy"))
         t0 = _need(_need(exps, st, "experiments"), "t0", st) if st != "all" else \
             min(_need(e, "t0", k) for k, e in exps.items())  # "all"：取最早的 T0（最嚴）
+        if events is None:
+            return "沒有事件檔，算不了第一次用到那段帳本的判定（M-n）"
+        if asof is None:
+            return "沒有解決日（asof），核不了修正時間"
+        fu = first_use_date(events, st)
+        fu_ts = _day_start(fu).isoformat() if fu else None
         try:
+            if "first_use_time" in evidence:
+                g = evidence["first_use_time"]
+                g_day = None if g is None else _parse_ts(str(g)).astimezone(_TPE).date().isoformat()
+                if g_day != fu:
+                    return (f"給的 first_use_time {g} 和事件檔算的不同（該策略最早的判定事件：{fu or '沒有'}）（M-n）")
+            if _parse_ts(evidence["commit_time"]) >= _day_start(asof) + timedelta(days=1):
+                return f"修正 commit {evidence['commit_time']} 晚於解決日 {asof}"
             ok = r_fix_ok(evidence["test_result_old"], evidence["test_result_new"], evidence["commit_time"],
-                          evidence.get("first_use_time"), evidence.get("test_data_through"), t0)
+                          fu_ts, evidence.get("test_data_through"), t0)
         except (KeyError, ValueError, ForwardError) as x:
             return f"修正證據不完整：{x}"
         return None if ok else "修正不合格（M3）：照兩版取較嚴，這筆不算解決"
@@ -1578,14 +1645,19 @@ def resolution_check(err: Mapping, reason: str, evidence: Mapping, reg: Mapping,
 
 
 def resolution_event(errors: Sequence[Mapping], target_id: str, reason: str, evidence: Mapping, reg: Mapping,
-                     asof: str, nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None) -> dict:
+                     asof: str, nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None,
+                     responses: Mapping[str, bytes] | None = None) -> dict:
     """S5：唯一產生 error_resolved 事件的地方。條件不成立 → ForwardError（不准手動標解決）。
+    errors＝當時的事件檔（r_fixed 從這裡算 first_use_time，M-n）；responses＝confirmed_none 的查詢回應檔 bytes（M-m）。
+    解決日 asof 不能早於錯誤事件的 detected_on（S6）。
     dedup_key＝(strategy, error_resolved, 原事件 event_id)；values 記 resolves、reason、evidence。"""
     by_id = {_eid(e): e for e in errors}
     err = by_id.get(str(target_id))
     if err is None:
         raise ForwardError(f"找不到要解決的事件 {target_id}")
-    why = resolution_check(err, reason, evidence, reg, nav, actions)
+    if str(asof) < _detected(err):
+        raise ForwardError(f"{target_id} 是 {_detected(err)} 才偵測到的，不能在 {asof} 解決（S6）")
+    why = resolution_check(err, reason, evidence, reg, nav, actions, asof=asof, events=errors, responses=responses)
     if why:
         raise ForwardError(f"{target_id} 不能標已解決：{why}")
     ev = {"dedup_key": [err.get("strategy"), RESOLVED_KIND, str(target_id)], "supersedes": None,
@@ -1614,22 +1686,46 @@ def replay_error_event(recon_event: Mapping, test_id: str, test_result_locked: b
     return ev
 
 
+def c11_cutoff(calendar: Iterable[str], win_end: str, asof: str, grace: int) -> tuple[str, str | None]:
+    """S6：C11 只看 detected_on ≤ min(asof, F) 的事件，F＝T_end 後第 grace（undetermined_grace_days）個交易日。
+    回傳 (cutoff, F)；日曆還沒到 F → F＝None、cutoff＝asof。"""
+    after = sorted(d for d in {str(x) for x in calendar} if d > win_end)
+    f = after[grace - 1] if grace >= 1 and len(after) >= grace else None
+    return (min(str(asof), f) if f else str(asof)), f
+
+
+def _c11_mine(e: Mapping, exp_id: str, win: Window) -> bool:
+    return e.get("strategy") in (exp_id, "all") and _in_window(e.get("trigger_date", ""), win)
+
+
+def c11_late_events(events: Sequence[Mapping], exp_id: str, win: Window, cutoff: str, asof: str) -> list[Mapping]:
+    """S6：cutoff 之後（≤ asof）才產生的 C11 錯誤事件和 error_resolved：不改已定案的判定，只列在報告提醒。"""
+    return [e for e in events if (e.get("kind") in C11_ERROR_KINDS or e.get("kind") == RESOLVED_KIND)
+            and _c11_mine(e, exp_id, win) and cutoff < _detected(e) <= str(asof)]
+
+
 def c11_unresolved_events(events: Sequence[Mapping], reg: Mapping, exp_id: str, win: Window,
-                          nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None) -> list[str]:
-    """C11「窗內沒有未解決的程式或資料錯誤事件」由這裡從事件檔算（M-h、S5）。
+                          nav: pd.Series | None = None, actions: Sequence[Mapping] | None = None, *,
+                          cutoff: str, responses: Mapping[str, bytes] | None = None) -> list[str]:
+    """C11「窗內沒有未解決的程式或資料錯誤事件」由這裡從事件檔算（M-h、S5、S6）。
+    S6：只看 detected_on ≤ cutoff（＝min(asof, F)，c11_cutoff 算）的事件——錯誤事件、error_resolved、同鍵更正都一樣；
+    cutoff 之後才產生的不改判定（判定時還不知道、或 F 已定案）。相關事件沒有 detected_on → ForwardError。
     錯誤事件＝kind 在 c11.error_kinds（要剛好是 C11_ERROR_KINDS）、屬於這個實驗或 "all"、trigger_date 在 (T0, T_end]。
     同鍵更正（supersedes）只是換成新版那筆，新版照樣要解決；「已解決」＝有一筆 error_resolved 指向它
-    （values.resolves＝它的 event_id），而且解決條件用這次判定的 R 淨值、R 除權息重核仍成立。
+    （values.resolves＝它的 event_id），而且解決條件用這次判定的 R 淨值、R 除權息、cutoff 時的事件檔、
+    查詢回應檔（responses）重核仍成立；解決日不能早於錯誤的偵測日。
     error_resolved 指向不存在或不是錯誤的事件、或條件重核不成立 → ForwardError（不准手動標解決）。
     回傳未解決的 event_id（排序）。"""
     kinds = c11_kinds(reg)
-    replaced = {str(e["supersedes"]) for e in events if e.get("supersedes") and e.get("kind") != RESOLVED_KIND}
+    cutoff = str(cutoff)
+    replaced = {str(e["supersedes"]) for e in events if e.get("supersedes") and e.get("kind") != RESOLVED_KIND
+                and _detected(e) <= cutoff}
     errs: dict[str, Mapping] = {}
     for e in events:
-        if e.get("kind") in kinds and e.get("strategy") in (exp_id, "all") \
-                and _in_window(e.get("trigger_date", ""), win):
+        if e.get("kind") in kinds and _c11_mine(e, exp_id, win) and _detected(e) <= cutoff:
             errs[_eid(e)] = e
     all_errs = {_eid(e): e for e in events if e.get("kind") in C11_ERROR_KINDS}
+    known = [e for e in events if not e.get("detected_on") or str(e["detected_on"]) <= cutoff]
     resolved: set[str] = set()
     for r in events:
         if r.get("kind") != RESOLVED_KIND:
@@ -1638,9 +1734,13 @@ def c11_unresolved_events(events: Sequence[Mapping], reg: Mapping, exp_id: str, 
         tid = str(v.get("resolves"))
         if tid not in all_errs:
             raise ForwardError(f"error_resolved {_eid(r)[:12]} 指向的 {tid} 不是事件檔裡的錯誤事件")
-        if tid not in errs:
+        if _detected(r) > cutoff or tid not in errs:
             continue
-        why = resolution_check(errs[tid], str(v.get("reason")), v.get("evidence") or {}, reg, nav, actions)
+        if _detected(r) < _detected(errs[tid]):
+            raise ForwardError(f"error_resolved {_eid(r)[:12]} 的解決日 {_detected(r)} 早於錯誤的偵測日 "
+                               f"{_detected(errs[tid])}（S6）")
+        why = resolution_check(errs[tid], str(v.get("reason")), v.get("evidence") or {}, reg, nav, actions,
+                               asof=_detected(r), events=known, responses=responses)
         if why:
             raise ForwardError(f"error_resolved {_eid(r)[:12]}（{tid}）重核不成立：{why}")
         resolved.add(tid)
@@ -1660,7 +1760,8 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     official_open（None＝拿不到）, open_source（official_open 有值時必填）}、divs、marks、exit_cost（round_trips 用）、
     track（"new"｜"etf_recovery"）、ledgers（{locked, current} 兩版 R 帳本，C2 用）、
     dist_bytes（分布結果檔原始 bytes，核 dist_sha 後讀 p10、mdd_bt；恢復欄不看 C5～C9 時可不給）；
-    選填：web（{fills, skipped} 網站帳戶，C10 用）、r_skipped（R 沒成交的單）、events（事件檔，C11 用）、
+    選填：web（{fills, skipped} 網站帳戶，C10 用）、r_skipped（R 沒成交的單）、events（事件檔，C11 用）、c11_responses（{response_file: bytes}，
+    confirmed_none 查詢回應檔，M-m 重算 sha 用）、
     nav_history／bench_history（實際下單 E10 落後 (b) 要的 T0 前 R 重放淨值）、dd_limit_live（2 個以上實際下單時的 D_i）、
     r_fix_pending（M3 合格修正待跑）、linked（連動對象的 Verdict）。
     只拿來核對、不採用（M-h；給了和重算不同 → ForwardError）：window、days_since_end、c2、p10、e10_triggers、
@@ -1675,6 +1776,9 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
     S5：C11 只算 c11.error_kinds（＝C11_ERROR_KINDS：data_gap、missing_action_suspect、replay_error；不含
         reconcile_mismatch、data_revised）；「已解決」＝有 error_resolved 指向它、而且條件用這次的帳本重核成立；
         未解決 → C11 無法判定（undetermined，原因不是策略本身），不是不過。
+    S6：C11 只看 detected_on ≤ min(asof, F) 的事件（錯誤、error_resolved、同鍵更正都一樣），F＝T_end 後第
+        undetermined_grace_days 個交易日；asof ≥ F 以 F 那天為準（那時仍未解決 → 最終 undetermined、建議移除，
+        之後才解決也不翻成 pass）；F 之後的錯誤或解決只記在 notes、dropped["c11_events"]，不改定案。
         不能在這裡重算的：official_open（第二來源，C4 核來源 id）、
         網站帳戶的成交（資料庫，1 月 forward_io 讀）、T0 前歷史淨值（要整段 R 重放資料）、dd_limit_live
         （account_policy 的 D_i）；這幾項沒給 → 該條沒有證據（要過的條不過）或拒絕判定。
@@ -1876,8 +1980,18 @@ def e9_verdict(inputs: Mapping, reg: Mapping) -> Verdict:
         if bool(inputs["c10_ok"]) != c10:
             raise ForwardError(f"呼叫端給的 c10_ok {inputs['c10_ok']} 和重算的 {c10} 不同")
     events = inputs.get("events")
+    # S6：C11 只看 detected_on ≤ min(asof, F)；F＝T_end 後第 grace 個交易日。F 之後的錯誤或解決只列提醒、不改定案
+    c11_cut, c11_f = c11_cutoff(cal, win.end, asof, grace)
     c11 = c11_unresolved_events(events, reg, exp_id, win, nav=_series(inputs["nav"], "nav"),
-                                actions=lk["actions"]) if events is not None else None
+                                actions=lk["actions"], cutoff=c11_cut,
+                                responses=inputs.get("c11_responses")) if events is not None else None
+    if events is not None:
+        late = c11_late_events(events, exp_id, win, c11_cut, asof)
+        if late:
+            dropped["c11_events"] = {"n": len(late), "ids": sorted(_eid(e) for e in late), "cutoff": c11_cut}
+            notes.append(f"T_end 後第 {grace} 個交易日（{c11_f}）已定案：之後才產生的 C11 錯誤或解決事件 {len(late)} 筆"
+                         f"（{'、'.join(sorted(_eid(e)[:12] for e in late))}）不改判定，只列提醒；"
+                         "已建議移除的要恢復，得重走一個新的恢復窗（S6）")
     if "c11_unresolved" in inputs:
         if events is None:
             raise ForwardError("不收單獨的 c11_unresolved：要給事件檔（events），由這裡算（M-h）")
