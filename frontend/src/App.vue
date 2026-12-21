@@ -31,19 +31,22 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { getToday } from "./api.js";
 import { getFreshness, incompleteText, staleText } from "./freshness.js";
+import { badgeCount } from "./site.js";
 
 const route = useRoute();
 // 表格多的頁面用寬版；自己的操作、持倉維持手機寬度
 const wide = computed(() => route.path === "/" || ["/screen", "/stock", "/exposure"].some((p) => route.path.startsWith(p)));
 const mine = computed(() => ["/paper", "/today", "/holdings", "/exposure", "/details"].includes(route.path));
 
-// 持倉分頁上的數字：有幾檔該賣。讀不到就不顯示，不影響其他頁。
+// 「我的」分頁上的數字：有幾檔該賣。和持倉頁一樣只算個股和美股（0050／00631L 的換檔照配法在今天頁算，
+// 一直拿的那份 0050 不會被算成該賣）。讀不到就不顯示，不影響其他頁。
 const alertCount = ref(0);
 onMounted(async () => {
-  try { alertCount.value = ((await getToday()).alerts || []).length; } catch { /* 略過 */ }
+  try { alertCount.value = badgeCount((await getToday()).alerts); } catch { /* 略過 */ }
 });
 
-// 全站的資料新鮮度：價格資料過期、有幾天沒收齊，頁首說一聲。「今天要做的事」頁有自己更詳細的過期說明。
+// 全站的資料新鮮度：價格資料過期、有幾天沒收齊，頁首說一聲；資料暫停期間改說暫停公告（staleText）。
+// 「今天要做的事」頁有自己更詳細的過期說明。
 const fresh = ref(null);
 let freshAt = 0;
 async function loadFresh(again = false) {

@@ -6,6 +6,7 @@
     <header class="head">
       <h1>模擬帳戶</h1>
       <p class="muted">網站每天收盤後照策略自己下單，隔一個交易日開盤成交，扣手續費和稅。不動真錢。</p>
+      <p class="muted">{{ paperSource }}</p>
       <p v-if="d.data_date" class="muted">資料日：{{ md(d.data_date) }} 收盤（帳戶最新用到的那天）<template v-if="behind">，最新應該是 {{ md(fresh.expected) }}，資料還沒更新或還沒收齊，帳戶先停在這天</template></p>
     </header>
 
@@ -131,8 +132,8 @@
         <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
           <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（基準）</span>
             <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ g.rep.experiment.since }} 登記，{{ g.rep.experiment.until }} 到期</span>
-            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}</span>
-            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}</span>
+            <span class="muted bt" v-if="plansBt[g.rep.id]">回測年化 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最大跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}（修正前的算法）</span>
+            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測年化 {{ pct(r.all?.cagr) }}、最大跌幅 {{ pct(r.all?.max_drawdown, 0) }}（修正前的算法）</span>
           </span>
           <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
         </button>
@@ -144,7 +145,7 @@
         </div>
       </div>
     </div>
-    <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，模擬帳戶跑一兩個月後可以拿來對照。</p>
+    <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，{{ backtestSource }}模擬帳戶跑一兩個月後可以拿來對照。</p>
 
     <h2>本金</h2>
     <div class="card">
@@ -153,7 +154,7 @@
         <input id="cap" v-model="capInput" inputmode="numeric" />
         <button :disabled="saving">用這個本金重新開始</button>
       </form>
-      <p class="muted small">重新開始時，每個帳戶都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示。只換上面看哪一種配法不會重來。</p>
+      <p class="muted small">重新開始時，每個帳戶都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示；網站帳戶的起點也會跟模擬實驗登記的起點對不上。模擬實驗還在跑的期間，最好不要按。只換上面看哪一種配法不會重來。</p>
       <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
     </div>
 
@@ -179,6 +180,7 @@ import LineChart from "../components/LineChart.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
+import { restartConfirm } from "../site.js";
 import plansJson from "../plans.json";
 
 const d = ref(null);
@@ -239,8 +241,12 @@ const patternLine = computed(() => {
   if (!ps.length) return "目前沒有在算的個股型態，個股那份先放現金。";
   return `個股只買這些型態：${ps.map((p) => `${p.name}（${p.status === "paper" ? "模擬實驗" : "實際下單"}）`).join("、")}。`;
 });
-// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字
-const refLines = (a) => (a?.reference_plans || []).map((k) => plansBt[k]).filter(Boolean);
+// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字；名字照 API（status.DISPLAY_NAMES）
+const refLines = (a) => (a?.reference_plans || []).filter((k) => plansBt[k])
+  .map((k) => ({ ...plansBt[k], name: a.reference_names?.[k] || plansBt[k].name }));
+// 數字的來源（後端 siteinfo.number_sources）
+const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
+const backtestSource = computed(() => d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -274,7 +280,8 @@ async function choose(id) {
 async function restart() {
   const cap = Number(String(capInput.value).replace(/[,\s元]/g, ""));
   if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請填數字，例如 1000000"; return; }
-  if (!window.confirm(`用 ${money(cap)} 元重新開始？現在的模擬紀錄會收起來，從下一次每天更新重來。`)) return;
+  const started = (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0];
+  if (!window.confirm(restartConfirm(money(cap), started))) return;
   saving.value = true;
   try {
     await api.put("/paper", { capital: cap });

@@ -22,7 +22,7 @@ from sqlalchemy import delete, func, select
 from twswing.sim import paper as sim
 from twswing.sim.engine import State
 from twswing.sim.portfolios import Context
-from twswing.status import PLAN_EXPERIMENT, REMOVED_PLANS, experiment
+from twswing.status import PLAN_EXPERIMENT, REMOVED_PLANS, display_name, experiment, label
 from twswing.web import db
 
 CONFIG_KEY = "paper_config"
@@ -195,10 +195,11 @@ def view(engine, core_weight: float = 0.7, trade_limit: int = 200) -> dict:
         st = _state(row) if row else {}
         capital = float(st.get("capital", cfg["capital"]))
         accounts.append({
-            "id": key, "name": plan.name, "description": plan.description, "benchmark": key == sim.BENCHMARK,
+            "id": key, **label(key, plan.name), "description": plan.description, "benchmark": key == sim.BENCHMARK,
             # 模擬實驗的登記日和到期日（七成跟規則＋個股＝核心加衛星）；拿掉的配法留成它旁邊的對照線
             "experiment": experiment(PLAN_EXPERIMENT.get(key, "")),
             "reference_plans": [k for k, v in REMOVED_PLANS.items() if v == PLAN_EXPERIMENT.get(key)],
+            "reference_names": {k: display_name(k) for k, v in REMOVED_PLANS.items() if v == PLAN_EXPERIMENT.get(key)},
             "started_on": row["started_on"] if row else None, "updated_on": row["updated_on"] if row else None,
             "capital": capital, "equity": float(s["equity"].iloc[-1]) if len(s) else None,
             "return": float(s["equity"].iloc[-1] / capital - 1) if len(s) else None,

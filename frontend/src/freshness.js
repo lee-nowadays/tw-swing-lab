@@ -9,9 +9,16 @@ export function getFreshness(fresh = false) {
 
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
 
-// 價格資料比「現在應該要有的那天」舊：回傳一句話，沒過期回傳空字串
+// 資料暫停公告（config/site_notice.json，後端只在資料還停在舊的那天時才給）：有公告就用公告，
+// 不再說「晚上 8 點以後再打開看看」（暫停期間每天都不會更新）
+export function noticeText(f) {
+  return f?.notice?.text || "";
+}
+
+// 價格資料比「現在應該要有的那天」舊：回傳一句話，沒過期回傳空字串；有暫停公告時回傳公告
 export function staleText(f) {
   if (!f) return "";
+  if (noticeText(f)) return noticeText(f);
   const got = f.datasets?.prices?.date;
   if (!got) return f.expected ? `還沒有收盤資料，應該已有 ${md(f.expected)} 的收盤資料。` : "";
   if (!(f.stale || (f.expected && got < f.expected))) return "";

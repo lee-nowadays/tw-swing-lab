@@ -14,7 +14,7 @@
         <div v-if="chartError" class="error sub">{{ chartError }}</div>
         <template v-if="chart">
           <div class="sub"><strong>{{ chart.stock_id }} {{ chart.name }}</strong></div>
-          <div class="muted small">藍線 20 日線、琥珀線 60 日線，箭頭是系統列出的買點。K 線紅漲綠跌。</div>
+          <div class="muted small">藍線 20 日線、琥珀線 60 日線。箭頭只畫還在算的型態：藍色「買點」是實際下單的，琥珀色「模擬」只在模擬帳戶裡跑、不是買進建議；已經移除的型態不畫。K 線紅漲綠跌。</div>
           <StockChart :data="chart" />
         </template>
       </div>
@@ -35,16 +35,17 @@
     </section>
 
     <section class="ports">
-      <h2>{{ d.portfolios.length }} 組模擬組合 <span class="count">各 50 萬</span></h2>
+      <h2>{{ d.portfolios.length }} 組回測對照組合 <span class="count">各 50 萬</span></h2>
+      <p class="muted note">{{ src.portfolios }}{{ src.backtest }}</p>
       <div class="card list">
         <div class="legend muted">
           <span>年化：2015–21／2022 後（一路跑、切開算）</span><span>最大跌幅</span>
         </div>
         <template v-for="p in d.portfolios" :key="p.id">
         <button class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
-          <span class="pname">{{ p.name }}<span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span>
+          <span class="pname">{{ p.name }}<span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span><span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
             <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
-            <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
+            <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span>（只供對照，不是實驗成績）</span>
           </span>
           <span class="num cagr">
             <span :class="sign(bt(p, 'in_sample', 'cagr'))">{{ pct(bt(p, "in_sample", "cagr")) }}</span>
@@ -76,7 +77,7 @@
           <LineChart :series="backtestSeries" log money />
         </template>
         <template v-if="detail.equity.length > 1">
-          <div class="muted small sub">上線後每天的模擬淨值</div>
+          <div class="muted small sub">上線後每天的對照淨值（只供對照，不是實驗成績）</div>
           <LineChart :series="liveSeries" :height="180" money />
         </template>
         <div v-if="detail.positions.length" class="sub">
@@ -97,7 +98,7 @@
         <div class="card list">
           <div class="legend muted"><span>策略</span><span>年化：2000–21／2022 後</span></div>
           <div v-for="s in us.backtest.strategies || []" :key="s.id" class="prow static" :class="{ main: s.main }">
-            <span class="pname">{{ s.name }}<span v-if="STATUS[s.status]" class="kept" :class="'st-' + s.status">{{ STATUS[s.status] }}</span>
+            <span class="pname">{{ s.name }}<span v-if="STATUS[s.status]" class="kept" :class="'st-' + s.status">{{ STATUS[s.status] }}</span><span v-if="s.bucket_name && s.status !== 'removed'" class="kept st-bucket">{{ s.bucket_name }}</span>
               <span class="muted live">最大跌幅 {{ pct(s.in_sample.max_drawdown, 0) }}／{{ pct(s.out_of_sample.max_drawdown, 0) }}<template v-if="s.status !== 'removed' && s.id in us.today">・今天 {{ Math.round((us.today[s.id] ?? 0) * 100) }}%</template></span>
               <span v-if="s.removed_note" class="muted live">{{ s.removed_note }}</span>
               <span v-else-if="s.experiment" class="muted live">{{ s.experiment.since }} 登記，{{ s.experiment.until }} 到期</span>
@@ -130,7 +131,7 @@
       <div class="card list">
         <div class="legend muted"><span>型態・狀態</span><span>年化：2015–21／2022 起新資金重跑</span></div>
         <div v-for="(p, k) in shownPatterns" :key="k" class="prow static">
-          <span class="pname">{{ p.name }}<span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span>
+          <span class="pname">{{ p.name }}<span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span><span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
             <span v-if="p.experiment" class="muted live">{{ p.experiment.since }} 登記，{{ p.experiment.until }} 到期</span>
             <span v-if="(p.status_reasons || []).length" class="muted live">{{ p.status_reasons.join("；") }}</span></span>
           <span class="num cagr"><span :class="sign(p.best.in_sample.cagr)">{{ pct(p.best.in_sample.cagr) }}</span><span class="sep">／</span><span :class="sign(p.best.out_of_sample.cagr)">{{ pct(p.best.out_of_sample.cagr) }}</span></span>
@@ -139,7 +140,7 @@
         <div v-if="!Object.keys(shownPatterns).length" class="muted prow static">還沒有完整資料的回測結果。</div>
       </div>
       <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
-      <p class="muted note">年化：2015–21／2022 後；跌幅是 2022 後。狀態只有四種：實際下單＝用真錢照做；模擬實驗＝模擬帳戶每天照跑，從登記日起 6 個月，期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除、不延期；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
+      <p class="muted note">{{ src.backtest }}年化：2015–21／2022 後；跌幅是 2022 後。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態只有四種：實際下單＝用真錢照做；模擬實驗＝模擬帳戶每天照跑，從登記日起 6 個月，期滿過前瞻檢驗才談真錢，沒過或中途表現太差就移除、不延期；基準＝只拿來比；移除＝每天不算。原因寫在每個型態下面。</p>
     </section>
   </div>
 </template>
@@ -186,6 +187,11 @@ const liveNames = computed(() => patsWith("live").map((p) => p.name));
 const paperPats = computed(() => patsWith("paper"));
 const removedNames = computed(() => (d.value?.removed_patterns || []).map((p) => p.name));
 const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
+// 三套數字的來源（後端 siteinfo.number_sources）：回測＝修正前的算法；對照組合＝只供對照，不是實驗成績
+const src = computed(() => ({
+  backtest: d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。",
+  portfolios: d.value?.sources?.portfolios?.text || "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。",
+}));
 // 「七成跟規則、三成 0050」：模擬帳戶拿掉了，回測數字（plans.json）留成核心加衛星旁邊的對照線
 const refLine = computed(() => plansJson.plans?.seventy || null);
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
@@ -247,6 +253,7 @@ onMounted(async () => {
 .kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
 .kept.st-paper { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .kept.st-benchmark, .kept.st-removed { color: var(--muted); border-color: var(--line); }
+.kept.st-bucket { color: var(--text); border-color: var(--line); }
 .prow.ref { padding-left: 14px; font-size: 0.88rem; }
 .biases { font-size: 0.88rem; line-height: 1.55; }
 .biases ul { margin: 6px 0 0; padding-left: 20px; }

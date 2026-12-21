@@ -193,13 +193,18 @@ def test_holidays_saved_weekly(engine):
 
 def test_etf_swap_alerts_both_ways(client, engine):
     h = {"X-Api-Key": "secret"}
-    target = client.get("/api/today", headers=h).json()["core"]["target"]
+    today = client.get("/api/today", headers=h).json()
+    target = today["core"]["target"]
     if target is None:
         return
     other = "0050" if target == "00631L" else "00631L"
     hid = client.post("/api/holdings", headers=h, json={"stock_id": other, "shares": 1000}).json()["id"]
     alerts = client.get("/api/today", headers=h).json()["alerts"]
-    assert any(a["holding_id"] == hid and target in a["messages"][0] for a in alerts)
+    if other == "0050" and today["q1_mode"] == "wait":
+        # 第 1 題沒答（或資料暫停中）：不發「0050 換成 00631L」（第七輪）
+        assert not any(a["holding_id"] == hid for a in alerts)
+    else:
+        assert any(a["holding_id"] == hid and target in a["messages"][0] for a in alerts)
     client.delete(f"/api/holdings/{hid}", headers=h)
 
 

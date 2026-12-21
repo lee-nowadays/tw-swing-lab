@@ -4,6 +4,7 @@
 import { createChart } from "lightweight-charts";
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { baseOptions, cssColor } from "./chartTheme.js";
+import { chartMarkers } from "../site.js";
 
 const props = defineProps({ data: { type: Object, required: true } });
 const el = ref(null);
@@ -24,8 +25,9 @@ function draw() {
   ma("ma20", cssColor("--on"));
   ma("ma60", cssColor("--warn"));
   const dates = new Set(bars.map((b) => b.date));
-  candles.setMarkers(props.data.signals.filter((s) => dates.has(s.date)).sort((a, b) => (a.date < b.date ? -1 : 1))
-    .map((s) => ({ time: s.date, position: "belowBar", color: cssColor("--on"), shape: "arrowUp", text: "買點" })));
+  // 實際下單畫「買點」、模擬實驗畫「模擬」（琥珀色）；移除的型態後端不給（site.js chartMarkers 再擋一次）
+  candles.setMarkers(chartMarkers(props.data.signals, dates)
+    .map((m) => ({ time: m.time, position: "belowBar", color: cssColor(m.color), shape: "arrowUp", text: m.text })));
   chart.timeScale().fitContent();
 }
 onMounted(draw);
