@@ -87,7 +87,7 @@ td a:hover { text-decoration: underline; }
 tr.me td { background: var(--card-2); }
 .stick th:nth-child(1), .stick td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--card); width: 2em; min-width: 2em; }
 .stick th:nth-child(2), .stick td:nth-child(2) { position: sticky; left: 2em; z-index: 2; background: var(--card);
-  box-shadow: 1px 0 0 var(--line); max-width: 8.5em; white-space: normal; }
+  box-shadow: 1px 0 0 var(--line); min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
 .stick th:nth-child(1), .stick th:nth-child(2) { z-index: 3; }
 tr.me td.l { background: var(--card-2); }
 .more { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
