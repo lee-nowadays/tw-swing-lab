@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 BASE, OUT = sys.argv[1].rstrip("/"), Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 ROUTES = ["/", "/screen", "/stock/2330", "/today", "/holdings", "/paper", "/forward", "/exposure", "/details"]
-SIZES = {"phone": (390, 844), "desktop": (1280, 800)}
+SIZES = {"phone": (390, 844), "desktop": (1280, 800), "wide": (1920, 1000)}
 log: list[dict] = []
 
 MEASURE = """() => {
@@ -78,7 +78,7 @@ def add_holding(page, sid, shares, cost):
 
 
 def add_one(page, sid, shares, cost):
-    page.get_by_role("button", name="＋ 加入一檔").click()
+    page.get_by_role("button", name="加入一檔").click()
     page.locator(".addcard .picker input").fill(sid)
     time.sleep(0.8)
     page.locator(".addcard").get_by_label("股數").fill(str(shares))
@@ -124,7 +124,7 @@ def holder(p, size):
         try_(persona, size, f"加入 {sid}", p, lambda sid=sid, n=n, c=c: add_one(p, sid, n, c))
     step(persona, size, "加完持倉", p, shot="holdings-after-add")
     # 加入一檔：打代號挑選單
-    try_(persona, size, "按加入一檔", p, lambda: p.get_by_role("button", name="＋ 加入一檔").click())
+    try_(persona, size, "按加入一檔", p, lambda: p.get_by_role("button", name="加入一檔").click())
     try_(persona, size, "打 11", p, lambda: (p.locator(".addcard .picker input").fill("11"), time.sleep(1.5)))
     step(persona, size, "代號選單", p, shot="picker-menu")
     try_(persona, size, "選第一個", p, lambda: (p.locator(".n-base-select-option").first.click(), time.sleep(0.5)))
@@ -182,6 +182,13 @@ def checker(p, size):
         step(persona, size, f"個股 {sid}", p, shot=f"stock-{sid}")
     go(p, "/screen")
     step(persona, size, "選股", p, shot="screen")
+    # 代號和產業都能多選（12/22）
+    try_(persona, size, "選股多選代號", p, lambda: (p.get_by_label("代號或名稱").click(), p.keyboard.type("2330"), time.sleep(0.8),
+                                                  p.keyboard.press("Enter"), p.keyboard.type("0050"), time.sleep(0.8), p.keyboard.press("Enter"),
+                                                  p.keyboard.press("Escape"), time.sleep(0.5)))
+    step(persona, size, "選股多選兩檔", p, shot="screen-multi")
+    go(p, "/")
+    step(persona, size, "市場（熱圖）", p, shot="market")
     go(p, "/paper")
     step(persona, size, "模擬帳戶", p, shot="paper")
     go(p, "/forward")
@@ -196,7 +203,7 @@ def checker(p, size):
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     for size, (w, h) in SIZES.items():
-        for fn in (newbie, holder, checker):
+        for fn in ((checker,) if size == "wide" else (newbie, holder, checker)):
             ctx = b.new_context(viewport={"width": w, "height": h}, locale="zh-TW", timezone_id="Asia/Taipei",
                                 color_scheme="dark" if fn is dark else "light",
                                 is_mobile=size == "phone", has_touch=size == "phone", device_scale_factor=1)
