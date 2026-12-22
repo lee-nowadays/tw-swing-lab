@@ -31,7 +31,7 @@
           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
       <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
-      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh" sticky :compact="phone && !allCols"
+      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
     </div>
     <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。

@@ -68,7 +68,7 @@
     <div v-if="rows.length" class="card total">
       <template v-for="(t, i) in totalCards" :key="t.market">
         <template v-if="i === 0">
-          <div class="muted">{{ t.market === "us" ? "美股（美元）" : "台股" }}・{{ t.n }} 檔・成本 {{ moneyIn(t.costAmt, t.unit) }}</div>
+          <div class="muted">{{ t.market === "us" ? "美股（美元）" : "台股" }}・{{ t.n }} 檔<template v-if="t.missing.length">（{{ t.missing.join("、") }} 缺價未計）</template>・成本 {{ moneyIn(t.costAmt, t.unit) }}</div>
           <div class="money-big"><span class="cur">{{ t.unit }}</span>{{ money(t.value) }}</div>
           <div><span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span></div>
         </template>
@@ -77,7 +77,6 @@
           <strong class="num">{{ moneyIn(t.value, t.unit) }}</strong>
           <span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span>
         </div>
-        <div v-if="t.missing.length" class="muted small">{{ t.missing.join("、") }} 還沒有收盤價，沒算進來</div>
       </template>
     </div>
     <!-- 每一檔：點一下往下展開明細 -->
@@ -86,7 +85,7 @@
         <button class="head1" :aria-expanded="openId === h.id" @click="openId = openId === h.id ? null : h.id">
           <span class="l">
             <span class="id"><strong>{{ h.stock_id }}</strong> <span class="name">{{ h.name }}</span></span>
-            <span class="muted sub num">{{ sharesText(h.shares) }} · 均價 {{ price(h.cost) }} · 現價 {{ price(h.close) }}</span>
+            <span class="muted sub num"><span class="nw">{{ sharesText(h.shares) }}</span> · <span class="nw">均價 {{ price(h.cost) }}</span> · <span class="nw">現價 {{ price(h.close) }}</span></span>
           </span>
           <span class="r">
             <strong class="num val">{{ amt(h).value == null ? "—" : moneyIn(amt(h).value, unitOf(h)) }}</strong>
@@ -315,6 +314,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .head1 .r { text-align: right; }
 .head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
 .head1 .sub { font-size: var(--fs-micro); }
+.head1 .sub .nw { white-space: nowrap; }
 .head1 .val { font-size: var(--fs-body); }
 .head1 .pl { font-size: var(--fs-small); font-weight: 600; }
 .head1 .miss { grid-column: 1 / -1; }

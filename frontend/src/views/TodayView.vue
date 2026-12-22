@@ -12,7 +12,11 @@
         <template v-if="data.us">・美股 {{ shortDate(data.us.date) }} 收盤</template>
       </p>
     </header>
-    <p v-for="b in banners" :key="b" class="muted stale">{{ b }}</p>
+    <!-- 資料過期：一行短的（驗收 4），點開看完整說明 -->
+    <details v-if="banners.length" class="stalebox">
+      <summary class="stale-line">{{ banners.map((b) => b.split("：")[0]).join("；") }}</summary>
+      <p v-for="b in banners" :key="b" class="muted">{{ b }}</p>
+    </details>
     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
     <div v-if="register" class="card todo1">
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
@@ -38,7 +42,6 @@
       <strong>規則現在怎麼說</strong>
       <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
       <p v-if="data.us" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
-      <p class="muted small">這是規則算出來的狀態，不是買賣建議；上面的投入試算已經照這個狀態分。</p>
     </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
     <details v-if="notes.length" class="card notes">
@@ -419,6 +422,9 @@ const markets = computed(() => {
 </script>
 
 <style scoped>
+.stalebox > summary { list-style: none; cursor: pointer; }
+.stalebox > summary::-webkit-details-marker { display: none; }
+.stalebox p { margin: 0 4px 8px; }
 .rules { display: grid; gap: 6px; }
 .rules p { margin: 0; }
 .rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: var(--fs-small); }

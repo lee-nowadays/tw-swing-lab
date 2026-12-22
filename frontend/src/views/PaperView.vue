@@ -10,6 +10,22 @@
 
     <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
     <div class="card status">
+      <NButton v-if="!setupOpen" size="small" secondary class="setbtn top" @click="setupOpen = true">改開始日期或本金</NButton>
+      <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
+      <form v-if="setupOpen" class="setup" @submit.prevent="restart">
+        <label>從哪天開始
+          <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
+            :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
+        <label>本金
+          <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
+            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"><template #prefix>NT$</template></NInputNumber></label>
+        <div class="setbtns">
+          <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
+          <NButton @click="setupOpen = false">取消</NButton>
+        </div>
+        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。舊的一輪留在資料庫，不再顯示。</p>
+        <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
+      </form>
       <template v-if="!started">
         <strong>第 {{ d.config.round }} 輪還沒開始</strong>
         <p>下一個交易日 18:30 收盤後第一次排單，再下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，{{ choices.length }} 個帳戶加上一直拿 0050 的對照帳戶同一天開始。</p>
@@ -29,22 +45,6 @@
         </table>
       </template>
       <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
-      <NButton v-if="!setupOpen" size="small" secondary class="setbtn" @click="setupOpen = true">改開始日期或本金</NButton>
-      <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
-      <form v-if="setupOpen" class="setup" @submit.prevent="restart">
-        <label>從哪天開始
-          <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
-            :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
-        <label>本金
-          <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
-            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"><template #prefix>NT$</template></NInputNumber></label>
-        <div class="setbtns">
-          <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
-          <NButton @click="setupOpen = false">取消</NButton>
-        </div>
-        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。舊的一輪留在資料庫，不再顯示。</p>
-        <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
-      </form>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
@@ -201,7 +201,10 @@
       </ul>
     </details>
     <Terms :keys="['模擬帳戶', '模擬實驗', '回測', '年化', '最大跌幅', '滑價', '零股', '基準']" />
-    <ForwardView />
+    <details class="card fold">
+      <summary>模擬實驗跑得怎樣（前瞻檢查）</summary>
+      <ForwardView />
+    </details>
   </div>
 </template>
 
@@ -372,6 +375,8 @@ onMounted(() => {
 .fold[open] > summary { margin-bottom: 12px; }
 .status p { margin: 0; line-height: 1.5; }
 .setbtn { justify-self: start; }
+.setbtn.top { justify-self: end; margin-bottom: -4px; }
+.setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 .setup .setbtns { display: flex; gap: 8px; align-items: end; }

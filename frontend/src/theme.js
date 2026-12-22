@@ -29,6 +29,7 @@ export const lightOverrides = {
   },
   Card: { borderRadius: "16px", paddingMedium: "16px" },
   DataTable: { thColor: "#ffffff", tdColor: "#ffffff", thFontWeight: "500", fontSizeSmall: "14px" },
+  Tabs: { colorSegment: "#eef0f3", tabColorSegment: "#ffffff", tabFontWeightActive: "600" },
 };
 export const darkOverrides = {
   common: {
@@ -39,5 +40,7 @@ export const darkOverrides = {
   },
   Card: lightOverrides.Card,
   DataTable: { thColor: "#15171c", tdColor: "#15171c", thFontWeight: "500", fontSizeSmall: "14px" },
+  // segmented：選中那格要看得出來（驗收 1）
+  Tabs: { colorSegment: "#1c1f26", tabColorSegment: "#2c313b", tabTextColorSegment: "#9ba1ab", tabTextColorActiveSegment: "#eceef1", tabFontWeightActive: "600" },
 };
 export const modeOf = computed(() => theme.mode);
