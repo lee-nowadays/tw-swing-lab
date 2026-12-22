@@ -86,7 +86,7 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
   const app = read("App.vue");
   assert.doesNotMatch(app, /class="fresh"/);
   assert.doesNotMatch(app, /main\.wide|:class="\{ wide \}"/);
-  assert.match(read("style.css"), /main \{ max-width: 1200px;/);
+  assert.match(read("style.css"), /main \{ max-width: 1440px;/);
   assert.match(readFileSync(join(SRC, "components/market/market.css"), "utf-8"), /\.mk \.why \{ display: none;/);
   for (const v of ["MarketView", "ExposureView"]) assert.match(read(`views/${v}.vue`), /explain\.on/, v);
   // 個股頁（12/22 四方討論）：第一屏只有價格、你持有、一行狀態、報酬四格、一張圖；其他收在這頁自己的「看更多」

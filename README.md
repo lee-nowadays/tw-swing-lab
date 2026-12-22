@@ -69,10 +69,11 @@ copy .env.example .env      # 用記事本打開 .env，填入 FINMIND_TOKEN
 
 ## 在 GitHub 上下載（不用開電腦）
 
-到 repo 的 **Actions → 下載資料 → Run workflow** 按下去。用的是 repo 的 secret `FINMIND_TOKEN`，沒有排程，只在你按的時候跑。
+到 repo 的 **Actions → 下載資料 → Run workflow** 按下去。沒有排程，只在你按的時候跑。
 
-- 完整下載約 6～7 小時，GitHub 一次最多跑 6 小時：第一次跑完如果摘要寫「還沒抓完」，再按一次 Run workflow，會從斷點接著抓。
-- 抓完時，那次執行頁面最下面的 **Artifacts** 有 `twswing-sqlite`（壓縮的資料庫），保留 90 天。下載後解壓縮到 `data\`。
-- 想從頭重抓，按 Run workflow 時勾選「從頭重抓」。
+- repo 是公開的，Artifacts 任何人都能下載，而 FinMind 的資料不得轉散布，所以資料庫一律加密：先在 **Settings → Secrets and variables → Actions** 加一個 secret `DB_ZIP_PASSWORD`（自己設的密碼），沒有它就不會產生下載檔。
+- 什麼都不勾：把已存好的資料庫加密壓縮，幾分鐘就好。那次執行頁面最下面的 **Artifacts** 有 `twswing-sqlite-encrypted`，保留 30 天；用 7-Zip 輸入同一個密碼解壓縮到 `data\`。
+- 勾「補抓新資料」：先用 `FINMIND_TOKEN` 補抓到最新再壓縮，補幾天的資料可能要好幾個小時；GitHub 一次最多跑 6 小時，摘要寫「還沒抓完」時再按一次（同樣勾補抓），會從斷點接著抓。
+- 勾「從頭重抓」：不接上次的進度，約 6～7 小時，要按兩次。
 
-FinMind 的資料依其服務條款不得轉散布，這個 repo 請保持私人。
+FinMind 的資料依其服務條款不得轉散布：repo 是公開的，資料庫不要直接放進 repo，下載檔一律加密。

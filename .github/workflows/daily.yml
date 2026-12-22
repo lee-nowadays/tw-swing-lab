@@ -67,6 +67,7 @@ jobs:
         if: ${{ inputs.bootstrap }}
         env:
           GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
         run: scripts/get_full_db.sh && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
 
       - name: 沒有 Artifact 就用「下載資料」存的進度

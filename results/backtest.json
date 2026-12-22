@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-18T16:58:00+00:00",
+ "generated_at": "2026-12-22T08:22:50+00:00",
  "data_through": "2026-12-17",
  "periods": {
   "in_sample": [
@@ -12,6 +12,11 @@
   ]
  },
  "has_stocks": true,
+ "engine_fixes": {
+  "delist_exit": false,
+  "ma_traded_days": false,
+  "cash_floor": false
+ },
  "etf_search": [
   {
    "rule": {
@@ -655,7 +660,12 @@
    "sharpe": 0.98,
    "trades": 0,
    "win_rate": null,
-   "profit_factor": null
+   "profit_factor": null,
+   "raw": {
+    "cagr": 0.1545288747740452,
+    "sharpe": 0.9791590596442502,
+    "profit_factor": null
+   }
   },
   "in_sample_halves": {
    "first": {
@@ -668,7 +678,12 @@
     "sharpe": 0.5,
     "trades": 0,
     "win_rate": null,
-    "profit_factor": null
+    "profit_factor": null,
+    "raw": {
+     "cagr": 0.06359369814540528,
+     "sharpe": 0.49997368323323343,
+     "profit_factor": null
+    }
    },
    "second": {
     "start": "2019-01-02",
@@ -680,7 +695,12 @@
     "sharpe": 1.55,
     "trades": 0,
     "win_rate": null,
-    "profit_factor": null
+    "profit_factor": null,
+    "raw": {
+     "cagr": 0.2967861121105291,
+     "sharpe": 1.5469073620909792,
+     "profit_factor": null
+    }
    }
   },
   "out_of_sample": {
@@ -693,7 +713,12 @@
    "sharpe": 0.94,
    "trades": 0,
    "win_rate": null,
-   "profit_factor": null
+   "profit_factor": null,
+   "raw": {
+    "cagr": 0.22186945312814066,
+    "sharpe": 0.9432186298741423,
+    "profit_factor": null
+   }
   },
   "out_of_sample_continuous": {
    "start": "2022-01-03",
@@ -705,7 +730,12 @@
    "sharpe": 0.95,
    "trades": 0,
    "win_rate": null,
-   "profit_factor": null
+   "profit_factor": null,
+   "raw": {
+    "cagr": 0.22453698329700678,
+    "sharpe": 0.9516472015724373,
+    "profit_factor": null
+   }
   }
  },
  "patterns_frozen": true,
@@ -732,7 +762,12 @@
      "sharpe": 0.97,
      "trades": 211,
      "win_rate": 0.389,
-     "profit_factor": 1.6
+     "profit_factor": 1.6,
+     "raw": {
+      "cagr": 0.324935647902852,
+      "sharpe": 0.970746339523364,
+      "profit_factor": 1.6000440991768166
+     }
     },
     "in_sample_halves": {
      "first": {
@@ -745,7 +780,12 @@
       "sharpe": 0.42,
       "trades": 112,
       "win_rate": 0.366,
-      "profit_factor": 1.14
+      "profit_factor": 1.14,
+      "raw": {
+       "cagr": 0.08326931493861944,
+       "sharpe": 0.42486010259573054,
+       "profit_factor": 1.1407419016893066
+      }
      },
      "second": {
       "start": "2019-01-02",
@@ -757,7 +797,12 @@
       "sharpe": 1.49,
       "trades": 99,
       "win_rate": 0.414,
-      "profit_factor": 1.73
+      "profit_factor": 1.73,
+      "raw": {
+       "cagr": 0.7348772827253394,
+       "sharpe": 1.4947691616870311,
+       "profit_factor": 1.7326621338577315
+      }
      }
     },
     "out_of_sample": {
@@ -770,7 +815,12 @@
      "sharpe": 0.66,
      "trades": 205,
      "win_rate": 0.361,
-     "profit_factor": 1.27
+     "profit_factor": 1.27,
+     "raw": {
+      "cagr": 0.20235141628586262,
+      "sharpe": 0.6582502150641677,
+      "profit_factor": 1.2676410930120061
+     }
     }
    },
    "status": "paper",
@@ -796,7 +846,12 @@
     "sharpe": 0.71,
     "trades": 207,
     "win_rate": 0.367,
-    "profit_factor": 1.29
+    "profit_factor": 1.29,
+    "raw": {
+     "cagr": 0.22594936906732155,
+     "sharpe": 0.7077763982353725,
+     "profit_factor": 1.2938406774561966
+    }
    },
    "cost_stress": {
     "slippage": 0.003,
@@ -810,7 +865,12 @@
      "sharpe": 0.91,
      "trades": 211,
      "win_rate": 0.379,
-     "profit_factor": 1.55
+     "profit_factor": 1.55,
+     "raw": {
+      "cagr": 0.29685061525250656,
+      "sharpe": 0.9103386918691235,
+      "profit_factor": 1.548792238011993
+     }
     }
    },
    "oos_would_pass": false,
@@ -835,7 +895,12 @@
       "sharpe": 0.97,
       "trades": 211,
       "win_rate": 0.389,
-      "profit_factor": 1.6
+      "profit_factor": 1.6,
+      "raw": {
+       "cagr": 0.324935647902852,
+       "sharpe": 0.970746339523364,
+       "profit_factor": 1.6000440991768166
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -848,7 +913,12 @@
        "sharpe": 0.42,
        "trades": 112,
        "win_rate": 0.366,
-       "profit_factor": 1.14
+       "profit_factor": 1.14,
+       "raw": {
+        "cagr": 0.08326931493861944,
+        "sharpe": 0.42486010259573054,
+        "profit_factor": 1.1407419016893066
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -860,7 +930,12 @@
        "sharpe": 1.49,
        "trades": 99,
        "win_rate": 0.414,
-       "profit_factor": 1.73
+       "profit_factor": 1.73,
+       "raw": {
+        "cagr": 0.7348772827253394,
+        "sharpe": 1.4947691616870311,
+        "profit_factor": 1.7326621338577315
+       }
       }
      },
      "out_of_sample": {
@@ -873,7 +948,12 @@
       "sharpe": 0.66,
       "trades": 205,
       "win_rate": 0.361,
-      "profit_factor": 1.27
+      "profit_factor": 1.27,
+      "raw": {
+       "cagr": 0.20235141628586262,
+       "sharpe": 0.6582502150641677,
+       "profit_factor": 1.2676410930120061
+      }
      }
     },
     {
@@ -896,7 +976,12 @@
       "sharpe": 0.91,
       "trades": 204,
       "win_rate": 0.402,
-      "profit_factor": 1.61
+      "profit_factor": 1.61,
+      "raw": {
+       "cagr": 0.29162197766381515,
+       "sharpe": 0.9097391168827427,
+       "profit_factor": 1.6079622479760054
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -909,7 +994,12 @@
        "sharpe": 0.29,
        "trades": 106,
        "win_rate": 0.387,
-       "profit_factor": 1.06
+       "profit_factor": 1.06,
+       "raw": {
+        "cagr": 0.04238474505060141,
+        "sharpe": 0.2907942434494881,
+        "profit_factor": 1.0608396211412736
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -921,7 +1011,12 @@
        "sharpe": 1.48,
        "trades": 98,
        "win_rate": 0.418,
-       "profit_factor": 1.77
+       "profit_factor": 1.77,
+       "raw": {
+        "cagr": 0.7238510008530024,
+        "sharpe": 1.481855909968721,
+        "profit_factor": 1.7717845887283845
+       }
       }
      }
     },
@@ -945,7 +1040,12 @@
       "sharpe": 0.73,
       "trades": 207,
       "win_rate": 0.382,
-      "profit_factor": 1.45
+      "profit_factor": 1.45,
+      "raw": {
+       "cagr": 0.20746346046805475,
+       "sharpe": 0.728002988627835,
+       "profit_factor": 1.4466788698701756
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -958,7 +1058,12 @@
        "sharpe": 0.24,
        "trades": 105,
        "win_rate": 0.371,
-       "profit_factor": 1.03
+       "profit_factor": 1.03,
+       "raw": {
+        "cagr": 0.028804301276786015,
+        "sharpe": 0.24241813108473972,
+        "profit_factor": 1.031683142227204
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -970,7 +1075,12 @@
        "sharpe": 1.2,
        "trades": 102,
        "win_rate": 0.392,
-       "profit_factor": 1.63
+       "profit_factor": 1.63,
+       "raw": {
+        "cagr": 0.5100443329812787,
+        "sharpe": 1.204679951652792,
+        "profit_factor": 1.631575983302578
+       }
       }
      }
     },
@@ -994,7 +1104,12 @@
       "sharpe": 0.64,
       "trades": 459,
       "win_rate": 0.342,
-      "profit_factor": 1.23
+      "profit_factor": 1.23,
+      "raw": {
+       "cagr": 0.1772013604482614,
+       "sharpe": 0.6363331654219183,
+       "profit_factor": 1.2297044081277895
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1007,7 +1122,12 @@
        "sharpe": 0.16,
        "trades": 240,
        "win_rate": 0.333,
-       "profit_factor": 1.0
+       "profit_factor": 1.0,
+       "raw": {
+        "cagr": -0.0003040917252693509,
+        "sharpe": 0.15542260479254552,
+        "profit_factor": 1.0020292764306444
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1019,7 +1139,12 @@
        "sharpe": 1.11,
        "trades": 219,
        "win_rate": 0.352,
-       "profit_factor": 1.36
+       "profit_factor": 1.36,
+       "raw": {
+        "cagr": 0.45903656941177684,
+        "sharpe": 1.1098108057932665,
+        "profit_factor": 1.3621455515299032
+       }
       }
      }
     },
@@ -1043,7 +1168,12 @@
       "sharpe": 0.55,
       "trades": 463,
       "win_rate": 0.356,
-      "profit_factor": 1.16
+      "profit_factor": 1.16,
+      "raw": {
+       "cagr": 0.14054266047931985,
+       "sharpe": 0.5491789913120949,
+       "profit_factor": 1.1591225155114888
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1056,7 +1186,12 @@
        "sharpe": 0.25,
        "trades": 235,
        "win_rate": 0.379,
-       "profit_factor": 1.03
+       "profit_factor": 1.03,
+       "raw": {
+        "cagr": 0.029082081170929586,
+        "sharpe": 0.24925721632988626,
+        "profit_factor": 1.0345630821541147
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1068,7 +1203,12 @@
        "sharpe": 0.86,
        "trades": 228,
        "win_rate": 0.333,
-       "profit_factor": 1.25
+       "profit_factor": 1.25,
+       "raw": {
+        "cagr": 0.3125281970439344,
+        "sharpe": 0.8587622883942156,
+        "profit_factor": 1.2452438451418837
+       }
       }
      }
     },
@@ -1092,7 +1232,12 @@
       "sharpe": 0.4,
       "trades": 456,
       "win_rate": 0.364,
-      "profit_factor": 1.11
+      "profit_factor": 1.11,
+      "raw": {
+       "cagr": 0.08065147077739843,
+       "sharpe": 0.40082300600341536,
+       "profit_factor": 1.1077815041727472
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1105,7 +1250,12 @@
        "sharpe": -0.07,
        "trades": 233,
        "win_rate": 0.365,
-       "profit_factor": 0.92
+       "profit_factor": 0.92,
+       "raw": {
+        "cagr": -0.06409373754700498,
+        "sharpe": -0.07188757647953514,
+        "profit_factor": 0.9171557303030077
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1117,7 +1267,12 @@
        "sharpe": 0.87,
        "trades": 223,
        "win_rate": 0.363,
-       "profit_factor": 1.25
+       "profit_factor": 1.25,
+       "raw": {
+        "cagr": 0.31447691591145155,
+        "sharpe": 0.8682719537915171,
+        "profit_factor": 1.2502555134678555
+       }
       }
      }
     },
@@ -1141,7 +1296,12 @@
       "sharpe": 0.14,
       "trades": 871,
       "win_rate": 0.349,
-      "profit_factor": 0.99
+      "profit_factor": 0.99,
+      "raw": {
+       "cagr": -0.01830128870670078,
+       "sharpe": 0.13652765323897303,
+       "profit_factor": 0.9852689346764938
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1154,7 +1314,12 @@
        "sharpe": 0.12,
        "trades": 442,
        "win_rate": 0.357,
-       "profit_factor": 0.99
+       "profit_factor": 0.99,
+       "raw": {
+        "cagr": -0.01386911843690064,
+        "sharpe": 0.11611942384825684,
+        "profit_factor": 0.9867322939991267
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1166,7 +1331,12 @@
        "sharpe": 0.17,
        "trades": 429,
        "win_rate": 0.34,
-       "profit_factor": 0.98
+       "profit_factor": 0.98,
+       "raw": {
+        "cagr": -0.018867227095157868,
+        "sharpe": 0.17281184068749153,
+        "profit_factor": 0.9833995199781698
+       }
       }
      }
     },
@@ -1190,7 +1360,12 @@
       "sharpe": -0.01,
       "trades": 887,
       "win_rate": 0.338,
-      "profit_factor": 0.94
+      "profit_factor": 0.94,
+      "raw": {
+       "cagr": -0.06952212084235676,
+       "sharpe": -0.011297609237654794,
+       "profit_factor": 0.9424531233260768
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1203,7 +1378,12 @@
        "sharpe": 0.02,
        "trades": 446,
        "win_rate": 0.357,
-       "profit_factor": 0.96
+       "profit_factor": 0.96,
+       "raw": {
+        "cagr": -0.04317572067135145,
+        "sharpe": 0.02321392238896966,
+        "profit_factor": 0.9609656240409158
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1215,7 +1395,12 @@
        "sharpe": -0.05,
        "trades": 441,
        "win_rate": 0.32,
-       "profit_factor": 0.91
+       "profit_factor": 0.91,
+       "raw": {
+        "cagr": -0.10631152824214929,
+        "sharpe": -0.05338389880688076,
+        "profit_factor": 0.9123052926460059
+       }
       }
      }
     },
@@ -1239,7 +1424,12 @@
       "sharpe": -0.11,
       "trades": 854,
       "win_rate": 0.342,
-      "profit_factor": 0.88
+      "profit_factor": 0.88,
+      "raw": {
+       "cagr": -0.0980126822722781,
+       "sharpe": -0.10550574520401738,
+       "profit_factor": 0.881926763592237
+      }
      },
      "in_sample_halves": {
       "first": {
@@ -1252,7 +1442,12 @@
        "sharpe": -0.41,
        "trades": 430,
        "win_rate": 0.347,
-       "profit_factor": 0.82
+       "profit_factor": 0.82,
+       "raw": {
+        "cagr": -0.1583103338645282,
+        "sharpe": -0.40971503124675923,
+        "profit_factor": 0.8234883927592712
+       }
       },
       "second": {
        "start": "2019-01-02",
@@ -1264,7 +1459,12 @@
        "sharpe": 0.2,
        "trades": 424,
        "win_rate": 0.337,
-       "profit_factor": 0.98
+       "profit_factor": 0.98,
+       "raw": {
+        "cagr": -0.006284836396663773,
+        "sharpe": 0.1998177649816119,
+        "profit_factor": 0.9769156534095139
+       }
       }
      }
     }
@@ -1276,9 +1476,9 @@
   "營收、法人、除權息的歷史資料只下載了 2015～2026 曾進成交值前 200 名的股票，後來掉出去或下市的資料比較少，個股回測偏樂觀（存活者偏差）",
   "ETF 規則是從 88 條規則裡挑樣本內年化最高的（樣本內只有 7 筆交易），樣本內數字偏樂觀；這一輪凍結不重挑",
   "樣本外（2022 以後）的數字已經看過、拿來刪型態，不再是乾淨的樣本外，看起來會比實際好",
-  "沒有算零股、限價買不到、處置股和注意股",
+  "一般回測沒有算零股的額外成本（法人重驗有算：零股部分每邊另加 0.2%）；也沒有算限價買不到、處置股和注意股",
   "個股只有 5 個格子，跳過或多買一筆就會換掉後面整串交易，樣本外對小改動很敏感（這一輪加了開盤跳空 4% 不買，月營收樣本外年化從 23% 變 8%、新高突破從 2% 變 20%）；個股部分的證據弱，先當模擬實驗看",
-  "第三輪移除了 VCP 波動收縮突破、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超；留下的新高突破是在 6 種型態裡挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數"
+  "第三輪移除了 VCP 波動收縮突破、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超；留下的新高突破是在 6 種型態裡挑剩的，數字偏樂觀。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，算進試驗次數（判準照第三輪共識：樣本內 E3a、兩種樣本外 E6、E4 成本壓力，手續費不打折，零股部分每邊另加 0.2%）"
  ],
  "portfolios": [
   {
@@ -8047,7 +8247,7 @@
   "rebalance": "none",
   "skip_if_stop_capped": false,
   "meta": {
-   "backtest_at": "2026-12-18T13:05:05+00:00",
+   "backtest_at": "2026-12-18T16:58:00+00:00",
    "data_through": "2026-12-17",
    "stocks_tested": true
   }

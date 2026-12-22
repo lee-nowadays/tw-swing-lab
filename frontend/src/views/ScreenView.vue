@@ -16,8 +16,11 @@
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
 
     <div class="filters">
-      <NInput v-model:value="q" clearable placeholder="代號或名稱" class="fq" :input-props="{ 'aria-label': '搜尋股票', type: 'search' }" />
-      <NSelect v-model:value="ind" :options="indOptions" filterable class="fsel" aria-label="產業" />
+      <!-- 代號或名稱、產業都可以多選（使用者 12/22） -->
+      <NSelect v-model:value="picks" :options="stockOptions" multiple filterable clearable max-tag-count="responsive" placeholder="代號或名稱（可多選）"
+        class="fq" aria-label="代號或名稱" />
+      <NSelect v-model:value="inds" :options="indOptions" multiple filterable clearable max-tag-count="responsive" placeholder="全部產業（可多選）"
+        class="fsel" aria-label="產業" />
       <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
       <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
     </div>
@@ -43,7 +46,7 @@
 </template>
 
 <script setup>
-import { NButton, NCheckbox, NInput, NSelect, NTab, NTabs, useMessage } from "naive-ui";
+import { NButton, NCheckbox, NSelect, NTab, NTabs, useMessage } from "naive-ui";
 const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -104,22 +107,23 @@ function setQ(x) {
   router.replace({ query: next });
 }
 
-const q = ref("");
-const ind = ref(route.query.ind || "");
+const picks = ref([]);
+const inds = ref(route.query.ind ? [String(route.query.ind)] : []);
 const liquidOnly = ref(true);
 // 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
 const withEtf = ref(!!route.query.etf);
 vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
 
-const indOptions = computed(() => [{ label: "全部產業", value: "" }, ...industries.value.map((g) => ({ label: g, value: g }))]);
-const industries = computed(() => [...new Set(S0.value.rows.filter((r) => !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
+const indOptions = computed(() => industries.value.map((g) => ({ label: g, value: g })));
+const industries = computed(() => [...new Set(S0.value.rows.filter((r) => withEtf.value || !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
+const stockOptions = computed(() => S0.value.rows.map((r) => ({ label: `${r.id} ${r.n || ""}`, value: r.id })));
 const rows = computed(() => {
   const p = current.value;
-  const text = (q.value || "").trim().toUpperCase();
+  // 指定了股票就只看那幾檔（不管上面的條件，不然選了 ETF 或成交小的會看不到）
+  if (picks.value.length) return S0.value.rows.filter((r) => picks.value.includes(r.id));
   return S0.value.rows.filter((r) =>
     p.f(r) && (p.any || withEtf.value || !r.etf) && (p.any || !liquidOnly.value || r.to >= 0.5)
-    && (!ind.value || r.ind === ind.value)
-    && (!text || r.id.startsWith(text) || (r.n || "").includes((q.value || "").trim())));
+    && (!inds.value.length || inds.value.includes(r.ind)));
 });
 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k });
@@ -173,8 +177,8 @@ const sortCol = computed(() => {
 
 <style scoped>
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: var(--fs-small); }
-.filters .fq { width: 200px; }
-.filters .fsel { width: 200px; }
+.filters .fq { width: 280px; }
+.filters .fsel { width: 240px; }
 /* 手機：搜尋和產業各半、勾選框自己一行（設計審查 r12-8） */
 @media (max-width: 600px) {
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

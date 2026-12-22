@@ -47,6 +47,7 @@ jobs:
         id: db
         env:
           GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
         run: |
           if scripts/get_full_db.sh; then
             echo "ok=true" >> "$GITHUB_OUTPUT"

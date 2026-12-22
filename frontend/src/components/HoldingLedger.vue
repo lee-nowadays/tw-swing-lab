@@ -11,7 +11,7 @@
             <span class="n num">{{ amountText(e) }}</span>
             <span class="c num muted">{{ e.after_cost != null ? `成本 ${price(e.after_cost)}` : "" }}</span>
             <span class="a">
-              <NButton v-if="e.kind !== 'sell'" quaternary size="small" class="eb" :aria-label="`改 ${shortDay(e.date)} ${kindName(e.kind)}`" @click="startEdit(e)">改</NButton>
+              <NButton v-if="e.kind !== 'sell'" quaternary size="small" class="eb" :aria-label="`改 ${shortDay(e.date)} ${kindName(e.kind)}`" @click="startEdit(e)"><Icon name="edit" /></NButton>
             </span>
           </template>
           <div v-else class="edit">
@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import Icon from "./Icon.vue";
 import { computed, onMounted, ref } from "vue";
 import { NButton, NDatePicker, NInputNumber, NSelect, useDialog } from "naive-ui";
 import Loading from "./Loading.vue";
