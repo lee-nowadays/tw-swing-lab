@@ -22,7 +22,7 @@
       <dl>
         <template v-for="x in decide.items" :key="x.key">
           <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
-          <dd>{{ x.text }}</dd>
+          <dd>{{ x.text }}<span v-if="laterNote(x.key)" class="muted small later"> {{ laterNote(x.key) }}</span></dd>
         </template>
       </dl>
     </details>
@@ -212,7 +212,7 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
 import { paperPatternText, splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
-  LEGACY_SEEN, PLAN_W, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
+  LEGACY_SEEN, PLAN_W, decisionsView, laterNote, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard,
 } from "../site.js";
 import { getForward } from "../todo.js";

@@ -3,7 +3,7 @@ import { api, money } from "./api.js";
 import { settings } from "./settings.js";
 import { todayTaipei } from "./when.js";
 
-// 換檔、1 月調回賣了多少，「今天」頁直接看賣出紀錄算，這裡不用另外記
+// 第七輪起網站不對 0050／00631L 出換檔、調回的單，賣出只記賺賠（不讀 settings.core_swap）
 // 回傳 { text, pnl, market, left }
 export async function recordSale({ holdingId, stockId, shares, price, soldOn }) {
   const r = await api.post(`/holdings/${holdingId}/sell`, { shares: Number(shares), price: Number(price), sold_on: soldOn || todayTaipei() });
@@ -11,7 +11,6 @@ export async function recordSale({ holdingId, stockId, shares, price, soldOn }) 
   const unit = us ? "US$" : "NT$";
   let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(r.pnl))}${us ? "" : "（已扣手續費和證交稅）"}`;
   if (r.left) text += `。這一筆還剩 ${money(r.left)} 股`;
-  if (!us && settings.core_swap?.from === stockId) text += `。換檔賣的錢記下來了，「今天」頁會告訴你買多少 ${settings.core_swap.to}`;
   return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
 }
 
