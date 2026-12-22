@@ -179,7 +179,8 @@ test("QQQ 200 日線規則的狀態：和後端 siteinfo.us_rule_state 一字不
 test("持倉頁不再標「該賣」「換檔中」，改寫規則的狀態；整個前端沒有「該賣」", () => {
   const h = read("frontend/src/views/HoldingsView.vue");
   for (const gone of ["該賣", "換檔中", "alertIds", "swapFrom", "提醒賣出", "會叫你另外拿", "（建議）"]) assert.ok(!h.includes(gone), gone);
-  assert.match(h, /holdingRuleCards\(t\.holding_rules, t\.alerts\)/);
+  // 12/22 使用者：持倉頁只留明細和加總，規則狀態只在今天頁
+  assert.ok(!h.includes("holdingRuleCards"));
   for (const f of VIEWS) assert.ok(!template(read(`frontend/src/views/${f}`)).includes("該賣"), f);
 });
 

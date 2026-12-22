@@ -15,4 +15,7 @@ export function baseOptions(height) {
 }
 
 // 金額刻度：1 萬以上寫成「1,189 萬」
-export const wan = (v) => (Math.abs(v) >= 1e4 ? `${Math.round(v / 1e4).toLocaleString("zh-TW")} 萬` : Math.round(v).toLocaleString("zh-TW"));
+// 1,000 萬以下帶一位小數（模擬帳戶的淨值在 100 萬上下，刻度才不會一直重複「100 萬」）
+export const wan = (v) => (Math.abs(v) >= 1e4
+  ? `${(v / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: Math.abs(v) < 1e7 ? 1 : 0, minimumFractionDigits: Math.abs(v) < 1e7 ? 1 : 0 })} 萬`
+  : Math.round(v).toLocaleString("zh-TW"));

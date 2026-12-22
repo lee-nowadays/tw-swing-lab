@@ -288,6 +288,12 @@ def test_holding_entries_transfer_and_adjust(client):
     assert client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "sell", "date": "2026-01-01", "shares": 1}).status_code == 422
     bad = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "buy", "date": "2026-01-01", "shares": 0, "price": 1})
     assert bad.status_code == 422
+    # 改一筆明細：開帳改成 1200 股
+    op = next(e["id"] for e in r["entries"] if e["kind"] == "open")
+    ed = client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 1200, "price": 100}).json()
+    assert ed["summary"]["shares"] == 1700
+    assert client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 0, "price": 100}).status_code == 422
+    client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 1000, "price": 100})
     # 刪掉轉入那筆：回到 1000 股
     tr = next(e["id"] for e in r["entries"] if e["kind"] == "transfer_in")
     assert client.delete(f"/api/holdings/{hid}/entries/{tr}", headers=h).json()["summary"]["shares"] == 1000

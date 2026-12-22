@@ -30,7 +30,7 @@
           <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
           <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
             <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
-            <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></template></p>
+            <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: D.ind === 'ETF' ? { ind: D.ind, etf: 1 } : { ind: D.ind } }">{{ D.ind === 'ETF' ? '在選股表看其他 ETF' : '在選股表看同產業' }}</RouterLink></template></p>
         </header>
 
         <StaleNote :date="D.date" what="這檔的資料" />

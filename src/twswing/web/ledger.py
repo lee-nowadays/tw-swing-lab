@@ -30,7 +30,8 @@ def derive(entries: list[dict]) -> dict:
     """
     shares, total, known, divs = 0, 0.0, True, 0.0
     rows = []
-    for e in sorted(entries, key=lambda x: (str(x.get("date") or ""), x.get("id") or 0)):
+    # 開帳＝加明細之前就有的股數和成本，一律算在最前面（之後補登更早日期的調整成本，也是調整開帳之後的成本）
+    for e in sorted(entries, key=lambda x: (x.get("kind") != "open", str(x.get("date") or ""), x.get("id") or 0)):
         kind = e["kind"]
         n = int(e.get("shares") or 0)
         price = e.get("price")

@@ -129,10 +129,10 @@
       <p class="muted plan">{{ planText }}本金存在網站上，換手機也一樣。</p>
       <label class="capital">
         <span>手續費折扣</span>
-        <NInputNumber :value="feeDiscount === '' ? null : Number(feeDiscount)" :show-button="false" :min="0.1" :max="100"
+        <NInputNumber :value="feeDiscount === '' ? null : Math.round(Number(feeDiscount) * 100) / 10" :show-button="false" :min="1" :max="10"
           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
           @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
-        <span class="muted">6 折填 0.6 或 6 都可以（在持倉頁記賣出時算費用用）</span>
+        <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
       </label>
       <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
       <div v-if="exposure" class="riskbox">
