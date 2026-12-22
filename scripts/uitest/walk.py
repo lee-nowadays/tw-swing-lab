@@ -152,6 +152,13 @@ def holder(p, size):
     step(persona, size, "模擬帳戶", p, shot="paper")
     go(p, "/stock/2330")
     step(persona, size, "個股 2330（有持有）", p, shot="stock-2330-held")
+    try_(persona, size, "個股看更多", p, lambda: (p.locator("details.morebox > summary").click(), time.sleep(0.8)))
+    step(persona, size, "個股 2330 看更多", p, shot="stock-2330-more")
+    try_(persona, size, "股價圖加均線", p, lambda: (p.get_by_role("button", name="加 20、50 日線和成交值").click(), time.sleep(0.5)))
+    # 同一檔再加一次：要變成明細裡的一筆買進，不是第二列
+    go(p, "/holdings")
+    try_(persona, size, "同一檔再加一次", p, lambda: add_one(p, "0056", "1000", "31"))
+    step(persona, size, "持倉（同一檔再加一次）", p, shot="holdings-add-same")
 
 
 def dark(p, size):
