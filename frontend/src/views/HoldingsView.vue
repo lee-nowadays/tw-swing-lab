@@ -432,7 +432,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .ledger { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .ltbl { font-size: 0.85rem; }
 .ltbl td, .ltbl th { padding: 6px 4px; }
-.ltbl .kind { text-align: left; white-space: normal; }
+.ltbl .kind, .ltbl th:nth-child(2) { text-align: left; white-space: normal; }
 .entryform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .warn { color: var(--warn); margin: 0; }
 .sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
