@@ -35,6 +35,7 @@ from twswing.status import (
 )
 from twswing.web import db
 from twswing.web import paper as paper_account
+from twswing.web import ledger
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
 
@@ -467,7 +468,11 @@ def add_holding(body: HoldingIn):
 @app.put("/api/holdings/{hid}", dependencies=[Depends(check_key)])
 def edit_holding(hid: int, body: HoldingIn):
     with engine().begin() as conn:
-        n = conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**body.normalized())).rowcount
+        values = body.normalized()
+        if has_entries(conn, hid):  # 有明細的：股數和成本從明細算，這裡不改
+            values.pop("shares", None)
+            values.pop("cost", None)
+        n = conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values)).rowcount
     if not n:
         raise HTTPException(404, "找不到這筆持倉")
     return {"ok": True}
@@ -509,16 +514,22 @@ def sell_holding(hid: int, body: SellIn):
         us = db.is_us(h["stock_id"])
         fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, h["cost"], body.price, settings["fee_discount"])
         pnl = None if not h["cost"] else (body.price - h["cost"]) * body.shares - fees
-        conn.execute(db.trades.insert().values(
+        res = conn.execute(db.trades.insert().values(
             stock_id=h["stock_id"], shares=body.shares, cost=h["cost"], price=body.price, bought_on=h["bought_on"],
             sold_on=body.sold_on or datetime.now(TAIPEI).date().isoformat(), fees=round(fees, 2),
             pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
             created_at=datetime.now(timezone.utc)))
+        tid = res.inserted_primary_key[0]
         left = h["shares"] - body.shares
         if left:
             conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
+            if has_entries(conn, hid):  # 有明細的持倉：賣出也記一筆，股數才對得起來
+                conn.execute(db.holding_entries.insert().values(
+                    holding_id=hid, kind="sell", date=body.sold_on or datetime.now(TAIPEI).date().isoformat(),
+                    shares=body.shares, price=body.price, trade_id=tid, created_at=datetime.now(timezone.utc)))
         else:
             conn.execute(delete(db.holdings).where(db.holdings.c.id == hid))
+            conn.execute(delete(db.holding_entries).where(db.holding_entries.c.holding_id == hid))
     return {"ok": True, "left": left, "fees": round(fees, 2), "pnl": None if pnl is None else round(pnl, 2),
             "market": "us" if us else "tw"}
 
@@ -550,7 +561,102 @@ def delete_trade(tid: int):
                 stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
                 stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
         conn.execute(delete(db.trades).where(db.trades.c.id == tid))
+        if same is not None and conn.execute(select(db.holding_entries.c.id).where(db.holding_entries.c.trade_id == tid)).first():
+            conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid))
+            apply_entries(conn, same["id"])
     return {"ok": True, "pnl": t["pnl"], "market": "us" if db.is_us(t["stock_id"]) else "tw"}
+
+
+# ---------- 持倉明細（ledger.py）：買進、轉入、調整成本、配股、分割、配息 ----------
+
+class EntryIn(BaseModel):
+    kind: str
+    date: str = Field(min_length=10, max_length=10)
+    shares: int | None = Field(default=None, ge=0)
+    price: float | None = Field(default=None, ge=0)
+    fee: float | None = Field(default=None, ge=0)
+    amount: float | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=200)
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        if v not in ledger.KINDS or v in ("open", "sell"):
+            raise ValueError("種類只能是買進、轉入、調整成本、配股、分割、配息（賣出請用「記下賣出」）")
+        return v
+
+
+def has_entries(conn, hid: int) -> bool:
+    return conn.execute(select(db.holding_entries.c.id).where(db.holding_entries.c.holding_id == hid).limit(1)).first() is not None
+
+
+def entry_rows(conn, hid: int) -> list[dict]:
+    rows = conn.execute(select(db.holding_entries).where(db.holding_entries.c.holding_id == hid)
+                        .order_by(db.holding_entries.c.date, db.holding_entries.c.id)).mappings().all()
+    return [{k: v for k, v in dict(r).items() if k != "created_at"} for r in rows]
+
+
+def apply_entries(conn, hid: int) -> dict:
+    """照明細重算，寫回 holdings 的股數和平均成本；算不出來（例如賣超過）丟 ValueError，整筆不存。"""
+    r = ledger.derive(entry_rows(conn, hid))
+    if r["shares"] <= 0:
+        raise ValueError("明細算出來沒有股數了；全部賣掉請用「記下賣出」")
+    values = {"shares": r["shares"]}
+    if r["cost_known"]:
+        values["cost"] = round(r["cost"], 4)
+    conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
+    return r
+
+
+@app.get("/api/holdings/{hid}/entries", dependencies=[Depends(check_key)])
+def list_entries(hid: int):
+    with engine().begin() as conn:
+        h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid)).mappings().first()
+        if h is None:
+            raise HTTPException(404, "找不到這筆持倉")
+        rows = entry_rows(conn, hid)
+    r = ledger.derive(rows) if rows else None
+    return {"entries": r["rows"] if r else [], "kinds": ledger.KINDS,
+            "summary": None if r is None else {k: r[k] for k in ("shares", "cost", "cost_known", "dividends")}}
+
+
+@app.post("/api/holdings/{hid}/entries", dependencies=[Depends(check_key)])
+def add_entry(hid: int, body: EntryIn):
+    now = datetime.now(timezone.utc)
+    try:
+        with engine().begin() as conn:
+            h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
+            if h is None:
+                raise HTTPException(404, "找不到這筆持倉")
+            if not has_entries(conn, hid):
+                # 第一次加明細：先把原本登記的股數和成本記成「開帳」，原本的數字不會不見
+                first = min(str(h["bought_on"] or body.date)[:10], body.date)
+                conn.execute(db.holding_entries.insert().values(
+                    holding_id=hid, kind="open", date=first, shares=h["shares"], price=h["cost"],
+                    note="加明細之前登記的股數和成本", created_at=now))
+            conn.execute(db.holding_entries.insert().values(holding_id=hid, **body.model_dump(), created_at=now))
+            apply_entries(conn, hid)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return list_entries(hid)
+
+
+@app.delete("/api/holdings/{hid}/entries/{eid}", dependencies=[Depends(check_key)])
+def delete_entry(hid: int, eid: int):
+    try:
+        with engine().begin() as conn:
+            row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
+                               .where(db.holding_entries.c.holding_id == hid)).mappings().first()
+            if row is None:
+                raise HTTPException(404, "找不到這筆明細")
+            if row["kind"] == "sell":
+                raise HTTPException(422, "賣出的明細要從「賣出紀錄」刪")
+            conn.execute(delete(db.holding_entries).where(db.holding_entries.c.id == eid))
+            if has_entries(conn, hid):
+                apply_entries(conn, hid)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return list_entries(hid)
 
 
 # ---------- 設定：本金等，存在資料庫，換裝置也一樣 ----------
@@ -616,6 +722,7 @@ def write_settings(body: SettingsIn):
 def delete_holding(hid: int):
     with engine().begin() as conn:
         conn.execute(delete(db.holdings).where(db.holdings.c.id == hid))
+        conn.execute(delete(db.holding_entries).where(db.holding_entries.c.holding_id == hid))
     return {"ok": True}
 
 

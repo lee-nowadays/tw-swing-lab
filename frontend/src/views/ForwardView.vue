@@ -38,15 +38,15 @@
       </div>
     </div>
 
-    <h2>每條檢查在看什麼</h2>
-    <div class="card">
+    <details class="card">
+      <summary>每條檢查在看什麼</summary>
       <dl class="checks">
         <template v-for="c in page.checks" :key="c.key">
           <dt>{{ c.title }}</dt>
           <dd>{{ c.text }}</dd>
         </template>
       </dl>
-    </div>
+    </details>
     <p class="muted note">{{ page.disclosure }}</p>
     <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
   </template>
@@ -87,7 +87,7 @@ onMounted(() => load());
 .chip.t-on { color: var(--on); }
 .small { font-size: 0.85rem; }
 .plain { margin: 4px 0 0; line-height: 1.55; font-size: 0.9rem; }
-.checks { margin: 0; font-size: 0.92rem; line-height: 1.5; }
+.checks { margin: 10px 0 0; font-size: 0.92rem; line-height: 1.5; }
 .checks dt { font-weight: 600; margin-top: 10px; }
 .checks dt:first-child { margin-top: 0; }
 .checks dd { margin: 2px 0 0; color: var(--muted); }

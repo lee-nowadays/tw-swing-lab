@@ -38,8 +38,9 @@
       <StockPicker v-model="form.stock_id" required @pick="picked = $event" />
       <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
     </label>
-    <label>股數（零股也可以）<input v-model.number="form.shares" type="number" inputmode="numeric" min="1" step="1" required placeholder="例如 17280" /></label>
-    <label>每股成本<input v-model.number="form.cost" type="number" inputmode="decimal" step="0.01" min="0" :placeholder="formUs ? '美元' : '元'" /></label>
+    <label>股數（零股也可以）<input v-model.number="form.shares" type="number" inputmode="numeric" min="1" step="1" required placeholder="例如 17280" :disabled="ledgerOn" /></label>
+    <label>每股成本<input v-model.number="form.cost" type="number" inputmode="decimal" step="0.01" min="0" :placeholder="formUs ? '美元' : '元'" :disabled="ledgerOn" /></label>
+    <p v-if="ledgerOn" class="full hint">股數和成本照下面的明細算，要改就加一筆明細（例如「調整成本」）。</p>
     <p v-if="formSum" class="full sum">{{ formSum }}</p>
     <label>買進日期<input v-model="form.bought_on" type="date" :max="today" /></label>
     <label>停損價<input v-model.number="form.stop" type="number" inputmode="decimal" step="0.01" min="0" placeholder="可空白" /></label>
@@ -48,6 +49,37 @@
       <button class="primary" type="submit" :disabled="saving">{{ form.id ? "儲存" : "加入" }}</button>
       <button type="button" @click="closeForm">取消</button>
       <button v-if="form.id" type="button" class="danger" @click="remove(form)">刪掉</button>
+    </div>
+    <!-- 持倉明細（使用者 12/22）：轉倉沒有原本的買價，可以自己加「調整成本」 -->
+    <div v-if="form.id" class="full ledger">
+      <strong>明細</strong>
+      <p v-if="!entries.length" class="muted small">還沒有明細。加第一筆時，會先把現在登記的 {{ sharesText(form.shares) }}、成本 {{ price(form.cost) }} 記成「開帳」，原本的數字不會不見。</p>
+      <table v-else class="ltbl">
+        <thead><tr><th>日期</th><th>種類</th><th>股數</th><th>價格</th><th>之後成本</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="e in entries" :key="e.id">
+            <td>{{ e.date.slice(2).replaceAll("-", "/") }}</td>
+            <td class="kind">{{ kindName(e.kind) }}</td>
+            <td class="num">{{ e.kind === "cash_dividend" || e.kind === "cost_adjust" ? "" : `${e.kind === "sell" ? "−" : "+"}${money(e.shares)}` }}</td>
+            <td class="num">{{ e.kind === "cash_dividend" ? `NT$${money(e.amount)}` : price(e.price) }}</td>
+            <td class="num">{{ price(e.after_cost) }}</td>
+            <td><button v-if="e.kind !== 'sell' && e.kind !== 'open' || entries.length === 1" type="button" class="link" @click="delEntry(e)">刪</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="ledgerSum && !ledgerSum.cost_known" class="warn small">有轉入沒填價格，平均成本先維持 {{ price(form.cost) }}；加一筆「調整成本」填券商上的成本均價就會對。</p>
+      <div class="entryform">
+        <select v-model="entry.kind" aria-label="明細種類">
+          <option v-for="k in ENTRY_KINDS" :key="k[0]" :value="k[0]">{{ k[1] }}</option>
+        </select>
+        <input v-model="entry.date" type="date" :max="today" aria-label="日期" />
+        <input v-if="entryNeeds.shares" v-model.number="entry.shares" type="number" inputmode="numeric" min="1" placeholder="股數" aria-label="股數" />
+        <input v-if="entryNeeds.price" v-model.number="entry.price" type="number" inputmode="decimal" step="0.01" min="0"
+          :placeholder="entry.kind === 'cost_adjust' ? '調整後每股成本' : entry.kind === 'transfer_in' ? '每股成本（不知道可空白）' : '每股價格'" aria-label="價格" />
+        <input v-if="entryNeeds.amount" v-model.number="entry.amount" type="number" inputmode="numeric" min="0" placeholder="配息金額" aria-label="金額" />
+        <button type="button" class="primary" :disabled="saving" @click="addEntry">加一筆</button>
+      </div>
+      <p class="muted small">{{ entryHelp }}</p>
     </div>
     <div v-if="form.id" class="full sellbox">
       <strong>賣掉一部分或全部</strong>
@@ -190,6 +222,52 @@ const totalCards = computed(() => {
   return ["tw", "us"].filter((m) => t[m]).map((m) => ({ ...t[m], unit: m === "us" ? "US$" : "NT$" }));
 });
 const closeDates = computed(() => [...new Set(rows.value.map((h) => h.close_date).filter(Boolean).map(String))].sort().map((d) => d.slice(5).replace("-", "/")).join("、") || "最近一天");
+// 持倉明細
+const ENTRY_KINDS = [["cost_adjust", "調整成本"], ["buy", "買進"], ["transfer_in", "轉入（從別家券商）"], ["stock_dividend", "配股"],
+  ["split", "分割（多出來的股數）"], ["cash_dividend", "配息（只記錄）"]];
+const KIND_NAME = { open: "開帳", sell: "賣出", ...Object.fromEntries(ENTRY_KINDS) };
+const kindName = (k) => KIND_NAME[k] || k;
+const entries = ref([]);
+const ledgerSum = ref(null);
+const ledgerOn = computed(() => !!form.value.id && entries.value.length > 0);
+const newEntry = () => ({ kind: "cost_adjust", date: todayTaipei(), shares: null, price: null, amount: null });
+const entry = ref(newEntry());
+const entryNeeds = computed(() => {
+  const k = entry.value.kind;
+  return { shares: k !== "cost_adjust" && k !== "cash_dividend", price: ["cost_adjust", "buy", "transfer_in"].includes(k), amount: k === "cash_dividend" };
+});
+const entryHelp = computed(() => ({
+  cost_adjust: "從這天起，平均成本改成你填的每股成本（股數不變）。轉倉之後照新券商的成本均價填。",
+  buy: "又買了一些：股數加上去，成本照這次的價格平均。",
+  transfer_in: "從別家券商轉進來的股數。不知道當時買價可以空白，之後再加一筆「調整成本」。",
+  stock_dividend: "配股：股數變多、總成本不變，平均成本會變低。",
+  split: "分割：填多出來的股數（例如 1 股分成 4 股，1,000 股就填 3000）。",
+  cash_dividend: "配息只記下來，不改成本。",
+})[entry.value.kind]);
+async function loadEntries(hid) {
+  entries.value = []; ledgerSum.value = null;
+  if (!hid) return;
+  try { const r = await api.get(`/holdings/${hid}/entries`); entries.value = r.entries; ledgerSum.value = r.summary; } catch { /* 舊後端沒有 */ }
+}
+async function afterLedger(r) {
+  entries.value = r.entries; ledgerSum.value = r.summary;
+  await load();
+  const h = rows.value.find((x) => x.id === form.value.id);
+  if (h) form.value = { ...form.value, shares: h.shares, cost: h.cost };
+}
+async function addEntry() {
+  const body = { ...entry.value };
+  for (const k of ["shares", "price", "amount"]) if (body[k] === "" || body[k] == null || !entryNeeds.value[k]) body[k] = null;
+  saving.value = true;
+  try { await afterLedger(await api.post(`/holdings/${form.value.id}/entries`, body)); entry.value = newEntry(); msg.value = "明細加好了"; }
+  catch (e) { msg.value = `明細沒加成功：${e.message}`; }
+  saving.value = false;
+}
+async function delEntry(e) {
+  if (!confirm(`刪掉 ${e.date} 這筆「${kindName(e.kind)}」？股數和成本會照剩下的明細重算。`)) return;
+  try { await afterLedger(await api.del(`/holdings/${form.value.id}/entries/${e.id}`)); } catch (err) { msg.value = `沒刪成功：${err.message}`; }
+}
+
 // 選了代號：帶出名稱和最近收盤（不自動填成本，成本照券商填）
 const picked = ref(null);
 const formUs = computed(() => isUs(form.value.stock_id));
@@ -228,6 +306,8 @@ async function load() {
 async function openForm(h) {
   form.value = h ? { ...empty(), ...h, bought_on: h.bought_on || "" } : { ...empty(), bought_on: todayTaipei() };
   picked.value = h ? { stock_id: h.stock_id, name: h.name, close: h.close, close_date: h.close_date } : null;
+  entry.value = newEntry();
+  loadEntries(h?.id);
   sell.value = { shares: null, price: null, sold_on: todayTaipei() };
   formOpen.value = true;
   msg.value = "";
@@ -349,6 +429,12 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .nums { display: flex; gap: 12px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; font-size: 0.92rem; }
 .small { font-size: 0.82rem; margin-top: 4px; }
+.ledger { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ltbl { font-size: 0.85rem; }
+.ltbl td, .ltbl th { padding: 6px 4px; }
+.ltbl .kind { text-align: left; white-space: normal; }
+.entryform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.warn { color: var(--warn); margin: 0; }
 .sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .sellrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sellrow label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }

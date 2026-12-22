@@ -176,6 +176,7 @@ const sortCol = computed(() => {
 .filters label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: 0.82rem; }
+@media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }
 .cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }
 .small { font-size: 0.78rem; }
 .warn { color: var(--warn); }

@@ -255,6 +255,46 @@ def test_partial_sell_records_trade(client):
     client.delete(f"/api/holdings/{again[0]['id']}", headers=h)
 
 
+def test_holding_entries_transfer_and_adjust(client):
+    """持倉明細：第一次加明細先記開帳（原本的數字留著）、轉入不填價格、自己調整成本、賣出也記一筆、刪掉賣出紀錄放回來。"""
+    h = {"X-Api-Key": "secret"}
+    hid = client.post("/api/holdings", headers=h, json={"stock_id": "2330", "shares": 1000, "cost": 100,
+                                                         "bought_on": "2025-01-02"}).json()["id"]
+    assert client.get(f"/api/holdings/{hid}/entries", headers=h).json()["entries"] == []
+    r = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "transfer_in", "date": "2025-06-01", "shares": 500}).json()
+    assert [e["kind"] for e in r["entries"]] == ["open", "transfer_in"]
+    assert r["entries"][0]["shares"] == 1000 and r["entries"][0]["price"] == 100
+    assert r["summary"]["shares"] == 1500 and r["summary"]["cost_known"] is False
+    row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
+    assert row["shares"] == 1500 and row["cost"] == 100  # 算不出成本時先留原本的
+    r = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "cost_adjust", "date": "2025-06-02", "price": 120}).json()
+    row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
+    assert row["shares"] == 1500 and row["cost"] == pytest.approx(120)
+    # 編輯持倉時股數、成本不能直接改（從明細算）
+    client.put(f"/api/holdings/{hid}", headers=h, json={"stock_id": "2330", "shares": 1, "cost": 1, "note": "x"})
+    row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
+    assert row["shares"] == 1500 and row["note"] == "x"
+    # 賣出也記一筆明細；刪掉賣出紀錄就放回來
+    client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 500, "price": 130, "sold_on": "2026-12-17"})
+    r = client.get(f"/api/holdings/{hid}/entries", headers=h).json()
+    assert r["entries"][-1]["kind"] == "sell" and r["summary"]["shares"] == 1000
+    sell_entry = r["entries"][-1]["id"]
+    assert client.delete(f"/api/holdings/{hid}/entries/{sell_entry}", headers=h).status_code == 422
+    t = client.get("/api/trades", headers=h).json()[0]
+    client.delete(f"/api/trades/{t['id']}", headers=h)
+    r = client.get(f"/api/holdings/{hid}/entries", headers=h).json()
+    assert r["summary"]["shares"] == 1500 and "sell" not in [e["kind"] for e in r["entries"]]
+    # 算不通的不存：沒有股數就不能、種類不對 422
+    assert client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "sell", "date": "2026-01-01", "shares": 1}).status_code == 422
+    bad = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "buy", "date": "2026-01-01", "shares": 0, "price": 1})
+    assert bad.status_code == 422
+    # 刪掉轉入那筆：回到 1000 股
+    tr = next(e["id"] for e in r["entries"] if e["kind"] == "transfer_in")
+    assert client.delete(f"/api/holdings/{hid}/entries/{tr}", headers=h).json()["summary"]["shares"] == 1000
+    client.delete(f"/api/holdings/{hid}", headers=h)
+    assert client.get(f"/api/holdings/{hid}/entries", headers=h).status_code == 404
+
+
 def test_settings_round_trip(client):
     h = {"X-Api-Key": "secret"}
     assert client.get("/api/settings", headers=h).json()["fee_discount"] == 0.6

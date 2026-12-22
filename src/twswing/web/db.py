@@ -120,6 +120,21 @@ holdings = Table(
     Column("created_at", DateTime(timezone=True)),
 )
 
+holding_entries = Table(  # 持倉明細（ledger.py）：買進、轉入、調整成本、配股、分割、配息、賣出
+    "holding_entries", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("holding_id", Integer, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("date", Text, nullable=False),
+    Column("shares", Integer),
+    Column("price", Float),  # 每股價格（買進、轉入、開帳）或調整後的每股成本（調整成本）
+    Column("fee", Float),
+    Column("amount", Float),  # 配息金額
+    Column("trade_id", Integer),  # 賣出：對應 trades 那一筆（刪掉賣出紀錄時一起刪）
+    Column("note", Text),
+    Column("created_at", DateTime(timezone=True)),
+)
+
 portfolios = Table(
     "portfolios", metadata,
     Column("id", Text, primary_key=True),
