@@ -50,8 +50,8 @@ async function saveEdit() {
 
 <style scoped>
 .wg { display: grid; gap: 8px; margin-bottom: 8px; }
-.cnt { margin-left: 6px; opacity: 0.7; font-size: 0.8rem; }
-.ops { display: flex; gap: 14px; align-items: center; font-size: 0.85rem; flex-wrap: wrap; }
+.cnt { margin-left: 6px; opacity: 0.7; font-size: var(--fs-small); }
+.ops { display: flex; gap: 14px; align-items: center; font-size: var(--fs-small); flex-wrap: wrap; }
 .edit { display: flex; gap: 8px; align-items: center; }
-.small { font-size: 0.82rem; margin: 0; }
+.small { font-size: var(--fs-small); margin: 0; }
 </style>

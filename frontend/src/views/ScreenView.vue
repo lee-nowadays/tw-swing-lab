@@ -24,9 +24,9 @@
 
     <div class="card">
       <nav class="colbar" aria-label="欄位">
-        <NRadioGroup :value="view" size="small" @update:value="(v) => setQ({ v })">
-          <NRadioButton v-for="v in views" :key="v[0]" :value="v[0]">{{ v[1] }}</NRadioButton>
-        </NRadioGroup>
+        <NTabs :value="view" type="segment" size="small" class="vseg" @update:value="(v) => setQ({ v })">
+          <NTab v-for="v in views" :key="v[0]" :name="v[0]">{{ v[1] }}</NTab>
+        </NTabs>
         <span class="count muted">{{ N(rows.length, 0) }} 檔
           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
@@ -43,7 +43,7 @@
 </template>
 
 <script setup>
-import { NButton, NCheckbox, NInput, NRadioButton, NRadioGroup, NSelect, NTab, NTabs, useMessage } from "naive-ui";
+import { NButton, NCheckbox, NInput, NSelect, NTab, NTabs, useMessage } from "naive-ui";
 const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -126,7 +126,8 @@ const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k }
 const star = { h: "", l: true, g: (r) => r.id, f: (v) => (watch.ids.includes(v) ? "★" : "☆"),
   c: (v) => (watch.ids.includes(v) ? "on" : ""), aria: (r) => `${r.n} 加入或移出自選`,
   click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) };
-const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` };
+// 名稱在上（粗）、代號在下（小字），一列兩行（設計審查 9）
+const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" };
 const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
 const colsBy = {
   px: [
@@ -171,14 +172,14 @@ const sortCol = computed(() => {
 </script>
 
 <style scoped>
-.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: 0.88rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: var(--fs-small); }
 .filters .fq { width: 160px; }
 .filters .fsel { width: 200px; }
 .colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
-.allcols { margin-left: 8px; font-size: 0.82rem; }
+.allcols { margin-left: 8px; font-size: var(--fs-small); }
 @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }
-.cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }
-.small { font-size: 0.78rem; }
+.cnt { margin-left: 4px; font-size: var(--fs-micro); color: var(--muted); }
+.small { font-size: var(--fs-micro); }
 .warn { color: var(--warn); }
 </style>

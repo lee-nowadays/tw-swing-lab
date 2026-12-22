@@ -270,38 +270,38 @@ onMounted(async () => {
 
 <style scoped>
 .head { padding: 8px 4px 0; }
-.head h1 { font-size: 1.45rem; margin: 0; }
+.head h1 { font-size: var(--fs-h1); margin: 0; }
 .stack { display: flex; flex-direction: column; }
 .stack .stock { order: 9; }
 .stack.stock-first .stock { order: -1; }
 .list { padding: 4px 16px; }
-.legend { display: flex; justify-content: space-between; font-size: 0.78rem; padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+.legend { display: flex; justify-content: space-between; font-size: var(--fs-micro); padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
 .prow { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: center; width: 100%; text-align: left;
   border: 0; border-radius: 0; background: none; color: var(--text); padding: 12px 0; border-bottom: 1px solid var(--line); }
 .prow:last-child { border-bottom: 0; }
 .prow.sel { box-shadow: inset 3px 0 0 var(--on); padding-left: 10px; }
 .prow.main .pname { font-weight: 700; }
 .pname { min-width: 0; line-height: 1.35; }
-.live { display: block; font-size: 0.78rem; }
-.cagr { font-size: 0.9rem; white-space: nowrap; }
+.live { display: block; font-size: var(--fs-micro); }
+.cagr { font-size: var(--fs-body); white-space: nowrap; }
 .sep { color: var(--muted); margin: 0 2px; }
-.dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
+.dd { color: var(--muted); font-size: var(--fs-small); text-align: right; white-space: nowrap; }
 .us .prow { grid-template-columns: 1fr auto; }
-.kept { display: inline-block; white-space: normal; max-width: 100%; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
+.kept { display: inline-block; white-space: normal; max-width: 100%; margin-left: 6px; font-size: var(--fs-micro); color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
 .kept.st-paper { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .kept.st-benchmark, .kept.st-removed { color: var(--muted); border-color: var(--line); }
 .kept.st-bucket { color: var(--text); border-color: var(--line); }
-.prow.ref { padding-left: 14px; font-size: 0.88rem; }
-.biases { font-size: 0.88rem; line-height: 1.55; }
+.prow.ref { padding-left: 14px; font-size: var(--fs-small); }
+.biases { font-size: var(--fs-small); line-height: 1.55; }
 .biases ul { margin: 6px 0 0; padding-left: 20px; }
-.note { margin: -4px 4px 12px; font-size: 0.82rem; line-height: 1.5; }
-.small { font-size: 0.82rem; }
+.note { margin: -4px 4px 12px; font-size: var(--fs-small); line-height: 1.5; }
+.small { font-size: var(--fs-small); }
 .sub { margin-top: 12px; }
-.rules-list { display: grid; gap: 10px; line-height: 1.55; font-size: 0.92rem; }
+.rules-list { display: grid; gap: 10px; line-height: 1.55; font-size: var(--fs-body); }
 .rules-list .chip { margin-right: 8px; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; }
 .decide-all dl { margin: 10px 0 0; }
 .decide-all dt { font-weight: 600; margin-top: 10px; }
-.decide-all dd { margin: 4px 0 0; line-height: 1.5; font-size: 0.88rem; }
+.decide-all dd { margin: 4px 0 0; line-height: 1.5; font-size: var(--fs-small); }
 </style>

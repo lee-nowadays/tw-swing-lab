@@ -127,6 +127,6 @@ text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; 
 .dot { stroke: var(--card); stroke-width: 2; }
 .shade { fill: var(--card-2); }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
-  border-radius: 8px; padding: 6px 9px; font-size: 0.8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>

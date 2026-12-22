@@ -3,14 +3,14 @@
     <table class="num">
       <thead>
         <tr>
-          <th v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s }" @click="sortBy(i)">
-            {{ c.h }}<span v-if="key === cols.indexOf(c)">{{ dir < 0 ? " ↓" : " ↑" }}</span>
+          <th v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s, on: key === cols.indexOf(c) }" @click="sortBy(i)">
+            {{ c.h }}<span v-if="key === cols.indexOf(c)" class="arrow">{{ dir < 0 ? " ↓" : " ↑" }}</span>
           </th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(r, ri) in shown" :key="rowKey ? rowKey(r) : ri" :class="rowClass && rowClass(r)">
-          <td v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l }">
+          <td v-for="(c, i) in shownCols" :key="i" :class="[{ l: c.l }, c.td]">
             <button v-if="c.click" class="cellbtn" :class="c.c && c.c(c.g(r), r)" :aria-label="c.aria && c.aria(r)"
               @click.stop="c.click(r)">{{ c.f ? c.f(c.g(r), r) : c.g(r) }}</button>
             <RouterLink v-else-if="c.to" :to="c.to(r)">
@@ -75,12 +75,17 @@ function parts(c, r) {
 
 <style scoped>
 .st { overflow: auto; }
-table { font-size: 0.85rem; }
+table { font-size: var(--fs-small); }
 th, td { padding: 6px 6px; }
 th { position: sticky; top: 0; background: var(--card); z-index: 1; }
 th.sortable { cursor: pointer; user-select: none; }
 th.l, td.l { text-align: left; }
 .sep { color: var(--muted); }
+td.stack a { display: grid; gap: 0; line-height: 1.25; }
+td.stack .sep { display: none; }
+td.stack .nm { font-weight: 600; color: var(--text); }
+td.stack .sid { font-size: var(--fs-micro); color: var(--muted); }
+th.on { color: var(--text); }
 td a { color: inherit; text-decoration: none; }
 td a:hover { text-decoration: underline; }
 .cellbtn { border: 0; background: none; padding: 0 2px; font: inherit; color: var(--muted); cursor: pointer; }

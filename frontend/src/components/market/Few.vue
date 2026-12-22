@@ -32,5 +32,5 @@ const lastIdx = computed(() => filled.value.lastIndexOf(true));
 
 <style scoped>
 .few p { margin: 4px 0; }
-.small { font-size: 0.8rem; }
+.small { font-size: var(--fs-small); }
 </style>

@@ -190,7 +190,7 @@ async function remove() {
 .hl { display: grid; gap: 10px; padding: 10px 0 4px; cursor: default; }
 .rows { display: grid; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .erow { display: grid; grid-template-columns: 3.6em 1fr auto auto 3.4em; gap: 8px; align-items: center; padding: 8px 10px;
-  border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+  border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
 .erow:last-child { border-bottom: 0; }
 .erow.editing { display: block; background: var(--card-2); }
 .erow .d { color: var(--muted); }
@@ -198,11 +198,11 @@ async function remove() {
 .edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: center; }
 .edit .btns { display: flex; gap: 8px; }
 .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: center; }
-.help { margin: 0; font-size: 0.8rem; }
+.help { margin: 0; font-size: var(--fs-small); }
 .foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .sell { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; align-items: center; }
-.warn { color: var(--warn); margin: 0; font-size: 0.85rem; }
-.small { font-size: 0.82rem; margin: 0; }
+.warn { color: var(--warn); margin: 0; font-size: var(--fs-small); }
+.small { font-size: var(--fs-small); margin: 0; }
 @media (max-width: 480px) {
   .erow { grid-template-columns: 3em 1fr auto auto; gap: 6px; }
   .erow .c { display: none; }

@@ -54,13 +54,13 @@ function show(e, name, i, v) {
 </script>
 
 <style scoped>
-.v { padding-left: 8px; font-size: 0.8rem; color: var(--text); white-space: nowrap; text-align: right; }
+.v { padding-left: 8px; font-size: var(--fs-small); color: var(--text); white-space: nowrap; text-align: right; }
 .hm { position: relative; overflow-x: auto; }
 table { border-collapse: separate; border-spacing: 2px; width: auto; }
 td { padding: 0; border: 0; }
-td.n { padding-right: 8px; font-size: 0.8rem; white-space: nowrap; text-align: left; }
+td.n { padding-right: 8px; font-size: var(--fs-small); white-space: nowrap; text-align: left; }
 td.c { width: 12px; min-width: 9px; height: 18px; border-radius: 2px; }
-.small { font-size: 0.75rem; margin: 6px 0 0; }
+.small { font-size: var(--fs-micro); margin: 6px 0 0; }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
-  border-radius: 8px; padding: 6px 9px; font-size: 0.8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
+  border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
 </style>

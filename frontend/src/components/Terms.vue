@@ -21,7 +21,7 @@ const list = computed(() => termsFor(props.keys));
 
 <style scoped>
 .terms summary { cursor: pointer; font-weight: 600; }
-.terms dl { margin: 10px 0 0; font-size: 0.92rem; line-height: 1.5; }
+.terms dl { margin: 10px 0 0; font-size: var(--fs-body); line-height: 1.5; }
 .terms dt { font-weight: 600; margin-top: 8px; }
 .terms dd { margin: 2px 0 0; color: var(--muted); }
 </style>

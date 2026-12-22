@@ -25,11 +25,6 @@
       <span>我的</span>
       <b v-if="todoCount" class="badge" :aria-label="`今天有 ${todoCount} 件事要你看`">{{ todoCount }}</b>
     </RouterLink>
-    <!-- 深色／淺色：跟系統、深色、淺色輪流切（存在這台裝置）；放在底下，每一頁都按得到 -->
-    <button class="mode" :aria-label="`外觀：${MODE[theme.mode]}，按一下換`" @click="nextMode">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" /></svg>
-      <span>{{ MODE[theme.mode] }}</span>
-    </button>
   </nav>
   </NMessageProvider></NDialogProvider>
   </NConfigProvider>
@@ -46,9 +41,7 @@ import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoC
 // 只帶網站有用到的元件的深色樣式（整包 darkTheme 太大，手機載入慢）
 const darkTheme = { ...createTheme([autoCompleteDark, buttonDark, checkboxDark, datePickerDark, dialogDark, inputDark, inputNumberDark,
   messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark]), name: "dark", common: commonDark };
-import { darkOverrides, isDark, lightOverrides, setMode, theme } from "./theme.js";
-const MODE = { auto: "跟系統", dark: "深色", light: "淺色" };
-const nextMode = () => setMode({ auto: "dark", dark: "light", light: "auto" }[theme.mode] || "auto");
+import { darkOverrides, isDark, lightOverrides } from "./theme.js";
 
 const route = useRoute();
 // 每一頁同一個寬度（使用者 12/22：畫面寬度不一致）
@@ -69,13 +62,20 @@ onMounted(async () => {
   height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line); }
-.tabs .mode { flex: 0 0 64px; border: 0; background: none; border-radius: 0; padding: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 0.7rem; }
-.tabs .mode svg { width: 20px; height: 20px; }
 .tabs a { position: relative; flex: 1; max-width: 300px; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 3px; color: var(--muted); font-size: 0.75rem; }
+  justify-content: center; gap: 3px; color: var(--muted); font-size: var(--fs-micro); }
 .tabs a.on { color: var(--text); font-weight: 600; }
+/* 選中的那格：圖示後面一塊淡底（設計審查 5） */
+.tabs a svg { padding: 2px 16px; box-sizing: content-box; border-radius: 14px; transition: background-color 150ms var(--ease); }
+.tabs a.on svg { background: var(--card-2); }
+/* 寬螢幕：導覽改成左邊一直欄，不再把底部那排拉到 1280 寬 */
+@media (min-width: 900px) {
+  .tabs { top: 0; right: auto; width: 72px; height: auto; flex-direction: column; justify-content: flex-start; gap: 8px;
+    padding: 16px 0; border-top: 0; border-right: 1px solid var(--line); }
+  .tabs a { flex: 0 0 64px; max-width: none; }
+  .badge { top: 2px; }
+}
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 9px; background: var(--warn); color: var(--bg); font-size: 0.7rem; line-height: 18px; text-align: center; }
+  border-radius: 9px; background: var(--warn); color: var(--bg); font-size: var(--fs-micro); line-height: 18px; text-align: center; }
 </style>

@@ -53,8 +53,8 @@ const cards = computed(() => investPlans(Number(budget.value) || 0,
 .quick { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 400; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; background: var(--card-2); }
-.ln { font-size: 0.95rem; }
-.small { font-size: 0.84rem; line-height: 1.5; }
+.ln { font-size: var(--fs-body); }
+.small { font-size: var(--fs-small); line-height: 1.5; }
 .warn { color: var(--warn); margin: 0; }
 .note { margin: 0; }
 .dim .opt { opacity: 0.7; }
