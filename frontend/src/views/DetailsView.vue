@@ -45,8 +45,7 @@
         <template v-for="p in d.portfolios" :key="p.id">
         <button class="prow" :class="{ sel: p.id === selected }" @click="pick(p.id)">
           <span class="pname">{{ p.name }}<span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span><span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
-            <span v-if="p.experiment" class="muted live">{{ deadlineText(p.experiment) }}</span>
-            <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span>（只供對照，不是實驗成績）</span>
+            <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
           </span>
           <span class="num cagr">
             <span :class="sign(bt(p, 'in_sample', 'cagr'))">{{ pct(bt(p, "in_sample", "cagr")) }}</span>
@@ -152,7 +151,7 @@
       </div>
       <p v-if="b1" class="card plan"><strong>{{ b1.title }}</strong> <span class="kept st-bucket">{{ b1.label }}</span><br />{{ b1.text }}</p>
       <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
-      <p class="muted note">{{ src.backtest }}每年平均（年化）：2015–21 找規則那段／2022 後驗證那段；跌幅是 2022 後最慘的一次。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（每一列寫了登記日和到期日），期滿過前瞻檢查才談真錢，沒過或中途表現太差就移除（看「前瞻檢查」）；基準＝只拿來比；移除＝每天不算；研究中＝1 月才跑，還不是模擬實驗。原因寫在每個型態下面。</p>
+      <details class="muted note"><summary>這些數字和標籤怎麼看</summary><p>{{ src.backtest }}每年平均（年化）：2015–21 找規則那段／2022 後驗證那段；跌幅是 2022 後最慘的一次。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（期限寫在最上面那段），期滿過前瞻檢查才談真錢，沒過或中途表現太差就移除（看「前瞻檢查」）；基準＝只拿來比；移除＝每天不算；研究中＝1 月才跑，還不是模擬實驗。原因寫在每個型態下面。</p></details>
     </section>
     <!-- 你不在時兩位代定的研究設定（從今天頁搬來，試用回報：今天頁註記太多） -->
     <details v-if="otherDecisions.length" class="card decide-all">
