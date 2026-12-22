@@ -2,7 +2,7 @@ name: 回測
 
 # 用完整資料庫（「下載資料」抓完的 Artifact）回測 ETF 規則和 6 種個股型態，
 # 把結果 results/backtest.json 和選好的參數 config/strategy.json 存回這個分支。
-# 「下載資料」抓完後會自動跑；也可以手動執行。
+# 「下載資料」抓完後會自動跑；也可以手動執行。main 上只算不存（結果凍結，見「main 上不存結果」那一步）。
 # 另外跑第三輪新策略（research/r3.py，事前登記在 config/r3_registration.json），結果存 results/r3.json。
 # 第三輪只在「不是 main」或手動執行時跑；main 上 results/r3.json 以現在的結果凍結（E0／E11：跑完不能改、
 # 同一輪不重測，資料一更新就自動重跑會把判定蓋掉）。r3.py 本身也會在 results/r3.json 已經是同一份登記
@@ -99,8 +99,14 @@ jobs:
         if: ${{ steps.have.outputs.ok == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch' }}
         run: echo "### 第三輪新策略：main 上 results/r3.json 凍結，這次不重跑（手動執行時 r3.py 也只在登記檔換過才重跑）" >> "$GITHUB_STEP_SUMMARY"
 
+      # main 上的回測結果和 config/strategy.json 凍結（第五輪登記檢查釘住它們的內容；1 月重新驗證後才換）。
+      # 12/22「下載資料」只壓縮沒抓新資料也觸發了這裡，存回 main 讓登記檢查的測試變紅，所以 main 一律不存。
+      - name: main 上不存結果（凍結）
+        if: ${{ steps.have.outputs.ok == 'true' && github.ref == 'refs/heads/main' }}
+        run: echo "### main 上的回測結果凍結，這次只算不存（要換數字請在別的分支跑、審過再合併）" >> "$GITHUB_STEP_SUMMARY"
+
       - name: 存結果
-        if: ${{ steps.have.outputs.ok == 'true' }}
+        if: ${{ steps.have.outputs.ok == 'true' && github.ref != 'refs/heads/main' }}
         env:
           R3_RAN: ${{ steps.r3.outcome == 'success' }}  # 第三輪這次有跑完才存 r3.json（沒跑或失敗都不動）
         run: |
