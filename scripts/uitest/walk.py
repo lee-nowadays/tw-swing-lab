@@ -93,6 +93,7 @@ def newbie(p, size):
         go(p, "/today")
         try_(persona, size, f"點底下分頁「{name}」", p, lambda n=name: p.get_by_role("link", name=n).first.click())
     go(p, "/today")
+    try_(persona, size, "打開更多", p, lambda: (p.locator("details.more > summary").click(), time.sleep(0.3)))
     try_(persona, size, "打開代定清單", p, lambda: p.locator("details.decide summary").click())
     step(persona, size, "代定清單打開後", p, shot="today-decide-open")
     try_(persona, size, "按「照券商庫存登記」", p, lambda: p.get_by_role("button", name="照券商庫存登記").click())
