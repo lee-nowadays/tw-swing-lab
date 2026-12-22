@@ -81,3 +81,14 @@ test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫
   const r = (n) => (today.match(new RegExp(n, "g")) || []).length;
   assert.equal(r("不是對你真錢的建議"), 0);
 });
+
+test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明小字預設收起、可一次貼上全部持倉", () => {
+  const app = read("App.vue");
+  assert.doesNotMatch(app, /class="fresh"/);
+  assert.doesNotMatch(app, /main\.wide|:class="\{ wide \}"/);
+  assert.match(read("style.css"), /main \{ max-width: 1200px;/);
+  assert.match(readFileSync(join(SRC, "components/market/market.css"), "utf-8"), /\.mk \.why \{ display: none;/);
+  for (const v of ["MarketView", "StockView", "ExposureView"]) assert.match(read(`views/${v}.vue`), /explain\.on/, v);
+  assert.doesNotMatch(read("views/MarketView.vue"), /todo\.subline/);
+  assert.match(read("views/HoldingsView.vue"), /parseBulk\(bulkText\.value\)/);
+});

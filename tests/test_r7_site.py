@@ -151,7 +151,9 @@ def test_notice_shown_only_while_data_is_behind():
 
 def test_repo_notice_file():
     n = siteinfo.load_json(siteinfo.NOTICE_PATH)
-    st = siteinfo.notice_state(n, "2026-12-18", "2026-12-21")
+    # 12/22 使用者：不要這條公告（repo 公開後自動更新不受額度限制），active 關掉；打開時文字規則照舊
+    assert n["active"] is False and siteinfo.notice_state(n, "2026-12-18", "2026-12-21") is None
+    st = siteinfo.notice_state({**n, "active": True}, "2026-12-18", "2026-12-21")
     assert st and "1 月" in st["text"]
     assert "晚上 8 點" not in st["text"]
     # 審查輕-2：第 1 題那句不寫死在公告裡（答了之後公告還在會錯），由 q1_state 組

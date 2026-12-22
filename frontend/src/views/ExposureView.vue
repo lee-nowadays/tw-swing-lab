@@ -2,9 +2,10 @@
   <MeTabs />
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
-  <div v-else class="mk">
+  <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>部位分析</h1>
+      <button class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
       <p class="muted">用你登記的持倉和 {{ scr?.date }} 收盤算。台股和美股分開算（沒有匯率資料）。</p>
     </header>
 
@@ -62,6 +63,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import { explain } from "../explain.js";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";

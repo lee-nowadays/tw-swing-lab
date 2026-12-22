@@ -1,8 +1,8 @@
 {
-  "active": true,
+  "active": false,
   "since": "2026-12-19",
   "text": "網站的每日資料更新暫停到 1 月（自動更新的額度 1 月才恢復），這段期間不會有新的訊號，看到的都是最後一次更新的資料。",
-  "note": "資料恢復每天更新、價格日期追上應有的那天，網站自動不顯示這則；要提早關掉就把 active 改成 false。第 1 題的那句不寫在這裡，由 siteinfo.q1_state 照答案檔組（答了就不顯示）。",
+  "note": "資料恢復每天更新、價格日期追上應有的那天，網站自動不顯示這則；要提早關掉就把 active 改成 false。第 1 題的那句不寫在這裡，由 siteinfo.q1_state 照答案檔組（答了就不顯示）。 12/22：repo 公開後 GitHub Actions 額度不限，公告關掉（使用者：不要這條）。",
   "decisions_source": "T-decisions-v3.md 檔末 JSON（交易員、分析師定稿 2026-12-21），文字照原樣，不在程式裡改字；標籤在 src/twswing/siteinfo.py DECISION_LABELS（v3 E 表）",
   "decisions": {
     "header": "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。",

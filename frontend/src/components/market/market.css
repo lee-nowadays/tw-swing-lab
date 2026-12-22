@@ -15,7 +15,10 @@
 .mk .grid2 > .card { min-width: 0; }
 @media (max-width: 860px) { .mk .grid2 { grid-template-columns: 1fr; } }
 .mk .card h3 { font-size: 0.98rem; margin: 0 0 2px; }
-.mk .why { font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
+/* 圖表說明小字：預設收起，按「看說明」才出現（使用者 12/22） */
+.mk .why { display: none; font-size: 0.8rem; color: var(--muted); margin: 0 0 8px; }
+.mk.show-why .why { display: block; }
+.whybtn { font-size: 0.85rem; }
 .mk .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin: 0 0 4px; }
 .mk .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .mk .list { padding-left: 20px; margin: 6px 0 0; font-size: 0.9rem; line-height: 1.6; }

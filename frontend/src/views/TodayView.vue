@@ -12,7 +12,7 @@
         <template v-if="data.us">・美股 {{ shortDate(data.us.date) }} 收盤</template>
       </p>
     </header>
-    <div v-for="b in banners" :key="b" class="banner">{{ b }}</div>
+    <p v-for="b in banners" :key="b" class="muted stale">{{ b }}</p>
     <div v-if="todo.items.length" class="card list">
       <RouterLink v-for="x in todo.items" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
     </div>
@@ -470,4 +470,5 @@ h2.inline { margin: 0 0 6px; }
 .help dt { font-weight: 600; margin-top: 8px; }
 .help dd { margin: 2px 0 0; color: var(--muted); }
 .notes ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 0.82rem; }
+.stale { margin: -6px 4px 10px; font-size: 0.82rem; line-height: 1.45; }
 </style>

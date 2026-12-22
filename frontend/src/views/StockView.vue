@@ -1,9 +1,10 @@
 <template>
-  <div class="mk">
+  <div class="mk" :class="{ 'show-why': explain.on }">
     <form class="find" role="search" @submit.prevent="jump">
       <input v-model.trim="q" list="stock-find" type="search" placeholder="輸入代號或名稱，例如 2330、台積電" aria-label="找股票" @input="search" />
       <datalist id="stock-find"><option v-for="s in found" :key="s.stock_id" :value="s.stock_id">{{ s.name }}</option></datalist>
       <button class="primary" type="submit">看</button>
+      <button type="button" class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
     </form>
 
     <!-- 沒指定股票：自選股一覽 -->
@@ -128,6 +129,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch as vwatch } from "vue";
+import { explain } from "../explain.js";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
