@@ -1,0 +1,63 @@
+name: 試用角色操作網站（r7-uitest，不碰正式資料庫）
+
+# 只在推到 r7-uitest 時跑：runner 上建暫存 sqlite、起後端和前端，三個角色用 headless Chromium 操作，
+# 截圖和紀錄 commit 到暫用分支 r7-uitest-out（看完就刪）。沒有 DATABASE_URL secret、不寫 Neon、不部署。
+
+on:
+  push:
+    branches: [r7-uitest]
+    paths-ignore: ["uitest-out/**"]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ui-walk
+  cancel-in-progress: true
+
+jobs:
+  walk:
+    if: github.ref == 'refs/heads/r7-uitest'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 安裝
+        run: |
+          pip install -e ".[web,us,dev]" uvicorn playwright
+          python -m playwright install --with-deps chromium
+      - name: 完整資料庫（快取，只讀）
+        uses: actions/cache/restore@v4
+        with:
+          path: data/twswing.sqlite
+          key: twswing-db-none
+          restore-keys: twswing-db-
+          fail-on-cache-miss: true
+      - name: 前端 build
+        working-directory: frontend
+        run: |
+          npm ci || npm install
+          npx vite build
+      - name: 起網站、角色操作
+        run: |
+          python scripts/uitest/server.py data/twswing.sqlite frontend/dist 8000 > server.log 2>&1 &
+          for i in $(seq 1 180); do curl -sf http://127.0.0.1:8000/api/health >/dev/null && grep -q ready server.log && break; sleep 2; done
+          tail -5 server.log
+          python scripts/uitest/walk.py http://127.0.0.1:8000 uitest-out | tail -400
+      - name: 存結果到暫用分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan r7-uitest-out
+          git rm -rq --cached . || true
+          git add -f uitest-out
+          git commit -qm "試用角色操作結果（run ${{ github.run_id }}）"
+          git push -f origin HEAD:r7-uitest-out
