@@ -1,7 +1,9 @@
 <template>
-  <MeTabs />
+  <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
+  <section id="forward">
   <header class="head">
-    <h1>前瞻檢查</h1>
+    <h2 class="fh">模擬實驗跑得怎樣（前瞻檢查）</h2>
+    <p class="muted">新規則先用假錢跑幾個月，期滿看有沒有比一直拿 0050 好、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
     <p v-if="page" class="muted">{{ page.intro }}</p>
   </header>
   <Loading v-if="loading" />
@@ -49,12 +51,12 @@
     <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
   </template>
   <div v-else class="card muted">網站後端還沒有前瞻檢查（要等新版程式上線）。</div>
+  </section>
 </template>
 
 <script setup>
 import { onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
-import MeTabs from "../components/MeTabs.vue";
 import Terms from "../components/Terms.vue";
 import { forwardPage } from "../forward.js";
 import { getForward } from "../todo.js";
@@ -74,7 +76,7 @@ onMounted(() => load());
 
 <style scoped>
 .head { padding: 8px 4px 0; }
-.head h1 { font-size: 1.45rem; margin: 0 0 4px; }
+.head .fh { font-size: 1.15rem; margin: 24px 0 6px; display: block; }
 .head p { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.55; }
 .list { padding: 0 16px; }
 .item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }

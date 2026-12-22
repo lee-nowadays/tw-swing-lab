@@ -132,7 +132,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
   if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
-  if (forwardNeeds > 0) items.push({ key: "forward", to: "/forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，等你決定` });
+  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，等你決定` });
   const n = items.length;
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;
@@ -146,7 +146,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
 // 「我的」底下的分頁：今天要做的事放第一個，「我的」預設也到這頁（審查 M1）
 export const ME_HOME = "/today";
 export const ME_TABS = [
-  ["/today", "今天要做的事"], ["/paper", "模擬帳戶"], ["/forward", "前瞻檢查"], ["/holdings", "持倉"],
+  ["/today", "今天要做的事"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
   ["/exposure", "部位分析"], ["/details", "策略回測"],
 ];
 

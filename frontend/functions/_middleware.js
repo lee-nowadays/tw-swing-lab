@@ -45,6 +45,22 @@ p{color:#c0392b;font-size:14px;margin:10px 0 0}
   });
 }
 
+// 猜密碼次數限制：同一個 IP 15 分鐘內錯 8 次就先擋 15 分鐘（獨立審查 e-15）。
+// 只記在這台 Cloudflare 機器的記憶體裡，換機器會重算，所以只是多一道關卡；真正的保護還是密碼本身夠長。
+const FAILS = new Map();
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILS = 8;
+export function tooMany(ip, now = Date.now(), fails = FAILS) {
+  const x = fails.get(ip);
+  return !!x && now - x.first < WINDOW_MS && x.n >= MAX_FAILS;
+}
+export function noteFail(ip, now = Date.now(), fails = FAILS) {
+  const x = fails.get(ip);
+  if (!x || now - x.first >= WINDOW_MS) fails.set(ip, { first: now, n: 1 });
+  else x.n += 1;
+  if (fails.size > 5000) fails.clear();
+}
+
 // 加到主畫面要用的檔案（不含任何資料），沒登入也要拿得到，手機才抓得到圖示和 app 設定
 const PUBLIC = /^\/(manifest\.webmanifest|sw\.js|icons\/[\w.-]+\.png)$/;
 
@@ -65,9 +81,12 @@ export async function onRequest({ request, env, next }) {
   }
 
   if (url.pathname === "/login" && request.method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "?";
+    if (tooMany(ip)) return page("錯太多次了，請 15 分鐘後再試。", 429);
     const form = await request.formData();
     const given = String(form.get("password") || "");
     if (same(await token(given), expected)) {
+      FAILS.delete(ip);
       return new Response(null, {
         status: 303,
         headers: {
@@ -76,6 +95,7 @@ export async function onRequest({ request, env, next }) {
         },
       });
     }
+    noteFail(ip);
     await new Promise((r) => setTimeout(r, 1500)); // 拖慢亂猜
     return page("密碼不對。", 401);
   }

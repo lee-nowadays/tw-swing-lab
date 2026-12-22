@@ -152,6 +152,15 @@ def test_screener_stock_and_watchlist_api(frames, tmp_path, monkeypatch):
     assert c.put("/api/watchlist", json={"ids": ["2330", " 2330", "00631l"]}, headers=h).json() == {
         "ids": ["2330", "00631L"]}
     assert c.get("/api/watchlist", headers=h).json()["ids"] == ["2330", "00631L"]
+    # 自選股分組：舊的那組搬成「我的自選」，舊的 kv 不刪
+    w = c.get("/api/watchlists", headers=h).json()
+    assert w == {"lists": [{"name": "我的自選", "ids": ["2330", "00631L"]}]}
+    w = c.put("/api/watchlists", json={"lists": [{"name": "我的自選", "ids": ["2330"]}, {"name": " ETF ", "ids": ["0050", "0050"]}]},
+              headers=h).json()
+    assert w["lists"][1] == {"name": "ETF", "ids": ["0050"]}
+    assert c.get("/api/watchlist", headers=h).json()["ids"] == ["2330"]
+    assert c.put("/api/watchlists", json={"lists": [{"name": "a", "ids": []}, {"name": "a", "ids": []}]}, headers=h).status_code == 422
+    assert c.put("/api/watchlists", json={"lists": []}, headers=h).status_code == 422
 def test_revenue_last_year_empty_column(frames):
     """欄位剛加上時整欄是 None（object），有的公司去年同月是 0：不能整塊算不出來。"""
     rev = frames["revenue"].copy()

@@ -855,15 +855,63 @@ class WatchlistIn(BaseModel):
     ids: list[str] = Field(default_factory=list, max_length=200)
 
 
+def clean_ids(ids: list[str]) -> list[str]:
+    return list(dict.fromkeys(x.strip().upper() for x in ids if x and x.strip()))
+
+
+# 自選股可以分好幾組（使用者 12/22）。新的存在 kv "watchlists"；舊的 kv "watchlist" 留著不刪，
+# 第一次讀的時候搬成第一組「我的自選」。舊的 /api/watchlist 讀寫第一組，舊版網頁還能用。
+def read_lists(e) -> list[dict]:
+    saved = db.get_kv(e, "watchlists", None)
+    if isinstance(saved, dict) and isinstance(saved.get("lists"), list) and saved["lists"]:
+        return [{"name": str(x.get("name") or "自選"), "ids": clean_ids(x.get("ids") or [])} for x in saved["lists"]]
+    return [{"name": "我的自選", "ids": clean_ids(db.get_kv(e, "watchlist", []) or [])}]
+
+
+class WatchGroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=20)
+    ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class WatchlistsIn(BaseModel):
+    lists: list[WatchGroupIn] = Field(min_length=1, max_length=20)
+
+    @field_validator("lists")
+    @classmethod
+    def _unique(cls, v: list[WatchGroupIn]) -> list[WatchGroupIn]:
+        names = [x.name.strip() for x in v]
+        if any(not n for n in names):
+            raise ValueError("組名不能空白")
+        if len(set(names)) != len(names):
+            raise ValueError("組名不能重複")
+        return v
+
+
+@app.get("/api/watchlists", dependencies=[Depends(check_key)])
+def read_watchlists():
+    return {"lists": read_lists(engine())}
+
+
+@app.put("/api/watchlists", dependencies=[Depends(check_key)])
+def write_watchlists(body: WatchlistsIn):
+    e = engine()
+    lists = [{"name": x.name.strip(), "ids": clean_ids(x.ids)} for x in body.lists]
+    db.set_kv(e, "watchlists", {"lists": lists})
+    return {"lists": lists}
+
+
 @app.get("/api/watchlist", dependencies=[Depends(check_key)])
 def read_watchlist():
-    return {"ids": db.get_kv(engine(), "watchlist", []) or []}
+    return {"ids": read_lists(engine())[0]["ids"]}
 
 
 @app.put("/api/watchlist", dependencies=[Depends(check_key)])
 def write_watchlist(body: WatchlistIn):
-    ids = list(dict.fromkeys(x.strip().upper() for x in body.ids if x.strip()))
-    db.set_kv(engine(), "watchlist", ids)
+    e = engine()
+    ids = clean_ids(body.ids)
+    lists = read_lists(e)
+    lists[0]["ids"] = ids
+    db.set_kv(e, "watchlists", {"lists": lists})
     return {"ids": ids}
 
 

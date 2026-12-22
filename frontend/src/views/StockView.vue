@@ -9,7 +9,8 @@
     <template v-if="!id">
       <div class="card">
         <h3>自選股</h3>
-        <p class="why">在選股表或個股頁點 ☆ 加進來。數字是最近一個交易日收盤。</p>
+        <WatchGroups />
+        <p class="why">在選股表或個股頁點 ☆ 加進現在這一組。數字是最近一個交易日收盤。</p>
         <Loading v-if="!scr && !scrErr" />
         <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
         <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
@@ -24,7 +25,8 @@
       <template v-else-if="D">
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
-            <button class="star" :class="{ on: watched }" :aria-label="watched ? '移出自選' : '加入自選'" @click="toggle">{{ watched ? "★" : "☆" }}</button></h1>
+            <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
+            <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
           <button type="button" class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
           <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
             <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
@@ -74,7 +76,7 @@
         <div class="grid2">
           <div class="card">
             <h3>相對大盤</h3>
-            <p class="why">股價除以加權指數，一年前＝100。往上代表比大盤強。</p>
+            <p class="why">股價除以加權指數（兩邊都不含股息），一年前＝100。往上代表比大盤強。</p>
             <LineBars :dates="dates" :height="200" :refs="[100]" :series="[{ n: '相對大盤', c: 'var(--c1)', v: col('rel') }]" />
           </div>
           <div class="card">
@@ -146,9 +148,10 @@ import Legend from "../components/market/Legend.js";
 import Few from "../components/market/Few.vue";
 import { accumText } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
-import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+import { getScreener, groupsOf, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
+import WatchGroups from "../components/WatchGroups.vue";
 import StockPicker from "../components/StockPicker.vue";
 import { amounts, sharesText, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
@@ -205,6 +208,7 @@ onMounted(() => {
 });
 
 const watched = computed(() => watch.ids.includes(id.value));
+const inGroups = computed(() => groupsOf(id.value));
 const toggle = () => toggleWatch(id.value).catch((e) => alert(`自選沒存成功：${e.message}`));
 
 const M = computed(() => D.value?.metrics || {});
@@ -290,6 +294,7 @@ const watchCols = [
 .head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
 .head p { margin: 0 0 10px; }
 .price { font-size: 1.05rem; color: var(--text); margin: 0 4px; }
+.ingroups { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
 .star { border: 0; background: none; font-size: 1.3rem; color: var(--muted); padding: 0 4px; cursor: pointer; }
 .star.on { color: var(--warn); }
 .tile small { font-size: 0.8rem; font-weight: 400; margin-left: 2px; }
