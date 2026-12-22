@@ -33,6 +33,8 @@ export function decisionsView(api) {
   };
 }
 // 這幾項講的是 1 月才上線的長期／量化模擬帳戶（方案 A／B／C、停損線、警戒線），現在網站上還沒有那一頁（審查中-1）
+// 今天頁的代定清單只放跟你真錢有關的兩項；其他研究設定放在策略回測頁最下面（試用回報：註記太多）
+export const TODAY_KEYS = ["a3", "money"];
 export const LATER_KEYS = ["a1", "a2", "c", "alert"];
 export const LATER_TEXT = "這一項是 1 月才上線的長期／量化模擬帳戶用的，現在網站上還沒有那一頁。";
 export const laterNote = (key) => (LATER_KEYS.includes(key) ? LATER_TEXT : "");
@@ -223,7 +225,7 @@ export function planInfo(plan, names = {}, planNote = null) {
     legacy,
     parts: parts.filter((p) => p.share > 0),
     current: `網站算數字用的配法：${name}${legacy ? "（你之前在網站選的）" : ""}。`,
-    later: "這只是網站算回測和風險數字的假設，不是給你真錢的比例建議；和上面代定清單的方案 B（長期 70%、量化 30%）不同，B 的頁面 1 月才上線，比例 1 月由你選。",
+    later: "這只是網站算數字用的假設，不是給你真錢的比例建議；比例 1 月由你選。",
     legacyNote: legacy && planNote !== LEGACY_SEEN
       ? `你之前在網站選的配法是「${name}」。這個選項已經拿掉；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
       : "",

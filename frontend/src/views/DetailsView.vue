@@ -154,6 +154,16 @@
       <p v-if="removedNames.length" class="muted note">已移除（每天不算、不列候選）：{{ removedNames.join("、") }}。法人連續買超等全市場法人資料補完後，用同一組參數重驗一次，過了才進模擬實驗。</p>
       <p class="muted note">{{ src.backtest }}每年平均（年化）：2015–21 找規則那段／2022 後驗證那段；跌幅是 2022 後最慘的一次。標籤「長期」＝一直拿著、不看訊號；「量化」＝照規則買賣。狀態：規則＝網站每天照算、在模擬裡照跑的規則，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，從登記日起到期限（每一列寫了登記日和到期日），期滿過前瞻檢查才談真錢，沒過或中途表現太差就移除（看「前瞻檢查」）；基準＝只拿來比；移除＝每天不算；研究中＝1 月才跑，還不是模擬實驗。原因寫在每個型態下面。</p>
     </section>
+    <!-- 你不在時兩位代定的研究設定（從今天頁搬來，試用回報：今天頁註記太多） -->
+    <details v-if="otherDecisions.length" class="card decide-all">
+      <summary class="muted">你不在時兩位 AI 審查角色代定的研究設定（{{ otherDecisions.length }} 項，只用在模擬）</summary>
+      <dl>
+        <template v-for="x in otherDecisions" :key="x.key">
+          <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
+          <dd>{{ x.text }}<span v-if="laterNote(x.key)" class="muted"> {{ laterNote(x.key) }}</span></dd>
+        </template>
+      </dl>
+    </details>
     <Terms :keys="['年化', '最大跌幅', '樣本內', '樣本外', '回測', '模擬實驗', '基準', '波動度版', '滑價', '200 日線']" />
   </div>
 </template>
@@ -167,7 +177,7 @@ import LineChart from "../components/LineChart.vue";
 import StockChart from "../components/StockChart.vue";
 import { api, money, pct, price, sign } from "../api.js";
 import plansJson from "../plans.json";
-import { decisionItem } from "../site.js";
+import { TODAY_KEYS, decisionItem, decisionsView, laterNote } from "../site.js";
 import { deadlineText } from "../forward.js";
 import Terms from "../components/Terms.vue";
 
@@ -216,6 +226,7 @@ const src = computed(() => ({
 const refLine = computed(() => plansJson.plans?.seventy || null);
 // 代定事項放在對應的位置：b1（兩個新策略實驗延長）放型態回測、b6（QQQ 有沒有照做）放美股（後端 config/site_notice.json）
 const b1 = computed(() => decisionItem(d.value?.decisions, "b1"));
+const otherDecisions = computed(() => decisionsView(d.value?.decisions).items.filter((x) => !TODAY_KEYS.includes(x.key)));
 const b6 = computed(() => decisionItem(d.value?.decisions, "b6"));
 const current = computed(() => d.value?.portfolios.find((p) => p.id === selected.value));
 const etfText = computed(() => {
@@ -273,7 +284,7 @@ onMounted(async () => {
 .sep { color: var(--muted); margin: 0 2px; }
 .dd { color: var(--muted); font-size: 0.85rem; text-align: right; white-space: nowrap; }
 .us .prow { grid-template-columns: 1fr auto; }
-.kept { white-space: nowrap; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
+.kept { display: inline-block; white-space: normal; max-width: 100%; margin-left: 6px; font-size: 0.75rem; color: var(--on); border: 1px solid color-mix(in srgb, var(--on) 55%, transparent); border-radius: 999px; padding: 1px 6px; }
 .kept.st-paper { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .kept.st-benchmark, .kept.st-removed { color: var(--muted); border-color: var(--line); }
 .kept.st-bucket { color: var(--text); border-color: var(--line); }
@@ -287,4 +298,7 @@ onMounted(async () => {
 .rules-list .chip { margin-right: 8px; }
 .search { display: flex; gap: 8px; }
 .search input { flex: 1; }
+.decide-all dl { margin: 10px 0 0; }
+.decide-all dt { font-weight: 600; margin-top: 10px; }
+.decide-all dd { margin: 4px 0 0; line-height: 1.5; font-size: 0.88rem; }
 </style>

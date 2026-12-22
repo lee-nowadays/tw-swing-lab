@@ -54,13 +54,30 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
   assert.deepEqual(LATER_KEYS, ["a1", "a2", "c", "alert"]);
   for (const k of LATER_KEYS) assert.equal(laterNote(k), LATER_TEXT);
   for (const k of ["a3", "b1", "b6", "money", "header"]) assert.equal(laterNote(k), "");
-  assert.match(read("views/TodayView.vue"), /laterNote\(x\.key\)/);
+  assert.match(read("views/DetailsView.vue"), /laterNote\(x\.key\)/);
 });
 
 test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
   const paper = read("views/PaperView.vue"), today = read("views/TodayView.vue");
   assert.match(paper, /\["b3", "b5"\]/);
-  assert.match(today, /v-for="x in decide\.items"/);
-  assert.match(today, /這些都是規則的狀態，不是對你真錢的建議/);
+  assert.match(today, /v-for="x in decide\.items\.filter\(\(i\) => TODAY_KEYS\.includes\(i\.key\)\)"/);
+  // 今天頁的「不是建議」只在副標講一次（試用回報：註記太多）
+  assert.match(read("site.js"), /subline: "網站不對你的真錢做買賣建議/);
   assert.match(today.slice(today.indexOf("function markRegistered")), /window\.confirm\(/);
+});
+
+test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫清楚、美股代號不打個股 API", () => {
+  const css = read("style.css"), today = read("views/TodayView.vue"), app = read("App.vue"), hold = read("views/HoldingsView.vue");
+  assert.match(css, /html, body \{ margin: 0; overflow-x: clip; \}/);
+  assert.match(css, /\.chip \{[^}]*white-space: normal/);
+  assert.match(today, /\.mword \{ flex: 1; min-width: 0; white-space: normal; \}/);
+  assert.doesNotMatch(app, /route\.path === "\/today" \? ""/);
+  assert.doesNotMatch(app, /"\/exposure"/);
+  assert.match(read("components/MeTabs.vue"), /position: sticky; top: 0/);
+  assert.doesNotMatch(hold, /1 張 = 1000/);
+  assert.match(hold, /零股也可以/);
+  assert.match(hold, /lotsText\(h\.shares\)/);
+  assert.match(read("views/StockView.vue"), /usId/);
+  const r = (n) => (today.match(new RegExp(n, "g")) || []).length;
+  assert.equal(r("不是對你真錢的建議"), 0);
 });

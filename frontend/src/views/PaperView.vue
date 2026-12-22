@@ -238,7 +238,8 @@ const groups = computed(() => {
     .map((rep) => ({ rep, twins: accs.filter((a) => a.same_as === rep.id && a.id !== rep.id) }));
 });
 // 帳戶停在比「應該要有的那天」舊
-const behind = computed(() => !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
+// 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
+const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
 // 個股只買還在算的型態（規則或模擬實驗；移除的後端已經拿掉）
 const hasStocks = (a) => !!a && /個股/.test(`${a.name}${a.description || ""}`);
 const patternLine = computed(() => {
