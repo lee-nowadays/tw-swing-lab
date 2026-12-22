@@ -81,3 +81,10 @@ export function marketExposure(list) {
   }
   return { value, exposure, times: value ? exposure / value : null };
 }
+
+// 金額輸入框：顯示千分位（50,000），打字時可以有逗號
+export const fmtMoney = (v) => (v == null ? "" : Math.round(v).toLocaleString("en-US"));
+export const parseMoney = (s) => {
+  const x = Number(String(s || "").replace(/[,\s，元]/g, ""));
+  return s === "" || Number.isNaN(x) ? null : x;
+};

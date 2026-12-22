@@ -1,7 +1,7 @@
 <template>
   <MeTabs />
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
       <h1>模擬帳戶</h1>
@@ -125,7 +125,7 @@
             <div class="why">{{ t.reason }}<span v-if="t.sleeve" class="sl">・{{ t.sleeve }}</span></div>
           </div>
         </template>
-        <button v-if="tradeDays.length > shownDays.length" class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</button>
+        <NButton v-if="tradeDays.length > shownDays.length" block secondary class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</NButton>
       </div>
 
       <template v-if="(det.skipped || []).length">
@@ -138,7 +138,7 @@
             </div>
             <div class="why">{{ x.reason }}<span v-if="x.sleeve" class="sl">・{{ x.sleeve }}</span></div>
           </div>
-          <button v-if="det.skipped.length > shownSkipped.length" class="more" @click="allSkipped = true">看全部 {{ det.skipped.length }} 筆</button>
+          <NButton v-if="det.skipped.length > shownSkipped.length" block secondary class="more" @click="allSkipped = true">看全部 {{ det.skipped.length }} 筆</NButton>
         </div>
       </template>
     </template>
@@ -157,8 +157,8 @@
         <!-- 持股和現金比例一樣的帳戶併在一起，不另外畫一整列 -->
         <div v-if="g.twins.length" class="twins">
           <span class="muted">現在持股和它一樣：</span>
-          <button v-for="t in g.twins" :key="t.id" class="link" :class="{ on: t.id === main }" @click="choose(t.id)">
-            {{ t.name }}<template v-if="t.return != null">（<span :class="sign(t.return)">{{ pct(t.return, 2) }}</span>）</template></button>
+          <NButton v-for="t in g.twins" :key="t.id" text :type="t.id === main ? 'primary' : 'default'" @click="choose(t.id)">
+            {{ t.name }}<template v-if="t.return != null">（<span :class="sign(t.return)">{{ pct(t.return, 2) }}</span>）</template></NButton>
         </div>
       </div>
     </div>
@@ -168,8 +168,8 @@
     <div class="card">
       <form class="cap" @submit.prevent="restart">
         <label for="cap">本金（元）</label>
-        <input id="cap" v-model="capInput" inputmode="numeric" />
-        <button :disabled="saving">用這個本金重新開始</button>
+        <NInput id="cap" v-model:value="capInput" :input-props="{ inputmode: 'numeric' }" class="capin"><template #prefix>NT$</template></NInput>
+        <NButton attr-type="submit" :loading="saving">用這個本金重新開始</NButton>
       </form>
       <p class="muted small">重新開始時，每個帳戶都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示；網站帳戶的起點也會跟模擬實驗登記的起點對不上。模擬實驗還在跑的期間，最好不要按。只換上面看哪一種配法不會重來。</p>
       <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
@@ -194,6 +194,9 @@
 </template>
 
 <script setup>
+import { NButton, NInput, useDialog } from "naive-ui";
+import { ask } from "../ask.js";
+const dialog = useDialog();
 import { computed, onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -318,7 +321,7 @@ async function restart() {
   const cap = Number(String(capInput.value).replace(/[,\s元]/g, ""));
   if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請填數字，例如 1000000"; return; }
   const started = (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0];
-  if (!window.confirm(restartConfirm(money(cap), started))) return;
+  if (!(await ask(dialog, restartConfirm(money(cap), started), { yes: "重新開始", danger: true }))) return;
   saving.value = true;
   try {
     await api.put("/paper", { capital: cap });

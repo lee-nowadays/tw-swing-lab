@@ -1,4 +1,9 @@
 <template>
+  <!-- 整個網站用 Naive UI 的元件（使用者 12/22 選的），深色淺色跟 theme.js 同一個開關 -->
+  <NConfigProvider :theme="isDark ? darkTheme : null" :theme-overrides="isDark ? darkOverrides : lightOverrides"
+    :locale="zhTW" :date-locale="dateZhTW">
+  <NGlobalStyle />
+  <NDialogProvider><NMessageProvider>
   <main>
     <RouterView />
   </main>
@@ -21,6 +26,8 @@
       <b v-if="todoCount" class="badge" :aria-label="`今天有 ${todoCount} 件事要你看`">{{ todoCount }}</b>
     </RouterLink>
   </nav>
+  </NMessageProvider></NDialogProvider>
+  </NConfigProvider>
 </template>
 
 <script setup>
@@ -28,6 +35,13 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
+import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
+  datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark,
+  tabsDark, zhTW } from "naive-ui";
+// 只帶網站有用到的元件的深色樣式（整包 darkTheme 太大，手機載入慢）
+const darkTheme = createTheme([autoCompleteDark, buttonDark, checkboxDark, datePickerDark, dialogDark, inputDark, inputNumberDark,
+  messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark]);
+import { darkOverrides, isDark, lightOverrides } from "./theme.js";
 
 const route = useRoute();
 // 每一頁同一個寬度（使用者 12/22：畫面寬度不一致）

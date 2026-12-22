@@ -1,7 +1,7 @@
 <template>
   <MeTabs />
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到資料：{{ error }} <button @click="load(true)">再試一次</button></div>
+  <div v-else-if="error" class="card error">讀不到資料：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else>
     <!-- 一句話：今天有沒有要你看的事（site.js todayTodo；市場首頁的今天卡、「我的」紅點同一套） -->
     <header class="verdict">
@@ -29,8 +29,8 @@
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
       <p class="plan">{{ registerText(registerKind) }}</p>
       <div class="acts">
-        <button class="primary" @click="router.push('/holdings')">照券商庫存登記</button>
-        <button @click="markRegistered">台股都登記完了</button>
+        <NButton type="primary" @click="router.push('/holdings')">照券商庫存登記</NButton>
+        <NButton @click="markRegistered">台股都登記完了</NButton>
       </div>
     </div>
     <!-- ETF 換檔規則現在的狀態：只是資訊，網站不對你真錢的 0050／00631L 出買賣卡（協調者裁定） -->
@@ -46,10 +46,10 @@
       <!-- 「待你確認有沒有照做」以前一直掛著卻沒地方按（獨立審查 c/d-10）：在這裡回答，記在網站上 -->
       <div v-if="settings.qqq_follow == null" class="acts follow">
         <span class="muted">你的 QQQ 有照這條規則做嗎？</span>
-        <button @click="settings.qqq_follow = true">有照做</button>
-        <button @click="settings.qqq_follow = false">沒有</button>
+        <NButton size="small" @click="settings.qqq_follow = true">有照做</NButton>
+        <NButton size="small" @click="settings.qqq_follow = false">沒有</NButton>
       </div>
-      <button v-else class="link small" @click="settings.qqq_follow = null">改答案</button>
+      <NButton v-else text type="primary" size="small" @click="settings.qqq_follow = null">改答案</NButton>
       <p class="muted plan">資料日期 {{ shortDate(data.us.date) }}（美股收盤，台灣時間隔天清晨更新）</p>
     </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
@@ -62,7 +62,7 @@
     <div v-if="planNow.legacyNote" class="card">
       <h2 class="inline">你之前選的配法已經拿掉</h2>
       <p class="plan">{{ planNow.legacyNote }}</p>
-      <div class="acts"><button @click="seenLegacyPlan">知道了</button></div>
+      <div class="acts"><NButton @click="seenLegacyPlan">知道了</NButton></div>
     </div>
 
     <!-- 你登記的持股：規則現在的狀態（只是資訊；第二批起個股、美股、QQQ／QLD／TQQQ 都不出賣出卡） -->
@@ -106,8 +106,10 @@
     <div class="card money">
       <label class="capital">
         <span>台股本金</span>
-        <input v-model="capital" type="number" inputmode="numeric" min="0" step="10000" :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'" />
-        <span class="muted">元</span>
+        <NInputNumber :value="capital === '' ? null : Number(capital)" :show-button="false" :min="0" clearable
+          :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'"
+          :format="fmtMoney" :parse="parseMoney" :input-props="{ inputmode: 'numeric', 'aria-label': '台股本金' }"
+          @update:value="(v) => (capital = v == null ? '' : v)"><template #prefix>NT$</template></NInputNumber>
       </label>
       <div class="plans">
         <strong class="legend">網站算數字用的配法</strong>
@@ -127,7 +129,9 @@
       <p class="muted plan">{{ planText }}本金存在網站上，換手機也一樣。</p>
       <label class="capital">
         <span>手續費折扣</span>
-        <input v-model.lazy="feeDiscount" type="number" inputmode="decimal" min="0.1" max="100" step="0.05" />
+        <NInputNumber :value="feeDiscount === '' ? null : Number(feeDiscount)" :show-button="false" :min="0.1" :max="100"
+          :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
+          @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
         <span class="muted">6 折填 0.6 或 6 都可以（在持倉頁記賣出時算費用用）</span>
       </label>
       <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
@@ -205,6 +209,10 @@
 </template>
 
 <script setup>
+import { NButton, NInputNumber, useDialog } from "naive-ui";
+import { ask } from "../ask.js";
+import { fmtMoney, parseMoney } from "../holdings.js";
+const dialog = useDialog();
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
@@ -333,7 +341,7 @@ const decide = computed(() => decisionsView(data.value?.decisions));
 const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
 const register = computed(() => registerKind.value !== null);
 function markRegistered() {
-  if (window.confirm(registerDoneConfirm(twHold.value.length))) settings.holdings_done = true;
+  ask(dialog, registerDoneConfirm(twHold.value.length), { yes: "都登記完了" }).then((ok) => { if (ok) settings.holdings_done = true; });
 }
 // 今天要做的事（標題、清單）：和市場首頁的今天卡、「我的」紅點同一套
 const todo = computed(() => todayTodo({

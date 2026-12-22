@@ -1,6 +1,6 @@
 <template>
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到選股表：{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else-if="error" class="card error">讀不到選股表：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk show-why">
     <header class="head">
       <h1>選股</h1>
@@ -8,29 +8,27 @@
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
-    <nav class="seg" role="tablist" aria-label="篩選">
-      <button v-for="p in presets" :key="p.k" role="tab" :aria-selected="preset === p.k" @click="setQ({ p: p.k })">
-        {{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></button>
-    </nav>
+    <NTabs :value="preset" type="line" class="ntabs" aria-label="篩選" @update:value="(k) => setQ({ p: k })">
+      <NTab v-for="p in presets" :key="p.k" :name="p.k">{{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></NTab>
+    </NTabs>
     <WatchGroups v-if="preset === 'watch'" />
     <p class="why">{{ current.why }}</p>
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
 
     <div class="filters">
-      <input v-model.trim="q" type="search" placeholder="代號或名稱" aria-label="搜尋股票" />
-      <select v-model="ind" aria-label="產業">
-        <option value="">全部產業</option>
-        <option v-for="g in industries" :key="g" :value="g">{{ g }}</option>
-      </select>
-      <label><input v-model="liquidOnly" type="checkbox" /> 只看日均成交 5,000 萬以上</label>
-      <label><input v-model="withEtf" type="checkbox" /> 含 ETF</label>
+      <NInput v-model:value="q" clearable placeholder="代號或名稱" class="fq" :input-props="{ 'aria-label': '搜尋股票', type: 'search' }" />
+      <NSelect v-model:value="ind" :options="indOptions" filterable class="fsel" aria-label="產業" />
+      <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
+      <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
     </div>
 
     <div class="card">
-      <nav class="seg small" role="tablist" aria-label="欄位">
-        <button v-for="v in views" :key="v[0]" role="tab" :aria-selected="view === v[0]" @click="setQ({ v: v[0] })">{{ v[1] }}</button>
+      <nav class="colbar" aria-label="欄位">
+        <NRadioGroup :value="view" size="small" @update:value="(v) => setQ({ v })">
+          <NRadioButton v-for="v in views" :key="v[0]" :value="v[0]">{{ v[1] }}</NRadioButton>
+        </NRadioGroup>
         <span class="count muted">{{ N(rows.length, 0) }} 檔
-          <button v-if="phone" class="link allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</button></span>
+          <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
       <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh" sticky :compact="phone && !allCols"
@@ -45,6 +43,8 @@
 </template>
 
 <script setup>
+import { NButton, NCheckbox, NInput, NRadioButton, NRadioGroup, NSelect, NTab, NTabs, useMessage } from "naive-ui";
+const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
@@ -110,20 +110,21 @@ const liquidOnly = ref(true);
 const withEtf = ref(false);
 vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
 
+const indOptions = computed(() => [{ label: "全部產業", value: "" }, ...industries.value.map((g) => ({ label: g, value: g }))]);
 const industries = computed(() => [...new Set(S0.value.rows.filter((r) => !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
 const rows = computed(() => {
   const p = current.value;
-  const text = q.value.toUpperCase();
+  const text = (q.value || "").trim().toUpperCase();
   return S0.value.rows.filter((r) =>
     p.f(r) && (p.any || withEtf.value || !r.etf) && (p.any || !liquidOnly.value || r.to >= 0.5)
     && (!ind.value || r.ind === ind.value)
-    && (!text || r.id.startsWith(text) || (r.n || "").includes(q.value)));
+    && (!text || r.id.startsWith(text) || (r.n || "").includes((q.value || "").trim())));
 });
 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k });
 const star = { h: "", l: true, g: (r) => r.id, f: (v) => (watch.ids.includes(v) ? "★" : "☆"),
   c: (v) => (watch.ids.includes(v) ? "on" : ""), aria: (r) => `${r.n} 加入或移出自選`,
-  click: (r) => toggleWatch(r.id).catch((e) => alert(`自選沒存成功：${e.message}`)) };
+  click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) };
 const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` };
 const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
 const colsBy = {
@@ -170,10 +171,9 @@ const sortCol = computed(() => {
 
 <style scoped>
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: 0.88rem; }
-.filters input[type="search"] { width: 150px; }
-.filters select { width: auto; max-width: 220px; }
-.filters input[type="checkbox"] { width: auto; margin: 0; }
-.filters label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.filters .fq { width: 160px; }
+.filters .fsel { width: 200px; }
+.colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: 0.82rem; }
 @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }

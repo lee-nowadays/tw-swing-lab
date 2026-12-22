@@ -7,7 +7,7 @@
     <p v-if="page" class="muted">{{ page.intro }}</p>
   </header>
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <button @click="load(true)">再試一次</button></div>
+  <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else-if="page">
     <p v-if="page.placeholder" class="banner">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
 
@@ -55,6 +55,7 @@
 </template>
 
 <script setup>
+import { NButton } from "naive-ui";
 import { onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
 import Terms from "../components/Terms.vue";

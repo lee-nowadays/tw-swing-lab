@@ -1,41 +1,57 @@
 <!-- 自選股的組：點一組切換，☆ 加進、移出的是現在這一組；可以新增、改名、刪掉 -->
 <template>
   <div class="wg">
-    <div class="tabs" role="tablist" aria-label="自選股的組">
-      <button v-for="(l, i) in watch.lists" :key="l.name" role="tab" :aria-selected="i === watch.cur" :class="{ on: i === watch.cur }"
-        @click="pickList(i)">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></button>
-      <button class="add" @click="add">＋ 新的一組</button>
-    </div>
-    <div v-if="watch.lists.length" class="ops">
+    <NTabs :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
+      <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
+    </NTabs>
+    <div class="ops">
       <span class="muted">☆ 會加到「{{ watch.name }}」</span>
-      <button class="link" @click="rename">改名</button>
-      <button v-if="watch.lists.length > 1" class="link danger" @click="remove">刪掉這組</button>
+      <NButton text type="primary" size="small" @click="openEdit('add')">＋ 新的一組</NButton>
+      <NButton text size="small" @click="openEdit('rename')">改名</NButton>
+      <NPopconfirm v-if="watch.lists.length > 1" positive-text="刪掉" negative-text="取消" @positive-click="run(() => removeList(watch.cur))">
+        <template #trigger><NButton text type="error" size="small">刪掉這組</NButton></template>
+        刪掉「{{ watch.name }}」這組（{{ watch.ids.length }} 檔）？股票本身不受影響。
+      </NPopconfirm>
+    </div>
+    <div v-if="editing" class="edit">
+      <NInput ref="nameEl" v-model:value="name" size="small" maxlength="20" :placeholder="editing === 'add' ? '新的一組叫什麼？例如 ETF、觀察中' : '新的名字'"
+        @keyup.enter="saveEdit" />
+      <NButton type="primary" size="small" @click="saveEdit">{{ editing === "add" ? "新增" : "改名" }}</NButton>
+      <NButton size="small" @click="editing = ''">取消</NButton>
     </div>
     <p v-if="err" class="error small">{{ err }}</p>
   </div>
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
+import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
 import { addList, pickList, removeList, renameList, watch } from "./market/data.js";
 
 const err = ref("");
+const editing = ref("");
+const name = ref("");
+const nameEl = ref(null);
 const run = async (fn) => { err.value = ""; try { await fn(); } catch (e) { err.value = `沒存成功：${e.message}`; } };
-const add = () => { const n = window.prompt("新的一組叫什麼？例如「ETF」「觀察中」"); if (n) run(() => addList(n)); };
-const rename = () => { const n = window.prompt("改成什麼名字？", watch.name); if (n && n !== watch.name) run(() => renameList(watch.cur, n)); };
-const remove = () => {
-  if (window.confirm(`刪掉「${watch.name}」這組（${watch.ids.length} 檔）？股票本身不受影響。`)) run(() => removeList(watch.cur));
-};
+async function openEdit(kind) {
+  editing.value = kind;
+  name.value = kind === "rename" ? watch.name : "";
+  await nextTick();
+  nameEl.value?.focus();
+}
+async function saveEdit() {
+  const n = name.value.trim();
+  if (!n) return;
+  if (editing.value === "add") await run(() => addList(n));
+  else if (n !== watch.name) await run(() => renameList(watch.cur, n));
+  if (!err.value) editing.value = "";
+}
 </script>
 
 <style scoped>
-.wg { display: grid; gap: 6px; margin-bottom: 8px; }
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.tabs button { white-space: nowrap; border-radius: 999px; padding: 6px 12px; font-size: 0.88rem; }
-.tabs button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
-.tabs .cnt { margin-left: 6px; opacity: 0.8; font-size: 0.8rem; }
-.tabs .add { color: var(--accent); }
-.ops { display: flex; gap: 12px; align-items: baseline; font-size: 0.85rem; flex-wrap: wrap; }
-.danger { color: var(--up); }
+.wg { display: grid; gap: 8px; margin-bottom: 8px; }
+.cnt { margin-left: 6px; opacity: 0.7; font-size: 0.8rem; }
+.ops { display: flex; gap: 14px; align-items: center; font-size: 0.85rem; flex-wrap: wrap; }
+.edit { display: flex; gap: 8px; align-items: center; }
 .small { font-size: 0.82rem; margin: 0; }
 </style>

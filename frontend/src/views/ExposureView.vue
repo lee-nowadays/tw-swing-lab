@@ -1,11 +1,11 @@
 <template>
   <MeTabs />
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>部位分析</h1>
-      <button class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
+      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
       <p class="muted">市值和賺賠用 {{ closeDates }} 收盤；連動、波動、產業用 {{ md(scr?.date) }} 的選股資料。台股和美股分開算。</p>
     </header>
     <StaleNote :date="scr?.date" what="選股資料" />
@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { NButton } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 import { explain } from "../explain.js";
 import { api } from "../api.js";
