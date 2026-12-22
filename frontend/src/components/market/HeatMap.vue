@@ -59,7 +59,7 @@ function show(e, name, i, v) {
 /* 表格撐滿卡片寬度、不出現橫向捲軸（使用者 12/22：白色捲軸壓到說明字） */
 .hm { position: relative; }
 table { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; }
-col.n { width: 6.5em; }
+col.n { width: 7.5em; }
 col.v { width: 3.2em; }
 td { padding: 0; border: 0; }
 td.n { padding-right: 8px; font-size: var(--fs-small); white-space: nowrap; text-align: left; overflow: hidden; text-overflow: ellipsis; }

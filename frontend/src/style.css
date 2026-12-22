@@ -98,7 +98,8 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-micro); }
 /* 瀏覽器自己的搜尋清除鈕：Naive 已經有一個，不要兩個（使用者 12/22） */
 input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
 /* 日期欄的月曆圖示看得出來（使用者 12/22：不明顯） */
-.n-date-picker .n-input__suffix .n-base-icon, .n-date-picker .n-input__suffix .n-icon { color: var(--accent); font-size: 18px; }
+.n-date-picker .n-input__suffix, .n-date-picker .n-input__suffix .n-base-icon, .n-date-picker .n-input__suffix .n-icon,
+.n-date-picker .n-base-clear__placeholder .n-base-icon { color: var(--accent) !important; font-size: 18px; }
 
 /* 大螢幕整體放大一點（使用者 12/22：桌機左右空太多、字太小） */
 @media (min-width: 1600px) { html { font-size: 17px; } }
