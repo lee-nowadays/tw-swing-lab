@@ -1,15 +1,23 @@
 name: 下載資料
 
 # 只能手動執行（Actions → 下載資料 → Run workflow），沒有排程。
-# 免費版 FinMind 每小時 600 次，完整下載約 6～7 小時；GitHub 一次最多 6 小時，
-# 所以每次最多跑 5 小時 20 分，沒抓完就把進度存起來，再按一次會從斷點繼續。
-# 抓完時把資料庫壓縮後放在這次執行的 Artifacts（保留 90 天）。
+# 預設只把已存好的資料庫（下載進度的快取）加密壓縮成下載檔，幾分鐘就好。
+# 勾「補抓新資料」才會呼叫 FinMind：免費版每小時 600 次，補幾天約要好幾個小時；
+# GitHub 一次最多 6 小時，每次最多跑 5 小時 20 分，沒抓完就把進度存起來，再按一次會接著抓。
+#
+# repo 是公開的，Artifacts 任何人都能下載，而 FinMind 的資料不得轉散布，
+# 所以資料庫一律用 repo secret DB_ZIP_PASSWORD 加密（7z、AES-256、連檔名一起加密），
+# 沒設這個 secret 就不上傳。下載後用 7-Zip 輸入同一個密碼解壓縮。
 
 on:
   workflow_dispatch:
     inputs:
+      update:
+        description: "補抓新資料（會呼叫 FinMind，可能要好幾個小時）"
+        type: boolean
+        default: false
       fresh:
-        description: "從頭重抓（不接上次的進度）"
+        description: "從頭重抓（不接上次的進度，約 6～7 小時，要按兩次）"
         type: boolean
         default: false
 
@@ -34,6 +42,15 @@ jobs:
       - name: 安裝
         run: pip install -e .
 
+      - name: 檢查加密密碼
+        env:
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: |
+          if [ -z "$DB_ZIP_PASSWORD" ]; then
+            echo "### 沒有設定 DB_ZIP_PASSWORD，不產生下載檔（repo 是公開的，資料庫不能不加密就上傳）" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: 接上次的進度
         if: ${{ !inputs.fresh }}
         uses: actions/cache/restore@v4
@@ -46,7 +63,18 @@ jobs:
         id: download
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          RUN_DOWNLOAD: ${{ inputs.update || inputs.fresh }}
         run: |
+          if [ "$RUN_DOWNLOAD" != "true" ]; then
+            if [ -f data/twswing.sqlite ]; then
+              echo "done=true" >> "$GITHUB_OUTPUT"
+              echo "saved=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "### 沒有存好的資料庫，請勾「補抓新資料」或「從頭重抓」再跑" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "saved=true" >> "$GITHUB_OUTPUT"
           set +e
           timeout --signal=INT 320m python -m twswing.data.download
           code=$?
@@ -55,7 +83,7 @@ jobs:
             echo "done=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" -eq 124 ] || [ "$code" -eq 130 ]; then
             echo "done=false" >> "$GITHUB_OUTPUT"
-            echo "### 還沒抓完，進度已存起來，再按一次 Run workflow 會接著抓" >> "$GITHUB_STEP_SUMMARY"
+            echo "### 還沒抓完，進度已存起來，再按一次 Run workflow（勾「補抓新資料」）會接著抓" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "done=false" >> "$GITHUB_OUTPUT"
             exit "$code"
@@ -66,20 +94,26 @@ jobs:
         run: python -c "import sqlite3; c = sqlite3.connect('data/twswing.sqlite'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.execute('PRAGMA journal_mode=DELETE'); c.close()"
 
       - name: 存進度
-        if: ${{ always() && hashFiles('data/twswing.sqlite') != '' }}
+        if: ${{ always() && steps.download.outputs.saved == 'true' && hashFiles('data/twswing.sqlite') != '' }}
         uses: actions/cache/save@v4
         with:
           path: data/twswing.sqlite
           key: twswing-db-${{ github.run_id }}
 
-      - name: 壓縮
+      - name: 加密壓縮
         if: ${{ steps.download.outputs.done == 'true' }}
+        env:
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
         run: |
-          (cd data && zip -q twswing.sqlite.zip twswing.sqlite)
+          command -v 7z >/dev/null || sudo apt-get install -y -qq p7zip-full
+          7z a -t7z -mhe=on -mx=5 "-p$DB_ZIP_PASSWORD" data/twswing.sqlite.7z ./data/twswing.sqlite > /dev/null
+          7z t "-p$DB_ZIP_PASSWORD" data/twswing.sqlite.7z > /dev/null
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import sqlite3
           c = sqlite3.connect("data/twswing.sqlite")
-          print("### 下載完成")
+          print("### 資料庫已加密壓縮（用 DB_ZIP_PASSWORD 解壓縮）")
+          last = c.execute("SELECT MAX(date) FROM prices WHERE stock_id = 'TAIEX'").fetchone()[0]
+          print(f"- 日K 最後一天：{last}")
           for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"):
               n = c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
               print(f"- {t}: {n:,} 筆")
@@ -89,7 +123,7 @@ jobs:
         if: ${{ steps.download.outputs.done == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: twswing-sqlite
-          path: data/twswing.sqlite.zip
-          retention-days: 90
+          name: twswing-sqlite-encrypted
+          path: data/twswing.sqlite.7z
+          retention-days: 30
           compression-level: 0
