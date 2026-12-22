@@ -33,24 +33,12 @@
         <NButton @click="markRegistered">台股都登記完了</NButton>
       </div>
     </div>
-    <!-- ETF 換檔規則現在的狀態：只是資訊，網站不對你真錢的 0050／00631L 出買賣卡（協調者裁定） -->
-    <div class="card">
-      <h2 class="inline">{{ rule.title }}</h2>
-      <p class="plan">{{ rule.line }}</p>
-      <p class="muted plan">{{ rule.dateText }}</p>
-    </div>
-    <!-- QQQ 200 日線規則現在的狀態：一樣只是資訊（第二批：不再出 QQQ 的買進卡） -->
-    <div v-if="data.us" class="card">
-      <h2 class="inline">{{ usRule.title }} <span class="chip">{{ followText }}</span></h2>
-      <p class="plan">{{ usRule.line }}</p>
-      <!-- 「待你確認有沒有照做」以前一直掛著卻沒地方按（獨立審查 c/d-10）：在這裡回答，記在網站上 -->
-      <div v-if="settings.qqq_follow == null" class="acts follow">
-        <span class="muted">你的 QQQ 有照這條規則做嗎？</span>
-        <NButton size="small" @click="settings.qqq_follow = true">有照做</NButton>
-        <NButton size="small" @click="settings.qqq_follow = false">沒有</NButton>
-      </div>
-      <NButton v-else text type="primary" size="small" @click="settings.qqq_follow = null">改答案</NButton>
-      <p class="muted plan">資料日期 {{ shortDate(data.us.date) }}（美股收盤，台灣時間隔天清晨更新）</p>
+    <!-- 兩條規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做） -->
+    <div class="card rules">
+      <strong>規則現在怎麼說</strong>
+      <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
+      <p v-if="data.us" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
+      <p class="muted small">這是規則算出來的狀態，不是買賣建議；上面的投入試算已經照這個狀態分。</p>
     </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
     <details v-if="notes.length" class="card notes">
@@ -65,6 +53,9 @@
       <div class="acts"><NButton @click="seenLegacyPlan">知道了</NButton></div>
     </div>
 
+    <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
+    <details class="card more">
+      <summary>更多：本金和風險、個股候選、市場狀態、名詞說明</summary>
     <!-- 你登記的持股：規則現在的狀態（只是資訊；第二批起個股、美股、QQQ／QLD／TQQQ 都不出賣出卡） -->
     <template v-if="holdingRules.length">
       <h2>你登記的持股 <span class="count">規則現在的狀態</span></h2>
@@ -129,10 +120,10 @@
       <p class="muted plan">{{ planText }}本金存在網站上，換手機也一樣。</p>
       <label class="capital">
         <span>手續費折扣</span>
-        <NInputNumber :value="feeDiscount === '' ? null : Number(feeDiscount)" :show-button="false" :min="0.1" :max="100"
+        <NInputNumber :value="feeDiscount === '' ? null : Math.round(Number(feeDiscount) * 100) / 10" :show-button="false" :min="1" :max="10"
           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
           @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
-        <span class="muted">6 折填 0.6 或 6 都可以（在持倉頁記賣出時算費用用）</span>
+        <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
       </label>
       <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
       <div v-if="exposure" class="riskbox">
@@ -204,6 +195,7 @@
         <dt>張、零股</dt><dd>1 張＝1,000 股；不到 1,000 股叫零股。</dd>
         <dt>除息</dt><dd>公司發現金股利那天，股價會少掉股利那麼多，不是真的跌。網站看停損價時會跟著調。</dd>
       </dl>
+    </details>
     </details>
   </template>
 </template>
@@ -328,7 +320,6 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 // ---------- 規則的狀態（只是資訊） ----------
 const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
-const followText = computed(() => (settings.qqq_follow === true ? "你說有照做" : settings.qqq_follow === false ? "你說沒有照做" : "待你確認有沒有照做"));
 const usRule = computed(() => {
   const u = data.value?.us;
   return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed);
@@ -426,9 +417,12 @@ const markets = computed(() => {
 </script>
 
 <style scoped>
-.follow { flex-wrap: wrap; }
-.follow .muted { flex-basis: 100%; }
-.follow button { white-space: nowrap; }
+.rules { display: grid; gap: 6px; }
+.rules p { margin: 0; }
+.rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: 0.85rem; }
+.rules .small { font-size: 0.8rem; }
+.more > summary { cursor: pointer; font-weight: 600; }
+.more[open] > summary { margin-bottom: 8px; }
 .mine { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; color: var(--text); }
 .mine strong { font-size: 1.4rem; grid-column: 1; }
 .mine .mk { grid-column: 1 / -1; }

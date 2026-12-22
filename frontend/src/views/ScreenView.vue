@@ -107,7 +107,8 @@ function setQ(x) {
 const q = ref("");
 const ind = ref(route.query.ind || "");
 const liquidOnly = ref(true);
-const withEtf = ref(false);
+// 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
+const withEtf = ref(!!route.query.etf);
 vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
 
 const indOptions = computed(() => [{ label: "全部產業", value: "" }, ...industries.value.map((g) => ({ label: g, value: g }))]);

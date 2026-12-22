@@ -38,3 +38,12 @@ def test_bad_entries():
         derive([{"id": 1, "kind": "cost_adjust", "date": "2025-01-01", "price": 10}])
     with pytest.raises(ValueError):
         derive([{"id": 1, "kind": "what", "date": "2025-01-01"}])
+
+
+def test_open_always_first():
+    """轉倉後補登一筆比開帳日期還早的調整成本：開帳照樣算在最前面，不會被拒。"""
+    r = derive([
+        {"id": 1, "kind": "open", "date": "2026-12-22", "shares": 1000, "price": 150},
+        {"id": 2, "kind": "cost_adjust", "date": "2025-01-01", "price": 120},
+    ])
+    assert r["shares"] == 1000 and r["cost"] == pytest.approx(120)

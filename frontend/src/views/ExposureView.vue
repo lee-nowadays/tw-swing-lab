@@ -5,7 +5,7 @@
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>部位分析</h1>
-      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
+      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
       <p class="muted">市值和賺賠用 {{ closeDates }} 收盤；連動、波動、產業用 {{ md(scr?.date) }} 的選股資料。台股和美股分開算。</p>
     </header>
     <StaleNote :date="scr?.date" what="選股資料" />
@@ -20,11 +20,11 @@
           <div class="d"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（扣掉賣出費用的估計<template v-if="missing.length">；{{ missing.join("、") }} 缺價沒算</template>）</div></div>
         <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ N(expo.times, 2) }} 倍</div>
           <div class="d">大盤跌 10%，帳面大約少 {{ N(expo.exposure * 0.1 / 1e4, 1) }} 萬（槓桿 ETF 算 2 倍，和今天頁同一個算法）</div></div>
-        <div class="tile"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ N(vol, 0) }}%</div>
+        <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ N(vol, 0) }}%</div>
           <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估</div></div>
-        <div class="tile"><div class="k">前三大占比（集中度）</div><div class="v">{{ N(top3, 0) }}%</div>
+        <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ N(top3, 0) }}%</div>
           <div class="d">{{ top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
-        <div class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(above50, 0) }}%</div>
+        <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ N(above50, 0) }}%</div>
           <div class="d">照市值算，有多少部位還在上升趨勢</div></div>
       </div>
 

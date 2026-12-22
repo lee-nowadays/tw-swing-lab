@@ -22,3 +22,9 @@
 .mk .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); margin: 0 0 4px; }
 .mk .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .mk .list { padding-left: 20px; margin: 6px 0 0; font-size: 0.9rem; line-height: 1.6; }
+
+/* 次要的數字小卡：按「看更多」才出來（使用者 12/22：數據太多不知道看什麼） */
+.mk .tile.more { display: none; }
+.mk.show-why .tile.more { display: block; }
+.mk .more-card { display: none; }
+.mk.show-why .more-card { display: block; }

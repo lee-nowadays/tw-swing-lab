@@ -25,6 +25,11 @@
       <span>我的</span>
       <b v-if="todoCount" class="badge" :aria-label="`今天有 ${todoCount} 件事要你看`">{{ todoCount }}</b>
     </RouterLink>
+    <!-- 深色／淺色：跟系統、深色、淺色輪流切（存在這台裝置）；放在底下，每一頁都按得到 -->
+    <button class="mode" :aria-label="`外觀：${MODE[theme.mode]}，按一下換`" @click="nextMode">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" /></svg>
+      <span>{{ MODE[theme.mode] }}</span>
+    </button>
   </nav>
   </NMessageProvider></NDialogProvider>
   </NConfigProvider>
@@ -37,11 +42,13 @@ import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
   datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark,
-  tabsDark, zhTW } from "naive-ui";
+  tabsDark, zhTW, commonDark } from "naive-ui";
 // 只帶網站有用到的元件的深色樣式（整包 darkTheme 太大，手機載入慢）
-const darkTheme = createTheme([autoCompleteDark, buttonDark, checkboxDark, datePickerDark, dialogDark, inputDark, inputNumberDark,
-  messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark]);
-import { darkOverrides, isDark, lightOverrides } from "./theme.js";
+const darkTheme = { ...createTheme([autoCompleteDark, buttonDark, checkboxDark, datePickerDark, dialogDark, inputDark, inputNumberDark,
+  messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark]), name: "dark", common: commonDark };
+import { darkOverrides, isDark, lightOverrides, setMode, theme } from "./theme.js";
+const MODE = { auto: "跟系統", dark: "深色", light: "淺色" };
+const nextMode = () => setMode({ auto: "dark", dark: "light", light: "auto" }[theme.mode] || "auto");
 
 const route = useRoute();
 // 每一頁同一個寬度（使用者 12/22：畫面寬度不一致）
@@ -62,6 +69,9 @@ onMounted(async () => {
   height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line); }
+.tabs .mode { flex: 0 0 64px; border: 0; background: none; border-radius: 0; padding: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 0.7rem; }
+.tabs .mode svg { width: 20px; height: 20px; }
 .tabs a { position: relative; flex: 1; max-width: 300px; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 3px; color: var(--muted); font-size: 0.75rem; }
 .tabs a.on { color: var(--text); font-weight: 600; }

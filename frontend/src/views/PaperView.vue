@@ -29,6 +29,22 @@
         </table>
       </template>
       <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
+      <NButton v-if="!setupOpen" size="small" secondary class="setbtn" @click="setupOpen = true">改開始日期或本金</NButton>
+      <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
+      <form v-if="setupOpen" class="setup" @submit.prevent="restart">
+        <label>從哪天開始
+          <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
+            :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
+        <label>本金
+          <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
+            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"><template #prefix>NT$</template></NInputNumber></label>
+        <div class="setbtns">
+          <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
+          <NButton @click="setupOpen = false">取消</NButton>
+        </div>
+        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。舊的一輪留在資料庫，不再顯示。</p>
+        <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
+      </form>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
@@ -164,17 +180,6 @@
     </div>
     <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，{{ backtestSource }}模擬帳戶跑一兩個月後可以拿來對照。</p>
 
-    <h2>本金</h2>
-    <div class="card">
-      <form class="cap" @submit.prevent="restart">
-        <label for="cap">本金（元）</label>
-        <NInput id="cap" v-model:value="capInput" :input-props="{ inputmode: 'numeric' }" class="capin"><template #prefix>NT$</template></NInput>
-        <NButton attr-type="submit" :loading="saving">用這個本金重新開始</NButton>
-      </form>
-      <p class="muted small">重新開始時，每個帳戶都從下一次每天更新的收盤重來，舊的紀錄留在資料庫但不再顯示；網站帳戶的起點也會跟模擬實驗登記的起點對不上。模擬實驗還在跑的期間，最好不要按。只換上面看哪一種配法不會重來。</p>
-      <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
-    </div>
-
     <details class="card how">
       <summary>模擬怎麼算、數字從哪來</summary>
       <p class="muted">{{ paperSource }}</p>
@@ -194,7 +199,10 @@
 </template>
 
 <script setup>
-import { NButton, NInput, useDialog } from "naive-ui";
+import { NButton, NDatePicker, NInputNumber, useDialog } from "naive-ui";
+import { ymdLocal } from "../dates.js";
+import { todayTaipei } from "../when.js";
+import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
 import { computed, onMounted, ref } from "vue";
@@ -214,7 +222,6 @@ const d = ref(null);
 const loading = ref(true);
 const error = ref("");
 const main = ref("half");
-const capInput = ref("");
 const saving = ref(false);
 const saveMsg = ref("");
 const saveErr = ref(false);
@@ -303,7 +310,8 @@ async function load() {
   try {
     d.value = await api.get("/paper");
     main.value = d.value.config.main;
-    capInput.value = String(d.value.config.capital);
+    capNum.value = d.value.config.capital;
+    startOn.value = d.value.config.start_on || null;
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -317,16 +325,21 @@ async function choose(id) {
   try { await api.put("/paper", { main: id }); } catch { /* 只是記住先看哪個，存不了下次再選就好 */ }
 }
 
+const setupOpen = ref(false);
+const startOn = ref(null);
+const capNum = ref(null);
+const badStart = (ts) => { const x = ymdLocal(ts); return x > todayTaipei() || x < (d.value?.config?.earliest_start || "2025-10-01"); };
 async function restart() {
-  const cap = Number(String(capInput.value).replace(/[,\s元]/g, ""));
-  if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請填數字，例如 1000000"; return; }
+  const cap = Number(capNum.value);
+  if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請填本金，例如 1,000,000"; return; }
   const started = (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0];
   if (!(await ask(dialog, restartConfirm(money(cap), started), { yes: "重新開始", danger: true }))) return;
   saving.value = true;
   try {
-    await api.put("/paper", { capital: cap });
+    await api.put("/paper", { capital: cap, start_on: startOn.value || null });
     saveErr.value = false;
-    saveMsg.value = "好了，下一次每天更新（交易日 18:30）會用新本金開始。";
+    setupOpen.value = false;
+    saveMsg.value = "";
     await load();
   } catch (e) {
     saveErr.value = true;
@@ -348,6 +361,11 @@ onMounted(() => {
 .head p { margin: 0 4px 12px; }
 .status { display: grid; gap: 8px; }
 .status p { margin: 0; line-height: 1.5; }
+.setbtn { justify-self: start; }
+.setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.setup label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.setup .setbtns { display: flex; gap: 8px; align-items: end; }
+.setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl tr { cursor: pointer; }
 .stbl tr.sel td { font-weight: 600; }

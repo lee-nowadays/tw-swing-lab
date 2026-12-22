@@ -641,6 +641,33 @@ def add_entry(hid: int, body: EntryIn):
     return list_entries(hid)
 
 
+class EntryEdit(BaseModel):
+    date: str = Field(min_length=10, max_length=10)
+    shares: int | None = Field(default=None, ge=0)
+    price: float | None = Field(default=None, ge=0)
+    fee: float | None = Field(default=None, ge=0)
+    amount: float | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=200)
+
+
+@app.put("/api/holdings/{hid}/entries/{eid}", dependencies=[Depends(check_key)])
+def edit_entry(hid: int, eid: int, body: EntryEdit):
+    """改一筆明細（種類不能改；賣出要從賣出紀錄改）。改完重算，算不通就整筆不存。"""
+    try:
+        with engine().begin() as conn:
+            row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
+                               .where(db.holding_entries.c.holding_id == hid)).mappings().first()
+            if row is None:
+                raise HTTPException(404, "找不到這筆明細")
+            if row["kind"] == "sell":
+                raise HTTPException(422, "賣出的明細要從「賣出紀錄」改")
+            conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(**body.model_dump()))
+            apply_entries(conn, hid)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return list_entries(hid)
+
+
 @app.delete("/api/holdings/{hid}/entries/{eid}", dependencies=[Depends(check_key)])
 def delete_entry(hid: int, eid: int):
     try:
@@ -839,6 +866,7 @@ def portfolio_detail(pid: str):
 class PaperIn(BaseModel):
     main: str | None = Field(default=None, max_length=20)  # 網站先顯示哪個配法
     capital: float | None = Field(default=None, gt=0)  # 改本金＝重新開始一輪
+    start_on: str | None = Field(default=None, max_length=10)  # 從哪天開始模擬（空白＝下次更新那天）
 
 
 def core_weight() -> float:
@@ -891,7 +919,8 @@ def forward():
 @app.put("/api/paper", dependencies=[Depends(check_key)])
 def write_paper(body: PaperIn):
     try:
-        cfg = paper_account.set_config(engine(), main=body.main, capital=body.capital)
+        cfg = paper_account.set_config(engine(), main=body.main, capital=body.capital, start_on=body.start_on or None,
+                                       today=datetime.now(TAIPEI).date().isoformat())
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"capital": cfg["capital"], "main": cfg["main"], "round": cfg["round"]}

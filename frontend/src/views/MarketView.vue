@@ -4,7 +4,7 @@
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>{{ headline }}</h1>
-      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
+      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
@@ -30,12 +30,12 @@
         <div class="tile"><div class="k">外資 / 投信（億元）</div>
           <div class="v"><span :class="cls(last(F.foreign))">{{ S(last(F.foreign), 0) }}</span> / <span :class="cls(last(F.trust))">{{ S(last(F.trust), 0) }}</span></div>
           <div class="d">自營商 <span :class="cls(last(F.dealer))">{{ S(last(F.dealer), 0) }}</span></div></div>
-        <div class="tile"><div class="k">上漲 / 下跌家數</div>
+        <div class="tile more"><div class="k">上漲 / 下跌家數</div>
           <div class="v"><span class="pos">{{ N(B.adv.at(-1), 0) }}</span> / <span class="neg">{{ N(B.dec.at(-1), 0) }}</span></div>
           <div class="d">上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%・漲停 {{ N(B.limit_up.at(-1), 0) }} 家</div></div>
-        <div class="tile"><div class="k">52 週新高 − 新低</div><div class="v" :class="cls(netHL)">{{ S(netHL, 0) }}</div>
+        <div class="tile more"><div class="k">52 週新高 − 新低</div><div class="v" :class="cls(netHL)">{{ S(netHL, 0) }}</div>
           <div class="d">新高 {{ B.new_high.at(-1) }}、新低 {{ B.new_low.at(-1) }}・5 天前新低 {{ B.new_low.at(-6) }}</div></div>
-        <div class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div>
+        <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div>
           <div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
       </div>
       <div class="card"><h3>加權指數 vs 一般股票</h3>

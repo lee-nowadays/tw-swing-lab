@@ -288,6 +288,12 @@ def test_holding_entries_transfer_and_adjust(client):
     assert client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "sell", "date": "2026-01-01", "shares": 1}).status_code == 422
     bad = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "buy", "date": "2026-01-01", "shares": 0, "price": 1})
     assert bad.status_code == 422
+    # 改一筆明細：開帳改成 1200 股
+    op = next(e["id"] for e in r["entries"] if e["kind"] == "open")
+    ed = client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 1200, "price": 100}).json()
+    assert ed["summary"]["shares"] == 1700
+    assert client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 0, "price": 100}).status_code == 422
+    client.put(f"/api/holdings/{hid}/entries/{op}", headers=h, json={"date": "2025-01-02", "shares": 1000, "price": 100})
     # 刪掉轉入那筆：回到 1000 股
     tr = next(e["id"] for e in r["entries"] if e["kind"] == "transfer_in")
     assert client.delete(f"/api/holdings/{hid}/entries/{tr}", headers=h).json()["summary"]["shares"] == 1000
@@ -383,6 +389,26 @@ def test_paper_restart_and_main(client, engine):
     # 舊的一輪留在資料庫（四個帳戶：七成跟規則、三成 0050 已拿掉）
     assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 4
     paper.set_config(engine, main="stocks")
+
+
+def test_paper_start_date_replays(engine, tmp_path):
+    """使用者 12/22：模擬帳戶可以自己選從哪天開始、多少本金；下次每天更新從那天照規則重算到最新。"""
+    eng = copy_engine(engine, tmp_path)
+    import pytest as _pt
+    with _pt.raises(ValueError):
+        paper.set_config(eng, capital=300_000, start_on="2020-01-01", today="2026-12-16")
+    with _pt.raises(ValueError):
+        paper.set_config(eng, capital=300_000, start_on="2027-01-01", today="2026-12-16")
+    cfg = paper.set_config(eng, capital=300_000, start_on="2026-11-02", today="2026-12-16")
+    assert cfg["start_on"] == "2026-11-02" and cfg["capital"] == 300_000
+    daily.compute_and_store(eng, "2026-12-16")
+    v = paper.view(eng, 0.7)
+    acc = {a["id"]: a for a in v["accounts"]}
+    assert "2026-11-02" <= acc["half"]["started_on"] < "2026-11-10"
+    assert len(acc["half"]["curve"]) > 10
+    assert v["config"]["start_on"] == "2026-11-02"
+    # 只改本金、不填日期：照舊從下次更新那天開始
+    assert "start_on" not in paper.set_config(eng, capital=400_000)
 
 
 # ---------- 漏跑保護、不完整日、資料新鮮度 ----------
