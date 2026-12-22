@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from twswing.web import daily, db  # noqa: E402
 from twswing.web.api import app  # noqa: E402
 
-last = sqlite3.connect(full).execute("SELECT MAX(date) FROM prices").fetchone()[0]
+last = sqlite3.connect(full).execute("SELECT MAX(date) FROM prices WHERE stock_id = '2330' AND volume > 0").fetchone()[0]  # 最後一個收齊的日子（試用回報：12/17 沒收齊）
 eng = db.get_engine()
 daily.bootstrap(full, engine=eng, until=last)
 days = sorted(db.read_df(eng, db.select(db.prices.c.date).where(db.prices.c.stock_id == daily.MARKET_ID)

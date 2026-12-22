@@ -89,6 +89,7 @@ def newbie(p, size):
     persona_tour(p, persona, size)
     go(p, "/")
     for name in ["我的", "選股", "個股", "市場"]:
+        go(p, "/today")
         try_(persona, size, f"點底下分頁「{name}」", p, lambda n=name: p.get_by_role("link", name=n).first.click())
     go(p, "/today")
     try_(persona, size, "打開代定清單", p, lambda: p.locator("details.decide summary").click())
