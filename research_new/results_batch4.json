@@ -1,0 +1,886 @@
+{
+ "TW 0050 一直抱": {
+  "trades": 1,
+  "all": {
+   "cagr": 21.6,
+   "mdd": -34.0,
+   "sharpe": 1.04,
+   "mar": 0.64
+  },
+  "is": {
+   "cagr": 19.8,
+   "mdd": -28.2,
+   "sharpe": 1.19,
+   "mar": 0.7
+  },
+  "oos": {
+   "cagr": 23.8,
+   "mdd": -34.0,
+   "sharpe": 0.96,
+   "mar": 0.7
+  }
+ },
+ "TW 現行": {
+  "trades": 15,
+  "all": {
+   "cagr": 35.7,
+   "mdd": -45.1,
+   "sharpe": 1.06,
+   "mar": 0.79
+  },
+  "is": {
+   "cagr": 37.6,
+   "mdd": -37.3,
+   "sharpe": 1.27,
+   "mar": 1.01
+  },
+  "oos": {
+   "cagr": 33.4,
+   "mdd": -45.1,
+   "sharpe": 0.91,
+   "mar": 0.74
+  }
+ },
+ "US QQQ 一直抱": {
+  "trades": 1,
+  "all": {
+   "cagr": 10.6,
+   "mdd": -70.4,
+   "sharpe": 0.53,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 10.3,
+   "mdd": -70.4,
+   "sharpe": 0.52,
+   "mar": 0.15
+  },
+  "oos": {
+   "cagr": 11.5,
+   "mdd": -34.8,
+   "sharpe": 0.58,
+   "mar": 0.33
+  }
+ },
+ "US QQQ 200MA": {
+  "trades": 190,
+  "all": {
+   "cagr": 8.2,
+   "mdd": -27.6,
+   "sharpe": 0.59,
+   "mar": 0.3
+  },
+  "is": {
+   "cagr": 7.7,
+   "mdd": -27.6,
+   "sharpe": 0.56,
+   "mar": 0.28
+  },
+  "oos": {
+   "cagr": 10.2,
+   "mdd": -21.5,
+   "sharpe": 0.69,
+   "mar": 0.47
+  }
+ },
+ "U6 QQQ 跌15%收復20MA提早進": {
+  "trades": 286,
+  "all": {
+   "cagr": 10.0,
+   "mdd": -35.9,
+   "sharpe": 0.62,
+   "mar": 0.28
+  },
+  "is": {
+   "cagr": 9.0,
+   "mdd": -35.9,
+   "sharpe": 0.57,
+   "mar": 0.25
+  },
+  "oos": {
+   "cagr": 13.9,
+   "mdd": -17.9,
+   "sharpe": 0.83,
+   "mar": 0.78
+  }
+ },
+ "U6 QQQ 跌15%收復50MA提早進": {
+  "trades": 220,
+  "all": {
+   "cagr": 9.9,
+   "mdd": -28.7,
+   "sharpe": 0.64,
+   "mar": 0.35
+  },
+  "is": {
+   "cagr": 9.5,
+   "mdd": -28.7,
+   "sharpe": 0.61,
+   "mar": 0.33
+  },
+  "oos": {
+   "cagr": 11.7,
+   "mdd": -20.7,
+   "sharpe": 0.73,
+   "mar": 0.57
+  }
+ },
+ "U6 QQQ 跌15%收復100MA提早進": {
+  "trades": 208,
+  "all": {
+   "cagr": 8.7,
+   "mdd": -28.1,
+   "sharpe": 0.59,
+   "mar": 0.31
+  },
+  "is": {
+   "cagr": 8.6,
+   "mdd": -27.1,
+   "sharpe": 0.59,
+   "mar": 0.32
+  },
+  "oos": {
+   "cagr": 9.1,
+   "mdd": -27.8,
+   "sharpe": 0.61,
+   "mar": 0.33
+  }
+ },
+ "U6 QQQ 跌20%收復20MA提早進": {
+  "trades": 268,
+  "all": {
+   "cagr": 9.5,
+   "mdd": -35.9,
+   "sharpe": 0.6,
+   "mar": 0.26
+  },
+  "is": {
+   "cagr": 8.3,
+   "mdd": -35.9,
+   "sharpe": 0.53,
+   "mar": 0.23
+  },
+  "oos": {
+   "cagr": 14.7,
+   "mdd": -17.9,
+   "sharpe": 0.86,
+   "mar": 0.82
+  }
+ },
+ "U6 QQQ 跌20%收復50MA提早進": {
+  "trades": 218,
+  "all": {
+   "cagr": 9.8,
+   "mdd": -28.7,
+   "sharpe": 0.63,
+   "mar": 0.34
+  },
+  "is": {
+   "cagr": 9.3,
+   "mdd": -28.7,
+   "sharpe": 0.6,
+   "mar": 0.32
+  },
+  "oos": {
+   "cagr": 11.7,
+   "mdd": -20.7,
+   "sharpe": 0.73,
+   "mar": 0.57
+  }
+ },
+ "U6 QQQ 跌20%收復100MA提早進": {
+  "trades": 202,
+  "all": {
+   "cagr": 8.8,
+   "mdd": -28.1,
+   "sharpe": 0.6,
+   "mar": 0.31
+  },
+  "is": {
+   "cagr": 8.8,
+   "mdd": -27.1,
+   "sharpe": 0.6,
+   "mar": 0.32
+  },
+  "oos": {
+   "cagr": 9.1,
+   "mdd": -27.8,
+   "sharpe": 0.61,
+   "mar": 0.33
+  }
+ },
+ "U6 QQQ 跌25%收復20MA提早進": {
+  "trades": 258,
+  "all": {
+   "cagr": 8.7,
+   "mdd": -35.9,
+   "sharpe": 0.56,
+   "mar": 0.24
+  },
+  "is": {
+   "cagr": 8.4,
+   "mdd": -35.9,
+   "sharpe": 0.54,
+   "mar": 0.23
+  },
+  "oos": {
+   "cagr": 9.8,
+   "mdd": -24.9,
+   "sharpe": 0.63,
+   "mar": 0.39
+  }
+ },
+ "U6 QQQ 跌25%收復50MA提早進": {
+  "trades": 218,
+  "all": {
+   "cagr": 8.7,
+   "mdd": -28.7,
+   "sharpe": 0.58,
+   "mar": 0.3
+  },
+  "is": {
+   "cagr": 8.6,
+   "mdd": -28.7,
+   "sharpe": 0.57,
+   "mar": 0.3
+  },
+  "oos": {
+   "cagr": 9.4,
+   "mdd": -24.1,
+   "sharpe": 0.61,
+   "mar": 0.39
+  }
+ },
+ "U6 QQQ 跌25%收復100MA提早進": {
+  "trades": 202,
+  "all": {
+   "cagr": 8.4,
+   "mdd": -28.6,
+   "sharpe": 0.58,
+   "mar": 0.29
+  },
+  "is": {
+   "cagr": 8.4,
+   "mdd": -27.1,
+   "sharpe": 0.58,
+   "mar": 0.31
+  },
+  "oos": {
+   "cagr": 8.2,
+   "mdd": -28.3,
+   "sharpe": 0.56,
+   "mar": 0.29
+  }
+ },
+ "US SPY 一直抱": {
+  "trades": 1,
+  "all": {
+   "cagr": 8.7,
+   "mdd": -55.2,
+   "sharpe": 0.53,
+   "mar": 0.16
+  },
+  "is": {
+   "cagr": 8.4,
+   "mdd": -55.2,
+   "sharpe": 0.51,
+   "mar": 0.15
+  },
+  "oos": {
+   "cagr": 10.1,
+   "mdd": -24.5,
+   "sharpe": 0.63,
+   "mar": 0.41
+  }
+ },
+ "US SPY 200MA": {
+  "trades": 218,
+  "all": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.59,
+   "mar": 0.25
+  },
+  "is": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.6,
+   "mar": 0.25
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -20.4,
+   "sharpe": 0.57,
+   "mar": 0.3
+  }
+ },
+ "U6 SPY 跌15%收復20MA提早進": {
+  "trades": 328,
+  "all": {
+   "cagr": 6.5,
+   "mdd": -43.6,
+   "sharpe": 0.55,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 6.2,
+   "mdd": -43.6,
+   "sharpe": 0.52,
+   "mar": 0.14
+  },
+  "oos": {
+   "cagr": 7.7,
+   "mdd": -19.5,
+   "sharpe": 0.64,
+   "mar": 0.4
+  }
+ },
+ "U6 SPY 跌15%收復50MA提早進": {
+  "trades": 272,
+  "all": {
+   "cagr": 6.3,
+   "mdd": -40.3,
+   "sharpe": 0.55,
+   "mar": 0.16
+  },
+  "is": {
+   "cagr": 6.0,
+   "mdd": -40.3,
+   "sharpe": 0.53,
+   "mar": 0.15
+  },
+  "oos": {
+   "cagr": 7.3,
+   "mdd": -18.4,
+   "sharpe": 0.63,
+   "mar": 0.4
+  }
+ },
+ "U6 SPY 跌15%收復100MA提早進": {
+  "trades": 260,
+  "all": {
+   "cagr": 5.8,
+   "mdd": -33.3,
+   "sharpe": 0.54,
+   "mar": 0.17
+  },
+  "is": {
+   "cagr": 5.7,
+   "mdd": -33.3,
+   "sharpe": 0.53,
+   "mar": 0.17
+  },
+  "oos": {
+   "cagr": 6.3,
+   "mdd": -19.7,
+   "sharpe": 0.57,
+   "mar": 0.32
+  }
+ },
+ "U6 SPY 跌20%收復20MA提早進": {
+  "trades": 274,
+  "all": {
+   "cagr": 7.1,
+   "mdd": -35.5,
+   "sharpe": 0.6,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 6.8,
+   "mdd": -35.5,
+   "sharpe": 0.57,
+   "mar": 0.19
+  },
+  "oos": {
+   "cagr": 8.4,
+   "mdd": -15.0,
+   "sharpe": 0.71,
+   "mar": 0.56
+  }
+ },
+ "U6 SPY 跌20%收復50MA提早進": {
+  "trades": 250,
+  "all": {
+   "cagr": 6.6,
+   "mdd": -30.5,
+   "sharpe": 0.59,
+   "mar": 0.22
+  },
+  "is": {
+   "cagr": 6.2,
+   "mdd": -30.5,
+   "sharpe": 0.56,
+   "mar": 0.2
+  },
+  "oos": {
+   "cagr": 8.0,
+   "mdd": -13.0,
+   "sharpe": 0.7,
+   "mar": 0.62
+  }
+ },
+ "U6 SPY 跌20%收復100MA提早進": {
+  "trades": 240,
+  "all": {
+   "cagr": 6.0,
+   "mdd": -26.2,
+   "sharpe": 0.56,
+   "mar": 0.23
+  },
+  "is": {
+   "cagr": 5.8,
+   "mdd": -26.2,
+   "sharpe": 0.55,
+   "mar": 0.22
+  },
+  "oos": {
+   "cagr": 7.0,
+   "mdd": -17.0,
+   "sharpe": 0.63,
+   "mar": 0.41
+  }
+ },
+ "U6 SPY 跌25%收復20MA提早進": {
+  "trades": 256,
+  "all": {
+   "cagr": 6.8,
+   "mdd": -34.4,
+   "sharpe": 0.59,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 6.9,
+   "mdd": -34.4,
+   "sharpe": 0.59,
+   "mar": 0.2
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -20.4,
+   "sharpe": 0.57,
+   "mar": 0.3
+  }
+ },
+ "U6 SPY 跌25%收復50MA提早進": {
+  "trades": 240,
+  "all": {
+   "cagr": 6.4,
+   "mdd": -29.0,
+   "sharpe": 0.58,
+   "mar": 0.22
+  },
+  "is": {
+   "cagr": 6.5,
+   "mdd": -29.0,
+   "sharpe": 0.59,
+   "mar": 0.22
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -20.4,
+   "sharpe": 0.57,
+   "mar": 0.3
+  }
+ },
+ "U6 SPY 跌25%收復100MA提早進": {
+  "trades": 228,
+  "all": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.58,
+   "mar": 0.25
+  },
+  "is": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.58,
+   "mar": 0.25
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -20.4,
+   "sharpe": 0.57,
+   "mar": 0.3
+  }
+ },
+ "U5 QQQ200MA 空手時抱債/金動能": {
+  "trades": 150,
+  "all": {
+   "cagr": 9.9,
+   "mdd": -33.8,
+   "sharpe": 0.62,
+   "mar": 0.29
+  },
+  "is": {
+   "cagr": 8.6,
+   "mdd": -33.8,
+   "sharpe": 0.56,
+   "mar": 0.26
+  },
+  "oos": {
+   "cagr": 14.0,
+   "mdd": -25.6,
+   "sharpe": 0.83,
+   "mar": 0.55
+  }
+ },
+ "U5 基準 QQQ200MA（同期）": {
+  "trades": 128,
+  "all": {
+   "cagr": 10.5,
+   "mdd": -27.1,
+   "sharpe": 0.71,
+   "mar": 0.39
+  },
+  "is": {
+   "cagr": 10.6,
+   "mdd": -27.1,
+   "sharpe": 0.72,
+   "mar": 0.39
+  },
+  "oos": {
+   "cagr": 10.2,
+   "mdd": -21.5,
+   "sharpe": 0.69,
+   "mar": 0.47
+  }
+ },
+ "U5 基準 QQQ一直抱（同期）": {
+  "trades": 1,
+  "all": {
+   "cagr": 15.2,
+   "mdd": -53.4,
+   "sharpe": 0.75,
+   "mar": 0.28
+  },
+  "is": {
+   "cagr": 16.3,
+   "mdd": -53.4,
+   "sharpe": 0.81,
+   "mar": 0.31
+  },
+  "oos": {
+   "cagr": 11.5,
+   "mdd": -34.8,
+   "sharpe": 0.58,
+   "mar": 0.33
+  }
+ },
+ "T7 台股現行＋美股200MA 各半": {
+  "trades": 68,
+  "all": {
+   "cagr": 33.3,
+   "mdd": -27.9,
+   "sharpe": 1.42,
+   "mar": 1.19
+  },
+  "is": {
+   "cagr": 35.8,
+   "mdd": -20.9,
+   "sharpe": 1.72,
+   "mar": 1.71
+  },
+  "oos": {
+   "cagr": 30.3,
+   "mdd": -27.9,
+   "sharpe": 1.18,
+   "mar": 1.08
+  }
+ },
+ "T7b 台股現行＋QQQ一直抱 各半": {
+  "trades": 15,
+  "all": {
+   "cagr": 29.5,
+   "mdd": -34.9,
+   "sharpe": 1.18,
+   "mar": 0.84
+  },
+  "is": {
+   "cagr": 33.4,
+   "mdd": -28.2,
+   "sharpe": 1.52,
+   "mar": 1.18
+  },
+  "oos": {
+   "cagr": 24.9,
+   "mdd": -34.9,
+   "sharpe": 0.92,
+   "mar": 0.71
+  }
+ },
+ "T7c 0050＋QQQ 各半一直抱": {
+  "trades": 1,
+  "all": {
+   "cagr": 21.4,
+   "mdd": -32.2,
+   "sharpe": 1.13,
+   "mar": 0.67
+  },
+  "is": {
+   "cagr": 23.7,
+   "mdd": -24.5,
+   "sharpe": 1.43,
+   "mar": 0.97
+  },
+  "oos": {
+   "cagr": 18.7,
+   "mdd": -32.2,
+   "sharpe": 0.89,
+   "mar": 0.58
+  }
+ },
+ "T3 網格（台股）": {
+  "dd10_ma20": {
+   "trades": 61,
+   "all": {
+    "cagr": 39.2,
+    "mdd": -49.1,
+    "sharpe": 1.1,
+    "mar": 0.8
+   },
+   "is": {
+    "cagr": 43.6,
+    "mdd": -37.3,
+    "sharpe": 1.38,
+    "mar": 1.17
+   },
+   "oos": {
+    "cagr": 34.0,
+    "mdd": -49.1,
+    "sharpe": 0.9,
+    "mar": 0.69
+   }
+  },
+  "dd10_ma50": {
+   "trades": 41,
+   "all": {
+    "cagr": 39.1,
+    "mdd": -45.1,
+    "sharpe": 1.11,
+    "mar": 0.87
+   },
+   "is": {
+    "cagr": 41.7,
+    "mdd": -37.3,
+    "sharpe": 1.36,
+    "mar": 1.12
+   },
+   "oos": {
+    "cagr": 35.9,
+    "mdd": -45.1,
+    "sharpe": 0.94,
+    "mar": 0.8
+   }
+  },
+  "dd10_ma100": {
+   "trades": 39,
+   "all": {
+    "cagr": 37.4,
+    "mdd": -45.1,
+    "sharpe": 1.08,
+    "mar": 0.83
+   },
+   "is": {
+    "cagr": 39.2,
+    "mdd": -37.3,
+    "sharpe": 1.31,
+    "mar": 1.05
+   },
+   "oos": {
+    "cagr": 35.2,
+    "mdd": -45.1,
+    "sharpe": 0.93,
+    "mar": 0.78
+   }
+  },
+  "dd15_ma20": {
+   "trades": 51,
+   "all": {
+    "cagr": 39.8,
+    "mdd": -49.1,
+    "sharpe": 1.12,
+    "mar": 0.81
+   },
+   "is": {
+    "cagr": 46.0,
+    "mdd": -37.3,
+    "sharpe": 1.44,
+    "mar": 1.23
+   },
+   "oos": {
+    "cagr": 32.6,
+    "mdd": -49.1,
+    "sharpe": 0.88,
+    "mar": 0.66
+   }
+  },
+  "dd15_ma50": {
+   "trades": 41,
+   "all": {
+    "cagr": 38.0,
+    "mdd": -45.1,
+    "sharpe": 1.09,
+    "mar": 0.84
+   },
+   "is": {
+    "cagr": 39.7,
+    "mdd": -37.3,
+    "sharpe": 1.31,
+    "mar": 1.06
+   },
+   "oos": {
+    "cagr": 35.9,
+    "mdd": -45.1,
+    "sharpe": 0.94,
+    "mar": 0.8
+   }
+  },
+  "dd15_ma100": {
+   "trades": 37,
+   "all": {
+    "cagr": 36.9,
+    "mdd": -45.1,
+    "sharpe": 1.07,
+    "mar": 0.82
+   },
+   "is": {
+    "cagr": 38.3,
+    "mdd": -37.3,
+    "sharpe": 1.29,
+    "mar": 1.03
+   },
+   "oos": {
+    "cagr": 35.2,
+    "mdd": -45.1,
+    "sharpe": 0.93,
+    "mar": 0.78
+   }
+  },
+  "dd20_ma20": {
+   "trades": 31,
+   "all": {
+    "cagr": 40.0,
+    "mdd": -49.1,
+    "sharpe": 1.13,
+    "mar": 0.81
+   },
+   "is": {
+    "cagr": 44.4,
+    "mdd": -37.3,
+    "sharpe": 1.42,
+    "mar": 1.19
+   },
+   "oos": {
+    "cagr": 34.8,
+    "mdd": -49.1,
+    "sharpe": 0.92,
+    "mar": 0.71
+   }
+  },
+  "dd20_ma50": {
+   "trades": 25,
+   "all": {
+    "cagr": 37.9,
+    "mdd": -45.1,
+    "sharpe": 1.09,
+    "mar": 0.84
+   },
+   "is": {
+    "cagr": 39.1,
+    "mdd": -37.3,
+    "sharpe": 1.3,
+    "mar": 1.05
+   },
+   "oos": {
+    "cagr": 36.4,
+    "mdd": -45.1,
+    "sharpe": 0.95,
+    "mar": 0.81
+   }
+  },
+  "dd20_ma100": {
+   "trades": 25,
+   "all": {
+    "cagr": 36.1,
+    "mdd": -45.1,
+    "sharpe": 1.06,
+    "mar": 0.8
+   },
+   "is": {
+    "cagr": 36.9,
+    "mdd": -37.3,
+    "sharpe": 1.26,
+    "mar": 0.99
+   },
+   "oos": {
+    "cagr": 35.2,
+    "mdd": -45.1,
+    "sharpe": 0.93,
+    "mar": 0.78
+   }
+  },
+  "dd25_ma20": {
+   "trades": 25,
+   "all": {
+    "cagr": 38.3,
+    "mdd": -49.1,
+    "sharpe": 1.1,
+    "mar": 0.78
+   },
+   "is": {
+    "cagr": 41.7,
+    "mdd": -37.3,
+    "sharpe": 1.36,
+    "mar": 1.12
+   },
+   "oos": {
+    "cagr": 34.3,
+    "mdd": -49.1,
+    "sharpe": 0.91,
+    "mar": 0.7
+   }
+  },
+  "dd25_ma50": {
+   "trades": 19,
+   "all": {
+    "cagr": 37.7,
+    "mdd": -45.1,
+    "sharpe": 1.09,
+    "mar": 0.83
+   },
+   "is": {
+    "cagr": 39.8,
+    "mdd": -37.3,
+    "sharpe": 1.32,
+    "mar": 1.07
+   },
+   "oos": {
+    "cagr": 35.1,
+    "mdd": -45.1,
+    "sharpe": 0.93,
+    "mar": 0.78
+   }
+  },
+  "dd25_ma100": {
+   "trades": 21,
+   "all": {
+    "cagr": 35.6,
+    "mdd": -45.1,
+    "sharpe": 1.05,
+    "mar": 0.79
+   },
+   "is": {
+    "cagr": 37.1,
+    "mdd": -37.3,
+    "sharpe": 1.26,
+    "mar": 0.99
+   },
+   "oos": {
+    "cagr": 33.9,
+    "mdd": -45.1,
+    "sharpe": 0.91,
+    "mar": 0.75
+   }
+  }
+ }
+}
