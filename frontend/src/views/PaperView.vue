@@ -189,6 +189,7 @@
       </ul>
     </details>
     <Terms :keys="['模擬帳戶', '模擬實驗', '回測', '年化', '最大跌幅', '滑價', '零股', '基準']" />
+    <ForwardView />
   </div>
 </template>
 
@@ -203,6 +204,7 @@ import { twDay } from "../when.js";
 import { backtestTag, decisionItem, restartConfirm } from "../site.js";
 import { deadlineText } from "../forward.js";
 import Terms from "../components/Terms.vue";
+import ForwardView from "./ForwardView.vue";
 import plansJson from "../plans.json";
 
 const d = ref(null);

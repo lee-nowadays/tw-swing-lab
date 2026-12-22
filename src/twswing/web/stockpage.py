@@ -221,7 +221,11 @@ def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | 
         "v": adj["volume"] / 1000, "to": adj["turnover"] / 1e8,
         "ma20": c.rolling(20).mean(), "ma50": c.rolling(50).mean(), "ma200": c.rolling(200).mean(),
     })
-    bars["rel"] = c / tx.reindex(c.index)
+    # 相對大盤：加權指數是價格指數（不含股息），所以股價也只調整分割、減資這類（不含除息），兩邊才比得起來
+    # （獨立審查 a-12：以前用含股息的還原價去除，每年大約多算一個殖利率）
+    no_div = acts[acts["kind"] != "dividend"] if not acts.empty and "kind" in acts else acts
+    px_only = adjust_prices(mine[mine["volume"] > 0], no_div).set_index("date")["adj_close"]
+    bars["rel"] = px_only / tx.reindex(c.index)
     bars = bars.iloc[-250:]
     base = bars["rel"].dropna()
     bars["rel"] = bars["rel"] / base.iloc[0] * 100 if len(base) else np.nan

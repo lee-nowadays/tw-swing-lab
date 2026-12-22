@@ -36,7 +36,7 @@ test("市場首頁（今天卡）沒有叫你動或不動真錢的話", () => {
 });
 
 test("「我的」每一頁都有 MeTabs（頁首短句）", () => {
-  for (const v of ["TodayView", "HoldingsView", "ExposureView", "DetailsView", "PaperView", "ForwardView"]) {
+  for (const v of ["TodayView", "HoldingsView", "ExposureView", "DetailsView", "PaperView"]) {
     assert.match(read(`views/${v}.vue`), /<MeTabs\s*\/>/, v);
   }
 });

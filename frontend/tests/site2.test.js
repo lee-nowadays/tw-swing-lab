@@ -79,14 +79,16 @@ test("ForwardView.vue 只呼叫 forward.js、沒有自己算數字", () => {
   assert.match(v, /forwardPage\(await getForward\(fresh\)\)/);
   assert.match(v, /<Terms /);
   assert.ok(!/pct\(|toFixed|\* 100/.test(v));
-  assert.match(read("frontend/src/main.js"), /\{ path: "\/forward", component: ForwardView \}/);
+  // 12/22 起併進模擬帳戶頁最下面，舊網址轉過去
+  assert.match(read("frontend/src/main.js"), /\{ path: "\/forward", redirect: \{ path: "\/paper", hash: "#forward" \} \}/);
+  assert.match(read("frontend/src/views/PaperView.vue"), /<ForwardView \/>/);
 });
 
 // ---------- 「我的」預設、MeTabs、今天卡、紅點（第 7 項） ----------
 
 test("「我的」預設到今天要做的事，MeTabs 第一個是今天要做的事，前瞻檢查也在裡面", () => {
   assert.equal(ME_HOME, "/today");
-  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/forward", "/holdings", "/exposure", "/details"]);
+  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/exposure", "/details"]);
   assert.equal(ME_TABS[0][1], "今天要做的事");
   const app = read("frontend/src/App.vue");
   assert.match(app, /<RouterLink :to="ME_HOME"/);
@@ -106,7 +108,7 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
   const all = todayTodo({ registerKind: "empty", legacyNote: "x", forwardNeeds: 2, paused: true });
   assert.equal(all.count, 3);
   assert.equal(all.headline, "今天有 3 件事要你看");
-  assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/forward"]]);
+  assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/paper#forward"]]);
   assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，等你決定");
   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
   for (const t of [none, all]) {

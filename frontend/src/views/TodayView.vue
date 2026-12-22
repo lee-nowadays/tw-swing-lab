@@ -16,6 +16,7 @@
     <div v-if="todo.items.length" class="card list">
       <RouterLink v-for="x in todo.items" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
     </div>
+    <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="mk muted">你的台股持倉</span>
@@ -105,7 +106,7 @@
     <div class="card money">
       <label class="capital">
         <span>台股本金</span>
-        <input v-model="capital" type="number" inputmode="numeric" min="0" step="10000" placeholder="打算放台股的全部錢" />
+        <input v-model="capital" type="number" inputmode="numeric" min="0" step="10000" :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'" />
         <span class="muted">元</span>
       </label>
       <div class="plans">
@@ -133,10 +134,14 @@
       <div v-if="exposure" class="riskbox">
         <strong>風險總覽（台股，照你登記的持股算）</strong>
         <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
-        <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；跌 30% 大約少 NT${{ money(exposure.beta * 0.3) }}（00631L 連續大跌時會少得更多）。</p>
+        <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍，連續大跌時會少得比這更多。</p>
         <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span>；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span>（已扣費用）。</p>
       </div>
-      <p class="caution plan">{{ risk }}</p>
+      <!-- 回測配法的跌幅：是網站假設的配法，不是你手上的持股（獨立審查 b/e-1：以前和上面那段放在一起，看起來互相矛盾） -->
+      <details class="caution plan">
+        <summary>網站假設的配法，回測最慘跌多少（不是你手上的持股）</summary>
+        {{ risk }}
+      </details>
     </div>
 
     <!-- 你不在的時候兩位代定的事（T-decisions-v3 定稿文字，config/site_notice.json） -->
@@ -208,6 +213,7 @@ import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
 import { marketExposure, totals } from "../holdings.js";
+import InvestBox from "../components/InvestBox.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
@@ -252,7 +258,9 @@ const planStat = computed(() => {
   return `回測每年平均 ${pct(p.all.cagr, 0)}；最慘從高點跌 ${(Math.abs(p.all.max_drawdown) * 100).toFixed(0)}%，${p.worst_year.year} 年整年 ${pct(p.worst_year.return, 0)}，最久 ${months(p.longest_underwater_days)} 個月沒回到高點（資料到 ${p.data_through}）。${backtestSource.value}`;
 });
 const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
-const cap = computed(() => Number(capital.value) || 0);
+// 沒填本金就用持倉的成本合計（每天投錢，手填的本金很快就對不上；獨立審查 a/d-11）
+const costSum = computed(() => totals(twHold.value).tw?.costAmt || 0);
+const cap = computed(() => Number(capital.value) || costSum.value || 0);
 
 async function load(fresh = false) {
   loading.value = true;

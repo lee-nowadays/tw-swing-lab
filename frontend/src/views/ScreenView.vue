@@ -12,6 +12,7 @@
       <button v-for="p in presets" :key="p.k" role="tab" :aria-selected="preset === p.k" @click="setQ({ p: p.k })">
         {{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></button>
     </nav>
+    <WatchGroups v-if="preset === 'watch'" />
     <p class="why">{{ current.why }}</p>
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
 
@@ -28,10 +29,11 @@
     <div class="card">
       <nav class="seg small" role="tablist" aria-label="欄位">
         <button v-for="v in views" :key="v[0]" role="tab" :aria-selected="view === v[0]" @click="setQ({ v: v[0] })">{{ v[1] }}</button>
-        <span class="count muted">{{ N(rows.length, 0) }} 檔</span>
+        <span class="count muted">{{ N(rows.length, 0) }} 檔
+          <button v-if="phone" class="link allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</button></span>
       </nav>
       <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
-      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh"
+      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" max-height="70vh" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
     </div>
     <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
@@ -47,6 +49,7 @@ import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import StaleNote from "../components/StaleNote.vue";
+import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
@@ -67,7 +70,7 @@ onMounted(load);
 
 const presets = [
   { k: "all", n: "全部", why: "所有上市櫃普通股，可以點欄位名稱排序。", f: () => true, sort: "to" },
-  { k: "watch", n: "★ 自選", why: "你加的自選股。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
+  { k: "watch", n: "★ 自選", why: "你加的自選股，上面可以切換不同組。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
@@ -125,37 +128,40 @@ const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.i
 const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
 const colsBy = {
   px: [
-    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r1", "今天 %", 2), pc("r5", "5 日 %"), pc("r20", "20 日 %"),
-    pc("r60", "60 日 %"), { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
+    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r1", "今天 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
+    { ...pc("r60", "60 日 %"), more: true }, { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
-    pc("d50", "距 50 日線 %"), pc("d200", "距 200 日線 %"),
+    { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
     { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
-    { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr" },
-    { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0) }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2) },
-    { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2) },
+    { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+    { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
+    { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
   ],
   flow: [
-    pc("f5", "外資 5 日", 2), pc("f20", "外資 20 日", 2), { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
-    pc("t5", "投信 5 日", 2), pc("t20", "投信 20 日", 2), { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
-    pc("r5", "5 日 %"), pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+    pc("f5", "外資 5 日", 2), { ...pc("f20", "外資 20 日", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
+    pc("t5", "投信 5 日", 2), { ...pc("t20", "投信 20 日", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
+    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
-    { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, pc("md5", "融資 5 日（張）", 0), pc("mp5", "融資 5 日 %"),
+    { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),
     { h: "融資使用率 %", g: (r) => r.mu, f: (v) => N(v, 1), k: "mu" },
     { h: "券資比 %", g: (r) => r.ssr, f: (v) => N(v, 1), k: "ssr" },
-    { h: "借券賣出（張）", g: (r) => r.lb, f: (v) => N(v, 0), k: "lb" }, pc("ld5", "借券 5 日（張）", 0), pc("ld20", "借券 20 日（張）", 0),
-    pc("lv5", "借券 5 日（億）", 2),
+    { h: "借券賣出（張）", g: (r) => r.lb, f: (v) => N(v, 0), k: "lb" }, { ...pc("ld5", "借券 5 日（張）", 0), more: true }, { ...pc("ld20", "借券 20 日（張）", 0), more: true },
+    { ...pc("lv5", "借券 5 日（億）", 2), more: true },
     { h: "空單回補天數", g: (r) => r.lcov, f: (v) => N(v, 1), k: "lcov" },
     pc("r5", "5 日 %"), pc("r20", "20 日 %"),
   ],
   rev: [
-    { h: "營收（億）", g: (r) => r.rv, f: (v) => N(v, 1) }, pc("ry", "年增 %"), pc("rm", "月增 %"), pc("ry3", "近 3 月年增 %"),
+    { h: "營收（億）", g: (r) => r.rv, f: (v) => N(v, 1) }, pc("ry", "年增 %"), { ...pc("rm", "月增 %"), more: true }, pc("ry3", "近 3 月年增 %"),
     { h: "12 月新高", g: (r) => r.rh, f: (v) => (v ? "是" : "") },
-    pc("r20", "20 日 %"), pc("r60", "60 日 %"), { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
+    pc("r20", "20 日 %"), { ...pc("r60", "60 日 %"), more: true }, { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), more: true },
   ],
 };
+// 手機：先只看重要的幾欄（標 more 的收起來），可以展開；前兩欄固定（使用者 12/22：選股 UIUX）
+const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
+const allCols = ref(false);
 const streak = (v) => (!v ? "—" : v > 0 ? `買 ${v} 天` : `賣 ${-v} 天`);
-const cols = computed(() => [star, name, indCol, ...colsBy[view.value]]);
+const cols = computed(() => [star, name, { ...indCol, more: true }, ...colsBy[view.value]]);
 const sortCol = computed(() => {
   const i = cols.value.findIndex((c) => c.k === current.value.sort);
   return i >= 0 ? i : cols.value.findIndex((c) => c.k === "to") >= 0 ? cols.value.findIndex((c) => c.k === "to") : 3;
@@ -169,6 +175,7 @@ const sortCol = computed(() => {
 .filters input[type="checkbox"] { width: auto; margin: 0; }
 .filters label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
+.allcols { margin-left: 8px; font-size: 0.82rem; }
 .cnt { margin-left: 4px; font-size: 0.75rem; color: var(--muted); }
 .small { font-size: 0.78rem; }
 .warn { color: var(--warn); }

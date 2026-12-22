@@ -1,16 +1,16 @@
 <template>
-  <div class="st" :style="{ maxHeight: maxHeight }">
+  <div class="st" :class="{ stick: sticky }" :style="{ maxHeight: maxHeight }">
     <table class="num">
       <thead>
         <tr>
-          <th v-for="(c, i) in cols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s }" @click="sortBy(i)">
-            {{ c.h }}<span v-if="key === i">{{ dir < 0 ? " ↓" : " ↑" }}</span>
+          <th v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s }" @click="sortBy(i)">
+            {{ c.h }}<span v-if="key === cols.indexOf(c)">{{ dir < 0 ? " ↓" : " ↑" }}</span>
           </th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(r, ri) in shown" :key="rowKey ? rowKey(r) : ri" :class="rowClass && rowClass(r)">
-          <td v-for="(c, i) in cols" :key="i" :class="{ l: c.l }">
+          <td v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l }">
             <button v-if="c.click" class="cellbtn" :class="c.c && c.c(c.g(r), r)" :aria-label="c.aria && c.aria(r)"
               @click.stop="c.click(r)">{{ c.f ? c.f(c.g(r), r) : c.g(r) }}</button>
             <RouterLink v-else-if="c.to" :to="c.to(r)">
@@ -41,7 +41,10 @@ const props = defineProps({
   limit: { type: Number, default: 0 },
   rowKey: Function,
   rowClass: Function,
+  sticky: Boolean, // 前兩欄（☆、股票）橫向捲動時固定在左邊
+  compact: Boolean, // 手機：標 more 的欄位先不畫
 });
+const shownCols = computed(() => (props.compact ? props.cols.filter((c) => !c.more) : props.cols));
 const n = ref(props.limit);
 watch(() => props.rows, () => { n.value = props.limit; });
 const key = ref(props.sort);
@@ -56,7 +59,8 @@ const sorted = computed(() => {
   return dir.value < 0 ? rows.reverse() : rows;
 });
 const shown = computed(() => (props.limit ? sorted.value.slice(0, n.value) : sorted.value));
-function sortBy(i) {
+function sortBy(shownIdx) {
+  const i = props.cols.indexOf(shownCols.value[shownIdx]);
   if (props.cols[i].l && !props.cols[i].s) return;
   if (key.value === i) dir.value = -dir.value;
   else { key.value = i; dir.value = -1; }
@@ -81,6 +85,11 @@ td a:hover { text-decoration: underline; }
 .cellbtn { border: 0; background: none; padding: 0 2px; font: inherit; color: var(--muted); cursor: pointer; }
 .cellbtn.on { color: var(--warn); }
 tr.me td { background: var(--card-2); }
+.stick th:nth-child(1), .stick td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--card); width: 2em; min-width: 2em; }
+.stick th:nth-child(2), .stick td:nth-child(2) { position: sticky; left: 2em; z-index: 2; background: var(--card);
+  box-shadow: 1px 0 0 var(--line); max-width: 8.5em; white-space: normal; }
+.stick th:nth-child(1), .stick th:nth-child(2) { z-index: 3; }
+tr.me td.l { background: var(--card-2); }
 .more { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--card); color: var(--text); }
 </style>
