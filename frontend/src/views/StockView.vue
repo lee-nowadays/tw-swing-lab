@@ -68,7 +68,7 @@
         </div>
 
         <details class="card morebox" @toggle="more = $event.target.open">
-          <summary>看更多數字：{{ isEtf ? "波動、法人" : "營收、法人、融資券、同產業" }}</summary>
+          <summary>看更多數字：{{ isEtf ? (D.flows.length ? "波動、成交值、法人" : "波動、成交值") : "營收、法人、融資券、同產業" }}</summary>
           <div class="tiles">
             <div class="tile"><div class="k">距一年高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
               <div class="d">50 日線 <span :class="cls(d50)">{{ pctOr(d50) }}</span>・200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span></div></div>
