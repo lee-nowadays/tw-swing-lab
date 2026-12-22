@@ -30,7 +30,7 @@
           <template v-if="!liveNames.length && !paperPats.length">目前沒有在算的型態，個股那份先空著。</template>
           <template v-if="removedNames.length">已移除（每天不算）：{{ removedNames.join("、") }}。</template>
         </div>
-        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間維持原狀。<span class="kept st-paper">{{ settings.qqq_follow === true ? "你說有照做" : settings.qqq_follow === false ? "你說沒有照做" : "待你確認有沒有照做（在「今天要做的事」回答）" }}</span></div>
+        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間維持原狀。<span class="kept st-paper">{{ settings.qqq_follow === true ? "你說有照做" : settings.qqq_follow === false ? "你說沒有照做" : "待你確認有沒有照做" }}</span></div>
         <div v-for="r in research" :key="r.id"><span class="chip">研究中</span>{{ r.name }}：{{ r.text }}</div>
       </div>
     </section>

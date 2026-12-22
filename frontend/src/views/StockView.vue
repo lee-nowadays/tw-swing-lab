@@ -27,7 +27,7 @@
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
             <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
-          <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
+          <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
           <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
             <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: D.ind === 'ETF' ? { ind: D.ind, etf: 1 } : { ind: D.ind } }">{{ D.ind === 'ETF' ? '在選股表看其他 ETF' : '在選股表看同產業' }}</RouterLink></template></p>
@@ -45,18 +45,18 @@
           <div class="tile"><div class="k">報酬 20 / 60 / 120 日</div>
             <div class="v"><span :class="cls(M.r20)">{{ R(M.r20) }}</span> / <span :class="cls(M.r60)">{{ R(M.r60) }}</span> / <span :class="cls(M.r120)">{{ R(M.r120) }}</span><small>%</small></div>
             <div class="d">5 日 <span :class="cls(M.r5)">{{ S(M.r5, 1) }}%</span></div></div>
-          <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div>
+          <div class="tile more"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div>
             <div class="d">{{ rsText }}</div></div>
           <div class="tile"><div class="k">距 52 週高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
             <div class="d">50 日線 <span :class="cls(M.d50)">{{ S(M.d50, 1) }}%</span>・200 日線 <span :class="cls(M.d200)">{{ S(M.d200, 1) }}%</span></div></div>
-          <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div>
+          <div class="tile more"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div>
             <div class="d">{{ betaText }}</div></div>
-          <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
+          <div class="tile more"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
             <div class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
           <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
             <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
             <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
-          <div v-if="M.rv != null" class="tile"><div class="k">月營收年增</div><div class="v" :class="cls(M.ry)">{{ S(M.ry, 1) }}%</div>
+          <div v-if="M.rv != null" class="tile more"><div class="k">月營收年增</div><div class="v" :class="cls(M.ry)">{{ S(M.ry, 1) }}%</div>
             <div class="d">{{ revLatest?.ym }}・月增 <span :class="cls(M.rm)">{{ S(M.rm, 1) }}%</span><template v-if="M.rh">・12 個月新高</template></div></div>
         </div>
 
@@ -92,7 +92,7 @@
           </div>
         </div>
 
-        <div v-if="D.credit && D.credit.length" class="card">
+        <div v-if="D.credit && D.credit.length" class="card more-card">
           <h3>融資、融券、借券賣出</h3>
           <p class="why">{{ creditLine }}</p>
           <p v-if="crGap" class="why">中間有一段日子沒抓到資料，圖上那段是空的（線斷開），不是融資突然變多或變少。</p>
@@ -118,7 +118,7 @@
           <SortTable :cols="revCols" :rows="D.revenue.slice(-12).reverse()" />
         </div>
 
-        <div class="card">
+        <div class="card more-card">
           <h3>同產業比較：{{ D.ind }}</h3>
           <p class="why">同產業成交值最大的 30 檔，這一檔標底色。</p>
           <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
