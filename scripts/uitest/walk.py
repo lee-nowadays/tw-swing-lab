@@ -117,19 +117,21 @@ def holder(p, size):
     try_(persona, size, "按加入一檔", p, lambda: p.get_by_role("button", name="＋ 加入一檔").click())
     try_(persona, size, "打 11", p, lambda: (p.locator("form .picker input").fill("11"), time.sleep(1.5)))
     step(persona, size, "代號選單", p, shot="picker-menu")
-    try_(persona, size, "選第一個", p, lambda: (p.locator(".picker .menu li").first.click(), time.sleep(0.5)))
-    try_(persona, size, "填股數成本", p, lambda: (p.get_by_label(re.compile("股數")).fill("1280"), p.get_by_label("每股成本").fill("45.6")))
+    try_(persona, size, "選第一個", p, lambda: (p.locator(".n-base-select-option").first.click(), time.sleep(0.5)))
+    try_(persona, size, "填股數成本", p, lambda: (p.get_by_label("股數", exact=True).first.fill("1280"), p.get_by_label("每股成本", exact=True).first.fill("45.6"), p.keyboard.press("Tab")))
     step(persona, size, "加入表單填好", p, shot="add-form-filled")
     try_(persona, size, "取消", p, lambda: p.get_by_role("button", name="取消").click())
     try_(persona, size, "點第一檔修改", p, lambda: (p.locator(".list .item").first.click(), time.sleep(1.5)))
     step(persona, size, "修改表單", p, shot="holdings-edit")
     # 持倉明細：轉入 500 股（不填價格），再調整成本
-    try_(persona, size, "明細選轉入", p, lambda: p.get_by_label("明細種類").select_option("transfer_in"))
-    try_(persona, size, "填轉入股數", p, lambda: p.get_by_label("股數", exact=True).fill("500"))
+    try_(persona, size, "明細選轉入", p, lambda: (p.locator(".entryform .kindsel").click(), time.sleep(0.4),
+                                               p.locator(".n-base-select-option", has_text="轉入").first.click()))
+    try_(persona, size, "填轉入股數", p, lambda: p.locator(".entryform").get_by_label("股數", exact=True).fill("500"))
     try_(persona, size, "加轉入", p, lambda: (p.get_by_role("button", name="加一筆").click(), time.sleep(2)))
     step(persona, size, "轉入之後", p, shot="ledger-after-transfer")
-    try_(persona, size, "明細選調整成本", p, lambda: p.get_by_label("明細種類").select_option("cost_adjust"))
-    try_(persona, size, "填調整後成本", p, lambda: p.get_by_label("價格").fill("812.5"))
+    try_(persona, size, "明細選調整成本", p, lambda: (p.locator(".entryform .kindsel").click(), time.sleep(0.4),
+                                                 p.locator(".n-base-select-option", has_text="調整成本").first.click()))
+    try_(persona, size, "填調整後成本", p, lambda: p.locator(".entryform").get_by_label("價格").fill("812.5"))
     try_(persona, size, "加調整成本", p, lambda: (p.get_by_role("button", name="加一筆").click(), time.sleep(2)))
     step(persona, size, "調整成本之後", p, shot="ledger-after-adjust")
     try_(persona, size, "關掉表單", p, lambda: p.get_by_role("button", name="取消").click())
@@ -145,6 +147,14 @@ def holder(p, size):
     step(persona, size, "模擬帳戶", p, shot="paper")
     go(p, "/stock/2330")
     step(persona, size, "個股 2330（有持有）", p, shot="stock-2330-held")
+
+
+def dark(p, size):
+    # 深色模式（Naive UI 換上之後）：幾個主要頁面看顏色對不對
+    persona = "dark"
+    for r, shot in [("/today", "today"), ("/holdings", "holdings"), ("/screen", "screen"), ("/stock/2330", "stock"), ("/", "market")]:
+        go(p, r)
+        step(persona, size, f"深色 {r}", p, shot=shot)
 
 
 def checker(p, size):
@@ -169,8 +179,9 @@ def checker(p, size):
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     for size, (w, h) in SIZES.items():
-        for fn in (newbie, holder, checker):
+        for fn in (newbie, holder, checker, dark):
             ctx = b.new_context(viewport={"width": w, "height": h}, locale="zh-TW", timezone_id="Asia/Taipei",
+                                color_scheme="dark" if fn is dark else "light",
                                 is_mobile=size == "phone", has_touch=size == "phone", device_scale_factor=1)
             page = ctx.new_page()
             errs: list[str] = []
