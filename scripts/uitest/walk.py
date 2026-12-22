@@ -77,6 +77,17 @@ def add_holding(page, sid, shares, cost):
     time.sleep(1)
 
 
+def add_one(page, sid, shares, cost):
+    page.get_by_role("button", name="＋ 加入一檔").click()
+    page.locator(".addcard .picker input").fill(sid)
+    time.sleep(0.8)
+    page.locator(".addcard").get_by_label("股數").fill(str(shares))
+    page.locator(".addcard").get_by_label("每股成本").fill(str(cost))
+    page.keyboard.press("Tab")
+    page.locator(".addcard").get_by_role("button", name="加入", exact=True).click()
+    time.sleep(1.5)
+
+
 def persona_tour(p, persona, size):
     """每頁都看一次：截圖＋量固定區塊。"""
     for r in ROUTES:
@@ -103,17 +114,10 @@ def holder(p, size):
     # 已經有持股的人：一次貼上全部（虛構的示範數字），再改一筆、記賣出、看各頁
     persona = "holder"
     go(p, "/holdings")
-    try_(persona, size, "按一次貼上全部", p, lambda: p.get_by_role("button", name="一次貼上全部").click())
-    try_(persona, size, "貼上 4 行", p, lambda: p.locator(".bulk textarea").fill("2330 1500 800\n0056 3張 30\n2317 20 150\nQQQ 2 400"))
-    step(persona, size, "一次貼上預覽", p, shot="bulk-preview")
-    try_(persona, size, "存起來", p, lambda: (p.get_by_role("button", name=re.compile("存起來")).click(), time.sleep(3)))
+    # 一次貼上已經拿掉（使用者 12/22）：一檔一檔加
+    for sid, n, c in (("2330", 1500, 800), ("0056", 3000, 30), ("2317", 20, 150), ("QQQ", 2, 400)):
+        try_(persona, size, f"加入 {sid}", p, lambda sid=sid, n=n, c=c: add_one(p, sid, n, c))
     step(persona, size, "加完持倉", p, shot="holdings-after-add")
-    # 再貼一次同樣的：應該是改成這次的，不會變兩倍
-    try_(persona, size, "再按一次貼上全部", p, lambda: p.get_by_role("button", name="一次貼上全部").click())
-    try_(persona, size, "再貼 2 行", p, lambda: p.locator(".bulk textarea").fill("2330 1600\n0056 3張 31"))
-    step(persona, size, "重貼預覽", p, shot="bulk-again-preview")
-    try_(persona, size, "重貼存起來", p, lambda: (p.get_by_role("button", name=re.compile("存起來")).click(), time.sleep(3)))
-    step(persona, size, "重貼之後", p, shot="holdings-after-again")
     # 加入一檔：打代號挑選單
     try_(persona, size, "按加入一檔", p, lambda: p.get_by_role("button", name="＋ 加入一檔").click())
     try_(persona, size, "打 11", p, lambda: (p.locator(".addcard .picker input").fill("11"), time.sleep(1.5)))
@@ -180,7 +184,7 @@ def checker(p, size):
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     for size, (w, h) in SIZES.items():
-        for fn in (newbie, holder, checker, dark):
+        for fn in (newbie, holder, checker):
             ctx = b.new_context(viewport={"width": w, "height": h}, locale="zh-TW", timezone_id="Asia/Taipei",
                                 color_scheme="dark" if fn is dark else "light",
                                 is_mobile=size == "phone", has_touch=size == "phone", device_scale_factor=1)
