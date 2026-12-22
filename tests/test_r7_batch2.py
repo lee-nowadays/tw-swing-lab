@@ -111,7 +111,10 @@ def test_trading_days_tw_and_us():
 def test_holidays_known():
     assert fw.holidays_known("us", NO_HOL, "2026-12-18", "2027-06-17") is True
     assert fw.holidays_known("tw", {"2026-10-10"}, "2026-12-18", "2027-12-17") is False
-    assert fw.holidays_known("tw", {"2026-10-10", "2027-02-08"}, "2026-12-18", "2027-12-17") is True
+    assert fw.holidays_known("tw", {"2026-10-10", "2027-02-08"}, "2026-12-18", "2027-12-17") is False  # 每年要 ≥ 5 天
+    y26 = {f"2026-0{m}-01" for m in range(1, 6)}
+    y27 = {f"2027-0{m}-01" for m in range(1, 6)}
+    assert fw.holidays_known("tw", y26 | y27, "2026-12-18", "2027-12-17") is True
 
 
 # ---------- 前瞻檢查頁：佔位（還沒有 forward_status.json） ----------

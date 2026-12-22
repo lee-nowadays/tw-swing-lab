@@ -132,8 +132,11 @@ def qqq_family_rule_line(sid: str, on: bool | None, dist: float | None) -> str:
     st = us_rule_state(on, dist)
     if st["state"] is None:
         return f"QQQ 200 日線{st['line']}"
-    do = f"規則的做法是拿 {sid}" if on else f"規則的做法是不拿 {sid}、放現金"
-    return f"QQQ 200 日線{st['line'][:-1]}，{do}。"
+    if sid == "QQQ":
+        do = "規則的做法是拿 QQQ" if on else "規則的做法是不拿 QQQ、放現金"
+        return f"QQQ 200 日線{st['line'][:-1]}，{do}。"
+    why = "（QLD 波動度版是另一個模擬實驗）" if sid == "QLD" else "（TQQQ 波動度版已移除）" if sid == "TQQQ" else ""
+    return f"QQQ 200 日線{st['line'][:-1]}。這條規則拿的是 QQQ，不是 {sid}{why}。"
 
 
 def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: list[str], close: float | None,

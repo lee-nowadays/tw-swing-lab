@@ -99,9 +99,9 @@ test("「我的」預設到今天要做的事，MeTabs 第一個是今天要做�
 
 test("今天要做的事：只列要你看、要你決定的事，沒有買賣", () => {
   const none = todayTodo({});
-  assert.deepEqual([none.count, none.headline], [0, "今天不用動"]);
-  assert.equal(todayTodo({ paused: true }).headline, "今天不用動（資料更新暫停到 1 月）");
-  assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新，今天不用動");
+  assert.deepEqual([none.count, none.headline], [0, "今天沒有要你看的事"]);
+  assert.equal(todayTodo({ paused: true }).headline, "今天沒有要你看的事（資料更新暫停到 1 月）");
+  assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新；今天沒有要你看的事");
   assert.equal(todayTodo({ ready: false }).headline, "還沒有資料");
   const all = todayTodo({ registerKind: "empty", legacyNote: "x", forwardNeeds: 2, paused: true });
   assert.equal(all.count, 3);

@@ -25,7 +25,7 @@
       </div>
     </div>
 
-    <h2>實際在用的兩條規則</h2>
+    <h2>網站每天照算的兩條規則（不是你的真錢）</h2>
     <div class="card list">
       <div v-for="r in page.rules" :key="r.id" class="item">
         <div class="line1">

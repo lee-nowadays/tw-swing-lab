@@ -37,7 +37,7 @@ GitHub Actions 的額度 1 月恢復後，**main 上的排程會自己開始跑*
 2. 合併 `r7-site` → main。
 3. Render 後端：`render.yaml` 是 `branch: main`、`autoDeploy: true`，合併後會自動重新部署。等 `/api/health` 回 ok，再打 `/api/forward`、`/api/today` 看新欄位（`holding_rules`、`etf_rule`、`notice`）有沒有出來。
 4. Cloudflare Pages 前端：合併後會自動建 main。打開網站確認：「我的」預設是「今天要做的事」、有「前瞻檢查」分頁、今天頁沒有任何買賣卡。
-5. **模擬帳戶的舊單**：使用者選好 (a) 開第 2 輪或 (b) 清掉舊單（見 `docs/r7/paper-reset-choice.md`）之後才做，而且要在第 3 步恢復排程**之前**：
+5. **模擬帳戶的舊單**：使用者選好 (a) 開第 2 輪或 (b) 清掉舊單（見 `docs/r7/paper-reset-choice.md`）之後才做，而且要在第 3 節（恢復排程）**之前**：
    - (a)：在網站「模擬帳戶」頁按「用這個本金重新開始」（等於 `PUT /api/paper` 改本金）。
    - (b)：用 `twswing.paper_cleanup.purge_account_state` 算出清過的帳戶狀態，**先給使用者看要刪的單**，同意後再寫回資料庫（寫回的程式還沒寫，要另外寫、另外審；這一批只有純函式和測試）。
 6. 修好股息算法的版本換上之後，網站帳戶從哪天開始補算，照 T-decisions-v3 B3（使用者說「換上」才做）；補算天數只揭露。

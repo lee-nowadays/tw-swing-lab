@@ -24,10 +24,15 @@ test("除了 settings.js 留欄位，前端沒有地方讀 core_swap、rebal、s
 });
 
 test("會碰到真錢持股的畫面沒有買賣字眼", () => {
-  const bad = /換成|可以買|加碼|叫你拿去買|換檔中|該賣|補回去買|不用再買/;
-  for (const f of ["views/TodayView.vue", "views/HoldingsView.vue", "sell.js", "components/MeTabs.vue", "todo.js"]) {
+  const bad = /換成|可以買|加碼|叫你拿去買|換檔中|該賣|補回去買|不用再買|不用動|實際在用|實際下單/;
+  for (const f of ["views/TodayView.vue", "views/HoldingsView.vue", "views/ForwardView.vue", "App.vue",
+    "site.js", "sell.js", "components/MeTabs.vue", "todo.js"]) {
     assert.doesNotMatch(code(read(f)), bad, f);
   }
+});
+
+test("市場首頁（今天卡）沒有叫你動或不動真錢的話", () => {
+  assert.doesNotMatch(code(read("views/MarketView.vue")), /不用動|該賣|換檔中|實際在用/);
 });
 
 test("「我的」每一頁都有 MeTabs（頁首短句）", () => {
@@ -50,4 +55,12 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
   for (const k of LATER_KEYS) assert.equal(laterNote(k), LATER_TEXT);
   for (const k of ["a3", "b1", "b6", "money", "header"]) assert.equal(laterNote(k), "");
   assert.match(read("views/TodayView.vue"), /laterNote\(x\.key\)/);
+});
+
+test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
+  const paper = read("views/PaperView.vue"), today = read("views/TodayView.vue");
+  assert.match(paper, /\["b3", "b5"\]/);
+  assert.match(today, /v-for="x in decide\.items"/);
+  assert.match(today, /這些都是規則的狀態，不是對你真錢的建議/);
+  assert.match(today.slice(today.indexOf("function markRegistered")), /window\.confirm\(/);
 });

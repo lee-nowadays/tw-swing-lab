@@ -6,7 +6,7 @@
   期限、已經過幾個交易日、還剩幾個交易日，狀態寫「1 月開始每天檢查」。
 - 不放任何回測或演練的績效數字：每條檢查只用白話說它在看什麼。檔案裡的數字欄位（跌幅、PF、落後幾個百分點）不帶到網站，
   只帶進度（交易日、出場筆數）、狀態和 forward.py 照登記範本寫的白話說明（plain）。
-- 實際下單的兩條規則（ETF 換檔、QQQ 200 日線）只列狀態，不帶 plain：那段白話含「那份錢放 0050」這類對真錢的說法，
+- 網站每天照算的兩條規則（ETF 換檔、QQQ 200 日線）只列狀態，不帶 plain：那段白話含「那份錢放 0050」這類對真錢的說法，
   協調者裁定網站不對真錢做任何買賣或比例建議。
 
 不 import fastapi／sqlalchemy；web/api.py 只讀檔、讀休市日，再呼叫這裡。
@@ -62,9 +62,10 @@ EXTRA = {
     "qld_vol": "美股沒有網站模擬帳戶，正式成績 1 月起用重放（照規則把每一天重算一遍）算。",
 }
 RULE_TEXT = {
-    "etf": "ETF 換檔規則：1 月起每個月底看一次有沒有落後一直拿 0050 太多（第一次看 12/31，1 月資料恢復後才算得出來）。",
-    "qqq_200ma": "QQQ 200 日線：你有沒有照做還待你確認；有照做才照算，只標「如果你有照做」。",
+    "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多（第一次是 12/31，1 月資料恢復後才算得出來）。",
+    "qqq_200ma": "QQQ 200 日線：你有沒有照做還待你確認，先當作你有照做來算；結果只標「如果你有照做」，不會變成正式事件。",
 }
+ETF_DECIDE = "要決定的是網站模擬裡這條規則要不要改，不是叫你買賣你的 0050／00631L；你說好之前什麼都不改。"
 
 
 def _md(d: str) -> str:
@@ -132,7 +133,8 @@ def holidays_known(market: str, tw_holidays: set[str], since: str, until: str) -
     if market == "us":
         return True
     years = range(int(since[:4]), int(until[:4]) + 1)
-    return all(any(h.startswith(str(y)) for h in tw_holidays) for y in years)
+    # 每年至少 5 天才算有那一年的休市表（只存了元旦不算）
+    return all(sum(h.startswith(str(y)) for h in tw_holidays) >= 5 for y in years)
 
 
 # ---------- 佔位（還沒有 forward_status.json） ----------
@@ -212,15 +214,21 @@ def experiment_from_file(key: str, row: dict, win: dict | None) -> dict:
 
 
 def rule_row(key: str, row: dict | None) -> dict:
-    """實際下單的兩條規則：只列狀態，不帶 plain（含對真錢的說法），也不帶任何數字。"""
+    """網站每天照算的兩條規則：只列狀態，不帶 plain（含對真錢的說法），也不帶任何數字。
+    QQQ 那條照 B6：只標「如果你有照做」，不產生正式事件（不算進要你決定的事）。"""
     if row is None:
         return {"id": key, "name": display_name(key), "state": "waiting", "state_text": START_TEXT,
                 "needs_user": False, "text": f"{RULE_TEXT[key]}{NOT_ADVICE}", "source": "placeholder"}
     state, text = _state(row)
+    extra = ""
     if state == "needs_user":
-        text = "碰到條件，等你決定"
+        if key == "qqq_200ma":
+            state, text = "report_only", "如果你有照做：碰到條件（只報告）"
+        else:
+            text = "碰到條件，等你決定"
+            extra = ETF_DECIDE
     return {"id": key, "name": display_name(key), "state": state, "state_text": text,
-            "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{NOT_ADVICE}", "source": "file"}
+            "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "source": "file"}
 
 
 def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str] | None = None,

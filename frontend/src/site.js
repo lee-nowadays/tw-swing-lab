@@ -135,9 +135,9 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;
   else if (!ready) headline = "還沒有資料";
-  else if (paused) headline = "今天不用動（資料更新暫停到 1 月）";
-  else if (stale) headline = "資料沒有更新，今天不用動";
-  else headline = "今天不用動";
+  else if (paused) headline = "今天沒有要你看的事（資料更新暫停到 1 月）";
+  else if (stale) headline = "資料沒有更新；今天沒有要你看的事";
+  else headline = "今天沒有要你看的事";
   return { count: n, items, headline, subline: "網站不對你的真錢做買賣建議；這裡只列要你看、要你決定的事。" };
 }
 

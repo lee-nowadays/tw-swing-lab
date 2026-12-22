@@ -37,3 +37,24 @@ def test_q1_needs_literal_true_by_user():
     for v in ["true", 1, "yes", "1"]:
         assert siteinfo.q1_choice({"Q1": {"choice": 1, "by_user": v}}) is None, v
     assert siteinfo.q1_choice({"Q1": {"choice": 1, "by_user": True}}) == 1
+
+
+def test_qqq_rule_never_needs_user_and_etf_says_what_to_decide():
+    from twswing import forwardsite as fw
+    q = fw.rule_row("qqq_200ma", {"needs_user": True})
+    assert q["needs_user"] is False and "只報告" in q["state_text"]
+    e = fw.rule_row("etf", {"needs_user": True})
+    assert e["needs_user"] is True and "不是叫你買賣" in e["text"]
+    assert "先當作你有照做來算" in fw.RULE_TEXT["qqq_200ma"]
+
+
+def test_leveraged_holdings_not_told_rule_holds_them():
+    for sid in ["QLD", "TQQQ"]:
+        for on in [True, False]:
+            t = siteinfo.qqq_family_rule_line(sid, on, 0.05 if on else -0.05)
+            assert f"拿 {sid}" not in t and "拿的是 QQQ" in t, t
+
+
+def test_holidays_known_needs_a_real_calendar():
+    from twswing import forwardsite as fw
+    assert not fw.holidays_known("tw", {"2027-01-01"}, "2026-12-18", "2027-12-17")

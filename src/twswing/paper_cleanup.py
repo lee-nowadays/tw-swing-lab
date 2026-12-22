@@ -33,7 +33,7 @@ def removed_buys(pending: list[dict] | None, removed: Mapping[str, str] = REMOVE
     keep, drop = [], []
     for o in pending or []:
         tag = (o or {}).get("tag") or ""
-        if o.get("side") == "buy" and tag in removed:
+        if (o or {}).get("side") == "buy" and tag in removed:
             drop.append({"order": dict(o), "reason": f"{display_name(tag)}在第三輪已經移除（{removed[tag]}）；"
                                                      f"這張 {o.get('sid')} 買單是移除前排的，清掉不買"})
         else:
