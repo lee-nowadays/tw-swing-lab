@@ -1,0 +1,38 @@
+name: 模擬帳戶開新一輪（手動，一次性）
+
+# 使用者 12/22 選「開第 2 輪」：等於網站「模擬帳戶」頁按「用這個本金重新開始」（PUT /api/paper 改本金）。
+# 本金照現在的不變，只把輪次加 1；下次每天更新從那天收盤開始新的一輪。舊的一輪留在資料庫，網站不再顯示。
+# 只能手動執行，而且要在輸入框打「開新一輪」才會動。
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "打「開新一輪」才會執行"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  new-round:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == '開新一輪'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[web]"
+      - name: 開新一輪（本金不變）
+        run: |
+          python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          from twswing.web import db, paper
+          e = db.get_engine()
+          before = paper.get_config(e)
+          after = paper.set_config(e, capital=before["capital"])
+          print(f"本金 {after['capital']:,}；第 {before['round']} 輪 → 第 {after['round']} 輪；{after['requested_at']}")
+          PY
