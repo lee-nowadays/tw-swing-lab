@@ -83,4 +83,5 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-micro); }
 /* 資料過期、沒收齊：全站同一種寫法（設計審查 1）：一行小字、前面一個琥珀色圓點 */
 .stale-line { display: flex; gap: 6px; align-items: baseline; color: var(--warn); font-size: var(--fs-micro); line-height: 16px; margin: 0 4px 12px; }
 .stale-line::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; transform: translateY(-1px); }
+.n-tabs-capsule { box-shadow: 0 0 0 1px var(--line); }
 .card h2 { font-size: var(--fs-title); line-height: 24px; color: var(--text); letter-spacing: 0; margin: 0 0 8px; }

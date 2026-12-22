@@ -6,7 +6,7 @@
 .mk .seg button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
 .mk .seg button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 .mk .seg.small { position: static; margin: 0 0 8px; padding: 0; background: none; backdrop-filter: none; }
-.mk .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.mk .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .mk .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-inner); padding: 12px; }
 .mk .tile .k { font-size: var(--fs-small); color: var(--muted); }
 .mk .tile .v { font-size: var(--fs-h1); line-height: 28px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
@@ -33,6 +33,6 @@
 .colbar .vseg { flex: 0 1 320px; min-width: 240px; }
 /* 手機兩欄：數量是單數時第一張跨兩欄，不留空格（設計審查 8） */
 @media (max-width: 600px) {
-  .mk .tiles { grid-template-columns: 1fr 1fr; }
-  .mk .tiles > .tile:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .mk .tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+  .mk .tiles > .tile { flex: 1 1 calc(50% - 5px); min-width: 0; }
 }

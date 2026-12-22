@@ -11,8 +11,7 @@
             <span class="n num">{{ amountText(e) }}</span>
             <span class="c num muted">{{ e.after_cost != null ? `成本 ${price(e.after_cost)}` : "" }}</span>
             <span class="a">
-              <NButton v-if="e.kind !== 'sell'" text type="primary" size="small" @click="startEdit(e)">改</NButton>
-              <NButton v-if="e.kind !== 'sell' && e.kind !== 'open' && !e.virtual" text type="error" size="small" @click="del(e)">刪</NButton>
+              <NButton v-if="e.kind !== 'sell'" quaternary size="small" class="eb" :aria-label="`改 ${shortDay(e.date)} ${kindName(e.kind)}`" @click="startEdit(e)">改</NButton>
             </span>
           </template>
           <div v-else class="edit">
@@ -27,6 +26,8 @@
             <span class="btns">
               <NButton type="primary" size="small" :loading="saving" @click="saveEdit(e)">存</NButton>
               <NButton size="small" @click="editId = null">取消</NButton>
+              <!-- 刪只在改的時候出現，不會跟「改」擠在一起按錯（驗收 7） -->
+              <NButton v-if="e.kind !== 'open' && !e.virtual" size="small" type="error" quaternary class="delbtn" @click="del(e)">刪掉這筆</NButton>
             </span>
           </div>
         </div>
@@ -43,7 +44,7 @@
           :input-props="{ inputmode: 'decimal', 'aria-label': '價格' }"><template #suffix>{{ unit }}</template></NInputNumber>
         <NInputNumber v-if="needs(entry.kind).amount" v-model:value="entry.amount" :show-button="false" :min="0" size="small" placeholder="配息金額"
           :input-props="{ inputmode: 'numeric', 'aria-label': '金額' }" />
-        <NButton type="primary" size="small" :loading="saving" @click="add">加一筆</NButton>
+        <NButton secondary type="primary" size="small" :loading="saving" @click="add">加一筆</NButton>
       </div>
       <p class="muted help">{{ HELP[entry.kind] }}</p>
 
@@ -189,7 +190,9 @@ async function remove() {
 <style scoped>
 .hl { display: grid; gap: 10px; padding: 10px 0 4px; cursor: default; }
 .rows { display: grid; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.erow { display: grid; grid-template-columns: 3.6em 1fr auto auto 3.4em; gap: 8px; align-items: center; padding: 8px 10px;
+.eb { min-width: 40px; height: 32px; }
+.delbtn { margin-left: auto; }
+.erow { display: grid; grid-template-columns: 3.6em 1fr auto auto 44px; gap: 8px; align-items: center; min-height: 44px; padding: 6px 10px;
   border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
 .erow:last-child { border-bottom: 0; }
 .erow.editing { display: block; background: var(--card-2); }
