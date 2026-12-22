@@ -82,7 +82,7 @@ test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫
   assert.equal(r("不是對你真錢的建議"), 0);
 });
 
-test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明小字預設收起、可一次貼上全部持倉", () => {
+test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明小字預設收起、持倉沒有一次貼上", () => {
   const app = read("App.vue");
   assert.doesNotMatch(app, /class="fresh"/);
   assert.doesNotMatch(app, /main\.wide|:class="\{ wide \}"/);
@@ -90,5 +90,6 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
   assert.match(readFileSync(join(SRC, "components/market/market.css"), "utf-8"), /\.mk \.why \{ display: none;/);
   for (const v of ["MarketView", "StockView", "ExposureView"]) assert.match(read(`views/${v}.vue`), /explain\.on/, v);
   assert.doesNotMatch(read("views/MarketView.vue"), /todo\.subline/);
-  assert.match(read("views/HoldingsView.vue"), /parseBulk\(bulkText\.value\)/);
+  // 12/22 使用者：一次貼上全部拿掉
+  assert.doesNotMatch(read("views/HoldingsView.vue"), /一次貼上/);
 });

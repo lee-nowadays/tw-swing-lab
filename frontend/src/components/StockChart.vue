@@ -3,7 +3,6 @@
 <script setup>
 import { createChart } from "lightweight-charts";
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { isDark } from "../theme.js";
 import { baseOptions, cssColor } from "./chartTheme.js";
 import { chartMarkers } from "../site.js";
 
@@ -34,8 +33,6 @@ function draw() {
 }
 onMounted(draw);
 watch(() => props.data, draw);
-// 切換深色／淺色時重畫（格線、刻度字的顏色從 CSS 變數讀）
-watch(isDark, draw, { flush: "post" });
 onUnmounted(() => chart && chart.remove());
 </script>
 

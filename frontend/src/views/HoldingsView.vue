@@ -2,35 +2,10 @@
   <MeTabs />
   <header class="head">
     <h1>持倉</h1>
-    <div v-if="!addOpen && !bulkOpen" class="headbtns">
-      <NButton @click="bulkOpen = true">一次貼上全部</NButton>
+    <div v-if="!addOpen" class="headbtns">
       <NButton type="primary" @click="openAdd()">＋ 加入一檔</NButton>
     </div>
   </header>
-
-  <!-- 一次貼上全部（使用者 12/22：想一次輸入全部的成本） -->
-  <div v-if="bulkOpen" class="card bulk">
-    <strong>一次貼上全部持倉</strong>
-    <p class="muted small">一行一檔：代號、股數、每股成本，用空白隔開。股數可以寫 1350、2張 或 1張350股，成本可以空白。</p>
-    <NInput v-model:value="bulkText" type="textarea" :autosize="{ minRows: 5, maxRows: 14 }" :placeholder="BULK_EXAMPLE" />
-    <NTable v-if="bulkRows.length" size="small" :single-line="false" class="bulkprev">
-      <thead><tr><th>代號</th><th>股數</th><th>成本</th><th></th></tr></thead>
-      <tbody>
-        <tr v-for="(r, i) in bulkRows" :key="i" :class="{ bad: r.error }">
-          <td>{{ r.stock_id }}</td>
-          <td>{{ r.shares ? sharesText(r.shares) : "—" }}</td>
-          <td>{{ r.cost == null ? "空白" : price(r.cost) }}</td>
-          <td class="small">{{ r.error || bulkNote(r) }}</td>
-        </tr>
-      </tbody>
-    </NTable>
-    <div class="actions">
-      <NButton type="primary" :loading="saving" :disabled="!bulkGood.length || bulkBad.length > 0" @click="saveBulk">
-        存起來（{{ bulkGood.length }} 檔）</NButton>
-      <NButton @click="bulkOpen = false; bulkText = ''">取消</NButton>
-      <span v-if="bulkBad.length" class="muted small">有 {{ bulkBad.length }} 行要先處理，改好才能存</span>
-    </div>
-  </div>
 
   <!-- 加入一檔：代號、日期、股數、每股成本就好（使用者 12/22：不要那麼大的表單） -->
   <div v-if="addOpen" class="card addcard">
@@ -63,7 +38,7 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
   <template v-else>
-    <div v-if="!rows.length" class="card muted">還沒有持倉。按「一次貼上全部」或「＋ 加入一檔」照券商庫存登記。</div>
+    <div v-if="!rows.length" class="card muted">還沒有持倉。按「＋ 加入一檔」照券商庫存登記。</div>
     <!-- 加總：一張卡，台股是主角，美股一行（設計審查 3） -->
     <div v-if="rows.length" class="card total">
       <template v-for="(t, i) in totalCards" :key="t.market">
@@ -125,14 +100,13 @@ import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import HoldingLedger from "../components/HoldingLedger.vue";
 import StockPicker from "../components/StockPicker.vue";
-import { NButton, NDatePicker, NInput, NInputNumber, NTable, useDialog } from "naive-ui";
+import { NButton, NDatePicker, NInputNumber, useDialog } from "naive-ui";
 import { ask } from "../ask.js";
 import { api, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { shortDay, ymdLocal } from "../dates.js";
 import { loadSettings, settings } from "../settings.js";
 import { addPnl, undoSale } from "../sell.js";
-import { parseBulk } from "../bulk.js";
 import { amounts, isUs, missingReason, moneyIn, sharesText, signedMoney, totals } from "../holdings.js";
 
 const route = useRoute();
@@ -233,56 +207,6 @@ async function saveAdd() {
   saving.value = false;
 }
 
-// 一次貼上全部（bulk.js parseBulk）：先看預覽；同代號已經有一筆就改成這次的股數和成本
-const BULK_EXAMPLE = "0050 1350 185.2\n00631L 2張 150\n2330 12 1000\nQQQ 3 480.5";
-const bulkOpen = ref(false);
-const bulkText = ref("");
-const bulkRows = computed(() => parseBulk(bulkText.value));
-const sameId = (r) => rows.value.filter((h) => String(h.stock_id).toUpperCase() === String(r.stock_id).toUpperCase());
-// 代號查得到嗎（預覽就標出打錯或還沒有價格的；獨立審查 r10-12）
-const known = ref({});
-async function lookup(id) {
-  if (!id || id in known.value) return;
-  known.value = { ...known.value, [id]: null };
-  try {
-    const hit = (await api.get(`/stocks?q=${encodeURIComponent(id)}`)).find((s) => s.stock_id.toUpperCase() === id.toUpperCase());
-    known.value = { ...known.value, [id]: hit || false };
-  } catch { /* 略過 */ }
-}
-const bulkNote = (r) => {
-  lookup(r.stock_id);
-  const k = known.value[r.stock_id];
-  const who = k ? `${k.name || ""}${k.close == null ? "・還沒有收盤價" : ""}` : k === false ? "找不到這個代號，請確認" : "";
-  const n = sameId(r).length;
-  const what = n === 1 ? "已經有這檔：改成這次的股數和成本（成本空白就留原本的）" : n > 1 ? `這檔已經登記了 ${n} 筆` : "新加入";
-  return [who, what].filter(Boolean).join("・");
-};
-const bulkBad = computed(() => bulkRows.value.filter((r) => r.error || sameId(r).length > 1));
-const bulkGood = computed(() => bulkRows.value.filter((r) => !r.error && sameId(r).length <= 1));
-async function saveBulk() {
-  saving.value = true;
-  let n = 0, upd = 0;
-  try {
-    for (const r of bulkGood.value) {
-      const old = sameId(r)[0];
-      if (old) {
-        await api.put(`/holdings/${old.id}`, { stock_id: old.stock_id, shares: r.shares, cost: r.cost ?? old.cost ?? null,
-          bought_on: old.bought_on || null, stop: old.stop ?? null, note: old.note || "" });
-        upd += 1;
-      } else {
-        await api.post("/holdings", { stock_id: r.stock_id, shares: r.shares, cost: r.cost, bought_on: null, stop: null, note: "" });
-      }
-      n += 1;
-    }
-    msg.value = `存好了：${n - upd ? `加入 ${n - upd} 檔` : ""}${n - upd && upd ? "、" : ""}${upd ? `改了 ${upd} 檔` : ""}。`;
-    bulkOpen.value = false; bulkText.value = "";
-  } catch (e) {
-    msg.value = `加到第 ${n + 1} 檔（${bulkGood.value[n]?.stock_id}）時沒存成功：${e.message}。前面 ${n} 檔已經存了。`;
-  }
-  await load();
-  saving.value = false;
-}
-
 // 從別的頁面帶代號過來（?add=0050&shares=…&cost=…）：先填好加入一檔
 function prefill() {
   const q = route.query;
@@ -354,9 +278,4 @@ h2 { font-size: var(--fs-title); margin: 20px 4px 8px; }
 .sellquick button { font-size: var(--fs-small); padding: 6px 10px; }
 .tip { margin: 0 4px 12px; }
 @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } .sellrow { grid-template-columns: 1fr; } }
-.bulk { display: grid; gap: 8px; }
-.bulk textarea { width: 100%; font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 8px 10px; }
-.bulkprev td, .bulkprev th { text-align: left; }
-.bulkprev tr.bad td { color: var(--warn); }
-.bulk .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 </style>

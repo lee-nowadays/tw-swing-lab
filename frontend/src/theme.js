@@ -1,22 +1,10 @@
-// 深色／淺色：跟手機或電腦的設定走，也可以自己選（存在這台裝置）。
-// Naive UI 的主題和 style.css 的顏色變數（:root[data-theme]）同一個開關。
-import { computed, reactive, watchEffect } from "vue";
+// 只有一種外觀（使用者 12/22：顏色淡一點、不用深色淺色切換）：柔和的深色。
+// Naive UI 的主題和 style.css 的顏色變數同一組；<html data-theme="dark"> 固定。
+import { computed } from "vue";
 
-const KEY = "theme_mode";
-const mq = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-export const theme = reactive({
-  mode: (typeof localStorage !== "undefined" && localStorage.getItem(KEY)) || "auto", // auto | dark | light
-  systemDark: !!mq?.matches,
-});
-mq?.addEventListener?.("change", (e) => { theme.systemDark = e.matches; });
-export const isDark = computed(() => (theme.mode === "auto" ? theme.systemDark : theme.mode === "dark"));
-export function setMode(m) {
-  theme.mode = m;
-  try { localStorage.setItem(KEY, m); } catch { /* 略過 */ }
-}
-if (typeof document !== "undefined") {
-  watchEffect(() => { document.documentElement.dataset.theme = isDark.value ? "dark" : "light"; });
-}
+export const isDark = computed(() => true);
+if (typeof document !== "undefined") document.documentElement.dataset.theme = "dark";
+try { localStorage.removeItem("theme_mode"); } catch { /* 略過 */ }
 
 // 跟 style.css 同一組顏色：藍＝重點，紅漲綠跌只用在數字上
 const font = '-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
@@ -34,13 +22,12 @@ export const lightOverrides = {
 export const darkOverrides = {
   common: {
     ...lightOverrides.common, primaryColor: "#7aa7ff", primaryColorHover: "#9dbdff", primaryColorPressed: "#5b8ef5", primaryColorSuppl: "#9dbdff",
-    bodyColor: "#0b0d11", cardColor: "#15171c", modalColor: "#15171c", popoverColor: "#1c1f26", textColorBase: "#eceef1", textColor2: "#eceef1",
-    textColor3: "#9ba1ab", borderColor: "rgba(255, 255, 255, 0.12)", dividerColor: "rgba(255, 255, 255, 0.08)", errorColor: "#ff7b72",
-    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#1c1f26",
+    bodyColor: "#1a1d23", cardColor: "#23262e", modalColor: "#23262e", popoverColor: "#2b2f38", textColorBase: "#eef0f3", textColor2: "#eef0f3",
+    textColor3: "#a7adb7", borderColor: "rgba(255, 255, 255, 0.14)", dividerColor: "rgba(255, 255, 255, 0.10)", errorColor: "#ff7b72",
+    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#2b2f38",
   },
   Card: lightOverrides.Card,
-  DataTable: { thColor: "#15171c", tdColor: "#15171c", thFontWeight: "500", fontSizeSmall: "14px" },
+  DataTable: { thColor: "#23262e", tdColor: "#23262e", thFontWeight: "500", fontSizeSmall: "14px" },
   // segmented：選中那格要看得出來（驗收 1）
-  Tabs: { colorSegment: "#1c1f26", tabColorSegment: "#2c313b", tabTextColorSegment: "#9ba1ab", tabTextColorActiveSegment: "#eceef1", tabFontWeightActive: "600" },
+  Tabs: { colorSegment: "#2b2f38", tabColorSegment: "#3a3f4a", tabTextColorSegment: "#9ba1ab", tabTextColorActiveSegment: "#eceef1", tabFontWeightActive: "600" },
 };
-export const modeOf = computed(() => theme.mode);
