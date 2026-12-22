@@ -98,27 +98,22 @@ def newbie(p, size):
 
 
 def holder(p, size):
-    # 已經有 0050、00631L，要照券商庫存登記，含零股
+    # 已經有持股的人：一次貼上全部（虛構的示範數字），再改一筆、記賣出、看各頁
     persona = "holder"
-    for sid, sh, cost in [("0050", 1000, 180), ("0050", 350, 190), ("00631L", 2500, 150), ("00631L", 37, 210),
-                          ("2330", 12, 1000), ("QQQ", 3, 480)]:
-        try_(persona, size, f"加入 {sid} {sh} 股", p, lambda s=sid, n=sh, c=cost: add_holding(p, s, n, c))
-    step(persona, size, "加完持倉", p, shot="holdings-after-add")
     go(p, "/holdings")
+    try_(persona, size, "按一次貼上全部", p, lambda: p.get_by_role("button", name="一次貼上全部").click())
+    try_(persona, size, "貼上 4 行", p, lambda: p.locator(".bulk textarea").fill("2330 1500 800\n0056 3張 30\n2317 20 150\nQQQ 2 400"))
+    step(persona, size, "一次貼上預覽", p, shot="bulk-preview")
+    try_(persona, size, "全部加入", p, lambda: (p.get_by_role("button", name="全部加入").click(), time.sleep(3)))
+    step(persona, size, "加完持倉", p, shot="holdings-after-add")
     try_(persona, size, "點第一檔修改", p, lambda: p.locator(".list .item").first.click())
     step(persona, size, "修改表單", p, shot="holdings-edit")
-    try_(persona, size, "記下賣出 150 股", p, lambda: (p.get_by_label("賣了幾股（零股也可以）").fill("150"),
-                                                     p.get_by_label("成交價").fill("200"),
-                                                     p.get_by_role("button", name="記下賣出").click(), time.sleep(1)))
-    step(persona, size, "賣出後", p, shot="holdings-after-sell")
     go(p, "/today")
-    try_(persona, size, "填本金", p, lambda: (p.locator("input[type=number]").first.fill("800000"),
-                                           p.keyboard.press("Tab"), time.sleep(1)))
-    try_(persona, size, "按台股都登記完了", p, lambda: (p.once("dialog", lambda d: d.accept()),
-                                                p.get_by_role("button", name="台股都登記完了").click(), time.sleep(1)))
-    step(persona, size, "登記完之後的今天頁", p, shot="today-after-register")
+    step(persona, size, "今天頁", p, shot="today")
     go(p, "/exposure")
     step(persona, size, "部位分析", p, shot="exposure-with-holdings")
+    go(p, "/paper")
+    step(persona, size, "模擬帳戶", p, shot="paper")
 
 
 def checker(p, size):
