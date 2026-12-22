@@ -9,7 +9,7 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else-if="page">
-    <p v-if="page.placeholder" class="banner">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
+    <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
 
     <h2>三個模擬實驗 <span class="count">模擬，不是真錢</span></h2>
     <div class="card list">
@@ -77,8 +77,8 @@ onMounted(() => load());
 
 <style scoped>
 .head { padding: 8px 4px 0; }
-.head .fh { font-size: 1.15rem; margin: 24px 0 6px; display: block; }
-.head p { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.55; }
+.head .fh { font-size: var(--fs-h1); margin: 24px 0 6px; display: block; }
+.head p { margin: 0 0 12px; font-size: var(--fs-small); line-height: 1.55; }
 .list { padding: 0 16px; }
 .item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
 .item:last-child { border-bottom: 0; }
@@ -86,11 +86,11 @@ onMounted(() => load());
 .chip.mk { margin-left: auto; }
 .chip.t-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .chip.t-on { color: var(--on); }
-.small { font-size: 0.85rem; }
-.plain { margin: 4px 0 0; line-height: 1.55; font-size: 0.9rem; }
-.checks { margin: 10px 0 0; font-size: 0.92rem; line-height: 1.5; }
+.small { font-size: var(--fs-small); }
+.plain { margin: 4px 0 0; line-height: 1.55; font-size: var(--fs-body); }
+.checks { margin: 10px 0 0; font-size: var(--fs-body); line-height: 1.5; }
 .checks dt { font-weight: 600; margin-top: 10px; }
 .checks dt:first-child { margin-top: 0; }
 .checks dd { margin: 2px 0 0; color: var(--muted); }
-.note { margin: -4px 4px 12px; line-height: 1.5; font-size: 0.82rem; }
+.note { margin: -4px 4px 12px; line-height: 1.5; font-size: var(--fs-small); }
 </style>

@@ -13,19 +13,8 @@
       </p>
     </header>
     <p v-for="b in banners" :key="b" class="muted stale">{{ b }}</p>
-    <div v-if="todo.items.length" class="card list">
-      <RouterLink v-for="x in todo.items" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
-    </div>
-    <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
-    <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
-    <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
-      <span class="mk muted">你的台股持倉</span>
-      <strong class="num">NT${{ money(holdTotal.value) }}</strong>
-      <span class="num" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}NT${{ money(Math.abs(holdTotal.pnl)) }}（{{ pct(holdTotal.ret) }}）</span>
-      <span class="muted small">{{ holdTotal.n }} 檔，扣掉賣出費用的估計<template v-if="holdTotal.missing.length">；{{ holdTotal.missing.join("、") }} 缺價</template> →</span>
-    </RouterLink>
     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
-    <div v-if="register" class="card">
+    <div v-if="register" class="card todo1">
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
       <p class="plan">{{ registerText(registerKind) }}</p>
       <div class="acts">
@@ -33,6 +22,17 @@
         <NButton @click="markRegistered">台股都登記完了</NButton>
       </div>
     </div>
+    <div v-if="otherTodos.length" class="card list todo1">
+      <RouterLink v-for="x in otherTodos" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
+    </div>
+    <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
+    <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
+    <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
+      <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
+      <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
+      <span><span class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
+        <span v-if="holdTotal.missing.length" class="muted small">{{ holdTotal.missing.join("、") }} 缺價</span></span>
+    </RouterLink>
     <!-- 兩條規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做） -->
     <div class="card rules">
       <strong>規則現在怎麼說</strong>
@@ -331,6 +331,8 @@ const decide = computed(() => decisionsView(data.value?.decisions));
 // 台股持倉沒登記完（只看台股 ETF＋個股；按「台股都登記完了」之前都算沒登記完）
 const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
 const register = computed(() => registerKind.value !== null);
+// 登記持股那件事已經有自己的卡（有按鈕），清單裡就不再列一次
+const otherTodos = computed(() => todo.value.items.filter((x) => !(register.value && x.key === "register")));
 function markRegistered() {
   ask(dialog, registerDoneConfirm(twHold.value.length), { yes: "都登記完了" }).then((ok) => { if (ok) settings.holdings_done = true; });
 }
@@ -419,75 +421,75 @@ const markets = computed(() => {
 <style scoped>
 .rules { display: grid; gap: 6px; }
 .rules p { margin: 0; }
-.rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: 0.85rem; }
-.rules .small { font-size: 0.8rem; }
+.rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: var(--fs-small); }
+.rules .small { font-size: var(--fs-small); }
 .more > summary { cursor: pointer; font-weight: 600; }
 .more[open] > summary { margin-bottom: 8px; }
-.mine { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; color: var(--text); }
-.mine strong { font-size: 1.4rem; grid-column: 1; }
-.mine .mk { grid-column: 1 / -1; }
-.mine .small { grid-column: 1 / -1; font-size: 0.82rem; }
+.mine { display: grid; gap: 6px; color: var(--text); }
+.mine .small { margin-left: 8px; }
+/* 唯一要你動手的事：左邊一條藍色（設計審查 4） */
+.todo1 { border-left: 3px solid var(--accent); }
 .verdict { padding: 8px 4px 4px; }
-.verdict h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; }
-.verdict .sub { margin: 4px 0 0; font-size: 1.05rem; color: var(--text); }
+.verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
+.verdict .sub { margin: 4px 0 0; font-size: var(--fs-body); color: var(--muted); }
 .dates { margin: 6px 0 4px; }
 .row-card { display: block; color: var(--text); }
 .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
-.line1 strong { font-size: 1.05rem; }
+.line1 strong { font-size: var(--fs-title); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .chip.mk { margin-left: auto; }
-.line2 { margin: 8px 0 2px; font-size: 1.05rem; font-weight: 600; }
-.swap { font-size: 0.95rem; margin-top: 2px; color: var(--on); }
-.foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 0.85rem; }
+.line2 { margin: 8px 0 2px; font-size: var(--fs-title); font-weight: 600; }
+.swap { font-size: var(--fs-body); margin-top: 2px; color: var(--on); }
+.foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: var(--fs-small); }
 .list { padding: 0 16px; }
 .item { display: block; color: var(--text); padding: 14px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
-.reason { margin: 6px 0 0; line-height: 1.45; font-size: 0.95rem; }
-.batch { margin-top: 4px; font-size: 0.85rem; }
+.reason { margin: 6px 0 0; line-height: 1.45; font-size: var(--fs-body); }
+.batch { margin-top: 4px; font-size: var(--fs-small); }
 .sellform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin-top: 10px; align-items: end; }
-.sellform label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
-.sellform .full { grid-column: 1 / -1; font-size: 0.8rem; }
+.sellform label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
+.sellform .full { grid-column: 1 / -1; font-size: var(--fs-small); }
 .riskbox { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
-.caution { margin-top: 6px; font-size: 0.88rem; line-height: 1.5; color: var(--warn, #b45309); }
-.shared { margin: -2px 4px 8px; font-size: 0.92rem; line-height: 1.45; }
+.caution { margin-top: 6px; font-size: var(--fs-small); line-height: 1.5; color: var(--warn, #b45309); }
+.shared { margin: -2px 4px 8px; font-size: var(--fs-body); line-height: 1.45; }
 .item .foot { margin-top: 4px; }
 .acts { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .acts button { min-height: 40px; }
-.acts .muted { font-size: 0.8rem; }
-.note { margin: -4px 4px 12px; line-height: 1.5; font-size: 0.82rem; }
+.acts .muted { font-size: var(--fs-small); }
+.note { margin: -4px 4px 12px; line-height: 1.5; font-size: var(--fs-small); }
 .mrow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; text-align: left; min-height: 24px; }
-.mname { color: var(--muted); font-size: 0.9rem; white-space: nowrap; flex: none; }
+.mname { color: var(--muted); font-size: var(--fs-body); white-space: nowrap; flex: none; }
 .mword { flex: 1; min-width: 0; white-space: normal; }
 @media (max-width: 480px) { .mrow :deep(svg.bar) { display: none; } }
-.dist { width: 52px; text-align: right; font-size: 0.85rem; color: var(--muted); }
-.chev { color: var(--muted); font-size: 0.8rem; }
-.explain { margin: 10px 0 0 20px; line-height: 1.55; font-size: 0.92rem; }
-.explain .muted { margin-top: 4px; font-size: 0.82rem; }
+.dist { width: 52px; text-align: right; font-size: var(--fs-small); color: var(--muted); }
+.chev { color: var(--muted); font-size: var(--fs-small); }
+.explain { margin: 10px 0 0 20px; line-height: 1.55; font-size: var(--fs-body); }
+.explain .muted { margin-top: 4px; font-size: var(--fs-small); }
 .size { margin-top: 6px; font-weight: 600; }
-.steps { margin: 8px 0 0; padding-left: 1.3em; line-height: 1.55; font-size: 0.88rem; }
+.steps { margin: 8px 0 0; padding-left: 1.3em; line-height: 1.55; font-size: var(--fs-small); }
 .steps li + li { margin-top: 4px; }
 .money { display: grid; gap: 10px; }
-.capital { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
-.capital > .muted { flex-basis: 100%; font-size: 0.8rem; }
+.capital { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-body); }
+.capital > .muted { flex-basis: 100%; font-size: var(--fs-small); }
 .capital > span:first-child { width: 5em; flex: none; }
 .capital input { flex: 1; min-width: 0; max-width: 220px; }
-.check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
 .check input { width: auto; }
-.plan { margin: 0; line-height: 1.5; font-size: 0.85rem; }
+.plan { margin: 0; line-height: 1.5; font-size: var(--fs-small); }
 .plans { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
-.plans legend { font-size: 0.9rem; margin-bottom: 4px; }
-.planopt { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; line-height: 1.4; }
+.plans legend { font-size: var(--fs-body); margin-bottom: 4px; }
+.planopt { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-body); line-height: 1.4; }
 .planopt input { width: auto; margin-top: 3px; }
-.stat { display: block; font-size: 0.8rem; line-height: 1.45; }
-.plans .legend { font-size: 0.9rem; }
+.stat { display: block; font-size: var(--fs-small); line-height: 1.45; }
+.plans .legend { font-size: var(--fs-body); }
 .realmoney { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
 .realmoney .chip { justify-self: start; }
 h2.inline { margin: 0 0 6px; }
 .help summary, .notes summary { cursor: pointer; font-weight: 600; }
-.help ul { margin: 10px 0 0; padding-left: 1.2em; line-height: 1.6; font-size: 0.92rem; }
-.help dl { margin: 10px 0 0; font-size: 0.92rem; line-height: 1.5; }
+.help ul { margin: 10px 0 0; padding-left: 1.2em; line-height: 1.6; font-size: var(--fs-body); }
+.help dl { margin: 10px 0 0; font-size: var(--fs-body); line-height: 1.5; }
 .help dt { font-weight: 600; margin-top: 8px; }
 .help dd { margin: 2px 0 0; color: var(--muted); }
-.notes ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 0.82rem; }
-.stale { margin: -6px 4px 10px; font-size: 0.82rem; line-height: 1.45; }
+.notes ul { margin: 8px 0 0; padding-left: 1.2em; font-size: var(--fs-small); }
+.stale { margin: -6px 4px 10px; font-size: var(--fs-small); line-height: 1.45; }
 </style>

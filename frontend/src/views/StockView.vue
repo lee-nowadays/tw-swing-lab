@@ -292,12 +292,12 @@ const watchCols = [
 .find .picker { flex: 1; min-width: 0; }
 .head .whybtn { float: right; margin-top: 8px; }
 .mine { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; color: var(--text); }
-.mine strong { font-size: 1.15rem; margin-left: auto; }
-.head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
+.mine strong { font-size: var(--fs-h1); margin-left: auto; }
+.head h1 { font-size: var(--fs-h1); margin: 4px 0; display: flex; align-items: center; gap: 6px; }
 .head p { margin: 0 0 10px; }
-.price { font-size: 1.05rem; color: var(--text); margin: 0 4px; }
-.ingroups { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
-.star { border: 0; background: none; font-size: 1.3rem; color: var(--muted); padding: 0 4px; cursor: pointer; }
+.price { font-size: var(--fs-title); color: var(--text); margin: 0 4px; }
+.ingroups { font-size: var(--fs-micro); font-weight: 400; color: var(--muted); }
+.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; }
 .star.on { color: var(--warn); }
-.tile small { font-size: 0.8rem; font-weight: 400; margin-left: 2px; }
+.tile small { font-size: var(--fs-small); font-weight: 400; margin-left: 2px; }
 </style>

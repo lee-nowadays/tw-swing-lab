@@ -40,9 +40,9 @@
       </div>
       <div class="card"><h3>加權指數 vs 一般股票</h3>
         <template v-if="EV">
-          <NRadioGroup v-model:value="evDays" size="small" class="opts">
-            <NRadioButton v-for="o in evOpts" :key="o[0]" :value="o[0]">{{ o[1] }}</NRadioButton>
-          </NRadioGroup>
+          <NTabs v-model:value="evDays" type="segment" size="small" class="opts">
+            <NTab v-for="o in evOpts" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab>
+          </NTabs>
           <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
           <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)']]" />
           <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
@@ -110,7 +110,7 @@
 
     <!-- 三大法人 -->
     <section v-if="tab === 'fl'">
-      <p v-if="fullIdx > 0" class="banner">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(last(F.coverage), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
+      <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(last(F.coverage), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
       <div class="tiles">
         <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(last(F.foreign))">{{ S(last(F.foreign), 1) }} 億</div>
           <div class="d">占成交值 {{ S(last(F.foreign_pct_turnover), 2) }}%</div></div>
@@ -119,9 +119,9 @@
         <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(last(F.dealer))">{{ S(last(F.dealer), 1) }} 億</div></div>
       </div>
       <div class="card"><h3>每日買賣超（億元）</h3>
-        <NRadioGroup v-model:value="flow" size="small" class="opts">
-          <NRadioButton v-for="o in flowOpts" :key="o[1]" :value="o[1]">{{ o[0] }}</NRadioButton>
-        </NRadioGroup>
+        <NTabs v-model:value="flow" type="segment" size="small" class="opts">
+          <NTab v-for="o in flowOpts" :key="o[1]" :name="o[1]">{{ o[0] }}</NTab>
+        </NTabs>
         <LineBars :dates="D.dates" zero :shade-to="fullIdx" :tfmt="(v) => `${S(v, 1)} 億`"
           :extra="(i) => `涵蓋 ${N(F.coverage[i], 0)} 檔`"
           :series="[{ n: flowOpts.find((o) => o[1] === flow)[0], type: 'bar', c: upDown, v: F[flow] }]" /></div>
@@ -313,7 +313,7 @@
 </template>
 
 <script setup>
-import { NButton, NRadioButton, NRadioGroup, NTab, NTabs } from "naive-ui";
+import { NButton, NTab, NTabs } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
@@ -481,11 +481,10 @@ const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", g: (x) => 
 </script>
 
 <style scoped>
-.head h1 { font-size: 1.3rem; line-height: 1.4; margin: 8px 0 4px; }
+.head h1 { margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
-.banner { background: var(--card-2); border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0; padding: 8px 10px; font-size: 0.88rem; margin: 0 0 12px; }
 .todaycard { display: grid; gap: 4px; color: var(--text); text-decoration: none; margin: 4px 0 12px; }
 .todaycard.has { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
-.todaycard .todo-item { font-size: 0.92rem; }
-.todaycard .muted { font-size: 0.82rem; }
+.todaycard .todo-item { font-size: var(--fs-body); }
+.todaycard .muted { font-size: var(--fs-small); }
 </style>

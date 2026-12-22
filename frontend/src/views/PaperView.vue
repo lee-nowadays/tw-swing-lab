@@ -19,7 +19,7 @@
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
-            <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && choose(a.id)">
+            <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
               <td>{{ a.name }}</td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</td>
@@ -49,6 +49,9 @@
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
+    <!-- 一個帳戶的細節（持股、排好的單、成交）收起來；最上面的狀態卡已經有每個帳戶賺賠（設計審查 12） -->
+    <details class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
+      <summary>看一個帳戶的持股、排好的單和成交</summary>
     <nav class="plans" aria-label="配法">
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === main }" :aria-pressed="a.id === main" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
@@ -158,7 +161,10 @@
         </div>
       </template>
     </template>
+    </details>
 
+    <details class="card fold">
+      <summary>每個帳戶的回測數字</summary>
     <h2>{{ d.accounts.length }} 個帳戶一起跑 <span class="count">點一個看細節</span></h2>
     <div class="card list">
       <div v-for="g in groups" :key="g.rep.id" class="grp">
@@ -180,6 +186,7 @@
     </div>
     <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，{{ backtestSource }}模擬帳戶跑一兩個月後可以拿來對照。</p>
 
+    </details>
     <details class="card how">
       <summary>模擬怎麼算、數字從哪來</summary>
       <p class="muted">{{ paperSource }}</p>
@@ -326,6 +333,7 @@ async function choose(id) {
 }
 
 const setupOpen = ref(false);
+const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);
 const badStart = (ts) => { const x = ymdLocal(ts); return x > todayTaipei() || x < (d.value?.config?.earliest_start || "2025-10-01"); };
@@ -357,13 +365,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.head h1 { font-size: 1.3rem; margin: 4px 4px 2px; }
+.head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
 .head p { margin: 0 4px 12px; }
 .status { display: grid; gap: 8px; }
+.fold > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); }
+.fold[open] > summary { margin-bottom: 12px; }
 .status p { margin: 0; line-height: 1.5; }
 .setbtn { justify-self: start; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
-.setup label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 .setup .setbtns { display: flex; gap: 8px; align-items: end; }
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
@@ -372,13 +382,13 @@ onMounted(() => {
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }
 .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.plans .pn { font-size: 0.85rem; white-space: nowrap; }
-.plans .num { font-size: 0.85rem; }
+.plans .pn { font-size: var(--fs-small); white-space: nowrap; }
+.plans .num { font-size: var(--fs-small); }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
-.tile .k { color: var(--muted); font-size: 0.8rem; }
-.tile .v { font-size: 1.25rem; font-weight: 700; margin: 2px 0; }
-.tile .d { color: var(--muted); font-size: 0.78rem; }
+.tile .k { color: var(--muted); font-size: var(--fs-small); }
+.tile .v { font-size: var(--fs-h1); font-weight: 700; margin: 2px 0; }
+.tile .d { color: var(--muted); font-size: var(--fs-micro); }
 @media (max-width: 480px) {
   .tiles { grid-template-columns: 1fr 1fr; }
   .tiles .tile:first-child { grid-column: 1 / -1; }
@@ -390,11 +400,11 @@ onMounted(() => {
 .sid { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sid.plain { color: var(--text); }
 .amt { font-weight: 600; }
-.meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; margin-top: 4px; }
-.why { color: var(--muted); font-size: 0.85rem; margin-top: 4px; line-height: 1.45; }
+.meta { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-small); margin-top: 4px; }
+.why { color: var(--muted); font-size: var(--fs-small); margin-top: 4px; line-height: 1.45; }
 .sl { white-space: nowrap; }
 .none { margin: 0; }
-.day { font-size: 0.8rem; color: var(--muted); font-weight: 600; margin: 14px 0 2px; }
+.day { font-size: var(--fs-small); color: var(--muted); font-weight: 600; margin: 14px 0 2px; }
 .day.first { margin-top: 0; }
 .chip.dividend, .chip.split { color: var(--on); }
 .list { padding: 4px 16px; }
@@ -404,21 +414,21 @@ onMounted(() => {
 .prow.sel .pname { font-weight: 700; }
 .prow:disabled { cursor: default; color: var(--text); }
 .pname { display: flex; flex-direction: column; gap: 2px; }
-.bt { display: block; font-size: 0.8rem; }
-.note { margin: 6px 4px 0; font-size: 0.82rem; }
-.small { font-size: 0.85rem; }
+.bt { display: block; font-size: var(--fs-small); }
+.note { margin: 6px 4px 0; font-size: var(--fs-small); }
+.small { font-size: var(--fs-small); }
 .cap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.cap label { width: 100%; color: var(--muted); font-size: 0.85rem; }
+.cap label { width: 100%; color: var(--muted); font-size: var(--fs-small); }
 .cap input { flex: 1; min-width: 140px; }
 .how summary { cursor: pointer; font-weight: 600; }
-.how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 0.88rem; line-height: 1.6; }
-.twin { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
-.twin-note { font-size: 0.85rem; }
+.how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
+.twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
+.twin-note { font-size: var(--fs-small); }
 .grp { border-bottom: 1px solid var(--line); }
 .grp:last-child { border-bottom: 0; }
 .grp .prow { border-bottom: 0; }
-.twins { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 0.82rem; padding: 0 0 10px; }
+.twins { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-small); padding: 0 0 10px; }
 .twins .link.on { font-weight: 700; }
-.day-s { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
+.day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
 .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 </style>

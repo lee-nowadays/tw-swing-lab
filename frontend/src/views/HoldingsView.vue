@@ -64,32 +64,36 @@
   <div v-else-if="error" class="card error">{{ error }}</div>
   <template v-else>
     <div v-if="!rows.length" class="card muted">還沒有持倉。按「一次貼上全部」或「＋ 加入一檔」照券商庫存登記。</div>
-    <!-- 加總 -->
-    <div v-if="rows.length" class="totals">
-      <div v-for="t in totalCards" :key="t.market" class="card total">
-        <div class="tk">{{ t.market === "us" ? "美股（美元）" : "台股" }}・{{ t.n }} 檔</div>
-        <div class="tv num">{{ moneyIn(t.value, t.unit) }}</div>
-        <div class="td num">
-          <span :class="sign(t.ret)">{{ signedMoney(t.pnl, t.unit) }}（{{ pct(t.ret) }}）</span>
-          <span class="muted">成本 {{ moneyIn(t.costAmt, t.unit) }}</span>
+    <!-- 加總：一張卡，台股是主角，美股一行（設計審查 3） -->
+    <div v-if="rows.length" class="card total">
+      <template v-for="(t, i) in totalCards" :key="t.market">
+        <template v-if="i === 0">
+          <div class="muted">{{ t.market === "us" ? "美股（美元）" : "台股" }}・{{ t.n }} 檔・成本 {{ moneyIn(t.costAmt, t.unit) }}</div>
+          <div class="money-big"><span class="cur">{{ t.unit }}</span>{{ money(t.value) }}</div>
+          <div><span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span></div>
+        </template>
+        <div v-else class="second">
+          <span class="muted">{{ t.market === "us" ? "美股" : "台股" }}・{{ t.n }} 檔</span>
+          <strong class="num">{{ moneyIn(t.value, t.unit) }}</strong>
+          <span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span>
         </div>
         <div v-if="t.missing.length" class="muted small">{{ t.missing.join("、") }} 還沒有收盤價，沒算進來</div>
-      </div>
+      </template>
     </div>
     <!-- 每一檔：點一下往下展開明細 -->
     <div v-if="rows.length" class="card list">
       <div v-for="h in rows" :key="h.id" class="item" :class="{ open: openId === h.id }">
         <button class="head1" :aria-expanded="openId === h.id" @click="openId = openId === h.id ? null : h.id">
-          <div class="line1">
-            <strong>{{ h.stock_id }}</strong><span class="name">{{ h.name }}</span>
+          <span class="l">
+            <span class="id"><strong>{{ h.stock_id }}</strong> <span class="name">{{ h.name }}</span></span>
+            <span class="muted sub num">{{ sharesText(h.shares) }} · 均價 {{ price(h.cost) }} · 現價 {{ price(h.close) }}</span>
+          </span>
+          <span class="r">
             <strong class="num val">{{ amt(h).value == null ? "—" : moneyIn(amt(h).value, unitOf(h)) }}</strong>
-            <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
-          </div>
-          <div class="nums">
-            <span class="num">{{ sharesText(h.shares) }}・成本 {{ price(h.cost) }}・現價 {{ price(h.close) }}</span>
-            <span v-if="amt(h).pnl != null" class="num pl" :class="sign(amt(h).ret)">{{ signedMoney(amt(h).pnl, unitOf(h)) }}（{{ pct(amt(h).ret) }}）</span>
-          </div>
-          <div v-if="missingReason(h)" class="muted small">{{ missingReason(h) }}</div>
+            <span v-if="amt(h).pnl != null" class="num pl" :class="sign(amt(h).ret)">{{ signedMoney(amt(h).pnl, "") }} · {{ pct(amt(h).ret) }}</span>
+          </span>
+          <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
+          <span v-if="missingReason(h)" class="muted small miss">{{ missingReason(h) }}</span>
         </button>
         <HoldingLedger v-if="openId === h.id" :holding="h" @changed="load" @sold="onSold" @removed="onRemoved" />
       </div>
@@ -294,54 +298,60 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 
 <style scoped>
 .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 12px; }
-.head h1 { font-size: 1.45rem; margin: 0; }
+.head h1 { font-size: var(--fs-h1); margin: 0; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid label { display: grid; gap: 4px; font-size: 0.85rem; color: var(--muted); }
+.grid label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 .full { grid-column: 1 / -1; }
 .actions { display: flex; gap: 10px; align-items: center; }
 .danger { margin-left: auto; color: var(--up); }
-.help { margin: 0; font-size: 0.8rem; line-height: 1.5; }
+.help { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
 .msg { margin: 0 4px 12px; }
 .back { margin-left: 10px; }
 .list { padding: 0 16px; }
 .item { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text); }
-.head1 { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 0; color: var(--text); }
-.chev { color: var(--muted); font-size: 0.8rem; }
+.head1 { display: grid; grid-template-columns: 1fr auto 14px; gap: 2px 10px; align-items: center; width: 100%; min-height: 52px; text-align: left;
+  border: 0; border-radius: 0; background: none; padding: 0; color: var(--text); }
+.head1 .l, .head1 .r { display: grid; gap: 2px; min-width: 0; }
+.head1 .r { text-align: right; }
+.head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
+.head1 .sub { font-size: var(--fs-micro); }
+.head1 .val { font-size: var(--fs-body); }
+.head1 .pl { font-size: var(--fs-small); font-weight: 600; }
+.head1 .miss { grid-column: 1 / -1; }
+.item.open { background: color-mix(in srgb, var(--card-2) 60%, transparent); margin: 0 -16px; padding: 12px 16px; }
+.chev { color: var(--muted); font-size: var(--fs-small); }
 .addcard { display: grid; gap: 10px; }
 .addgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .item:last-child { border-bottom: 0; }
 .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.line1 strong { font-size: 1.05rem; }
+.line1 strong { font-size: var(--fs-title); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
-.nums { display: flex; gap: 12px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; font-size: 0.92rem; }
-.small { font-size: 0.82rem; margin-top: 4px; }
+.nums { display: flex; gap: 12px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; font-size: var(--fs-body); }
+.small { font-size: var(--fs-small); margin-top: 4px; }
 .ledger { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
-.ltbl { font-size: 0.85rem; }
+.ltbl { font-size: var(--fs-small); }
 .ltbl td, .ltbl th { padding: 6px 4px; }
 .ltbl .kind, .ltbl th:nth-child(2) { text-align: left; white-space: normal; }
 .entryform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .warn { color: var(--warn); margin: 0; }
 .sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .sellrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.sellrow label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--muted); }
+.sellrow label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 .trade { cursor: default; }
-.check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+.check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); }
 .check input { width: auto; }
 .ask p { margin: 0 0 10px; line-height: 1.5; }
-.link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
-h2 { font-size: 1.05rem; margin: 20px 4px 8px; }
+.link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: var(--fs-small); }
+h2 { font-size: var(--fs-title); margin: 20px 4px 8px; }
 .headbtns { display: flex; gap: 8px; }
-.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.total { display: grid; gap: 4px; }
-.tk { color: var(--muted); font-size: 0.85rem; }
-.tv { font-size: 1.6rem; font-weight: 700; }
-.td { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: 0.95rem; }
-.line1 .val { margin-left: auto; font-size: 1.05rem; }
+.total { display: grid; gap: 6px; }
+.total .second { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.line1 .val { margin-left: auto; font-size: var(--fs-title); }
 .nums .pl { margin-left: auto; font-weight: 600; }
-.hint { font-size: 0.82rem; color: var(--muted); }
-.sum { margin: 0; font-size: 0.9rem; color: var(--text); background: var(--card-2); border-radius: 8px; padding: 8px 10px; }
+.hint { font-size: var(--fs-small); color: var(--muted); }
+.sum { margin: 0; font-size: var(--fs-body); color: var(--text); background: var(--card-2); border-radius: 8px; padding: 8px 10px; }
 .sellquick { display: flex; flex-wrap: wrap; gap: 8px; }
-.sellquick button { font-size: 0.85rem; padding: 6px 10px; }
+.sellquick button { font-size: var(--fs-small); padding: 6px 10px; }
 .tip { margin: 0 4px 12px; }
 @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } .sellrow { grid-template-columns: 1fr; } }
 .bulk { display: grid; gap: 8px; }

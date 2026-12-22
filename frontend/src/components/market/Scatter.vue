@@ -47,5 +47,5 @@ text { fill: var(--muted); font-size: 11px; }
 .pt { fill: var(--c1, #257de0); fill-opacity: 0.45; }
 .pt.lastpt { fill: #ffd400; fill-opacity: 1; stroke: var(--text); stroke-width: 1.5; }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
-  border-radius: 8px; padding: 6px 9px; font-size: 0.8rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
+  border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
 </style>

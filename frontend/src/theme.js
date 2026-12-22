@@ -22,21 +22,22 @@ if (typeof document !== "undefined") {
 const font = '-apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
 export const lightOverrides = {
   common: {
-    fontFamily: font, primaryColor: "#1d4ed8", primaryColorHover: "#2563eb", primaryColorPressed: "#1e40af", primaryColorSuppl: "#2563eb",
-    borderRadius: "10px", borderRadiusSmall: "8px", fontSize: "15px", fontSizeMedium: "15px", heightMedium: "40px",
-    bodyColor: "#f6f7f9", cardColor: "#ffffff", textColorBase: "#1d2330", borderColor: "#e5e7eb", dividerColor: "#e5e7eb",
-    errorColor: "#c62828", warningColor: "#b45309", successColor: "#15803d",
+    fontFamily: font, primaryColor: "#1f4fd6", primaryColorHover: "#3461e0", primaryColorPressed: "#1a42b4", primaryColorSuppl: "#3461e0",
+    borderRadius: "10px", borderRadiusSmall: "8px", fontSize: "15px", fontSizeMedium: "15px", fontSizeSmall: "13px", heightMedium: "44px", heightSmall: "32px",
+    bodyColor: "#f2f3f5", cardColor: "#ffffff", textColorBase: "#14171f", textColor2: "#14171f", textColor3: "#5b6270", borderColor: "#e3e5ea",
+    dividerColor: "#e3e5ea", errorColor: "#c8231e", warningColor: "#a34a00", successColor: "#0e7a3a", inputColor: "#ffffff",
   },
-  Card: { borderRadius: "14px", paddingMedium: "16px" },
+  Card: { borderRadius: "16px", paddingMedium: "16px" },
   DataTable: { thColor: "#ffffff", tdColor: "#ffffff", thFontWeight: "500", fontSizeSmall: "14px" },
 };
 export const darkOverrides = {
   common: {
-    ...lightOverrides.common, primaryColor: "#60a5fa", primaryColorHover: "#93c5fd", primaryColorPressed: "#3b82f6", primaryColorSuppl: "#93c5fd",
-    bodyColor: "#0f1115", cardColor: "#181b22", modalColor: "#181b22", popoverColor: "#20242d", textColorBase: "#e8eaed",
-    borderColor: "#2a2f3a", dividerColor: "#2a2f3a", errorColor: "#ff6b6b", warningColor: "#fbbf24", successColor: "#4ade80",
+    ...lightOverrides.common, primaryColor: "#7aa7ff", primaryColorHover: "#9dbdff", primaryColorPressed: "#5b8ef5", primaryColorSuppl: "#9dbdff",
+    bodyColor: "#0b0d11", cardColor: "#15171c", modalColor: "#15171c", popoverColor: "#1c1f26", textColorBase: "#eceef1", textColor2: "#eceef1",
+    textColor3: "#9ba1ab", borderColor: "rgba(255, 255, 255, 0.12)", dividerColor: "rgba(255, 255, 255, 0.08)", errorColor: "#ff7b72",
+    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#1c1f26",
   },
   Card: lightOverrides.Card,
-  DataTable: { thColor: "#181b22", tdColor: "#181b22", thFontWeight: "500", fontSizeSmall: "14px" },
+  DataTable: { thColor: "#15171c", tdColor: "#15171c", thFontWeight: "500", fontSizeSmall: "14px" },
 };
 export const modeOf = computed(() => theme.mode);
