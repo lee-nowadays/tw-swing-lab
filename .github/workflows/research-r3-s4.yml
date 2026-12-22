@@ -56,10 +56,11 @@ jobs:
       - name: 下載研究用資料庫
         env:
           GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
         run: |
           mkdir -p data
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D data
-          (cd data && unzip -o -q twswing.sqlite.zip && rm twswing.sqlite.zip)
+          bash scripts/open_db_artifact.sh data
           echo "### 研究用資料庫：來自執行 $RUN_ID（$(du -h data/twswing.sqlite | cut -f1)）" >> "$GITHUB_STEP_SUMMARY"
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import sqlite3
