@@ -23,15 +23,16 @@
           <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
           <NButton @click="setupOpen = false">取消</NButton>
         </div>
-        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。舊的一輪留在資料庫，不再顯示。</p>
+        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。之前的紀錄留在資料庫，不再顯示。</p>
         <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
       </form>
+      <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
       <template v-if="!started">
-        <strong>第 {{ d.config.round }} 輪還沒開始</strong>
-        <p>下一個交易日 18:30 收盤後第一次排單，再下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，{{ choices.length }} 個帳戶加上一直拿 0050 的對照帳戶同一天開始。</p>
+        <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
+        <p>{{ d.config.start_on ? "交易日 18:30 收盤更新時，會從那天照規則補算到最新，之後這裡就有每個帳戶的賺賠。" : "交易日 18:30 收盤後第一次排單，下一個交易日開盤成交，之後這裡就有每個帳戶的賺賠。" }}</p>
       </template>
       <template v-else>
-        <strong>第 {{ d.config.round }} 輪・{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
+        <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
@@ -50,7 +51,7 @@
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
     <!-- 一個帳戶的細節（持股、排好的單、成交）收起來；最上面的狀態卡已經有每個帳戶賺賠（設計審查 12） -->
-    <details class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
+    <details v-if="started" class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
       <summary>看一個帳戶的持股、排好的單和成交</summary>
     <nav class="plans" aria-label="配法">
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === main }" :aria-pressed="a.id === main" @click="choose(a.id)">
@@ -163,30 +164,6 @@
     </template>
     </details>
 
-    <details class="card fold">
-      <summary>每個帳戶的回測數字</summary>
-    <h2>{{ d.accounts.length }} 個帳戶一起跑 <span class="count">點一個看細節</span></h2>
-    <div class="card list">
-      <div v-for="g in groups" :key="g.rep.id" class="grp">
-        <button class="prow" :class="{ sel: g.rep.id === main }" :disabled="g.rep.benchmark" @click="choose(g.rep.id)">
-          <span class="pname">{{ g.rep.name }}<span v-if="g.rep.benchmark" class="muted">（基準）</span>
-            <span v-if="g.rep.experiment" class="muted bt">模擬實驗：{{ deadlineText(g.rep.experiment) }}</span>
-            <span class="muted bt" v-if="plansBt[g.rep.id]">回測每年平均 {{ pct(plansBt[g.rep.id].all?.cagr) }}、最慘跌幅 {{ pct(plansBt[g.rep.id].all?.max_drawdown, 0) }}{{ btTag }}</span>
-            <span v-for="r in refLines(g.rep)" :key="r.name" class="muted bt">對照線：{{ r.name }}（帳戶已拿掉）回測每年平均 {{ pct(r.all?.cagr) }}、最慘跌幅 {{ pct(r.all?.max_drawdown, 0) }}{{ btTag }}</span>
-          </span>
-          <span class="num" :class="sign(g.rep.return)">{{ pct(g.rep.return, 2) }}</span>
-        </button>
-        <!-- 持股和現金比例一樣的帳戶併在一起，不另外畫一整列 -->
-        <div v-if="g.twins.length" class="twins">
-          <span class="muted">現在持股和它一樣：</span>
-          <NButton v-for="t in g.twins" :key="t.id" text :type="t.id === main ? 'primary' : 'default'" @click="choose(t.id)">
-            {{ t.name }}<template v-if="t.return != null">（<span :class="sign(t.return)">{{ pct(t.return, 2) }}</span>）</template></NButton>
-        </div>
-      </div>
-    </div>
-    <p class="muted note">{{ acc?.description }}。<template v-if="hasStocks(acc) && patternLine">{{ patternLine }}</template>回測數字是 2015 年到現在、扣過成本的結果，{{ backtestSource }}模擬帳戶跑一兩個月後可以拿來對照。</p>
-
-    </details>
     <details class="card how">
       <summary>模擬怎麼算、數字從哪來</summary>
       <p class="muted">{{ paperSource }}</p>
@@ -200,7 +177,7 @@
         <li>這裡不會送出任何真的單。之後要接真的券商，下單的開關由你自己打開。</li>
       </ul>
     </details>
-    <Terms :keys="['模擬帳戶', '模擬實驗', '回測', '年化', '最大跌幅', '滑價', '零股', '基準']" />
+    <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" />
     <details class="card fold">
       <summary>模擬實驗跑得怎樣（前瞻檢查）</summary>
       <ForwardView />
@@ -219,14 +196,12 @@ import { computed, onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";
-import { api, getToday, money, pct, price, sign } from "../api.js";
+import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
-import { backtestTag, decisionItem, restartConfirm } from "../site.js";
-import { deadlineText } from "../forward.js";
+import { decisionItem, restartConfirm } from "../site.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
-import plansJson from "../plans.json";
 
 const d = ref(null);
 const loading = ref(true);
@@ -238,10 +213,8 @@ const saveErr = ref(false);
 const allDays = ref(false);
 const allSkipped = ref(false);
 const fresh = ref(null);
-const patterns = ref([]);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
-const plansBt = plansJson.plans || {};
 const choices = computed(() => (d.value?.accounts || []).filter((a) => !a.benchmark));
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
@@ -276,32 +249,11 @@ const tradeDays = computed(() => {
 const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
 const shownSkipped = computed(() => (allSkipped.value ? det.value?.skipped || [] : (det.value?.skipped || []).slice(0, 10)));
 const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
-// 持股相同的帳戶（same_as 指到代表帳戶）併到代表那一列
-const groups = computed(() => {
-  const accs = d.value?.accounts || [];
-  const known = new Set(accs.map((a) => a.id));
-  return accs.filter((a) => !a.same_as || !known.has(a.same_as))
-    .map((rep) => ({ rep, twins: accs.filter((a) => a.same_as === rep.id && a.id !== rep.id) }));
-});
 // 帳戶停在比「應該要有的那天」舊
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
 const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
-// 個股只買還在算的型態（規則或模擬實驗；移除的後端已經拿掉）
-const hasStocks = (a) => !!a && /個股/.test(`${a.name}${a.description || ""}`);
-const patternLine = computed(() => {
-  const ps = patterns.value.filter((p) => p.status === "live" || p.status === "paper");
-  if (!patterns.value.length) return "";
-  if (!ps.length) return "目前沒有在算的個股型態，個股那份先放現金。";
-  return `個股只買這些型態：${ps.map((p) => `${p.name}（${p.status === "paper" ? "模擬實驗" : "規則"}）`).join("、")}。`;
-});
-// 拿掉的配法（例如七成跟規則、三成 0050）留成這個帳戶旁邊的對照線，顯示回測數字；名字照 API（sitenames.DISPLAY_NAMES）
-const refLines = (a) => (a?.reference_plans || []).filter((k) => plansBt[k])
-  .map((k) => ({ ...plansBt[k], name: a.reference_names?.[k] || plansBt[k].name }));
 // 數字的來源（後端 siteinfo.number_sources）
 const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
-const backtestSource = computed(() => d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
-// 回測數字旁邊的短標：照 API 的 sources（1 月重跑成修正後的算法就自動改），不寫死
-const btTag = computed(() => backtestTag(d.value?.sources));
 // 代定事項放在對應的位置：b3（股息修正版）、b5（不讀網站資料庫）都和模擬帳戶的數字有關
 const paperDecisions = computed(() => ["b3", "b5"].map((k) => decisionItem(d.value?.decisions, k)).filter(Boolean));
 
@@ -363,7 +315,6 @@ async function restart() {
 onMounted(() => {
   load();
   getFreshness().then((f) => (fresh.value = f)).catch(() => {});
-  getToday().then((t) => (patterns.value = t.patterns || [])).catch(() => {});
 });
 </script>
 
@@ -412,28 +363,11 @@ onMounted(() => {
 .day { font-size: var(--fs-small); color: var(--muted); font-weight: 600; margin: 14px 0 2px; }
 .day.first { margin-top: 0; }
 .chip.dividend, .chip.split { color: var(--on); }
-.list { padding: 4px 16px; }
-.prow { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line);
-  border-radius: 0; background: none; padding: 12px 0; text-align: left; }
-.prow:last-child { border-bottom: 0; }
-.prow.sel .pname { font-weight: 700; }
-.prow:disabled { cursor: default; color: var(--text); }
-.pname { display: flex; flex-direction: column; gap: 2px; }
-.bt { display: block; font-size: var(--fs-small); }
-.note { margin: 6px 4px 0; font-size: var(--fs-small); }
 .small { font-size: var(--fs-small); }
-.cap { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.cap label { width: 100%; color: var(--muted); font-size: var(--fs-small); }
-.cap input { flex: 1; min-width: 140px; }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
 .twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
 .twin-note { font-size: var(--fs-small); }
-.grp { border-bottom: 1px solid var(--line); }
-.grp:last-child { border-bottom: 0; }
-.grp .prow { border-bottom: 0; }
-.twins { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: var(--fs-small); padding: 0 0 10px; }
-.twins .link.on { font-weight: 700; }
 .day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
 .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 </style>

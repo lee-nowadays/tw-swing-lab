@@ -20,7 +20,7 @@
 }
 /* 網站只用這一組（柔和的深色，theme.js 固定 data-theme="dark"）；上面那組淺色留著給還沒載入 JS 的一瞬間 */
 :root[data-theme="dark"] {
-  --bg: #1a1d23; --card: #23262e; --card-2: #2b2f38; --text: #eef0f3; --muted: #a7adb7; --line: rgba(255, 255, 255, 0.10);
+  --bg: #1a1d23; --card: #262a33; --card-2: #30343e; --text: #eef0f3; --muted: #a7adb7; --line: rgba(255, 255, 255, 0.10);
   --up: #ff7b72; --down: #3fb950; --up-bg: rgba(255, 123, 114, 0.14); --down-bg: rgba(63, 185, 80, 0.14);
   --on: #7aa7ff; --off: #9ba1ab; --warn: #f2b441;
   --accent: #7aa7ff;
@@ -55,11 +55,11 @@ th:first-child, td:first-child { text-align: left; }
 th { color: var(--muted); font-weight: 500; font-size: var(--fs-micro); }
 .num { font-variant-numeric: tabular-nums; }
 .pos { color: var(--up); } .neg { color: var(--down); } .zero { color: var(--muted); }  /* 台股習慣：紅漲綠跌 */
-.error { color: var(--up); }
+.error { color: var(--warn); }
 
 /* 小標籤 */
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-micro); line-height: 1; padding: 4px 8px;
-  border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: normal; max-width: 100%; line-height: 1.3; }
+  border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: normal; max-width: 100%; line-height: 1.3; flex: 0 0 auto; }
 .chip.sell { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); font-weight: 600; }
 .chip.buy { color: var(--on); border-color: color-mix(in srgb, var(--on) 55%, transparent); font-weight: 600; }
 
@@ -85,3 +85,7 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-micro); }
 .stale-line::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; transform: translateY(-1px); }
 .n-tabs-capsule { box-shadow: 0 0 0 1px var(--line); }
 .card h2 { font-size: var(--fs-title); line-height: 24px; color: var(--text); letter-spacing: 0; margin: 0 0 8px; }
+
+/* 桌機說明文字一行不要太長（設計審查 r12-11） */
+.card > p, .card > .muted { max-width: 46em; }
+::placeholder { color: #8b919c; }

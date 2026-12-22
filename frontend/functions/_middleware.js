@@ -31,8 +31,8 @@ function page(message, status = 200) {
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>登入</title><style>
 body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;background:#1a1d23;color:#eef0f3}
-form{background:#23262e;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:min(320px,86vw)}
-h1{font-size:18px;margin:0 0 16px}input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #3a3f4a;border-radius:8px;background:#2b2f38;color:#eef0f3}
+form{background:#262a33;padding:28px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:min(320px,86vw)}
+h1{font-size:18px;margin:0 0 16px}input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #3a3f4a;border-radius:8px;background:#30343e;color:#eef0f3}
 button{margin-top:12px;width:100%;padding:10px;font-size:16px;border:0;border-radius:8px;background:#7aa7ff;color:#1a1d23;font-weight:600}
 p{color:#ff7b72;font-size:14px;margin:10px 0 0}
 </style></head><body><form method="post" action="/login">

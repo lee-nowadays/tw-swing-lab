@@ -6,10 +6,10 @@
       <NInputNumber v-model:value="budget" :show-button="false" :min="0" clearable placeholder="例如 50000" :format="fmtMoney" :parse="parseMoney"
         :input-props="{ inputmode: 'numeric', 'aria-label': '今天要投入多少錢' }"><template #prefix>NT$</template></NInputNumber>
       <div class="quick">
-        <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" size="small" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
+        <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
     </label>
-    <p v-if="stale" class="warn small">資料還沒更新到最新，下面的股數用的是舊收盤價，先參考就好。</p>
+    <p v-if="stale" class="muted small stalenote">股數用的是上一次的收盤價，先參考就好。</p>
     <div v-if="cards.length" class="cards">
       <div v-for="c in cards" :key="c.key" class="opt">
         <strong>{{ c.name }}</strong>
@@ -55,7 +55,7 @@ const cards = computed(() => investPlans(Number(budget.value) || 0,
 .opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; background: var(--card-2); }
 .ln { font-size: var(--fs-body); }
 .small { font-size: var(--fs-small); line-height: 1.5; }
-.warn { color: var(--warn); margin: 0; }
+.stalenote { margin: 0; }
 .note { margin: 0; }
 .dim .opt { opacity: 0.7; }
 </style>

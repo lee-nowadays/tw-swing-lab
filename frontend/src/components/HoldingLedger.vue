@@ -27,7 +27,7 @@
               <NButton type="primary" size="small" :loading="saving" @click="saveEdit(e)">存</NButton>
               <NButton size="small" @click="editId = null">取消</NButton>
               <!-- 刪只在改的時候出現，不會跟「改」擠在一起按錯（驗收 7） -->
-              <NButton v-if="e.kind !== 'open' && !e.virtual" size="small" type="error" quaternary class="delbtn" @click="del(e)">刪掉這筆</NButton>
+              <NButton v-if="e.kind !== 'open' && !e.virtual" size="small" quaternary class="delbtn" @click="del(e)">刪掉這筆</NButton>
             </span>
           </div>
         </div>
@@ -51,7 +51,7 @@
       <!-- 賣出、移出 -->
       <div class="foot">
         <NButton size="small" secondary @click="sellOpen = !sellOpen">{{ sellOpen ? "收起賣出" : "記下賣出" }}</NButton>
-        <NButton size="small" text type="error" @click="remove">移出這檔（登記錯時用）</NButton>
+        <NButton size="small" text class="rm" @click="remove">移出這檔（登記錯時用）</NButton>
       </div>
       <div v-if="sellOpen" class="sell">
         <NInputNumber v-model:value="sell.shares" :show-button="false" :min="1" :max="holding.shares" :precision="0" size="small"
@@ -198,9 +198,13 @@ async function remove() {
 .erow.editing { display: block; background: var(--card-2); }
 .erow .d { color: var(--muted); }
 .erow .a { display: flex; gap: 10px; justify-content: flex-end; }
-.edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: center; }
-.edit .btns { display: flex; gap: 8px; }
-.add { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; align-items: center; }
+/* 欄位不拉滿整列（設計審查 r12-5）：每格最寬 190px，按鈕至少 36×44 */
+.edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 190px)); gap: 8px; align-items: center; }
+.edit .btns { display: flex; gap: 8px; grid-column: 1 / -1; }
+.edit .btns :deep(.n-button) { min-height: 36px; min-width: 44px; }
+.delbtn { color: var(--muted); }
+.rm { color: var(--muted); }
+.add { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 190px)); gap: 8px; align-items: center; }
 .help { margin: 0; font-size: var(--fs-small); }
 .foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .sell { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; align-items: center; }

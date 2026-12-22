@@ -88,7 +88,12 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
   assert.doesNotMatch(app, /main\.wide|:class="\{ wide \}"/);
   assert.match(read("style.css"), /main \{ max-width: 1200px;/);
   assert.match(readFileSync(join(SRC, "components/market/market.css"), "utf-8"), /\.mk \.why \{ display: none;/);
-  for (const v of ["MarketView", "StockView", "ExposureView"]) assert.match(read(`views/${v}.vue`), /explain\.on/, v);
+  for (const v of ["MarketView", "ExposureView"]) assert.match(read(`views/${v}.vue`), /explain\.on/, v);
+  // 個股頁（12/22 四方討論）：第一屏只有價格、你持有、一行狀態、報酬四格、一張圖；其他收在這頁自己的「看更多」
+  const stock = read("views/StockView.vue");
+  assert.match(stock, /'show-why': more/);
+  assert.match(stock, /\["1 週", M\.value\.r5\]/);
+  assert.doesNotMatch(stock, /沒有這檔的法人資料/);
   assert.doesNotMatch(read("views/MarketView.vue"), /todo\.subline/);
   // 12/22 使用者：一次貼上全部拿掉
   assert.doesNotMatch(read("views/HoldingsView.vue"), /一次貼上/);

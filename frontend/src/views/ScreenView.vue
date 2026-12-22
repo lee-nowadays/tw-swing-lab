@@ -173,8 +173,15 @@ const sortCol = computed(() => {
 
 <style scoped>
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 12px; font-size: var(--fs-small); }
-.filters .fq { width: 160px; }
+.filters .fq { width: 200px; }
 .filters .fsel { width: 200px; }
+/* 手機：搜尋和產業各半、勾選框自己一行（設計審查 r12-8） */
+@media (max-width: 600px) {
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .filters .fq, .filters .fsel { width: auto; min-width: 0; }
+  .filters :deep(.n-checkbox) { grid-column: span 1; }
+}
+.mk > .why { margin-top: 8px; }
 .colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
