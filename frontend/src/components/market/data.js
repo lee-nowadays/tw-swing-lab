@@ -3,8 +3,11 @@ import { reactive } from "vue";
 import { api } from "../../api.js";
 
 let screenerPromise = null;
+let screenerAt = 0;
+// 開著分頁過夜也會換新：載入超過 30 分鐘就重抓（獨立審查 d-2）
 export function getScreener() {
-  if (!screenerPromise) {
+  if (!screenerPromise || Date.now() - screenerAt > 30 * 60 * 1000) {
+    screenerAt = Date.now();
     screenerPromise = api.get("/screener").then((s) => {
       const rows = s.data.map((v) => Object.fromEntries(s.cols.map((k, i) => [k, v[i]])));
       return { date: s.date, rev_month: s.rev_month, rev_coverage: s.rev_coverage, credit_date: s.credit_date,

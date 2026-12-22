@@ -116,7 +116,7 @@ def test_api_has_no_sell_alerts_at_all():
 
 
 def test_etf_rule_state_is_information_only():
-    for target, state, pick in (("00631L", "進場", "00631L"), ("0050", "出場", "0050")):
+    for target, state, pick in (("00631L", "積極", "00631L"), ("0050", "保守", "0050")):
         r = siteinfo.etf_rule_state(target, "2026-12-18")
         assert r["title"] == "ETF 換檔規則現在的狀態" and r["state"] == state and r["date"] == "2026-12-18"
         assert r["line"] == f"規則目前是{state}狀態（規則的做法是拿 {pick}）。"

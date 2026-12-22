@@ -116,7 +116,11 @@ def test_details_endpoints(client):
     assert d["equity"]
     c = client.get("/api/chart/1101", headers=h).json()
     assert c["bars"] and "ma20" in c["bars"][-1]
-    assert client.get("/api/stocks?q=11", headers=h).json()
+    found = client.get("/api/stocks?q=11", headers=h).json()
+    assert found
+    # 輸入框選了代號就帶出最近收盤價（12/22 使用者：輸入框沒有方便的工具）
+    assert all(x.get("close") is None or x["close"] > 0 for x in found)
+    assert any(x.get("close") for x in found) and all("close_date" in x for x in found if x.get("close"))
     assert client.get("/api/market", headers=h).json()
 
 

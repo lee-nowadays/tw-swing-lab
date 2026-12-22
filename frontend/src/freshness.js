@@ -49,3 +49,9 @@ export function revenueText(rv) {
 export function accumText(have, need) {
   return have >= need ? "" : `資料累積中（還差 ${need - Math.max(0, have || 0)} 天）`;
 }
+
+// 某一頁自己的資料日（例如選股表）比應該要有的那天舊：一句話；沒過期回傳空字串
+export function staleLine(date, expected, what = "這頁的資料") {
+  if (!date || !expected || String(date).slice(0, 10) >= String(expected).slice(0, 10)) return "";
+  return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
+}

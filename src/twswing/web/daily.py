@@ -248,9 +248,9 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
         # 燈號只管 ETF，個股另外看自己的條件
         # 只寫規則的狀態，不寫 0050／00631L 要怎麼動（協調者裁定：不對真錢做買賣建議）
         if target == "0050":
-            return "加權指數在 200 日線下，ETF 換檔規則是出場狀態（規則的做法是拿 0050）。"
+            return "加權指數在 200 日線下，ETF 換檔規則是保守狀態（規則的做法是拿 0050）。"
         if target == "00631L":
-            return "加權指數在 200 日線上，ETF 換檔規則是進場狀態（規則的做法是拿 00631L）。"
+            return "加權指數在 200 日線上，ETF 換檔規則是積極狀態（規則的做法是拿 00631L）。"
         return "加權指數在 200 日線附近，ETF 換檔規則維持原本的狀態。"
     if light == "red":
         return "加權指數轉弱（大盤紅燈），個股今天不列候選。"

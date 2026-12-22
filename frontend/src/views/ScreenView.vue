@@ -6,6 +6,7 @@
       <h1>選股</h1>
       <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}・點股票看個股頁，點 ☆ 加自選</p>
     </header>
+    <StaleNote :date="S0.date" what="選股表" />
 
     <nav class="seg" role="tablist" aria-label="篩選">
       <button v-for="p in presets" :key="p.k" role="tab" :aria-selected="preset === p.k" @click="setQ({ p: p.k })">
@@ -45,6 +46,7 @@
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
+import StaleNote from "../components/StaleNote.vue";
 import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";

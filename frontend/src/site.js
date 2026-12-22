@@ -55,8 +55,8 @@ export const RULE_NOT_ADVICE = "這是規則的狀態，不是對你真錢的建
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
 
 function ruleLine(target) {
-  if (target === "00631L") return { state: "進場", line: "規則目前是進場狀態（規則的做法是拿 00631L）。" };
-  if (target === "0050") return { state: "出場", line: "規則目前是出場狀態（規則的做法是拿 0050）。" };
+  if (target === "00631L") return { state: "積極", line: "規則目前是積極狀態（規則的做法是拿 00631L）。" };
+  if (target === "0050") return { state: "保守", line: "規則目前是保守狀態（規則的做法是拿 0050）。" };
   return { state: null, line: "規則目前的狀態讀不到。" };
 }
 
@@ -71,8 +71,8 @@ export function etfRuleCard(api, target, date) {
 
 // 市場狀態那一列（台股 ETF）：一樣只寫規則的狀態，不寫「你的那份拿什麼」
 export function twRuleWord(target) {
-  if (target === "00631L") return "進場（規則拿 00631L）";
-  if (target === "0050") return "出場（規則拿 0050）";
+  if (target === "00631L") return "積極（規則拿 00631L）";
+  if (target === "0050") return "保守（規則拿 0050）";
   return "讀不到";
 }
 
@@ -263,10 +263,6 @@ export function restartConfirm(capitalText, startedOn) {
     + "・模擬實驗還在跑的期間，最好不要按。\n\n"
     + "確定要重新開始嗎？";
 }
-
-// 模擬帳戶頁的一行說明（審查 S4、第 5 項）：舊單怎麼處理等使用者選，選之前網站不動（docs/r7/paper-reset-choice.md）
-export const PAPER_CHOICE_NOTE = "等你決定：12/18 收盤排好的單裡，「七成跟規則＋個股」帳戶有已經移除的型態（上升趨勢拉回）的買單。"
-  + "1 月新程式上線前會請你選：開第 2 輪（所有模擬帳戶重新開始），或補跑前只把這幾張舊單清掉。你選之前網站不會自己動。";
 
 // 回測數字旁邊的短標（PaperView）：照 API 的 sources，不寫死
 export function backtestTag(sources) {

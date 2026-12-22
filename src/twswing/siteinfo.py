@@ -221,9 +221,9 @@ def etf_rule_state(target: str | None, data_date: str | None) -> dict:
     """「ETF 換檔規則現在的狀態」資訊卡：只寫規則在什麼狀態、規則的做法是拿哪一檔、資料日期，
     加「這是規則的狀態，不是對你真錢的建議」。不寫買、賣、換、股數、比例。"""
     if target == "00631L":
-        state, line = "進場", "規則目前是進場狀態（規則的做法是拿 00631L）。"
+        state, line = "積極", "規則目前是積極狀態（規則的做法是拿 00631L）。"
     elif target == "0050":
-        state, line = "出場", "規則目前是出場狀態（規則的做法是拿 0050）。"
+        state, line = "保守", "規則目前是保守狀態（規則的做法是拿 0050）。"
     else:
         state, line = None, "規則目前的狀態讀不到。"
     return {"title": "ETF 換檔規則現在的狀態", "state": state, "line": line, "date": data_date,

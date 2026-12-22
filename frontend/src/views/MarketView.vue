@@ -8,6 +8,7 @@
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
+    <StaleNote :date="D.date" what="市場資料" />
     <!-- 今天卡（審查 M1）：今天有沒有要你看的事，點了到「今天要做的事」。網站不對你的真錢出買賣建議，這裡不會有買賣。 -->
     <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
       <strong>{{ todo.headline }}</strong>
@@ -327,6 +328,7 @@ import { accumText, getFreshness, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";
+import StaleNote from "../components/StaleNote.vue";
 
 
 const route = useRoute();

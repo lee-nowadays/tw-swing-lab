@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
@@ -557,7 +557,7 @@ def delete_trade(tid: int):
 
 DEFAULT_SETTINGS = {"capital": None, "capital_us": None, "stage4": True, "fee_discount": 0.6, "core_swap": None,
                     "plan": "half", "rebalanced": None, "sleeve": None, "rebal": None, "plan_note": None,
-                    "holdings_done": False}
+                    "holdings_done": False, "qqq_follow": None}
 PLANS = ("half", "seventy", "all", "stocks")
 
 
@@ -573,6 +573,7 @@ class SettingsIn(BaseModel):
     rebal: dict | None = None  # 今年 1 月算好的調回單
     plan_note: str | None = Field(default=None, max_length=20)
     holdings_done: bool = False  # 按過「台股都登記完了」（今天頁在那之前不算要買什麼）
+    qqq_follow: bool | None = None  # 你說 QQQ 200 日線規則有沒有照做（None＝還沒說）
 
     @field_validator("fee_discount")
     @classmethod
@@ -629,8 +630,26 @@ def search_stocks(q: str = ""):
         found = records(db.read_df(engine(), select(u.c.stock_id, u.c.name)
                                    .where(u.c.stock_id.startswith(q.upper())).order_by(u.c.stock_id).limit(20)))
         if found:
-            return found
-    return records(db.read_df(engine(), stmt.order_by(s.c.stock_id).limit(20)))
+            return with_close(engine(), found, db.us_prices)
+    return with_close(engine(), records(db.read_df(engine(), stmt.order_by(s.c.stock_id).limit(20))), db.prices)
+
+
+def with_close(e, found: list[dict], table) -> list[dict]:
+    """搜尋結果加上最近收盤價和日期（輸入框選了代號就能帶出價格）。"""
+    ids = [x["stock_id"] for x in found]
+    if not ids:
+        return found
+    latest = (select(table.c.stock_id, func.max(table.c.date).label("d"))
+              .where(table.c.stock_id.in_(ids)).group_by(table.c.stock_id).subquery())
+    rows = db.read_df(e, select(table.c.stock_id, table.c.close, table.c.date).join(
+        latest, (table.c.stock_id == latest.c.stock_id) & (table.c.date == latest.c.d)))
+    px = {r["stock_id"]: r for r in records(rows)}
+    for x in found:
+        r = px.get(x["stock_id"])
+        if r is not None and r.get("close") is not None:
+            x["close"] = float(r["close"])
+            x["close_date"] = r["date"]
+    return found
 
 
 # ---------- 細節 ----------

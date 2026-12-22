@@ -1,10 +1,8 @@
 <template>
   <div class="mk" :class="{ 'show-why': explain.on }">
-    <form class="find" role="search" @submit.prevent="jump">
-      <input v-model.trim="q" list="stock-find" type="search" placeholder="輸入代號或名稱，例如 2330、台積電" aria-label="找股票" @input="search" />
-      <datalist id="stock-find"><option v-for="s in found" :key="s.stock_id" :value="s.stock_id">{{ s.name }}</option></datalist>
+    <form class="find" role="search" @submit.prevent="jump()">
+      <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
       <button class="primary" type="submit">看</button>
-      <button type="button" class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
     </form>
 
     <!-- 沒指定股票：自選股一覽 -->
@@ -27,11 +25,20 @@
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? '移出自選' : '加入自選'" @click="toggle">{{ watched ? "★" : "☆" }}</button></h1>
+          <button type="button" class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
           <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
             <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></template></p>
         </header>
 
+        <StaleNote :date="D.date" what="這檔的資料" />
+        <!-- 你持有這檔：股數、成本、市值、賺賠（使用者 12/22：個股頁先看到自己的） -->
+        <RouterLink v-if="mine" to="/holdings" class="card mine">
+          <span class="muted">你持有</span>
+          <span class="num">{{ sharesText(mine.shares) }}・成本 {{ N(mine.cost, 2) }}</span>
+          <strong class="num">NT${{ Math.round(mine.value).toLocaleString("zh-TW") }}</strong>
+          <span v-if="mine.pnl != null" class="num" :class="cls(mine.pnl)">{{ signedMoney(mine.pnl) }}（{{ S(mine.ret * 100, 1) }}%）</span>
+        </RouterLink>
         <div class="tiles">
           <div class="tile"><div class="k">報酬 20 / 60 / 120 日</div>
             <div class="v"><span :class="cls(M.r20)">{{ R(M.r20) }}</span> / <span :class="cls(M.r60)">{{ R(M.r60) }}</span> / <span :class="cls(M.r120)">{{ R(M.r120) }}</span><small>%</small></div>
@@ -141,6 +148,10 @@ import { accumText } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
+import StaleNote from "../components/StaleNote.vue";
+import StockPicker from "../components/StockPicker.vue";
+import { amounts, sharesText, signedMoney } from "../holdings.js";
+import { loadSettings, settings } from "../settings.js";
 
 // 報酬：10% 以內留一位小數，免得 -0.1 變成 -0
 const R = (x) => S(x, x != null && Math.abs(x) < 10 ? 1 : 0);
@@ -149,19 +160,25 @@ const router = useRouter();
 const id = computed(() => route.params.id || "");
 
 const q = ref("");
-const found = ref([]);
-let t;
-function search() {
-  clearTimeout(t);
-  if (!q.value) { found.value = []; return; }
-  t = setTimeout(async () => { try { found.value = await api.get(`/stocks?q=${encodeURIComponent(q.value)}`); } catch { /* 略過 */ } }, 200);
+function jump(hit) {
+  const sid = hit?.stock_id || q.value;
+  if (!sid) return;
+  router.push(`/stock/${String(sid).toUpperCase()}`);
+  q.value = "";
 }
-function jump() {
-  if (!q.value) return;
-  const hit = found.value.find((s) => s.stock_id === q.value || s.name === q.value) || found.value[0];
-  router.push(`/stock/${(hit ? hit.stock_id : q.value).toUpperCase()}`);
-  q.value = ""; found.value = [];
-}
+// 你登記的這檔（同代號幾筆合起來）
+const held = ref([]);
+const mine = computed(() => {
+  const rows = held.value.filter((h) => String(h.stock_id).toUpperCase() === String(id.value).toUpperCase());
+  if (!rows.length || !D.value) return null;
+  const close = lastBar.value?.raw ?? rows[0].close;
+  const shares = rows.reduce((s, h) => s + h.shares, 0);
+  const withCost = rows.filter((h) => h.cost != null);
+  const cs = withCost.reduce((s, h) => s + h.shares, 0);
+  const cost = cs ? withCost.reduce((s, h) => s + h.cost * h.shares, 0) / cs : null;
+  const a = amounts({ stock_id: id.value, shares, cost, close }, settings.fee_discount);
+  return { shares, cost, value: a.value ?? 0, pnl: a.pnl, ret: a.ret };
+});
 
 const loading = ref(false);
 const error = ref("");
@@ -181,6 +198,8 @@ const scr = ref(null);
 const scrErr = ref("");
 onMounted(() => {
   load();
+  loadSettings();
+  api.get("/holdings").then((r) => (held.value = r)).catch(() => {});
   loadWatch().catch(() => {});
   getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
 });
@@ -264,7 +283,10 @@ const watchCols = [
 <style scoped>
 .mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .find { display: flex; gap: 8px; margin: 4px 0 12px; }
-.find input { flex: 1; min-width: 0; }
+.find .picker { flex: 1; min-width: 0; }
+.head .whybtn { float: right; margin-top: 8px; }
+.mine { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; color: var(--text); }
+.mine strong { font-size: 1.15rem; margin-left: auto; }
 .head h1 { font-size: 1.3rem; margin: 4px 0; display: flex; align-items: center; gap: 6px; }
 .head p { margin: 0 0 10px; }
 .price { font-size: 1.05rem; color: var(--text); margin: 0 4px; }
