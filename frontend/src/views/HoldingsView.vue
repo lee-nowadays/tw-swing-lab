@@ -202,6 +202,8 @@ async function saveAdd() {
     const sid = String(add.value.stock_id).toUpperCase();
     const same = rows.value.find((h) => String(h.stock_id).toUpperCase() === sid);
     if (same) {
+      // 驗收：照券商庫存重登一次會變成加碼，先講清楚
+      if (!(await ask(dialog, `你已經登記 ${sid} ${sharesText(same.shares)}。這筆會記成一筆買進，加上去變 ${sharesText(same.shares + add.value.shares)}。\n\n如果是要改成券商上現在的總股數，請取消，點開 ${sid} 在明細裡改。`, { yes: "記成買進" }))) { saving.value = false; return; }
       await api.post(`/holdings/${same.id}/entries`, { kind: "buy", date: add.value.bought_on || todayTaipei(),
         shares: add.value.shares, price: add.value.cost ?? null });
       msg.value = `${sid} 本來就有，記成一筆買進：${sharesText(add.value.shares)}。`;
