@@ -189,7 +189,9 @@ def test_pattern_status_and_biases_in_api(tmp_path, monkeypatch):
     d = c.get("/api/portfolios", headers={"X-Api-Key": "secret"}).json()
     assert set(d["patterns"]) == {"breakout", "old"}  # revenue 移除、w 是舊的觀察 → 移除，都不列
     assert d["patterns"]["breakout"]["status"] == "paper" and d["patterns"]["old"]["status"] == "live"
-    assert d["patterns"]["breakout"]["experiment"] == {"since": "2026-12-18", "until": "2027-06-18", "months": 6}
+    exp = d["patterns"]["breakout"]["experiment"]  # 第七輪 B1：期限改由 config/forward_windows.json 給（12 個月）
+    assert {k: exp[k] for k in ("since", "until", "months")} == {"since": "2026-12-18", "until": "2027-12-17", "months": 12}
+    assert exp["basis"] and not exp.get("fallback")
     assert {p["key"] for p in d["removed_patterns"]} == {"vcp", "pullback", "momentum", "revenue", "institutional"}
     port = {p["id"]: p for p in d["portfolios"]}
     assert set(port) == {"breakout", "hold_0050"}  # vcp 的資料列還在資料庫，但不列

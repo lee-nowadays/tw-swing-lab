@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 登記測試要核對歷史 commit（shallow clone 會認不得）
 
       - uses: actions/setup-python@v5
         with:
