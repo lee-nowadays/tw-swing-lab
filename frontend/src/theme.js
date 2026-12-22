@@ -24,7 +24,7 @@ export const darkOverrides = {
     ...lightOverrides.common, primaryColor: "#7aa7ff", primaryColorHover: "#9dbdff", primaryColorPressed: "#5b8ef5", primaryColorSuppl: "#9dbdff",
     bodyColor: "#1a1d23", cardColor: "#262a33", modalColor: "#262a33", popoverColor: "#30343e", textColorBase: "#eef0f3", textColor2: "#eef0f3",
     textColor3: "#a7adb7", borderColor: "rgba(255, 255, 255, 0.14)", dividerColor: "rgba(255, 255, 255, 0.10)", errorColor: "#ff7b72",
-    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#30343e", placeholderColor: "#8b919c",
+    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#1f232a", placeholderColor: "#8b919c",
   },
   Card: lightOverrides.Card,
   DataTable: { thColor: "#262a33", tdColor: "#262a33", thFontWeight: "500", fontSizeSmall: "14px" },

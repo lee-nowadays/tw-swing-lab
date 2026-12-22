@@ -46,8 +46,9 @@
           </RouterLink>
 
           <div class="card state">
-            <p class="sline"><strong>{{ trend.word }}</strong><span v-for="x in trend.bits" :key="x">・{{ x }}</span></p>
-            <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成兩倍，漲跌大約是 0050 的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於 0050 的兩倍。</p>
+            <p class="sline"><strong>{{ trend.word }}</strong><span v-for="x in trend.bits" :key="x" class="bit">・{{ x }}</span></p>
+            <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成追蹤指數的兩倍，漲跌大約是指數的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於指數的兩倍。</p>
+            <p v-else-if="inverse" class="muted small">這是反向 ETF：每天重設成追蹤指數的反方向，指數跌它漲；每天重設會耗損，比較適合短期避險，不適合長期拿著。</p>
             <div class="rets" role="list" aria-label="報酬">
               <div v-for="r in rets" :key="r.k" class="ret" role="listitem">
                 <span class="muted">{{ r.k }}</span><b class="num" :class="cls(r.v)">{{ r.v == null ? "—" : `${S(r.v, 1)}%` }}</b>
@@ -59,7 +60,7 @@
         <div class="card">
           <div class="chead">
             <h3>股價<span class="muted small">（還原，含配息）</span></h3>
-            <NButton size="small" quaternary @click="lines = !lines">{{ lines ? "只看 200 日線" : "加 20、50 日線和成交值" }}</NButton>
+            <NButton size="small" secondary @click="lines = !lines">{{ lines ? "只看 200 日線" : "＋ 20、50 日線和成交值" }}</NButton>
           </div>
           <Legend :items="legend" />
           <LineBars :dates="dates" :height="chartH" :series="chartSeries" :tfmt="(v) => N(v, 2)" />
@@ -68,10 +69,10 @@
         </div>
 
         <details class="card morebox" @toggle="more = $event.target.open">
-          <summary>看更多數字：{{ isEtf ? (D.flows.length ? "波動、成交值、法人" : "波動、成交值") : "營收、法人、融資券、同產業" }}</summary>
+          <summary>看更多數字：{{ moreLabel }}</summary>
           <div class="tiles">
-            <div class="tile"><div class="k">距一年高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
-              <div class="d">50 日線 <span :class="cls(d50)">{{ pctOr(d50) }}</span>・200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span></div></div>
+            <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(d50)">{{ pctOr(d50) }}</div>
+              <div class="d">200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
             <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ rsText }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ betaText }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
@@ -251,6 +252,16 @@ const creditLine = computed(() => {
 const isEtf = computed(() => D.value?.ind === "ETF");
 // 兩倍槓桿 ETF（代號 L 結尾，或名稱有「正2」）
 const leveraged = computed(() => isEtf.value && (/L$/i.test(D.value.id) || /正2|正二/.test(D.value.name || "")));
+const inverse = computed(() => isEtf.value && (/R$/i.test(D.value.id) || /反1|反一/.test(D.value.name || "")));
+// 折疊的標題照實際會出現的段落寫（驗收：標題寫融資券、打開卻沒有）
+const moreLabel = computed(() => {
+  const d = D.value, x = ["波動"];
+  if (!isEtf.value && d.revenue.length) x.unshift("營收");
+  if (d.flows.length) x.push("法人");
+  if (!isEtf.value && d.credit?.length) x.push("融資券");
+  if (!isEtf.value && d.peers?.length) x.push("同產業");
+  return x.join("、");
+});
 // 報酬四格：1 週、1 個月、3 個月、半年（20／60／120 日寫成一般人說的時間）
 const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["3 個月", M.value.r60], ["半年", M.value.r120]]
   .map(([k, v]) => ({ k, v })));
@@ -269,7 +280,7 @@ const trend = computed(() => {
     word = m.d200 >= 0 && (m.d50 == null || m.d50 >= 0) ? "趨勢向上" : m.d200 < 0 ? "趨勢偏弱" : "上升途中拉回";
     bits.push(`在 200 日線${m.d200 >= 0 ? "上" : "下"} ${N(Math.abs(m.d200), 1)}%`);
   }
-  if (m.h52 != null) bits.push(m.h52 > -0.05 ? "在一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
+  if (m.h52 != null) bits.push(m.h52 > -3 ? "接近一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
   const r = revLatest.value;
   if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${+r.ym.slice(5, 7)} 月）`);
   const p = D.value?.picks?.[0];
@@ -352,6 +363,7 @@ const watchCols = [
 .state { display: grid; gap: 10px; }
 .state p { margin: 0; line-height: 1.5; }
 .sline span { color: var(--muted); }
+.sline .bit { white-space: nowrap; }
 .rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 10px; min-width: 0; }
 .ret .muted { font-size: var(--fs-micro); }
