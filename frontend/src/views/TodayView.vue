@@ -43,7 +43,7 @@
       <h2 class="inline">{{ usRule.title }} <span class="chip">{{ followText }}</span></h2>
       <p class="plan">{{ usRule.line }}</p>
       <!-- 「待你確認有沒有照做」以前一直掛著卻沒地方按（獨立審查 c/d-10）：在這裡回答，記在網站上 -->
-      <div v-if="settings.qqq_follow == null" class="acts">
+      <div v-if="settings.qqq_follow == null" class="acts follow">
         <span class="muted">你的 QQQ 有照這條規則做嗎？</span>
         <button @click="settings.qqq_follow = true">有照做</button>
         <button @click="settings.qqq_follow = false">沒有</button>
@@ -410,6 +410,9 @@ const markets = computed(() => {
 </script>
 
 <style scoped>
+.follow { flex-wrap: wrap; }
+.follow .muted { flex-basis: 100%; }
+.follow button { white-space: nowrap; }
 .mine { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; color: var(--text); }
 .mine strong { font-size: 1.4rem; grid-column: 1; }
 .mine .mk { grid-column: 1 / -1; }

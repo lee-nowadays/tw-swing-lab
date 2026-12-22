@@ -227,7 +227,8 @@ const det = computed(() => d.value?.detail?.[main.value]);
 const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
 const statusRows = computed(() => {
   const b = bench.value?.return;
-  const accs = groups.value.map((g) => g.rep);
+  // 每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
+  const accs = [...choices.value, ...(bench.value ? [bench.value] : [])];
   return accs.map((a) => ({ ...a, pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
     vs: a.benchmark || a.return == null || b == null ? null : a.return - b }));
 });
