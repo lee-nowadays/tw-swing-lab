@@ -2,8 +2,35 @@
   <MeTabs />
   <header class="head">
     <h1>持倉</h1>
-    <button v-if="!formOpen" class="primary" @click="openForm()">＋ 加入</button>
+    <div v-if="!formOpen && !bulkOpen" class="headbtns">
+      <button @click="bulkOpen = true">一次貼上全部</button>
+      <button class="primary" @click="openForm()">＋ 加入一檔</button>
+    </div>
   </header>
+
+  <!-- 一次貼上全部（使用者 12/22：想一次輸入全部的成本） -->
+  <div v-if="bulkOpen" class="card bulk">
+    <strong>一次貼上全部持倉</strong>
+    <p class="muted small">一行一檔：代號、股數、每股成本，用空白隔開。股數可以寫 1350、2張 或 1張350股，成本可以空白。</p>
+    <textarea v-model="bulkText" rows="7" placeholder="0050 1350 185.2&#10;00631L 2張 150&#10;2330 12 1000&#10;QQQ 3 480.5"></textarea>
+    <table v-if="bulkRows.length" class="bulkprev">
+      <thead><tr><th>代號</th><th>股數</th><th>成本</th><th></th></tr></thead>
+      <tbody>
+        <tr v-for="(r, i) in bulkRows" :key="i" :class="{ bad: r.error }">
+          <td>{{ r.stock_id }}</td>
+          <td>{{ r.shares ? (/^[A-Z]/.test(r.stock_id) ? `${money(r.shares)} 股` : lotsText(r.shares)) : "—" }}</td>
+          <td>{{ r.cost == null ? "空白" : price(r.cost) }}</td>
+          <td class="small">{{ r.error || (dupIds.has(r.stock_id) ? "已經有這檔，會再多一筆" : "") }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="actions">
+      <button class="primary" :disabled="saving || !bulkGood.length || bulkBad.length > 0" @click="saveBulk">
+        全部加入（{{ bulkGood.length }} 檔）</button>
+      <button @click="bulkOpen = false; bulkText = ''">取消</button>
+      <span v-if="bulkBad.length" class="muted small">有 {{ bulkBad.length }} 行看不懂，改好才能加入</span>
+    </div>
+  </div>
 
   <form v-if="formOpen" ref="formEl" class="card grid" @submit.prevent="save">
     <strong class="full">{{ form.id ? `修改 ${form.stock_id}` : "加入持倉" }}</strong>
@@ -51,7 +78,7 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
   <template v-else>
-    <div v-if="!rows.length" class="card muted">還沒有持倉。按「＋ 加入」照券商庫存登記，每一檔下面會寫規則現在的狀態（不是買賣建議）。</div>
+    <div v-if="!rows.length" class="card muted">還沒有持倉。按「一次貼上全部」或「＋ 加入一檔」照券商庫存登記，每一檔下面會寫規則現在的狀態（不是買賣建議）。</div>
     <div v-else class="card list">
       <button v-for="h in rows" :key="h.id" class="item" @click="openForm(h)">
         <div class="line1">
@@ -100,6 +127,7 @@ import { loadSettings, settings } from "../settings.js";
 import { addPnl, recordSale, undoSale } from "../sell.js";
 import { holdingRuleCards } from "../site.js";
 import { lotsText } from "../orders.js";
+import { parseBulk } from "../bulk.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -169,6 +197,29 @@ async function openForm(h) {
   formEl.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function closeForm() { formOpen.value = false; form.value = empty(); }
+// 一次貼上全部（bulk.js parseBulk）：先看預覽，全部看得懂才加入；一筆一筆加，中途失敗就停在那筆並說明
+const bulkOpen = ref(false);
+const bulkText = ref("");
+const bulkRows = computed(() => parseBulk(bulkText.value));
+const bulkGood = computed(() => bulkRows.value.filter((r) => !r.error));
+const bulkBad = computed(() => bulkRows.value.filter((r) => r.error));
+const dupIds = computed(() => new Set(rows.value.map((h) => String(h.stock_id).toUpperCase())));
+async function saveBulk() {
+  saving.value = true;
+  let n = 0;
+  try {
+    for (const r of bulkGood.value) {
+      await api.post("/holdings", { stock_id: r.stock_id, shares: r.shares, cost: r.cost, bought_on: null, stop: null, note: "" });
+      n += 1;
+    }
+    msg.value = `存好了：加入 ${n} 檔。`;
+    bulkOpen.value = false; bulkText.value = "";
+  } catch (e) {
+    msg.value = `加到第 ${n + 1} 檔（${bulkGood.value[n]?.stock_id}）時沒存成功：${e.message}。前面 ${n} 檔已經存了，預覽裡請刪掉它們再按一次。`;
+  }
+  await load();
+  saving.value = false;
+}
 async function save() {
   saving.value = true;
   const { id, ...body } = form.value;
@@ -257,4 +308,10 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .ask p { margin: 0 0 10px; line-height: 1.5; }
 .link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: 0.8rem; }
 h2 { font-size: 1.05rem; margin: 20px 4px 8px; }
+.headbtns { display: flex; gap: 8px; }
+.bulk { display: grid; gap: 8px; }
+.bulk textarea { width: 100%; font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 10px; padding: 8px 10px; }
+.bulkprev td, .bulkprev th { text-align: left; }
+.bulkprev tr.bad td { color: var(--warn); }
+.bulk .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 </style>

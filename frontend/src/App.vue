@@ -1,8 +1,5 @@
 <template>
-  <main :class="{ wide }">
-    <div v-if="freshLines.length" class="fresh" role="status">
-      <p v-for="l in freshLines" :key="l">{{ l }}</p>
-    </div>
+  <main>
     <RouterView />
   </main>
   <nav class="tabs" aria-label="頁面">
@@ -27,15 +24,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { getFreshness, incompleteText, staleText } from "./freshness.js";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 
 const route = useRoute();
-// 表格多的頁面用寬版；自己的操作、持倉維持手機寬度
-const wide = computed(() => route.path === "/" || ["/screen", "/stock"].some((p) => route.path.startsWith(p)));
+// 每一頁同一個寬度（使用者 12/22：畫面寬度不一致）
 const mine = computed(() => ME_TABS.some((t) => t[0] === route.path));
 
 // 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、舊配法說明、前瞻檢查碰到條件）。
@@ -45,18 +40,7 @@ onMounted(async () => {
   try { todoCount.value = badgeCount(await loadTodo()); } catch { /* 略過 */ }
 });
 
-// 全站的資料新鮮度：價格資料過期、有幾天沒收齊，頁首說一聲；資料暫停期間改說暫停公告（staleText）。
-// 「今天要做的事」頁有自己更詳細的過期說明。
-const fresh = ref(null);
-let freshAt = 0;
-async function loadFresh(again = false) {
-  try { fresh.value = await getFreshness(again); freshAt = Date.now(); } catch { /* 讀不到就不顯示 */ }
-}
-const freshLines = computed(() => [staleText(fresh.value), incompleteText(fresh.value)].filter(Boolean));
-// 手機分頁常開著好幾天：回到網站時超過 30 分鐘就重抓
-function onVisible() { if (document.visibilityState === "visible" && Date.now() - freshAt > 30 * 60_000) loadFresh(true); }
-onMounted(() => { loadFresh(); document.addEventListener("visibilitychange", onVisible); });
-onUnmounted(() => document.removeEventListener("visibilitychange", onVisible));
+// 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
 </script>
 
 <style scoped>
@@ -64,13 +48,7 @@ onUnmounted(() => document.removeEventListener("visibilitychange", onVisible));
   height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px);
   border-top: 1px solid var(--line); }
-main.wide { max-width: 1200px; }
-.fresh { border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; font-size: 0.9rem; font-weight: 600; line-height: 1.5;
-  color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
-.fresh p { margin: 0; }
-.fresh p + p { margin-top: 4px; font-weight: 400; }
-.tabs a { position: relative; flex: 1; max-width: 200px; display: flex; flex-direction: column; align-items: center;
+.tabs a { position: relative; flex: 1; max-width: 300px; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 3px; color: var(--muted); font-size: 0.75rem; }
 .tabs a.on { color: var(--text); font-weight: 600; }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

@@ -23,7 +23,7 @@ html, body { margin: 0; overflow-x: clip; }
 main { overflow-x: clip; }
 h1 { font-size: 1.35rem; }
 a { color: var(--accent); text-decoration: none; }
-main { max-width: 720px; margin: 0 auto; padding: 12px 16px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); }
+main { max-width: 1200px; margin: 0 auto; padding: 12px 16px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
 .muted { color: var(--muted); font-size: 0.9rem; }
 h2 { font-size: 1rem; margin: 24px 4px 10px; display: flex; align-items: baseline; gap: 8px; }

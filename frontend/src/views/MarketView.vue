@@ -1,9 +1,10 @@
 <template>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <button @click="load">再試一次</button></div>
-  <div v-else class="mk">
+  <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>{{ headline }}</h1>
+      <button class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
@@ -11,7 +12,7 @@
     <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
       <strong>{{ todo.headline }}</strong>
       <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
-      <span class="muted">{{ todo.subline }} 看今天要做的事 →</span>
+      <span class="muted">看今天要做的事 →</span>
     </RouterLink>
 
     <nav class="seg" role="tablist" aria-label="儀表板分頁">
@@ -314,6 +315,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
+import { explain } from "../explain.js";
 import { loadTodo } from "../todo.js";
 import Loading from "../components/Loading.vue";
 import LineBars from "../components/market/LineBars.vue";

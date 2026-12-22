@@ -11,6 +11,7 @@ import ExposureView from "./views/ExposureView.vue";
 import DetailsView from "./views/DetailsView.vue";
 import ForwardView from "./views/ForwardView.vue";
 import "./style.css";
+import { setupPwa } from "./pwa.js";
 import "./components/market/market.css";
 
 const router = createRouter({
@@ -31,3 +32,4 @@ const router = createRouter({
 });
 
 createApp(App).use(router).mount("#app");
+setupPwa();

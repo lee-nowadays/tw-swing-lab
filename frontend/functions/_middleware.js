@@ -45,7 +45,12 @@ p{color:#c0392b;font-size:14px;margin:10px 0 0}
   });
 }
 
+// 加到主畫面要用的檔案（不含任何資料），沒登入也要拿得到，手機才抓得到圖示和 app 設定
+const PUBLIC = /^\/(manifest\.webmanifest|sw\.js|icons\/[\w.-]+\.png)$/;
+
 export async function onRequest({ request, env, next }) {
+  if (PUBLIC.test(new URL(request.url).pathname)) return next();
+
   const password = env.SITE_PASSWORD;
   if (!password) return page("網站還沒設定密碼（Cloudflare Pages 的 SITE_PASSWORD）。", 503);
 

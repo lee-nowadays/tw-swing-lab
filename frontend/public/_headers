@@ -1,3 +1,9 @@
 /*
   X-Robots-Tag: noindex
   Referrer-Policy: no-referrer
+
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json

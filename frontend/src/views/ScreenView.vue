@@ -1,7 +1,7 @@
 <template>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到選股表：{{ error }} <button @click="load">再試一次</button></div>
-  <div v-else class="mk">
+  <div v-else class="mk show-why">
     <header class="head">
       <h1>選股</h1>
       <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}・點股票看個股頁，點 ☆ 加自選</p>
