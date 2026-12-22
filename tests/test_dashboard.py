@@ -199,7 +199,7 @@ def test_pattern_status_and_biases_in_api(tmp_path, monkeypatch):
     assert port["breakout"]["status"] == "paper" and port["hold_0050"]["status"] == "benchmark"
     assert port["breakout"]["description"] == ("只做「新高突破」型態，最多 5 檔，個股不看大盤燈號，只照型態自己的條件；"
                                                "單獨照做最大跌幅約 −66%")
-    assert d["experiments"]["qld_vol"]["until"] == "2027-06-18"
+    assert d["experiments"]["qld_vol"]["until"] == "2027-06-17"  # 6/18 美股休市（forward_windows.json）
     assert d["backtest_meta"]["known_biases"] == ["存活者偏差"]
     assert [(p["key"], p["status"]) for p in api.pattern_list(bt)] == [("breakout", "paper"), ("old", "live")]
     assert api.pattern_list({}) == []
