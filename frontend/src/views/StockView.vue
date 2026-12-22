@@ -363,7 +363,8 @@ const watchCols = [
 .state { display: grid; gap: 10px; }
 .state p { margin: 0; line-height: 1.5; }
 .sline span { color: var(--muted); }
-.sline .bit { white-space: nowrap; }
+.sline .bit { display: inline-block; }
+.summary > * { min-width: 0; }
 .rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 10px; min-width: 0; }
 .ret .muted { font-size: var(--fs-micro); }
