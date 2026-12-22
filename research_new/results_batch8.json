@@ -1,0 +1,142 @@
+{
+ "0050 2016 起 plain": {
+  "irr": 22.9,
+  "x_contrib": 3.85,
+  "cash_left_pct": 0.0
+ },
+ "0050 2016 起 ma": {
+  "irr": 22.6,
+  "x_contrib": 3.79,
+  "cash_left_pct": 0.0
+ },
+ "0050 2016 起 dd20": {
+  "irr": 21.9,
+  "x_contrib": 3.63,
+  "cash_left_pct": 4.9
+ },
+ "0050 2019 起 plain": {
+  "irr": 26.4,
+  "x_contrib": 2.97,
+  "cash_left_pct": 0.0
+ },
+ "0050 2019 起 ma": {
+  "irr": 26.1,
+  "x_contrib": 2.94,
+  "cash_left_pct": 0.0
+ },
+ "0050 2019 起 dd20": {
+  "irr": 25.1,
+  "x_contrib": 2.82,
+  "cash_left_pct": 8.7
+ },
+ "0050 2022 起 plain": {
+  "irr": 32.7,
+  "x_contrib": 2.23,
+  "cash_left_pct": 0.0
+ },
+ "0050 2022 起 ma": {
+  "irr": 31.7,
+  "x_contrib": 2.18,
+  "cash_left_pct": 0.0
+ },
+ "0050 2022 起 dd20": {
+  "irr": 26.2,
+  "x_contrib": 1.91,
+  "cash_left_pct": 20.5
+ },
+ "QQQ 2000 起 plain": {
+  "irr": 14.9,
+  "x_contrib": 11.04,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2000 起 ma": {
+  "irr": 14.7,
+  "x_contrib": 10.84,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2000 起 dd20": {
+  "irr": 14.0,
+  "x_contrib": 9.56,
+  "cash_left_pct": 0.7
+ },
+ "QQQ 2005 起 plain": {
+  "irr": 16.9,
+  "x_contrib": 8.83,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2005 起 ma": {
+  "irr": 16.7,
+  "x_contrib": 8.62,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2005 起 dd20": {
+  "irr": 15.4,
+  "x_contrib": 7.19,
+  "cash_left_pct": 1.2
+ },
+ "QQQ 2010 起 plain": {
+  "irr": 18.3,
+  "x_contrib": 5.76,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2010 起 ma": {
+  "irr": 17.8,
+  "x_contrib": 5.47,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2010 起 dd20": {
+  "irr": 14.3,
+  "x_contrib": 3.84,
+  "cash_left_pct": 2.9
+ },
+ "QQQ 2016 起 plain": {
+  "irr": 18.4,
+  "x_contrib": 2.92,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2016 起 ma": {
+  "irr": 17.5,
+  "x_contrib": 2.78,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2016 起 dd20": {
+  "irr": 14.8,
+  "x_contrib": 2.36,
+  "cash_left_pct": 7.2
+ },
+ "QQQ 2022 起 plain": {
+  "irr": 18.3,
+  "x_contrib": 1.58,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2022 起 ma": {
+  "irr": 17.1,
+  "x_contrib": 1.53,
+  "cash_left_pct": 0.0
+ },
+ "QQQ 2022 起 dd20": {
+  "irr": 14.8,
+  "x_contrib": 1.45,
+  "cash_left_pct": 25.9
+ },
+ "固定1.5倍 0050+00631L 各半": {
+  "all": {
+   "cagr": 29.6,
+   "mdd": -43.0,
+   "sharpe": 1.0,
+   "mar": 0.69
+  },
+  "is": {
+   "cagr": 31.6,
+   "mdd": -41.2,
+   "sharpe": 1.25,
+   "mar": 0.77
+  },
+  "oos": {
+   "cagr": 27.3,
+   "mdd": -43.0,
+   "sharpe": 0.84,
+   "mar": 0.64
+  }
+ }
+}
