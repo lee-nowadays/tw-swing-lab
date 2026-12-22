@@ -14,7 +14,7 @@
             <button v-if="c.click" class="cellbtn" :class="c.c && c.c(c.g(r), r)" :aria-label="c.aria && c.aria(r)"
               @click.stop="c.click(r)">{{ c.f ? c.f(c.g(r), r) : c.g(r) }}</button>
             <RouterLink v-else-if="c.to" :to="c.to(r)">
-              <template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep"> </span><span :class="p[1]">{{ p[0] }}</span></template>
+              <template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep">&nbsp;</span><span :class="p[1]">{{ p[0] }}</span></template>
             </RouterLink>
             <template v-else><template v-for="(p, pi) in parts(c, r)" :key="pi"><span v-if="pi" class="sep"> / </span><span :class="p[1]">{{ p[0] }}</span></template></template>
           </td>
