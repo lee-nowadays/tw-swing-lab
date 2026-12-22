@@ -3,7 +3,6 @@
 <script setup>
 import { createChart, PriceScaleMode } from "lightweight-charts";
 import { onMounted, onUnmounted, ref, watch } from "vue";
-import { isDark } from "../theme.js";
 import { baseOptions, cssColor, wan } from "./chartTheme.js";
 
 // series: [{ name, color, data: [{ time: "2024-01-02", value }] }]；color 可以是 CSS 變數名，例如 "--on"
@@ -32,8 +31,6 @@ function draw() {
 }
 onMounted(draw);
 watch(() => props.series, draw);
-// 切換深色／淺色時重畫（格線、刻度字的顏色從 CSS 變數讀）
-watch(isDark, draw, { flush: "post" });
 onUnmounted(() => chart && chart.remove());
 </script>
 

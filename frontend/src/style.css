@@ -18,9 +18,9 @@
   font-variant-numeric: tabular-nums lining-nums;
   -webkit-text-size-adjust: 100%;
 }
-/* 深色：theme.js 照系統設定或自己選，設在 <html data-theme> */
+/* 網站只用這一組（柔和的深色，theme.js 固定 data-theme="dark"）；上面那組淺色留著給還沒載入 JS 的一瞬間 */
 :root[data-theme="dark"] {
-  --bg: #0b0d11; --card: #15171c; --card-2: #1c1f26; --text: #eceef1; --muted: #9ba1ab; --line: rgba(255, 255, 255, 0.08);
+  --bg: #1a1d23; --card: #23262e; --card-2: #2b2f38; --text: #eef0f3; --muted: #a7adb7; --line: rgba(255, 255, 255, 0.10);
   --up: #ff7b72; --down: #3fb950; --up-bg: rgba(255, 123, 114, 0.14); --down-bg: rgba(63, 185, 80, 0.14);
   --on: #7aa7ff; --off: #9ba1ab; --warn: #f2b441;
   --accent: #7aa7ff;
