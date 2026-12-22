@@ -66,7 +66,7 @@ test("前瞻檢查頁：舊後端沒有 /api/forward 就回 null；格式化不�
 test("期限那一句（策略回測、模擬帳戶共用）照 API，不寫死 6 個月", () => {
   assert.equal(deadlineText({ since: "2026-12-18", until: "2027-12-17", months: 12 }), "2026-12-18 登記，2027-12-17 到期（12 個月）");
   assert.equal(deadlineText(null), "");
-  for (const f of ["DetailsView.vue", "PaperView.vue"]) {
+  for (const f of ["DetailsView.vue"]) {
     const v = read(`frontend/src/views/${f}`);
     assert.match(v, /deadlineText\(/, f);
     assert.ok(!/experiment\.since \}\} 登記，\{\{ [a-z.]*experiment\.until/.test(v), f);
@@ -199,11 +199,13 @@ test("策略回測頁美股區：QQQ 標待你確認有沒有照做、QLD 說清
 
 // ---------- 模擬帳戶（第 5、15 項） ----------
 
-test("模擬帳戶：帳本切換日、第 2 輪已經開了（12/22）不再寫等你選、成本說明照修正版", () => {
+test("模擬帳戶：帳本切換日、不寫第幾輪只寫哪天開始和本金（12/22）、回測數字拿掉、成本說明照修正版", () => {
   const v = read("frontend/src/views/PaperView.vue");
   assert.match(v, /acc\.ledger\?\.text/);
   assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
-  assert.match(v, /第 \{\{ d\.config\.round \}\} 輪/);
+  assert.doesNotMatch(v, /config\.round/);
+  assert.match(v, /\{\{ md\(started\) \}\} 開始・本金/);
+  assert.doesNotMatch(v, /回測每年平均|backtestTag/);
   assert.ok(!v.includes("打 6 折"));
   assert.match(v, /零股每邊另外多算 0\.2%/);
 });

@@ -80,7 +80,7 @@ th, td { padding: 6px 6px; }
 th { position: sticky; top: 0; background: var(--card); z-index: 1; }
 th.sortable { cursor: pointer; user-select: none; }
 th.l, td.l { text-align: left; }
-.sep { color: var(--muted); }
+.sep { color: var(--muted); white-space: pre; }
 td.stack a { display: grid; gap: 0; line-height: 1.25; }
 td.stack .sep { display: none; }
 td.stack .nm { font-weight: 600; color: var(--text); }
@@ -88,7 +88,7 @@ td.stack .sid { font-size: var(--fs-micro); color: var(--muted); }
 th.on { color: var(--text); }
 td a { color: inherit; text-decoration: none; }
 td a:hover { text-decoration: underline; }
-.cellbtn { border: 0; background: none; padding: 0 2px; font: inherit; color: var(--muted); cursor: pointer; }
+.cellbtn { border: 0; background: none; padding: 0; min-width: 36px; min-height: 36px; margin: -8px 0; font: inherit; font-size: 1.1em; color: var(--muted); cursor: pointer; }
 .cellbtn.on { color: var(--warn); }
 tr.me td { background: var(--card-2); }
 /* 右邊淡出：提示還可以往右滑（驗收 5） */

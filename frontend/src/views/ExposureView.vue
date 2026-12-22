@@ -185,6 +185,6 @@ const usCols = [
 .bar { display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 8px; align-items: center; font-size: var(--fs-small); margin: 6px 0; }
 .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track { height: 10px; background: var(--card-2); border-radius: 5px; overflow: hidden; }
-.track i { display: block; height: 100%; background: var(--c1); border-radius: 0 5px 5px 0; }
+.track i { display: block; height: 100%; background: var(--accent); border-radius: 0 5px 5px 0; }
 .val { text-align: right; font-variant-numeric: tabular-nums; }
 </style>

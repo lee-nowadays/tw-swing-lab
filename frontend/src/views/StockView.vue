@@ -1,5 +1,5 @@
 <template>
-  <div class="mk" :class="{ 'show-why': explain.on }">
+  <div class="mk stockpage" :class="{ 'show-why': more }">
     <form class="find" role="search" @submit.prevent="jump()">
       <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
       <NButton type="primary" attr-type="submit">看</NButton>
@@ -23,116 +23,122 @@
       <div v-else-if="usId" class="card">個股頁目前只有台股。{{ id }} 是美股，走勢和規則狀態在「我的」→<RouterLink to="/details">策略回測</RouterLink>的美股那一段。</div>
       <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
       <template v-else-if="D">
+        <!-- 第一屏只回答「這檔現在怎樣、跟我有什麼關係」（12/22 設計師、分析師、交易員、使用者討論後的共識）；
+             其他數字和圖都收在最下面的「看更多」 -->
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
             <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
-          <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
-          <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
-            <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
-            <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: D.ind === 'ETF' ? { ind: D.ind, etf: 1 } : { ind: D.ind } }">{{ D.ind === 'ETF' ? '在選股表看其他 ETF' : '在選股表看同產業' }}</RouterLink></template></p>
+          <p class="quote"><b class="price num">{{ N(lastBar.raw, 2) }}</b>
+            <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
+            <span class="muted">{{ md(D.date) }} 收盤<template v-if="D.ind && D.ind !== '未分類'">・{{ D.ind }}</template></span></p>
         </header>
 
         <StaleNote :date="D.date" what="這檔的資料" />
-        <!-- 你持有這檔：股數、成本、市值、賺賠（使用者 12/22：個股頁先看到自己的） -->
-        <RouterLink v-if="mine" to="/holdings" class="card mine">
-          <span class="muted">你持有</span>
-          <span class="num">{{ sharesText(mine.shares) }}・成本 {{ N(mine.cost, 2) }}</span>
-          <strong class="num">NT${{ Math.round(mine.value).toLocaleString("zh-TW") }}</strong>
-          <span v-if="mine.pnl != null" class="num" :class="cls(mine.pnl)">{{ signedMoney(mine.pnl) }}（{{ S(mine.ret * 100, 1) }}%）</span>
-        </RouterLink>
-        <div class="tiles">
-          <div class="tile"><div class="k">報酬 20 / 60 / 120 日</div>
-            <div class="v"><span :class="cls(M.r20)">{{ R(M.r20) }}</span> / <span :class="cls(M.r60)">{{ R(M.r60) }}</span> / <span :class="cls(M.r120)">{{ R(M.r120) }}</span><small>%</small></div>
-            <div class="d">5 日 <span :class="cls(M.r5)">{{ S(M.r5, 1) }}%</span></div></div>
-          <div class="tile more"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div>
-            <div class="d">{{ rsText }}</div></div>
-          <div class="tile"><div class="k">距 52 週高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
-            <div class="d">50 日線 <span :class="cls(M.d50)">{{ S(M.d50, 1) }}%</span>・200 日線 <span :class="cls(M.d200)">{{ S(M.d200, 1) }}%</span></div></div>
-          <div class="tile more"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div>
-            <div class="d">{{ betaText }}</div></div>
-          <div class="tile more"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
-            <div class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
-          <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
-            <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
-            <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
-          <div v-if="M.rv != null" class="tile more"><div class="k">月營收年增</div><div class="v" :class="cls(M.ry)">{{ S(M.ry, 1) }}%</div>
-            <div class="d">{{ revLatest?.ym }}・月增 <span :class="cls(M.rm)">{{ S(M.rm, 1) }}%</span><template v-if="M.rh">・12 個月新高</template></div></div>
+
+        <div class="summary">
+          <!-- 你持有這檔：市值和賺賠大字，股數和成本小字（使用者 12/22：個股頁先看到自己的） -->
+          <RouterLink v-if="mine" to="/holdings" class="card mine">
+            <span class="muted small">你持有</span>
+            <div class="mline"><strong class="num">NT${{ Math.round(mine.value).toLocaleString("zh-TW") }}</strong>
+              <span v-if="mine.pnl != null" class="pill num" :class="mine.pnl > 0 ? 'pos' : mine.pnl < 0 ? 'neg' : 'zero'">{{ signedMoney(mine.pnl) }}（{{ S(mine.ret * 100, 1) }}%）</span></div>
+            <span class="muted small num">{{ sharesText(mine.shares) }}・成本 {{ N(mine.cost, 2) }}</span>
+          </RouterLink>
+
+          <div class="card state">
+            <p class="sline"><strong>{{ trend.word }}</strong><span v-for="x in trend.bits" :key="x">・{{ x }}</span></p>
+            <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成兩倍，漲跌大約是 0050 的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於 0050 的兩倍。</p>
+            <div class="rets" role="list" aria-label="報酬">
+              <div v-for="r in rets" :key="r.k" class="ret" role="listitem">
+                <span class="muted">{{ r.k }}</span><b class="num" :class="cls(r.v)">{{ r.v == null ? "—" : `${S(r.v, 1)}%` }}</b>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="card">
-          <h3>股價與均線</h3>
-          <p class="why">還原權值（除權息調整過）的收盤價。均線往上、股價在線上，是趨勢還在的樣子。</p>
-          <Legend :items="[['收盤', 'var(--text)'], ['20 日線', 'var(--c2)'], ['50 日線', 'var(--c1)'], ['200 日線', 'var(--c5)']]" />
-          <LineBars :dates="dates" :height="260" :series="[
-            { n: '收盤', c: 'var(--text)', v: col('c'), sw: 1.6 },
-            { n: '20 日線', c: 'var(--c2)', v: col('ma20'), sw: 1.4 },
-            { n: '50 日線', c: 'var(--c1)', v: col('ma50'), sw: 1.4 },
-            { n: '200 日線', c: 'var(--c5)', v: col('ma200'), sw: 1.4 }]" :tfmt="(v) => N(v, 2)" />
-          <LineBars :dates="dates" :height="110" zero :series="[{ n: '成交值（億）', type: 'bar', c: 'var(--muted)', v: col('to') }]"
+          <div class="chead">
+            <h3>股價<span class="muted small">（還原，含配息）</span></h3>
+            <NButton size="small" quaternary @click="lines = !lines">{{ lines ? "只看 200 日線" : "加 20、50 日線和成交值" }}</NButton>
+          </div>
+          <Legend :items="legend" />
+          <LineBars :dates="dates" :height="chartH" :series="chartSeries" :tfmt="(v) => N(v, 2)" />
+          <LineBars v-if="lines" :dates="dates" :height="100" zero :series="[{ n: '成交值（億）', type: 'bar', c: 'var(--muted)', v: col('to') }]"
             :tfmt="(v) => N(v, 2)" />
         </div>
 
-        <div class="grid2">
-          <div class="card">
+        <details class="card morebox" @toggle="more = $event.target.open">
+          <summary>看更多數字：{{ isEtf ? "波動、法人" : "營收、法人、融資券、同產業" }}</summary>
+          <div class="tiles">
+            <div class="tile"><div class="k">距一年高點</div><div class="v">{{ M.h52 == null ? "—" : `${N(M.h52, 1)}%` }}</div>
+              <div class="d">50 日線 <span :class="cls(d50)">{{ pctOr(d50) }}</span>・200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span></div></div>
+            <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ rsText }}</div></div>
+            <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ betaText }}</div></div>
+            <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
+              <div class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
+            <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
+              <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
+              <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
+          </div>
+
+          <section v-if="!isEtf && D.revenue.length" class="sec">
+            <h3>月營收</h3>
+            <p class="why">長條是每月營收（億元），下面是年增率。年增連續往上、營收創新高，是基本面在加速。</p>
+            <LineBars :dates="revDates" :height="160" zero :xfmt="ymShort" :series="[{ n: '營收（億）', type: 'bar', c: 'var(--c1)', v: D.revenue.map((x) => x.rev) }]"
+              :tfmt="(v) => N(v, 2)" />
+            <LineBars :dates="revDates" :height="110" zero :xfmt="ymShort" :series="[{ n: '年增 %', type: 'bar', c: (v) => (v >= 0 ? 'var(--up)' : 'var(--down)'), v: D.revenue.map((x) => x.yoy) }]"
+              :tfmt="(v) => `${S(v, 1)}%`" />
+            <SortTable :cols="revCols" :rows="D.revenue.slice(-6).reverse()" />
+          </section>
+
+          <section v-if="!isEtf" class="sec">
             <h3>相對大盤</h3>
             <p class="why">股價除以加權指數（兩邊都不含股息），一年前＝100。往上代表比大盤強。</p>
-            <LineBars :dates="dates" :height="200" :refs="[100]" :series="[{ n: '相對大盤', c: 'var(--c1)', v: col('rel') }]" />
-          </div>
-          <div class="card">
+            <LineBars :dates="dates" :height="180" :refs="[100]" :series="[{ n: '相對大盤', c: 'var(--c1)', v: col('rel') }]" />
+          </section>
+
+          <section v-if="D.flows.length" class="sec">
             <h3>法人累計買賣超（億元）</h3>
             <p class="why">從 {{ md(flowDates[0]) }} 起累計。線一路往上＝持續在買。</p>
-            <p v-if="!D.flows.length" class="muted">沒有這檔的法人資料。</p>
-            <template v-else>
-              <Legend :items="[['外資', 'var(--c1)'], ['投信', 'var(--c2)'], ['自營商', 'var(--c3)']]" />
-              <LineBars :dates="flowDates" :height="200" zero :series="[
-                { n: '外資', c: 'var(--c1)', v: cum('f') }, { n: '投信', c: 'var(--c2)', v: cum('t') },
-                { n: '自營商', c: 'var(--c3)', v: cum('dl') }]" :tfmt="(v) => S(v, 2)" />
-            </template>
-          </div>
-        </div>
+            <Legend :items="[['外資', 'var(--c1)'], ['投信', 'var(--c2)'], ['自營商', 'var(--c3)']]" />
+            <LineBars :dates="flowDates" :height="180" zero :series="[
+              { n: '外資', c: 'var(--c1)', v: cum('f') }, { n: '投信', c: 'var(--c2)', v: cum('t') },
+              { n: '自營商', c: 'var(--c3)', v: cum('dl') }]" :tfmt="(v) => S(v, 2)" />
+          </section>
 
-        <div v-if="D.credit && D.credit.length" class="card more-card">
-          <h3>融資、融券、借券賣出</h3>
-          <p class="why">{{ creditLine }}</p>
-          <p v-if="crGap" class="why">中間有一段日子沒抓到資料，圖上那段是空的（線斷開），不是融資突然變多或變少。</p>
-          <div class="grid2">
-            <div><Legend :items="[['融資（張）', 'var(--c1)'], ['融券（張）', 'var(--c2)']]" />
-              <Few :dates="crDates" :values="[crCol('m'), crCol('s')]" :names="['融資', '融券']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
-                <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`" :extra="(i) => crExtra(i)"
-                  :series="[{ n: '融資', c: 'var(--c1)', v: crCol('m') }, { n: '融券', c: 'var(--c2)', v: crCol('s') }]" /></Few></div>
-            <div><Legend :items="[['借券賣出餘額（張）', 'var(--c5)']]" />
-              <Few :dates="crDates" :values="[crCol('l')]" :names="['借券賣出']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
-                <LineBars :dates="crDates" :height="180" :tfmt="(v) => `${N(v, 0)} 張`"
-                  :series="[{ n: '借券賣出', c: 'var(--c5)', v: crCol('l') }]" /></Few></div>
-          </div>
-        </div>
+          <section v-if="!isEtf && D.credit && D.credit.length" class="sec">
+            <h3>融資、融券、借券賣出</h3>
+            <p class="why">{{ creditLine }}</p>
+            <p v-if="crGap" class="why">中間有一段日子沒抓到資料，圖上那段是空的（線斷開），不是融資突然變多或變少。</p>
+            <div class="grid2">
+              <div><Legend :items="[['融資（張）', 'var(--c1)'], ['融券（張）', 'var(--c2)']]" />
+                <Few :dates="crDates" :values="[crCol('m'), crCol('s')]" :names="['融資', '融券']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
+                  <LineBars :dates="crDates" :height="160" :tfmt="(v) => `${N(v, 0)} 張`" :extra="(i) => crExtra(i)"
+                    :series="[{ n: '融資', c: 'var(--c1)', v: crCol('m') }, { n: '融券', c: 'var(--c2)', v: crCol('s') }]" /></Few></div>
+              <div><Legend :items="[['借券賣出餘額（張）', 'var(--c5)']]" />
+                <Few :dates="crDates" :values="[crCol('l')]" :names="['借券賣出']" :fmt="(v) => `${N(v, 0)} 張`" :need="20">
+                  <LineBars :dates="crDates" :height="160" :tfmt="(v) => `${N(v, 0)} 張`"
+                    :series="[{ n: '借券賣出', c: 'var(--c5)', v: crCol('l') }]" /></Few></div>
+            </div>
+          </section>
 
-        <div v-if="D.revenue.length" class="card">
-          <h3>月營收</h3>
-          <p class="why">長條是每月營收（億元），下面是年增率。年增連續往上、營收創新高，是基本面在加速。</p>
-          <LineBars :dates="revDates" :height="180" zero :xfmt="ymShort" :series="[{ n: '營收（億）', type: 'bar', c: 'var(--c1)', v: D.revenue.map((x) => x.rev) }]"
-            :tfmt="(v) => N(v, 2)" />
-          <LineBars :dates="revDates" :height="130" zero :xfmt="ymShort" :series="[{ n: '年增 %', type: 'bar', c: (v) => (v >= 0 ? 'var(--up)' : 'var(--down)'), v: D.revenue.map((x) => x.yoy) }]"
-            :tfmt="(v) => `${S(v, 1)}%`" />
-          <SortTable :cols="revCols" :rows="D.revenue.slice(-12).reverse()" />
-        </div>
+          <section v-if="!isEtf && D.peers?.length" class="sec">
+            <h3>同產業比較：{{ D.ind }}</h3>
+            <p class="why">同產業成交值最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></p>
+            <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
+          </section>
+          <p v-else-if="isEtf" class="small"><RouterLink :to="{ path: '/screen', query: { ind: 'ETF', etf: 1 } }">在選股表看其他 ETF</RouterLink></p>
 
-        <div class="card more-card">
-          <h3>同產業比較：{{ D.ind }}</h3>
-          <p class="why">同產業成交值最大的 30 檔，這一檔標底色。</p>
-          <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
-        </div>
-
-        <div v-if="D.picks.length" class="card">
-          <h3>策略選過這檔</h3>
-          <ul class="list">
-            <li v-for="p in D.picks" :key="p.date">{{ p.date }}：{{ p.reason }}（收盤 {{ N(p.close, 2) }}，停損 {{ N(p.stop, 2) }}）</li>
-          </ul>
-        </div>
+          <section v-if="D.picks.length" class="sec">
+            <h3>策略選過這檔</h3>
+            <ul class="list">
+              <li v-for="p in D.picks" :key="p.date">{{ md(p.date) }}：{{ p.reason }}（收盤 {{ N(p.close, 2) }}，停損 {{ N(p.stop, 2) }}）</li>
+            </ul>
+          </section>
+          <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" />
+        </details>
       </template>
     </template>
-      <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" />
   </div>
 </template>
 
@@ -140,7 +146,6 @@
 import { NButton, useMessage } from "naive-ui";
 const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";
-import { explain } from "../explain.js";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
@@ -158,8 +163,11 @@ import StockPicker from "../components/StockPicker.vue";
 import { amounts, sharesText, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
 
-// 報酬：10% 以內留一位小數，免得 -0.1 變成 -0
-const R = (x) => S(x, x != null && Math.abs(x) < 10 ? 1 : 0);
+const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
+// 「看更多」是這一頁自己的開關（不跟市場頁共用），打開時說明小字也一起出來
+const more = ref(false);
+const lines = ref(false);
+const chartH = ref(typeof window !== "undefined" && window.innerWidth < 600 ? 200 : 260);
 const route = useRoute();
 const router = useRouter();
 const id = computed(() => route.params.id || "");
@@ -240,6 +248,42 @@ const creditLine = computed(() => {
   const wait = !g && run != null && run < 6 ? `5 天變化${accumText(run, 6)}。` : "";
   return `${a.d}：融資 ${N(a.m, 0)} 張（5 天 ${d("m")}）、融券 ${N(a.s, 0)} 張${ssr}、借券賣出 ${N(a.l, 0)} 張（5 天 ${d("l")}）。${wait}融資增加、股價不漲是散戶套牢；借券賣出一直加是法人在放空。`;
 });
+const isEtf = computed(() => D.value?.ind === "ETF");
+// 兩倍槓桿 ETF（代號 L 結尾，或名稱有「正2」）
+const leveraged = computed(() => isEtf.value && (/L$/i.test(D.value.id) || /正2|正二/.test(D.value.name || "")));
+// 報酬四格：1 週、1 個月、3 個月、半年（20／60／120 日寫成一般人說的時間）
+const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["3 個月", M.value.r60], ["半年", M.value.r120]]
+  .map(([k, v]) => ({ k, v })));
+// 狀態一行：趨勢、離一年高點、（個股）營收年增、（近 60 天）策略選過
+// 離均線多遠：用圖上同一組還原價和均線算（選股表的 d200 有時候缺，例如分割過的 00631L；圖和數字要一致）
+const dist = (k, fallback) => {
+  const b = D.value?.bars?.at(-1);
+  return b && b.c != null && b[k] ? (b.c / b[k] - 1) * 100 : fallback;
+};
+const d50 = computed(() => dist("ma50", M.value.d50));
+const d200 = computed(() => dist("ma200", M.value.d200));
+const trend = computed(() => {
+  const m = { ...M.value, d50: d50.value, d200: d200.value }, bits = [];
+  let word = "還算不出趨勢";
+  if (m.d200 != null) {
+    word = m.d200 >= 0 && (m.d50 == null || m.d50 >= 0) ? "趨勢向上" : m.d200 < 0 ? "趨勢偏弱" : "上升途中拉回";
+    bits.push(`在 200 日線${m.d200 >= 0 ? "上" : "下"} ${N(Math.abs(m.d200), 1)}%`);
+  }
+  if (m.h52 != null) bits.push(m.h52 > -0.05 ? "在一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
+  const r = revLatest.value;
+  if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${+r.ym.slice(5, 7)} 月）`);
+  const p = D.value?.picks?.[0];
+  if (p && D.value.date && (new Date(D.value.date) - new Date(p.date)) / 864e5 <= 60) bits.push(`策略 ${md(p.date)} 選過，停損 ${N(p.stop, 2)}`);
+  return { word, bits };
+});
+const legend = computed(() => (lines.value
+  ? [["收盤", "var(--text)"], ["20 日線", "var(--c2)"], ["50 日線", "var(--c1)"], ["200 日線", "var(--c5)"]]
+  : [["收盤", "var(--text)"], ["200 日線", "var(--c5)"]]));
+const chartSeries = computed(() => [
+  { n: "收盤", c: "var(--text)", v: col("c"), sw: 1.6 },
+  ...(lines.value ? [{ n: "20 日線", c: "var(--c2)", v: col("ma20"), sw: 1.4 }, { n: "50 日線", c: "var(--c1)", v: col("ma50"), sw: 1.4 }] : []),
+  { n: "200 日線", c: "var(--c5)", v: col("ma200"), sw: 1.6 },
+]);
 const revDates = computed(() => D.value.revenue.map((x) => x.ym));
 const revLatest = computed(() => D.value.revenue.at(-1));
 const ymShort = (s) => (s ? `${s.slice(2, 4)}/${+s.slice(5, 7)}` : "");
@@ -287,17 +331,36 @@ const watchCols = [
 </script>
 
 <style scoped>
-.mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 4px; }
 .find { display: flex; gap: 8px; margin: 4px 0 12px; }
 .find .picker { flex: 1; min-width: 0; }
-.head .whybtn { float: right; margin-top: 8px; }
-.mine { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; color: var(--text); }
-.mine strong { font-size: var(--fs-h1); margin-left: auto; }
-.head h1 { font-size: var(--fs-h1); margin: 4px 0; display: flex; align-items: center; gap: 6px; }
-.head p { margin: 0 0 10px; }
-.price { font-size: var(--fs-title); color: var(--text); margin: 0 4px; }
+.head h1 { font-size: var(--fs-h1); margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.quote { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.price { font-size: var(--fs-display); color: var(--text); font-weight: 700; line-height: 1.1; }
+.quote .num:not(.price) { font-size: var(--fs-title); font-weight: 600; }
+.quote .muted { font-size: var(--fs-small); }
 .ingroups { font-size: var(--fs-micro); font-weight: 400; color: var(--muted); }
-.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; }
+.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
 .star.on { color: var(--warn); }
-.tile small { font-size: var(--fs-small); font-weight: 400; margin-left: 2px; }
+.small { font-size: var(--fs-small); }
+.summary { display: grid; gap: 12px; margin-bottom: 12px; }
+.summary > .card { margin: 0; }
+@media (min-width: 900px) { .summary:has(.mine) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.mine { display: grid; gap: 4px; color: var(--text); }
+.mline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.mline strong { font-size: var(--fs-h1); }
+.state { display: grid; gap: 10px; }
+.state p { margin: 0; line-height: 1.5; }
+.sline span { color: var(--muted); }
+.rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 10px; min-width: 0; }
+.ret .muted { font-size: var(--fs-micro); }
+.ret b { font-size: var(--fs-title); white-space: nowrap; }
+.chead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+.chead h3 { margin: 0 !important; }
+.chead h3 .small { font-weight: 400; margin-left: 4px; }
+.morebox > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); min-height: 28px; }
+.morebox[open] > summary { margin-bottom: 12px; }
+.sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.sec h3 { margin: 0 0 6px; }
 </style>

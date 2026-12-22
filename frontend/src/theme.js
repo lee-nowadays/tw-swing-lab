@@ -22,12 +22,12 @@ export const lightOverrides = {
 export const darkOverrides = {
   common: {
     ...lightOverrides.common, primaryColor: "#7aa7ff", primaryColorHover: "#9dbdff", primaryColorPressed: "#5b8ef5", primaryColorSuppl: "#9dbdff",
-    bodyColor: "#1a1d23", cardColor: "#23262e", modalColor: "#23262e", popoverColor: "#2b2f38", textColorBase: "#eef0f3", textColor2: "#eef0f3",
+    bodyColor: "#1a1d23", cardColor: "#262a33", modalColor: "#262a33", popoverColor: "#30343e", textColorBase: "#eef0f3", textColor2: "#eef0f3",
     textColor3: "#a7adb7", borderColor: "rgba(255, 255, 255, 0.14)", dividerColor: "rgba(255, 255, 255, 0.10)", errorColor: "#ff7b72",
-    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#2b2f38",
+    warningColor: "#f2b441", successColor: "#3fb950", inputColor: "#30343e", placeholderColor: "#8b919c",
   },
   Card: lightOverrides.Card,
-  DataTable: { thColor: "#23262e", tdColor: "#23262e", thFontWeight: "500", fontSizeSmall: "14px" },
+  DataTable: { thColor: "#262a33", tdColor: "#262a33", thFontWeight: "500", fontSizeSmall: "14px" },
   // segmented：選中那格要看得出來（驗收 1）
-  Tabs: { colorSegment: "#2b2f38", tabColorSegment: "#3a3f4a", tabTextColorSegment: "#9ba1ab", tabTextColorActiveSegment: "#eceef1", tabFontWeightActive: "600" },
+  Tabs: { colorSegment: "#30343e", tabColorSegment: "#3c414c", tabTextColorSegment: "#9ba1ab", tabTextColorActiveSegment: "#eceef1", tabFontWeightActive: "600" },
 };

@@ -198,9 +198,18 @@ async function saveAdd() {
   if (!add.value.stock_id || !(add.value.shares > 0)) { msg.value = "代號和股數要填"; return; }
   saving.value = true;
   try {
-    await api.post("/holdings", { stock_id: add.value.stock_id, shares: add.value.shares, cost: add.value.cost ?? null,
-      bought_on: add.value.bought_on || null, stop: null, note: "" });
-    msg.value = `存好了：${add.value.stock_id} ${sharesText(add.value.shares)}。`;
+    // 已經有這一檔：記成那一檔明細裡的一筆買進，不另外開一列（設計審查 r12：同一檔出現兩列）
+    const sid = String(add.value.stock_id).toUpperCase();
+    const same = rows.value.find((h) => String(h.stock_id).toUpperCase() === sid);
+    if (same) {
+      await api.post(`/holdings/${same.id}/entries`, { kind: "buy", date: add.value.bought_on || todayTaipei(),
+        shares: add.value.shares, price: add.value.cost ?? null });
+      msg.value = `${sid} 本來就有，記成一筆買進：${sharesText(add.value.shares)}。`;
+    } else {
+      await api.post("/holdings", { stock_id: add.value.stock_id, shares: add.value.shares, cost: add.value.cost ?? null,
+        bought_on: add.value.bought_on || null, stop: null, note: "" });
+      msg.value = `存好了：${add.value.stock_id} ${sharesText(add.value.shares)}。`;
+    }
     addOpen.value = false;
     await load();
   } catch (e) { msg.value = `沒存成功：${e.message}`; }

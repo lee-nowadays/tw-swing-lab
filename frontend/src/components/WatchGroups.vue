@@ -9,7 +9,7 @@
       <NButton text type="primary" size="small" @click="openEdit('add')">＋ 新的一組</NButton>
       <NButton text size="small" @click="openEdit('rename')">改名</NButton>
       <NPopconfirm v-if="watch.lists.length > 1" positive-text="刪掉" negative-text="取消" @positive-click="run(() => removeList(watch.cur))">
-        <template #trigger><NButton text type="error" size="small">刪掉這組</NButton></template>
+        <template #trigger><NButton text size="small" class="delgrp">刪掉這組</NButton></template>
         刪掉「{{ watch.name }}」這組（{{ watch.ids.length }} 檔）？股票本身不受影響。
       </NPopconfirm>
     </div>
@@ -54,4 +54,5 @@ async function saveEdit() {
 .ops { display: flex; gap: 14px; align-items: center; font-size: var(--fs-small); flex-wrap: wrap; }
 .edit { display: flex; gap: 8px; align-items: center; }
 .small { font-size: var(--fs-small); margin: 0; }
+.delgrp { color: var(--muted); }
 </style>

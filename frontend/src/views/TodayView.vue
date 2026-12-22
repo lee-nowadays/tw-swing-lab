@@ -430,6 +430,8 @@ const markets = computed(() => {
 .rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: var(--fs-small); }
 .rules .small { font-size: var(--fs-small); }
 .more > summary { cursor: pointer; font-weight: 600; }
+/* 「更多」裡面不再一層一層畫框（設計審查 r12-3）：第二層改淡底、不畫邊 */
+.more .card { background: var(--card-2); border: 0; box-shadow: none; border-radius: var(--r-inner); }
 .more[open] > summary { margin-bottom: 8px; }
 .mine { display: grid; gap: 6px; color: var(--text); }
 .mine .small { margin-left: 8px; }
