@@ -77,16 +77,19 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
     # **每天**都查不到（不只補跑）：帳戶持股遇到除權息日一律沒處理（股利沒入帳、分割減資沒調股數、停損沒還原）；
     # 補跑好幾天時也不會逐日重建（F4b 失效）。改了以後每個除權息日都會處理（tests/test_paper_web 的除息測試）
     last_dates = [r["updated_on"] for r in rows.values()]
-    # 新的一輪有選開始日期：新帳戶從那天（或之後第一個交易日）開始重算到 day
-    want = cfg.get("start_on")
-    first_day = day
-    if want and want < day:
-        first_day = next((str(d) for d in ctx.book.dates if str(d) >= want), day)
     since = min([d for d in last_dates if d] or [day])
-    if len(rows) < len(ids):
-        since = min(since, first_day)
     acts = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > since)
                       .where(db.corporate_actions.c.date <= day))
+    # 新的一輪有選開始日期（使用者 12/22）：新帳戶從那天（或之後第一個交易日）開始重算到 day，
+    # 那段期間的除權息也要一起讀（上面那段只讀到 since 之後）
+    want = cfg.get("start_on")
+    first_day = day
+    if want and want < day and len(rows) < len(ids):
+        first_day = next((str(d) for d in ctx.book.dates if str(d) >= want), day)
+        if first_day < since:
+            more = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > first_day)
+                              .where(db.corporate_actions.c.date <= since))
+            acts = pd.concat([more, acts], ignore_index=True)
     actions = sim.actions_by_date(acts)
     days = sim.catch_up_days(ctx, since if any(last_dates) else None, day)
     daily = None
