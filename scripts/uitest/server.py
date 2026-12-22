@@ -23,6 +23,9 @@ from twswing.web.api import app  # noqa: E402
 last = sqlite3.connect(full).execute("SELECT MAX(date) FROM prices WHERE stock_id = '2330' AND volume > 0").fetchone()[0]  # 最後一個收齊的日子（試用回報：12/17 沒收齊）
 eng = db.get_engine()
 daily.bootstrap(full, engine=eng, until=last)
+with eng.begin() as conn:  # 沒收齊的那天整天拿掉，網站各頁才會停在同一天
+    for t in (db.prices, db.institutional, db.corporate_actions):
+        conn.execute(db.delete(t).where(t.c.date > last))
 days = sorted(db.read_df(eng, db.select(db.prices.c.date).where(db.prices.c.stock_id == daily.MARKET_ID)
                          .distinct())["date"])[-3:]
 for d in days:
