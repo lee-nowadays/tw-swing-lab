@@ -182,7 +182,7 @@ const sortCol = computed(() => {
 /* 手機：搜尋和產業各半、勾選框自己一行（設計審查 r12-8） */
 @media (max-width: 600px) {
   .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .filters .fq, .filters .fsel { width: auto; min-width: 0; }
+  .filters .fq, .filters .fsel { width: auto; min-width: 0; grid-column: 1 / -1; }
   .filters :deep(.n-checkbox) { grid-column: span 1; }
 }
 .mk > .why { margin-top: 8px; }
