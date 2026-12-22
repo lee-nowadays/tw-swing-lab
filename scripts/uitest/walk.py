@@ -2,6 +2,7 @@
 資料都在 runner 的暫存 sqlite，跑完就丟。用法：python scripts/uitest/walk.py http://127.0.0.1:8000 out/
 """
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -104,8 +105,22 @@ def holder(p, size):
     try_(persona, size, "按一次貼上全部", p, lambda: p.get_by_role("button", name="一次貼上全部").click())
     try_(persona, size, "貼上 4 行", p, lambda: p.locator(".bulk textarea").fill("2330 1500 800\n0056 3張 30\n2317 20 150\nQQQ 2 400"))
     step(persona, size, "一次貼上預覽", p, shot="bulk-preview")
-    try_(persona, size, "全部加入", p, lambda: (p.get_by_role("button", name="全部加入").click(), time.sleep(3)))
+    try_(persona, size, "存起來", p, lambda: (p.get_by_role("button", name=re.compile("存起來")).click(), time.sleep(3)))
     step(persona, size, "加完持倉", p, shot="holdings-after-add")
+    # 再貼一次同樣的：應該是改成這次的，不會變兩倍
+    try_(persona, size, "再按一次貼上全部", p, lambda: p.get_by_role("button", name="一次貼上全部").click())
+    try_(persona, size, "再貼 2 行", p, lambda: p.locator(".bulk textarea").fill("2330 1600\n0056 3張 31"))
+    step(persona, size, "重貼預覽", p, shot="bulk-again-preview")
+    try_(persona, size, "重貼存起來", p, lambda: (p.get_by_role("button", name=re.compile("存起來")).click(), time.sleep(3)))
+    step(persona, size, "重貼之後", p, shot="holdings-after-again")
+    # 加入一檔：打代號挑選單
+    try_(persona, size, "按加入一檔", p, lambda: p.get_by_role("button", name="＋ 加入一檔").click())
+    try_(persona, size, "打 11", p, lambda: (p.locator("form .picker input").fill("11"), time.sleep(1.5)))
+    step(persona, size, "代號選單", p, shot="picker-menu")
+    try_(persona, size, "選第一個", p, lambda: (p.locator(".picker .menu li").first.click(), time.sleep(0.5)))
+    try_(persona, size, "填股數成本", p, lambda: (p.get_by_label(re.compile("股數")).fill("1280"), p.get_by_label("每股成本").fill("45.6")))
+    step(persona, size, "加入表單填好", p, shot="add-form-filled")
+    try_(persona, size, "取消", p, lambda: p.get_by_role("button", name="取消").click())
     try_(persona, size, "點第一檔修改", p, lambda: p.locator(".list .item").first.click())
     step(persona, size, "修改表單", p, shot="holdings-edit")
     go(p, "/today")
@@ -114,6 +129,8 @@ def holder(p, size):
     step(persona, size, "部位分析", p, shot="exposure-with-holdings")
     go(p, "/paper")
     step(persona, size, "模擬帳戶", p, shot="paper")
+    go(p, "/stock/2330")
+    step(persona, size, "個股 2330（有持有）", p, shot="stock-2330-held")
 
 
 def checker(p, size):
