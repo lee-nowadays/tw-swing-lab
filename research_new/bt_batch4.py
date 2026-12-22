@@ -122,11 +122,11 @@ R["U5 基準 QQQ一直抱（同期）"] = run(pd.DataFrame({"QQQ": 1.0}, index=u
 qq_tw = pd.DataFrame({"close": us_known_before(idx, us["QQQ"].close)}, index=idx)
 qq_tw["open"] = qq_tw["close"].shift(1)
 qma = us_known_before(idx, ma(us["QQQ"].close, 200))
-q_on = (qq_tw.close > qma)  # 前一晚收盤已知，當天台股開盤時間點調整（近似）
+q_on = (qq_tw.close > qma)  # 這個 QQQ 袖子沒有盤中，報酬全落在「當天」，所以權重要再晚一天（12/22 修正前視錯誤）
 P7 = {"0050": tw["0050"], "00631L": tw["00631L"], "QQQ": qq_tw}
 tw_part = tw_w(nxt(site))
 W7 = pd.DataFrame({"0050": 0.5 * tw_part["0050"], "00631L": 0.5 * tw_part["00631L"],
-                   "QQQ": 0.5 * q_on.astype(float)}, index=idx)
+                   "QQQ": 0.5 * q_on.shift(1).fillna(False).astype(float)}, index=idx)
 R["T7 台股現行＋美股200MA 各半"] = run(W7, P7, TW_BUY, TW_SELL), "2016"
 W7b = W7.copy(); W7b["QQQ"] = 0.5
 R["T7b 台股現行＋QQQ一直抱 各半"] = run(W7b, P7, TW_BUY, TW_SELL), "2016"
