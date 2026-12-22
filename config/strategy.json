@@ -37,7 +37,7 @@
   "rebalance": "none",
   "skip_if_stop_capped": false,
   "meta": {
-    "backtest_at": "2026-12-18T16:58:00+00:00",
+    "backtest_at": "2026-12-22T08:22:50+00:00",
     "data_through": "2026-12-17",
     "stocks_tested": true
   }
