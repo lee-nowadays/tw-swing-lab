@@ -10,7 +10,7 @@
 
     <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
     <div class="card status">
-      <NButton v-if="!setupOpen" size="small" secondary class="setbtn top" @click="setupOpen = true">改開始日期或本金</NButton>
+      <NButton v-if="!setupOpen" size="small" secondary class="setbtn top" @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
       <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
       <form v-if="setupOpen" class="setup" @submit.prevent="restart">
         <label>從哪天開始
@@ -186,6 +186,7 @@
 </template>
 
 <script setup>
+import Icon from "../components/Icon.vue";
 import { NButton, NDatePicker, NInputNumber, useDialog } from "naive-ui";
 import { ymdLocal } from "../dates.js";
 import { todayTaipei } from "../when.js";
@@ -330,7 +331,9 @@ onMounted(() => {
 .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
-.setup .setbtns { display: flex; gap: 8px; align-items: end; }
+.setup .setbtns { display: flex; gap: 0; align-items: end; flex-wrap: wrap; }
+.setup .setbtns > * + * { margin-left: 10px; }
+.setup { max-width: 760px; }
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl tr { cursor: pointer; }

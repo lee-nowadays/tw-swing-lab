@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buyFee, investPlans, sharesWith } from "../src/invest.js";
+import { buyFee, groupSame, investPlans, sharesWith } from "../src/invest.js";
 
 test("投入試算：扣手續費後的股數、三種分法、跌幅換成金額", () => {
   assert.equal(buyFee(100, 200, 0.6), Math.max(1, Math.floor(20000 * 0.001425 * 0.6)));
@@ -18,4 +18,12 @@ test("投入試算：扣手續費後的股數、三種分法、跌幅換成金�
   // 讀不到規則狀態：只列一直拿 0050
   assert.deepEqual(investPlans(100000, { px: { "0050": 70 }, stats }).map((x) => x.key), ["hold0050"]);
   assert.deepEqual(investPlans(0, {}), []);
+});
+
+test("買到的東西一樣的配法併成一張（規則保守時三種都是買 0050）", () => {
+  const same = groupSame(investPlans(100000, { px: { "0050": 70 }, target: "0050" }));
+  assert.equal(same.length, 1);
+  assert.equal(same[0].names.length, 3);
+  const diff = groupSame(investPlans(100000, { px: { "0050": 70, "00631L": 30 }, target: "00631L" }));
+  assert.equal(diff.length, 3);
 });

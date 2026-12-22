@@ -2,7 +2,8 @@
 <template>
   <div class="card invest" :class="{ dim: stale }">
     <label class="amt">
-      <span>今天要投入多少錢？</span>
+      <span class="ttl">這筆錢照規則會買成什麼</span>
+      <span class="muted small purpose">輸入今天要放進去的錢，看網站追蹤的三種配法各會買到哪一檔、大約幾股。</span>
       <NInputNumber v-model:value="budget" :show-button="false" :min="0" clearable placeholder="例如 50000" :format="fmtMoney" :parse="parseMoney"
         :input-props="{ inputmode: 'numeric', 'aria-label': '今天要投入多少錢' }"><template #prefix>NT$</template></NInputNumber>
       <div class="quick">
@@ -10,15 +11,32 @@
       </div>
     </label>
     <p v-if="stale" class="muted small stalenote">股數用的是上一次的收盤價，先參考就好。</p>
-    <div v-if="cards.length" class="cards">
-      <div v-for="c in cards" :key="c.key" class="opt">
-        <strong>{{ c.name }}</strong>
-        <div v-for="l in c.lines" :key="l.id" class="ln num">{{ l.id }}：約 {{ l.shares.toLocaleString("zh-TW") }} 股（收盤 {{ l.price ?? "—" }}）</div>
-        <div class="muted small num">共 NT${{ Math.round(c.spent).toLocaleString("zh-TW") }}（含手續費約 {{ c.lines.reduce((s, l) => s + l.fee, 0) }} 元），剩 {{ Math.round(c.left).toLocaleString("zh-TW") }} 元</div>
-        <div v-if="c.dd != null" class="small">回測每年平均 {{ (c.cagr * 100).toFixed(0) }}%；最慘一次從高點跌 {{ Math.abs(c.dd * 100).toFixed(0) }}%，這筆錢會一度少約 NT${{ c.ddMoney.toLocaleString("zh-TW") }}</div>
+    <template v-if="groups.length">
+      <!-- 買到的東西一樣的配法併成一張（使用者 12/22：三張一模一樣看不出用意） -->
+      <p v-if="groups.length === 1 && cards.length > 1" class="small same">{{ sameText }}</p>
+      <div class="cards" :class="{ one: groups.length === 1 }">
+        <div v-for="g in groups" :key="g.sig" class="opt">
+          <div v-if="groups.length > 1" class="names">
+            <span v-for="n in g.names" :key="n" class="chip">{{ n }}</span>
+          </div>
+          <div v-for="l in g.lines" :key="l.id" class="ln num"><b>{{ l.id }}</b>：約 {{ l.shares.toLocaleString("zh-TW") }} 股</div>
+          <div class="muted small num">收盤 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・共 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ Math.round(g.left).toLocaleString("zh-TW") }} 元</div>
+        </div>
       </div>
-    </div>
-    <p v-if="!target && budget > 0" class="muted small">讀不到 ETF 換檔規則現在的狀態，先只列一直拿 0050。</p>
+      <details v-if="cards.some((c) => c.cagr != null)" class="bt">
+        <summary>三種配法過去的表現（回測）</summary>
+        <table class="bttbl">
+          <thead><tr><th>配法</th><th>每年平均</th><th>最慘一次會少</th></tr></thead>
+          <tbody>
+            <tr v-for="c in cards" :key="c.key"><td>{{ c.name }}</td>
+              <td class="num">{{ c.cagr == null ? "—" : `${(c.cagr * 100).toFixed(0)}%` }}</td>
+              <td class="num">{{ c.ddMoney == null ? "—" : `約 NT$${c.ddMoney.toLocaleString("zh-TW")}` }}</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small">「最慘一次會少」是回測期間從高點跌最深的那一次，換算成這筆錢會一度少掉多少。過去的報酬不代表以後。</p>
+      </details>
+    </template>
+    <p v-if="!target && budget > 0" class="muted small">讀不到 ETF 換檔規則現在的狀態，先只算一直拿 0050。</p>
     <p class="muted small note">{{ INVEST_NOTE }}</p>
   </div>
 </template>
@@ -29,7 +47,7 @@ import { fmtMoney, parseMoney } from "../holdings.js";
 import { computed, onMounted, ref } from "vue";
 import { api } from "../api.js";
 import { settings } from "../settings.js";
-import { INVEST_NOTE, investPlans } from "../invest.js";
+import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";
 import PLAN_STATS from "../plans.json";
 
 const props = defineProps({ target: { type: String, default: null }, stale: Boolean });
@@ -45,13 +63,30 @@ onMounted(async () => {
 });
 const cards = computed(() => investPlans(Number(budget.value) || 0,
   { px: px.value, target: props.target, discount: settings.fee_discount, stats: PLAN_STATS.plans || {} }));
+const groups = computed(() => groupSame(cards.value));
+const sameText = computed(() => {
+  const ids = groups.value[0]?.lines.map((l) => l.id).join("、");
+  return props.target === "0050"
+    ? `ETF 換檔規則現在是保守狀態（拿 0050），所以三種配法這次都是買 ${ids}。`
+    : `三種配法這次買的都一樣：${ids}。`;
+});
 </script>
 
 <style scoped>
 .invest { display: grid; gap: 10px; }
 .amt { display: grid; gap: 6px; font-weight: 600; }
 .quick { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 400; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 720px) { .cards:not(.one) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+.ttl { font-size: var(--fs-title); }
+.purpose { font-weight: 400; }
+.same { margin: 0; }
+.names { display: flex; flex-wrap: wrap; gap: 4px; }
+.bt > summary { cursor: pointer; font-size: var(--fs-small); color: var(--muted); }
+.bttbl { width: 100%; margin-top: 8px; font-size: var(--fs-small); border-collapse: collapse; }
+.bttbl th, .bttbl td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+.bttbl th:first-child, .bttbl td:first-child { text-align: left; }
+.bttbl th { color: var(--muted); font-weight: 500; }
 .opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; background: var(--card-2); }
 .ln { font-size: var(--fs-body); }
 .small { font-size: var(--fs-small); line-height: 1.5; }

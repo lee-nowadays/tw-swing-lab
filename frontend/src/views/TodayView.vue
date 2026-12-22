@@ -29,7 +29,6 @@
     <div v-if="otherTodos.length" class="card list todo1">
       <RouterLink v-for="x in otherTodos" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
     </div>
-    <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
@@ -43,6 +42,8 @@
       <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
       <p v-if="data.us" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
     </div>
+    <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
+    <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
     <details v-if="notes.length" class="card notes">
       <summary class="muted">這次更新有 {{ notes.length }} 項資料沒抓到</summary>
@@ -58,7 +59,7 @@
 
     <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
     <details class="card more">
-      <summary>更多：本金和風險、個股候選、市場狀態、名詞說明</summary>
+      <summary>更多：本金和風險、個股候選、市場狀態、名詞解析</summary>
     <!-- 你登記的持股：規則現在的狀態（只是資訊；第二批起個股、美股、QQQ／QLD／TQQQ 都不出賣出卡） -->
     <template v-if="holdingRules.length">
       <h2>你登記的持股 <span class="count">規則現在的狀態</span></h2>
@@ -178,7 +179,7 @@
 
     <!-- 說明 -->
     <details class="card help">
-      <summary>看不懂的詞</summary>
+      <summary>名詞解析</summary>
       <dl>
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
         <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>

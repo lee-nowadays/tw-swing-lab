@@ -3,7 +3,7 @@
   <header class="head">
     <h1>持倉</h1>
     <div v-if="!addOpen" class="headbtns">
-      <NButton type="primary" @click="openAdd()">＋ 加入一檔</NButton>
+      <NButton type="primary" @click="openAdd()"><Icon name="plus" />&nbsp;加入一檔</NButton>
     </div>
   </header>
 
@@ -38,7 +38,7 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">{{ error }}</div>
   <template v-else>
-    <div v-if="!rows.length" class="card muted">還沒有持倉。按「＋ 加入一檔」照券商庫存登記。</div>
+    <div v-if="!rows.length" class="card muted">還沒有持倉。按「<Icon name="plus" />&nbsp;加入一檔」照券商庫存登記。</div>
     <!-- 加總：一張卡，台股是主角，美股一行（設計審查 3） -->
     <div v-if="rows.length" class="card total">
       <template v-for="(t, i) in totalCards" :key="t.market">
@@ -94,6 +94,7 @@
 </template>
 
 <script setup>
+import Icon from "../components/Icon.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";

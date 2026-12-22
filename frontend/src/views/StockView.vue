@@ -2,7 +2,7 @@
   <div class="mk stockpage" :class="{ 'show-why': more }">
     <form class="find" role="search" @submit.prevent="jump()">
       <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
-      <NButton type="primary" attr-type="submit">看</NButton>
+      <NButton type="primary" attr-type="submit" aria-label="看這檔" class="gobtn"><Icon name="search" /></NButton>
     </form>
 
     <!-- 沒指定股票：自選股一覽 -->
@@ -60,7 +60,7 @@
         <div class="card">
           <div class="chead">
             <h3>股價<span class="muted small">（還原，含配息）</span></h3>
-            <NButton size="small" secondary @click="lines = !lines">{{ lines ? "只看 200 日線" : "＋ 20、50 日線和成交值" }}</NButton>
+            <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "20、50 日線和成交值" }}</NButton>
           </div>
           <Legend :items="legend" />
           <LineBars :dates="dates" :height="chartH" :series="chartSeries" :tfmt="(v) => N(v, 2)" />
@@ -144,6 +144,7 @@
 </template>
 
 <script setup>
+import Icon from "../components/Icon.vue";
 import { NButton, useMessage } from "naive-ui";
 const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";

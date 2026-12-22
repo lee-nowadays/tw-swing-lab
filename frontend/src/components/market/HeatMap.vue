@@ -1,6 +1,7 @@
 <template>
   <div class="hm">
     <table>
+      <colgroup><col class="n"><col v-for="(d, i) in dates" :key="i"><col class="v"></colgroup>
       <tbody>
         <tr v-for="name in names" :key="name">
           <td class="n">{{ name }}</td>
@@ -55,12 +56,15 @@ function show(e, name, i, v) {
 
 <style scoped>
 .v { padding-left: 8px; font-size: var(--fs-small); color: var(--text); white-space: nowrap; text-align: right; }
-.hm { position: relative; overflow-x: auto; }
-table { border-collapse: separate; border-spacing: 2px; width: auto; }
+/* 表格撐滿卡片寬度、不出現橫向捲軸（使用者 12/22：白色捲軸壓到說明字） */
+.hm { position: relative; }
+table { border-collapse: separate; border-spacing: 2px; width: 100%; table-layout: fixed; }
+col.n { width: 6.5em; }
+col.v { width: 3.2em; }
 td { padding: 0; border: 0; }
-td.n { padding-right: 8px; font-size: var(--fs-small); white-space: nowrap; text-align: left; }
-td.c { width: 12px; min-width: 9px; height: 18px; border-radius: 2px; }
-.small { font-size: var(--fs-micro); margin: 6px 0 0; }
+td.n { padding-right: 8px; font-size: var(--fs-small); white-space: nowrap; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+td.c { height: 18px; border-radius: 2px; }
+.small { font-size: var(--fs-micro); margin: 8px 0 0; line-height: 1.5; }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
 </style>

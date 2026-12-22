@@ -41,4 +41,15 @@ export function investPlans(budget, { px = {}, target = null, discount = 0.6, st
     };
   });
 }
-export const INVEST_NOTE = "這是照各規則算出來的分法和回測數字，不是買進建議，過去的報酬不代表以後；網站不會幫你下單，股數照最近收盤估，實際以下單時的價格為準。";
+// 買到的東西一樣的配法併成一張（使用者 12/22：三張一模一樣看不出用意；規則保守時三種都是買 0050）
+export function groupSame(cards) {
+  const out = [];
+  for (const c of cards) {
+    const sig = c.lines.map((l) => `${l.id}:${l.shares}`).join("|");
+    const g = out.find((x) => x.sig === sig);
+    if (g) g.names.push(c.name);
+    else out.push({ sig, names: [c.name], lines: c.lines, spent: c.spent, left: c.left, fee: c.lines.reduce((s, l) => s + l.fee, 0) });
+  }
+  return out;
+}
+export const INVEST_NOTE = "股數照最近收盤估，實際以下單價格為準。網站不會幫你下單，這不是買進建議。";

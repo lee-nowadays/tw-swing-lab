@@ -1,7 +1,7 @@
 <template>
   <!-- 看不懂的詞（frontend/src/terms.js）：每頁把用到的專業詞列在 keys -->
   <details v-if="list.length" class="card terms">
-    <summary>看不懂的詞</summary>
+    <summary>名詞解析</summary>
     <dl>
       <template v-for="t in list" :key="t.term">
         <dt>{{ t.term }}</dt>
