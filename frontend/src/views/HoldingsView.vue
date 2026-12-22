@@ -11,7 +11,7 @@
       <input v-model.trim="form.stock_id" list="stock-list" required placeholder="例如 2330 或 QQQ" @input="search" />
       <datalist id="stock-list"><option v-for="s in found" :key="s.stock_id" :value="s.stock_id">{{ s.name }}</option></datalist>
     </label>
-    <label>股數<input v-model.number="form.shares" type="number" inputmode="numeric" min="1" required placeholder="1 張 = 1000" /></label>
+    <label>股數（零股也可以）<input v-model.number="form.shares" type="number" inputmode="numeric" min="1" step="1" required placeholder="例如 1000、350 或 1350" /></label>
     <label>每股成本<input v-model.number="form.cost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="美股填美元" /></label>
     <label>買進日期<input v-model="form.bought_on" type="date" /></label>
     <label>停損價<input v-model.number="form.stop" type="number" inputmode="decimal" step="0.01" min="0" placeholder="可空白" /></label>
@@ -24,7 +24,7 @@
     <div v-if="form.id" class="full sellbox">
       <strong>賣掉一部分或全部</strong>
       <div class="sellrow">
-        <label>賣了幾股（1 張＝1,000 股）<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
+        <label>賣了幾股（零股也可以）<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
         <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
         <label>賣出日期<input v-model="sell.sold_on" type="date" /></label>
       </div>
@@ -32,7 +32,7 @@
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
     <p v-if="!form.id" class="muted full help">
-      買進日期填實際成交的那天；同一檔分兩筆成交（例如整股和零股）就填平均價。手續費不用算進去。
+      填股數就好，1 張＝1,000 股，零股照實際股數填（例如 1 張又 350 股就填 1350）。同一檔分幾次買，可以合成一筆填總股數和平均成本，也可以分開登記。
     </p>
     <p class="muted full help">
       網站不對你的真錢做任何買賣建議，也不出賣出提醒。登記之後，每一檔下面會寫規則現在的狀態：個股看停損價（除息後跟著往下調）和出場的均線（多半是 20 日線）；QQQ、QLD、TQQQ 看 QQQ 對 200 日線；0050 和 00631L 看「今天要做的事」的 ETF 換檔規則狀態。這些都是規則的狀態，要不要賣由你決定。
@@ -59,7 +59,7 @@
           <span class="chip">{{ h.market === "us" ? "美股" : "台股" }}</span>
         </div>
         <div class="nums">
-          <span class="num">{{ money(h.shares) }} 股</span>
+          <span class="num">{{ h.market === "us" ? `${money(h.shares)} 股` : lotsText(h.shares) }}</span>
           <span class="num">成本 {{ price(h.cost) }} → {{ price(h.close) }}</span>
           <strong class="num" :class="sign(ret(h))">{{ pct(ret(h)) }}</strong>
         </div>
@@ -99,6 +99,7 @@ import { todayTaipei } from "../when.js";
 import { loadSettings, settings } from "../settings.js";
 import { addPnl, recordSale, undoSale } from "../sell.js";
 import { holdingRuleCards } from "../site.js";
+import { lotsText } from "../orders.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -183,7 +184,10 @@ async function save() {
 }
 async function doSell() {
   const close = form.value.close;
-  if (close && Math.abs(sell.value.price / close - 1) > 0.1 && !confirm(`成交價 ${sell.value.price} 和最近收盤價 ${close} 差了一成以上，確定沒打錯？`)) return;
+  if (close && Math.abs(sell.value.price / close - 1) > 0.1 && !confirm(`成交價 ${sell.value.price} 和最近收盤價 ${close} 差了一成以上，確定沒打錯？`)) {
+    msg.value = "沒記：成交價和最近收盤差一成以上，確認後再按一次「記下賣出」。";
+    return;
+  }
   saving.value = true;
   try {
     const r = await recordSale({ holdingId: form.value.id, stockId: form.value.stock_id, shares: sell.value.shares,

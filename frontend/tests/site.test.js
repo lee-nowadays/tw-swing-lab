@@ -109,13 +109,17 @@ test("今天頁（.vue）沒有任何買賣卡的程式：沒有要買、要賣�
   // 持股只顯示規則的狀態（後端 holding_rules；舊後端的 alerts 也轉成狀態）
   assert.match(script, /holdingRuleCards\(data\.value\?\.holding_rules, data\.value\?\.alerts\)/);
   assert.match(script, /usRuleCard\(/);
-  assert.match(v, /\{\{ usRule\.note \}\}/);
+  // 試用回報（12/22）：「不是建議」只在今天頁副標講一次，規則卡不再各寫一句
+  assert.doesNotMatch(v, /\{\{ usRule\.note \}\}/);
   // 規則狀態卡和代定清單有接上
   assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
-  assert.match(v, /\{\{ rule\.note \}\}/);
+  assert.doesNotMatch(v, /\{\{ rule\.note \}\}/);
+  assert.match(v, /todo\.subline/);
   assert.match(v, /realMoneyLine\(data\.decisions\)/);
   // 頁首短句在「我的」每一頁（MeTabs）
-  assert.match(read("frontend/src/components/MeTabs.vue"), /\{\{ HEADER_SHORT \}\}/);
+  // 試用回報（12/22）：每頁那句短句拿掉，代定清單的頁首句只在今天頁出現一次
+  assert.doesNotMatch(read("frontend/src/components/MeTabs.vue"), /HEADER_SHORT/);
+  assert.match(read("frontend/src/views/TodayView.vue"), /decide\.header/);
 });
 
 test("紅點＝今天要你看的事有幾件（todayTodo），不再算「幾檔該賣」", () => {

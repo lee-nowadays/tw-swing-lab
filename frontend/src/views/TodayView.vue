@@ -20,11 +20,12 @@
     <details class="card decide">
       <summary><strong>{{ decide.header }}</strong></summary>
       <dl>
-        <template v-for="x in decide.items" :key="x.key">
+        <template v-for="x in decide.items.filter((i) => TODAY_KEYS.includes(i.key))" :key="x.key">
           <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
-          <dd>{{ x.text }}<span v-if="laterNote(x.key)" class="muted small later"> {{ laterNote(x.key) }}</span></dd>
+          <dd>{{ x.text }}</dd>
         </template>
       </dl>
+      <p class="muted plan">其他代定的研究設定在「策略回測」頁最下面。</p>
     </details>
     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
     <div v-if="register" class="card">
@@ -40,14 +41,12 @@
       <h2 class="inline">{{ rule.title }}</h2>
       <p class="plan">{{ rule.line }}</p>
       <p class="muted plan">{{ rule.dateText }}</p>
-      <p class="caution plan">{{ rule.note }}</p>
     </div>
     <!-- QQQ 200 日線規則現在的狀態：一樣只是資訊（第二批：不再出 QQQ 的買進卡） -->
     <div v-if="data.us" class="card">
       <h2 class="inline">{{ usRule.title }} <span class="chip">待你確認有沒有照做</span></h2>
       <p class="plan">{{ usRule.line }}</p>
       <p class="muted plan">資料日期 {{ shortDate(data.us.date) }}（美股收盤，台灣時間隔天清晨更新）</p>
-      <p class="caution plan">{{ usRule.note }}</p>
     </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
     <details v-if="notes.length" class="card notes">
@@ -98,12 +97,11 @@
 
     <!-- 模擬實驗型態的訊號：只是模擬帳戶今天照跑的，不是買進建議 -->
     <template v-if="paperSignals.length">
-      <h2>模擬帳戶今天照跑的訊號（不是買進建議）</h2>
+      <h2>模擬帳戶今天照跑的訊號</h2>
       <p class="muted note">{{ paperNote }}</p>
       <div class="card list">
         <div v-for="p in paperSignals" :key="`paper-${p.stock_id}`" class="item">
           <RouterLink :to="`/details?stock=${p.stock_id}`" class="line1">
-            <span class="chip">模擬</span>
             <strong>{{ p.stock_id }}</strong><span class="name">{{ p.name }}</span>
             <span class="chip mk">{{ p.pattern_name }}</span>
           </RouterLink>
@@ -112,7 +110,6 @@
       </div>
     </template>
 
-    <p v-if="data.ready" class="card muted">網站不對你的真錢出買賣卡：0050／00631L 看上面 ETF 換檔規則的狀態，QQQ 看 QQQ 200 日線的狀態，你登記的個股只寫規則現在的狀態。要不要買賣、買賣多少，由你自己決定。</p>
 
     <!-- 我的錢 -->
     <h2>我的錢</h2>
@@ -174,7 +171,7 @@
       </div>
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
-    <p class="muted note">藍色＝規則進場（台股規則拿 00631L／QQQ 規則持有），灰色＝規則出場（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。這些都是規則的狀態，不是對你真錢的建議。</p>
+    <p class="muted note">藍色＝規則進場（台股規則拿 00631L／QQQ 規則持有），灰色＝規則出場（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
     <!-- 說明 -->
     <details class="card help">
@@ -212,7 +209,7 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
 import { paperPatternText, splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
-  LEGACY_SEEN, PLAN_W, decisionsView, laterNote, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
+  LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard,
 } from "../site.js";
 import { getForward } from "../todo.js";
@@ -289,7 +286,7 @@ const banners = computed(() => {
   const d = data.value;
   const out = [];
   if (d?.notice?.text) {
-    out.push(`${d.notice.text}${d.ready ? `現在看到的是 ${shortDate(d.date)} 收盤的資料。` : ""}`);
+    // 暫停公告由最上面那條（App.vue）顯示，每頁同一個位置
   } else if (d?.ready && (d.stale || twFailed.value)) {
     out.push(`台股${twFailed.value ? `每天的更新沒跑完（${timeOf(twFailed.value)}）` : "每天的更新好像停了"}：現在看到的是 ${shortDate(d.date)} 收盤的資料，最新應該是 ${shortDate(d.expected)}。${cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""}`);
   }
@@ -440,8 +437,9 @@ const markets = computed(() => {
 .acts .muted { font-size: 0.8rem; }
 .note { margin: -4px 4px 12px; line-height: 1.5; font-size: 0.82rem; }
 .mrow { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; text-align: left; min-height: 24px; }
-.mname { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-.mword { flex: 1; white-space: nowrap; }
+.mname { color: var(--muted); font-size: 0.9rem; white-space: nowrap; flex: none; }
+.mword { flex: 1; min-width: 0; white-space: normal; }
+@media (max-width: 480px) { .mrow :deep(svg.bar) { display: none; } }
 .dist { width: 52px; text-align: right; font-size: 0.85rem; color: var(--muted); }
 .chev { color: var(--muted); font-size: 0.8rem; }
 .explain { margin: 10px 0 0 20px; line-height: 1.55; font-size: 0.92rem; }
@@ -450,7 +448,8 @@ const markets = computed(() => {
 .steps { margin: 8px 0 0; padding-left: 1.3em; line-height: 1.55; font-size: 0.88rem; }
 .steps li + li { margin-top: 4px; }
 .money { display: grid; gap: 10px; }
-.capital { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.capital { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.9rem; }
+.capital > .muted { flex-basis: 100%; font-size: 0.8rem; }
 .capital > span:first-child { width: 5em; flex: none; }
 .capital input { flex: 1; min-width: 0; max-width: 220px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }

@@ -824,7 +824,7 @@ def stock_page(sid: str):
     """個股頁：近一年日K（還原）、均線、相對大盤、法人、月營收、同業。"""
     from twswing.web.stockpage import stock_detail
     if db.is_us(sid):
-        raise HTTPException(404, "個股頁目前只有台股；美股請看「我的」裡的走勢圖")
+        raise HTTPException(404, "個股頁目前只有台股；美股請看「我的」→策略回測的美股那一段")
     e = engine()
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:

@@ -20,6 +20,7 @@
 
     <template v-else>
       <Loading v-if="loading" />
+      <div v-else-if="usId" class="card">個股頁目前只有台股。{{ id }} 是美股，走勢和規則狀態在「我的」→<RouterLink to="/details">策略回測</RouterLink>的美股那一段。</div>
       <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
       <template v-else-if="D">
         <header class="head">
@@ -163,8 +164,10 @@ function jump() {
 const loading = ref(false);
 const error = ref("");
 const D = ref(null);
+// 美股代號（英文開頭）：不打 /api/stock（後端只有台股），直接說去哪裡看
+const usId = computed(() => /^[A-Za-z]/.test(id.value || ""));
 async function load() {
-  if (!id.value) return;
+  if (!id.value || usId.value) { D.value = null; error.value = ""; return; }
   loading.value = true; error.value = ""; D.value = null;
   try { D.value = await api.get(`/stock/${encodeURIComponent(id.value)}`); }
   catch (e) { error.value = `讀不到 ${id.value}：${e.message}`; }

@@ -35,7 +35,7 @@ import { loadTodo } from "./todo.js";
 
 const route = useRoute();
 // 表格多的頁面用寬版；自己的操作、持倉維持手機寬度
-const wide = computed(() => route.path === "/" || ["/screen", "/stock", "/exposure"].some((p) => route.path.startsWith(p)));
+const wide = computed(() => route.path === "/" || ["/screen", "/stock"].some((p) => route.path.startsWith(p)));
 const mine = computed(() => ME_TABS.some((t) => t[0] === route.path));
 
 // 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、舊配法說明、前瞻檢查碰到條件）。
@@ -52,7 +52,7 @@ let freshAt = 0;
 async function loadFresh(again = false) {
   try { fresh.value = await getFreshness(again); freshAt = Date.now(); } catch { /* 讀不到就不顯示 */ }
 }
-const freshLines = computed(() => [route.path === "/today" ? "" : staleText(fresh.value), incompleteText(fresh.value)].filter(Boolean));
+const freshLines = computed(() => [staleText(fresh.value), incompleteText(fresh.value)].filter(Boolean));
 // 手機分頁常開著好幾天：回到網站時超過 30 分鐘就重抓
 function onVisible() { if (document.visibilityState === "visible" && Date.now() - freshAt > 30 * 60_000) loadFresh(true); }
 onMounted(() => { loadFresh(); document.addEventListener("visibilitychange", onVisible); });
