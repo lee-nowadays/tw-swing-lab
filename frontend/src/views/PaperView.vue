@@ -5,12 +5,31 @@
   <div v-else class="paper">
     <header class="head">
       <h1>模擬帳戶</h1>
-      <p class="muted">網站每天收盤後照策略自己下單，隔一個交易日開盤成交，扣手續費和稅。不動真錢。</p>
-      <p class="muted">{{ paperSource }}</p>
-      <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
-      <p class="muted">{{ PAPER_CHOICE_NOTE }}</p>
-      <p v-if="d.data_date" class="muted">資料日：{{ md(d.data_date) }} 收盤（帳戶最新用到的那天）<template v-if="behind">，最新應該是 {{ md(fresh.expected) }}，資料還沒更新或還沒收齊，帳戶先停在這天</template></p>
+      <p class="muted">網站每天收盤後照規則自己下單，扣手續費和稅，不動真錢。</p>
     </header>
+
+    <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
+    <div class="card status">
+      <template v-if="!started">
+        <strong>第 {{ d.config.round }} 輪還沒開始</strong>
+        <p>下一個交易日 18:30 收盤後第一次排單，再下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，{{ choices.length }} 個帳戶加上一直拿 0050 的對照帳戶同一天開始。</p>
+      </template>
+      <template v-else>
+        <strong>第 {{ d.config.round }} 輪・{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
+        <table class="stbl">
+          <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
+          <tbody>
+            <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && choose(a.id)">
+              <td>{{ a.name }}</td>
+              <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
+              <td class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</td>
+              <td class="num" :class="sign(a.vs)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
+      <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
+    </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
@@ -22,13 +41,8 @@
       </button>
     </nav>
 
-    <!-- 還沒開始 -->
-    <div v-if="!acc?.started_on" class="card">
-      <strong>{{ d.config.restart_pending ? "新的一輪還沒開始" : "模擬帳戶還沒開始" }}</strong>
-      <p class="muted">下一次每天更新（交易日 18:30）會用那天收盤決定要買什麼，下一個交易日開盤成交。本金 {{ wan(d.config.capital) }} 萬，{{ d.accounts.length }} 個帳戶同一天一起開始。</p>
-    </div>
-
-    <template v-else>
+    <!-- 還沒開始時上面的狀態卡已經說了 -->
+    <template v-if="acc?.started_on">
       <p v-if="acc.ledger?.text" class="card muted twin-note"><strong>帳本切換日</strong>：{{ acc.ledger.text }}</p>
       <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
       <div class="tiles">
@@ -162,7 +176,9 @@
     </div>
 
     <details class="card how">
-      <summary>模擬怎麼算</summary>
+      <summary>模擬怎麼算、數字從哪來</summary>
+      <p class="muted">{{ paperSource }}</p>
+      <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
       <ul>
         <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價（實際成交價和想要的價格差一點點）。</li>
         <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。這是修正版的成本，換上之前的那段用的是舊的成本（看上面的帳本切換日）。</li>
@@ -184,7 +200,7 @@ import LineChart from "../components/LineChart.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
-import { PAPER_CHOICE_NOTE, backtestTag, decisionItem, restartConfirm } from "../site.js";
+import { backtestTag, decisionItem, restartConfirm } from "../site.js";
 import { deadlineText } from "../forward.js";
 import Terms from "../components/Terms.vue";
 import plansJson from "../plans.json";
@@ -208,6 +224,13 @@ const choices = computed(() => (d.value?.accounts || []).filter((a) => !a.benchm
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
+const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
+const statusRows = computed(() => {
+  const b = bench.value?.return;
+  const accs = groups.value.map((g) => g.rep);
+  return accs.map((a) => ({ ...a, pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
+    vs: a.benchmark || a.return == null || b == null ? null : a.return - b }));
+});
 const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
 const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
 const series = computed(() => {
@@ -317,6 +340,11 @@ onMounted(() => {
 <style scoped>
 .head h1 { font-size: 1.3rem; margin: 4px 4px 2px; }
 .head p { margin: 0 4px 12px; }
+.status { display: grid; gap: 8px; }
+.status p { margin: 0; line-height: 1.5; }
+.stbl td:first-child { white-space: normal; }
+.stbl tr { cursor: pointer; }
+.stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }
 .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

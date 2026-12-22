@@ -6,10 +6,12 @@
           <td class="n">{{ name }}</td>
           <td v-for="(v, i) in rows[name]" :key="i" class="c" :style="{ background: fill(v) }"
             @pointermove="show($event, name, i, v)" @pointerleave="tip = null" />
+          <!-- 最新一天的比例寫成數字：分不清紅綠的人也看得懂（獨立審查 c-14） -->
+          <td class="v num">{{ lastOf(name) }}</td>
         </tr>
       </tbody>
     </table>
-    <p class="muted small">{{ md(dates[0]) }} → {{ md(dates[dates.length - 1]) }}　紅＝多數站上 50 日線，綠＝多數跌破，越深越極端</p>
+    <p class="muted small">{{ md(dates[0]) }} → {{ md(dates[dates.length - 1]) }}　紅＝多數站上 50 日線，綠＝多數跌破，越深越極端；最右邊的數字是最新一天站上 50 日線的比例</p>
     <div v-if="tip" class="tip" :style="tip.style"><b>{{ tip.name }}</b> {{ tip.date }}<br>站上 50 日線：<b>{{ tip.v }}</b></div>
   </div>
 </template>
@@ -38,6 +40,10 @@ function fill(v) {
   return `color-mix(in srgb, ${c} ${Math.round(10 + 75 * Math.abs(t))}%, var(--card-2))`;
 }
 const tip = ref(null);
+const lastOf = (name) => {
+  const v = [...(props.rows[name] || [])].reverse().find((x) => x != null);
+  return v == null ? "—" : `${Math.round(v)}%`;
+};
 function show(e, name, i, v) {
   const box = e.currentTarget.closest(".hm").getBoundingClientRect();
   const left = e.clientX - box.left;
@@ -48,6 +54,7 @@ function show(e, name, i, v) {
 </script>
 
 <style scoped>
+.v { padding-left: 8px; font-size: 0.8rem; color: var(--text); white-space: nowrap; text-align: right; }
 .hm { position: relative; overflow-x: auto; }
 table { border-collapse: separate; border-spacing: 2px; width: auto; }
 td { padding: 0; border: 0; }

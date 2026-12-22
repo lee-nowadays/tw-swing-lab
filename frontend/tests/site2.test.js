@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { deadlineText, experimentCard, forwardPage, ruleCard } from "../src/forward.js";
 import { GLOSSARY, JARGON, termsFor, termsIn } from "../src/terms.js";
 import {
-  ME_HOME, ME_TABS, PAPER_CHOICE_NOTE, RULE_NOT_ADVICE, holdingRuleCards, todayTodo, usRuleCard,
+  ME_HOME, ME_TABS, RULE_NOT_ADVICE, holdingRuleCards, todayTodo, usRuleCard,
 } from "../src/site.js";
 
 const root = new URL("../../", import.meta.url);
@@ -196,13 +196,11 @@ test("策略回測頁美股區：QQQ 標待你確認有沒有照做、QLD 說清
 
 // ---------- 模擬帳戶（第 5、15 項） ----------
 
-test("模擬帳戶：帳本切換日、等你選第 2 輪或清舊單、成本說明照修正版", () => {
+test("模擬帳戶：帳本切換日、第 2 輪已經開了（12/22）不再寫等你選、成本說明照修正版", () => {
   const v = read("frontend/src/views/PaperView.vue");
   assert.match(v, /acc\.ledger\?\.text/);
-  assert.match(v, /\{\{ PAPER_CHOICE_NOTE \}\}/);
-  assert.match(PAPER_CHOICE_NOTE, /開第 2 輪/);
-  assert.match(PAPER_CHOICE_NOTE, /只把這幾張舊單清掉/);
-  assert.match(PAPER_CHOICE_NOTE, /你選之前網站不會自己動/);
+  assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
+  assert.match(v, /第 \{\{ d\.config\.round \}\} 輪/);
   assert.ok(!v.includes("打 6 折"));
   assert.match(v, /零股每邊另外多算 0\.2%/);
 });
@@ -226,7 +224,7 @@ test("每個專業詞都有白話；每一頁模板裡出現的專業詞，那�
     if (m) assert.match(v, /import Terms from "\.\.\/components\/Terms\.vue";/, f);
   }
   const ex = read("frontend/src/views/ExposureView.vue");
-  assert.match(ex, /跟大盤連動多少（Beta）/);
+  assert.match(ex, /押了多少大盤/); // 12/22 獨立審查：和今天頁同一個算法（槓桿 ETF 算 2 倍）
   assert.match(ex, /一年大約上下晃多少（年化波動）/);
 });
 

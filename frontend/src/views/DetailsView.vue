@@ -30,7 +30,7 @@
           <template v-if="!liveNames.length && !paperPats.length">目前沒有在算的型態，個股那份先空著。</template>
           <template v-if="removedNames.length">已移除（每天不算）：{{ removedNames.join("、") }}。</template>
         </div>
-        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間維持原狀。<span class="kept st-paper">待你確認有沒有照做</span></div>
+        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間維持原狀。<span class="kept st-paper">{{ settings.qqq_follow === true ? "你說有照做" : settings.qqq_follow === false ? "你說沒有照做" : "待你確認有沒有照做（在「今天要做的事」回答）" }}</span></div>
         <div v-for="r in research" :key="r.id"><span class="chip">研究中</span>{{ r.name }}：{{ r.text }}</div>
       </div>
     </section>
@@ -179,6 +179,7 @@ import plansJson from "../plans.json";
 import { TODAY_KEYS, decisionItem, decisionsView, laterNote } from "../site.js";
 import { deadlineText } from "../forward.js";
 import Terms from "../components/Terms.vue";
+import { loadSettings, settings } from "../settings.js";
 
 const route = useRoute();
 const fromStock = computed(() => !!route.query.stock);
@@ -254,6 +255,7 @@ async function loadChart(sid) {
   try { chart.value = await api.get(`/chart/${encodeURIComponent(sid)}`); } catch (e) { chart.value = null; chartError.value = e.message; }
 }
 onMounted(async () => {
+  loadSettings();
   try {
     d.value = await api.get("/portfolios");
     if (d.value.portfolios.length) pick(route.query.p || d.value.portfolios[0].id);

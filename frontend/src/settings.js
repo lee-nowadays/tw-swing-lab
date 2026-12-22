@@ -11,9 +11,9 @@ import { migratedPlan } from "./site.js";
 // plan_note：之前選了已拿掉的配法，看過說明就存 LEGACY_SEEN
 // holdings_done：按過「台股都登記完了」（今天頁在那之前一直提醒先登記）
 const KEYS = ["capital", "capital_us", "stage4", "fee_discount", "core_swap", "plan", "rebalanced", "sleeve", "rebal", "plan_note",
-  "holdings_done"];
+  "holdings_done", "qqq_follow"];
 const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount: 0.6, core_swap: null,
-  plan: "half", rebalanced: null, sleeve: null, rebal: null, plan_note: null, holdings_done: false };
+  plan: "half", rebalanced: null, sleeve: null, rebal: null, plan_note: null, holdings_done: false, qqq_follow: null };
 export const FEE_RATE = 0.001425;
 
 export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "" });

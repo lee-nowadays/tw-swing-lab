@@ -6,8 +6,9 @@
     <header class="head">
       <h1>部位分析</h1>
       <button class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
-      <p class="muted">用你登記的持倉和 {{ scr?.date }} 收盤算。台股和美股分開算（沒有匯率資料）。</p>
+      <p class="muted">市值和賺賠用 {{ closeDates }} 收盤；連動、波動、產業用 {{ md(scr?.date) }} 的選股資料。台股和美股分開算。</p>
     </header>
+    <StaleNote :date="scr?.date" what="選股資料" />
 
     <div v-if="!tw.length && !us.length" class="card muted">還沒有持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算錢押在哪裡（曝險）和風險。</div>
 
@@ -16,9 +17,9 @@
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ N(total / 1e4, 0) }} 萬</div>
           <div class="d">{{ tw.length }} 檔・最大一檔占 {{ N(top1, 0) }}%</div></div>
         <div class="tile"><div class="k">未實現損益</div><div class="v" :class="cls(pnl)">{{ S(pnl / 1e4, 1) }} 萬</div>
-          <div class="d"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（有填成本的）</div></div>
-        <div class="tile"><div class="k">跟大盤連動多少（Beta）</div><div class="v">{{ N(beta, 2) }}</div>
-          <div class="d">大盤跌 10%，持倉估計跌 {{ N(beta * 10, 1) }}%</div></div>
+          <div class="d"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（扣掉賣出費用的估計<template v-if="missing.length">；{{ missing.join("、") }} 缺價沒算</template>）</div></div>
+        <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ N(expo.times, 2) }} 倍</div>
+          <div class="d">大盤跌 10%，帳面大約少 {{ N(expo.exposure * 0.1 / 1e4, 1) }} 萬（槓桿 ETF 算 2 倍，和今天頁同一個算法）</div></div>
         <div class="tile"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ N(vol, 0) }}%</div>
           <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估</div></div>
         <div class="tile"><div class="k">前三大占比（集中度）</div><div class="v">{{ N(top3, 0) }}%</div>
@@ -71,6 +72,10 @@ import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
+import StaleNote from "../components/StaleNote.vue";
+import { amounts, marketExposure } from "../holdings.js";
+import { loadSettings, settings } from "../settings.js";
+const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 
 const loading = ref(true);
 const error = ref("");
@@ -82,7 +87,7 @@ async function load() {
   catch (e) { error.value = `讀不到資料：${e.message}`; }
   finally { loading.value = false; }
 }
-onMounted(load);
+onMounted(() => { loadSettings(); load(); });
 
 // 同一檔分好幾筆登記的，合成一列
 function merge(list) {
@@ -102,22 +107,26 @@ const tw = computed(() => {
     const s = scr.value?.byId.get(x.id) || {};
     const value = (x.close || 0) * x.shares;
     const cost = x.costShares ? x.costSum / x.costShares : null;
+    // 沒有收盤價的那檔不算賺賠（以前會算成整筆成本都賠掉）
+    const a = x.close != null && cost != null ? amounts({ stock_id: x.id, shares: x.costShares, cost, close: x.close }, settings.fee_discount) : null;
     return { ...s, ...x, n: x.name || s.n, value, w: total ? (value / total) * 100 : 0, cost,
-      pnl: cost != null ? (x.close - cost) * x.costShares : null, pnlPct: cost ? (x.close / cost - 1) * 100 : null };
+      pnl: a ? a.pnl : null, pnlPct: a ? a.ret * 100 : null };
   });
 });
 const us = computed(() => merge(holdings.value.filter((h) => h.market === "us")).map((x) => {
   const cost = x.costShares ? x.costSum / x.costShares : null;
-  return { ...x, value: (x.close || 0) * x.shares, cost, pnlPct: cost ? (x.close / cost - 1) * 100 : null };
+  return { ...x, value: (x.close || 0) * x.shares, cost, pnlPct: cost && x.close != null ? (x.close / cost - 1) * 100 : null };
 }));
 
 const total = computed(() => tw.value.reduce((s, x) => s + x.value, 0));
 const wsum = (k) => tw.value.reduce((s, x) => s + (x[k] ?? 0) * x.w, 0) / 100;
-const beta = computed(() => wsum("beta"));
 const vol = computed(() => wsum("vol"));
 const pnl = computed(() => tw.value.reduce((s, x) => s + (x.pnl ?? 0), 0));
+const missing = computed(() => holdings.value.filter((h) => h.market !== "us" && h.close == null).map((h) => h.stock_id));
+const expo = computed(() => marketExposure(holdings.value));
+const closeDates = computed(() => [...new Set(holdings.value.map((h) => h.close_date).filter(Boolean).map(String))].sort().map(md).join("、") || "最近一天");
 const pnlPct = computed(() => {
-  const c = tw.value.reduce((s, x) => s + (x.cost != null ? x.cost * x.costShares : 0), 0);
+  const c = tw.value.reduce((s, x) => s + (x.pnl != null ? x.cost * x.costShares : 0), 0);
   return c ? (pnl.value / c) * 100 : null;
 });
 const byW = computed(() => tw.value.map((x) => x.w).sort((a, b) => b - a));

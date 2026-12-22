@@ -57,24 +57,24 @@ test("代定清單：API 有就照 API；讀不到就用內建三句，不會空
 test("ETF 換檔規則卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
   const on = etfRuleCard(null, "00631L", "2026-12-18");
   assert.equal(on.title, "ETF 換檔規則現在的狀態");
-  assert.equal(on.line, "規則目前是進場狀態（規則的做法是拿 00631L）。");
+  assert.equal(on.line, "規則目前是積極狀態（規則的做法是拿 00631L）。");
   assert.equal(on.dateText, "資料日期 12/18（收盤）");
   assert.equal(on.note, "這是規則的狀態，不是對你真錢的建議。");
   assert.equal(RULE_NOT_ADVICE, on.note);
   const off = etfRuleCard(undefined, "0050", "2026-12-18");
-  assert.equal(off.line, "規則目前是出場狀態（規則的做法是拿 0050）。");
+  assert.equal(off.line, "規則目前是保守狀態（規則的做法是拿 0050）。");
   assert.equal(etfRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
   assert.equal(etfRuleCard(null, null, null).dateText, "還沒有資料");
   // 後端有帶就照後端
-  const api = { title: "ETF 換檔規則現在的狀態", state: "出場", line: "規則目前是出場狀態（規則的做法是拿 0050）。", date: "2026-12-17" };
+  const api = { title: "ETF 換檔規則現在的狀態", state: "保守", line: "規則目前是保守狀態（規則的做法是拿 0050）。", date: "2026-12-17" };
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").line, api.line);
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").date, "2026-12-17");
   for (const c of [on, off]) {
     const text = `${c.line}${c.dateText}`;
     for (const bad of ["買", "賣", "換成", "股", "比例", "%"]) assert.ok(!text.includes(bad), bad);
   }
-  assert.equal(twRuleWord("00631L"), "進場（規則拿 00631L）");
-  assert.equal(twRuleWord("0050"), "出場（規則拿 0050）");
+  assert.equal(twRuleWord("00631L"), "積極（規則拿 00631L）");
+  assert.equal(twRuleWord("0050"), "保守（規則拿 0050）");
 });
 
 test("買賣卡的最後一關（第二批擴大）：0050／00631L、QQQ 家族、台股和美股個股的買賣卡一律拿掉，資訊卡留著", () => {

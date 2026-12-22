@@ -16,17 +16,13 @@
     <div v-if="todo.items.length" class="card list">
       <RouterLink v-for="x in todo.items" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
     </div>
-    <!-- 你不在的時候兩位代定的事（T-decisions-v3 定稿文字，config/site_notice.json） -->
-    <details class="card decide">
-      <summary><strong>{{ decide.header }}</strong></summary>
-      <dl>
-        <template v-for="x in decide.items.filter((i) => TODAY_KEYS.includes(i.key))" :key="x.key">
-          <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
-          <dd>{{ x.text }}</dd>
-        </template>
-      </dl>
-      <p class="muted plan">其他代定的研究設定在「策略回測」頁最下面。</p>
-    </details>
+    <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
+    <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
+      <span class="mk muted">你的台股持倉</span>
+      <strong class="num">NT${{ money(holdTotal.value) }}</strong>
+      <span class="num" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}NT${{ money(Math.abs(holdTotal.pnl)) }}（{{ pct(holdTotal.ret) }}）</span>
+      <span class="muted small">{{ holdTotal.n }} 檔，扣掉賣出費用的估計<template v-if="holdTotal.missing.length">；{{ holdTotal.missing.join("、") }} 缺價</template> →</span>
+    </RouterLink>
     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
     <div v-if="register" class="card">
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
@@ -44,8 +40,15 @@
     </div>
     <!-- QQQ 200 日線規則現在的狀態：一樣只是資訊（第二批：不再出 QQQ 的買進卡） -->
     <div v-if="data.us" class="card">
-      <h2 class="inline">{{ usRule.title }} <span class="chip">待你確認有沒有照做</span></h2>
+      <h2 class="inline">{{ usRule.title }} <span class="chip">{{ followText }}</span></h2>
       <p class="plan">{{ usRule.line }}</p>
+      <!-- 「待你確認有沒有照做」以前一直掛著卻沒地方按（獨立審查 c/d-10）：在這裡回答，記在網站上 -->
+      <div v-if="settings.qqq_follow == null" class="acts">
+        <span class="muted">你的 QQQ 有照這條規則做嗎？</span>
+        <button @click="settings.qqq_follow = true">有照做</button>
+        <button @click="settings.qqq_follow = false">沒有</button>
+      </div>
+      <button v-else class="link small" @click="settings.qqq_follow = null">改答案</button>
       <p class="muted plan">資料日期 {{ shortDate(data.us.date) }}（美股收盤，台灣時間隔天清晨更新）</p>
     </div>
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
@@ -95,21 +98,7 @@
     </template>
     <p v-if="unknownPicks.length" class="muted note">另外 {{ unknownPicks.length }} 檔個股候選讀不到型態的狀態，先不列。</p>
 
-    <!-- 模擬實驗型態的訊號：只是模擬帳戶今天照跑的，不是買進建議 -->
-    <template v-if="paperSignals.length">
-      <h2>模擬帳戶今天照跑的訊號</h2>
-      <p class="muted note">{{ paperNote }}</p>
-      <div class="card list">
-        <div v-for="p in paperSignals" :key="`paper-${p.stock_id}`" class="item">
-          <RouterLink :to="`/details?stock=${p.stock_id}`" class="line1">
-            <strong>{{ p.stock_id }}</strong><span class="name">{{ p.name }}</span>
-            <span class="chip mk">{{ p.pattern_name }}</span>
-          </RouterLink>
-          <div class="reason">{{ p.reason }}</div>
-        </div>
-      </div>
-    </template>
-
+    <p v-if="paperSignals.length" class="muted note">模擬帳戶今天另外照跑了 {{ paperSignals.length }} 檔模擬實驗的訊號，在<RouterLink to="/paper">模擬帳戶</RouterLink>看。</p>
 
     <!-- 我的錢 -->
     <h2>我的錢</h2>
@@ -143,13 +132,24 @@
       <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
       <div v-if="exposure" class="riskbox">
         <strong>風險總覽（台股，照你登記的持股算）</strong>
-        <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
+        <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
         <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；跌 30% 大約少 NT${{ money(exposure.beta * 0.3) }}（00631L 連續大跌時會少得更多）。</p>
         <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span>；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span>（已扣費用）。</p>
       </div>
       <p class="caution plan">{{ risk }}</p>
     </div>
 
+    <!-- 你不在的時候兩位代定的事（T-decisions-v3 定稿文字，config/site_notice.json） -->
+    <details class="card decide">
+      <summary><strong>{{ decide.header }}</strong></summary>
+      <dl>
+        <template v-for="x in decide.items.filter((i) => TODAY_KEYS.includes(i.key))" :key="x.key">
+          <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
+          <dd>{{ x.text }}</dd>
+        </template>
+      </dl>
+      <p class="muted plan">其他代定的研究設定在「策略回測」頁最下面。</p>
+    </details>
     <!-- 市場狀態：點開看說明 -->
     <h2>市場狀態</h2>
     <div class="card list">
@@ -171,14 +171,14 @@
       </div>
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
-    <p class="muted note">藍色＝規則進場（台股規則拿 00631L／QQQ 規則持有），灰色＝規則出場（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
+    <p class="muted note">藍色＝規則積極（台股規則拿 00631L／QQQ 規則持有），灰色＝規則保守（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
     <!-- 說明 -->
     <details class="card help">
       <summary>看不懂的詞</summary>
       <dl>
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
-        <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是進場狀態（規則拿 00631L），下 2% 以下是出場狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
+        <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
         <dt>QQQ 200 日線</dt><dd>QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間不換。你有沒有照這條在做，還待你確認。</dd>
         <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
         <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議，比例 1 月由你選。</dd>
@@ -207,7 +207,8 @@ import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
-import { paperPatternText, splitStockPicks, stocksPlanNote } from "../picks.js";
+import { marketExposure, totals } from "../holdings.js";
+import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard,
@@ -311,6 +312,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 // ---------- 規則的狀態（只是資訊） ----------
 const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
+const followText = computed(() => (settings.qqq_follow === true ? "你說有照做" : settings.qqq_follow === false ? "你說沒有照做" : "待你確認有沒有照做"));
 const usRule = computed(() => {
   const u = data.value?.us;
   return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed);
@@ -342,18 +344,18 @@ const patternLine = computed(() => {
   const live = (data.value?.patterns || []).filter((p) => p.status === "live").map((p) => p.name);
   return live.length ? `照規則每天算的型態：${live.join("、")}。網站不算股數，也不叫你買。` : "";
 });
-const paperNote = computed(() => {
-  const what = paperPatternText(data.value?.patterns);
-  return `${what ? `這些來自模擬實驗中的型態：${what}。` : ""}只在模擬帳戶裡照跑，期滿過了前瞻檢查才會開始談要不要用真錢；網站不叫你買，所以不算股數。`;
-});
 
 // ---------- 風險總覽：手上的台股等於押了多少加權指數（00631L 算兩倍）；只是資訊 ----------
+// holdings.js：押了多少大盤和部位分析同一個算法；還沒賣的賺賠扣掉賣出費用，跟券商 App 一樣
+const holdTotal = computed(() => {
+  const t = totals(twHold.value, settings.fee_discount).tw;
+  return t && t.priced ? t : null;
+});
 const exposure = computed(() => {
-  const rows = twHold.value.filter((h) => h.close);
+  const rows = twHold.value.filter((h) => h.close != null);
   if (!rows.length) return null;
-  const value = sum(rows.map((h) => h.shares * h.close));
-  const beta = sum(rows.map((h) => h.shares * h.close * (h.stock_id === "00631L" ? 2 : 1)));
-  const unreal = sum(rows.filter((h) => h.cost).map((h) => (h.close - h.cost) * h.shares));
+  const { value, exposure: beta } = marketExposure(rows);
+  const unreal = totals(rows, settings.fee_discount).tw?.pnl ?? 0;
   const realized = sum(trades.value.filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
   return { value, beta, unreal, realized, ratio: cap.value > 0 ? beta / cap.value : null };
 });
@@ -384,7 +386,7 @@ const markets = computed(() => {
     const target = d.core?.target ?? t.etf_target;
     const on = target === "00631L";
     const where = dist == null ? "" : `加權在 200 日線${dist >= 0 ? "上" : "下"} ${Math.abs(dist * 100).toFixed(1)}%，`;
-    const ruleText = `規則：加權在 200 日線上 2% 以上是進場狀態（規則拿 00631L）、下 2% 以下是出場狀態（規則拿 0050），中間不換${d.core?.rule_id ? `（規則版本 ${d.core.rule_id}）` : ""}。`;
+    const ruleText = `規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L）、下 2% 以下是保守狀態（規則拿 0050），中間不換${d.core?.rule_id ? `（規則版本 ${d.core.rule_id}）` : ""}。`;
     out.push({ key: "tw", label: "ETF 換檔規則", word: twRuleWord(target),
       state: dist != null && Math.abs(dist) < 0.02 ? "warn" : on ? "on" : "off", dist, band: 0.02,
       summary: target ? `${where}${etfRuleCard(null, target).line}${ruleText}${etfRuleCard(null, target).note}` : d.summary,
@@ -408,6 +410,10 @@ const markets = computed(() => {
 </script>
 
 <style scoped>
+.mine { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; color: var(--text); }
+.mine strong { font-size: 1.4rem; grid-column: 1; }
+.mine .mk { grid-column: 1 / -1; }
+.mine .small { grid-column: 1 / -1; font-size: 0.82rem; }
 .verdict { padding: 8px 4px 4px; }
 .verdict h1 { font-size: 1.45rem; line-height: 1.3; margin: 0; }
 .verdict .sub { margin: 4px 0 0; font-size: 1.05rem; color: var(--text); }
