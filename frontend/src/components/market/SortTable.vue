@@ -21,8 +21,8 @@
         </tr>
       </tbody>
     </table>
-    <button v-if="limit && sorted.length > shown.length" class="more" @click="n += limit">
-      再顯示 {{ Math.min(limit, sorted.length - shown.length) }} 檔（共 {{ sorted.length }} 檔）</button>
+    <NButton v-if="limit && sorted.length > shown.length" block secondary class="more" @click="n += limit">
+      再顯示 {{ Math.min(limit, sorted.length - shown.length) }} 檔（共 {{ sorted.length }} 檔）</NButton>
   </div>
 </template>
 
@@ -31,6 +31,7 @@
 //   to(row) 點了去哪一頁, click(row) 點了做什麼（例如加自選）, s 靠左但可以排序 }
 // limit：一次只畫幾列（選股表兩千多檔，全部畫出來手機會卡）
 import { computed, ref, watch } from "vue";
+import { NButton } from "naive-ui";
 
 const props = defineProps({
   cols: { type: Array, required: true },
@@ -90,6 +91,5 @@ tr.me td { background: var(--card-2); }
   box-shadow: 1px 0 0 var(--line); min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
 .stick th:nth-child(1), .stick th:nth-child(2) { z-index: 3; }
 tr.me td.l { background: var(--card-2); }
-.more { display: block; width: 100%; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
-  background: var(--card); color: var(--text); }
+.more { margin-top: 8px; }
 </style>

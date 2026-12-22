@@ -3,8 +3,8 @@
   <header class="head">
     <h1>持倉</h1>
     <div v-if="!formOpen && !bulkOpen" class="headbtns">
-      <button @click="bulkOpen = true">一次貼上全部</button>
-      <button class="primary" @click="openForm()">＋ 加入一檔</button>
+      <NButton @click="bulkOpen = true">一次貼上全部</NButton>
+      <NButton type="primary" @click="openForm()">＋ 加入一檔</NButton>
     </div>
   </header>
 
@@ -12,8 +12,8 @@
   <div v-if="bulkOpen" class="card bulk">
     <strong>一次貼上全部持倉</strong>
     <p class="muted small">一行一檔：代號、股數、每股成本，用空白隔開。股數可以寫 1350、2張 或 1張350股，成本可以空白。</p>
-    <textarea v-model="bulkText" rows="7" placeholder="0050 1350 185.2&#10;00631L 2張 150&#10;2330 12 1000&#10;QQQ 3 480.5"></textarea>
-    <table v-if="bulkRows.length" class="bulkprev">
+    <NInput v-model:value="bulkText" type="textarea" :autosize="{ minRows: 5, maxRows: 14 }" :placeholder="BULK_EXAMPLE" />
+    <NTable v-if="bulkRows.length" size="small" :single-line="false" class="bulkprev">
       <thead><tr><th>代號</th><th>股數</th><th>成本</th><th></th></tr></thead>
       <tbody>
         <tr v-for="(r, i) in bulkRows" :key="i" :class="{ bad: r.error }">
@@ -23,11 +23,11 @@
           <td class="small">{{ r.error || bulkNote(r) }}</td>
         </tr>
       </tbody>
-    </table>
+    </NTable>
     <div class="actions">
-      <button class="primary" :disabled="saving || !bulkGood.length || bulkBad.length > 0" @click="saveBulk">
-        存起來（{{ bulkGood.length }} 檔）</button>
-      <button @click="bulkOpen = false; bulkText = ''">取消</button>
+      <NButton type="primary" :loading="saving" :disabled="!bulkGood.length || bulkBad.length > 0" @click="saveBulk">
+        存起來（{{ bulkGood.length }} 檔）</NButton>
+      <NButton @click="bulkOpen = false; bulkText = ''">取消</NButton>
       <span v-if="bulkBad.length" class="muted small">有 {{ bulkBad.length }} 行要先處理，改好才能存</span>
     </div>
   </div>
@@ -38,23 +38,27 @@
       <StockPicker v-model="form.stock_id" required @pick="picked = $event" />
       <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
     </label>
-    <label>股數（零股也可以）<input v-model.number="form.shares" type="number" inputmode="numeric" min="1" step="1" required placeholder="例如 17280" :disabled="ledgerOn" /></label>
-    <label>每股成本<input v-model.number="form.cost" type="number" inputmode="decimal" step="0.01" min="0" :placeholder="formUs ? '美元' : '元'" :disabled="ledgerOn" /></label>
+    <label>股數（零股也可以）<NInputNumber v-model:value="form.shares" :show-button="false" :min="1" :precision="0" placeholder="例如 17280"
+      :disabled="ledgerOn" :input-props="{ inputmode: 'numeric', 'aria-label': '股數' }"><template #suffix>股</template></NInputNumber></label>
+    <label>每股成本<NInputNumber v-model:value="form.cost" :show-button="false" :min="0" placeholder="照券商的成本均價" :disabled="ledgerOn"
+      :input-props="{ inputmode: 'decimal', 'aria-label': '每股成本' }"><template #suffix>{{ formUs ? "美元" : "元" }}</template></NInputNumber></label>
     <p v-if="ledgerOn" class="full hint">股數和成本照下面的明細算，要改就加一筆明細（例如「調整成本」）。</p>
     <p v-if="formSum" class="full sum">{{ formSum }}</p>
-    <label>買進日期<input v-model="form.bought_on" type="date" :max="today" /></label>
-    <label>停損價<input v-model.number="form.stop" type="number" inputmode="decimal" step="0.01" min="0" placeholder="可空白" /></label>
-    <label class="full">備註<input v-model="form.note" /></label>
+    <label>買進日期<NDatePicker v-model:formatted-value="form.bought_on" value-format="yyyy-MM-dd" type="date" clearable
+      :is-date-disabled="future" :input-readonly="true" /></label>
+    <label>停損價<NInputNumber v-model:value="form.stop" :show-button="false" :min="0" placeholder="可空白" clearable
+      :input-props="{ inputmode: 'decimal', 'aria-label': '停損價' }" /></label>
+    <label class="full">備註<NInput v-model:value="form.note" placeholder="可空白" /></label>
     <div class="actions full">
-      <button class="primary" type="submit" :disabled="saving">{{ form.id ? "儲存" : "加入" }}</button>
-      <button type="button" @click="closeForm">取消</button>
-      <button v-if="form.id" type="button" class="danger" @click="remove(form)">刪掉</button>
+      <NButton type="primary" attr-type="submit" :loading="saving">{{ form.id ? "儲存" : "加入" }}</NButton>
+      <NButton @click="closeForm">取消</NButton>
+      <NButton v-if="form.id" class="danger" type="error" secondary @click="remove(form)">刪掉</NButton>
     </div>
     <!-- 持倉明細（使用者 12/22）：轉倉沒有原本的買價，可以自己加「調整成本」 -->
     <div v-if="form.id" class="full ledger">
       <strong>明細</strong>
       <p v-if="!entries.length" class="muted small">還沒有明細。加第一筆時，會先把現在登記的 {{ sharesText(form.shares) }}、成本 {{ price(form.cost) }} 記成「開帳」，原本的數字不會不見。</p>
-      <table v-else class="ltbl">
+      <NTable v-else size="small" :single-line="false" class="ltbl">
         <thead><tr><th>日期</th><th>種類</th><th>股數</th><th>價格</th><th>之後成本</th><th></th></tr></thead>
         <tbody>
           <tr v-for="e in entries" :key="e.id">
@@ -63,37 +67,40 @@
             <td class="num">{{ e.kind === "cash_dividend" || e.kind === "cost_adjust" ? "" : `${e.kind === "sell" ? "−" : "+"}${money(e.shares)}` }}</td>
             <td class="num">{{ e.kind === "cash_dividend" ? `NT$${money(e.amount)}` : price(e.price) }}</td>
             <td class="num">{{ price(e.after_cost) }}</td>
-            <td><button v-if="e.kind !== 'sell' && e.kind !== 'open' || entries.length === 1" type="button" class="link" @click="delEntry(e)">刪</button></td>
+            <td><NButton v-if="e.kind !== 'sell' && e.kind !== 'open' || entries.length === 1" text type="error" size="small" @click="delEntry(e)">刪</NButton></td>
           </tr>
         </tbody>
-      </table>
+      </NTable>
       <p v-if="ledgerSum && !ledgerSum.cost_known" class="warn small">有轉入沒填價格，平均成本先維持 {{ price(form.cost) }}；加一筆「調整成本」填券商上的成本均價就會對。</p>
       <div class="entryform">
-        <select v-model="entry.kind" aria-label="明細種類">
-          <option v-for="k in ENTRY_KINDS" :key="k[0]" :value="k[0]">{{ k[1] }}</option>
-        </select>
-        <input v-model="entry.date" type="date" :max="today" aria-label="日期" />
-        <input v-if="entryNeeds.shares" v-model.number="entry.shares" type="number" inputmode="numeric" min="1" placeholder="股數" aria-label="股數" />
-        <input v-if="entryNeeds.price" v-model.number="entry.price" type="number" inputmode="decimal" step="0.01" min="0"
-          :placeholder="entry.kind === 'cost_adjust' ? '調整後每股成本' : entry.kind === 'transfer_in' ? '每股成本（不知道可空白）' : '每股價格'" aria-label="價格" />
-        <input v-if="entryNeeds.amount" v-model.number="entry.amount" type="number" inputmode="numeric" min="0" placeholder="配息金額" aria-label="金額" />
-        <button type="button" class="primary" :disabled="saving" @click="addEntry">加一筆</button>
+        <NSelect v-model:value="entry.kind" :options="ENTRY_OPTIONS" aria-label="明細種類" class="kindsel" />
+        <NDatePicker v-model:formatted-value="entry.date" value-format="yyyy-MM-dd" type="date" :is-date-disabled="future" :input-readonly="true" />
+        <NInputNumber v-if="entryNeeds.shares" v-model:value="entry.shares" :show-button="false" :min="1" :precision="0" placeholder="股數"
+          :input-props="{ inputmode: 'numeric', 'aria-label': '股數' }"><template #suffix>股</template></NInputNumber>
+        <NInputNumber v-if="entryNeeds.price" v-model:value="entry.price" :show-button="false" :min="0"
+          :placeholder="entry.kind === 'cost_adjust' ? '調整後每股成本' : entry.kind === 'transfer_in' ? '每股成本（不知道可空白）' : '每股價格'"
+          :input-props="{ inputmode: 'decimal', 'aria-label': '價格' }"><template #suffix>元</template></NInputNumber>
+        <NInputNumber v-if="entryNeeds.amount" v-model:value="entry.amount" :show-button="false" :min="0" placeholder="配息金額"
+          :input-props="{ inputmode: 'numeric', 'aria-label': '金額' }"><template #prefix>NT$</template></NInputNumber>
+        <NButton type="primary" :loading="saving" @click="addEntry">加一筆</NButton>
       </div>
       <p class="muted small">{{ entryHelp }}</p>
     </div>
     <div v-if="form.id" class="full sellbox">
       <strong>賣掉一部分或全部</strong>
       <div class="sellrow">
-        <label>賣了幾股（零股也可以）<input v-model.number="sell.shares" type="number" inputmode="numeric" min="1" :max="form.shares" :placeholder="`最多 ${money(form.shares)}`" /></label>
-        <label>成交價<input v-model.number="sell.price" type="number" inputmode="decimal" step="0.01" min="0" placeholder="照券商成交回報填" /></label>
-        <label>賣出日期<input v-model="sell.sold_on" type="date" :max="today" /></label>
+        <label>賣了幾股（零股也可以）<NInputNumber v-model:value="sell.shares" :show-button="false" :min="1" :max="form.shares" :precision="0"
+          :placeholder="`最多 ${money(form.shares)}`" :input-props="{ inputmode: 'numeric', 'aria-label': '賣了幾股' }"><template #suffix>股</template></NInputNumber></label>
+        <label>成交價<NInputNumber v-model:value="sell.price" :show-button="false" :min="0" placeholder="照券商成交回報填"
+          :input-props="{ inputmode: 'decimal', 'aria-label': '成交價' }" /></label>
+        <label>賣出日期<NDatePicker v-model:formatted-value="sell.sold_on" value-format="yyyy-MM-dd" type="date" :is-date-disabled="future" :input-readonly="true" /></label>
       </div>
       <div class="sellquick">
-        <button type="button" @click="sell.shares = form.shares">全部 {{ sharesText(form.shares) }}</button>
-        <button v-if="form.close" type="button" @click="sell.price = form.close">用最近收盤 {{ price(form.close) }}</button>
+        <NButton size="small" @click="sell.shares = form.shares">全部 {{ sharesText(form.shares) }}</NButton>
+        <NButton v-if="form.close" size="small" @click="sell.price = form.close">用最近收盤 {{ price(form.close) }}</NButton>
       </div>
       <p v-if="sellSum" class="sum">{{ sellSum }}</p>
-      <button type="button" class="primary" :disabled="saving || !(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</button>
+      <NButton type="primary" :loading="saving" :disabled="!(sell.shares > 0) || !(sell.price > 0)" @click="doSell">記下賣出</NButton>
       <span class="muted small">只賣一部分也可以，剩下的留在持倉。會記下賺賠（扣掉手續費和證交稅）。「刪掉」只在登記錯的時候用，不會記賺賠。</span>
     </div>
     <p v-if="!form.id" class="muted full help">照券商庫存填股數（17 張又 280 股就填 17280）和平均成本。分幾次買可以合成一筆，也可以分開登記。</p>
@@ -102,8 +109,8 @@
   <div v-if="pnlAsk" class="card ask">
     <p>{{ pnlAsk.q }}</p>
     <div class="actions">
-      <button class="primary" @click="takePnl(true)">{{ pnlAsk.yes }}</button>
-      <button @click="takePnl(false)">不要</button>
+      <NButton type="primary" @click="takePnl(true)">{{ pnlAsk.yes }}</NButton>
+      <NButton @click="takePnl(false)">不要</NButton>
     </div>
   </div>
 
@@ -153,7 +160,7 @@
           </div>
           <div class="muted small">
             <template v-if="t.fees">手續費和稅約 {{ money(t.fees) }}</template>
-            <button class="link" @click="removeTrade(t)">刪掉這筆紀錄</button>
+            <NButton text size="small" class="link" @click="removeTrade(t)">刪掉這筆紀錄</NButton>
           </div>
         </div>
       </div>
@@ -166,6 +173,8 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
+import { NButton, NDatePicker, NInput, NInputNumber, NSelect, NTable, useDialog } from "naive-ui";
+import { ask } from "../ask.js";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { loadSettings, settings } from "../settings.js";
@@ -223,8 +232,14 @@ const totalCards = computed(() => {
 });
 const closeDates = computed(() => [...new Set(rows.value.map((h) => h.close_date).filter(Boolean).map(String))].sort().map((d) => d.slice(5).replace("-", "/")).join("、") || "最近一天");
 // 持倉明細
+const BULK_EXAMPLE = "0050 1350 185.2\n00631L 2張 150\n2330 12 1000\nQQQ 3 480.5";
+const dialog = useDialog();
+// 日期不能選未來（台灣時間的今天以後）
+const ymd = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const future = (ts) => ymd(ts) > todayTaipei();
 const ENTRY_KINDS = [["cost_adjust", "調整成本"], ["buy", "買進"], ["transfer_in", "轉入（從別家券商）"], ["stock_dividend", "配股"],
   ["split", "分割（多出來的股數）"], ["cash_dividend", "配息（只記錄）"]];
+const ENTRY_OPTIONS = ENTRY_KINDS.map(([value, label]) => ({ value, label }));
 const KIND_NAME = { open: "開帳", sell: "賣出", ...Object.fromEntries(ENTRY_KINDS) };
 const kindName = (k) => KIND_NAME[k] || k;
 const entries = ref([]);
@@ -264,7 +279,7 @@ async function addEntry() {
   saving.value = false;
 }
 async function delEntry(e) {
-  if (!confirm(`刪掉 ${e.date} 這筆「${kindName(e.kind)}」？股數和成本會照剩下的明細重算。`)) return;
+  if (!(await ask(dialog, `刪掉 ${e.date} 這筆「${kindName(e.kind)}」？股數和成本會照剩下的明細重算。`, { yes: "刪掉", danger: true }))) return;
   try { await afterLedger(await api.del(`/holdings/${form.value.id}/entries/${e.id}`)); } catch (err) { msg.value = `沒刪成功：${err.message}`; }
 }
 
@@ -352,6 +367,7 @@ async function saveBulk() {
   saving.value = false;
 }
 async function save() {
+  if (!form.value.stock_id || !(form.value.shares > 0)) { msg.value = "代號和股數要填"; return; }
   saving.value = true;
   const { id, ...body } = form.value;
   for (const k of ["cost", "stop"]) if (body[k] === "" || body[k] === 0) body[k] = null;
@@ -366,7 +382,8 @@ async function save() {
 }
 async function doSell() {
   const close = form.value.close;
-  if (close && Math.abs(sell.value.price / close - 1) > 0.1 && !confirm(`成交價 ${sell.value.price} 和最近收盤價 ${close} 差了一成以上，確定沒打錯？`)) {
+  if (close && Math.abs(sell.value.price / close - 1) > 0.1
+    && !(await ask(dialog, `成交價 ${sell.value.price} 和最近收盤價 ${close} 差了一成以上，確定沒打錯？`, { yes: "沒打錯，記下來" }))) {
     msg.value = "沒記：成交價和最近收盤差一成以上，確認後再按一次「記下賣出」。";
     return;
   }
@@ -382,7 +399,7 @@ async function doSell() {
   saving.value = false;
 }
 async function removeTrade(t) {
-  if (!confirm(`刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`)) return;
+  if (!(await ask(dialog, `刪掉 ${t.stock_id} ${t.sold_on} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`, { yes: "刪掉", danger: true }))) return;
   try {
     const r = await undoSale(t);
     msg.value = r.text;
@@ -391,7 +408,7 @@ async function removeTrade(t) {
   await load();
 }
 async function remove(h) {
-  if (!confirm(`把 ${h.stock_id} ${h.name || ""}移出持倉？`)) return;
+  if (!(await ask(dialog, `把 ${h.stock_id} ${h.name || ""}移出持倉？只在登記錯的時候用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
   await api.del(`/holdings/${h.id}`);
   closeForm();
   await load();
@@ -432,7 +449,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .ledger { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .ltbl { font-size: 0.85rem; }
 .ltbl td, .ltbl th { padding: 6px 4px; }
-.ltbl .kind { text-align: left; white-space: normal; }
+.ltbl .kind, .ltbl th:nth-child(2) { text-align: left; white-space: normal; }
 .entryform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .warn { color: var(--warn); margin: 0; }
 .sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }

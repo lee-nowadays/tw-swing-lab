@@ -63,7 +63,7 @@ test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
   assert.match(today, /v-for="x in decide\.items\.filter\(\(i\) => TODAY_KEYS\.includes\(i\.key\)\)"/);
   // 今天頁的「不是建議」只在副標講一次（試用回報：註記太多）
   assert.match(read("site.js"), /subline: "網站不對你的真錢做買賣建議/);
-  assert.match(today.slice(today.indexOf("function markRegistered")), /window\.confirm\(/);
+  assert.match(today.slice(today.indexOf("function markRegistered")), /ask\(dialog, registerDoneConfirm\(/);
 });
 
 test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫清楚、美股代號不打個股 API", () => {

@@ -8,8 +8,8 @@
       <h2>個股走勢</h2>
       <div class="card">
         <form class="search" @submit.prevent="loadChart(stockInput)">
-          <input v-model.trim="stockInput" placeholder="股票代號，例如 2330 或 QQQ" />
-          <button class="primary">看圖</button>
+          <StockPicker v-model="stockInput" placeholder="股票代號，例如 2330 或 QQQ" @pick="(s) => loadChart(s.stock_id)" />
+          <NButton type="primary" attr-type="submit">看圖</NButton>
         </form>
         <div v-if="chartError" class="error sub">{{ chartError }}</div>
         <template v-if="chart">
@@ -168,6 +168,8 @@
 </template>
 
 <script setup>
+import { NButton } from "naive-ui";
+import StockPicker from "../components/StockPicker.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";

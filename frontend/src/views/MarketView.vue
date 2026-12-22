@@ -1,10 +1,10 @@
 <template>
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <button @click="load">再試一次</button></div>
+  <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>{{ headline }}</h1>
-      <button class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
+      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
@@ -16,9 +16,9 @@
       <span class="muted">看今天要做的事 →</span>
     </RouterLink>
 
-    <nav class="seg" role="tablist" aria-label="儀表板分頁">
-      <button v-for="t in tabs" :key="t[0]" role="tab" :aria-selected="tab === t[0]" @click="go(t[0])">{{ t[1] }}</button>
-    </nav>
+    <NTabs :value="tab" type="line" size="medium" class="ntabs" aria-label="儀表板分頁" @update:value="go">
+      <NTab v-for="t in tabs" :key="t[0]" :name="t[0]">{{ t[1] }}</NTab>
+    </NTabs>
 
     <!-- 總覽 -->
     <section v-if="tab === 'ov'">
@@ -40,9 +40,9 @@
       </div>
       <div class="card"><h3>加權指數 vs 一般股票</h3>
         <template v-if="EV">
-          <div class="seg small">
-            <button v-for="o in evOpts" :key="o[0]" :aria-selected="evDays === o[0]" @click="evDays = o[0]">{{ o[1] }}</button>
-          </div>
+          <NRadioGroup v-model:value="evDays" size="small" class="opts">
+            <NRadioButton v-for="o in evOpts" :key="o[0]" :value="o[0]">{{ o[1] }}</NRadioButton>
+          </NRadioGroup>
           <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
           <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)']]" />
           <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
@@ -119,9 +119,9 @@
         <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(last(F.dealer))">{{ S(last(F.dealer), 1) }} 億</div></div>
       </div>
       <div class="card"><h3>每日買賣超（億元）</h3>
-        <div class="seg small">
-          <button v-for="o in flowOpts" :key="o[1]" :aria-selected="flow === o[1]" @click="flow = o[1]">{{ o[0] }}</button>
-        </div>
+        <NRadioGroup v-model:value="flow" size="small" class="opts">
+          <NRadioButton v-for="o in flowOpts" :key="o[1]" :value="o[1]">{{ o[0] }}</NRadioButton>
+        </NRadioGroup>
         <LineBars :dates="D.dates" zero :shade-to="fullIdx" :tfmt="(v) => `${S(v, 1)} 億`"
           :extra="(i) => `涵蓋 ${N(F.coverage[i], 0)} 檔`"
           :series="[{ n: flowOpts.find((o) => o[1] === flow)[0], type: 'bar', c: upDown, v: F[flow] }]" /></div>
@@ -313,6 +313,7 @@
 </template>
 
 <script setup>
+import { NButton, NRadioButton, NRadioGroup, NTab, NTabs } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api.js";

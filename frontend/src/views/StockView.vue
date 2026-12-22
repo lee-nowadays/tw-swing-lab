@@ -2,7 +2,7 @@
   <div class="mk" :class="{ 'show-why': explain.on }">
     <form class="find" role="search" @submit.prevent="jump()">
       <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
-      <button class="primary" type="submit">看</button>
+      <NButton type="primary" attr-type="submit">看</NButton>
     </form>
 
     <!-- 沒指定股票：自選股一覽 -->
@@ -21,13 +21,13 @@
     <template v-else>
       <Loading v-if="loading" />
       <div v-else-if="usId" class="card">個股頁目前只有台股。{{ id }} 是美股，走勢和規則狀態在「我的」→<RouterLink to="/details">策略回測</RouterLink>的美股那一段。</div>
-      <div v-else-if="error" class="card error">{{ error }} <button @click="load">再試一次</button></div>
+      <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
       <template v-else-if="D">
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
             <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
-          <button type="button" class="link whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</button>
+          <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起說明" : "看說明" }}</NButton>
           <p class="muted">{{ D.ind }}・{{ D.date }} 收盤 <b class="price">{{ N(lastBar.raw, 2) }}</b>
             <span :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <template v-if="D.ind && D.ind !== '未分類'">・<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></template></p>
@@ -137,6 +137,8 @@
 </template>
 
 <script setup>
+import { NButton, useMessage } from "naive-ui";
+const message = useMessage();
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { explain } from "../explain.js";
 import { useRoute, useRouter } from "vue-router";
@@ -209,7 +211,7 @@ onMounted(() => {
 
 const watched = computed(() => watch.ids.includes(id.value));
 const inGroups = computed(() => groupsOf(id.value));
-const toggle = () => toggleWatch(id.value).catch((e) => alert(`自選沒存成功：${e.message}`));
+const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
 
 const M = computed(() => D.value?.metrics || {});
 const lastBar = computed(() => D.value.bars.at(-1));
@@ -277,7 +279,7 @@ const peerCols = [
 const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
 const watchCols = [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
-    click: (r) => toggleWatch(r.id).catch((e) => alert(`自選沒存成功：${e.message}`)) },
+    click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   ...peerCols.slice(0, 1),
   { h: "今天 %", g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
   ...peerCols.slice(1),
