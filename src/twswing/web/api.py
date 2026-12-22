@@ -866,6 +866,7 @@ def portfolio_detail(pid: str):
 class PaperIn(BaseModel):
     main: str | None = Field(default=None, max_length=20)  # 網站先顯示哪個配法
     capital: float | None = Field(default=None, gt=0)  # 改本金＝重新開始一輪
+    start_on: str | None = Field(default=None, max_length=10)  # 從哪天開始模擬（空白＝下次更新那天）
 
 
 def core_weight() -> float:
@@ -918,7 +919,8 @@ def forward():
 @app.put("/api/paper", dependencies=[Depends(check_key)])
 def write_paper(body: PaperIn):
     try:
-        cfg = paper_account.set_config(engine(), main=body.main, capital=body.capital)
+        cfg = paper_account.set_config(engine(), main=body.main, capital=body.capital, start_on=body.start_on or None,
+                                       today=datetime.now(TAIPEI).date().isoformat())
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"capital": cfg["capital"], "main": cfg["main"], "round": cfg["round"]}
