@@ -36,11 +36,11 @@ import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
-  datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark,
+  datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark, tagDark, internalSelectionDark,
   tabsDark, zhTW, commonDark } from "naive-ui";
 // 只帶網站有用到的元件的深色樣式（整包 darkTheme 太大，手機載入慢）
 const darkTheme = { ...createTheme([autoCompleteDark, buttonDark, checkboxDark, datePickerDark, dialogDark, inputDark, inputNumberDark,
-  messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark]), name: "dark", common: commonDark };
+  messageDark, popconfirmDark, radioDark, selectDark, tableDark, tabsDark, tagDark, internalSelectionDark]), name: "dark", common: commonDark };
 import { darkOverrides, isDark, lightOverrides } from "./theme.js";
 
 const route = useRoute();
