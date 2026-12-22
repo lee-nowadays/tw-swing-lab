@@ -107,7 +107,7 @@ def holder(p, size):
     go(p, "/holdings")
     try_(persona, size, "點第一檔修改", p, lambda: p.locator(".list .item").first.click())
     step(persona, size, "修改表單", p, shot="holdings-edit")
-    try_(persona, size, "記下賣出 150 股", p, lambda: (p.get_by_label("賣了幾股（1 張＝1,000 股）").fill("150"),
+    try_(persona, size, "記下賣出 150 股", p, lambda: (p.get_by_label("賣了幾股（零股也可以）").fill("150"),
                                                      p.get_by_label("成交價").fill("200"),
                                                      p.get_by_role("button", name="記下賣出").click(), time.sleep(1)))
     step(persona, size, "賣出後", p, shot="holdings-after-sell")
