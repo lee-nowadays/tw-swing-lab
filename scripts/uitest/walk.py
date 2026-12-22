@@ -85,7 +85,12 @@ def add_one(page, sid, shares, cost):
     page.locator(".addcard").get_by_label("每股成本").fill(str(cost))
     page.keyboard.press("Tab")
     page.locator(".addcard").get_by_role("button", name="加入", exact=True).click()
-    time.sleep(1.5)
+    time.sleep(0.8)
+    # 已經有這一檔：會先問要不要記成一筆買進
+    again = page.get_by_role("button", name="記成買進")
+    if again.count():
+        again.first.click()
+    time.sleep(1.2)
 
 
 def persona_tour(p, persona, size):
