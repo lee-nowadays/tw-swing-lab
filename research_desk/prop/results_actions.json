@@ -1,0 +1,847 @@
+{
+ "meta": {
+  "stocks": 2112,
+  "first": "2015-01-05",
+  "last": "2026-12-22",
+  "institutional_first": "2015-01-05",
+  "avg_universe_size": 364.6,
+  "runtime_s": 105.7,
+  "risk": {
+   "book": 300000000.0,
+   "name_cap": 0.1,
+   "gross": 1.0,
+   "stop": 0.08,
+   "max_hold": 20,
+   "daily": 0.03,
+   "month": 0.08,
+   "dd": 0.15,
+   "cool": 20
+  },
+  "start": "2016-01-01",
+  "oos": "2022-01-01"
+ },
+ "info": {
+  "A1_signals_per_year": 5351.9,
+  "A5_revenue_rows": 281211,
+  "A7_limit_up_events_per_year": 2122.8,
+  "A8_div_events_ge2pct": 13685
+ },
+ "results": {
+  "BASE 0050 抱著": {
+   "all": {
+    "cagr": 21.58,
+    "mdd": -34.0,
+    "sharpe": 1.04
+   },
+   "is": {
+    "cagr": 19.8,
+    "mdd": -28.2,
+    "sharpe": 1.18
+   },
+   "oos": {
+    "cagr": 23.8,
+    "mdd": -34.0,
+    "sharpe": 0.96
+   },
+   "entries_per_year": 0.1,
+   "time_in_market_pct": 100.0,
+   "avg_gross_pct": 100.1,
+   "var95_1d_pct": 1.87,
+   "var95_1d_inmarket_pct": 1.87,
+   "worst_month_pct": -14.1,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   }
+  },
+  "BASE 網站規則 200MA±2%": {
+   "all": {
+    "cagr": 35.75,
+    "mdd": -45.2,
+    "sharpe": 1.06
+   },
+   "is": {
+    "cagr": 37.64,
+    "mdd": -37.4,
+    "sharpe": 1.27
+   },
+   "oos": {
+    "cagr": 33.47,
+    "mdd": -45.2,
+    "sharpe": 0.91
+   },
+   "entries_per_year": 1.4,
+   "time_in_market_pct": 100.0,
+   "avg_gross_pct": 100.3,
+   "var95_1d_pct": 3.14,
+   "var95_1d_inmarket_pct": 3.14,
+   "worst_month_pct": -22.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   }
+  },
+  "BASE 股票池等權（月換）": {
+   "all": {
+    "cagr": 16.85,
+    "mdd": -39.9,
+    "sharpe": 0.75
+   },
+   "is": {
+    "cagr": 15.69,
+    "mdd": -33.7,
+    "sharpe": 0.83
+   },
+   "oos": {
+    "cagr": 18.28,
+    "mdd": -39.9,
+    "sharpe": 0.71
+   },
+   "entries_per_year": 769.0,
+   "time_in_market_pct": 100.0,
+   "avg_gross_pct": 99.6,
+   "var95_1d_pct": 2.45,
+   "var95_1d_inmarket_pct": 2.45,
+   "worst_month_pct": -16.2,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   }
+  },
+  "A1 外資大買跟單 持有5天 ★主": {
+   "all": {
+    "cagr": -16.4,
+    "mdd": -85.8,
+    "sharpe": -0.93
+   },
+   "is": {
+    "cagr": -13.72,
+    "mdd": -65.4,
+    "sharpe": -0.95
+   },
+   "oos": {
+    "cagr": -19.55,
+    "mdd": -67.0,
+    "sharpe": -0.94
+   },
+   "entries_per_year": 409.0,
+   "time_in_market_pct": 85.5,
+   "avg_gross_pct": 77.7,
+   "var95_1d_pct": 1.93,
+   "var95_1d_inmarket_pct": 2.06,
+   "worst_month_pct": -14.1,
+   "risk_fired": {
+    "R4_stop": 223,
+    "R5_maxhold": 5,
+    "R6_daily": 43,
+    "R7_month": 15,
+    "R8_drawdown": 17
+   },
+   "cagr_cost2x": -35.84,
+   "cagr_desk_cost": -11.56,
+   "cagr_no_risk_limits": -18.42,
+   "mdd_no_risk_limits": -91.7,
+   "cagr_gross_no_risk_no_cost": 9.12,
+   "strategy_entries_per_year_before_risk": 523.8
+  },
+  "A2 投信初買 門檻5% ★主": {
+   "all": {
+    "cagr": 9.96,
+    "mdd": -32.1,
+    "sharpe": 0.8
+   },
+   "is": {
+    "cagr": 5.39,
+    "mdd": -15.0,
+    "sharpe": 0.59
+   },
+   "oos": {
+    "cagr": 15.78,
+    "mdd": -28.3,
+    "sharpe": 1.01
+   },
+   "entries_per_year": 168.0,
+   "time_in_market_pct": 96.9,
+   "avg_gross_pct": 45.1,
+   "var95_1d_pct": 1.24,
+   "var95_1d_inmarket_pct": 1.24,
+   "worst_month_pct": -10.0,
+   "risk_fired": {
+    "R4_stop": 344,
+    "R5_maxhold": 12,
+    "R6_daily": 7,
+    "R7_month": 2,
+    "R8_drawdown": 4
+   },
+   "cagr_cost2x": -1.57,
+   "cagr_desk_cost": 11.04,
+   "cagr_no_risk_limits": 13.05,
+   "mdd_no_risk_limits": -48.7,
+   "cagr_gross_no_risk_no_cost": 26.22,
+   "strategy_entries_per_year_before_risk": 174.8
+  },
+  "A3 季底作帳 倒數15日進 ★主": {
+   "all": {
+    "cagr": -2.49,
+    "mdd": -25.3,
+    "sharpe": -0.38
+   },
+   "is": {
+    "cagr": -2.17,
+    "mdd": -16.8,
+    "sharpe": -0.37
+   },
+   "oos": {
+    "cagr": -2.88,
+    "mdd": -16.2,
+    "sharpe": -0.39
+   },
+   "entries_per_year": 41.6,
+   "time_in_market_pct": 21.3,
+   "avg_gross_pct": 13.0,
+   "var95_1d_pct": 0.46,
+   "var95_1d_inmarket_pct": 1.34,
+   "worst_month_pct": -8.9,
+   "risk_fired": {
+    "R4_stop": 72,
+    "R5_maxhold": 0,
+    "R6_daily": 3,
+    "R7_month": 1,
+    "R8_drawdown": 2
+   },
+   "cagr_cost2x": -4.02,
+   "cagr_desk_cost": -2.12,
+   "cagr_no_risk_limits": -3.36,
+   "mdd_no_risk_limits": -32.3,
+   "cagr_gross_no_risk_no_cost": -0.67,
+   "strategy_entries_per_year_before_risk": 42.4
+  },
+  "A4 自營商賣壓反轉 -10% ★主": {
+   "all": {
+    "cagr": -14.65,
+    "mdd": -82.1,
+    "sharpe": -1.09
+   },
+   "is": {
+    "cagr": -14.79,
+    "mdd": -60.9,
+    "sharpe": -1.56
+   },
+   "oos": {
+    "cagr": -14.47,
+    "mdd": -54.2,
+    "sharpe": -0.83
+   },
+   "entries_per_year": 226.9,
+   "time_in_market_pct": 83.6,
+   "avg_gross_pct": 37.1,
+   "var95_1d_pct": 1.4,
+   "var95_1d_inmarket_pct": 1.54,
+   "worst_month_pct": -13.9,
+   "risk_fired": {
+    "R4_stop": 186,
+    "R5_maxhold": 0,
+    "R6_daily": 28,
+    "R7_month": 12,
+    "R8_drawdown": 12
+   },
+   "cagr_cost2x": -23.33,
+   "cagr_desk_cost": -10.52,
+   "cagr_no_risk_limits": -13.73,
+   "mdd_no_risk_limits": -87.5,
+   "cagr_gross_no_risk_no_cost": 1.33,
+   "strategy_entries_per_year_before_risk": 253.6
+  },
+  "A5 營收加速 surprise≥15pp ★主": {
+   "all": {
+    "cagr": 7.65,
+    "mdd": -19.5,
+    "sharpe": 0.73
+   },
+   "is": {
+    "cagr": 9.76,
+    "mdd": -18.4,
+    "sharpe": 0.89
+   },
+   "oos": {
+    "cagr": 5.14,
+    "mdd": -18.2,
+    "sharpe": 0.52
+   },
+   "entries_per_year": 103.8,
+   "time_in_market_pct": 78.2,
+   "avg_gross_pct": 26.6,
+   "var95_1d_pct": 1.04,
+   "var95_1d_inmarket_pct": 1.2,
+   "worst_month_pct": -9.0,
+   "risk_fired": {
+    "R4_stop": 390,
+    "R5_maxhold": 18,
+    "R6_daily": 10,
+    "R7_month": 2,
+    "R8_drawdown": 2
+   },
+   "cagr_cost2x": 4.64,
+   "cagr_desk_cost": 8.06,
+   "cagr_no_risk_limits": 17.19,
+   "mdd_no_risk_limits": -44.1,
+   "cagr_gross_no_risk_no_cost": 24.94,
+   "strategy_entries_per_year_before_risk": 103.2
+  },
+  "A6a 大型股5日反轉 只做多 ★主": {
+   "all": {
+    "cagr": -17.31,
+    "mdd": -89.9,
+    "sharpe": -0.72
+   },
+   "is": {
+    "cagr": -15.77,
+    "mdd": -70.5,
+    "sharpe": -0.77
+   },
+   "oos": {
+    "cagr": -19.13,
+    "mdd": -69.5,
+    "sharpe": -0.69
+   },
+   "entries_per_year": 413.2,
+   "time_in_market_pct": 79.7,
+   "avg_gross_pct": 67.9,
+   "var95_1d_pct": 2.52,
+   "var95_1d_inmarket_pct": 2.79,
+   "worst_month_pct": -12.4,
+   "risk_fired": {
+    "R4_stop": 383,
+    "R5_maxhold": 0,
+    "R6_daily": 90,
+    "R7_month": 27,
+    "R8_drawdown": 22
+   },
+   "cagr_cost2x": -31.0,
+   "cagr_desk_cost": -13.37,
+   "cagr_no_risk_limits": -12.52,
+   "mdd_no_risk_limits": -89.9,
+   "cagr_gross_no_risk_no_cost": 17.59,
+   "strategy_entries_per_year_before_risk": 541.6
+  },
+  "A6b 大型股5日反轉＋台指期避險": {
+   "all": {
+    "cagr": -21.68,
+    "mdd": -94.7,
+    "sharpe": -1.25
+   },
+   "is": {
+    "cagr": -21.77,
+    "mdd": -79.1,
+    "sharpe": -1.41
+   },
+   "oos": {
+    "cagr": -21.57,
+    "mdd": -76.1,
+    "sharpe": -1.1
+   },
+   "entries_per_year": 401.5,
+   "time_in_market_pct": 80.3,
+   "avg_gross_pct": 69.4,
+   "var95_1d_pct": 2.1,
+   "var95_1d_inmarket_pct": 2.33,
+   "worst_month_pct": -10.9,
+   "risk_fired": {
+    "R4_stop": 423,
+    "R5_maxhold": 0,
+    "R6_daily": 46,
+    "R7_month": 23,
+    "R8_drawdown": 22
+   },
+   "cagr_cost2x": -37.05,
+   "cagr_desk_cost": -20.17,
+   "cagr_no_risk_limits": -23.24,
+   "mdd_no_risk_limits": -95.2,
+   "cagr_gross_no_risk_no_cost": 3.35,
+   "strategy_entries_per_year_before_risk": 541.6
+  },
+  "A7a 漲停收盤買→隔天開盤賣（上限版）": {
+   "all": {
+    "cagr": 32.81,
+    "mdd": -2.7,
+    "sharpe": 6.05
+   },
+   "is": {
+    "cagr": 40.32,
+    "mdd": -2.7,
+    "sharpe": 6.49
+   },
+   "oos": {
+    "cagr": 24.2,
+    "mdd": -2.0,
+    "sharpe": 5.56
+   },
+   "entries_per_year": 1296.6,
+   "time_in_market_pct": 96.4,
+   "avg_gross_pct": 13.8,
+   "var95_1d_pct": 0.15,
+   "var95_1d_inmarket_pct": 0.15,
+   "worst_month_pct": -0.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   },
+   "cagr_cost2x": 21.87,
+   "cagr_desk_cost": 34.68,
+   "cagr_no_risk_limits": 506.2,
+   "mdd_no_risk_limits": -8.7,
+   "cagr_gross_no_risk_no_cost": 1347.61,
+   "strategy_entries_per_year_before_risk": 1296.6
+  },
+  "A7b 漲停隔天開盤買→收盤賣（當沖）": {
+   "all": {
+    "cagr": -50.05,
+    "mdd": -99.9,
+    "sharpe": -3.77
+   },
+   "is": {
+    "cagr": -44.4,
+    "mdd": -96.8,
+    "sharpe": -3.89
+   },
+   "oos": {
+    "cagr": -56.16,
+    "mdd": -98.1,
+    "sharpe": -3.79
+   },
+   "entries_per_year": 594.9,
+   "time_in_market_pct": 46.2,
+   "avg_gross_pct": 22.2,
+   "var95_1d_pct": 2.52,
+   "var95_1d_inmarket_pct": 3.5,
+   "worst_month_pct": -13.0,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 99,
+    "R7_month": 45,
+    "R8_drawdown": 44
+   },
+   "cagr_cost2x": -55.39,
+   "cagr_desk_cost": -48.06,
+   "cagr_no_risk_limits": -82.14,
+   "mdd_no_risk_limits": -100.0,
+   "cagr_gross_no_risk_no_cost": -64.86,
+   "strategy_entries_per_year_before_risk": 1296.6
+  },
+  "A8 除息前卡位 前10日進 ★主": {
+   "all": {
+    "cagr": 4.62,
+    "mdd": -13.8,
+    "sharpe": 0.78
+   },
+   "is": {
+    "cagr": 6.48,
+    "mdd": -4.5,
+    "sharpe": 1.34
+   },
+   "oos": {
+    "cagr": 2.39,
+    "mdd": -13.8,
+    "sharpe": 0.36
+   },
+   "entries_per_year": 101.6,
+   "time_in_market_pct": 64.6,
+   "avg_gross_pct": 17.2,
+   "var95_1d_pct": 0.55,
+   "var95_1d_inmarket_pct": 0.73,
+   "worst_month_pct": -4.9,
+   "risk_fired": {
+    "R4_stop": 118,
+    "R5_maxhold": 0,
+    "R6_daily": 1,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   },
+   "cagr_cost2x": 1.14,
+   "cagr_desk_cost": 5.38,
+   "cagr_no_risk_limits": 9.28,
+   "mdd_no_risk_limits": -27.0,
+   "cagr_gross_no_risk_no_cost": 16.96,
+   "strategy_entries_per_year_before_risk": 105.0
+  }
+ },
+ "neighbours": {
+  "A1 外資大買跟單 持有3天": {
+   "all": {
+    "cagr": -23.69,
+    "mdd": -94.8,
+    "sharpe": -1.41
+   },
+   "is": {
+    "cagr": -25.74,
+    "mdd": -83.9,
+    "sharpe": -1.95
+   },
+   "oos": {
+    "cagr": -21.11,
+    "mdd": -71.0,
+    "sharpe": -1.01
+   },
+   "entries_per_year": 582.2,
+   "time_in_market_pct": 81.4,
+   "risk_fired": {
+    "R4_stop": 100,
+    "R5_maxhold": 9,
+    "R6_daily": 51,
+    "R7_month": 18,
+    "R8_drawdown": 23
+   }
+  },
+  "A1 外資大買跟單 持有10天": {
+   "all": {
+    "cagr": 2.7,
+    "mdd": -40.6,
+    "sharpe": 0.24
+   },
+   "is": {
+    "cagr": 2.98,
+    "mdd": -40.6,
+    "sharpe": 0.28
+   },
+   "oos": {
+    "cagr": 2.35,
+    "mdd": -37.6,
+    "sharpe": 0.22
+   },
+   "entries_per_year": 231.9,
+   "time_in_market_pct": 92.4,
+   "risk_fired": {
+    "R4_stop": 276,
+    "R5_maxhold": 39,
+    "R6_daily": 34,
+    "R7_month": 8,
+    "R8_drawdown": 8
+   }
+  },
+  "A2 投信初買 門檻3%": {
+   "all": {
+    "cagr": 9.12,
+    "mdd": -32.5,
+    "sharpe": 0.73
+   },
+   "is": {
+    "cagr": 4.42,
+    "mdd": -15.3,
+    "sharpe": 0.48
+   },
+   "oos": {
+    "cagr": 15.14,
+    "mdd": -28.8,
+    "sharpe": 0.96
+   },
+   "entries_per_year": 169.7,
+   "time_in_market_pct": 96.1,
+   "risk_fired": {
+    "R4_stop": 348,
+    "R5_maxhold": 12,
+    "R6_daily": 9,
+    "R7_month": 2,
+    "R8_drawdown": 5
+   }
+  },
+  "A2 投信初買 門檻10%": {
+   "all": {
+    "cagr": 9.4,
+    "mdd": -32.1,
+    "sharpe": 0.77
+   },
+   "is": {
+    "cagr": 5.55,
+    "mdd": -13.5,
+    "sharpe": 0.61
+   },
+   "oos": {
+    "cagr": 14.28,
+    "mdd": -28.3,
+    "sharpe": 0.92
+   },
+   "entries_per_year": 168.9,
+   "time_in_market_pct": 96.9,
+   "risk_fired": {
+    "R4_stop": 345,
+    "R5_maxhold": 13,
+    "R6_daily": 10,
+    "R7_month": 2,
+    "R8_drawdown": 4
+   }
+  },
+  "A3 季底作帳 倒數20日進": {
+   "all": {
+    "cagr": -0.24,
+    "mdd": -19.0,
+    "sharpe": -0.0
+   },
+   "is": {
+    "cagr": -1.53,
+    "mdd": -19.0,
+    "sharpe": -0.22
+   },
+   "oos": {
+    "cagr": 1.34,
+    "mdd": -11.5,
+    "sharpe": 0.22
+   },
+   "entries_per_year": 41.5,
+   "time_in_market_pct": 29.6,
+   "risk_fired": {
+    "R4_stop": 107,
+    "R5_maxhold": 0,
+    "R6_daily": 3,
+    "R7_month": 1,
+    "R8_drawdown": 1
+   }
+  },
+  "A3 季底作帳 倒數10日進": {
+   "all": {
+    "cagr": -2.04,
+    "mdd": -21.1,
+    "sharpe": -0.41
+   },
+   "is": {
+    "cagr": -0.01,
+    "mdd": -12.2,
+    "sharpe": 0.02
+   },
+   "oos": {
+    "cagr": -4.47,
+    "mdd": -20.2,
+    "sharpe": -0.88
+   },
+   "entries_per_year": 41.3,
+   "time_in_market_pct": 14.3,
+   "risk_fired": {
+    "R4_stop": 43,
+    "R5_maxhold": 0,
+    "R6_daily": 1,
+    "R7_month": 0,
+    "R8_drawdown": 1
+   }
+  },
+  "A4 自營商賣壓反轉 -5%": {
+   "all": {
+    "cagr": -18.95,
+    "mdd": -90.5,
+    "sharpe": -1.18
+   },
+   "is": {
+    "cagr": -13.21,
+    "mdd": -62.5,
+    "sharpe": -1.03
+   },
+   "oos": {
+    "cagr": -25.42,
+    "mdd": -77.6,
+    "sharpe": -1.35
+   },
+   "entries_per_year": 327.6,
+   "time_in_market_pct": 81.4,
+   "risk_fired": {
+    "R4_stop": 253,
+    "R5_maxhold": 0,
+    "R6_daily": 40,
+    "R7_month": 19,
+    "R8_drawdown": 18
+   }
+  },
+  "A4 自營商賣壓反轉 -20%": {
+   "all": {
+    "cagr": -2.97,
+    "mdd": -30.2,
+    "sharpe": -0.48
+   },
+   "is": {
+    "cagr": -4.06,
+    "mdd": -23.8,
+    "sharpe": -0.7
+   },
+   "oos": {
+    "cagr": -1.64,
+    "mdd": -12.0,
+    "sharpe": -0.24
+   },
+   "entries_per_year": 84.6,
+   "time_in_market_pct": 64.6,
+   "risk_fired": {
+    "R4_stop": 82,
+    "R5_maxhold": 0,
+    "R6_daily": 4,
+    "R7_month": 1,
+    "R8_drawdown": 2
+   }
+  },
+  "A5 營收加速 surprise≥10pp": {
+   "all": {
+    "cagr": 7.69,
+    "mdd": -19.5,
+    "sharpe": 0.73
+   },
+   "is": {
+    "cagr": 9.84,
+    "mdd": -18.3,
+    "sharpe": 0.89
+   },
+   "oos": {
+    "cagr": 5.13,
+    "mdd": -18.2,
+    "sharpe": 0.52
+   },
+   "entries_per_year": 103.9,
+   "time_in_market_pct": 78.2,
+   "risk_fired": {
+    "R4_stop": 390,
+    "R5_maxhold": 18,
+    "R6_daily": 10,
+    "R7_month": 2,
+    "R8_drawdown": 2
+   }
+  },
+  "A5 營收加速 surprise≥25pp": {
+   "all": {
+    "cagr": 7.52,
+    "mdd": -19.7,
+    "sharpe": 0.72
+   },
+   "is": {
+    "cagr": 9.5,
+    "mdd": -18.5,
+    "sharpe": 0.87
+   },
+   "oos": {
+    "cagr": 5.16,
+    "mdd": -18.4,
+    "sharpe": 0.52
+   },
+   "entries_per_year": 101.9,
+   "time_in_market_pct": 78.8,
+   "risk_fired": {
+    "R4_stop": 387,
+    "R5_maxhold": 18,
+    "R6_daily": 10,
+    "R7_month": 2,
+    "R8_drawdown": 2
+   }
+  },
+  "A6a 大型股3日反轉 只做多": {
+   "all": {
+    "cagr": -17.02,
+    "mdd": -89.2,
+    "sharpe": -0.68
+   },
+   "is": {
+    "cagr": -16.78,
+    "mdd": -72.5,
+    "sharpe": -0.79
+   },
+   "oos": {
+    "cagr": -17.32,
+    "mdd": -68.4,
+    "sharpe": -0.58
+   },
+   "entries_per_year": 408.6,
+   "time_in_market_pct": 77.9,
+   "risk_fired": {
+    "R4_stop": 385,
+    "R5_maxhold": 2,
+    "R6_daily": 90,
+    "R7_month": 30,
+    "R8_drawdown": 26
+   }
+  },
+  "A6a 大型股10日反轉 只做多": {
+   "all": {
+    "cagr": -20.16,
+    "mdd": -94.2,
+    "sharpe": -0.92
+   },
+   "is": {
+    "cagr": -23.96,
+    "mdd": -82.0,
+    "sharpe": -1.38
+   },
+   "oos": {
+    "cagr": -15.28,
+    "mdd": -70.4,
+    "sharpe": -0.53
+   },
+   "entries_per_year": 331.2,
+   "time_in_market_pct": 78.4,
+   "risk_fired": {
+    "R4_stop": 392,
+    "R5_maxhold": 5,
+    "R6_daily": 88,
+    "R7_month": 29,
+    "R8_drawdown": 24
+   }
+  },
+  "A8 除息前卡位 前15日進": {
+   "all": {
+    "cagr": 4.04,
+    "mdd": -13.6,
+    "sharpe": 0.66
+   },
+   "is": {
+    "cagr": 7.08,
+    "mdd": -5.0,
+    "sharpe": 1.32
+   },
+   "oos": {
+    "cagr": 0.46,
+    "mdd": -13.6,
+    "sharpe": 0.1
+   },
+   "entries_per_year": 73.5,
+   "time_in_market_pct": 69.7,
+   "risk_fired": {
+    "R4_stop": 140,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   }
+  },
+  "A8 除息前卡位 前5日進": {
+   "all": {
+    "cagr": -5.2,
+    "mdd": -50.3,
+    "sharpe": -0.84
+   },
+   "is": {
+    "cagr": -0.63,
+    "mdd": -15.7,
+    "sharpe": -0.11
+   },
+   "oos": {
+    "cagr": -10.49,
+    "mdd": -41.5,
+    "sharpe": -1.43
+   },
+   "entries_per_year": 153.6,
+   "time_in_market_pct": 50.8,
+   "risk_fired": {
+    "R4_stop": 56,
+    "R5_maxhold": 0,
+    "R6_daily": 2,
+    "R7_month": 3,
+    "R8_drawdown": 4
+   }
+  }
+ }
+}
