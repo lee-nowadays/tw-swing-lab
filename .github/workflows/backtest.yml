@@ -40,6 +40,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 解開行情檔（data/market，加密存放）
+        env:
+          MARKET_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: bash scripts/market_data.sh open
+
       - name: 安裝
         run: pip install -e ".[web]"
 
