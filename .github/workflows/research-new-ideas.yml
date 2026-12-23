@@ -7,7 +7,7 @@ name: 新策略研究（研究分支用）
 on:
   push:
     branches: [research/new-ideas-1222]
-    paths: [research_new/tw_stocks.py, research_new/research_run_id.txt, .github/workflows/research-new-ideas.yml]
+    paths: [research_new/tw_stocks.py, research_new/tw_breadth.py, research_new/research_run_id.txt, .github/workflows/research-new-ideas.yml]
 
 permissions:
   contents: write
@@ -49,13 +49,17 @@ jobs:
         shell: bash
         run: |
           python research_new/tw_stocks.py "$RUNNER_TEMP/rdb/twswing.sqlite" research_new/results_tw_stocks.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 台股市場寬度當正二開關
+        shell: bash
+        run: |
+          python research_new/tw_breadth.py "$RUNNER_TEMP/rdb/twswing.sqlite" . research_new/results_tw_breadth.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 存回分支（只有彙總數字和匯率）
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/rdb"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in research_new/data/usdtwd.csv research_new/results_tw_stocks.json; do [ -f "$f" ] && git add "$f"; done
+          for f in research_new/data/usdtwd.csv research_new/results_tw_stocks.json research_new/results_tw_breadth.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "沒有新結果"; exit 0; fi
           git commit -m "研究結果：台股個股新因子＋匯率"
           git pull --rebase --autostash origin research/new-ideas-1222
