@@ -37,6 +37,7 @@ from twswing.universe import is_common_stock
 from twswing.sim.paper import actions_by_date, catch_up_days, daily_contexts, rule_reason
 from twswing.web import db
 from twswing.web import paper as paper_account
+from twswing.web import push
 from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage
 from twswing.web.trading_calendar import expected_tw_day, fetch_tw_holidays, plan_days, prev_tw_day
 
@@ -312,6 +313,32 @@ def step_portfolios(engine, ctx: Context, day: str, ctx_for=None) -> None:
                     for t in trades])
 
 
+# ---------- 手機推播（12/23） ----------
+
+def _prev_market(engine, day: str) -> dict | None:
+    try:
+        df = db.read_df(engine, select(db.market_daily).where(db.market_daily.c.date < day)
+                        .order_by(db.market_daily.c.date.desc()).limit(1))
+        if df.empty:
+            return None
+        row = df.iloc[0].to_dict()
+        if isinstance(row.get("detail"), str):
+            row["detail"] = json.loads(row["detail"])
+        return row
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _push(engine, day: str, prev: dict | None, market: dict) -> None:
+    """燈號或 ETF 規則有變就推播；推播失敗只印出來，不讓每日更新變紅。"""
+    try:
+        r = push.notify(engine, f"tw:{day}", push.tw_changes(prev, market), "台股規則有變動")
+        if r:
+            print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
+    except Exception as err:  # noqa: BLE001
+        print(f"推播沒送出：{err}", flush=True)
+
+
 # ---------- 主流程 ----------
 
 def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list[str] | None = None,
@@ -337,7 +364,9 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     ctx_for = daily_contexts(lambda d: ctx if d == day else Context(panel_for(d), cfg, FORWARD_FIXES))
     pctx_for = daily_contexts(lambda d: pctx if d == day else Context(panel_for(d), cfg, pctx.fixes))
     market, picks = build_today(ctx)
+    prev_market = _prev_market(engine, day)
     db.upsert(engine, db.market_daily, [market])
+    _push(engine, day, prev_market, market)
     with engine.begin() as conn:
         conn.execute(db.picks.delete().where(db.picks.c.date == day))
     db.upsert(engine, db.picks, picks)

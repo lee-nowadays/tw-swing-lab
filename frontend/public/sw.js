@@ -3,7 +3,7 @@
 // - /assets/*（檔名含 hash）：存過就直接用。
 // - /api 的 GET：先連網，成功就存一份；連不上就回上次存的，並加 x-offline: 1 讓頁面知道是舊資料。
 // - 寫入（POST/PUT/DELETE）、/login、/logout 一律直接走網路，不存。登出時清掉所有存的資料。
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `tsl-pages-${VERSION}`;
 const ASSETS = `tsl-assets-${VERSION}`;
 const API = `tsl-api-${VERSION}`;
@@ -98,4 +98,23 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") event.respondWith(page(request));
   else if (url.pathname.startsWith("/assets/")) event.respondWith(asset(request));
   else if (url.pathname.startsWith("/api/")) event.respondWith(api(request));
+});
+
+// 手機推播（12/23）：規則有變時後端推一則；點了打開網站
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
+  event.waitUntil(self.registration.showNotification(d.title || "台股每日買點", {
+    body: d.body || "", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url: d.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) { if ("focus" in c) { await c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  })());
 });
