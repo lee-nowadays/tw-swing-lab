@@ -1,0 +1,135 @@
+{
+ "coverage": {
+  "stocks_in_db": 2112,
+  "first_date": "2015-01-05",
+  "last_date": "2026-12-22",
+  "inst_stocks": 2109,
+  "div_events": 17159
+ },
+ "基準 0050": {
+  "turnover_per_year": 0.1,
+  "all": {
+   "cagr": 21.1,
+   "mdd": -34.0,
+   "sharpe": 1.02
+  },
+  "is": {
+   "cagr": 19.8,
+   "mdd": -28.2,
+   "sharpe": 1.19
+  },
+  "oos": {
+   "cagr": 22.7,
+   "mdd": -34.0,
+   "sharpe": 0.93
+  }
+ },
+ "基準 流動性前300等權": {
+  "turnover_per_year": 2.2,
+  "all": {
+   "cagr": 12.8,
+   "mdd": -38.1,
+   "sharpe": 0.61
+  },
+  "is": {
+   "cagr": 15.7,
+   "mdd": -35.4,
+   "sharpe": 0.82
+  },
+  "oos": {
+   "cagr": 9.4,
+   "mdd": -38.1,
+   "sharpe": 0.46
+  }
+ },
+ "F1 低波動30": {
+  "turnover_per_year": 2.5,
+  "all": {
+   "cagr": 13.4,
+   "mdd": -24.1,
+   "sharpe": 1.07
+  },
+  "is": {
+   "cagr": 14.2,
+   "mdd": -24.1,
+   "sharpe": 1.22
+  },
+  "oos": {
+   "cagr": 12.5,
+   "mdd": -18.6,
+   "sharpe": 0.92
+  }
+ },
+ "F2 高殖利率30": {
+  "turnover_per_year": 6.3,
+  "all": {
+   "cagr": 4.9,
+   "mdd": -39.0,
+   "sharpe": 0.33
+  },
+  "is": {
+   "cagr": 5.3,
+   "mdd": -39.0,
+   "sharpe": 0.37
+  },
+  "oos": {
+   "cagr": 4.5,
+   "mdd": -37.6,
+   "sharpe": 0.3
+  }
+ },
+ "F3 投信20日買超比 前30": {
+  "turnover_per_year": 17.2,
+  "all": {
+   "cagr": 8.5,
+   "mdd": -35.9,
+   "sharpe": 0.48
+  },
+  "is": {
+   "cagr": 10.5,
+   "mdd": -34.9,
+   "sharpe": 0.57
+  },
+  "oos": {
+   "cagr": 6.2,
+   "mdd": -34.4,
+   "sharpe": 0.38
+  }
+ },
+ "F4 短期反轉30 週換": {
+  "turnover_per_year": 89.0,
+  "all": {
+   "cagr": -12.5,
+   "mdd": -83.7,
+   "sharpe": -0.27
+  },
+  "is": {
+   "cagr": -9.9,
+   "mdd": -70.2,
+   "sharpe": -0.24
+  },
+  "oos": {
+   "cagr": -15.7,
+   "mdd": -69.4,
+   "sharpe": -0.3
+  }
+ },
+ "F5 低波動＋高殖利率30": {
+  "turnover_per_year": 4.7,
+  "all": {
+   "cagr": 14.6,
+   "mdd": -28.2,
+   "sharpe": 1.04
+  },
+  "is": {
+   "cagr": 11.3,
+   "mdd": -28.2,
+   "sharpe": 0.9
+  },
+  "oos": {
+   "cagr": 18.8,
+   "mdd": -23.5,
+   "sharpe": 1.18
+  }
+ }
+}
