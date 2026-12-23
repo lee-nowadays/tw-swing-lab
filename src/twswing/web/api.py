@@ -36,6 +36,7 @@ from twswing.status import (
 from twswing.sim.engine import Costs
 from twswing.web import db
 from twswing.web import paper as paper_account
+from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
@@ -136,7 +137,7 @@ def today():
         "exposure": m["exposure"],
         "summary": (m["detail"] or {}).get("summary", ""),
         "detail": m["detail"],
-        "picks": records(p if m["light"] != "red" else p[p["kind"] == "stock"]),
+        "picks": with_attention(e, records(p if m["light"] != "red" else p[p["kind"] == "stock"]), day),
         "alerts": holding_alerts(e, m, q1["mode"]),
         # 第七輪第二批：你登記的持股（個股、美股、QQQ／QLD／TQQQ）只顯示規則現在的狀態，不出買賣提醒
         "holding_rules": holding_rules(e, m),
@@ -1047,7 +1048,19 @@ def stock_page(sid: str):
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
         raise HTTPException(404, "找不到這檔股票的資料")
+    out["attention"] = attention.label(attention.flags(e).get(sid), out.get("date"))
     return out
+
+
+def with_attention(e, picks: list[dict], day: str) -> list[dict]:
+    """個股候選加上注意股、處置股的一句（12/23）；名單讀不到就不加。"""
+    try:
+        f = attention.flags(e)
+    except Exception:  # noqa: BLE001
+        return picks
+    for p in picks:
+        p["attention"] = attention.label(f.get(p["stock_id"]), day)
+    return picks
 
 
 class WatchlistIn(BaseModel):

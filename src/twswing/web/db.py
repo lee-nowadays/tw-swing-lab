@@ -108,6 +108,18 @@ picks = Table(
     Column("stop", Float),
 )
 
+candidates = Table(  # 每天照規則算出的全部個股候選（12/23 審查：以前只存前 5 檔，1 月沒辦法檢討訊號）
+    "candidates", metadata,
+    Column("date", Text, primary_key=True),
+    Column("stock_id", Text, primary_key=True),
+    Column("rank", Integer),
+    Column("pattern", Text),
+    Column("close", Float),
+    Column("stop", Float),
+    Column("listed", Boolean),  # 有沒有列在網站上（前 n 檔）
+    Column("reason", Text),
+)
+
 holdings = Table(
     "holdings", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
