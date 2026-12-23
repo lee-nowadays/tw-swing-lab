@@ -536,3 +536,18 @@ def test_freshness_api(client, engine):
     f = client.get("/api/freshness", headers=h).json()
     assert f["datasets"]["prices"]["date"] == "2026-12-16" and f["complete"] is True
     assert f["datasets"]["institutional"]["rows"] > 0 and f["datasets"]["us"] is None
+
+
+def test_etf_lookthrough_estimates_0050_from_market_cap(client, engine):
+    """ETF 成分透視（12/23）：還沒存已發行股數時是空的；存了之後 0050 是市值前幾大、00631L 槓桿 2。"""
+    from twswing.web import etfthrough
+    h = {"x-api-key": "secret"}
+    assert client.get("/api/etf-lookthrough", headers=h).json()["etfs"] == {}
+    px = db.read_df(engine, select(db.prices.c.stock_id).where(db.prices.c.date == "2026-12-16"))
+    ids = [s for s in px["stock_id"] if etfthrough.is_common(s)][:5]
+    db.set_kv(engine, etfthrough.KV, {"at": "2026-12-16T10:00:00+00:00", "shares": {s: 1e9 for s in ids}})
+    r = client.get("/api/etf-lookthrough", headers=h).json()
+    hold = r["etfs"]["0050"]["holdings"]
+    assert {x["id"] for x in hold} == set(ids) and abs(sum(x["w"] for x in hold) - 1) < 1e-3
+    assert r["etfs"]["00631L"]["leverage"] == 2.0 and r["date"] == "2026-12-16"
+    db.set_kv(engine, etfthrough.KV, None)
