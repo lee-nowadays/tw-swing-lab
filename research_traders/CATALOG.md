@@ -1,6 +1,6 @@
 # 交易員公開策略清單（自動產生，請改 catalog.py）
 
-共 71 個。這次測了 27、重測（前一條線測過） 7、還沒測 16、前一條線測過、沒重做 14、只能部分測 1、缺資料測不了 6
+共 71 個。這次測了 38、重測（前一條線測過） 7、前一條線測過、沒重做 14、還沒測 5、只能部分測 1、缺資料測不了 6
 
 比較基準：美股 2001 起 SPY 抱著 8.7%/-55%、QQQ 抱著 10.6%/-70%、QQQ 200 日線（網站現行）8.7%/-27%；台股 2016 起 0050 抱著 21.6%/-34%、網站現行 35.7%/-45.1%。數字＝年化/最大跌幅，含成本。
 
@@ -23,12 +23,12 @@
 
 | id | 策略 | 來源 | 原作規則 | 這裡怎麼測 | 狀態 | 結論 |
 |---|---|---|---|---|---|---|
-| M01 | Antonacci 全球股票動能 GEM | Gary Antonacci (2014)《Dual Momentum Investing》 | 每月底：美股 12 個月報酬 > 國庫券 → 持美股或非美股（12 個月報酬較高者）；否則持綜合債 AGG | SPY、EFA、AGG（AGG 上市前用 IEF）（美，Actions 抓 yfinance） | 還沒測 |  |
-| M02 | 加速雙動能 ADM | EngineeredPortfolio.com (2018)，TuringTrader 有實作（https://turingtrader-com.web.app/portfolios/ep-accelerating-dual-momentum） | 每月底：分數＝1＋3＋6 個月報酬相加；SPY 與國際小型股 SCZ 取分數高者，兩者都負→長債 TLT | SPY、SCZ、TLT（美，Actions 抓 yfinance） | 還沒測 |  |
-| M03 | Keller 警覺資產配置 VAA-G4 | Keller & Keuning (2017) Breadth Momentum and Vigilant Asset Allocation, SSRN 3002624 | 每月底：13612W 動能（12×1月＋4×3月＋2×6月＋12月報酬）；攻擊 SPY/EFA/EEM/AGG 全部 >0 持最強攻擊，否則持防守 LQD/IEF/SHY 最強 | 照原作（美，Actions 抓 yfinance） | 還沒測 |  |
-| M04 | Faber GTAA5（各自 10 個月均線） | Faber (2007) 同 T02 | SPY、EFA、IEF、VNQ、DBC 各 20%，各自月底在 10 個月均線上才持有，否則那份放國庫券 | 照原作（美，Actions 抓 yfinance） | 還沒測 |  |
-| M05 | Faber 常春藤動能前 3 | Faber & Richardson (2009)《The Ivy Portfolio》 | 5 資產（同 M04）取 3/6/12 個月平均報酬前 3 名，且在 10 個月均線上才持有 | 照原作（美，Actions 抓 yfinance） | 還沒測 |  |
-| M06 | Faber 類股輪動 | Faber (2010) Relative Strength Strategies for Investing, SSRN 1585517；StockCharts ChartSchool 版（https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/fabers-sector-rotation-trading-strategy） | 9 個 SPDR 類股取 3 個月漲幅前 3 等權、月換；S&P 500 月底跌破 10 個月均線全部出場 | XLB XLE XLF XLI XLK XLP XLU XLV XLY（美，本機） | 還沒測；之前：N8（沒有大盤濾網，和原作不同） |  |
+| M01 | Antonacci 全球股票動能 GEM | Gary Antonacci (2014)《Dual Momentum Investing》 | 每月底：美股 12 個月報酬 > 國庫券 → 持美股或非美股（12 個月報酬較高者）；否則持綜合債 AGG | SPY、EFA、AGG（AGG 上市前用 IEF）（美，Actions 抓 yfinance） | 這次測了 | 2004 起 8.2%/-34%，同期 SPY 10.4%/-55%；2022 後 6.1%。書出版（2014）後沒有贏股票，只是跌幅較小 |
+| M02 | 加速雙動能 ADM | EngineeredPortfolio.com (2018)，TuringTrader 有實作（https://turingtrader-com.web.app/portfolios/ep-accelerating-dual-momentum） | 每月底：分數＝1＋3＋6 個月報酬相加；SPY 與國際小型股 SCZ 取分數高者，兩者都負→長債 TLT | SPY、SCZ、TLT（美，Actions 抓 yfinance） | 這次測了 | 2009 起 10.3%/-37%，同期 SPY 14.3%/-34%，報酬少 4 點、跌幅沒少；2022 後 1.9%。不成立 |
+| M03 | Keller 警覺資產配置 VAA-G4 | Keller & Keuning (2017) Breadth Momentum and Vigilant Asset Allocation, SSRN 3002624 | 每月底：13612W 動能（12×1月＋4×3月＋2×6月＋12月報酬）；攻擊 SPY/EFA/EEM/AGG 全部 >0 持最強攻擊，否則持防守 LQD/IEF/SHY 最強 | 照原作（美，Actions 抓 yfinance） | 這次測了 | 2005 起 8.8%/-22%（SPY 10.4%/-55%），2022 後只 0.8%，一年換手 15 次。2017 發表後表現差 |
+| M04 | Faber GTAA5（各自 10 個月均線） | Faber (2007) 同 T02 | SPY、EFA、IEF、VNQ、DBC 各 20%，各自月底在 10 個月均線上才持有，否則那份放國庫券 | 照原作（美，Actions 抓 yfinance） | 這次測了 | 2007 起 4.6%/-15%，固定各 20% 是 5.6%/-47%：擇時把跌幅砍掉七成，但報酬只有 SPY（10.2%）的一半 |
+| M05 | Faber 常春藤動能前 3 | Faber & Richardson (2009)《The Ivy Portfolio》 | 5 資產（同 M04）取 3/6/12 個月平均報酬前 3 名，且在 10 個月均線上才持有 | 照原作（美，Actions 抓 yfinance） | 這次測了 | 2007 起 7.1%/-24%，比 GTAA5 好，仍輸 SPY 3 點 |
+| M06 | Faber 類股輪動 | Faber (2010) Relative Strength Strategies for Investing, SSRN 1585517；StockCharts ChartSchool 版（https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/fabers-sector-rotation-trading-strategy） | 9 個 SPDR 類股取 3 個月漲幅前 3 等權、月換；S&P 500 月底跌破 10 個月均線全部出場 | XLB XLE XLF XLI XLK XLP XLU XLV XLY（美，本機） | 這次測了；之前：N8（沒有大盤濾網，和原作不同） | 8.6%/-23%（SPY 8.7%/-55%），跌幅小很多；但 2022 後 6.1% vs SPY 10.1%；拿掉大盤濾網 7.9%/-49%，還輸 9 類股等權（9.0%）。類股動能本身沒加分，好處來自 10 個月均線 |
 ## 台股籌碼基本面
 
 | id | 策略 | 來源 | 原作規則 | 這裡怎麼測 | 狀態 | 結論 |
@@ -44,10 +44,10 @@
 
 | id | 策略 | 來源 | 原作規則 | 這裡怎麼測 | 狀態 | 結論 |
 |---|---|---|---|---|---|---|
-| A01 | 永久組合 | Harry Browne (1999)《Fail-Safe Investing》 | 股票、長債、黃金、現金各 25%，每年再平衡 | SPY、TLT、GLD、BIL（BIL 上市前用國庫券）（美，本機） | 還沒測 |  |
-| A02 | 全天候（簡化版） | Tony Robbins (2014)《Money: Master the Game》引述 Ray Dalio | 股 30%、長債 40%、中債 15%、黃金 7.5%、商品 7.5%，每年再平衡 | SPY、TLT、IEF、GLD、DBC（美，Actions 抓 yfinance） | 還沒測 |  |
-| A03 | 黃金蝴蝶 | Portfolio Charts（Tyler） | 全市場、小型價值、長債、短債、黃金各 20%，每年再平衡 | VTI、IJS、TLT、SHY、GLD（美，Actions 抓 yfinance） | 還沒測 |  |
-| A04 | 股債 60/40 | 經典基準 | 60% 股、40% 中期公債，每季再平衡 | SPY、IEF（美，本機） | 還沒測 |  |
+| A01 | 永久組合 | Harry Browne (1999)《Fail-Safe Investing》 | 股票、長債、黃金、現金各 25%，每年再平衡 | SPY、TLT、GLD、BIL（BIL 上市前用國庫券）（美，本機） | 這次測了 | 2005 起 7.0%/-17%、Sharpe 0.95（SPY 10.4%/-55%、0.6）：報酬少、跌幅小，符合原作定位 |
+| A02 | 全天候（簡化版） | Tony Robbins (2014)《Money: Master the Game》引述 Ray Dalio | 股 30%、長債 40%、中債 15%、黃金 7.5%、商品 7.5%，每年再平衡 | SPY、TLT、IEF、GLD、DBC（美，Actions 抓 yfinance） | 這次測了 | 2007 起 6.4%/-23%，2022 後 1.7%（股債同跌） |
+| A03 | 黃金蝴蝶 | Portfolio Charts（Tyler） | 全市場、小型價值、長債、短債、黃金各 20%，每年再平衡 | VTI、IJS、TLT、SHY、GLD（美，Actions 抓 yfinance） | 這次測了 | 2005 起 7.5%/-19%，2022 後 5.3% |
+| A04 | 股債 60/40 | 經典基準 | 60% 股、40% 中期公債，每季再平衡 | SPY、IEF（美，本機） | 這次測了 | 2003 起 8.4%/-32%（SPY 11.1%/-55%） |
 | A08 | 定期定額擇時（跌破均線多買） | 常見理財文章 | 每月定額，跌破 200 日線或跌 20% 多買 | 前一條線已測（美台，本機） | 前一條線測過、沒重做；之前：bt_batch8.py | 全部輸每月照買 |
 ## 均值回歸
 
@@ -79,7 +79,7 @@
 
 | id | 策略 | 來源 | 原作規則 | 這裡怎麼測 | 狀態 | 結論 |
 |---|---|---|---|---|---|---|
-| A05 | HFEA | Bogleheads 論壇 Hedgefundie (2019) | 55% UPRO、45% TMF，每季再平衡 | 上市前用合成（美，Actions 抓 yfinance（TMF）） | 重測（前一條線測過）；之前：bt_traders.py（全部合成） |  |
+| A05 | HFEA | Bogleheads 論壇 Hedgefundie (2019) | 55% UPRO、45% TMF，每季再平衡 | 上市前用合成（美，Actions 抓 yfinance（TMF）） | 重測（前一條線測過）；之前：bt_traders.py（全部合成） | 2003 起 17.1%/-71%（2010 起真 ETF 21.0%），2022 後 -10.2%/-70%。和前一條線一致 |
 | A06 | 9-sig | Jason Kelly (2015)《The 3% Signal》 | TQQQ/債 60/40 起，每季 TQQQ 目標成長 9%，多賣少買；指數跌 30% 不賣 | 前一條線已照書實作（美台，本機） | 前一條線測過、沒重做；之前：bt_traders.py | 合成 TQQQ 28.2%，最大跌幅 -94%（2008）；台股 00631L 版 35.2%/-50.4% |
 | A07 | 正二＋現金再平衡 | PTT 常見 | 00631L 50～60%＋現金，每月／每季再平衡 | 前一條線已測（台，本機） | 前一條線測過、沒重做；之前：bt_traders.py | 19～24%/-31～-37%，和 0050 差不多 |
 | T13 | 槓桿輪動 LRS | Gayed & Bilello (2016) Leverage for the Long Run, SSRN 2741701 | 指數在 200 日線上持 2 倍或 3 倍槓桿 ETF，下方持國庫券 | SPY→SSO/UPRO、QQQ→QLD/TQQQ（上市前合成）；台股加權→00631L/現金（美台，本機） | 這次測了 | QQQ→QLD 13.1%/-47%、→TQQQ 15.9%/-62%（抱 QQQ 10.6%/-70%），說法大致成立但跌幅仍深；台股 31.0%/-47.8% 輸現行 |
@@ -90,7 +90,7 @@
 |---|---|---|---|---|---|---|
 | V01 | 波動度目標 | Moreira & Muir (2017) Volatility-Managed Portfolios, JF | 持股比例＝目標波動／近期波動（原作可加槓桿） | 散戶版：20 日波動、上限 100%、差 10 點以上才調；SPY 15%、QQQ 20%、0050 15%（美台，本機） | 這次測了 | QQQ 目標 15～25% 都贏抱著（10.7～12.0%，跌幅 -35～-51% vs -70%），^NDX 1995 起同樣；SPY 和台股只是降低跌幅、報酬變少 |
 | V02 | VIX 高檔回落進場 | 常見「VIX 30 以上恐慌買進」 | VIX>35 後回落提早買 | 前一條線 N6 已測（美台，本機） | 前一條線測過、沒重做；之前：bt.py N6 | 事件 5～8 次，跌幅變深 |
-| V03 | VIX 期限結構 | Volatility Made Simple 等部落格 | VIX < VIX3M（正價差）持 SPY，倒掛換現金 | ^VIX3M 2007 起（美，Actions 抓 yfinance） | 還沒測 |  |
+| V03 | VIX 期限結構 | Volatility Made Simple 等部落格 | VIX < VIX3M（正價差）持 SPY，倒掛換現金 | ^VIX3M 2007 起（美，Actions 抓 yfinance） | 這次測了 | 2008 起 SPY 8.7%/-31%（抱 10.7%/-52%）、QQQ 11.9%/-44%；2022 後只 3.5～4.2%、一年換手 14 次。不成立 |
 ## 趨勢
 
 | id | 策略 | 來源 | 原作規則 | 這裡怎麼測 | 狀態 | 結論 |

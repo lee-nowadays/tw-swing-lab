@@ -78,34 +78,34 @@ add("T17", TF, "季線（60 日）多空", "台灣常見「站上季線做多」
 # ---------------- 動能輪動（多資產） ----------------
 add("M01", MOM, "Antonacci 全球股票動能 GEM", "Gary Antonacci (2014)《Dual Momentum Investing》",
     "每月底：美股 12 個月報酬 > 國庫券 → 持美股或非美股（12 個月報酬較高者）；否則持綜合債 AGG",
-    "SPY、EFA、AGG（AGG 上市前用 IEF）", "美", "Actions 抓 yfinance", "todo", claim="長期報酬高於股票、跌幅約一半")
+    "SPY、EFA、AGG（AGG 上市前用 IEF）", "美", "Actions 抓 yfinance", "tested", claim="長期報酬高於股票、跌幅約一半", verdict="2004 起 8.2%/-34%，同期 SPY 10.4%/-55%；2022 後 6.1%。書出版（2014）後沒有贏股票，只是跌幅較小")
 add("M02", MOM, "加速雙動能 ADM", "EngineeredPortfolio.com (2018)，TuringTrader 有實作",
     "每月底：分數＝1＋3＋6 個月報酬相加；SPY 與國際小型股 SCZ 取分數高者，兩者都負→長債 TLT",
-    "SPY、SCZ、TLT", "美", "Actions 抓 yfinance", "todo", url="https://turingtrader-com.web.app/portfolios/ep-accelerating-dual-momentum")
+    "SPY、SCZ、TLT", "美", "Actions 抓 yfinance", "tested", url="https://turingtrader-com.web.app/portfolios/ep-accelerating-dual-momentum", verdict="2009 起 10.3%/-37%，同期 SPY 14.3%/-34%，報酬少 4 點、跌幅沒少；2022 後 1.9%。不成立")
 add("M03", MOM, "Keller 警覺資產配置 VAA-G4", "Keller & Keuning (2017) Breadth Momentum and Vigilant Asset Allocation, SSRN 3002624",
     "每月底：13612W 動能（12×1月＋4×3月＋2×6月＋12月報酬）；攻擊 SPY/EFA/EEM/AGG 全部 >0 持最強攻擊，否則持防守 LQD/IEF/SHY 最強",
-    "照原作", "美", "Actions 抓 yfinance", "todo")
+    "照原作", "美", "Actions 抓 yfinance", "tested", verdict="2005 起 8.8%/-22%（SPY 10.4%/-55%），2022 後只 0.8%，一年換手 15 次。2017 發表後表現差")
 add("M04", MOM, "Faber GTAA5（各自 10 個月均線）", "Faber (2007) 同 T02",
     "SPY、EFA、IEF、VNQ、DBC 各 20%，各自月底在 10 個月均線上才持有，否則那份放國庫券", "照原作", "美",
-    "Actions 抓 yfinance", "todo")
+    "Actions 抓 yfinance", "tested", verdict="2007 起 4.6%/-15%，固定各 20% 是 5.6%/-47%：擇時把跌幅砍掉七成，但報酬只有 SPY（10.2%）的一半")
 add("M05", MOM, "Faber 常春藤動能前 3", "Faber & Richardson (2009)《The Ivy Portfolio》",
-    "5 資產（同 M04）取 3/6/12 個月平均報酬前 3 名，且在 10 個月均線上才持有", "照原作", "美", "Actions 抓 yfinance", "todo")
+    "5 資產（同 M04）取 3/6/12 個月平均報酬前 3 名，且在 10 個月均線上才持有", "照原作", "美", "Actions 抓 yfinance", "tested", verdict="2007 起 7.1%/-24%，比 GTAA5 好，仍輸 SPY 3 點")
 add("M06", MOM, "Faber 類股輪動", "Faber (2010) Relative Strength Strategies for Investing, SSRN 1585517；StockCharts ChartSchool 版",
     "9 個 SPDR 類股取 3 個月漲幅前 3 等權、月換；S&P 500 月底跌破 10 個月均線全部出場",
-    "XLB XLE XLF XLI XLK XLP XLU XLV XLY", "美", "本機", "todo", earlier="N8（沒有大盤濾網，和原作不同）",
-    url="https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/fabers-sector-rotation-trading-strategy")
+    "XLB XLE XLF XLI XLK XLP XLU XLV XLY", "美", "本機", "tested", earlier="N8（沒有大盤濾網，和原作不同）",
+    url="https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/fabers-sector-rotation-trading-strategy", verdict="8.6%/-23%（SPY 8.7%/-55%），跌幅小很多；但 2022 後 6.1% vs SPY 10.1%；拿掉大盤濾網 7.9%/-49%，還輸 9 類股等權（9.0%）。類股動能本身沒加分，好處來自 10 個月均線")
 
 # ---------------- 固定配置 ----------------
 add("A01", ALLOC, "永久組合", "Harry Browne (1999)《Fail-Safe Investing》",
-    "股票、長債、黃金、現金各 25%，每年再平衡", "SPY、TLT、GLD、BIL（BIL 上市前用國庫券）", "美", "本機", "todo")
+    "股票、長債、黃金、現金各 25%，每年再平衡", "SPY、TLT、GLD、BIL（BIL 上市前用國庫券）", "美", "本機", "tested", verdict="2005 起 7.0%/-17%、Sharpe 0.95（SPY 10.4%/-55%、0.6）：報酬少、跌幅小，符合原作定位")
 add("A02", ALLOC, "全天候（簡化版）", "Tony Robbins (2014)《Money: Master the Game》引述 Ray Dalio",
     "股 30%、長債 40%、中債 15%、黃金 7.5%、商品 7.5%，每年再平衡", "SPY、TLT、IEF、GLD、DBC", "美",
-    "Actions 抓 yfinance", "todo")
+    "Actions 抓 yfinance", "tested", verdict="2007 起 6.4%/-23%，2022 後 1.7%（股債同跌）")
 add("A03", ALLOC, "黃金蝴蝶", "Portfolio Charts（Tyler）", "全市場、小型價值、長債、短債、黃金各 20%，每年再平衡",
-    "VTI、IJS、TLT、SHY、GLD", "美", "Actions 抓 yfinance", "todo")
-add("A04", ALLOC, "股債 60/40", "經典基準", "60% 股、40% 中期公債，每季再平衡", "SPY、IEF", "美", "本機", "todo")
+    "VTI、IJS、TLT、SHY、GLD", "美", "Actions 抓 yfinance", "tested", verdict="2005 起 7.5%/-19%，2022 後 5.3%")
+add("A04", ALLOC, "股債 60/40", "經典基準", "60% 股、40% 中期公債，每季再平衡", "SPY、IEF", "美", "本機", "tested", verdict="2003 起 8.4%/-32%（SPY 11.1%/-55%）")
 add("A05", LEV, "HFEA", "Bogleheads 論壇 Hedgefundie (2019)", "55% UPRO、45% TMF，每季再平衡",
-    "上市前用合成", "美", "Actions 抓 yfinance（TMF）", "retest", earlier="bt_traders.py（全部合成）")
+    "上市前用合成", "美", "Actions 抓 yfinance（TMF）", "retest", earlier="bt_traders.py（全部合成）", verdict="2003 起 17.1%/-71%（2010 起真 ETF 21.0%），2022 後 -10.2%/-70%。和前一條線一致")
 add("A06", LEV, "9-sig", "Jason Kelly (2015)《The 3% Signal》", "TQQQ/債 60/40 起，每季 TQQQ 目標成長 9%，多賣少買；指數跌 30% 不賣",
     "前一條線已照書實作", "美台", "本機", "earlier", earlier="bt_traders.py",
     verdict="合成 TQQQ 28.2%，最大跌幅 -94%（2008）；台股 00631L 版 35.2%/-50.4%")
@@ -148,7 +148,7 @@ add("V01", VOL, "波動度目標", "Moreira & Muir (2017) Volatility-Managed Por
 add("V02", VOL, "VIX 高檔回落進場", "常見「VIX 30 以上恐慌買進」", "VIX>35 後回落提早買", "前一條線 N6 已測",
     "美台", "本機", "earlier", earlier="bt.py N6", verdict="事件 5～8 次，跌幅變深")
 add("V03", VOL, "VIX 期限結構", "Volatility Made Simple 等部落格", "VIX < VIX3M（正價差）持 SPY，倒掛換現金",
-    "^VIX3M 2007 起", "美", "Actions 抓 yfinance", "todo")
+    "^VIX3M 2007 起", "美", "Actions 抓 yfinance", "tested", verdict="2008 起 SPY 8.7%/-31%（抱 10.7%/-52%）、QQQ 11.9%/-44%；2022 後只 3.5～4.2%、一年換手 14 次。不成立")
 
 # ---------------- 季節 ----------------
 add("S01", SEAS, "Halloween（11～4 月才持有）", "Bouman & Jacobsen (2002) AER", "11 月～4 月持股，5～10 月現金",

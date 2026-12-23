@@ -279,10 +279,10 @@
   "impl": "SPY、EFA、AGG（AGG 上市前用 IEF）",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": "長期報酬高於股票、跌幅約一半",
-  "verdict": null
+  "verdict": "2004 起 8.2%/-34%，同期 SPY 10.4%/-55%；2022 後 6.1%。書出版（2014）後沒有贏股票，只是跌幅較小"
  },
  {
   "id": "M02",
@@ -294,10 +294,10 @@
   "impl": "SPY、SCZ、TLT",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2009 起 10.3%/-37%，同期 SPY 14.3%/-34%，報酬少 4 點、跌幅沒少；2022 後 1.9%。不成立"
  },
  {
   "id": "M03",
@@ -309,10 +309,10 @@
   "impl": "照原作",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2005 起 8.8%/-22%（SPY 10.4%/-55%），2022 後只 0.8%，一年換手 15 次。2017 發表後表現差"
  },
  {
   "id": "M04",
@@ -324,10 +324,10 @@
   "impl": "照原作",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2007 起 4.6%/-15%，固定各 20% 是 5.6%/-47%：擇時把跌幅砍掉七成，但報酬只有 SPY（10.2%）的一半"
  },
  {
   "id": "M05",
@@ -339,10 +339,10 @@
   "impl": "照原作",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2007 起 7.1%/-24%，比 GTAA5 好，仍輸 SPY 3 點"
  },
  {
   "id": "M06",
@@ -354,10 +354,10 @@
   "impl": "XLB XLE XLF XLI XLK XLP XLU XLV XLY",
   "market": "美",
   "data": "本機",
-  "status": "todo",
+  "status": "tested",
   "earlier": "N8（沒有大盤濾網，和原作不同）",
   "claim": null,
-  "verdict": null
+  "verdict": "8.6%/-23%（SPY 8.7%/-55%），跌幅小很多；但 2022 後 6.1% vs SPY 10.1%；拿掉大盤濾網 7.9%/-49%，還輸 9 類股等權（9.0%）。類股動能本身沒加分，好處來自 10 個月均線"
  },
  {
   "id": "A01",
@@ -369,10 +369,10 @@
   "impl": "SPY、TLT、GLD、BIL（BIL 上市前用國庫券）",
   "market": "美",
   "data": "本機",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2005 起 7.0%/-17%、Sharpe 0.95（SPY 10.4%/-55%、0.6）：報酬少、跌幅小，符合原作定位"
  },
  {
   "id": "A02",
@@ -384,10 +384,10 @@
   "impl": "SPY、TLT、IEF、GLD、DBC",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2007 起 6.4%/-23%，2022 後 1.7%（股債同跌）"
  },
  {
   "id": "A03",
@@ -399,10 +399,10 @@
   "impl": "VTI、IJS、TLT、SHY、GLD",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2005 起 7.5%/-19%，2022 後 5.3%"
  },
  {
   "id": "A04",
@@ -414,10 +414,10 @@
   "impl": "SPY、IEF",
   "market": "美",
   "data": "本機",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2003 起 8.4%/-32%（SPY 11.1%/-55%）"
  },
  {
   "id": "A05",
@@ -432,7 +432,7 @@
   "status": "retest",
   "earlier": "bt_traders.py（全部合成）",
   "claim": null,
-  "verdict": null
+  "verdict": "2003 起 17.1%/-71%（2010 起真 ETF 21.0%），2022 後 -10.2%/-70%。和前一條線一致"
  },
  {
   "id": "A06",
@@ -669,10 +669,10 @@
   "impl": "^VIX3M 2007 起",
   "market": "美",
   "data": "Actions 抓 yfinance",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "2008 起 SPY 8.7%/-31%（抱 10.7%/-52%）、QQQ 11.9%/-44%；2022 後只 3.5～4.2%、一年換手 14 次。不成立"
  },
  {
   "id": "S01",
