@@ -229,7 +229,8 @@ def test_past_start_on_backfills_across_dividend_without_catch_up_error(div_setu
     assert len(rows) == 5 and {r["started_on"] for r in rows} == {days[1]} and {r["updated_on"] for r in rows} == {days[6]}
     for r in rows:
         assert paper._state(r)["backfill"] == {"from": days[1], "to": days[6]}
-    tr, div = _dividends(eng, f"paper1_{sim.BENCHMARK}")
+    rnd = int(paper.get_config(eng)["round"])
+    tr, div = _dividends(eng, paper.account_id(rnd, sim.BENCHMARK))
     assert int(tr.loc[tr["side"] == "buy", "shares"].sum()) > 0 and div.empty  # 股利已在還原價裡
     paper.step(eng, ctx_for(days[7]), days[7], ctx_for=ctx_for)
     rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
