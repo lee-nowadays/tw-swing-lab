@@ -24,7 +24,7 @@
 | 6 | （`docs/r6/` 仍在原處） | 前瞻檢查的登記規格；規則留在 `forward.py`、`config/forward_windows.json`，網站「前瞻」頁照用 |
 | — | `staging` | 分批進場、小本金試算 |
 
-第三輪移除的法人型態，12/23 重驗仍不通過（樣本內夏普 0.828 < 0050 的 0.978），結果在 research-r3-s4 分支。
+第三輪移除的法人型態，12/23 重驗仍不通過（樣本內夏普 0.828 < 0050 的 0.978），結果在 `results/recheck_institutional.json`；S4 的結果在 `results/r3_s4.json`（兩份原本只在 research-r3-s4 分支）。
 
 ## commit 編號
 

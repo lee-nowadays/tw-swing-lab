@@ -1,0 +1,1967 @@
+{
+ "generated_at": "2026-12-23T05:17:52+00:00",
+ "data_through": "2026-12-22",
+ "data_source": "研究資料下載 run 51008763620（Artifact twswing-sqlite-research）",
+ "data_file": {
+  "path": "data/twswing.sqlite",
+  "sha256": "676bfbf533f688d507393aa1c82e59bef11da68f083fa0fef68dfba5b90b2daa",
+  "size_bytes": 502185984
+ },
+ "registration": {
+  "file": "config/r3_s4_registration.json",
+  "sha256": "469b6330cec0d7c888171b137e9b595bdc0002354480a708927bb9d30d7e3fee",
+  "doc": "docs/r3_s4_registration.md",
+  "registered_on": "2026-12-18",
+  "base_registration": {
+   "file": "config/r3_registration.json",
+   "sha256": "f6a08a60606abb4f8ed509717553ed46713f366993081a140c5a7d780d709df0",
+   "note": "原登記只寫了 S4 的格點 Y {10, 15%} × K {10, 20}；這份把其他細節寫死，格點不變，原檔不動"
+  },
+  "first_result": {
+   "sha256": "469b6330cec0d7c888171b137e9b595bdc0002354480a708927bb9d30d7e3fee",
+   "generated_at": "2026-12-23T05:17:52+00:00",
+   "status": "不通過 → 移除",
+   "sufficient": true
+  },
+  "first_result_sha256_matches": true,
+  "first_preliminary_sha256": null,
+  "first_preliminary_sha256_matches": null
+ },
+ "periods": {
+  "in_sample": [
+   "2015-12-01",
+   "2021-12-31"
+  ],
+  "halves": {
+   "first": [
+    "2015-12-01",
+    "2018-12-31"
+   ],
+   "second": [
+    "2019-01-01",
+    "2021-12-31"
+   ]
+  },
+  "out_of_sample_start": "2022-01-01",
+  "nominal_in_sample": [
+   "2015-01-01",
+   "2021-12-31"
+  ],
+  "start_reason": "完整資料庫的月營收從 2014-01 公布的那筆（2013 年 12 月營收）開始；g12 要連續 24 個月營收，最早算得出的是 2015 年 11 月營收（2015-12-11 才可用），所以樣本內從 2015-12 起算，0050 等基準用同一段比"
+ },
+ "costs": {
+  "commission_rate": 0.001425,
+  "commission_discount": 1.0,
+  "min_commission": 20,
+  "stock_tax": 0.003,
+  "etf_tax": 0.001,
+  "slippage": 0.001,
+  "odd_lot_extra_slippage": 0.002,
+  "board_lot": 1000,
+  "stress_stock_slippage": 0.003,
+  "stress_etf_slippage": 0.0015
+ },
+ "execution": {
+  "buy_limit_mult": 1.04,
+  "buy_fill": "開盤前掛限價＝訊號日原始收盤 × 1.04：開盤 ≤ 限價用開盤價；開盤 > 限價但當天最低 ≤ 限價用限價；都沒碰到不成交",
+  "no_buy_if_open_limit_up": true,
+  "sell": "限價＝跌停價（等於開盤市價賣）；一整天鎖跌停或停牌賣不掉，順延到下一個能賣的交易日開盤",
+  "unfilled_buy": "沒成交的那一格當月空著放現金，不追；下次換股日再說",
+  "max_adv_fraction": 0.01,
+  "adv_days": 20,
+  "adv_min_traded_days": 15,
+  "order": "先賣後買；新買照排名順序，每格預算＝訊號日收盤淨值 ÷ K，不超過當時現金和該檔訊號日 20 日平均成交值的 1%"
+ },
+ "capital": 500000,
+ "has_stocks": true,
+ "revenue_rows": 282788,
+ "revenue_stocks": 2049,
+ "coverage": {
+  "signal_days": 133,
+  "pool_median": 1.0,
+  "pool_min": 0.9487,
+  "pool_min_date": "2016-06-14",
+  "pool_computable_median": 0.9914,
+  "market_median": 1.0,
+  "market_min": 0.97,
+  "thresholds": {
+   "median_at_least": 0.97,
+   "min_at_least": 0.9
+  },
+  "sufficient": true,
+  "reason": null,
+  "per_signal": [
+   {
+    "date": "2015-12-11",
+    "pool": 236,
+    "pool_latest": 226,
+    "pool_computable": 213,
+    "market": 1599,
+    "market_latest": 1551,
+    "pool_ratio": 0.9576
+   },
+   {
+    "date": "2016-01-12",
+    "pool": 236,
+    "pool_latest": 224,
+    "pool_computable": 213,
+    "market": 1608,
+    "market_latest": 1562,
+    "pool_ratio": 0.9492
+   },
+   {
+    "date": "2016-02-16",
+    "pool": 235,
+    "pool_latest": 225,
+    "pool_computable": 216,
+    "market": 1602,
+    "market_latest": 1556,
+    "pool_ratio": 0.9574
+   },
+   {
+    "date": "2016-03-11",
+    "pool": 236,
+    "pool_latest": 226,
+    "pool_computable": 217,
+    "market": 1623,
+    "market_latest": 1576,
+    "pool_ratio": 0.9576
+   },
+   {
+    "date": "2016-04-12",
+    "pool": 236,
+    "pool_latest": 225,
+    "pool_computable": 218,
+    "market": 1634,
+    "market_latest": 1588,
+    "pool_ratio": 0.9534
+   },
+   {
+    "date": "2016-05-11",
+    "pool": 235,
+    "pool_latest": 224,
+    "pool_computable": 214,
+    "market": 1619,
+    "market_latest": 1574,
+    "pool_ratio": 0.9532
+   },
+   {
+    "date": "2016-06-14",
+    "pool": 234,
+    "pool_latest": 222,
+    "pool_computable": 214,
+    "market": 1621,
+    "market_latest": 1579,
+    "pool_ratio": 0.9487
+   },
+   {
+    "date": "2016-07-12",
+    "pool": 235,
+    "pool_latest": 223,
+    "pool_computable": 216,
+    "market": 1632,
+    "market_latest": 1589,
+    "pool_ratio": 0.9489
+   },
+   {
+    "date": "2016-08-11",
+    "pool": 235,
+    "pool_latest": 225,
+    "pool_computable": 217,
+    "market": 1634,
+    "market_latest": 1590,
+    "pool_ratio": 0.9574
+   },
+   {
+    "date": "2016-09-12",
+    "pool": 234,
+    "pool_latest": 226,
+    "pool_computable": 217,
+    "market": 1634,
+    "market_latest": 1593,
+    "pool_ratio": 0.9658
+   },
+   {
+    "date": "2016-10-12",
+    "pool": 235,
+    "pool_latest": 226,
+    "pool_computable": 214,
+    "market": 1625,
+    "market_latest": 1587,
+    "pool_ratio": 0.9617
+   },
+   {
+    "date": "2016-11-11",
+    "pool": 235,
+    "pool_latest": 226,
+    "pool_computable": 217,
+    "market": 1615,
+    "market_latest": 1577,
+    "pool_ratio": 0.9617
+   },
+   {
+    "date": "2016-12-13",
+    "pool": 233,
+    "pool_latest": 226,
+    "pool_computable": 221,
+    "market": 1639,
+    "market_latest": 1605,
+    "pool_ratio": 0.97
+   },
+   {
+    "date": "2017-01-11",
+    "pool": 235,
+    "pool_latest": 229,
+    "pool_computable": 222,
+    "market": 1646,
+    "market_latest": 1612,
+    "pool_ratio": 0.9745
+   },
+   {
+    "date": "2017-02-13",
+    "pool": 235,
+    "pool_latest": 226,
+    "pool_computable": 222,
+    "market": 1661,
+    "market_latest": 1627,
+    "pool_ratio": 0.9617
+   },
+   {
+    "date": "2017-03-13",
+    "pool": 235,
+    "pool_latest": 231,
+    "pool_computable": 226,
+    "market": 1669,
+    "market_latest": 1635,
+    "pool_ratio": 0.983
+   },
+   {
+    "date": "2017-04-11",
+    "pool": 235,
+    "pool_latest": 231,
+    "pool_computable": 226,
+    "market": 1669,
+    "market_latest": 1636,
+    "pool_ratio": 0.983
+   },
+   {
+    "date": "2017-05-11",
+    "pool": 235,
+    "pool_latest": 229,
+    "pool_computable": 225,
+    "market": 1668,
+    "market_latest": 1636,
+    "pool_ratio": 0.9745
+   },
+   {
+    "date": "2017-06-13",
+    "pool": 235,
+    "pool_latest": 231,
+    "pool_computable": 231,
+    "market": 1657,
+    "market_latest": 1626,
+    "pool_ratio": 0.983
+   },
+   {
+    "date": "2017-07-11",
+    "pool": 235,
+    "pool_latest": 231,
+    "pool_computable": 231,
+    "market": 1674,
+    "market_latest": 1643,
+    "pool_ratio": 0.983
+   },
+   {
+    "date": "2017-08-11",
+    "pool": 234,
+    "pool_latest": 231,
+    "pool_computable": 229,
+    "market": 1673,
+    "market_latest": 1644,
+    "pool_ratio": 0.9872
+   },
+   {
+    "date": "2017-09-12",
+    "pool": 236,
+    "pool_latest": 230,
+    "pool_computable": 229,
+    "market": 1665,
+    "market_latest": 1639,
+    "pool_ratio": 0.9746
+   },
+   {
+    "date": "2017-10-12",
+    "pool": 236,
+    "pool_latest": 230,
+    "pool_computable": 227,
+    "market": 1667,
+    "market_latest": 1643,
+    "pool_ratio": 0.9746
+   },
+   {
+    "date": "2017-11-13",
+    "pool": 239,
+    "pool_latest": 235,
+    "pool_computable": 232,
+    "market": 1673,
+    "market_latest": 1650,
+    "pool_ratio": 0.9833
+   },
+   {
+    "date": "2017-12-12",
+    "pool": 236,
+    "pool_latest": 234,
+    "pool_computable": 233,
+    "market": 1675,
+    "market_latest": 1654,
+    "pool_ratio": 0.9915
+   },
+   {
+    "date": "2018-01-11",
+    "pool": 236,
+    "pool_latest": 230,
+    "pool_computable": 229,
+    "market": 1680,
+    "market_latest": 1659,
+    "pool_ratio": 0.9746
+   },
+   {
+    "date": "2018-02-21",
+    "pool": 234,
+    "pool_latest": 232,
+    "pool_computable": 231,
+    "market": 1687,
+    "market_latest": 1666,
+    "pool_ratio": 0.9915
+   },
+   {
+    "date": "2018-03-13",
+    "pool": 234,
+    "pool_latest": 231,
+    "pool_computable": 230,
+    "market": 1690,
+    "market_latest": 1669,
+    "pool_ratio": 0.9872
+   },
+   {
+    "date": "2018-04-11",
+    "pool": 235,
+    "pool_latest": 232,
+    "pool_computable": 228,
+    "market": 1687,
+    "market_latest": 1666,
+    "pool_ratio": 0.9872
+   },
+   {
+    "date": "2018-05-11",
+    "pool": 234,
+    "pool_latest": 233,
+    "pool_computable": 230,
+    "market": 1693,
+    "market_latest": 1674,
+    "pool_ratio": 0.9957
+   },
+   {
+    "date": "2018-06-12",
+    "pool": 234,
+    "pool_latest": 232,
+    "pool_computable": 230,
+    "market": 1691,
+    "market_latest": 1674,
+    "pool_ratio": 0.9915
+   },
+   {
+    "date": "2018-07-11",
+    "pool": 234,
+    "pool_latest": 232,
+    "pool_computable": 230,
+    "market": 1661,
+    "market_latest": 1646,
+    "pool_ratio": 0.9915
+   },
+   {
+    "date": "2018-08-13",
+    "pool": 234,
+    "pool_latest": 232,
+    "pool_computable": 231,
+    "market": 1687,
+    "market_latest": 1672,
+    "pool_ratio": 0.9915
+   },
+   {
+    "date": "2018-09-11",
+    "pool": 233,
+    "pool_latest": 232,
+    "pool_computable": 231,
+    "market": 1680,
+    "market_latest": 1666,
+    "pool_ratio": 0.9957
+   },
+   {
+    "date": "2018-10-12",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 232,
+    "market": 1690,
+    "market_latest": 1682,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2018-11-13",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 232,
+    "market": 1650,
+    "market_latest": 1643,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2018-12-11",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 230,
+    "market": 1679,
+    "market_latest": 1674,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2019-01-11",
+    "pool": 233,
+    "pool_latest": 232,
+    "pool_computable": 228,
+    "market": 1676,
+    "market_latest": 1671,
+    "pool_ratio": 0.9957
+   },
+   {
+    "date": "2019-02-12",
+    "pool": 233,
+    "pool_latest": 228,
+    "pool_computable": 225,
+    "market": 1685,
+    "market_latest": 1668,
+    "pool_ratio": 0.9785
+   },
+   {
+    "date": "2019-03-12",
+    "pool": 233,
+    "pool_latest": 230,
+    "pool_computable": 228,
+    "market": 1707,
+    "market_latest": 1691,
+    "pool_ratio": 0.9871
+   },
+   {
+    "date": "2019-04-11",
+    "pool": 233,
+    "pool_latest": 230,
+    "pool_computable": 227,
+    "market": 1720,
+    "market_latest": 1705,
+    "pool_ratio": 0.9871
+   },
+   {
+    "date": "2019-05-13",
+    "pool": 234,
+    "pool_latest": 230,
+    "pool_computable": 227,
+    "market": 1701,
+    "market_latest": 1688,
+    "pool_ratio": 0.9829
+   },
+   {
+    "date": "2019-06-11",
+    "pool": 232,
+    "pool_latest": 230,
+    "pool_computable": 228,
+    "market": 1698,
+    "market_latest": 1684,
+    "pool_ratio": 0.9914
+   },
+   {
+    "date": "2019-07-11",
+    "pool": 233,
+    "pool_latest": 231,
+    "pool_computable": 226,
+    "market": 1709,
+    "market_latest": 1697,
+    "pool_ratio": 0.9914
+   },
+   {
+    "date": "2019-08-13",
+    "pool": 233,
+    "pool_latest": 231,
+    "pool_computable": 229,
+    "market": 1695,
+    "market_latest": 1682,
+    "pool_ratio": 0.9914
+   },
+   {
+    "date": "2019-09-11",
+    "pool": 233,
+    "pool_latest": 231,
+    "pool_computable": 225,
+    "market": 1694,
+    "market_latest": 1682,
+    "pool_ratio": 0.9914
+   },
+   {
+    "date": "2019-10-15",
+    "pool": 233,
+    "pool_latest": 230,
+    "pool_computable": 227,
+    "market": 1704,
+    "market_latest": 1692,
+    "pool_ratio": 0.9871
+   },
+   {
+    "date": "2019-11-12",
+    "pool": 233,
+    "pool_latest": 230,
+    "pool_computable": 226,
+    "market": 1695,
+    "market_latest": 1684,
+    "pool_ratio": 0.9871
+   },
+   {
+    "date": "2019-12-11",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 226,
+    "market": 1711,
+    "market_latest": 1711,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-01-13",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 230,
+    "market": 1712,
+    "market_latest": 1712,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-02-11",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 229,
+    "market": 1718,
+    "market_latest": 1718,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-03-11",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 229,
+    "market": 1717,
+    "market_latest": 1717,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-04-13",
+    "pool": 232,
+    "pool_latest": 232,
+    "pool_computable": 229,
+    "market": 1717,
+    "market_latest": 1717,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-05-12",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 231,
+    "market": 1714,
+    "market_latest": 1714,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-06-11",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 232,
+    "market": 1728,
+    "market_latest": 1728,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-07-13",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 234,
+    "market": 1729,
+    "market_latest": 1729,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-08-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 236,
+    "market": 1724,
+    "market_latest": 1724,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-09-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 240,
+    "market": 1719,
+    "market_latest": 1719,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-10-13",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 241,
+    "market": 1724,
+    "market_latest": 1724,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-11-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 241,
+    "market": 1742,
+    "market_latest": 1742,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2020-12-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 239,
+    "market": 1743,
+    "market_latest": 1743,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-01-12",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 240,
+    "market": 1734,
+    "market_latest": 1734,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-02-18",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 237,
+    "market": 1750,
+    "market_latest": 1750,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-03-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 237,
+    "market": 1749,
+    "market_latest": 1749,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-04-13",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 238,
+    "market": 1759,
+    "market_latest": 1759,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-05-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 233,
+    "market": 1764,
+    "market_latest": 1764,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-06-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 236,
+    "market": 1754,
+    "market_latest": 1754,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-07-13",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 238,
+    "market": 1759,
+    "market_latest": 1759,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-08-11",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 239,
+    "market": 1755,
+    "market_latest": 1755,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-09-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 235,
+    "market": 1758,
+    "market_latest": 1758,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-10-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 234,
+    "market": 1757,
+    "market_latest": 1757,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-11-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 239,
+    "market": 1766,
+    "market_latest": 1766,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2021-12-13",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 235,
+    "market": 1767,
+    "market_latest": 1767,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-01-11",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 238,
+    "market": 1773,
+    "market_latest": 1773,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-02-11",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 232,
+    "market": 1771,
+    "market_latest": 1771,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-03-11",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 234,
+    "market": 1769,
+    "market_latest": 1769,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-04-12",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 232,
+    "market": 1767,
+    "market_latest": 1767,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-05-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 233,
+    "market": 1758,
+    "market_latest": 1758,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-06-13",
+    "pool": 233,
+    "pool_latest": 233,
+    "pool_computable": 231,
+    "market": 1767,
+    "market_latest": 1767,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-07-12",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 231,
+    "market": 1766,
+    "market_latest": 1766,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-08-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 233,
+    "market": 1777,
+    "market_latest": 1777,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-09-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 233,
+    "market": 1780,
+    "market_latest": 1780,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-10-12",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 234,
+    "market": 1773,
+    "market_latest": 1773,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-11-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 233,
+    "market": 1787,
+    "market_latest": 1787,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2022-12-13",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 234,
+    "market": 1777,
+    "market_latest": 1777,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-01-11",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 234,
+    "market": 1790,
+    "market_latest": 1790,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-02-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 235,
+    "market": 1788,
+    "market_latest": 1788,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-03-13",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 237,
+    "market": 1808,
+    "market_latest": 1808,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-04-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 236,
+    "market": 1809,
+    "market_latest": 1809,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-05-11",
+    "pool": 243,
+    "pool_latest": 243,
+    "pool_computable": 240,
+    "market": 1804,
+    "market_latest": 1804,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-06-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 235,
+    "market": 1808,
+    "market_latest": 1808,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-07-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 237,
+    "market": 1820,
+    "market_latest": 1820,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-08-11",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 235,
+    "market": 1818,
+    "market_latest": 1818,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-09-12",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 238,
+    "market": 1812,
+    "market_latest": 1812,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-10-12",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 235,
+    "market": 1820,
+    "market_latest": 1820,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-11-13",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 237,
+    "market": 1823,
+    "market_latest": 1823,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2023-12-12",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 239,
+    "market": 1834,
+    "market_latest": 1834,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-01-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 239,
+    "market": 1840,
+    "market_latest": 1840,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-02-16",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 237,
+    "market": 1852,
+    "market_latest": 1852,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-03-12",
+    "pool": 243,
+    "pool_latest": 243,
+    "pool_computable": 242,
+    "market": 1854,
+    "market_latest": 1854,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-04-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 237,
+    "market": 1855,
+    "market_latest": 1855,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-05-13",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 234,
+    "market": 1854,
+    "market_latest": 1854,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-06-12",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 237,
+    "market": 1858,
+    "market_latest": 1858,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-07-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 240,
+    "market": 1863,
+    "market_latest": 1863,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-08-13",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 235,
+    "market": 1860,
+    "market_latest": 1860,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-09-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 238,
+    "market": 1854,
+    "market_latest": 1854,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-10-14",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 236,
+    "market": 1854,
+    "market_latest": 1854,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-11-12",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 237,
+    "market": 1872,
+    "market_latest": 1872,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2024-12-11",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 236,
+    "market": 1869,
+    "market_latest": 1869,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-01-13",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 233,
+    "market": 1888,
+    "market_latest": 1888,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-02-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 234,
+    "market": 1879,
+    "market_latest": 1879,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-03-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 237,
+    "market": 1886,
+    "market_latest": 1886,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-04-11",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 233,
+    "market": 1884,
+    "market_latest": 1884,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-05-13",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 235,
+    "market": 1890,
+    "market_latest": 1890,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-06-11",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 232,
+    "market": 1894,
+    "market_latest": 1894,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-07-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 232,
+    "market": 1883,
+    "market_latest": 1883,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-08-12",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 235,
+    "market": 1892,
+    "market_latest": 1892,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-09-11",
+    "pool": 241,
+    "pool_latest": 241,
+    "pool_computable": 240,
+    "market": 1897,
+    "market_latest": 1897,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-10-14",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 237,
+    "market": 1893,
+    "market_latest": 1893,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-11-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 238,
+    "market": 1900,
+    "market_latest": 1900,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2025-12-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 237,
+    "market": 1893,
+    "market_latest": 1893,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-01-13",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 236,
+    "market": 1909,
+    "market_latest": 1909,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-02-11",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 238,
+    "market": 1913,
+    "market_latest": 1913,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-03-11",
+    "pool": 238,
+    "pool_latest": 238,
+    "pool_computable": 233,
+    "market": 1912,
+    "market_latest": 1912,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-04-13",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 234,
+    "market": 1907,
+    "market_latest": 1907,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-05-12",
+    "pool": 240,
+    "pool_latest": 240,
+    "pool_computable": 238,
+    "market": 1916,
+    "market_latest": 1916,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-06-11",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 238,
+    "market": 1910,
+    "market_latest": 1910,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-07-14",
+    "pool": 239,
+    "pool_latest": 239,
+    "pool_computable": 239,
+    "market": 1900,
+    "market_latest": 1900,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-08-11",
+    "pool": 234,
+    "pool_latest": 234,
+    "pool_computable": 232,
+    "market": 1902,
+    "market_latest": 1902,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-09-11",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 232,
+    "market": 1886,
+    "market_latest": 1886,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-10-13",
+    "pool": 237,
+    "pool_latest": 237,
+    "pool_computable": 234,
+    "market": 1890,
+    "market_latest": 1890,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-11-11",
+    "pool": 236,
+    "pool_latest": 236,
+    "pool_computable": 235,
+    "market": 1889,
+    "market_latest": 1889,
+    "pool_ratio": 1.0
+   },
+   {
+    "date": "2026-12-11",
+    "pool": 235,
+    "pool_latest": 235,
+    "pool_computable": 233,
+    "market": 1879,
+    "market_latest": 1879,
+    "pool_ratio": 1.0
+   }
+  ]
+ },
+ "strategies": {
+  "S4": {
+   "name": "營收加速每月換股",
+   "main": {
+    "g3_above": 0.1,
+    "top_k": 20
+   },
+   "selection_rule": "樣本內換股次數 ≥ 60 的格點中，樣本內 Sharpe 最高者；同分取格點順序在前者；都不到 60 次就取 Sharpe 最高者（必然不通過）——跟 S2、S3 同一個規則，只是把「筆數」換成「換股次數」",
+   "grid": [
+    {
+     "in_sample": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.2734,
+      "cagr": 0.1446,
+      "max_drawdown": -0.6093,
+      "sharpe": 0.58,
+      "trades": 358,
+      "profit_factor": 1.289,
+      "avg_net": 0.0272,
+      "exposure_cagr": -0.0339,
+      "win_rate": 0.372,
+      "avg_hold": 39.72,
+      "rebalances": 73
+     },
+     "halves": {
+      "first": {
+       "start": "2015-12-01",
+       "end": "2018-12-28",
+       "total_return": -0.1506,
+       "cagr": -0.0517,
+       "max_drawdown": -0.6093,
+       "sharpe": -0.03,
+       "trades": 191,
+       "profit_factor": 0.888,
+       "avg_net": -0.00431,
+       "exposure_cagr": -0.1799,
+       "win_rate": 0.351,
+       "avg_hold": 37.33,
+       "rebalances": 37
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 1.7138,
+       "cagr": 0.396,
+       "max_drawdown": -0.4535,
+       "sharpe": 1.09,
+       "trades": 167,
+       "profit_factor": 1.647,
+       "avg_net": 0.06323,
+       "exposure_cagr": 0.1392,
+       "win_rate": 0.395,
+       "avg_hold": 42.46,
+       "rebalances": 36
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 0.2442,
+      "cagr": 0.045,
+      "max_drawdown": -0.5381,
+      "sharpe": 0.32,
+      "trades": 275,
+      "profit_factor": 1.13,
+      "avg_net": 0.02904,
+      "exposure_cagr": -0.0412,
+      "win_rate": 0.367,
+      "avg_hold": 43.92,
+      "rebalances": 60
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 0.3229,
+      "cagr": 0.058,
+      "max_drawdown": -0.5382,
+      "sharpe": 0.35,
+      "trades": 268,
+      "profit_factor": 1.109,
+      "avg_net": 0.02918,
+      "exposure_cagr": -0.043,
+      "win_rate": 0.362,
+      "avg_hold": 43.53,
+      "rebalances": 60
+     },
+     "stress": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 0.9936,
+      "cagr": 0.1201,
+      "max_drawdown": -0.6137,
+      "sharpe": 0.51,
+      "trades": 358,
+      "profit_factor": 1.229,
+      "avg_net": 0.01985,
+      "exposure_cagr": -0.0835,
+      "win_rate": 0.358,
+      "avg_hold": 39.63,
+      "rebalances": 73
+     },
+     "params": {
+      "g3_above": 0.1,
+      "top_k": 10
+     },
+     "label": "g3 > 10%、10 檔",
+     "is_reasons": [
+      "樣本內年化 14.5% 沒贏 0050 的 18.3%",
+      "樣本內前半年化 -5.2% 沒贏 0050 的 9.0%",
+      "樣本內 Sharpe 0.58 < 0050 的 1.14"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金）年化 5.8% < 0050 同期一半 11.6%",
+      "樣本外（2022 起新資金） Sharpe 0.35 < 0050 同期一半 0.48",
+      "樣本外（一路跑切 2022 後）年化 4.5% < 0050 同期一半 11.7%",
+      "樣本外（一路跑切 2022 後） Sharpe 0.32 < 0050 同期一半 0.49"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 2.0803,
+      "cagr": 0.2032,
+      "max_drawdown": -0.4433,
+      "sharpe": 0.77,
+      "trades": 627,
+      "profit_factor": 1.516,
+      "avg_net": 0.02908,
+      "exposure_cagr": -0.0523,
+      "win_rate": 0.386,
+      "avg_hold": 43.43,
+      "rebalances": 73
+     },
+     "halves": {
+      "first": {
+       "start": "2015-12-01",
+       "end": "2018-12-28",
+       "total_return": 0.0511,
+       "cagr": 0.0163,
+       "max_drawdown": -0.4433,
+       "sharpe": 0.19,
+       "trades": 325,
+       "profit_factor": 1.037,
+       "avg_net": 0.00105,
+       "exposure_cagr": -0.1818,
+       "win_rate": 0.357,
+       "avg_hold": 42.42,
+       "rebalances": 37
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 1.9566,
+       "cagr": 0.4366,
+       "max_drawdown": -0.3482,
+       "sharpe": 1.24,
+       "trades": 302,
+       "profit_factor": 1.88,
+       "avg_net": 0.05925,
+       "exposure_cagr": 0.1019,
+       "win_rate": 0.417,
+       "avg_hold": 44.52,
+       "rebalances": 36
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 1.3258,
+      "cagr": 0.1852,
+      "max_drawdown": -0.478,
+      "sharpe": 0.66,
+      "trades": 521,
+      "profit_factor": 1.402,
+      "avg_net": 0.04991,
+      "exposure_cagr": 0.0277,
+      "win_rate": 0.38,
+      "avg_hold": 45.4,
+      "rebalances": 60
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 1.4065,
+      "cagr": 0.1934,
+      "max_drawdown": -0.4798,
+      "sharpe": 0.68,
+      "trades": 508,
+      "profit_factor": 1.363,
+      "avg_net": 0.04808,
+      "exposure_cagr": 0.0178,
+      "win_rate": 0.372,
+      "avg_hold": 44.8,
+      "rebalances": 60
+     },
+     "stress": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.6767,
+      "cagr": 0.1758,
+      "max_drawdown": -0.474,
+      "sharpe": 0.69,
+      "trades": 630,
+      "profit_factor": 1.425,
+      "avg_net": 0.02447,
+      "exposure_cagr": -1.0,
+      "win_rate": 0.375,
+      "avg_hold": 43.35,
+      "rebalances": 73
+     },
+     "params": {
+      "g3_above": 0.1,
+      "top_k": 20
+     },
+     "label": "g3 > 10%、20 檔",
+     "is_reasons": [
+      "樣本內前半年化 1.6% 沒贏 0050 的 9.0%",
+      "樣本內 Sharpe 0.77 < 0050 的 1.14"
+     ],
+     "oos_reasons": [],
+     "main": true
+    },
+    {
+     "in_sample": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.2874,
+      "cagr": 0.1458,
+      "max_drawdown": -0.6093,
+      "sharpe": 0.58,
+      "trades": 357,
+      "profit_factor": 1.292,
+      "avg_net": 0.02773,
+      "exposure_cagr": -0.0309,
+      "win_rate": 0.373,
+      "avg_hold": 39.72,
+      "rebalances": 73
+     },
+     "halves": {
+      "first": {
+       "start": "2015-12-01",
+       "end": "2018-12-28",
+       "total_return": -0.1472,
+       "cagr": -0.0505,
+       "max_drawdown": -0.6093,
+       "sharpe": -0.03,
+       "trades": 190,
+       "profit_factor": 0.891,
+       "avg_net": -0.004,
+       "exposure_cagr": -0.1785,
+       "win_rate": 0.353,
+       "avg_hold": 37.42,
+       "rebalances": 37
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 1.7192,
+       "cagr": 0.3969,
+       "max_drawdown": -0.4535,
+       "sharpe": 1.09,
+       "trades": 167,
+       "profit_factor": 1.647,
+       "avg_net": 0.06382,
+       "exposure_cagr": 0.1444,
+       "win_rate": 0.395,
+       "avg_hold": 42.34,
+       "rebalances": 36
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 0.2686,
+      "cagr": 0.0491,
+      "max_drawdown": -0.5382,
+      "sharpe": 0.33,
+      "trades": 274,
+      "profit_factor": 1.138,
+      "avg_net": 0.03134,
+      "exposure_cagr": -0.0301,
+      "win_rate": 0.372,
+      "avg_hold": 44.01,
+      "rebalances": 60
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 0.3467,
+      "cagr": 0.0618,
+      "max_drawdown": -0.5381,
+      "sharpe": 0.36,
+      "trades": 266,
+      "profit_factor": 1.117,
+      "avg_net": 0.03011,
+      "exposure_cagr": -0.039,
+      "win_rate": 0.365,
+      "avg_hold": 43.7,
+      "rebalances": 60
+     },
+     "stress": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.0086,
+      "cagr": 0.1215,
+      "max_drawdown": -0.6137,
+      "sharpe": 0.51,
+      "trades": 357,
+      "profit_factor": 1.233,
+      "avg_net": 0.02037,
+      "exposure_cagr": -0.0807,
+      "win_rate": 0.359,
+      "avg_hold": 39.63,
+      "rebalances": 73
+     },
+     "params": {
+      "g3_above": 0.15,
+      "top_k": 10
+     },
+     "label": "g3 > 15%、10 檔",
+     "is_reasons": [
+      "樣本內年化 14.6% 沒贏 0050 的 18.3%",
+      "樣本內前半年化 -5.1% 沒贏 0050 的 9.0%",
+      "樣本內 Sharpe 0.58 < 0050 的 1.14"
+     ],
+     "oos_reasons": [
+      "樣本外（2022 起新資金）年化 6.2% < 0050 同期一半 11.6%",
+      "樣本外（2022 起新資金） Sharpe 0.36 < 0050 同期一半 0.48",
+      "樣本外（一路跑切 2022 後）年化 4.9% < 0050 同期一半 11.7%",
+      "樣本外（一路跑切 2022 後） Sharpe 0.33 < 0050 同期一半 0.49"
+     ],
+     "main": false
+    },
+    {
+     "in_sample": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.9785,
+      "cagr": 0.1966,
+      "max_drawdown": -0.4499,
+      "sharpe": 0.75,
+      "trades": 627,
+      "profit_factor": 1.497,
+      "avg_net": 0.03248,
+      "exposure_cagr": -0.003,
+      "win_rate": 0.386,
+      "avg_hold": 43.07,
+      "rebalances": 73
+     },
+     "halves": {
+      "first": {
+       "start": "2015-12-01",
+       "end": "2018-12-28",
+       "total_return": 0.0122,
+       "cagr": 0.004,
+       "max_drawdown": -0.4499,
+       "sharpe": 0.15,
+       "trades": 328,
+       "profit_factor": 1.004,
+       "avg_net": 0.00564,
+       "exposure_cagr": -0.1102,
+       "win_rate": 0.363,
+       "avg_hold": 41.86,
+       "rebalances": 37
+      },
+      "second": {
+       "start": "2019-01-02",
+       "end": "2021-12-30",
+       "total_return": 1.9613,
+       "cagr": 0.4373,
+       "max_drawdown": -0.348,
+       "sharpe": 1.24,
+       "trades": 299,
+       "profit_factor": 1.888,
+       "avg_net": 0.06192,
+       "exposure_cagr": 0.1216,
+       "win_rate": 0.411,
+       "avg_hold": 44.39,
+       "rebalances": 36
+      }
+     },
+     "oos_continuous": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 1.3164,
+      "cagr": 0.1843,
+      "max_drawdown": -0.4782,
+      "sharpe": 0.65,
+      "trades": 514,
+      "profit_factor": 1.406,
+      "avg_net": 0.05439,
+      "exposure_cagr": 0.0582,
+      "win_rate": 0.385,
+      "avg_hold": 45.69,
+      "rebalances": 60
+     },
+     "oos_new": {
+      "start": "2022-01-03",
+      "end": "2026-12-22",
+      "total_return": 1.3989,
+      "cagr": 0.1927,
+      "max_drawdown": -0.4798,
+      "sharpe": 0.67,
+      "trades": 505,
+      "profit_factor": 1.368,
+      "avg_net": 0.04966,
+      "exposure_cagr": 0.0278,
+      "win_rate": 0.374,
+      "avg_hold": 44.98,
+      "rebalances": 60
+     },
+     "stress": {
+      "start": "2015-12-01",
+      "end": "2021-12-30",
+      "total_return": 1.7091,
+      "cagr": 0.1781,
+      "max_drawdown": -0.4612,
+      "sharpe": 0.7,
+      "trades": 629,
+      "profit_factor": 1.439,
+      "avg_net": 0.02628,
+      "exposure_cagr": -1.0,
+      "win_rate": 0.378,
+      "avg_hold": 42.97,
+      "rebalances": 73
+     },
+     "params": {
+      "g3_above": 0.15,
+      "top_k": 20
+     },
+     "label": "g3 > 15%、20 檔",
+     "is_reasons": [
+      "樣本內前半年化 0.4% 沒贏 0050 的 9.0%",
+      "樣本內 Sharpe 0.75 < 0050 的 1.14"
+     ],
+     "oos_reasons": [],
+     "main": false
+    }
+   ],
+   "bench_0050": {
+    "in_sample": {
+     "start": "2015-12-01",
+     "end": "2021-12-30",
+     "total_return": 1.7831,
+     "cagr": 0.1833,
+     "max_drawdown": -0.2822,
+     "sharpe": 1.14
+    },
+    "halves": {
+     "first": {
+      "start": "2015-12-01",
+      "end": "2018-12-28",
+      "total_return": 0.3036,
+      "cagr": 0.0901,
+      "max_drawdown": -0.1599,
+      "sharpe": 0.69
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "total_return": 1.1767,
+      "cagr": 0.2968,
+      "max_drawdown": -0.2822,
+      "sharpe": 1.55
+     }
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "total_return": 1.8518,
+     "cagr": 0.2349,
+     "max_drawdown": -0.3396,
+     "sharpe": 0.98
+    },
+    "oos_new": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "total_return": 1.8191,
+     "cagr": 0.2321,
+     "max_drawdown": -0.3395,
+     "sharpe": 0.97
+    }
+   },
+   "pool_equal_weight": {
+    "in_sample": {
+     "start": "2015-12-11",
+     "end": "2021-12-30",
+     "total_return": 1.575,
+     "cagr": 0.1691,
+     "max_drawdown": -0.3433,
+     "sharpe": 0.86
+    },
+    "halves": {
+     "first": {
+      "start": "2015-12-11",
+      "end": "2018-12-28",
+      "total_return": 0.1001,
+      "cagr": 0.0318,
+      "max_drawdown": -0.3363,
+      "sharpe": 0.26
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "total_return": 1.3452,
+      "cagr": 0.3295,
+      "max_drawdown": -0.3433,
+      "sharpe": 1.36
+     }
+    },
+    "oos_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "total_return": 0.7258,
+     "cagr": 0.1161,
+     "max_drawdown": -0.4074,
+     "sharpe": 0.53
+    },
+    "note": "同標的池（拿掉金融業）等權，換股日收盤配置、持有到下一個換股日，收盤價、不計成本，只報告"
+   },
+   "breakout_corr": {
+    "in_sample": 0.711,
+    "all": 0.673,
+    "months_in_sample": 72,
+    "months_all": 132,
+    "source": "results/backtest.json 的 breakout、hold_0050 月底淨值（main 資料庫跑的）",
+    "note": "只報告，不判定"
+   },
+   "account": {
+    "conservative": {
+     "fraction": 0.2,
+     "with_s4": {
+      "sharpe": 1.237,
+      "max_drawdown": -0.356
+     },
+     "with_0050": {
+      "sharpe": 1.239,
+      "max_drawdown": -0.356
+     },
+     "corr_vs_rule": 0.066,
+     "reasons": [
+      "放進帳戶（20%）Sharpe 1.24 沒高於同比例放 0050 的 1.24"
+     ],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": false
+     }
+    },
+    "aggressive": {
+     "fraction": 0.3,
+     "with_s4": {
+      "sharpe": 1.213,
+      "max_drawdown": -0.3471
+     },
+     "with_0050": {
+      "sharpe": 1.235,
+      "max_drawdown": -0.347
+     },
+     "corr_vs_rule": 0.066,
+     "reasons": [
+      "放進帳戶（30%）Sharpe 1.21 沒高於同比例放 0050 的 1.24"
+     ],
+     "drawdown_caps": {
+      "25%": false,
+      "35%": true
+     }
+    }
+   },
+   "path_test": {
+    "runs": 0,
+    "note": "不適用：主選是 K＝20（E7 只對 K＝10）",
+    "reasons": []
+   },
+   "path_test_start_offset_reported_only": {
+    "runs": 0,
+    "note": "不適用（主選不是 K＝10）"
+   },
+   "stock_count": 1212,
+   "stock_count_with_e7_shifts": 1247,
+   "universe_rule_excluded": {
+    "rule": "已下市股票在 stocks 表的產業別是空的（download.py 從下市名單補的），原本的金融業、存託憑證排除抓不到：代號 91xx 一律當存託憑證，在排名前就拿掉（不是普通股）；產業別空白（沒有值或只有空白）而代號 28xx 的當金融業，跟金融業一樣在取前 250 名之後拿掉",
+    "stocks": [],
+    "note": "只報告，給人核對"
+   },
+   "blank_industry_in_pool": {
+    "stocks": [
+     {
+      "stock_id": "3068",
+      "name": "美磊科技股份有限公司",
+      "pool_signal_days": 5
+     },
+     {
+      "stock_id": "3299",
+      "name": "帛漢股份有限公司",
+      "pool_signal_days": 4
+     },
+     {
+      "stock_id": "3428",
+      "name": "光燿科技股份有限公司",
+      "pool_signal_days": 17
+     },
+     {
+      "stock_id": "3658",
+      "name": "漢民微測科技股份有限公司",
+      "pool_signal_days": 12
+     },
+     {
+      "stock_id": "3662",
+      "name": "樂陞科技股份有限公司",
+      "pool_signal_days": 11
+     },
+     {
+      "stock_id": "4180",
+      "name": "安成國際藥業股份有限公司",
+      "pool_signal_days": 3
+     },
+     {
+      "stock_id": "4947",
+      "name": "昂寶電子股份有限公司",
+      "pool_signal_days": 48
+     },
+     {
+      "stock_id": "5255",
+      "name": "美桀科技股份有限公司",
+      "pool_signal_days": 5
+     },
+     {
+      "stock_id": "5317",
+      "name": "凱美電機股份有限公司",
+      "pool_signal_days": 11
+     }
+    ],
+    "note": "產業別空白（多半是已下市）、曾進標的池的股票；不是 28xx 的下市金融股抓不到，給人核對"
+   },
+   "verdict": {
+    "pass": false,
+    "status": "不通過 → 移除",
+    "reasons": [
+     "樣本內前半年化 1.6% 沒贏 0050 的 9.0%",
+     "樣本內 Sharpe 0.77 < 0050 的 1.14",
+     "格點中位數那組（g3 > 10%、10 檔）樣本內沒過",
+     "主選的鄰居只有 0/2 組過樣本內（要過半）",
+     "放進帳戶（30%）Sharpe 1.21 沒高於同比例放 0050 的 1.24"
+    ],
+    "notes": [
+     "樣本外只拿來否決",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 20% 時最大跌幅 -36%，25% 上限不符；35% 上限不符",
+     "第 3 題未答，跌幅上限只報告：放進帳戶 30% 時最大跌幅 -35%，25% 上限不符；35% 上限符合"
+    ]
+   }
+  }
+ },
+ "summary": {
+  "S4": "不通過 → 移除"
+ },
+ "known_biases": [
+  "試驗次數：S4 格點 4 組（拿來挑）＋ 路徑測試 20 次（只有主選 K＝10 時，換股日錯開）＋ 原本起始日錯開的路徑測試 20 次（同參數，只報告）；同參數換成本、換基準只是報告。「月營收新高」前兩輪用同一種資料試過（已移除）",
+  "登記在任何結果出來之前修訂過一次（原登記 179e276，兩位審查後改換股日、E7、下市股產業別、凍結；修訂時沒有任何結果）",
+  "樣本內從 2015-12 起算（g12 要 24 個月營收，資料庫的月營收從 2013 年 12 月開始），比 E1 的 2015-01 短 11 個月，也少了 2015 年 4～8 月那段下跌",
+  "營收可用日用「公布月份 1 日 + 10 天」：多數公司更早公布（保守）；但 FinMind 的公布月份是整理過的（營收月份＋1 個月），不是實際申報日，遲報的公司也會被當成 11 日就知道；數值可能是事後更正過的，不一定是當時第一次公布的數字",
+  "金融業用現在的產業別判斷，不是當時的；已下市股票的產業別是空的，只靠代號 28xx 當金融業、91xx 當存託憑證排除，不是 28xx 的下市金融股（例如 58xx）抓不到（結果裡列了產業別空白、曾進標的池的股票）",
+  "50 萬、10～20 檔，每格 2.5～5 萬，幾乎每一筆都是零股：2020-10-26 以前零股只有盤後（14:30 撮合），之後的盤中零股也是 09:10 才第一次撮合，「零股用開盤價成交」本來就做不到，每邊加 0.2% 只是共識用來近似的估計",
+  "全額交割、處置股、注意股沒有歷史名單，可能買到實際上要預收款券或分盤交易的股票",
+  "限價成交只看開盤、最高、最低，不知道盤中先碰到哪個價；交割 T+2 不計，賣出的錢當天可以再買",
+  "持有中下市或長期停牌的股票照最後收盤價估值，賣掉之前一直佔一格",
+  "停牌日的均線用前一天收盤補；只報告的「起始日錯開」路徑測試，比較用的 0050 基準沒有跟著錯開（判定用的換股日錯開版本起點不動，0050 同一段）；E7 錯開換股日時營收沿用原換股日的（不更新）",
+  "同標的池等權基準用收盤價、不計成本；新高突破的相關係數用 results/backtest.json（main 資料庫跑的）",
+  "樣本外（2022 以後）的大盤走勢研究者已經看過，不是完全乾淨；這輪的規格是看過前兩輪結果後提的",
+  "E8 帳戶檢查用「每天固定比例」近似，實際帳戶的比例會飄；現行 ETF 規則的模擬含「被 1% 成交值上限截掉的買單隔天補買」（r3 登記後修改，S4 登記時已經是這樣）"
+ ],
+ "elapsed_seconds": 3
+}

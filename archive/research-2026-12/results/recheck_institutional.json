@@ -1,0 +1,469 @@
+{
+ "rechecks": {
+  "institutional": {
+   "name": "法人連續買超",
+   "best": {
+    "params": {
+     "pattern": "institutional",
+     "trail_ma": 50,
+     "max_stop": 0.1,
+     "opts": {
+      "days": 3,
+      "who": "trust"
+     }
+    },
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 2465982,
+     "total_return": 3.932,
+     "cagr": 0.2567,
+     "max_drawdown": -0.5255,
+     "sharpe": 0.83,
+     "trades": 262,
+     "win_rate": 0.344,
+     "profit_factor": 1.42,
+     "raw": {
+      "cagr": 0.2566837729601754,
+      "sharpe": 0.8275124270401675,
+      "profit_factor": 1.4196529326551666
+     }
+    },
+    "in_sample_halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "final": 769429,
+      "total_return": 0.5389,
+      "cagr": 0.1144,
+      "max_drawdown": -0.5145,
+      "sharpe": 0.5,
+      "trades": 154,
+      "win_rate": 0.331,
+      "profit_factor": 1.2,
+      "raw": {
+       "cagr": 0.11444156110133119,
+       "sharpe": 0.4970484850345601,
+       "profit_factor": 1.2028828365341113
+      }
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "final": 2465982,
+      "total_return": 2.172,
+      "cagr": 0.4707,
+      "max_drawdown": -0.5255,
+      "sharpe": 1.2,
+      "trades": 108,
+      "win_rate": 0.361,
+      "profit_factor": 1.54,
+      "raw": {
+       "cagr": 0.47073207353957014,
+       "sharpe": 1.19886702539362,
+       "profit_factor": 1.5446970055319036
+      }
+     }
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "final": 1383628,
+     "total_return": 1.7673,
+     "cagr": 0.2275,
+     "max_drawdown": -0.488,
+     "sharpe": 0.75,
+     "trades": 211,
+     "win_rate": 0.303,
+     "profit_factor": 1.42,
+     "raw": {
+      "cagr": 0.2274586832772647,
+      "sharpe": 0.7513384102091234,
+      "profit_factor": 1.4230088933143903
+     }
+    }
+   },
+   "status": "removed",
+   "status_reasons": [
+    "E3a：樣本內 Sharpe 0.828，要 ≥ 0050 同期的 0.978"
+   ],
+   "checks": {
+    "e3a_cagr_in_sample": {
+     "pass": true,
+     "text": "E3a：樣本內（2015～2021）年化 25.67%，要贏 0050 同期的 15.43%"
+    },
+    "e3a_cagr_first": {
+     "pass": true,
+     "text": "E3a：樣本內前半（2015～2018）年化 11.44%，要贏 0050 同期的 6.33%"
+    },
+    "e3a_cagr_second": {
+     "pass": true,
+     "text": "E3a：樣本內後半（2019～2021）年化 47.07%，要贏 0050 同期的 29.65%"
+    },
+    "e3a_pf": {
+     "pass": true,
+     "text": "E3a：樣本內獲利因子 1.420，要 ≥ 1.2"
+    },
+    "e3a_sharpe": {
+     "pass": false,
+     "text": "E3a：樣本內 Sharpe 0.828，要 ≥ 0050 同期的 0.978"
+    },
+    "e3a_trades": {
+     "pass": true,
+     "text": "E3a：樣本內 262 筆，要 ≥ 100 筆"
+    },
+    "e3a_trades_first": {
+     "pass": true,
+     "text": "E3a：樣本內前半（2015～2018） 154 筆，要 ≥ 25 筆"
+    },
+    "e3a_trades_second": {
+     "pass": true,
+     "text": "E3a：樣本內後半（2019～2021） 108 筆，要 ≥ 25 筆"
+    },
+    "e6_oos_fresh_pf": {
+     "pass": true,
+     "text": "E6：樣本外（2022 起新資金重跑）獲利因子 1.423，要 ≥ 1.1"
+    },
+    "e6_oos_fresh_cagr": {
+     "pass": true,
+     "text": "E6：樣本外（2022 起新資金重跑）年化 22.75%，要 ≥ 0050 同期 23.18% 的一半（11.59%）"
+    },
+    "e6_oos_fresh_sharpe": {
+     "pass": true,
+     "text": "E6：樣本外（2022 起新資金重跑） Sharpe 0.751，要 ≥ 0050 同期 0.974 的一半（0.487）"
+    },
+    "e6_oos_continuous_pf": {
+     "pass": true,
+     "text": "E6：樣本外（2015 一路跑、切 2022 以後）獲利因子 1.461，要 ≥ 1.1"
+    },
+    "e6_oos_continuous_cagr": {
+     "pass": true,
+     "text": "E6：樣本外（2015 一路跑、切 2022 以後）年化 20.00%，要 ≥ 0050 同期 23.48% 的一半（11.74%）"
+    },
+    "e6_oos_continuous_sharpe": {
+     "pass": true,
+     "text": "E6：樣本外（2015 一路跑、切 2022 以後） Sharpe 0.686，要 ≥ 0050 同期 0.983 的一半（0.491）"
+    },
+    "e4_stress_pf": {
+     "pass": true,
+     "text": "E4：個股滑價每邊 0.3%（零股部分另加每邊 0.2%）時樣本內獲利因子 1.353，要 ≥ 1.05"
+    }
+   },
+   "criteria": "第三輪共識：E3a 事件型＋兩種樣本外 E6＋E4 成本壓力；手續費不打折，零股部分（股數 ÷ 1000 的餘數）每邊另加 0.2%（含壓力測試和只報告的 0.5%）",
+   "costs": {
+    "commission_rate": 0.001425,
+    "commission_discount": 1.0,
+    "min_commission": 20,
+    "stock_tax": 0.003,
+    "etf_tax": 0.001,
+    "slippage": 0.001,
+    "odd_lot_extra": 0.002,
+    "board_lot": 1000,
+    "odd_lot_separate_order": false
+   },
+   "bench_0050": {
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 1361924,
+     "total_return": 1.7238,
+     "cagr": 0.1543,
+     "max_drawdown": -0.2819,
+     "sharpe": 0.98,
+     "trades": 0,
+     "win_rate": null,
+     "profit_factor": null,
+     "raw": {
+      "cagr": 0.15427457922460786,
+      "sharpe": 0.9784937652378146,
+      "profit_factor": null
+     }
+    },
+    "in_sample_halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "final": 638340,
+      "total_return": 0.2767,
+      "cagr": 0.0633,
+      "max_drawdown": -0.2093,
+      "sharpe": 0.5,
+      "trades": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "raw": {
+       "cagr": 0.06332617282347575,
+       "sharpe": 0.4985929165594278,
+       "profit_factor": null
+      }
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "final": 1361924,
+      "total_return": 1.1753,
+      "cagr": 0.2965,
+      "max_drawdown": -0.2819,
+      "sharpe": 1.55,
+      "trades": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "raw": {
+       "cagr": 0.2965445060797891,
+       "sharpe": 1.5468804524011925,
+       "profit_factor": null
+      }
+     }
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "final": 1408302,
+     "total_return": 1.8166,
+     "cagr": 0.2318,
+     "max_drawdown": -0.3391,
+     "sharpe": 0.97,
+     "trades": 0,
+     "win_rate": null,
+     "profit_factor": null,
+     "raw": {
+      "cagr": 0.23183500539897417,
+      "sharpe": 0.9738548298105182,
+      "profit_factor": null
+     }
+    },
+    "out_of_sample_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "final": 3906551,
+     "total_return": 1.8508,
+     "cagr": 0.2348,
+     "max_drawdown": -0.3394,
+     "sharpe": 0.98,
+     "trades": 0,
+     "win_rate": null,
+     "profit_factor": null,
+     "raw": {
+      "cagr": 0.23483024208417635,
+      "sharpe": 0.9828574552640992,
+      "profit_factor": null
+     }
+    }
+   },
+   "engine_fixes": {
+    "delist_exit": true,
+    "ma_traded_days": true,
+    "cash_floor": true
+   },
+   "out_of_sample_continuous": {
+    "start": "2022-01-03",
+    "end": "2026-12-22",
+    "final": 6025940,
+    "total_return": 1.4727,
+    "cagr": 0.2,
+    "max_drawdown": -0.4788,
+    "sharpe": 0.69,
+    "trades": 221,
+    "win_rate": 0.312,
+    "profit_factor": 1.46,
+    "raw": {
+     "cagr": 0.1999592198595448,
+     "sharpe": 0.6856957224830772,
+     "profit_factor": 1.4606797023129767
+    }
+   },
+   "cost_stress": {
+    "slippage": 0.003,
+    "odd_lot_extra": 0.002,
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 2031544,
+     "total_return": 3.0631,
+     "cagr": 0.2223,
+     "max_drawdown": -0.5368,
+     "sharpe": 0.75,
+     "trades": 262,
+     "win_rate": 0.317,
+     "profit_factor": 1.35,
+     "raw": {
+      "cagr": 0.22229353483769154,
+      "sharpe": 0.7485948629965333,
+      "profit_factor": 1.3525220369549042
+     }
+    }
+   },
+   "cost_extra_report_only": {
+    "slippage": 0.005,
+    "odd_lot_extra": 0.002,
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 1666132,
+     "total_return": 2.3323,
+     "cagr": 0.1881,
+     "max_drawdown": -0.5502,
+     "sharpe": 0.67,
+     "trades": 262,
+     "win_rate": 0.305,
+     "profit_factor": 1.29,
+     "raw": {
+      "cagr": 0.18807911768029362,
+      "sharpe": 0.6679289304969745,
+      "profit_factor": 1.2864155668109065
+     }
+    }
+   },
+   "note": "第三輪移除後用同一組參數重驗（資料品質檢查，不是改版；算進試驗次數）；引擎明確用 R5_FIXES（r5 登記 out_of_scope）",
+   "checked_at": "2026-12-23T05:18:43+00:00",
+   "data_through": "2026-12-22",
+   "legacy_engine_report_only": {
+    "engine_fixes": {
+     "delist_exit": false,
+     "ma_traded_days": false,
+     "cash_floor": false
+    },
+    "costs": {
+     "commission_rate": 0.001425,
+     "commission_discount": 1.0,
+     "min_commission": 20,
+     "stock_tax": 0.003,
+     "etf_tax": 0.001,
+     "slippage": 0.001,
+     "odd_lot_extra": 0.002,
+     "board_lot": 1000,
+     "odd_lot_separate_order": false
+    },
+    "note": "只報告、不參與判定：同一份資料、同一套成本（RECHECK_COSTS），只換成修正前的引擎開關（F3a 跟著成本，兩邊都有）。跟上面比＝引擎修正的差；跟 removal_snapshot 比＝補完的法人資料（和成本）的差",
+    "in_sample": {
+     "start": "2015-01-05",
+     "end": "2021-12-30",
+     "final": 2066719,
+     "total_return": 3.1334,
+     "cagr": 0.2253,
+     "max_drawdown": -0.526,
+     "sharpe": 0.76,
+     "trades": 263,
+     "win_rate": 0.346,
+     "profit_factor": 1.36,
+     "raw": {
+      "cagr": 0.2253014404858087,
+      "sharpe": 0.7619840029890247,
+      "profit_factor": 1.3556565451289042
+     }
+    },
+    "in_sample_halves": {
+     "first": {
+      "start": "2015-01-05",
+      "end": "2018-12-28",
+      "final": 803246,
+      "total_return": 0.6065,
+      "cagr": 0.1266,
+      "max_drawdown": -0.4895,
+      "sharpe": 0.54,
+      "trades": 147,
+      "win_rate": 0.354,
+      "profit_factor": 1.27,
+      "raw": {
+       "cagr": 0.1265566114152623,
+       "sharpe": 0.5410700512044393,
+       "profit_factor": 1.2697620376996612
+      }
+     },
+     "second": {
+      "start": "2019-01-02",
+      "end": "2021-12-30",
+      "final": 2066719,
+      "total_return": 1.5737,
+      "cagr": 0.3715,
+      "max_drawdown": -0.526,
+      "sharpe": 1.01,
+      "trades": 116,
+      "win_rate": 0.336,
+      "profit_factor": 1.4,
+      "raw": {
+       "cagr": 0.3715027334949135,
+       "sharpe": 1.0069723076686896,
+       "profit_factor": 1.4043061673712114
+      }
+     }
+    },
+    "out_of_sample": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "final": 731134,
+     "total_return": 0.4623,
+     "cagr": 0.0795,
+     "max_drawdown": -0.5403,
+     "sharpe": 0.4,
+     "trades": 226,
+     "win_rate": 0.292,
+     "profit_factor": 1.13,
+     "raw": {
+      "cagr": 0.07951403724629125,
+      "sharpe": 0.3986252934820843,
+      "profit_factor": 1.1280444952724569
+     }
+    },
+    "out_of_sample_continuous": {
+     "start": "2022-01-03",
+     "end": "2026-12-22",
+     "final": 2650010,
+     "total_return": 0.2975,
+     "cagr": 0.0538,
+     "max_drawdown": -0.5453,
+     "sharpe": 0.33,
+     "trades": 236,
+     "win_rate": 0.301,
+     "profit_factor": 1.17,
+     "raw": {
+      "cagr": 0.05383951637895912,
+      "sharpe": 0.3332118688749484,
+      "profit_factor": 1.1662143666187277
+     }
+    }
+   },
+   "removal_snapshot": {
+    "source": "git 71f37e7:results/backtest.json patterns.institutional（第三輪移除時）",
+    "data_through": "2026-12-17",
+    "engine": "修正前（LEGACY_FIXES）",
+    "costs": "引擎預設：手續費 6 折、零股不加收",
+    "in_sample": {
+     "cagr": 0.252,
+     "profit_factor": 1.4,
+     "sharpe": 0.82,
+     "trades": 261
+    },
+    "in_sample_halves": {
+     "first": {
+      "cagr": 0.1557,
+      "profit_factor": 1.32,
+      "trades": 145
+     },
+     "second": {
+      "cagr": 0.3985,
+      "profit_factor": 1.45,
+      "trades": 116
+     }
+    },
+    "out_of_sample": {
+     "cagr": 0.1044,
+     "profit_factor": 1.22,
+     "trades": 225
+    },
+    "out_of_sample_continuous": {
+     "cagr": 0.068,
+     "profit_factor": 1.23,
+     "trades": 235
+    },
+    "cost_stress_in_sample": {
+     "slippage": 0.003,
+     "cagr": 0.2345,
+     "profit_factor": 1.41,
+     "trades": 257
+    }
+   }
+  }
+ },
+ "data_source": "研究資料下載 run 51008763620（Artifact twswing-sqlite-research）"
+}
