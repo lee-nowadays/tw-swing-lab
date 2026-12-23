@@ -1,35 +1,59 @@
 name: 每日更新保險
 
-# 12/23 晚上 GitHub 沒觸發 18:30、19:30 的每日更新。這裡晚上再看三次：今天（台北）還沒有成功的每日更新就補跑一次
-# （不加 --force：已經跑完的話每日更新自己會直接結束；休市日它也會自己略過）。
+# 12/23：晚上 GitHub 沒觸發 18:30、19:30 的每日更新；而且沒抓到資料的那次也算「成功」。
+# 這裡晚上看三次資料庫：今天（台北）是交易日、還沒有完整更新過，就補跑一次每日更新（不加 --force）。
+# 23:40 那次如果還是沒有，推一則手機通知給你。休市日（週末、休市表、颱風假）不動。
 
 on:
   schedule:
     - cron: "10 12 * * 1-5"   # 台灣時間 20:10
     - cron: "10 14 * * 1-5"   # 22:10
-    - cron: "40 15 * * 1-5"   # 23:40
+    - cron: "40 15 * * 1-5"   # 23:40（最後一次：還沒好就推播）
   workflow_dispatch:
+    inputs:
+      final:
+        description: "當成最後一次（還沒好就推播）"
+        type: boolean
+        default: false
 
 permissions:
   actions: write
   contents: read
 
+concurrency:
+  group: daily-guard
+  cancel-in-progress: false
+
 jobs:
   guard:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
-      - name: 今天跑過了嗎
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e ".[web]"
+
+      - name: 今天的資料好了嗎
+        id: check
+        run: >-
+          python -m twswing.web.guard
+          ${{ (github.event.schedule == '40 15 * * 1-5' || inputs.final) && '--final' || '' }}
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 還沒好就補跑
+        if: ${{ steps.check.outputs.need == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          today=$(TZ=Asia/Taipei date +%F)
-          since=$(date -u -d "$today 18:00 +0800" +%Y-%m-%dT%H:%M:%SZ)   # 只算今晚 18:00 以後的（凌晨的是補前一天）
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?branch=main&created=>=$since&per_page=50" \
-            --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]')
-          ok=$(echo "$runs" | jq '[.[] | select(.c == "success")] | length')
-          busy=$(echo "$runs" | jq '[.[] | select(.s != "completed")] | length')
-          echo "今天（$today）每日更新：成功 $ok 次、還在跑 $busy 次" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$ok" -gt 0 ] || [ "$busy" -gt 0 ]; then exit 0; fi
+          busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=in_progress&per_page=5" --jq '.total_count')
+          queued=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=queued&per_page=5" --jq '.total_count')
+          if [ "$busy" -gt 0 ] || [ "$queued" -gt 0 ]; then echo "每日更新正在跑，不重複補跑" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/dispatches" -f ref=main -F "inputs[force]=false"
-          echo "### 今天還沒有成功的每日更新：已補跑一次" >> "$GITHUB_STEP_SUMMARY"
+          echo "### 已補跑一次每日更新" >> "$GITHUB_STEP_SUMMARY"

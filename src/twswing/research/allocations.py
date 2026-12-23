@@ -128,6 +128,26 @@ def _underwater(s: pd.Series) -> int:
     return longest
 
 
+def worst_windows(s: pd.Series, months=(3, 6, 12)) -> dict:
+    """最慘的連續 N 個月（任何起點，不限日曆年）：{"3": {"return", "start", "end"}, ...}。
+    12/23 審查：只看日曆年的「最慘一年」會漏掉跨年或年中的大跌（例如 2026 年 10～12 月）。"""
+    import numpy as np  # noqa: PLC0415
+
+    out = {}
+    idx = s.index
+    for n in months:
+        starts = idx - pd.DateOffset(months=n)
+        pos = np.searchsorted(idx.values, starts.values, side="right") - 1
+        ok = pos >= 0
+        if not ok.any():
+            continue
+        base = s.values[np.clip(pos, 0, None)]
+        ret = np.where(ok, s.values / base - 1, np.inf)
+        i = int(np.argmin(ret))
+        out[str(n)] = {"return": round(float(ret[i]), 4), "start": str(idx[pos[i]].date()), "end": str(idx[i].date())}
+    return out
+
+
 def describe(s: pd.Series) -> dict:
     ye = s.groupby(s.index.year).last()
     prev = pd.concat([pd.Series([s.iloc[0]], index=[ye.index[0] - 1]), ye]).shift(1).iloc[1:]
@@ -138,6 +158,7 @@ def describe(s: pd.Series) -> dict:
         "out_of_sample": _cagr_dd(s.loc[OOS_START:]),
         "all": _cagr_dd(s),
         "worst_year": {"year": int(years.idxmin()), "return": float(years.min())},
+        "worst_windows": worst_windows(s),
         "longest_underwater_days": _underwater(s),
         "recent_drop": None,
         "years": {str(k): float(v) for k, v in years.items()},
@@ -166,6 +187,8 @@ def stocks_plan() -> dict | None:
             d[k] = {"cagr": p[k]["cagr"], "max_drawdown": p[k]["max_drawdown"]}
     if d.get("recent_drop_dates"):
         d["recent_drop_dates"] = [x[:7] for x in d["recent_drop_dates"]]  # 月資料，只到月份
+    for w in (d.get("worst_windows") or {}).values():
+        w["start"], w["end"] = w["start"][:7], w["end"][:7]
     if bt.get("data_through"):
         d["data_through"] = bt["data_through"]
     d["note"] = "個股資料在完整回測裡，這裡讀它的結果；一年內最大跌幅和套牢時間用月資料算，會略少算。"
@@ -190,7 +213,8 @@ def main() -> None:
     out = {"rule": rule.to_dict(), "rule_id": rule_id(rule.to_dict()), "plans": plans, "fill_rule": fills,
            "fill_note": "隔天開盤賣舊的；新的掛限價＝訊號收盤價×(1+cap)，當天沒買到就再隔一天開盤直接買。"}
     RESULTS_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    keep = ("name", "all", "out_of_sample", "worst_year", "longest_underwater_days", "recent_drop", "recent_drop_dates", "data_through")
+    keep = ("name", "all", "out_of_sample", "worst_year", "worst_windows", "longest_underwater_days", "recent_drop",
+            "recent_drop_dates", "data_through")
     front = {"rule_id": out["rule_id"], "plans": {k: {f: v.get(f) for f in keep} for k, v in plans.items()},
              "fill_rule": fills.get("0.02")}
     FRONT_PATH.write_text(json.dumps(front, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

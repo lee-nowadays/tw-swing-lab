@@ -82,3 +82,21 @@ def test_real_sender_turns_errors_into_failures(eng, monkeypatch):
     assert push._send_one(SUB, {"title": "t"}, v) == 0
     from py_vapid import Vapid01
     assert isinstance(seen["key"], Vapid01)
+
+
+def test_guard_checks_database_not_run_status(eng, monkeypatch):
+    """12/23：保險流程看資料庫（last_run 完整）而不是執行有沒有成功；休市不動；最後一次還沒好就推播。"""
+    from twswing.web import guard
+
+    db.set_kv(eng, "tw_holidays", {"days": ["2026-12-25"]})
+    assert guard.check(eng, "2026-12-26")["why"] == "休市"  # 週六
+    assert guard.check(eng, "2026-12-25")["why"] == "休市"  # 休市表
+    assert guard.check(eng, "2026-12-24")["need"] is True
+    db.set_kv(eng, "last_run", {"date": "2026-12-24", "complete": True})
+    assert guard.check(eng, "2026-12-24")["need"] is False
+    push.subscribe(eng, SUB)
+    sent = []
+    r = guard.check(eng, "2026-12-28", final=True, sender=lambda s, p, v: sent.append(p) or 201)
+    assert r["need"] and r["push"]["sent"] == 1 and "12/28" in sent[0]["body"]
+    guard.check(eng, "2026-12-28", final=True, sender=lambda s, p, v: sent.append(p) or 201)
+    assert len(sent) == 1  # 同一天只推一次

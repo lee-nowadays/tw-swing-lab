@@ -22,6 +22,8 @@ from twswing.data.finmind import FinMindClient
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; tw-swing-lab daily)"}
 MARKET_IDS = ("TAIEX", "0050", "00631L")
 MIN_ROWS_RATIO = 0.9  # 家數少於上一個交易日的 90% 算不完整
+MIN_ROWS_RATIO_PREV = 0.9  # 資料庫的上一個交易日至少有今天 9 成的家數，才算完整的一天（停牌判斷用）
+JUMP_LIMIT = 0.105  # 漲跌幅限制 10%，多 0.5% 容忍四捨五入
 REVENUE_COVERAGE = 0.95  # 最新月營收家數不到普通股家數的 95% 算還沒收齊
 REVENUE_DEADLINE_DAY = 10
 # 參考價推出的除權息一天超過行情檔數的 20%（而且超過 50 筆）就當資料異常：
@@ -332,14 +334,19 @@ class Http:
 def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | None = None) -> pd.DataFrame:
     """參考價（收盤 − 漲跌）和前一天收盤不同，代表除權息、減資或分割：記成還原事件。
 
-    prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時，
-    只用日期剛好是 prev_day 的收盤：資料庫漏了一天時，拿兩天前的收盤比會把正常漲跌誤記成除權息。"""
+    prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時：
+    - 資料庫的 prev_day 是完整的一天（家數 ≥ 今天的 9 成）：前一筆收盤比 prev_day 舊的股票，是那幾天沒成交（停牌、
+      處置停止交易），參考價就是用那筆舊收盤算的，照樣比（12/23：停牌期間減資、分割，恢復交易那天以前會漏記）。
+    - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。"""
+    dated = [v for v in prev_close.values() if isinstance(v, (tuple, list))]
+    full_prev = (prev_day is not None and len(prices) > 0
+                 and sum(1 for d, _ in dated if str(d) == prev_day) >= MIN_ROWS_RATIO_PREV * len(prices))
     rows = []
     for r in prices.itertuples(index=False):
         ref, prev = getattr(r, "ref_price", None), prev_close.get(r.stock_id)
         if isinstance(prev, (tuple, list)):
             prev_date, prev = prev
-            if prev_day is not None and str(prev_date) != prev_day:
+            if prev_day is not None and str(prev_date) != prev_day and not (full_prev and str(prev_date) < prev_day):
                 continue
         if ref is None or pd.isna(ref) or not prev or ref <= 0:
             continue
@@ -347,6 +354,27 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
             rows.append({"stock_id": r.stock_id, "date": r.date, "kind": "reference",
                          "before_price": prev, "after_price": ref})
     return pd.DataFrame(rows, columns=["stock_id", "date", "kind", "before_price", "after_price"])
+
+
+def price_jumps(prices: pd.DataFrame, prev_close: dict, actions: pd.DataFrame | None = None,
+                limit: float = JUMP_LIMIT) -> list[dict]:
+    """收盤比前一筆收盤（有還原事件就比事件後的參考價）漲跌超過 limit 的股票。
+    台股一天漲跌限 10%，超過多半是漏記減資、分割，或資料錯；網站在資料狀態列出來給人看（12/23）。"""
+    after = {} if actions is None or actions.empty else dict(zip(actions["stock_id"], actions["after_price"]))
+    out = []
+    for r in prices.itertuples(index=False):
+        if r.stock_id == "TAIEX":
+            continue
+        prev = prev_close.get(r.stock_id)
+        prev = prev[1] if isinstance(prev, (tuple, list)) else prev
+        base = after.get(r.stock_id, prev)
+        if not base or pd.isna(r.close) or base <= 0:
+            continue
+        chg = r.close / base - 1
+        if abs(chg) > limit:
+            out.append({"stock_id": r.stock_id, "change": round(float(chg), 4), "close": float(r.close),
+                        "base": float(base)})
+    return sorted(out, key=lambda x: -abs(x["change"]))
 
 
 def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:
@@ -428,6 +456,14 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     actions = pd.concat([a for a in (actions, other) if not a.empty], ignore_index=True) if (
         not actions.empty or not other.empty) else other
 
+    jumps = price_jumps(quotes, prev_close, actions)
+    if jumps:
+        listed_new = [j for j in jumps if prev_close.get(j["stock_id"]) is None]
+        odd = [j for j in jumps if j not in listed_new]
+        if odd:
+            notes.append("單日漲跌超過 10%（可能漏記減資、分割或資料有錯，先人工看一下）："
+                         + "、".join(f"{j['stock_id']} {j['change'] * 100:+.0f}%" for j in odd[:10])
+                         + (f" 等 {len(odd)} 檔" if len(odd) > 10 else ""))
     stocks = quotes[quotes["stock_id"] != "TAIEX"][["stock_id", "name", "market"]].copy()
     return DayData(
         day=day,

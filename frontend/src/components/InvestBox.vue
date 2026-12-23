@@ -19,8 +19,14 @@
           <div v-if="groups.length > 1" class="names">
             <span v-for="n in g.names" :key="n" class="chip">{{ n }}</span>
           </div>
-          <div v-for="l in g.lines" :key="l.id" class="ln num"><b>{{ l.id }}</b>：約 {{ l.shares.toLocaleString("zh-TW") }} 股</div>
+          <div v-for="l in g.lines" :key="l.id" class="ln num"><b>{{ l.id }}</b>：{{ lotsText(l.shares) }}</div>
           <div class="muted small num">收盤 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・共 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ Math.round(g.left).toLocaleString("zh-TW") }} 元</div>
+          <!-- 12/23 審查：全部投入的選項是 100% 正二，兩倍槓桿的話要放在這裡，不是只在名詞解析 -->
+          <p v-if="levShare(g) > 0" class="lev small">{{ levText(g) }}</p>
+          <details v-if="g.lines.some((l) => l.shares > 0 && l.price > 0)" class="how small">
+            <summary>下單時怎麼填（張和零股要分開下）</summary>
+            <ol><li v-for="(t, i) in steps(g)" :key="i">{{ t }}</li></ol>
+          </details>
         </div>
       </div>
       <details v-if="cards.some((c) => c.cagr != null)" class="bt">
@@ -47,6 +53,7 @@ import { computed, onMounted, ref } from "vue";
 import { api } from "../api.js";
 import { settings } from "../settings.js";
 import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";
+import { buySteps, lotsText } from "../orders.js";
 import PLAN_STATS from "../plans.json";
 
 const props = defineProps({ target: { type: String, default: null }, stale: Boolean });
@@ -63,6 +70,19 @@ onMounted(async () => {
 const cards = computed(() => investPlans(Number(budget.value) || 0,
   { px: px.value, target: props.target, discount: settings.fee_discount, stats: PLAN_STATS.plans || {} }));
 const groups = computed(() => groupSame(cards.value));
+// 正二佔這一組花的錢多少（0～1）
+function levShare(g) {
+  const lev = g.lines.filter((l) => l.id === "00631L").reduce((a, l) => a + l.shares * (l.price || 0), 0);
+  const all = g.lines.reduce((a, l) => a + l.shares * (l.price || 0), 0);
+  return all > 0 ? lev / all : 0;
+}
+function levText(g) {
+  const w = levShare(g);
+  const head = w > 0.95 ? "這個配法全部是 00631L（正二，兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（正二，兩倍槓桿）`;
+  return `${head}：大盤一天跌 10%，它大約跌 20%；大盤上下震盪沒有方向時，它還會慢慢虧。回測裡最慘從高點跌掉四成以上。`;
+}
+const steps = (g) => g.lines.filter((l) => l.shares > 0 && l.price > 0)
+  .flatMap((l) => buySteps({ id: l.id, shares: l.shares, close: l.price, etf: true, day: "下一個交易日" }));
 const sameText = computed(() => {
   const ids = groups.value[0]?.lines.map((l) => l.id).join("、");
   return props.target === "0050"
@@ -78,6 +98,8 @@ const sameText = computed(() => {
 .cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 720px) { .cards:not(.one) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
 .ttl { font-size: var(--fs-title); }
+.lev { margin: 4px 0 0; color: var(--warn, #d29922); }
+.how ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .purpose { font-weight: 400; }
 .same { margin: 0; }
 .names { display: flex; flex-wrap: wrap; gap: 4px; }

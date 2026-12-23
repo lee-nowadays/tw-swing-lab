@@ -86,6 +86,14 @@ jobs:
         shell: bash
         run: python -m twswing.research.allocations | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: 和 main 凍結的結果比較（1 月重新驗證，見 docs/revalidate-2027-01.md）
+        if: ${{ steps.have.outputs.ok == 'true' && github.ref != 'refs/heads/main' }}
+        continue-on-error: true
+        run: |
+          git fetch -q --depth=1 origin main
+          git show origin/main:results/backtest.json > /tmp/frozen.json
+          python scripts/compare_backtest.py /tmp/frozen.json results/backtest.json | tee -a "$GITHUB_STEP_SUMMARY"
+
       # main 上的回測結果和 config/strategy.json 凍結（1 月重新驗證後才換）。
       # 12/22「下載資料」只壓縮沒抓新資料也觸發了這裡，所以 main 一律不存。
       - name: main 上不存結果（凍結）

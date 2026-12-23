@@ -15,6 +15,23 @@
         "year": 2022,
         "return": -0.2432
       },
+      "worst_windows": {
+        "3": {
+          "return": -0.3167,
+          "start": "2019-12-19",
+          "end": "2020-03-19"
+        },
+        "6": {
+          "return": -0.2969,
+          "start": "2026-06-15",
+          "end": "2026-12-15"
+        },
+        "12": {
+          "return": -0.2648,
+          "start": "2022-01-04",
+          "end": "2023-01-04"
+        }
+      },
       "longest_underwater_days": 708,
       "recent_drop": -0.3781,
       "recent_drop_dates": [
@@ -36,6 +53,23 @@
       "worst_year": {
         "year": 2022,
         "return": -0.2551
+      },
+      "worst_windows": {
+        "3": {
+          "return": -0.3333,
+          "start": "2019-12-19",
+          "end": "2020-03-19"
+        },
+        "6": {
+          "return": -0.3315,
+          "start": "2026-06-15",
+          "end": "2026-12-15"
+        },
+        "12": {
+          "return": -0.2774,
+          "start": "2022-01-04",
+          "end": "2023-01-04"
+        }
       },
       "longest_underwater_days": 695,
       "recent_drop": -0.4102,
@@ -59,6 +93,23 @@
         "year": 2022,
         "return": -0.2732
       },
+      "worst_windows": {
+        "3": {
+          "return": -0.3584,
+          "start": "2019-12-19",
+          "end": "2020-03-19"
+        },
+        "6": {
+          "return": -0.3763,
+          "start": "2026-06-15",
+          "end": "2026-12-15"
+        },
+        "12": {
+          "return": -0.2963,
+          "start": "2022-01-04",
+          "end": "2023-01-04"
+        }
+      },
       "longest_underwater_days": 672,
       "recent_drop": -0.4516,
       "recent_drop_dates": [
@@ -81,6 +132,23 @@
         "year": 2022,
         "return": -0.2137
       },
+      "worst_windows": {
+        "3": {
+          "return": -0.2752,
+          "start": "2019-12-19",
+          "end": "2020-03-19"
+        },
+        "6": {
+          "return": -0.2553,
+          "start": "2022-04-13",
+          "end": "2022-10-13"
+        },
+        "12": {
+          "return": -0.264,
+          "start": "2021-10-25",
+          "end": "2022-10-25"
+        }
+      },
       "longest_underwater_days": 749,
       "recent_drop": -0.2751,
       "recent_drop_dates": [
@@ -102,6 +170,23 @@
       "worst_year": {
         "year": 2022,
         "return": -0.2667
+      },
+      "worst_windows": {
+        "3": {
+          "return": -0.3665,
+          "start": "2026-09",
+          "end": "2026-12"
+        },
+        "6": {
+          "return": -0.4032,
+          "start": "2026-06",
+          "end": "2026-12"
+        },
+        "12": {
+          "return": -0.3121,
+          "start": "2021-06",
+          "end": "2022-06"
+        }
       },
       "longest_underwater_days": 945,
       "recent_drop": -0.4136,

@@ -281,3 +281,16 @@ export function twUpdateLine({ date, expected, failedAt = "", failedText = "", n
   if (overdue) return `台股 ${md(expected)} 晚上的自動更新沒有成功：現在看到的是 ${md(date)} 收盤的資料。${next}。`;
   return `台股 ${md(expected)} 的收盤資料還在更新：現在看到的是 ${md(date)} 收盤，晚上 10 點前會更新到。`;
 }
+
+
+// 最慘的連續 3、6、12 個月（plans.json 的 worst_windows；12/23 審查：只看日曆年會漏掉跨年、年中的大跌）。
+// 舊的 plans.json 沒有這欄時退回「某年整年」。
+export function worstText(p) {
+  const w = p?.worst_windows;
+  if (w && (w["3"] || w["12"])) {
+    const part = (n) => (w[n] ? `連續 ${n} 個月最多跌 ${Math.abs(w[n].return * 100).toFixed(0)}%` : "");
+    return [part("3"), part("6"), part("12")].filter(Boolean).join("、");
+  }
+  if (p?.worst_year) return `${p.worst_year.year} 年整年 ${(p.worst_year.return * 100).toFixed(0)}%`;
+  return "";
+}
