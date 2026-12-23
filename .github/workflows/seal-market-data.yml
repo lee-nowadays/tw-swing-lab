@@ -1,0 +1,39 @@
+name: 行情檔加密（一次性）
+
+# 12/23 使用者同意：data/market 的行情檔（有一部分來自 FinMind）不再以明碼放在公開 repo。
+# 只在 r18-market-data 分支、這個檔改動時跑一次：加密成 *.csv.enc、確認解開後一字不差、拿掉明碼、推回分支。
+
+on:
+  push:
+    branches: [r18-market-data]
+    paths: [".github/workflows/seal-market-data.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  seal:
+    if: github.ref == 'refs/heads/r18-market-data'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 加密、核對、拿掉明碼
+        env:
+          MARKET_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          test -f data/market/prices.csv || { echo "已經加密過了"; exit 0; }
+          sha256sum data/market/*.csv | tee before.txt
+          bash scripts/market_data.sh seal
+          mkdir -p /tmp/chk && cp data/market/*.csv.enc /tmp/chk/
+          for f in prices corporate_actions us_prices; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "/tmp/chk/$f.csv.enc" -out "/tmp/chk/$f.csv" -pass env:MARKET_KEY
+            cmp "/tmp/chk/$f.csv" "data/market/$f.csv"
+          done
+          echo "解開後一字不差" >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q --cached data/market/prices.csv data/market/corporate_actions.csv data/market/us_prices.csv
+          git add data/market/*.csv.enc
+          git commit -qm "行情檔改成只放加密版（data/market/*.csv.enc）"
+          git push origin HEAD:r18-market-data
