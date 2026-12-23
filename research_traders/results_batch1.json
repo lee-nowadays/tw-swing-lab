@@ -1,0 +1,3702 @@
+{
+ "BASE": {
+  "SPY": {
+   "buy_hold": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.68,
+     "mdd": -55.2,
+     "sharpe": 0.53
+    },
+    "is": {
+     "cagr": 8.36,
+     "mdd": -55.2,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 10.06,
+     "mdd": -24.5,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": 8.68,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  },
+  "QQQ": {
+   "buy_hold": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.57,
+     "mdd": -70.4,
+     "sharpe": 0.53
+    },
+    "is": {
+     "cagr": 10.34,
+     "mdd": -70.4,
+     "sharpe": 0.52
+    },
+    "oos": {
+     "cagr": 11.55,
+     "mdd": -34.8,
+     "sharpe": 0.58
+    },
+    "cagr_cost2x": 10.57,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  },
+  "TW": {
+   "0050_hold": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 21.59,
+     "mdd": -34.0,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 19.83,
+     "mdd": -28.2,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 23.79,
+     "mdd": -34.0,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 21.59,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   },
+   "site_rule": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    },
+    "is": {
+     "cagr": 37.56,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 33.37,
+     "mdd": -45.1,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 34.82,
+    "changes": 14,
+    "changes_per_year": 1.3,
+    "exposure": 100.0
+   }
+  },
+  "SSO": {
+   "buy_hold_synthetic_before_listing": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.25,
+     "mdd": -84.7,
+     "sharpe": 0.45
+    },
+    "is": {
+     "cagr": 10.06,
+     "mdd": -84.7,
+     "sharpe": 0.44
+    },
+    "oos": {
+     "cagr": 11.05,
+     "mdd": -46.7,
+     "sharpe": 0.48
+    },
+    "cagr_cost2x": 10.25,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  },
+  "UPRO": {
+   "buy_hold_synthetic_before_listing": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.96,
+     "mdd": -96.6,
+     "sharpe": 0.44
+    },
+    "is": {
+     "cagr": 8.84,
+     "mdd": -96.6,
+     "sharpe": 0.44
+    },
+    "oos": {
+     "cagr": 9.47,
+     "mdd": -63.9,
+     "sharpe": 0.43
+    },
+    "cagr_cost2x": 8.96,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  },
+  "QLD": {
+   "buy_hold_synthetic_before_listing": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 11.26,
+     "mdd": -95.0,
+     "sharpe": 0.46
+    },
+    "is": {
+     "cagr": 11.29,
+     "mdd": -95.0,
+     "sharpe": 0.46
+    },
+    "oos": {
+     "cagr": 11.11,
+     "mdd": -63.1,
+     "sharpe": 0.46
+    },
+    "cagr_cost2x": 11.26,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  },
+  "TQQQ": {
+   "buy_hold_synthetic_before_listing": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.46,
+     "mdd": -99.6,
+     "sharpe": 0.46
+    },
+    "is": {
+     "cagr": 6.77,
+     "mdd": -99.6,
+     "sharpe": 0.46
+    },
+    "oos": {
+     "cagr": 5.15,
+     "mdd": -81.0,
+     "sharpe": 0.42
+    },
+    "cagr_cost2x": 6.46,
+    "changes": 0,
+    "changes_per_year": 0.0,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T01": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.69,
+     "mdd": -24.9,
+     "sharpe": 0.63
+    },
+    "is": {
+     "cagr": 6.66,
+     "mdd": -24.9,
+     "sharpe": 0.64
+    },
+    "oos": {
+     "cagr": 6.8,
+     "mdd": -18.7,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": 6.0,
+    "changes": 168,
+    "changes_per_year": 6.5,
+    "exposure": 74.5
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    },
+    "is": {
+     "cagr": 8.18,
+     "mdd": -27.0,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 11.01,
+     "mdd": -19.6,
+     "sharpe": 0.74
+    },
+    "cagr_cost2x": 7.97,
+    "changes": 178,
+    "changes_per_year": 6.9,
+    "exposure": 74.1
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 17.77,
+     "mdd": -27.3,
+     "sharpe": 1.06
+    },
+    "is": {
+     "cagr": 14.79,
+     "mdd": -17.9,
+     "sharpe": 1.1
+    },
+    "oos": {
+     "cagr": 21.54,
+     "mdd": -27.3,
+     "sharpe": 1.06
+    },
+    "cagr_cost2x": 16.3,
+    "changes": 56,
+    "changes_per_year": 5.3,
+    "exposure": 78.7
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 31.88,
+     "mdd": -48.9,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 33.31,
+     "mdd": -36.3,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 30.13,
+     "mdd": -48.9,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": 28.6,
+    "changes": 56,
+    "changes_per_year": 5.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T01b": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.39,
+     "mdd": -22.1,
+     "sharpe": 0.76
+    },
+    "is": {
+     "cagr": 8.54,
+     "mdd": -22.1,
+     "sharpe": 0.78
+    },
+    "oos": {
+     "cagr": 7.77,
+     "mdd": -16.5,
+     "sharpe": 0.68
+    },
+    "cagr_cost2x": 8.22,
+    "changes": 40,
+    "changes_per_year": 1.5,
+    "exposure": 73.7
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 9.55,
+     "mdd": -27.1,
+     "sharpe": 0.67
+    },
+    "is": {
+     "cagr": 9.15,
+     "mdd": -27.1,
+     "sharpe": 0.65
+    },
+    "oos": {
+     "cagr": 11.26,
+     "mdd": -17.4,
+     "sharpe": 0.75
+    },
+    "cagr_cost2x": 9.3,
+    "changes": 58,
+    "changes_per_year": 2.2,
+    "exposure": 73.5
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 20.02,
+     "mdd": -23.9,
+     "sharpe": 1.17
+    },
+    "is": {
+     "cagr": 17.0,
+     "mdd": -12.4,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 23.84,
+     "mdd": -23.9,
+     "sharpe": 1.16
+    },
+    "cagr_cost2x": 19.64,
+    "changes": 14,
+    "changes_per_year": 1.3,
+    "exposure": 79.7
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    },
+    "is": {
+     "cagr": 37.56,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 33.37,
+     "mdd": -45.1,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 34.82,
+    "changes": 14,
+    "changes_per_year": 1.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T02": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.65,
+     "mdd": -24.6,
+     "sharpe": 0.67
+    },
+    "is": {
+     "cagr": 8.69,
+     "mdd": -22.5,
+     "sharpe": 0.76
+    },
+    "oos": {
+     "cagr": 3.36,
+     "mdd": -24.6,
+     "sharpe": 0.32
+    },
+    "cagr_cost2x": 7.5,
+    "changes": 37,
+    "changes_per_year": 1.4,
+    "exposure": 75.4
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.62,
+     "mdd": -28.6,
+     "sharpe": 0.7
+    },
+    "is": {
+     "cagr": 10.45,
+     "mdd": -28.6,
+     "sharpe": 0.7
+    },
+    "oos": {
+     "cagr": 11.32,
+     "mdd": -19.9,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 10.42,
+    "changes": 46,
+    "changes_per_year": 1.8,
+    "exposure": 72.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 17.39,
+     "mdd": -28.2,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 13.28,
+     "mdd": -28.2,
+     "sharpe": 0.91
+    },
+    "oos": {
+     "cagr": 22.65,
+     "mdd": -27.5,
+     "sharpe": 1.05
+    },
+    "cagr_cost2x": 16.97,
+    "changes": 16,
+    "changes_per_year": 1.5,
+    "exposure": 80.0
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 31.2,
+     "mdd": -52.1,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 31.9,
+     "mdd": -52.1,
+     "sharpe": 1.06
+    },
+    "oos": {
+     "cagr": 30.35,
+     "mdd": -49.3,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": 30.27,
+    "changes": 16,
+    "changes_per_year": 1.5,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T03": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.37,
+     "mdd": -33.7,
+     "sharpe": 0.68
+    },
+    "is": {
+     "cagr": 8.37,
+     "mdd": -33.7,
+     "sharpe": 0.69
+    },
+    "oos": {
+     "cagr": 8.35,
+     "mdd": -18.8,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": 8.26,
+    "changes": 25,
+    "changes_per_year": 1.0,
+    "exposure": 73.7
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 11.51,
+     "mdd": -28.6,
+     "sharpe": 0.73
+    },
+    "is": {
+     "cagr": 11.38,
+     "mdd": -28.6,
+     "sharpe": 0.74
+    },
+    "oos": {
+     "cagr": 12.04,
+     "mdd": -22.8,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": 11.37,
+    "changes": 32,
+    "changes_per_year": 1.2,
+    "exposure": 74.1
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 14.39,
+     "mdd": -28.2,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 12.66,
+     "mdd": -28.2,
+     "sharpe": 0.87
+    },
+    "oos": {
+     "cagr": 16.56,
+     "mdd": -27.5,
+     "sharpe": 0.79
+    },
+    "cagr_cost2x": 14.16,
+    "changes": 9,
+    "changes_per_year": 0.9,
+    "exposure": 80.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 28.49,
+     "mdd": -52.1,
+     "sharpe": 0.86
+    },
+    "is": {
+     "cagr": 31.7,
+     "mdd": -52.1,
+     "sharpe": 1.06
+    },
+    "oos": {
+     "cagr": 24.65,
+     "mdd": -49.5,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 27.97,
+    "changes": 9,
+    "changes_per_year": 0.9,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T04": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.21,
+     "mdd": -18.9,
+     "sharpe": 0.79
+    },
+    "is": {
+     "cagr": 8.14,
+     "mdd": -18.9,
+     "sharpe": 0.79
+    },
+    "oos": {
+     "cagr": 8.52,
+     "mdd": -12.5,
+     "sharpe": 0.79
+    },
+    "cagr_cost2x": 7.88,
+    "changes": 80,
+    "changes_per_year": 3.1,
+    "exposure": 69.8
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.16,
+     "mdd": -29.6,
+     "sharpe": 0.72
+    },
+    "is": {
+     "cagr": 9.59,
+     "mdd": -29.6,
+     "sharpe": 0.69
+    },
+    "oos": {
+     "cagr": 12.6,
+     "mdd": -14.0,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": 9.86,
+    "changes": 70,
+    "changes_per_year": 2.7,
+    "exposure": 69.6
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 16.66,
+     "mdd": -21.9,
+     "sharpe": 1.03
+    },
+    "is": {
+     "cagr": 11.97,
+     "mdd": -21.9,
+     "sharpe": 0.95
+    },
+    "oos": {
+     "cagr": 22.71,
+     "mdd": -21.3,
+     "sharpe": 1.14
+    },
+    "cagr_cost2x": 15.68,
+    "changes": 38,
+    "changes_per_year": 3.6,
+    "exposure": 73.1
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 31.44,
+     "mdd": -41.7,
+     "sharpe": 0.98
+    },
+    "is": {
+     "cagr": 30.5,
+     "mdd": -35.5,
+     "sharpe": 1.12
+    },
+    "oos": {
+     "cagr": 32.62,
+     "mdd": -41.7,
+     "sharpe": 0.9
+    },
+    "cagr_cost2x": 29.23,
+    "changes": 38,
+    "changes_per_year": 3.6,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T05": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 8.48,
+     "mdd": -33.7,
+     "sharpe": 0.66
+    },
+    "is": {
+     "cagr": 8.38,
+     "mdd": -33.7,
+     "sharpe": 0.66
+    },
+    "oos": {
+     "cagr": 8.91,
+     "mdd": -18.8,
+     "sharpe": 0.67
+    },
+    "cagr_cost2x": 8.42,
+    "changes": 15,
+    "changes_per_year": 0.6,
+    "exposure": 76.3
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.9,
+     "mdd": -30.1,
+     "sharpe": 0.68
+    },
+    "is": {
+     "cagr": 10.77,
+     "mdd": -30.1,
+     "sharpe": 0.7
+    },
+    "oos": {
+     "cagr": 11.44,
+     "mdd": -22.8,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": 10.78,
+    "changes": 27,
+    "changes_per_year": 1.0,
+    "exposure": 76.4
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 14.65,
+     "mdd": -34.7,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 10.54,
+     "mdd": -34.7,
+     "sharpe": 0.76
+    },
+    "oos": {
+     "cagr": 19.92,
+     "mdd": -27.5,
+     "sharpe": 0.9
+    },
+    "cagr_cost2x": 14.32,
+    "changes": 13,
+    "changes_per_year": 1.2,
+    "exposure": 73.5
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 28.0,
+     "mdd": -55.1,
+     "sharpe": 0.84
+    },
+    "is": {
+     "cagr": 31.06,
+     "mdd": -52.1,
+     "sharpe": 1.05
+    },
+    "oos": {
+     "cagr": 24.32,
+     "mdd": -55.1,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": 27.25,
+    "changes": 13,
+    "changes_per_year": 1.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T06": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.14,
+     "mdd": -26.0,
+     "sharpe": 0.33
+    },
+    "is": {
+     "cagr": 3.1,
+     "mdd": -26.0,
+     "sharpe": 0.33
+    },
+    "oos": {
+     "cagr": 3.3,
+     "mdd": -13.6,
+     "sharpe": 0.36
+    },
+    "cagr_cost2x": 0.98,
+    "changes": 549,
+    "changes_per_year": 21.2,
+    "exposure": 50.4
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.57,
+     "mdd": -52.8,
+     "sharpe": 0.24
+    },
+    "is": {
+     "cagr": 2.7,
+     "mdd": -52.8,
+     "sharpe": 0.25
+    },
+    "oos": {
+     "cagr": 2.01,
+     "mdd": -22.8,
+     "sharpe": 0.21
+    },
+    "cagr_cost2x": 0.53,
+    "changes": 519,
+    "changes_per_year": 20.0,
+    "exposure": 51.0
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 8.32,
+     "mdd": -22.5,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 8.13,
+     "mdd": -11.7,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 8.57,
+     "mdd": -22.5,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": 3.0,
+    "changes": 225,
+    "changes_per_year": 21.3,
+    "exposure": 51.7
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 23.49,
+     "mdd": -45.8,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 27.53,
+     "mdd": -30.4,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 18.7,
+     "mdd": -45.8,
+     "sharpe": 0.67
+    },
+    "cagr_cost2x": 11.63,
+    "changes": 225,
+    "changes_per_year": 21.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T07": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.64,
+     "mdd": -23.6,
+     "sharpe": 0.56
+    },
+    "is": {
+     "cagr": 4.98,
+     "mdd": -23.6,
+     "sharpe": 0.5
+    },
+    "oos": {
+     "cagr": 8.51,
+     "mdd": -14.7,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": 4.81,
+    "changes": 206,
+    "changes_per_year": 8.0,
+    "exposure": 62.3
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.72,
+     "mdd": -44.6,
+     "sharpe": 0.52
+    },
+    "is": {
+     "cagr": 5.66,
+     "mdd": -44.6,
+     "sharpe": 0.45
+    },
+    "oos": {
+     "cagr": 11.34,
+     "mdd": -15.0,
+     "sharpe": 0.87
+    },
+    "cagr_cost2x": 5.9,
+    "changes": 200,
+    "changes_per_year": 7.7,
+    "exposure": 58.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 11.38,
+     "mdd": -34.1,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 8.67,
+     "mdd": -23.4,
+     "sharpe": 0.78
+    },
+    "oos": {
+     "cagr": 14.81,
+     "mdd": -34.1,
+     "sharpe": 0.89
+    },
+    "cagr_cost2x": 8.86,
+    "changes": 102,
+    "changes_per_year": 9.7,
+    "exposure": 64.4
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 25.6,
+     "mdd": -51.8,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 28.7,
+     "mdd": -39.2,
+     "sharpe": 1.13
+    },
+    "oos": {
+     "cagr": 21.88,
+     "mdd": -51.8,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 19.97,
+    "changes": 102,
+    "changes_per_year": 9.7,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T08": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.44,
+     "mdd": -21.1,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 6.67,
+     "mdd": -19.1,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 5.47,
+     "mdd": -21.1,
+     "sharpe": 0.52
+    },
+    "cagr_cost2x": 5.84,
+    "changes": 148,
+    "changes_per_year": 5.7,
+    "exposure": 73.0
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.01,
+     "mdd": -32.7,
+     "sharpe": 0.52
+    },
+    "is": {
+     "cagr": 7.36,
+     "mdd": -32.7,
+     "sharpe": 0.55
+    },
+    "oos": {
+     "cagr": 5.5,
+     "mdd": -24.1,
+     "sharpe": 0.43
+    },
+    "cagr_cost2x": 6.36,
+    "changes": 156,
+    "changes_per_year": 6.0,
+    "exposure": 69.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 15.97,
+     "mdd": -23.5,
+     "sharpe": 1.03
+    },
+    "is": {
+     "cagr": 11.46,
+     "mdd": -18.5,
+     "sharpe": 0.94
+    },
+    "oos": {
+     "cagr": 21.78,
+     "mdd": -23.5,
+     "sharpe": 1.15
+    },
+    "cagr_cost2x": 14.53,
+    "changes": 56,
+    "changes_per_year": 5.3,
+    "exposure": 71.9
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 31.23,
+     "mdd": -45.6,
+     "sharpe": 0.99
+    },
+    "is": {
+     "cagr": 30.49,
+     "mdd": -33.3,
+     "sharpe": 1.14
+    },
+    "oos": {
+     "cagr": 32.16,
+     "mdd": -45.6,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 27.99,
+    "changes": 56,
+    "changes_per_year": 5.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T09": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 0.2,
+     "mdd": -52.2,
+     "sharpe": 0.08
+    },
+    "is": {
+     "cagr": 0.32,
+     "mdd": -52.2,
+     "sharpe": 0.09
+    },
+    "oos": {
+     "cagr": -0.31,
+     "mdd": -23.6,
+     "sharpe": 0.03
+    },
+    "cagr_cost2x": -2.31,
+    "changes": 654,
+    "changes_per_year": 25.2,
+    "exposure": 60.8
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 1.08,
+     "mdd": -51.4,
+     "sharpe": 0.15
+    },
+    "is": {
+     "cagr": 1.52,
+     "mdd": -51.4,
+     "sharpe": 0.17
+    },
+    "oos": {
+     "cagr": -0.74,
+     "mdd": -34.6,
+     "sharpe": 0.03
+    },
+    "cagr_cost2x": -1.39,
+    "changes": 642,
+    "changes_per_year": 24.8,
+    "exposure": 58.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 8.41,
+     "mdd": -31.9,
+     "sharpe": 0.67
+    },
+    "is": {
+     "cagr": 7.26,
+     "mdd": -15.4,
+     "sharpe": 0.71
+    },
+    "oos": {
+     "cagr": 9.84,
+     "mdd": -27.9,
+     "sharpe": 0.66
+    },
+    "cagr_cost2x": 2.95,
+    "changes": 231,
+    "changes_per_year": 21.9,
+    "exposure": 59.3
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 20.57,
+     "mdd": -49.6,
+     "sharpe": 0.78
+    },
+    "is": {
+     "cagr": 23.2,
+     "mdd": -36.6,
+     "sharpe": 0.99
+    },
+    "oos": {
+     "cagr": 17.41,
+     "mdd": -49.6,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": 8.72,
+    "changes": 231,
+    "changes_per_year": 21.9,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T10": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.22,
+     "mdd": -11.5,
+     "sharpe": 0.4
+    },
+    "is": {
+     "cagr": 1.5,
+     "mdd": -11.1,
+     "sharpe": 0.28
+    },
+    "oos": {
+     "cagr": 5.3,
+     "mdd": -11.5,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": 1.58,
+    "changes": 162,
+    "changes_per_year": 6.3,
+    "exposure": 22.1
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.29,
+     "mdd": -18.8,
+     "sharpe": 0.49
+    },
+    "is": {
+     "cagr": 3.53,
+     "mdd": -18.8,
+     "sharpe": 0.4
+    },
+    "oos": {
+     "cagr": 7.56,
+     "mdd": -15.0,
+     "sharpe": 0.89
+    },
+    "cagr_cost2x": 3.6,
+    "changes": 172,
+    "changes_per_year": 6.6,
+    "exposure": 24.1
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 7.16,
+     "mdd": -16.3,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 3.57,
+     "mdd": -14.8,
+     "sharpe": 0.45
+    },
+    "oos": {
+     "cagr": 11.75,
+     "mdd": -12.4,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 5.21,
+    "changes": 82,
+    "changes_per_year": 7.8,
+    "exposure": 30.8
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 23.34,
+     "mdd": -37.7,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 19.04,
+     "mdd": -33.3,
+     "sharpe": 0.91
+    },
+    "oos": {
+     "cagr": 28.85,
+     "mdd": -35.5,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 18.89,
+    "changes": 82,
+    "changes_per_year": 7.8,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T11a": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.14,
+     "mdd": -25.6,
+     "sharpe": 0.58
+    },
+    "is": {
+     "cagr": 4.32,
+     "mdd": -25.6,
+     "sharpe": 0.5
+    },
+    "oos": {
+     "cagr": 8.69,
+     "mdd": -8.7,
+     "sharpe": 0.92
+    },
+    "cagr_cost2x": 4.23,
+    "changes": 226,
+    "changes_per_year": 8.7,
+    "exposure": 51.9
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.93,
+     "mdd": -35.2,
+     "sharpe": 0.44
+    },
+    "is": {
+     "cagr": 3.75,
+     "mdd": -35.2,
+     "sharpe": 0.35
+    },
+    "oos": {
+     "cagr": 10.1,
+     "mdd": -13.7,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": 4.02,
+    "changes": 226,
+    "changes_per_year": 8.7,
+    "exposure": 49.6
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 12.45,
+     "mdd": -20.4,
+     "sharpe": 1.0
+    },
+    "is": {
+     "cagr": 8.61,
+     "mdd": -20.4,
+     "sharpe": 0.88
+    },
+    "oos": {
+     "cagr": 17.37,
+     "mdd": -18.6,
+     "sharpe": 1.13
+    },
+    "cagr_cost2x": 10.26,
+    "changes": 88,
+    "changes_per_year": 8.3,
+    "exposure": 49.5
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 28.67,
+     "mdd": -40.8,
+     "sharpe": 1.02
+    },
+    "is": {
+     "cagr": 28.46,
+     "mdd": -30.2,
+     "sharpe": 1.2
+    },
+    "oos": {
+     "cagr": 28.92,
+     "mdd": -40.8,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 23.69,
+    "changes": 88,
+    "changes_per_year": 8.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T11b": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.98,
+     "mdd": -22.9,
+     "sharpe": 0.39
+    },
+    "is": {
+     "cagr": 3.18,
+     "mdd": -17.4,
+     "sharpe": 0.42
+    },
+    "oos": {
+     "cagr": 2.13,
+     "mdd": -21.3,
+     "sharpe": 0.28
+    },
+    "cagr_cost2x": 2.46,
+    "changes": 130,
+    "changes_per_year": 5.0,
+    "exposure": 47.9
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.22,
+     "mdd": -26.8,
+     "sharpe": 0.49
+    },
+    "is": {
+     "cagr": 3.63,
+     "mdd": -26.8,
+     "sharpe": 0.36
+    },
+    "oos": {
+     "cagr": 12.23,
+     "mdd": -11.0,
+     "sharpe": 0.98
+    },
+    "cagr_cost2x": 4.73,
+    "changes": 120,
+    "changes_per_year": 4.6,
+    "exposure": 48.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 12.81,
+     "mdd": -24.6,
+     "sharpe": 1.01
+    },
+    "is": {
+     "cagr": 10.31,
+     "mdd": -14.9,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 15.96,
+     "mdd": -19.6,
+     "sharpe": 1.05
+    },
+    "cagr_cost2x": 11.6,
+    "changes": 48,
+    "changes_per_year": 4.5,
+    "exposure": 46.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 28.75,
+     "mdd": -40.5,
+     "sharpe": 1.01
+    },
+    "is": {
+     "cagr": 27.35,
+     "mdd": -33.3,
+     "sharpe": 1.14
+    },
+    "oos": {
+     "cagr": 30.49,
+     "mdd": -36.4,
+     "sharpe": 0.94
+    },
+    "cagr_cost2x": 26.0,
+    "changes": 48,
+    "changes_per_year": 4.5,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T12": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.28,
+     "mdd": -25.5,
+     "sharpe": 0.55
+    },
+    "is": {
+     "cagr": 4.67,
+     "mdd": -25.5,
+     "sharpe": 0.49
+    },
+    "oos": {
+     "cagr": 7.93,
+     "mdd": -8.0,
+     "sharpe": 0.81
+    },
+    "cagr_cost2x": 4.43,
+    "changes": 210,
+    "changes_per_year": 8.1,
+    "exposure": 59.4
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.99,
+     "mdd": -27.6,
+     "sharpe": 0.49
+    },
+    "is": {
+     "cagr": 5.07,
+     "mdd": -27.6,
+     "sharpe": 0.42
+    },
+    "oos": {
+     "cagr": 9.94,
+     "mdd": -16.1,
+     "sharpe": 0.77
+    },
+    "cagr_cost2x": 5.11,
+    "changes": 216,
+    "changes_per_year": 8.3,
+    "exposure": 56.9
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 14.47,
+     "mdd": -20.6,
+     "sharpe": 1.13
+    },
+    "is": {
+     "cagr": 9.73,
+     "mdd": -20.6,
+     "sharpe": 0.91
+    },
+    "oos": {
+     "cagr": 20.59,
+     "mdd": -16.3,
+     "sharpe": 1.36
+    },
+    "cagr_cost2x": 12.04,
+    "changes": 96,
+    "changes_per_year": 9.1,
+    "exposure": 53.6
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 29.17,
+     "mdd": -40.1,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 28.25,
+     "mdd": -35.3,
+     "sharpe": 1.15
+    },
+    "oos": {
+     "cagr": 30.31,
+     "mdd": -40.1,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 23.72,
+    "changes": 96,
+    "changes_per_year": 9.1,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T15": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.22,
+     "mdd": -29.5,
+     "sharpe": 0.43
+    },
+    "is": {
+     "cagr": 3.18,
+     "mdd": -29.5,
+     "sharpe": 0.43
+    },
+    "oos": {
+     "cagr": 3.4,
+     "mdd": -12.5,
+     "sharpe": 0.44
+    },
+    "cagr_cost2x": 2.46,
+    "changes": 192,
+    "changes_per_year": 7.4,
+    "exposure": 49.7
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.79,
+     "mdd": -25.0,
+     "sharpe": 0.57
+    },
+    "is": {
+     "cagr": 5.05,
+     "mdd": -25.0,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 8.99,
+     "mdd": -10.6,
+     "sharpe": 0.81
+    },
+    "cagr_cost2x": 5.1,
+    "changes": 168,
+    "changes_per_year": 6.5,
+    "exposure": 47.6
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 9.49,
+     "mdd": -23.7,
+     "sharpe": 0.77
+    },
+    "is": {
+     "cagr": 4.92,
+     "mdd": -22.1,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 15.4,
+     "mdd": -23.7,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": 7.41,
+    "changes": 86,
+    "changes_per_year": 8.1,
+    "exposure": 50.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 24.17,
+     "mdd": -43.8,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 22.26,
+     "mdd": -35.8,
+     "sharpe": 0.96
+    },
+    "oos": {
+     "cagr": 26.56,
+     "mdd": -43.8,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": 19.47,
+    "changes": 86,
+    "changes_per_year": 8.1,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T16": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.15,
+     "mdd": -25.5,
+     "sharpe": 0.66
+    },
+    "is": {
+     "cagr": 7.25,
+     "mdd": -25.5,
+     "sharpe": 0.67
+    },
+    "oos": {
+     "cagr": 6.75,
+     "mdd": -18.3,
+     "sharpe": 0.61
+    },
+    "cagr_cost2x": 6.56,
+    "changes": 144,
+    "changes_per_year": 5.6,
+    "exposure": 75.3
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.18,
+     "mdd": -29.3,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 10.46,
+     "mdd": -29.3,
+     "sharpe": 0.73
+    },
+    "oos": {
+     "cagr": 9.02,
+     "mdd": -26.0,
+     "sharpe": 0.61
+    },
+    "cagr_cost2x": 9.63,
+    "changes": 130,
+    "changes_per_year": 5.0,
+    "exposure": 74.8
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 15.82,
+     "mdd": -31.1,
+     "sharpe": 0.95
+    },
+    "is": {
+     "cagr": 13.34,
+     "mdd": -19.3,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 18.95,
+     "mdd": -31.1,
+     "sharpe": 0.94
+    },
+    "cagr_cost2x": 13.86,
+    "changes": 76,
+    "changes_per_year": 7.2,
+    "exposure": 79.1
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 30.01,
+     "mdd": -50.4,
+     "sharpe": 0.93
+    },
+    "is": {
+     "cagr": 31.43,
+     "mdd": -36.3,
+     "sharpe": 1.12
+    },
+    "oos": {
+     "cagr": 28.28,
+     "mdd": -50.4,
+     "sharpe": 0.8
+    },
+    "cagr_cost2x": 25.64,
+    "changes": 76,
+    "changes_per_year": 7.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "T17": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.6,
+     "mdd": -23.0,
+     "sharpe": 0.47
+    },
+    "is": {
+     "cagr": 4.6,
+     "mdd": -23.0,
+     "sharpe": 0.47
+    },
+    "oos": {
+     "cagr": 4.59,
+     "mdd": -19.1,
+     "sharpe": 0.46
+    },
+    "cagr_cost2x": 2.96,
+    "changes": 410,
+    "changes_per_year": 15.8,
+    "exposure": 69.0
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.1,
+     "mdd": -28.4,
+     "sharpe": 0.54
+    },
+    "is": {
+     "cagr": 6.51,
+     "mdd": -28.4,
+     "sharpe": 0.5
+    },
+    "oos": {
+     "cagr": 9.64,
+     "mdd": -17.0,
+     "sharpe": 0.69
+    },
+    "cagr_cost2x": 5.55,
+    "changes": 378,
+    "changes_per_year": 14.6,
+    "exposure": 66.5
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 13.58,
+     "mdd": -30.3,
+     "sharpe": 0.94
+    },
+    "is": {
+     "cagr": 9.42,
+     "mdd": -21.5,
+     "sharpe": 0.8
+    },
+    "oos": {
+     "cagr": 18.91,
+     "mdd": -30.3,
+     "sharpe": 1.08
+    },
+    "cagr_cost2x": 9.73,
+    "changes": 154,
+    "changes_per_year": 14.6,
+    "exposure": 69.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 26.28,
+     "mdd": -49.4,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 25.48,
+     "mdd": -38.5,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 27.26,
+     "mdd": -49.4,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": 17.83,
+    "changes": 154,
+    "changes_per_year": 14.6,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R01": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.15,
+     "mdd": -14.1,
+     "sharpe": 0.69
+    },
+    "is": {
+     "cagr": 2.44,
+     "mdd": -14.1,
+     "sharpe": 0.54
+    },
+    "oos": {
+     "cagr": 6.24,
+     "mdd": -5.6,
+     "sharpe": 1.36
+    },
+    "cagr_cost2x": 2.37,
+    "changes": 200,
+    "changes_per_year": 7.7,
+    "exposure": 5.1
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.8,
+     "mdd": -16.0,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 2.25,
+     "mdd": -16.0,
+     "sharpe": 0.49
+    },
+    "oos": {
+     "cagr": 5.18,
+     "mdd": -6.6,
+     "sharpe": 1.08
+    },
+    "cagr_cost2x": 2.01,
+    "changes": 200,
+    "changes_per_year": 7.7,
+    "exposure": 5.1
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.66,
+     "mdd": -12.3,
+     "sharpe": 0.64
+    },
+    "is": {
+     "cagr": 2.95,
+     "mdd": -12.3,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 6.71,
+     "mdd": -5.9,
+     "sharpe": 1.31
+    },
+    "cagr_cost2x": 2.81,
+    "changes": 214,
+    "changes_per_year": 8.3,
+    "exposure": 5.7
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.4,
+     "mdd": -12.6,
+     "sharpe": 0.58
+    },
+    "is": {
+     "cagr": 2.85,
+     "mdd": -12.6,
+     "sharpe": 0.48
+    },
+    "oos": {
+     "cagr": 5.81,
+     "mdd": -6.7,
+     "sharpe": 1.09
+    },
+    "cagr_cost2x": 2.55,
+    "changes": 214,
+    "changes_per_year": 8.3,
+    "exposure": 5.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 3.93,
+     "mdd": -12.4,
+     "sharpe": 0.56
+    },
+    "is": {
+     "cagr": 2.32,
+     "mdd": -6.9,
+     "sharpe": 0.52
+    },
+    "oos": {
+     "cagr": 5.95,
+     "mdd": -12.4,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": 1.52,
+    "changes": 106,
+    "changes_per_year": 10.0,
+    "exposure": 7.3
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 22.89,
+     "mdd": -34.4,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 19.77,
+     "mdd": -29.9,
+     "sharpe": 1.06
+    },
+    "oos": {
+     "cagr": 26.84,
+     "mdd": -34.4,
+     "sharpe": 0.94
+    },
+    "cagr_cost2x": 17.22,
+    "changes": 106,
+    "changes_per_year": 10.0,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R02": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.08,
+     "mdd": -15.8,
+     "sharpe": 0.58
+    },
+    "is": {
+     "cagr": 4.98,
+     "mdd": -15.8,
+     "sharpe": 0.58
+    },
+    "oos": {
+     "cagr": 5.52,
+     "mdd": -12.9,
+     "sharpe": 0.6
+    },
+    "cagr_cost2x": 3.12,
+    "changes": 490,
+    "changes_per_year": 18.9,
+    "exposure": 28.4
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.53,
+     "mdd": -16.7,
+     "sharpe": 0.52
+    },
+    "is": {
+     "cagr": 4.39,
+     "mdd": -16.7,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 5.16,
+     "mdd": -11.9,
+     "sharpe": 0.56
+    },
+    "cagr_cost2x": 2.57,
+    "changes": 490,
+    "changes_per_year": 18.9,
+    "exposure": 28.4
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.76,
+     "mdd": -48.1,
+     "sharpe": 0.42
+    },
+    "is": {
+     "cagr": 4.19,
+     "mdd": -48.1,
+     "sharpe": 0.38
+    },
+    "oos": {
+     "cagr": 7.22,
+     "mdd": -14.6,
+     "sharpe": 0.6
+    },
+    "cagr_cost2x": 2.75,
+    "changes": 506,
+    "changes_per_year": 19.5,
+    "exposure": 30.7
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.54,
+     "mdd": -48.1,
+     "sharpe": 0.4
+    },
+    "is": {
+     "cagr": 4.17,
+     "mdd": -48.1,
+     "sharpe": 0.38
+    },
+    "oos": {
+     "cagr": 6.11,
+     "mdd": -15.8,
+     "sharpe": 0.52
+    },
+    "cagr_cost2x": 2.51,
+    "changes": 506,
+    "changes_per_year": 19.5,
+    "exposure": 30.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 2.35,
+     "mdd": -31.7,
+     "sharpe": 0.24
+    },
+    "is": {
+     "cagr": -0.79,
+     "mdd": -31.7,
+     "sharpe": -0.01
+    },
+    "oos": {
+     "cagr": 6.35,
+     "mdd": -18.4,
+     "sharpe": 0.48
+    },
+    "cagr_cost2x": -2.58,
+    "changes": 222,
+    "changes_per_year": 21.0,
+    "exposure": 31.8
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 16.06,
+     "mdd": -51.6,
+     "sharpe": 0.63
+    },
+    "is": {
+     "cagr": 11.55,
+     "mdd": -51.6,
+     "sharpe": 0.54
+    },
+    "oos": {
+     "cagr": 21.87,
+     "mdd": -38.6,
+     "sharpe": 0.73
+    },
+    "cagr_cost2x": 5.09,
+    "changes": 222,
+    "changes_per_year": 21.0,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R03": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.84,
+     "mdd": -14.3,
+     "sharpe": 0.64
+    },
+    "is": {
+     "cagr": 3.52,
+     "mdd": -14.3,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 5.18,
+     "mdd": -7.7,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": 2.31,
+    "changes": 386,
+    "changes_per_year": 14.9,
+    "exposure": 10.9
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.86,
+     "mdd": -15.1,
+     "sharpe": 0.64
+    },
+    "is": {
+     "cagr": 3.52,
+     "mdd": -15.1,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 5.31,
+     "mdd": -7.8,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": 2.32,
+    "changes": 386,
+    "changes_per_year": 14.9,
+    "exposure": 10.9
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.49,
+     "mdd": -14.6,
+     "sharpe": 0.57
+    },
+    "is": {
+     "cagr": 3.72,
+     "mdd": -14.6,
+     "sharpe": 0.48
+    },
+    "oos": {
+     "cagr": 7.81,
+     "mdd": -10.0,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 2.78,
+    "changes": 430,
+    "changes_per_year": 16.6,
+    "exposure": 12.9
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.82,
+     "mdd": -13.1,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 4.67,
+     "mdd": -13.1,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 5.44,
+     "mdd": -9.9,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": 3.09,
+    "changes": 430,
+    "changes_per_year": 16.6,
+    "exposure": 12.9
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 2.76,
+     "mdd": -18.9,
+     "sharpe": 0.35
+    },
+    "is": {
+     "cagr": 0.36,
+     "mdd": -18.9,
+     "sharpe": 0.09
+    },
+    "oos": {
+     "cagr": 5.79,
+     "mdd": -15.0,
+     "sharpe": 0.57
+    },
+    "cagr_cost2x": -1.26,
+    "changes": 180,
+    "changes_per_year": 17.1,
+    "exposure": 13.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 19.55,
+     "mdd": -35.5,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 15.83,
+     "mdd": -30.6,
+     "sharpe": 0.82
+    },
+    "oos": {
+     "cagr": 24.29,
+     "mdd": -35.5,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": 10.36,
+    "changes": 180,
+    "changes_per_year": 17.1,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R04": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.28,
+     "mdd": -34.1,
+     "sharpe": 0.34
+    },
+    "is": {
+     "cagr": 1.31,
+     "mdd": -34.1,
+     "sharpe": 0.21
+    },
+    "oos": {
+     "cagr": 6.51,
+     "mdd": -7.3,
+     "sharpe": 1.1
+    },
+    "cagr_cost2x": 0.98,
+    "changes": 332,
+    "changes_per_year": 12.8,
+    "exposure": 8.2
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.01,
+     "mdd": -33.2,
+     "sharpe": 0.3
+    },
+    "is": {
+     "cagr": 1.03,
+     "mdd": -33.2,
+     "sharpe": 0.17
+    },
+    "oos": {
+     "cagr": 6.23,
+     "mdd": -7.6,
+     "sharpe": 1.02
+    },
+    "cagr_cost2x": 0.7,
+    "changes": 332,
+    "changes_per_year": 12.8,
+    "exposure": 8.2
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.71,
+     "mdd": -26.9,
+     "sharpe": 0.36
+    },
+    "is": {
+     "cagr": 1.49,
+     "mdd": -26.9,
+     "sharpe": 0.21
+    },
+    "oos": {
+     "cagr": 8.08,
+     "mdd": -9.0,
+     "sharpe": 1.07
+    },
+    "cagr_cost2x": 1.41,
+    "changes": 332,
+    "changes_per_year": 12.8,
+    "exposure": 8.4
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.51,
+     "mdd": -24.8,
+     "sharpe": 0.33
+    },
+    "is": {
+     "cagr": 1.34,
+     "mdd": -24.8,
+     "sharpe": 0.19
+    },
+    "oos": {
+     "cagr": 7.63,
+     "mdd": -9.2,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": 1.2,
+    "changes": 332,
+    "changes_per_year": 12.8,
+    "exposure": 8.4
+   }
+  }
+ },
+ "R05": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.19,
+     "mdd": -26.2,
+     "sharpe": 0.59
+    },
+    "is": {
+     "cagr": 6.9,
+     "mdd": -26.2,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 8.43,
+     "mdd": -12.2,
+     "sharpe": 0.71
+    },
+    "cagr_cost2x": 1.2,
+    "changes": 1497,
+    "changes_per_year": 57.8,
+    "exposure": 38.3
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.73,
+     "mdd": -27.8,
+     "sharpe": 0.41
+    },
+    "is": {
+     "cagr": 4.83,
+     "mdd": -27.8,
+     "sharpe": 0.41
+    },
+    "oos": {
+     "cagr": 4.29,
+     "mdd": -12.2,
+     "sharpe": 0.4
+    },
+    "cagr_cost2x": -1.16,
+    "changes": 1497,
+    "changes_per_year": 57.8,
+    "exposure": 38.3
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 10.3,
+     "mdd": -44.9,
+     "sharpe": 0.63
+    },
+    "is": {
+     "cagr": 10.2,
+     "mdd": -44.9,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 10.72,
+     "mdd": -12.7,
+     "sharpe": 0.69
+    },
+    "cagr_cost2x": 4.1,
+    "changes": 1507,
+    "changes_per_year": 58.2,
+    "exposure": 38.4
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.8,
+     "mdd": -44.9,
+     "sharpe": 0.45
+    },
+    "is": {
+     "cagr": 7.36,
+     "mdd": -44.9,
+     "sharpe": 0.48
+    },
+    "oos": {
+     "cagr": 4.46,
+     "mdd": -19.1,
+     "sharpe": 0.34
+    },
+    "cagr_cost2x": 0.76,
+    "changes": 1507,
+    "changes_per_year": 58.2,
+    "exposure": 38.4
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": -6.31,
+     "mdd": -54.9,
+     "sharpe": -0.36
+    },
+    "is": {
+     "cagr": -4.73,
+     "mdd": -36.5,
+     "sharpe": -0.37
+    },
+    "oos": {
+     "cagr": -8.22,
+     "mdd": -36.1,
+     "sharpe": -0.37
+    },
+    "cagr_cost2x": -19.87,
+    "changes": 702,
+    "changes_per_year": 66.5,
+    "exposure": 42.8
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": -3.29,
+     "mdd": -66.0,
+     "sharpe": 0.07
+    },
+    "is": {
+     "cagr": -0.61,
+     "mdd": -62.2,
+     "sharpe": 0.11
+    },
+    "oos": {
+     "cagr": -6.49,
+     "mdd": -58.3,
+     "sharpe": 0.04
+    },
+    "cagr_cost2x": -29.33,
+    "changes": 702,
+    "changes_per_year": 66.5,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R06": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 3.63,
+     "mdd": -36.1,
+     "sharpe": 0.33
+    },
+    "is": {
+     "cagr": 2.02,
+     "mdd": -36.1,
+     "sharpe": 0.21
+    },
+    "oos": {
+     "cagr": 10.73,
+     "mdd": -10.0,
+     "sharpe": 0.9
+    },
+    "cagr_cost2x": 2.71,
+    "changes": 229,
+    "changes_per_year": 8.8,
+    "exposure": 19.7
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.09,
+     "mdd": -42.0,
+     "sharpe": 0.33
+    },
+    "is": {
+     "cagr": 4.25,
+     "mdd": -42.0,
+     "sharpe": 0.33
+    },
+    "oos": {
+     "cagr": 3.43,
+     "mdd": -16.1,
+     "sharpe": 0.29
+    },
+    "cagr_cost2x": 3.23,
+    "changes": 215,
+    "changes_per_year": 8.3,
+    "exposure": 19.8
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": -2.06,
+     "mdd": -33.5,
+     "sharpe": -0.08
+    },
+    "is": {
+     "cagr": -1.46,
+     "mdd": -28.5,
+     "sharpe": -0.1
+    },
+    "oos": {
+     "cagr": -2.8,
+     "mdd": -25.3,
+     "sharpe": -0.08
+    },
+    "cagr_cost2x": -3.89,
+    "changes": 84,
+    "changes_per_year": 8.0,
+    "exposure": 20.4
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 14.39,
+     "mdd": -51.2,
+     "sharpe": 0.58
+    },
+    "is": {
+     "cagr": 15.8,
+     "mdd": -46.5,
+     "sharpe": 0.72
+    },
+    "oos": {
+     "cagr": 12.67,
+     "mdd": -51.2,
+     "sharpe": 0.5
+    },
+    "cagr_cost2x": 10.15,
+    "changes": 84,
+    "changes_per_year": 8.0,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R07": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.23,
+     "mdd": -55.2,
+     "sharpe": 0.4
+    },
+    "is": {
+     "cagr": 3.74,
+     "mdd": -55.2,
+     "sharpe": 0.3
+    },
+    "oos": {
+     "cagr": 11.81,
+     "mdd": -20.6,
+     "sharpe": 0.87
+    },
+    "cagr_cost2x": 5.05,
+    "changes": 46,
+    "changes_per_year": 1.8,
+    "exposure": 37.0
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.2,
+     "mdd": -62.2,
+     "sharpe": 0.35
+    },
+    "is": {
+     "cagr": 4.77,
+     "mdd": -62.2,
+     "sharpe": 0.33
+    },
+    "oos": {
+     "cagr": 7.04,
+     "mdd": -29.6,
+     "sharpe": 0.47
+    },
+    "cagr_cost2x": 5.01,
+    "changes": 46,
+    "changes_per_year": 1.8,
+    "exposure": 33.8
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 3.43,
+     "mdd": -29.1,
+     "sharpe": 0.31
+    },
+    "is": {
+     "cagr": 7.67,
+     "mdd": -17.5,
+     "sharpe": 0.71
+    },
+    "oos": {
+     "cagr": -1.56,
+     "mdd": -29.1,
+     "sharpe": -0.0
+    },
+    "cagr_cost2x": 3.02,
+    "changes": 18,
+    "changes_per_year": 1.7,
+    "exposure": 35.7
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 24.72,
+     "mdd": -50.3,
+     "sharpe": 0.84
+    },
+    "is": {
+     "cagr": 33.97,
+     "mdd": -37.7,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 14.19,
+     "mdd": -50.3,
+     "sharpe": 0.54
+    },
+    "cagr_cost2x": 23.72,
+    "changes": 18,
+    "changes_per_year": 1.7,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R09": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 4.28,
+     "mdd": -35.0,
+     "sharpe": 0.43
+    },
+    "is": {
+     "cagr": 3.44,
+     "mdd": -35.0,
+     "sharpe": 0.34
+    },
+    "oos": {
+     "cagr": 7.92,
+     "mdd": -6.3,
+     "sharpe": 1.16
+    },
+    "cagr_cost2x": 4.16,
+    "changes": 28,
+    "changes_per_year": 1.1,
+    "exposure": 6.6
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 1.98,
+     "mdd": -50.7,
+     "sharpe": 0.2
+    },
+    "is": {
+     "cagr": 0.82,
+     "mdd": -50.7,
+     "sharpe": 0.13
+    },
+    "oos": {
+     "cagr": 7.04,
+     "mdd": -13.7,
+     "sharpe": 0.55
+    },
+    "cagr_cost2x": 1.83,
+    "changes": 36,
+    "changes_per_year": 1.4,
+    "exposure": 10.6
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 4.88,
+     "mdd": -18.2,
+     "sharpe": 0.51
+    },
+    "is": {
+     "cagr": 1.03,
+     "mdd": -16.3,
+     "sharpe": 0.18
+    },
+    "oos": {
+     "cagr": 9.82,
+     "mdd": -18.2,
+     "sharpe": 0.78
+    },
+    "cagr_cost2x": 4.58,
+    "changes": 13,
+    "changes_per_year": 1.2,
+    "exposure": 8.7
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 26.09,
+     "mdd": -37.7,
+     "sharpe": 0.98
+    },
+    "is": {
+     "cagr": 23.5,
+     "mdd": -37.7,
+     "sharpe": 1.13
+    },
+    "oos": {
+     "cagr": 29.36,
+     "mdd": -36.7,
+     "sharpe": 0.92
+    },
+    "cagr_cost2x": 25.36,
+    "changes": 13,
+    "changes_per_year": 1.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "R10": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 1.99,
+     "mdd": -26.0,
+     "sharpe": 0.33
+    },
+    "is": {
+     "cagr": 2.06,
+     "mdd": -26.0,
+     "sharpe": 0.33
+    },
+    "oos": {
+     "cagr": 1.69,
+     "mdd": -5.4,
+     "sharpe": 0.4
+    },
+    "cagr_cost2x": -2.22,
+    "changes": 1090,
+    "changes_per_year": 42.1,
+    "exposure": 8.3
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 0.03,
+     "mdd": -25.4,
+     "sharpe": 0.04
+    },
+    "is": {
+     "cagr": -0.54,
+     "mdd": -25.4,
+     "sharpe": -0.06
+    },
+    "oos": {
+     "cagr": 2.5,
+     "mdd": -12.3,
+     "sharpe": 0.53
+    },
+    "cagr_cost2x": -4.09,
+    "changes": 1090,
+    "changes_per_year": 42.1,
+    "exposure": 8.3
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 1.94,
+     "mdd": -31.1,
+     "sharpe": 0.29
+    },
+    "is": {
+     "cagr": 1.92,
+     "mdd": -31.1,
+     "sharpe": 0.28
+    },
+    "oos": {
+     "cagr": 2.05,
+     "mdd": -10.1,
+     "sharpe": 0.4
+    },
+    "cagr_cost2x": -2.05,
+    "changes": 1034,
+    "changes_per_year": 39.9,
+    "exposure": 7.9
+   },
+   "next_open": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 1.55,
+     "mdd": -25.2,
+     "sharpe": 0.24
+    },
+    "is": {
+     "cagr": 0.64,
+     "mdd": -25.2,
+     "sharpe": 0.12
+    },
+    "oos": {
+     "cagr": 5.49,
+     "mdd": -16.3,
+     "sharpe": 0.95
+    },
+    "cagr_cost2x": -2.43,
+    "changes": 1034,
+    "changes_per_year": 39.9,
+    "exposure": 7.9
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": -8.62,
+     "mdd": -61.3,
+     "sharpe": -1.35
+    },
+    "is": {
+     "cagr": -7.34,
+     "mdd": -36.1,
+     "sharpe": -1.31
+    },
+    "oos": {
+     "cagr": -10.17,
+     "mdd": -39.8,
+     "sharpe": -1.42
+    },
+    "cagr_cost2x": -17.16,
+    "changes": 438,
+    "changes_per_year": 41.5,
+    "exposure": 8.2
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 0.6,
+     "mdd": -56.1,
+     "sharpe": 0.15
+    },
+    "is": {
+     "cagr": 1.46,
+     "mdd": -47.9,
+     "sharpe": 0.17
+    },
+    "oos": {
+     "cagr": -0.44,
+     "mdd": -48.4,
+     "sharpe": 0.13
+    },
+    "cagr_cost2x": -17.45,
+    "changes": 438,
+    "changes_per_year": 41.5,
+    "exposure": 100.0
+   }
+  }
+ },
+ "S01": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 6.46,
+     "mdd": -35.7,
+     "sharpe": 0.52
+    },
+    "is": {
+     "cagr": 6.96,
+     "mdd": -35.7,
+     "sharpe": 0.55
+    },
+    "oos": {
+     "cagr": 4.36,
+     "mdd": -18.8,
+     "sharpe": 0.38
+    },
+    "cagr_cost2x": 6.24,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 49.0
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.68,
+     "mdd": -49.8,
+     "sharpe": 0.39
+    },
+    "is": {
+     "cagr": 5.99,
+     "mdd": -49.8,
+     "sharpe": 0.41
+    },
+    "oos": {
+     "cagr": 4.35,
+     "mdd": -26.1,
+     "sharpe": 0.33
+    },
+    "cagr_cost2x": 5.46,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 49.0
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 8.6,
+     "mdd": -28.2,
+     "sharpe": 0.61
+    },
+    "is": {
+     "cagr": 8.5,
+     "mdd": -28.2,
+     "sharpe": 0.73
+    },
+    "oos": {
+     "cagr": 8.73,
+     "mdd": -27.5,
+     "sharpe": 0.54
+    },
+    "cagr_cost2x": 8.04,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 48.3
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 28.23,
+     "mdd": -52.1,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 32.22,
+     "mdd": -52.1,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 23.48,
+     "mdd": -50.2,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 26.92,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "S03": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.4,
+     "mdd": -7.0,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 2.0,
+     "mdd": -7.0,
+     "sharpe": 0.72
+    },
+    "oos": {
+     "cagr": 4.08,
+     "mdd": -2.8,
+     "sharpe": 1.76
+    },
+    "cagr_cost2x": 2.19,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 2.8
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 2.63,
+     "mdd": -8.4,
+     "sharpe": 0.54
+    },
+    "is": {
+     "cagr": 2.36,
+     "mdd": -8.4,
+     "sharpe": 0.46
+    },
+    "oos": {
+     "cagr": 3.77,
+     "mdd": -3.7,
+     "sharpe": 1.18
+    },
+    "cagr_cost2x": 2.42,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 2.8
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 0.65,
+     "mdd": -6.7,
+     "sharpe": 0.22
+    },
+    "is": {
+     "cagr": 0.66,
+     "mdd": -3.6,
+     "sharpe": 0.29
+    },
+    "oos": {
+     "cagr": 0.64,
+     "mdd": -6.7,
+     "sharpe": 0.18
+    },
+    "cagr_cost2x": 0.13,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 2.9
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 21.08,
+     "mdd": -34.0,
+     "sharpe": 0.99
+    },
+    "is": {
+     "cagr": 20.12,
+     "mdd": -28.3,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 22.28,
+     "mdd": -34.0,
+     "sharpe": 0.9
+    },
+    "cagr_cost2x": 19.84,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "S04": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 0.82,
+     "mdd": -16.3,
+     "sharpe": 0.31
+    },
+    "is": {
+     "cagr": 0.2,
+     "mdd": -16.3,
+     "sharpe": 0.08
+    },
+    "oos": {
+     "cagr": 3.49,
+     "mdd": -2.3,
+     "sharpe": 1.66
+    },
+    "cagr_cost2x": -1.03,
+    "changes": 478,
+    "changes_per_year": 18.4,
+    "exposure": 3.7
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 0.63,
+     "mdd": -15.4,
+     "sharpe": 0.18
+    },
+    "is": {
+     "cagr": -0.08,
+     "mdd": -15.4,
+     "sharpe": 0.0
+    },
+    "oos": {
+     "cagr": 3.66,
+     "mdd": -3.7,
+     "sharpe": 1.09
+    },
+    "cagr_cost2x": -1.22,
+    "changes": 478,
+    "changes_per_year": 18.4,
+    "exposure": 3.7
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": -3.73,
+     "mdd": -33.1,
+     "sharpe": -1.24
+    },
+    "is": {
+     "cagr": -3.45,
+     "mdd": -18.5,
+     "sharpe": -1.32
+    },
+    "oos": {
+     "cagr": -4.08,
+     "mdd": -17.9,
+     "sharpe": -1.18
+    },
+    "cagr_cost2x": -8.03,
+    "changes": 204,
+    "changes_per_year": 19.3,
+    "exposure": 3.8
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 11.08,
+     "mdd": -37.8,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 10.79,
+     "mdd": -31.2,
+     "sharpe": 0.69
+    },
+    "oos": {
+     "cagr": 11.44,
+     "mdd": -37.5,
+     "sharpe": 0.55
+    },
+    "cagr_cost2x": 1.36,
+    "changes": 204,
+    "changes_per_year": 19.3,
+    "exposure": 100.0
+   }
+  }
+ },
+ "S05": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 5.07,
+     "mdd": -19.5,
+     "sharpe": 0.57
+    },
+    "is": {
+     "cagr": 4.46,
+     "mdd": -19.5,
+     "sharpe": 0.51
+    },
+    "oos": {
+     "cagr": 7.68,
+     "mdd": -11.6,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": 5.01,
+    "changes": 14,
+    "changes_per_year": 0.5,
+    "exposure": 29.8
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.36,
+     "mdd": -22.7,
+     "sharpe": 0.65
+    },
+    "is": {
+     "cagr": 6.85,
+     "mdd": -22.7,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 9.55,
+     "mdd": -19.9,
+     "sharpe": 0.77
+    },
+    "cagr_cost2x": 7.3,
+    "changes": 14,
+    "changes_per_year": 0.5,
+    "exposure": 29.8
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 1.74,
+     "mdd": -27.5,
+     "sharpe": 0.22
+    },
+    "is": {
+     "cagr": 2.5,
+     "mdd": -17.3,
+     "sharpe": 0.39
+    },
+    "oos": {
+     "cagr": 0.81,
+     "mdd": -27.5,
+     "sharpe": 0.13
+    },
+    "cagr_cost2x": 1.6,
+    "changes": 6,
+    "changes_per_year": 0.6,
+    "exposure": 24.9
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 22.46,
+     "mdd": -49.5,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 22.25,
+     "mdd": -28.8,
+     "sharpe": 1.11
+    },
+    "oos": {
+     "cagr": 22.72,
+     "mdd": -49.5,
+     "sharpe": 0.77
+    },
+    "cagr_cost2x": 22.13,
+    "changes": 6,
+    "changes_per_year": 0.6,
+    "exposure": 100.0
+   }
+  }
+ },
+ "S08": {
+  "SPY": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 9.84,
+     "mdd": -51.7,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 9.27,
+     "mdd": -51.7,
+     "sharpe": 0.57
+    },
+    "oos": {
+     "cagr": 12.29,
+     "mdd": -23.0,
+     "sharpe": 0.76
+    },
+    "cagr_cost2x": 9.62,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 91.9
+   }
+  },
+  "QQQ": {
+   "hold_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 12.24,
+     "mdd": -60.0,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 12.09,
+     "mdd": -60.0,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 12.88,
+     "mdd": -32.4,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": 12.01,
+    "changes": 53,
+    "changes_per_year": 2.0,
+    "exposure": 91.9
+   }
+  },
+  "TW": {
+   "0050_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 20.59,
+     "mdd": -28.2,
+     "sharpe": 1.02
+    },
+    "is": {
+     "cagr": 18.82,
+     "mdd": -28.2,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 22.82,
+     "mdd": -27.9,
+     "sharpe": 0.95
+    },
+    "cagr_cost2x": 19.97,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 91.6
+   },
+   "lev_or_0050": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 36.36,
+     "mdd": -54.7,
+     "sharpe": 0.98
+    },
+    "is": {
+     "cagr": 42.36,
+     "mdd": -52.1,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 29.31,
+     "mdd": -54.7,
+     "sharpe": 0.78
+    },
+    "cagr_cost2x": 34.96,
+    "changes": 23,
+    "changes_per_year": 2.2,
+    "exposure": 100.0
+   }
+  }
+ },
+ "V01": {
+  "SPY": {
+   "target_15": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 7.88,
+     "mdd": -38.6,
+     "sharpe": 0.63
+    },
+    "is": {
+     "cagr": 7.66,
+     "mdd": -38.6,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 8.84,
+     "mdd": -18.6,
+     "sharpe": 0.68
+    },
+    "cagr_cost2x": 7.72,
+    "changes": 288,
+    "changes_per_year": 11.1,
+    "exposure": 88.1
+   }
+  },
+  "QQQ": {
+   "target_20": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 11.99,
+     "mdd": -42.0,
+     "sharpe": 0.73
+    },
+    "is": {
+     "cagr": 11.82,
+     "mdd": -42.0,
+     "sharpe": 0.73
+    },
+    "oos": {
+     "cagr": 12.69,
+     "mdd": -24.7,
+     "sharpe": 0.73
+    },
+    "cagr_cost2x": 11.85,
+    "changes": 239,
+    "changes_per_year": 9.2,
+    "exposure": 87.8
+   }
+  },
+  "TW": {
+   "target_15": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 16.57,
+     "mdd": -28.8,
+     "sharpe": 1.07
+    },
+    "is": {
+     "cagr": 16.86,
+     "mdd": -22.7,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 16.21,
+     "mdd": -28.8,
+     "sharpe": 0.98
+    },
+    "cagr_cost2x": 15.93,
+    "changes": 167,
+    "changes_per_year": 15.8,
+    "exposure": 84.4
+   }
+  }
+ },
+ "T13": {
+  "SPY->SSO": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 9.83,
+     "mdd": -43.6,
+     "sharpe": 0.53
+    },
+    "is": {
+     "cagr": 10.42,
+     "mdd": -43.6,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 7.38,
+     "mdd": -35.5,
+     "sharpe": 0.43
+    },
+    "cagr_cost2x": 9.12,
+    "changes": 168,
+    "changes_per_year": 6.5,
+    "exposure": 74.5
+   }
+  },
+  "SPY->UPRO": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 12.67,
+     "mdd": -58.3,
+     "sharpe": 0.53
+    },
+    "is": {
+     "cagr": 14.0,
+     "mdd": -58.3,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 7.22,
+     "mdd": -49.1,
+     "sharpe": 0.38
+    },
+    "cagr_cost2x": 11.94,
+    "changes": 168,
+    "changes_per_year": 6.5,
+    "exposure": 74.5
+   }
+  },
+  "QQQ->QLD": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 13.07,
+     "mdd": -47.4,
+     "sharpe": 0.56
+    },
+    "is": {
+     "cagr": 12.71,
+     "mdd": -47.4,
+     "sharpe": 0.55
+    },
+    "oos": {
+     "cagr": 14.62,
+     "mdd": -37.4,
+     "sharpe": 0.59
+    },
+    "cagr_cost2x": 12.29,
+    "changes": 178,
+    "changes_per_year": 6.9,
+    "exposure": 74.1
+   }
+  },
+  "QQQ->TQQQ": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 15.88,
+     "mdd": -62.5,
+     "sharpe": 0.55
+    },
+    "is": {
+     "cagr": 15.93,
+     "mdd": -62.5,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 15.67,
+     "mdd": -51.8,
+     "sharpe": 0.55
+    },
+    "cagr_cost2x": 15.08,
+    "changes": 178,
+    "changes_per_year": 6.9,
+    "exposure": 74.1
+   }
+  },
+  "TW": {
+   "00631L_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 30.97,
+     "mdd": -47.8,
+     "sharpe": 1.0
+    },
+    "is": {
+     "cagr": 31.81,
+     "mdd": -28.3,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 29.96,
+     "mdd": -47.8,
+     "sharpe": 0.88
+    },
+    "cagr_cost2x": 29.34,
+    "changes": 56,
+    "changes_per_year": 5.3,
+    "exposure": 78.7
+   }
+  }
+ },
+ "T14": {
+  "QQQ+5/-3->TQQQ": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 22.16,
+     "mdd": -62.1,
+     "sharpe": 0.68
+    },
+    "is": {
+     "cagr": 24.25,
+     "mdd": -62.1,
+     "sharpe": 0.72
+    },
+    "oos": {
+     "cagr": 13.66,
+     "mdd": -46.7,
+     "sharpe": 0.51
+    },
+    "cagr_cost2x": 22.02,
+    "changes": 30,
+    "changes_per_year": 1.2,
+    "exposure": 68.7
+   },
+   "since_2010_real_tqqq": {
+    "start": "2010-03-01",
+    "all": {
+     "cagr": 28.2,
+     "mdd": -62.1,
+     "sharpe": 0.77
+    },
+    "is": {
+     "cagr": 34.8,
+     "mdd": -62.1,
+     "sharpe": 0.88
+    },
+    "oos": {
+     "cagr": 13.66,
+     "mdd": -46.7,
+     "sharpe": 0.51
+    },
+    "cagr_cost2x": 28.04,
+    "changes": 21,
+    "changes_per_year": 1.3,
+    "exposure": 78.8
+   }
+  },
+  "SPY+4/-3->TQQQ": {
+   "lev_or_cash": {
+    "start": "2001-01-01",
+    "all": {
+     "cagr": 23.71,
+     "mdd": -62.2,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 28.86,
+     "mdd": -61.2,
+     "sharpe": 0.81
+    },
+    "oos": {
+     "cagr": 4.02,
+     "mdd": -60.8,
+     "sharpe": 0.33
+    },
+    "cagr_cost2x": 23.6,
+    "changes": 22,
+    "changes_per_year": 0.8,
+    "exposure": 71.3
+   },
+   "since_2010_real_tqqq": {
+    "start": "2010-03-01",
+    "all": {
+     "cagr": 28.91,
+     "mdd": -62.2,
+     "sharpe": 0.78
+    },
+    "is": {
+     "cagr": 40.98,
+     "mdd": -54.3,
+     "sharpe": 0.99
+    },
+    "oos": {
+     "cagr": 4.02,
+     "mdd": -60.8,
+     "sharpe": 0.33
+    },
+    "cagr_cost2x": 28.78,
+    "changes": 17,
+    "changes_per_year": 1.0,
+    "exposure": 80.0
+   }
+  },
+  "TW": {
+   "00631L_or_cash": {
+    "start": "2016-01-01",
+    "all": {
+     "cagr": 29.47,
+     "mdd": -45.5,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 28.58,
+     "mdd": -41.7,
+     "sharpe": 1.08
+    },
+    "oos": {
+     "cagr": 30.58,
+     "mdd": -45.5,
+     "sharpe": 0.9
+    },
+    "cagr_cost2x": 29.12,
+    "changes": 12,
+    "changes_per_year": 1.1,
+    "exposure": 75.8
+   }
+  }
+ }
+}

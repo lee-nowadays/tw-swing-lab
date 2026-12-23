@@ -1,0 +1,3115 @@
+{
+ "SPY 抱著 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.68,
+   "mdd": -55.2,
+   "sharpe": 0.53
+  },
+  "is": {
+   "cagr": 8.36,
+   "mdd": -55.2,
+   "sharpe": 0.51
+  },
+  "oos": {
+   "cagr": 10.06,
+   "mdd": -24.5,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 8.68,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "SPY 200MA 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 6.69,
+   "mdd": -24.9,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 6.66,
+   "mdd": -24.9,
+   "sharpe": 0.64
+  },
+  "oos": {
+   "cagr": 6.8,
+   "mdd": -18.7,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 6.0,
+  "changes": 168,
+  "changes_per_year": 6.5,
+  "exposure": 74.5
+ },
+ "SPY T02 Faber 8 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.02,
+   "mdd": -24.6,
+   "sharpe": 0.81
+  },
+  "is": {
+   "cagr": 10.25,
+   "mdd": -18.7,
+   "sharpe": 0.93
+  },
+  "oos": {
+   "cagr": 3.96,
+   "mdd": -24.6,
+   "sharpe": 0.37
+  },
+  "cagr_cost2x": 8.87,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 73.2
+ },
+ "SPY T02 Faber 10 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.65,
+   "mdd": -24.6,
+   "sharpe": 0.67
+  },
+  "is": {
+   "cagr": 8.69,
+   "mdd": -22.5,
+   "sharpe": 0.76
+  },
+  "oos": {
+   "cagr": 3.36,
+   "mdd": -24.6,
+   "sharpe": 0.32
+  },
+  "cagr_cost2x": 7.5,
+  "changes": 37,
+  "changes_per_year": 1.4,
+  "exposure": 75.4
+ },
+ "SPY T02 Faber 12 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.69,
+   "mdd": -22.5,
+   "sharpe": 0.75
+  },
+  "is": {
+   "cagr": 8.68,
+   "mdd": -22.5,
+   "sharpe": 0.76
+  },
+  "oos": {
+   "cagr": 8.77,
+   "mdd": -14.6,
+   "sharpe": 0.72
+  },
+  "cagr_cost2x": 8.58,
+  "changes": 27,
+  "changes_per_year": 1.0,
+  "exposure": 75.3
+ },
+ "SPY T03 交叉50/200 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.37,
+   "mdd": -33.7,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 8.37,
+   "mdd": -33.7,
+   "sharpe": 0.69
+  },
+  "oos": {
+   "cagr": 8.35,
+   "mdd": -18.8,
+   "sharpe": 0.64
+  },
+  "cagr_cost2x": 8.26,
+  "changes": 25,
+  "changes_per_year": 1.0,
+  "exposure": 73.7
+ },
+ "SPY T04 Weinstein 20 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.74,
+   "mdd": -28.9,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 4.85,
+   "mdd": -28.9,
+   "sharpe": 0.51
+  },
+  "oos": {
+   "cagr": 9.59,
+   "mdd": -16.9,
+   "sharpe": 0.91
+  },
+  "cagr_cost2x": 5.3,
+  "changes": 108,
+  "changes_per_year": 4.2,
+  "exposure": 66.9
+ },
+ "SPY T04 Weinstein 30 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.21,
+   "mdd": -18.9,
+   "sharpe": 0.79
+  },
+  "is": {
+   "cagr": 8.14,
+   "mdd": -18.9,
+   "sharpe": 0.79
+  },
+  "oos": {
+   "cagr": 8.52,
+   "mdd": -12.5,
+   "sharpe": 0.79
+  },
+  "cagr_cost2x": 7.88,
+  "changes": 80,
+  "changes_per_year": 3.1,
+  "exposure": 69.8
+ },
+ "SPY T04 Weinstein 40 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.56,
+   "mdd": -19.8,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 7.43,
+   "mdd": -19.8,
+   "sharpe": 0.71
+  },
+  "oos": {
+   "cagr": 8.13,
+   "mdd": -16.0,
+   "sharpe": 0.73
+  },
+  "cagr_cost2x": 7.26,
+  "changes": 74,
+  "changes_per_year": 2.9,
+  "exposure": 72.2
+ },
+ "SPY V01 目標 10% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 6.92,
+   "mdd": -25.2,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 6.62,
+   "mdd": -25.2,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 8.19,
+   "mdd": -11.8,
+   "sharpe": 0.78
+  },
+  "cagr_cost2x": 6.65,
+  "changes": 465,
+  "changes_per_year": 17.9,
+  "exposure": 73.3
+ },
+ "SPY V01 目標 15% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.88,
+   "mdd": -38.6,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 7.66,
+   "mdd": -38.6,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 8.84,
+   "mdd": -18.6,
+   "sharpe": 0.68
+  },
+  "cagr_cost2x": 7.72,
+  "changes": 288,
+  "changes_per_year": 11.1,
+  "exposure": 88.1
+ },
+ "SPY V01 目標 20% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.31,
+   "mdd": -43.9,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 8.11,
+   "mdd": -43.9,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 9.13,
+   "mdd": -22.5,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 8.22,
+  "changes": 164,
+  "changes_per_year": 6.3,
+  "exposure": 94.3
+ },
+ "SPY V01 目標 25% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.46,
+   "mdd": -44.5,
+   "sharpe": 0.58
+  },
+  "is": {
+   "cagr": 8.3,
+   "mdd": -44.5,
+   "sharpe": 0.57
+  },
+  "oos": {
+   "cagr": 9.12,
+   "mdd": -24.1,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 8.4,
+  "changes": 93,
+  "changes_per_year": 3.6,
+  "exposure": 97.0
+ },
+ "SPY V01 目標 30% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.62,
+   "mdd": -46.9,
+   "sharpe": 0.57
+  },
+  "is": {
+   "cagr": 8.45,
+   "mdd": -46.9,
+   "sharpe": 0.56
+  },
+  "oos": {
+   "cagr": 9.33,
+   "mdd": -25.2,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 8.59,
+  "changes": 47,
+  "changes_per_year": 1.8,
+  "exposure": 98.4
+ },
+ "SPY S08 避開 9 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.84,
+   "mdd": -51.7,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 9.27,
+   "mdd": -51.7,
+   "sharpe": 0.57
+  },
+  "oos": {
+   "cagr": 12.29,
+   "mdd": -23.0,
+   "sharpe": 0.76
+  },
+  "cagr_cost2x": 9.62,
+  "changes": 53,
+  "changes_per_year": 2.0,
+  "exposure": 91.9
+ },
+ "SPY 抱著（收盤成交對照） 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.68,
+   "mdd": -55.2,
+   "sharpe": 0.53
+  },
+  "is": {
+   "cagr": 8.36,
+   "mdd": -55.2,
+   "sharpe": 0.51
+  },
+  "oos": {
+   "cagr": 10.06,
+   "mdd": -24.5,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 8.68,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "QQQ 抱著 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.57,
+   "mdd": -70.4,
+   "sharpe": 0.53
+  },
+  "is": {
+   "cagr": 10.34,
+   "mdd": -70.4,
+   "sharpe": 0.52
+  },
+  "oos": {
+   "cagr": 11.55,
+   "mdd": -34.8,
+   "sharpe": 0.58
+  },
+  "cagr_cost2x": 10.57,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "QQQ 200MA 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.71,
+   "mdd": -27.0,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 8.18,
+   "mdd": -27.0,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 11.01,
+   "mdd": -19.6,
+   "sharpe": 0.74
+  },
+  "cagr_cost2x": 7.97,
+  "changes": 178,
+  "changes_per_year": 6.9,
+  "exposure": 74.1
+ },
+ "QQQ T02 Faber 8 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.13,
+   "mdd": -40.4,
+   "sharpe": 0.55
+  },
+  "is": {
+   "cagr": 7.6,
+   "mdd": -40.4,
+   "sharpe": 0.52
+  },
+  "oos": {
+   "cagr": 10.39,
+   "mdd": -15.1,
+   "sharpe": 0.71
+  },
+  "cagr_cost2x": 7.9,
+  "changes": 54,
+  "changes_per_year": 2.1,
+  "exposure": 74.2
+ },
+ "QQQ T02 Faber 10 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.62,
+   "mdd": -28.6,
+   "sharpe": 0.7
+  },
+  "is": {
+   "cagr": 10.45,
+   "mdd": -28.6,
+   "sharpe": 0.7
+  },
+  "oos": {
+   "cagr": 11.32,
+   "mdd": -19.9,
+   "sharpe": 0.72
+  },
+  "cagr_cost2x": 10.42,
+  "changes": 46,
+  "changes_per_year": 1.8,
+  "exposure": 72.7
+ },
+ "QQQ T02 Faber 12 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.99,
+   "mdd": -28.6,
+   "sharpe": 0.67
+  },
+  "is": {
+   "cagr": 10.34,
+   "mdd": -28.6,
+   "sharpe": 0.7
+  },
+  "oos": {
+   "cagr": 8.52,
+   "mdd": -19.9,
+   "sharpe": 0.57
+  },
+  "cagr_cost2x": 9.83,
+  "changes": 38,
+  "changes_per_year": 1.5,
+  "exposure": 73.3
+ },
+ "QQQ T03 交叉50/200 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 11.51,
+   "mdd": -28.6,
+   "sharpe": 0.73
+  },
+  "is": {
+   "cagr": 11.38,
+   "mdd": -28.6,
+   "sharpe": 0.74
+  },
+  "oos": {
+   "cagr": 12.04,
+   "mdd": -22.8,
+   "sharpe": 0.7
+  },
+  "cagr_cost2x": 11.37,
+  "changes": 32,
+  "changes_per_year": 1.2,
+  "exposure": 74.1
+ },
+ "QQQ T04 Weinstein 20 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.68,
+   "mdd": -33.1,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 6.5,
+   "mdd": -33.1,
+   "sharpe": 0.51
+  },
+  "oos": {
+   "cagr": 12.8,
+   "mdd": -20.3,
+   "sharpe": 0.92
+  },
+  "cagr_cost2x": 7.18,
+  "changes": 118,
+  "changes_per_year": 4.6,
+  "exposure": 65.3
+ },
+ "QQQ T04 Weinstein 30 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.16,
+   "mdd": -29.6,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 9.59,
+   "mdd": -29.6,
+   "sharpe": 0.69
+  },
+  "oos": {
+   "cagr": 12.6,
+   "mdd": -14.0,
+   "sharpe": 0.85
+  },
+  "cagr_cost2x": 9.86,
+  "changes": 70,
+  "changes_per_year": 2.7,
+  "exposure": 69.6
+ },
+ "QQQ T04 Weinstein 40 週 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.38,
+   "mdd": -26.6,
+   "sharpe": 0.73
+  },
+  "is": {
+   "cagr": 10.01,
+   "mdd": -26.6,
+   "sharpe": 0.71
+  },
+  "oos": {
+   "cagr": 12.01,
+   "mdd": -15.0,
+   "sharpe": 0.81
+  },
+  "cagr_cost2x": 10.12,
+  "changes": 62,
+  "changes_per_year": 2.4,
+  "exposure": 70.9
+ },
+ "QQQ V01 目標 10% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.53,
+   "mdd": -21.8,
+   "sharpe": 0.8
+  },
+  "is": {
+   "cagr": 8.23,
+   "mdd": -21.8,
+   "sharpe": 0.78
+  },
+  "oos": {
+   "cagr": 9.84,
+   "mdd": -13.6,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 8.25,
+  "changes": 480,
+  "changes_per_year": 18.5,
+  "exposure": 59.1
+ },
+ "QQQ V01 目標 15% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.65,
+   "mdd": -34.5,
+   "sharpe": 0.75
+  },
+  "is": {
+   "cagr": 10.21,
+   "mdd": -34.5,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 12.53,
+   "mdd": -18.7,
+   "sharpe": 0.82
+  },
+  "cagr_cost2x": 10.43,
+  "changes": 376,
+  "changes_per_year": 14.5,
+  "exposure": 78.0
+ },
+ "QQQ V01 目標 20% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 11.99,
+   "mdd": -42.0,
+   "sharpe": 0.73
+  },
+  "is": {
+   "cagr": 11.82,
+   "mdd": -42.0,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 12.69,
+   "mdd": -24.7,
+   "sharpe": 0.73
+  },
+  "cagr_cost2x": 11.85,
+  "changes": 239,
+  "changes_per_year": 9.2,
+  "exposure": 87.8
+ },
+ "QQQ V01 目標 25% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 11.89,
+   "mdd": -51.0,
+   "sharpe": 0.67
+  },
+  "is": {
+   "cagr": 11.93,
+   "mdd": -51.0,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 11.73,
+   "mdd": -30.1,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 11.8,
+  "changes": 153,
+  "changes_per_year": 5.9,
+  "exposure": 92.7
+ },
+ "QQQ V01 目標 30% 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 11.0,
+   "mdd": -60.8,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 11.13,
+   "mdd": -60.8,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 10.43,
+   "mdd": -34.4,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 10.93,
+  "changes": 115,
+  "changes_per_year": 4.4,
+  "exposure": 95.5
+ },
+ "QQQ S08 避開 9 月 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 12.24,
+   "mdd": -60.0,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 12.09,
+   "mdd": -60.0,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 12.88,
+   "mdd": -32.4,
+   "sharpe": 0.64
+  },
+  "cagr_cost2x": 12.01,
+  "changes": 53,
+  "changes_per_year": 2.0,
+  "exposure": 91.9
+ },
+ "QQQ 抱著（收盤成交對照） 2001": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.57,
+   "mdd": -70.4,
+   "sharpe": 0.53
+  },
+  "is": {
+   "cagr": 10.34,
+   "mdd": -70.4,
+   "sharpe": 0.52
+  },
+  "oos": {
+   "cagr": 11.55,
+   "mdd": -34.8,
+   "sharpe": 0.58
+  },
+  "cagr_cost2x": 10.57,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "^GSPC 抱著 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.99,
+   "mdd": -56.8,
+   "sharpe": 0.55
+  },
+  "is": {
+   "cagr": 9.06,
+   "mdd": -56.8,
+   "sharpe": 0.55
+  },
+  "oos": {
+   "cagr": 8.61,
+   "mdd": -25.4,
+   "sharpe": 0.56
+  },
+  "cagr_cost2x": 8.99,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "^GSPC 200MA 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 6.86,
+   "mdd": -25.6,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 7.17,
+   "mdd": -25.6,
+   "sharpe": 0.64
+  },
+  "oos": {
+   "cagr": 5.14,
+   "mdd": -21.2,
+   "sharpe": 0.5
+  },
+  "cagr_cost2x": 6.14,
+  "changes": 213,
+  "changes_per_year": 6.7,
+  "exposure": 75.7
+ },
+ "^GSPC T02 Faber 8 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.91,
+   "mdd": -25.1,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 10.04,
+   "mdd": -19.4,
+   "sharpe": 0.86
+  },
+  "oos": {
+   "cagr": 2.93,
+   "mdd": -25.1,
+   "sharpe": 0.29
+  },
+  "cagr_cost2x": 8.72,
+  "changes": 56,
+  "changes_per_year": 1.8,
+  "exposure": 73.8
+ },
+ "^GSPC T02 Faber 10 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.85,
+   "mdd": -25.1,
+   "sharpe": 0.74
+  },
+  "is": {
+   "cagr": 9.97,
+   "mdd": -22.5,
+   "sharpe": 0.82
+  },
+  "oos": {
+   "cagr": 2.93,
+   "mdd": -25.1,
+   "sharpe": 0.29
+  },
+  "cagr_cost2x": 8.7,
+  "changes": 44,
+  "changes_per_year": 1.4,
+  "exposure": 77.0
+ },
+ "^GSPC T02 Faber 12 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 9.14,
+   "mdd": -22.5,
+   "sharpe": 0.75
+  },
+  "is": {
+   "cagr": 9.9,
+   "mdd": -22.5,
+   "sharpe": 0.8
+  },
+  "oos": {
+   "cagr": 5.05,
+   "mdd": -18.6,
+   "sharpe": 0.46
+  },
+  "cagr_cost2x": 9.02,
+  "changes": 35,
+  "changes_per_year": 1.1,
+  "exposure": 77.9
+ },
+ "^GSPC T03 交叉50/200 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 9.11,
+   "mdd": -33.9,
+   "sharpe": 0.71
+  },
+  "is": {
+   "cagr": 9.58,
+   "mdd": -33.9,
+   "sharpe": 0.74
+  },
+  "oos": {
+   "cagr": 6.57,
+   "mdd": -18.9,
+   "sharpe": 0.53
+  },
+  "cagr_cost2x": 9.01,
+  "changes": 28,
+  "changes_per_year": 0.9,
+  "exposure": 76.0
+ },
+ "^GSPC T04 Weinstein 20 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 6.0,
+   "mdd": -32.4,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 5.56,
+   "mdd": -32.4,
+   "sharpe": 0.56
+  },
+  "oos": {
+   "cagr": 8.42,
+   "mdd": -17.3,
+   "sharpe": 0.83
+  },
+  "cagr_cost2x": 5.52,
+  "changes": 146,
+  "changes_per_year": 4.6,
+  "exposure": 66.6
+ },
+ "^GSPC T04 Weinstein 30 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 7.02,
+   "mdd": -33.5,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 7.01,
+   "mdd": -33.5,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 7.07,
+   "mdd": -13.8,
+   "sharpe": 0.67
+  },
+  "cagr_cost2x": 6.64,
+  "changes": 113,
+  "changes_per_year": 3.5,
+  "exposure": 70.7
+ },
+ "^GSPC T04 Weinstein 40 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 6.8,
+   "mdd": -31.6,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 6.88,
+   "mdd": -31.6,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 6.36,
+   "mdd": -17.4,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 6.45,
+  "changes": 104,
+  "changes_per_year": 3.3,
+  "exposure": 72.7
+ },
+ "^GSPC V01 目標 10% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 6.64,
+   "mdd": -35.0,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 6.59,
+   "mdd": -35.0,
+   "sharpe": 0.66
+  },
+  "oos": {
+   "cagr": 6.87,
+   "mdd": -13.7,
+   "sharpe": 0.66
+  },
+  "cagr_cost2x": 6.38,
+  "changes": 569,
+  "changes_per_year": 17.8,
+  "exposure": 72.9
+ },
+ "^GSPC V01 目標 15% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 7.73,
+   "mdd": -45.6,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 7.77,
+   "mdd": -45.6,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 7.54,
+   "mdd": -19.5,
+   "sharpe": 0.59
+  },
+  "cagr_cost2x": 7.57,
+  "changes": 360,
+  "changes_per_year": 11.3,
+  "exposure": 88.0
+ },
+ "^GSPC V01 目標 20% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.65,
+   "mdd": -49.4,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 8.81,
+   "mdd": -49.4,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 7.74,
+   "mdd": -23.5,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 8.56,
+  "changes": 192,
+  "changes_per_year": 6.0,
+  "exposure": 94.6
+ },
+ "^GSPC V01 目標 25% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.72,
+   "mdd": -51.8,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 8.89,
+   "mdd": -51.8,
+   "sharpe": 0.6
+  },
+  "oos": {
+   "cagr": 7.8,
+   "mdd": -24.9,
+   "sharpe": 0.53
+  },
+  "cagr_cost2x": 8.67,
+  "changes": 104,
+  "changes_per_year": 3.3,
+  "exposure": 97.3
+ },
+ "^GSPC V01 目標 30% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.96,
+   "mdd": -50.9,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 9.14,
+   "mdd": -50.9,
+   "sharpe": 0.6
+  },
+  "oos": {
+   "cagr": 7.97,
+   "mdd": -26.0,
+   "sharpe": 0.53
+  },
+  "cagr_cost2x": 8.93,
+  "changes": 58,
+  "changes_per_year": 1.8,
+  "exposure": 98.5
+ },
+ "^GSPC S08 避開 9 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 9.68,
+   "mdd": -53.8,
+   "sharpe": 0.61
+  },
+  "is": {
+   "cagr": 9.46,
+   "mdd": -53.8,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 10.92,
+   "mdd": -23.6,
+   "sharpe": 0.7
+  },
+  "cagr_cost2x": 9.46,
+  "changes": 65,
+  "changes_per_year": 2.0,
+  "exposure": 91.9
+ },
+ "^GSPC 抱著（收盤成交對照） 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 8.99,
+   "mdd": -56.8,
+   "sharpe": 0.55
+  },
+  "is": {
+   "cagr": 9.06,
+   "mdd": -56.8,
+   "sharpe": 0.55
+  },
+  "oos": {
+   "cagr": 8.61,
+   "mdd": -25.4,
+   "sharpe": 0.56
+  },
+  "cagr_cost2x": 8.99,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "^NDX 抱著 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.1,
+   "mdd": -82.9,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 14.69,
+   "mdd": -82.9,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 10.93,
+   "mdd": -35.3,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 14.1,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "^NDX 200MA 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 12.59,
+   "mdd": -52.0,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 12.75,
+   "mdd": -52.0,
+   "sharpe": 0.71
+  },
+  "oos": {
+   "cagr": 11.73,
+   "mdd": -17.3,
+   "sharpe": 0.78
+  },
+  "cagr_cost2x": 11.83,
+  "changes": 215,
+  "changes_per_year": 6.7,
+  "exposure": 76.9
+ },
+ "^NDX T02 Faber 8 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 11.71,
+   "mdd": -58.9,
+   "sharpe": 0.65
+  },
+  "is": {
+   "cagr": 12.03,
+   "mdd": -58.9,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 9.96,
+   "mdd": -15.1,
+   "sharpe": 0.68
+  },
+  "cagr_cost2x": 11.47,
+  "changes": 67,
+  "changes_per_year": 2.1,
+  "exposure": 77.0
+ },
+ "^NDX T02 Faber 10 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.12,
+   "mdd": -35.7,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 14.73,
+   "mdd": -35.7,
+   "sharpe": 0.78
+  },
+  "oos": {
+   "cagr": 10.86,
+   "mdd": -19.8,
+   "sharpe": 0.69
+  },
+  "cagr_cost2x": 13.93,
+  "changes": 53,
+  "changes_per_year": 1.7,
+  "exposure": 75.5
+ },
+ "^NDX T02 Faber 12 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.38,
+   "mdd": -35.7,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 15.57,
+   "mdd": -35.7,
+   "sharpe": 0.81
+  },
+  "oos": {
+   "cagr": 8.11,
+   "mdd": -19.8,
+   "sharpe": 0.54
+  },
+  "cagr_cost2x": 14.23,
+  "changes": 43,
+  "changes_per_year": 1.3,
+  "exposure": 76.7
+ },
+ "^NDX T03 交叉50/200 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 16.09,
+   "mdd": -35.7,
+   "sharpe": 0.83
+  },
+  "is": {
+   "cagr": 17.09,
+   "mdd": -35.7,
+   "sharpe": 0.87
+  },
+  "oos": {
+   "cagr": 10.78,
+   "mdd": -22.9,
+   "sharpe": 0.64
+  },
+  "cagr_cost2x": 15.96,
+  "changes": 37,
+  "changes_per_year": 1.2,
+  "exposure": 77.1
+ },
+ "^NDX T04 Weinstein 20 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 11.01,
+   "mdd": -48.5,
+   "sharpe": 0.7
+  },
+  "is": {
+   "cagr": 10.77,
+   "mdd": -48.5,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 12.31,
+   "mdd": -20.4,
+   "sharpe": 0.88
+  },
+  "cagr_cost2x": 10.51,
+  "changes": 143,
+  "changes_per_year": 4.5,
+  "exposure": 66.7
+ },
+ "^NDX T04 Weinstein 30 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 12.69,
+   "mdd": -47.1,
+   "sharpe": 0.75
+  },
+  "is": {
+   "cagr": 12.73,
+   "mdd": -47.1,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 12.43,
+   "mdd": -14.3,
+   "sharpe": 0.84
+  },
+  "cagr_cost2x": 12.36,
+  "changes": 93,
+  "changes_per_year": 2.9,
+  "exposure": 72.0
+ },
+ "^NDX T04 Weinstein 40 週 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.58,
+   "mdd": -40.1,
+   "sharpe": 0.81
+  },
+  "is": {
+   "cagr": 15.12,
+   "mdd": -40.1,
+   "sharpe": 0.82
+  },
+  "oos": {
+   "cagr": 11.7,
+   "mdd": -14.7,
+   "sharpe": 0.79
+  },
+  "cagr_cost2x": 14.32,
+  "changes": 73,
+  "changes_per_year": 2.3,
+  "exposure": 74.7
+ },
+ "^NDX V01 目標 10% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 9.95,
+   "mdd": -23.2,
+   "sharpe": 0.91
+  },
+  "is": {
+   "cagr": 9.99,
+   "mdd": -23.2,
+   "sharpe": 0.92
+  },
+  "oos": {
+   "cagr": 9.75,
+   "mdd": -13.9,
+   "sharpe": 0.89
+  },
+  "cagr_cost2x": 9.7,
+  "changes": 531,
+  "changes_per_year": 16.6,
+  "exposure": 54.8
+ },
+ "^NDX V01 目標 15% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 12.66,
+   "mdd": -41.5,
+   "sharpe": 0.86
+  },
+  "is": {
+   "cagr": 12.94,
+   "mdd": -41.5,
+   "sharpe": 0.88
+  },
+  "oos": {
+   "cagr": 11.17,
+   "mdd": -19.7,
+   "sharpe": 0.75
+  },
+  "cagr_cost2x": 12.44,
+  "changes": 475,
+  "changes_per_year": 14.9,
+  "exposure": 73.6
+ },
+ "^NDX V01 目標 20% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.34,
+   "mdd": -52.2,
+   "sharpe": 0.82
+  },
+  "is": {
+   "cagr": 14.84,
+   "mdd": -52.2,
+   "sharpe": 0.85
+  },
+  "oos": {
+   "cagr": 11.65,
+   "mdd": -25.6,
+   "sharpe": 0.67
+  },
+  "cagr_cost2x": 14.18,
+  "changes": 346,
+  "changes_per_year": 10.8,
+  "exposure": 84.6
+ },
+ "^NDX V01 目標 25% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.84,
+   "mdd": -60.3,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 15.56,
+   "mdd": -60.3,
+   "sharpe": 0.8
+  },
+  "oos": {
+   "cagr": 11.02,
+   "mdd": -31.0,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 14.72,
+  "changes": 252,
+  "changes_per_year": 7.9,
+  "exposure": 90.7
+ },
+ "^NDX V01 目標 30% 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 15.08,
+   "mdd": -68.5,
+   "sharpe": 0.74
+  },
+  "is": {
+   "cagr": 16.02,
+   "mdd": -68.5,
+   "sharpe": 0.77
+  },
+  "oos": {
+   "cagr": 10.1,
+   "mdd": -34.1,
+   "sharpe": 0.54
+  },
+  "cagr_cost2x": 15.0,
+  "changes": 176,
+  "changes_per_year": 5.5,
+  "exposure": 94.2
+ },
+ "^NDX S08 避開 9 月 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.86,
+   "mdd": -73.8,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 15.33,
+   "mdd": -73.8,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 12.32,
+   "mdd": -32.6,
+   "sharpe": 0.61
+  },
+  "cagr_cost2x": 14.63,
+  "changes": 65,
+  "changes_per_year": 2.0,
+  "exposure": 91.9
+ },
+ "^NDX 抱著（收盤成交對照） 1995": {
+  "start": "1995-01-01",
+  "all": {
+   "cagr": 14.1,
+   "mdd": -82.9,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 14.69,
+   "mdd": -82.9,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 10.93,
+   "mdd": -35.3,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 14.1,
+  "changes": 0,
+  "changes_per_year": 0.0,
+  "exposure": 100.0
+ },
+ "TW 0050 V01 目標 10%": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 11.94,
+   "mdd": -21.5,
+   "sharpe": 1.04
+  },
+  "is": {
+   "cagr": 12.29,
+   "mdd": -17.0,
+   "sharpe": 1.08
+  },
+  "oos": {
+   "cagr": 11.52,
+   "mdd": -21.5,
+   "sharpe": 0.99
+  },
+  "cagr_cost2x": 11.18,
+  "changes": 205,
+  "changes_per_year": 19.4,
+  "exposure": 65.0
+ },
+ "TW 0050 V01 目標 15%": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 16.57,
+   "mdd": -28.8,
+   "sharpe": 1.07
+  },
+  "is": {
+   "cagr": 16.86,
+   "mdd": -22.7,
+   "sharpe": 1.16
+  },
+  "oos": {
+   "cagr": 16.21,
+   "mdd": -28.8,
+   "sharpe": 0.98
+  },
+  "cagr_cost2x": 15.93,
+  "changes": 167,
+  "changes_per_year": 15.8,
+  "exposure": 84.4
+ },
+ "TW 0050 V01 目標 20%": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 17.97,
+   "mdd": -33.6,
+   "sharpe": 1.02
+  },
+  "is": {
+   "cagr": 17.88,
+   "mdd": -26.8,
+   "sharpe": 1.15
+  },
+  "oos": {
+   "cagr": 18.09,
+   "mdd": -33.6,
+   "sharpe": 0.92
+  },
+  "cagr_cost2x": 17.6,
+  "changes": 91,
+  "changes_per_year": 8.6,
+  "exposure": 93.1
+ },
+ "TW 0050 V01 目標 25%": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 19.03,
+   "mdd": -34.5,
+   "sharpe": 1.01
+  },
+  "is": {
+   "cagr": 18.51,
+   "mdd": -28.2,
+   "sharpe": 1.15
+  },
+  "oos": {
+   "cagr": 19.67,
+   "mdd": -34.5,
+   "sharpe": 0.92
+  },
+  "cagr_cost2x": 18.82,
+  "changes": 48,
+  "changes_per_year": 4.5,
+  "exposure": 96.4
+ },
+ "T14 QQQ +0/-0 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.88,
+   "mdd": -62.5,
+   "sharpe": 0.55
+  },
+  "is": {
+   "cagr": 15.93,
+   "mdd": -62.5,
+   "sharpe": 0.56
+  },
+  "oos": {
+   "cagr": 15.67,
+   "mdd": -51.8,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 15.08,
+  "changes": 178,
+  "changes_per_year": 6.9,
+  "exposure": 74.1
+ },
+ "T14 QQQ +0/-0 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 13.07,
+   "mdd": -47.4,
+   "sharpe": 0.56
+  },
+  "is": {
+   "cagr": 12.71,
+   "mdd": -47.4,
+   "sharpe": 0.55
+  },
+  "oos": {
+   "cagr": 14.62,
+   "mdd": -37.4,
+   "sharpe": 0.59
+  },
+  "cagr_cost2x": 12.29,
+  "changes": 178,
+  "changes_per_year": 6.9,
+  "exposure": 74.1
+ },
+ "T14 QQQ +0/-1 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 16.1,
+   "mdd": -63.9,
+   "sharpe": 0.56
+  },
+  "is": {
+   "cagr": 17.16,
+   "mdd": -63.9,
+   "sharpe": 0.58
+  },
+  "oos": {
+   "cagr": 11.75,
+   "mdd": -56.1,
+   "sharpe": 0.47
+  },
+  "cagr_cost2x": 15.57,
+  "changes": 118,
+  "changes_per_year": 4.6,
+  "exposure": 75.3
+ },
+ "T14 QQQ +0/-1 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 13.3,
+   "mdd": -48.2,
+   "sharpe": 0.56
+  },
+  "is": {
+   "cagr": 13.58,
+   "mdd": -48.2,
+   "sharpe": 0.57
+  },
+  "oos": {
+   "cagr": 12.12,
+   "mdd": -41.1,
+   "sharpe": 0.52
+  },
+  "cagr_cost2x": 12.79,
+  "changes": 118,
+  "changes_per_year": 4.6,
+  "exposure": 75.3
+ },
+ "T14 QQQ +0/-3 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 17.25,
+   "mdd": -65.2,
+   "sharpe": 0.58
+  },
+  "is": {
+   "cagr": 20.55,
+   "mdd": -65.2,
+   "sharpe": 0.64
+  },
+  "oos": {
+   "cagr": 4.26,
+   "mdd": -60.0,
+   "sharpe": 0.33
+  },
+  "cagr_cost2x": 16.94,
+  "changes": 70,
+  "changes_per_year": 2.7,
+  "exposure": 77.1
+ },
+ "T14 QQQ +0/-3 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.26,
+   "mdd": -49.4,
+   "sharpe": 0.58
+  },
+  "is": {
+   "cagr": 16.01,
+   "mdd": -49.4,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 7.11,
+   "mdd": -44.5,
+   "sharpe": 0.37
+  },
+  "cagr_cost2x": 13.95,
+  "changes": 70,
+  "changes_per_year": 2.7,
+  "exposure": 77.1
+ },
+ "T14 QQQ +0/-5 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 16.02,
+   "mdd": -70.8,
+   "sharpe": 0.55
+  },
+  "is": {
+   "cagr": 19.29,
+   "mdd": -70.8,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 3.12,
+   "mdd": -58.5,
+   "sharpe": 0.32
+  },
+  "cagr_cost2x": 15.81,
+  "changes": 48,
+  "changes_per_year": 1.9,
+  "exposure": 79.4
+ },
+ "T14 QQQ +0/-5 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 13.91,
+   "mdd": -54.7,
+   "sharpe": 0.56
+  },
+  "is": {
+   "cagr": 15.7,
+   "mdd": -54.7,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 6.64,
+   "mdd": -43.1,
+   "sharpe": 0.36
+  },
+  "cagr_cost2x": 13.7,
+  "changes": 48,
+  "changes_per_year": 1.9,
+  "exposure": 79.4
+ },
+ "T14 QQQ +2/-0 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 18.91,
+   "mdd": -61.5,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 18.26,
+   "mdd": -61.5,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 21.67,
+   "mdd": -42.9,
+   "sharpe": 0.66
+  },
+  "cagr_cost2x": 18.55,
+  "changes": 78,
+  "changes_per_year": 3.0,
+  "exposure": 71.4
+ },
+ "T14 QQQ +2/-0 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.99,
+   "mdd": -46.5,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 14.17,
+   "mdd": -46.5,
+   "sharpe": 0.6
+  },
+  "oos": {
+   "cagr": 18.52,
+   "mdd": -30.0,
+   "sharpe": 0.7
+  },
+  "cagr_cost2x": 14.64,
+  "changes": 78,
+  "changes_per_year": 3.0,
+  "exposure": 71.4
+ },
+ "T14 QQQ +2/-1 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 18.06,
+   "mdd": -59.3,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 17.99,
+   "mdd": -59.3,
+   "sharpe": 0.6
+  },
+  "oos": {
+   "cagr": 18.36,
+   "mdd": -48.3,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 17.76,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 72.4
+ },
+ "T14 QQQ +2/-1 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.52,
+   "mdd": -46.7,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 14.07,
+   "mdd": -46.7,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 16.45,
+   "mdd": -34.4,
+   "sharpe": 0.64
+  },
+  "cagr_cost2x": 14.23,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 72.4
+ },
+ "T14 QQQ +2/-3 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 18.28,
+   "mdd": -69.1,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 18.85,
+   "mdd": -69.1,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 15.87,
+   "mdd": -48.3,
+   "sharpe": 0.55
+  },
+  "cagr_cost2x": 18.06,
+  "changes": 48,
+  "changes_per_year": 1.9,
+  "exposure": 74.2
+ },
+ "T14 QQQ +2/-3 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.8,
+   "mdd": -53.3,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 14.8,
+   "mdd": -53.3,
+   "sharpe": 0.61
+  },
+  "oos": {
+   "cagr": 14.81,
+   "mdd": -34.4,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 14.59,
+  "changes": 48,
+  "changes_per_year": 1.9,
+  "exposure": 74.2
+ },
+ "T14 QQQ +2/-5 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 17.54,
+   "mdd": -74.1,
+   "sharpe": 0.58
+  },
+  "is": {
+   "cagr": 19.78,
+   "mdd": -74.1,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 8.5,
+   "mdd": -50.5,
+   "sharpe": 0.42
+  },
+  "cagr_cost2x": 17.38,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 76.9
+ },
+ "T14 QQQ +2/-5 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.76,
+   "mdd": -58.1,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 15.87,
+   "mdd": -58.1,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 10.17,
+   "mdd": -35.8,
+   "sharpe": 0.46
+  },
+  "cagr_cost2x": 14.6,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 76.9
+ },
+ "T14 QQQ +3/-0 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.42,
+   "mdd": -62.6,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 19.3,
+   "mdd": -62.6,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 19.93,
+   "mdd": -42.9,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 19.12,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 70.3
+ },
+ "T14 QQQ +3/-0 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.3,
+   "mdd": -48.4,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 14.82,
+   "mdd": -48.4,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 17.4,
+   "mdd": -30.0,
+   "sharpe": 0.67
+  },
+  "cagr_cost2x": 15.01,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 70.3
+ },
+ "T14 QQQ +3/-1 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.21,
+   "mdd": -65.4,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 19.63,
+   "mdd": -65.4,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 17.41,
+   "mdd": -48.3,
+   "sharpe": 0.58
+  },
+  "cagr_cost2x": 18.95,
+  "changes": 56,
+  "changes_per_year": 2.2,
+  "exposure": 71.2
+ },
+ "T14 QQQ +3/-1 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.23,
+   "mdd": -52.2,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 15.09,
+   "mdd": -52.2,
+   "sharpe": 0.63
+  },
+  "oos": {
+   "cagr": 15.82,
+   "mdd": -34.4,
+   "sharpe": 0.63
+  },
+  "cagr_cost2x": 14.98,
+  "changes": 56,
+  "changes_per_year": 2.2,
+  "exposure": 71.2
+ },
+ "T14 QQQ +3/-3 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.31,
+   "mdd": -63.1,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 20.36,
+   "mdd": -63.1,
+   "sharpe": 0.64
+  },
+  "oos": {
+   "cagr": 14.93,
+   "mdd": -48.3,
+   "sharpe": 0.53
+  },
+  "cagr_cost2x": 19.12,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 73.2
+ },
+ "T14 QQQ +3/-3 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.46,
+   "mdd": -49.1,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 15.76,
+   "mdd": -49.1,
+   "sharpe": 0.64
+  },
+  "oos": {
+   "cagr": 14.19,
+   "mdd": -34.4,
+   "sharpe": 0.58
+  },
+  "cagr_cost2x": 15.27,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 73.2
+ },
+ "T14 QQQ +3/-5 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.03,
+   "mdd": -65.4,
+   "sharpe": 0.61
+  },
+  "is": {
+   "cagr": 21.89,
+   "mdd": -65.4,
+   "sharpe": 0.66
+  },
+  "oos": {
+   "cagr": 7.62,
+   "mdd": -50.5,
+   "sharpe": 0.4
+  },
+  "cagr_cost2x": 18.89,
+  "changes": 32,
+  "changes_per_year": 1.2,
+  "exposure": 75.9
+ },
+ "T14 QQQ +3/-5 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.7,
+   "mdd": -49.3,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 17.2,
+   "mdd": -49.3,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 9.58,
+   "mdd": -35.8,
+   "sharpe": 0.44
+  },
+  "cagr_cost2x": 15.56,
+  "changes": 32,
+  "changes_per_year": 1.2,
+  "exposure": 75.9
+ },
+ "T14 QQQ +5/-0 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 22.01,
+   "mdd": -68.1,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 23.33,
+   "mdd": -68.1,
+   "sharpe": 0.72
+  },
+  "oos": {
+   "cagr": 16.56,
+   "mdd": -42.1,
+   "sharpe": 0.57
+  },
+  "cagr_cost2x": 21.81,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 66.2
+ },
+ "T14 QQQ +5/-0 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 16.83,
+   "mdd": -50.7,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 17.24,
+   "mdd": -50.7,
+   "sharpe": 0.72
+  },
+  "oos": {
+   "cagr": 15.13,
+   "mdd": -29.4,
+   "sharpe": 0.61
+  },
+  "cagr_cost2x": 16.64,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 66.2
+ },
+ "T14 QQQ +5/-1 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 22.65,
+   "mdd": -59.0,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 24.24,
+   "mdd": -59.0,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 16.11,
+   "mdd": -46.7,
+   "sharpe": 0.56
+  },
+  "cagr_cost2x": 22.47,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 67.2
+ },
+ "T14 QQQ +5/-1 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 17.32,
+   "mdd": -43.2,
+   "sharpe": 0.7
+  },
+  "is": {
+   "cagr": 17.89,
+   "mdd": -43.2,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 14.93,
+   "mdd": -33.2,
+   "sharpe": 0.6
+  },
+  "cagr_cost2x": 17.15,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 67.2
+ },
+ "T14 QQQ +5/-3 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 22.16,
+   "mdd": -62.1,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 24.25,
+   "mdd": -62.1,
+   "sharpe": 0.72
+  },
+  "oos": {
+   "cagr": 13.66,
+   "mdd": -46.7,
+   "sharpe": 0.51
+  },
+  "cagr_cost2x": 22.02,
+  "changes": 30,
+  "changes_per_year": 1.2,
+  "exposure": 68.7
+ },
+ "T14 QQQ +5/-3 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 17.11,
+   "mdd": -46.0,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 18.03,
+   "mdd": -46.0,
+   "sharpe": 0.72
+  },
+  "oos": {
+   "cagr": 13.31,
+   "mdd": -33.2,
+   "sharpe": 0.56
+  },
+  "cagr_cost2x": 16.98,
+  "changes": 30,
+  "changes_per_year": 1.2,
+  "exposure": 68.7
+ },
+ "T14 QQQ +5/-5 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 20.66,
+   "mdd": -62.1,
+   "sharpe": 0.64
+  },
+  "is": {
+   "cagr": 24.28,
+   "mdd": -62.1,
+   "sharpe": 0.71
+  },
+  "oos": {
+   "cagr": 6.43,
+   "mdd": -52.6,
+   "sharpe": 0.38
+  },
+  "cagr_cost2x": 20.54,
+  "changes": 26,
+  "changes_per_year": 1.0,
+  "exposure": 72.2
+ },
+ "T14 QQQ +5/-5 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 16.55,
+   "mdd": -46.0,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 18.47,
+   "mdd": -46.0,
+   "sharpe": 0.72
+  },
+  "oos": {
+   "cagr": 8.73,
+   "mdd": -37.6,
+   "sharpe": 0.42
+  },
+  "cagr_cost2x": 16.44,
+  "changes": 26,
+  "changes_per_year": 1.0,
+  "exposure": 72.2
+ },
+ "T14 QQQ +7/-0 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.48,
+   "mdd": -59.0,
+   "sharpe": 0.64
+  },
+  "is": {
+   "cagr": 21.35,
+   "mdd": -59.0,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 11.85,
+   "mdd": -43.6,
+   "sharpe": 0.48
+  },
+  "cagr_cost2x": 19.31,
+  "changes": 38,
+  "changes_per_year": 1.5,
+  "exposure": 63.2
+ },
+ "T14 QQQ +7/-0 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.17,
+   "mdd": -45.4,
+   "sharpe": 0.65
+  },
+  "is": {
+   "cagr": 15.94,
+   "mdd": -45.4,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 11.97,
+   "mdd": -30.7,
+   "sharpe": 0.52
+  },
+  "cagr_cost2x": 15.0,
+  "changes": 38,
+  "changes_per_year": 1.5,
+  "exposure": 63.2
+ },
+ "T14 QQQ +7/-1 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 19.67,
+   "mdd": -58.1,
+   "sharpe": 0.64
+  },
+  "is": {
+   "cagr": 21.49,
+   "mdd": -58.1,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 12.24,
+   "mdd": -46.7,
+   "sharpe": 0.48
+  },
+  "cagr_cost2x": 19.51,
+  "changes": 34,
+  "changes_per_year": 1.3,
+  "exposure": 64.0
+ },
+ "T14 QQQ +7/-1 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 15.37,
+   "mdd": -45.7,
+   "sharpe": 0.65
+  },
+  "is": {
+   "cagr": 16.1,
+   "mdd": -45.7,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 12.32,
+   "mdd": -33.2,
+   "sharpe": 0.53
+  },
+  "cagr_cost2x": 15.21,
+  "changes": 34,
+  "changes_per_year": 1.3,
+  "exposure": 64.0
+ },
+ "T14 QQQ +7/-3 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 18.51,
+   "mdd": -62.1,
+   "sharpe": 0.61
+  },
+  "is": {
+   "cagr": 20.64,
+   "mdd": -62.1,
+   "sharpe": 0.66
+  },
+  "oos": {
+   "cagr": 9.87,
+   "mdd": -46.7,
+   "sharpe": 0.44
+  },
+  "cagr_cost2x": 18.37,
+  "changes": 30,
+  "changes_per_year": 1.2,
+  "exposure": 65.8
+ },
+ "T14 QQQ +7/-3 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.73,
+   "mdd": -46.0,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 15.69,
+   "mdd": -46.0,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 10.74,
+   "mdd": -33.2,
+   "sharpe": 0.48
+  },
+  "cagr_cost2x": 14.6,
+  "changes": 30,
+  "changes_per_year": 1.2,
+  "exposure": 65.8
+ },
+ "T14 QQQ +7/-5 → TQQQ": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 17.88,
+   "mdd": -62.1,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 21.72,
+   "mdd": -62.1,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 2.88,
+   "mdd": -57.0,
+   "sharpe": 0.31
+  },
+  "cagr_cost2x": 17.76,
+  "changes": 26,
+  "changes_per_year": 1.0,
+  "exposure": 71.1
+ },
+ "T14 QQQ +7/-5 → QLD": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 14.75,
+   "mdd": -46.0,
+   "sharpe": 0.61
+  },
+  "is": {
+   "cagr": 16.84,
+   "mdd": -46.0,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 6.27,
+   "mdd": -37.7,
+   "sharpe": 0.35
+  },
+  "cagr_cost2x": 14.63,
+  "changes": 26,
+  "changes_per_year": 1.0,
+  "exposure": 71.1
+ },
+ "T14x QQQ +0/-0 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.71,
+   "mdd": -27.0,
+   "sharpe": 0.62
+  },
+  "is": {
+   "cagr": 8.18,
+   "mdd": -27.0,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 11.01,
+   "mdd": -19.6,
+   "sharpe": 0.74
+  },
+  "cagr_cost2x": 7.97,
+  "changes": 178,
+  "changes_per_year": 6.9,
+  "exposure": 74.1
+ },
+ "T14x TW +0/-0 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 31.88,
+   "mdd": -48.9,
+   "sharpe": 0.97
+  },
+  "is": {
+   "cagr": 33.31,
+   "mdd": -36.3,
+   "sharpe": 1.17
+  },
+  "oos": {
+   "cagr": 30.13,
+   "mdd": -48.9,
+   "sharpe": 0.84
+  },
+  "cagr_cost2x": 28.6,
+  "changes": 56,
+  "changes_per_year": 5.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +0/-1 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.0,
+   "mdd": -27.1,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 8.79,
+   "mdd": -27.1,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 9.89,
+   "mdd": -22.5,
+   "sharpe": 0.66
+  },
+  "cagr_cost2x": 8.5,
+  "changes": 118,
+  "changes_per_year": 4.6,
+  "exposure": 75.3
+ },
+ "T14x TW +0/-1 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.99,
+   "mdd": -47.7,
+   "sharpe": 1.02
+  },
+  "is": {
+   "cagr": 35.97,
+   "mdd": -36.3,
+   "sharpe": 1.24
+  },
+  "oos": {
+   "cagr": 31.6,
+   "mdd": -47.7,
+   "sharpe": 0.87
+  },
+  "cagr_cost2x": 31.85,
+  "changes": 36,
+  "changes_per_year": 3.4,
+  "exposure": 100.0
+ },
+ "T14x QQQ +0/-2 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.64,
+   "mdd": -27.9,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 9.76,
+   "mdd": -27.9,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 9.13,
+   "mdd": -22.1,
+   "sharpe": 0.62
+  },
+  "cagr_cost2x": 9.27,
+  "changes": 88,
+  "changes_per_year": 3.4,
+  "exposure": 76.4
+ },
+ "T14x TW +0/-2 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 35.82,
+   "mdd": -47.7,
+   "sharpe": 1.05
+  },
+  "is": {
+   "cagr": 39.54,
+   "mdd": -37.3,
+   "sharpe": 1.32
+  },
+  "oos": {
+   "cagr": 31.37,
+   "mdd": -47.7,
+   "sharpe": 0.87
+  },
+  "cagr_cost2x": 34.61,
+  "changes": 20,
+  "changes_per_year": 1.9,
+  "exposure": 100.0
+ },
+ "T14x QQQ +0/-3 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.64,
+   "mdd": -27.0,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 10.16,
+   "mdd": -27.0,
+   "sharpe": 0.69
+  },
+  "oos": {
+   "cagr": 7.48,
+   "mdd": -24.7,
+   "sharpe": 0.52
+  },
+  "cagr_cost2x": 9.35,
+  "changes": 70,
+  "changes_per_year": 2.7,
+  "exposure": 77.1
+ },
+ "T14x TW +0/-3 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.68,
+   "mdd": -49.9,
+   "sharpe": 1.0
+  },
+  "is": {
+   "cagr": 35.98,
+   "mdd": -45.4,
+   "sharpe": 1.21
+  },
+  "oos": {
+   "cagr": 30.91,
+   "mdd": -49.9,
+   "sharpe": 0.86
+  },
+  "cagr_cost2x": 32.61,
+  "changes": 18,
+  "changes_per_year": 1.7,
+  "exposure": 100.0
+ },
+ "T14x QQQ +2/-0 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.76,
+   "mdd": -26.3,
+   "sharpe": 0.7
+  },
+  "is": {
+   "cagr": 9.02,
+   "mdd": -26.3,
+   "sharpe": 0.66
+  },
+  "oos": {
+   "cagr": 12.96,
+   "mdd": -14.8,
+   "sharpe": 0.86
+  },
+  "cagr_cost2x": 9.43,
+  "changes": 78,
+  "changes_per_year": 3.0,
+  "exposure": 71.4
+ },
+ "T14x TW +2/-0 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 32.21,
+   "mdd": -46.3,
+   "sharpe": 0.99
+  },
+  "is": {
+   "cagr": 32.28,
+   "mdd": -36.3,
+   "sharpe": 1.15
+  },
+  "oos": {
+   "cagr": 32.11,
+   "mdd": -46.3,
+   "sharpe": 0.88
+  },
+  "cagr_cost2x": 30.56,
+  "changes": 28,
+  "changes_per_year": 2.7,
+  "exposure": 100.0
+ },
+ "T14x QQQ +2/-1 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.6,
+   "mdd": -26.1,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 9.03,
+   "mdd": -26.1,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 12.04,
+   "mdd": -17.4,
+   "sharpe": 0.8
+  },
+  "cagr_cost2x": 9.32,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 72.4
+ },
+ "T14x TW +2/-1 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.01,
+   "mdd": -45.1,
+   "sharpe": 1.0
+  },
+  "is": {
+   "cagr": 32.88,
+   "mdd": -36.3,
+   "sharpe": 1.17
+  },
+  "oos": {
+   "cagr": 33.16,
+   "mdd": -45.1,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 31.59,
+  "changes": 24,
+  "changes_per_year": 2.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +2/-2 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.55,
+   "mdd": -27.1,
+   "sharpe": 0.67
+  },
+  "is": {
+   "cagr": 9.15,
+   "mdd": -27.1,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 11.26,
+   "mdd": -17.4,
+   "sharpe": 0.75
+  },
+  "cagr_cost2x": 9.3,
+  "changes": 58,
+  "changes_per_year": 2.2,
+  "exposure": 73.5
+ },
+ "T14x TW +2/-2 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 35.67,
+   "mdd": -45.1,
+   "sharpe": 1.06
+  },
+  "is": {
+   "cagr": 37.56,
+   "mdd": -37.3,
+   "sharpe": 1.27
+  },
+  "oos": {
+   "cagr": 33.37,
+   "mdd": -45.1,
+   "sharpe": 0.91
+  },
+  "cagr_cost2x": 34.82,
+  "changes": 14,
+  "changes_per_year": 1.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +2/-3 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.85,
+   "mdd": -29.9,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 9.52,
+   "mdd": -29.9,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 11.26,
+   "mdd": -17.4,
+   "sharpe": 0.75
+  },
+  "cagr_cost2x": 9.65,
+  "changes": 48,
+  "changes_per_year": 1.9,
+  "exposure": 74.2
+ },
+ "T14x TW +2/-3 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.7,
+   "mdd": -45.4,
+   "sharpe": 1.01
+  },
+  "is": {
+   "cagr": 34.05,
+   "mdd": -45.4,
+   "sharpe": 1.17
+  },
+  "oos": {
+   "cagr": 33.28,
+   "mdd": -45.1,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 32.87,
+  "changes": 14,
+  "changes_per_year": 1.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +3/-0 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.88,
+   "mdd": -27.5,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 9.29,
+   "mdd": -27.5,
+   "sharpe": 0.69
+  },
+  "oos": {
+   "cagr": 12.41,
+   "mdd": -14.8,
+   "sharpe": 0.83
+  },
+  "cagr_cost2x": 9.6,
+  "changes": 66,
+  "changes_per_year": 2.5,
+  "exposure": 70.3
+ },
+ "T14x TW +3/-0 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 31.55,
+   "mdd": -46.3,
+   "sharpe": 0.98
+  },
+  "is": {
+   "cagr": 31.57,
+   "mdd": -36.3,
+   "sharpe": 1.15
+  },
+  "oos": {
+   "cagr": 31.53,
+   "mdd": -46.3,
+   "sharpe": 0.87
+  },
+  "cagr_cost2x": 30.15,
+  "changes": 24,
+  "changes_per_year": 2.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +3/-1 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.9,
+   "mdd": -30.2,
+   "sharpe": 0.71
+  },
+  "is": {
+   "cagr": 9.47,
+   "mdd": -30.2,
+   "sharpe": 0.69
+  },
+  "oos": {
+   "cagr": 11.73,
+   "mdd": -17.4,
+   "sharpe": 0.78
+  },
+  "cagr_cost2x": 9.66,
+  "changes": 56,
+  "changes_per_year": 2.2,
+  "exposure": 71.2
+ },
+ "T14x TW +3/-1 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 32.75,
+   "mdd": -45.1,
+   "sharpe": 1.0
+  },
+  "is": {
+   "cagr": 32.7,
+   "mdd": -36.3,
+   "sharpe": 1.18
+  },
+  "oos": {
+   "cagr": 32.81,
+   "mdd": -45.1,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 31.57,
+  "changes": 20,
+  "changes_per_year": 1.9,
+  "exposure": 100.0
+ },
+ "T14x QQQ +3/-2 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.94,
+   "mdd": -30.6,
+   "sharpe": 0.71
+  },
+  "is": {
+   "cagr": 9.7,
+   "mdd": -30.6,
+   "sharpe": 0.7
+  },
+  "oos": {
+   "cagr": 10.96,
+   "mdd": -17.4,
+   "sharpe": 0.74
+  },
+  "cagr_cost2x": 9.73,
+  "changes": 50,
+  "changes_per_year": 1.9,
+  "exposure": 72.3
+ },
+ "T14x TW +3/-2 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 35.04,
+   "mdd": -45.1,
+   "sharpe": 1.04
+  },
+  "is": {
+   "cagr": 36.72,
+   "mdd": -37.3,
+   "sharpe": 1.26
+  },
+  "oos": {
+   "cagr": 33.01,
+   "mdd": -45.1,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 34.2,
+  "changes": 14,
+  "changes_per_year": 1.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +3/-3 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.14,
+   "mdd": -27.8,
+   "sharpe": 0.71
+  },
+  "is": {
+   "cagr": 9.94,
+   "mdd": -27.8,
+   "sharpe": 0.7
+  },
+  "oos": {
+   "cagr": 10.96,
+   "mdd": -17.4,
+   "sharpe": 0.74
+  },
+  "cagr_cost2x": 9.96,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 73.2
+ },
+ "T14x TW +3/-3 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.09,
+   "mdd": -45.4,
+   "sharpe": 1.0
+  },
+  "is": {
+   "cagr": 33.23,
+   "mdd": -45.4,
+   "sharpe": 1.15
+  },
+  "oos": {
+   "cagr": 32.93,
+   "mdd": -45.1,
+   "sharpe": 0.9
+  },
+  "cagr_cost2x": 32.26,
+  "changes": 14,
+  "changes_per_year": 1.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +5/-0 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.55,
+   "mdd": -26.1,
+   "sharpe": 0.78
+  },
+  "is": {
+   "cagr": 10.37,
+   "mdd": -26.1,
+   "sharpe": 0.78
+  },
+  "oos": {
+   "cagr": 11.31,
+   "mdd": -14.8,
+   "sharpe": 0.77
+  },
+  "cagr_cost2x": 10.37,
+  "changes": 42,
+  "changes_per_year": 1.6,
+  "exposure": 66.2
+ },
+ "T14x TW +5/-0 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 31.38,
+   "mdd": -47.5,
+   "sharpe": 0.98
+  },
+  "is": {
+   "cagr": 32.89,
+   "mdd": -36.3,
+   "sharpe": 1.22
+  },
+  "oos": {
+   "cagr": 29.54,
+   "mdd": -47.5,
+   "sharpe": 0.84
+  },
+  "cagr_cost2x": 30.32,
+  "changes": 18,
+  "changes_per_year": 1.7,
+  "exposure": 100.0
+ },
+ "T14x QQQ +5/-1 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.83,
+   "mdd": -23.0,
+   "sharpe": 0.79
+  },
+  "is": {
+   "cagr": 10.72,
+   "mdd": -23.0,
+   "sharpe": 0.79
+  },
+  "oos": {
+   "cagr": 11.28,
+   "mdd": -16.7,
+   "sharpe": 0.76
+  },
+  "cagr_cost2x": 10.67,
+  "changes": 36,
+  "changes_per_year": 1.4,
+  "exposure": 67.2
+ },
+ "T14x TW +5/-1 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.15,
+   "mdd": -46.3,
+   "sharpe": 1.02
+  },
+  "is": {
+   "cagr": 34.56,
+   "mdd": -36.3,
+   "sharpe": 1.26
+  },
+  "oos": {
+   "cagr": 31.44,
+   "mdd": -46.3,
+   "sharpe": 0.87
+  },
+  "cagr_cost2x": 32.32,
+  "changes": 14,
+  "changes_per_year": 1.3,
+  "exposure": 100.0
+ },
+ "T14x QQQ +5/-2 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.69,
+   "mdd": -24.7,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 10.73,
+   "mdd": -24.7,
+   "sharpe": 0.79
+  },
+  "oos": {
+   "cagr": 10.51,
+   "mdd": -16.7,
+   "sharpe": 0.71
+  },
+  "cagr_cost2x": 10.54,
+  "changes": 34,
+  "changes_per_year": 1.3,
+  "exposure": 67.8
+ },
+ "T14x TW +5/-2 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 34.79,
+   "mdd": -46.3,
+   "sharpe": 1.05
+  },
+  "is": {
+   "cagr": 37.41,
+   "mdd": -37.3,
+   "sharpe": 1.3
+  },
+  "oos": {
+   "cagr": 31.65,
+   "mdd": -46.3,
+   "sharpe": 0.88
+  },
+  "cagr_cost2x": 34.07,
+  "changes": 12,
+  "changes_per_year": 1.1,
+  "exposure": 100.0
+ },
+ "T14x QQQ +5/-3 QQQ或現金": {
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.83,
+   "mdd": -25.2,
+   "sharpe": 0.77
+  },
+  "is": {
+   "cagr": 10.91,
+   "mdd": -25.2,
+   "sharpe": 0.78
+  },
+  "oos": {
+   "cagr": 10.51,
+   "mdd": -16.7,
+   "sharpe": 0.71
+  },
+  "cagr_cost2x": 10.7,
+  "changes": 30,
+  "changes_per_year": 1.2,
+  "exposure": 68.7
+ },
+ "T14x TW +5/-3 正二或0050": {
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 33.0,
+   "mdd": -46.3,
+   "sharpe": 1.0
+  },
+  "is": {
+   "cagr": 34.18,
+   "mdd": -45.4,
+   "sharpe": 1.19
+  },
+  "oos": {
+   "cagr": 31.56,
+   "mdd": -46.3,
+   "sharpe": 0.88
+  },
+  "cagr_cost2x": 32.28,
+  "changes": 12,
+  "changes_per_year": 1.1,
+  "exposure": 100.0
+ },
+ "S08 SPY 9月統計": {
+  "n_sep": 33,
+  "sep_mean_pct": -0.46,
+  "other_mean_pct": 1.06,
+  "t": -1.72,
+  "sep_up_ratio": 0.55
+ },
+ "S08 ^GSPC 9月統計": {
+  "n_sep": 33,
+  "sep_mean_pct": -0.58,
+  "other_mean_pct": 0.91,
+  "t": -1.68,
+  "sep_up_ratio": 0.52
+ },
+ "S08 QQQ 9月統計": {
+  "n_sep": 28,
+  "sep_mean_pct": -1.6,
+  "other_mean_pct": 1.29,
+  "t": -1.98,
+  "sep_up_ratio": 0.5
+ },
+ "S08 ^NDX 9月統計": {
+  "n_sep": 33,
+  "sep_mean_pct": -0.37,
+  "other_mean_pct": 1.46,
+  "t": -1.3,
+  "sep_up_ratio": 0.55
+ },
+ "S08 TAIEX 9月統計": {
+  "n_sep": 12,
+  "sep_mean_pct": -0.46,
+  "other_mean_pct": 1.24
+ }
+}
