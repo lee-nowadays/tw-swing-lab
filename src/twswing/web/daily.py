@@ -115,8 +115,9 @@ def fetch_day(engine, day: str, source: str = "auto", prev_day: str | None = Non
     if source in ("auto", "exchange"):
         try:
             data = fetch_exchange(day, prev, prev_day=prev_day)
-            if not data.empty or source == "exchange":
-                return data
+            # 交易所正常回應但沒有行情（休市、颱風假、還沒公布）：照樣回空的，不改用 FinMind 逐檔抓
+            # （以前會改抓 FinMind、把每小時額度用光，而且 source 不是 exchange，颱風假判斷永遠不會成立；12/23）
+            return data
         except Exception as exc:  # noqa: BLE001
             if source == "exchange":
                 raise

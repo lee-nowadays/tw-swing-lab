@@ -194,3 +194,20 @@ def test_too_many_reference_events_is_treated_as_bad_data(monkeypatch):
     few = dict(list(prev.items())[:2])
     ok = s.fetch_exchange(DAY, few, FakeHttp())
     assert "除權息（參考價比對異常）" not in ok.missing
+
+
+def test_actions_after_halt_and_price_jumps():
+    """12/23：停牌（前一筆收盤比上一個交易日舊）期間減資，恢復交易那天參考價和舊收盤不同 → 要記；
+    資料庫的上一個交易日不完整時照舊不記。單日漲跌超過 10% 列出來。"""
+    q = pd.DataFrame([{"stock_id": f"{i:04d}", "date": DAY, "close": 10.0, "ref_price": 10.0} for i in range(1000, 1018)]
+                     + [{"stock_id": "5555", "date": DAY, "close": 41.0, "ref_price": 40.0}])
+    prev = {f"{i:04d}": ("2026-12-15", 10.0) for i in range(1000, 1018)}
+    prev["5555"] = ("2026-11-20", 20.0)  # 11/20 後停牌，期間減資一半
+    a = s.actions_from_ref(q, prev, "2026-12-15")
+    assert list(a["stock_id"]) == ["5555"] and float(a["after_price"].iloc[0]) == 40.0
+    few = {k: v for k, v in list(prev.items())[:5]}
+    few["5555"] = prev["5555"]
+    assert s.actions_from_ref(q, few, "2026-12-15").empty  # 上一個交易日只有幾檔：不完整，不比
+    assert s.price_jumps(q, prev, a) == []  # 有記到減資，比的是事件後的參考價
+    j = s.price_jumps(q, prev)
+    assert [x["stock_id"] for x in j] == ["5555"] and j[0]["change"] > 1
