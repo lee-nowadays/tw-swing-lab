@@ -1,0 +1,1369 @@
+{
+ "coverage": {
+  "stocks": 2112,
+  "first_date": "2015-01-05",
+  "last_date": "2026-12-22",
+  "month_ends": 134,
+  "quarter_ends": 44,
+  "revenue_rows": 282788,
+  "inst_rows": 4348202,
+  "industries": 47,
+  "universe_size_min": 300,
+  "universe_300th_adv60_median_mnTWD": 153.7,
+  "runtime_sec": 61.9
+ },
+ "diag": {
+  "F08_event_study（相對0050超額報酬，pre=[T-10開盤,T收盤]，post=[T+1開盤,T+20收盤]）": {
+   "buy_top20_preQ": {
+    "n_quarters": 42,
+    "mean_excess_pct": 0.06,
+    "median_excess_pct": 0.15,
+    "t_stat": 0.17,
+    "hit_rate_pct": 52.4,
+    "is_mean_excess_pct": 0.49,
+    "oos_mean_excess_pct": -0.52
+   },
+   "buy_top20_postQ": {
+    "n_quarters": 43,
+    "mean_excess_pct": -0.39,
+    "median_excess_pct": -0.45,
+    "t_stat": -0.46,
+    "hit_rate_pct": 46.5,
+    "is_mean_excess_pct": -0.86,
+    "oos_mean_excess_pct": 0.21
+   },
+   "sell_top20_preQ": {
+    "n_quarters": 42,
+    "mean_excess_pct": -0.1,
+    "median_excess_pct": 0.09,
+    "t_stat": -0.23,
+    "hit_rate_pct": 52.4,
+    "is_mean_excess_pct": 0.29,
+    "oos_mean_excess_pct": -0.63
+   },
+   "sell_top20_postQ": {
+    "n_quarters": 43,
+    "mean_excess_pct": -2.11,
+    "median_excess_pct": -1.99,
+    "t_stat": -2.89,
+    "hit_rate_pct": 32.6,
+    "is_mean_excess_pct": -1.51,
+    "oos_mean_excess_pct": -2.87
+   }
+  },
+  "F11_estimated_tsmc_weight_in_0050_by_year": {
+   "2015": 0.439,
+   "2016": 0.435,
+   "2017": 0.628,
+   "2018": 0.717,
+   "2019": 0.66,
+   "2020": 0.614,
+   "2021": 0.763,
+   "2022": 0.717,
+   "2023": 0.71,
+   "2024": 0.657,
+   "2025": 0.621,
+   "2026": 0.751
+  }
+ },
+ "results": {
+  "基準 0050 抱著": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 21.99,
+    "mdd": -34.0,
+    "sharpe": 1.05,
+    "te": 0.0,
+    "ir": null,
+    "active_pct_yr": 0.0
+   },
+   "is": {
+    "cagr": 19.83,
+    "mdd": -28.2,
+    "sharpe": 1.19,
+    "te": 0.0,
+    "ir": null,
+    "active_pct_yr": 0.0
+   },
+   "oos": {
+    "cagr": 24.66,
+    "mdd": -34.0,
+    "sharpe": 0.99,
+    "te": 0.0,
+    "ir": null,
+    "active_pct_yr": 0.0
+   },
+   "var95_1d_pct": 1.87,
+   "worst_month_pct": -14.1,
+   "turnover_two_sided_per_year": 0.0,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 21.98
+  },
+  "基準 0050 95%＋現金 5%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 21.48,
+    "mdd": -33.4,
+    "sharpe": 1.05,
+    "te": 0.46,
+    "ir": -1.08,
+    "active_pct_yr": -0.5
+   },
+   "is": {
+    "cagr": 19.16,
+    "mdd": -27.4,
+    "sharpe": 1.18,
+    "te": 0.54,
+    "ir": -1.19,
+    "active_pct_yr": -0.64
+   },
+   "oos": {
+    "cagr": 24.36,
+    "mdd": -33.4,
+    "sharpe": 0.99,
+    "te": 0.34,
+    "ir": -0.94,
+    "active_pct_yr": -0.32
+   },
+   "var95_1d_pct": 1.82,
+   "worst_month_pct": -13.7,
+   "turnover_two_sided_per_year": 0.0,
+   "avg_equity_exposure_pct": 97.6,
+   "cagr_cost2x": 21.5
+  },
+  "基準 股票池前300等權（月換）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 13.38,
+    "mdd": -38.2,
+    "sharpe": 0.64,
+    "te": 16.01,
+    "ir": -0.41,
+    "active_pct_yr": -6.5
+   },
+   "is": {
+    "cagr": 15.82,
+    "mdd": -35.1,
+    "sharpe": 0.83,
+    "te": 13.76,
+    "ir": -0.2,
+    "active_pct_yr": -2.69
+   },
+   "oos": {
+    "cagr": 10.48,
+    "mdd": -38.2,
+    "sharpe": 0.49,
+    "te": 18.39,
+    "ir": -0.61,
+    "active_pct_yr": -11.14
+   },
+   "var95_1d_pct": 2.44,
+   "worst_month_pct": -19.2,
+   "turnover_two_sided_per_year": 3.07,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 12.21
+  },
+  "基準 網站台股規則（200MA±2%，00631L/0050）": {
+   "start": "2016-01-04",
+   "end": "2026-12-16",
+   "all": {
+    "cagr": 35.66,
+    "mdd": -45.2,
+    "sharpe": 1.06,
+    "te": 16.35,
+    "ir": 0.9,
+    "active_pct_yr": 14.74
+   },
+   "is": {
+    "cagr": 37.57,
+    "mdd": -37.3,
+    "sharpe": 1.27,
+    "te": 13.89,
+    "ir": 1.18,
+    "active_pct_yr": 16.45
+   },
+   "oos": {
+    "cagr": 33.35,
+    "mdd": -45.2,
+    "sharpe": 0.91,
+    "te": 18.95,
+    "ir": 0.67,
+    "active_pct_yr": 12.62
+   },
+   "var95_1d_pct": 3.13,
+   "worst_month_pct": -22.8,
+   "turnover_two_sided_per_year": 2.65,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 34.81
+  },
+  "F03 增強指數：營收動能衛星25% TE6%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.3,
+    "mdd": -33.1,
+    "sharpe": 0.97,
+    "te": 5.12,
+    "ir": -0.46,
+    "active_pct_yr": -2.36
+   },
+   "is": {
+    "cagr": 17.12,
+    "mdd": -28.3,
+    "sharpe": 1.06,
+    "te": 4.47,
+    "ir": -0.52,
+    "active_pct_yr": -2.33
+   },
+   "oos": {
+    "cagr": 22.01,
+    "mdd": -33.1,
+    "sharpe": 0.93,
+    "te": 5.81,
+    "ir": -0.41,
+    "active_pct_yr": -2.39
+   },
+   "var95_1d_pct": 1.82,
+   "worst_month_pct": -14.0,
+   "turnover_two_sided_per_year": 1.46,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.75,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 6,
+    "liquidity_capped_positions": 647,
+    "te_scaled_months": 54,
+    "avg_te_k": 0.928,
+    "min_te_k": 0.624,
+    "avg_satellite_weight_pct": 20.8,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F03 衛星單獨：營收動能20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 12.37,
+    "mdd": -45.8,
+    "sharpe": 0.53,
+    "te": 24.14,
+    "ir": -0.23,
+    "active_pct_yr": -5.49
+   },
+   "is": {
+    "cagr": 9.31,
+    "mdd": -42.3,
+    "sharpe": 0.47,
+    "te": 21.9,
+    "ir": -0.32,
+    "active_pct_yr": -6.92
+   },
+   "oos": {
+    "cagr": 16.21,
+    "mdd": -45.8,
+    "sharpe": 0.6,
+    "te": 26.61,
+    "ir": -0.14,
+    "active_pct_yr": -3.74
+   },
+   "var95_1d_pct": 3.43,
+   "worst_month_pct": -21.4,
+   "turnover_two_sided_per_year": 7.75,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 9.47
+  },
+  "F04 增強指數：多因子衛星15% TE4%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.88,
+    "mdd": -31.1,
+    "sharpe": 1.05,
+    "te": 2.74,
+    "ir": -0.78,
+    "active_pct_yr": -2.14
+   },
+   "is": {
+    "cagr": 17.73,
+    "mdd": -27.0,
+    "sharpe": 1.16,
+    "te": 2.15,
+    "ir": -0.92,
+    "active_pct_yr": -1.98
+   },
+   "oos": {
+    "cagr": 22.56,
+    "mdd": -31.1,
+    "sharpe": 1.0,
+    "te": 3.32,
+    "ir": -0.7,
+    "active_pct_yr": -2.34
+   },
+   "var95_1d_pct": 1.69,
+   "worst_month_pct": -13.1,
+   "turnover_two_sided_per_year": 1.81,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 19.18,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 68,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 248,
+    "te_scaled_months": 12,
+    "avg_te_k": 0.984,
+    "min_te_k": 0.609,
+    "avg_satellite_weight_pct": 14.3,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星15% TE6%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.91,
+    "mdd": -31.1,
+    "sharpe": 1.05,
+    "te": 2.8,
+    "ir": -0.76,
+    "active_pct_yr": -2.13
+   },
+   "is": {
+    "cagr": 17.73,
+    "mdd": -27.0,
+    "sharpe": 1.16,
+    "te": 2.15,
+    "ir": -0.92,
+    "active_pct_yr": -1.98
+   },
+   "oos": {
+    "cagr": 22.61,
+    "mdd": -31.1,
+    "sharpe": 1.01,
+    "te": 3.43,
+    "ir": -0.67,
+    "active_pct_yr": -2.31
+   },
+   "var95_1d_pct": 1.68,
+   "worst_month_pct": -13.1,
+   "turnover_two_sided_per_year": 1.81,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 19.2,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 68,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 248,
+    "te_scaled_months": 0,
+    "avg_te_k": 1.0,
+    "min_te_k": 1.0,
+    "avg_satellite_weight_pct": 14.6,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星15% TE8%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.91,
+    "mdd": -31.1,
+    "sharpe": 1.05,
+    "te": 2.8,
+    "ir": -0.76,
+    "active_pct_yr": -2.13
+   },
+   "is": {
+    "cagr": 17.73,
+    "mdd": -27.0,
+    "sharpe": 1.16,
+    "te": 2.15,
+    "ir": -0.92,
+    "active_pct_yr": -1.98
+   },
+   "oos": {
+    "cagr": 22.61,
+    "mdd": -31.1,
+    "sharpe": 1.01,
+    "te": 3.43,
+    "ir": -0.67,
+    "active_pct_yr": -2.31
+   },
+   "var95_1d_pct": 1.68,
+   "worst_month_pct": -13.1,
+   "turnover_two_sided_per_year": 1.81,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 19.2,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 68,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 248,
+    "te_scaled_months": 0,
+    "avg_te_k": 1.0,
+    "min_te_k": 1.0,
+    "avg_satellite_weight_pct": 14.6,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星25% TE4%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.49,
+    "mdd": -30.3,
+    "sharpe": 1.04,
+    "te": 3.61,
+    "ir": -0.7,
+    "active_pct_yr": -2.52
+   },
+   "is": {
+    "cagr": 17.31,
+    "mdd": -27.1,
+    "sharpe": 1.15,
+    "te": 3.0,
+    "ir": -0.79,
+    "active_pct_yr": -2.37
+   },
+   "oos": {
+    "cagr": 22.19,
+    "mdd": -30.3,
+    "sharpe": 1.0,
+    "te": 4.23,
+    "ir": -0.64,
+    "active_pct_yr": -2.71
+   },
+   "var95_1d_pct": 1.68,
+   "worst_month_pct": -12.9,
+   "turnover_two_sided_per_year": 2.78,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.42,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 8,
+    "liquidity_capped_positions": 587,
+    "te_scaled_months": 46,
+    "avg_te_k": 0.919,
+    "min_te_k": 0.365,
+    "avg_satellite_weight_pct": 21.0,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星25% TE6%（主）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.49,
+    "mdd": -30.3,
+    "sharpe": 1.06,
+    "te": 3.98,
+    "ir": -0.64,
+    "active_pct_yr": -2.56
+   },
+   "is": {
+    "cagr": 17.31,
+    "mdd": -27.1,
+    "sharpe": 1.15,
+    "te": 3.07,
+    "ir": -0.77,
+    "active_pct_yr": -2.37
+   },
+   "oos": {
+    "cagr": 22.2,
+    "mdd": -30.3,
+    "sharpe": 1.02,
+    "te": 4.87,
+    "ir": -0.57,
+    "active_pct_yr": -2.8
+   },
+   "var95_1d_pct": 1.66,
+   "worst_month_pct": -12.9,
+   "turnover_two_sided_per_year": 2.9,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.36,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 8,
+    "liquidity_capped_positions": 587,
+    "te_scaled_months": 12,
+    "avg_te_k": 0.989,
+    "min_te_k": 0.684,
+    "avg_satellite_weight_pct": 22.8,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星25% TE8%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.5,
+    "mdd": -30.3,
+    "sharpe": 1.06,
+    "te": 4.06,
+    "ir": -0.63,
+    "active_pct_yr": -2.56
+   },
+   "is": {
+    "cagr": 17.31,
+    "mdd": -27.1,
+    "sharpe": 1.15,
+    "te": 3.07,
+    "ir": -0.77,
+    "active_pct_yr": -2.37
+   },
+   "oos": {
+    "cagr": 22.23,
+    "mdd": -30.3,
+    "sharpe": 1.02,
+    "te": 5.0,
+    "ir": -0.56,
+    "active_pct_yr": -2.8
+   },
+   "var95_1d_pct": 1.66,
+   "worst_month_pct": -12.9,
+   "turnover_two_sided_per_year": 2.9,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.37,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 8,
+    "liquidity_capped_positions": 587,
+    "te_scaled_months": 1,
+    "avg_te_k": 1.0,
+    "min_te_k": 1.0,
+    "avg_satellite_weight_pct": 23.0,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星35% TE4%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.18,
+    "mdd": -30.3,
+    "sharpe": 1.03,
+    "te": 3.88,
+    "ir": -0.71,
+    "active_pct_yr": -2.77
+   },
+   "is": {
+    "cagr": 17.21,
+    "mdd": -27.7,
+    "sharpe": 1.14,
+    "te": 3.38,
+    "ir": -0.72,
+    "active_pct_yr": -2.45
+   },
+   "oos": {
+    "cagr": 21.64,
+    "mdd": -30.3,
+    "sharpe": 0.98,
+    "te": 4.41,
+    "ir": -0.72,
+    "active_pct_yr": -3.16
+   },
+   "var95_1d_pct": 1.7,
+   "worst_month_pct": -13.3,
+   "turnover_two_sided_per_year": 3.27,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 17.93,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 61,
+    "liquidity_capped_positions": 940,
+    "te_scaled_months": 79,
+    "avg_te_k": 0.806,
+    "min_te_k": 0.26,
+    "avg_satellite_weight_pct": 23.5,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星35% TE6%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 18.66,
+    "mdd": -30.1,
+    "sharpe": 1.02,
+    "te": 4.84,
+    "ir": -0.68,
+    "active_pct_yr": -3.28
+   },
+   "is": {
+    "cagr": 17.01,
+    "mdd": -27.7,
+    "sharpe": 1.13,
+    "te": 3.86,
+    "ir": -0.68,
+    "active_pct_yr": -2.62
+   },
+   "oos": {
+    "cagr": 20.7,
+    "mdd": -30.1,
+    "sharpe": 0.97,
+    "te": 5.81,
+    "ir": -0.7,
+    "active_pct_yr": -4.09
+   },
+   "var95_1d_pct": 1.66,
+   "worst_month_pct": -13.3,
+   "turnover_two_sided_per_year": 3.8,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 17.2,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 61,
+    "liquidity_capped_positions": 940,
+    "te_scaled_months": 24,
+    "avg_te_k": 0.96,
+    "min_te_k": 0.487,
+    "avg_satellite_weight_pct": 28.7,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 增強指數：多因子衛星35% TE8%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 18.64,
+    "mdd": -30.1,
+    "sharpe": 1.03,
+    "te": 5.11,
+    "ir": -0.65,
+    "active_pct_yr": -3.33
+   },
+   "is": {
+    "cagr": 17.01,
+    "mdd": -27.7,
+    "sharpe": 1.13,
+    "te": 3.89,
+    "ir": -0.67,
+    "active_pct_yr": -2.62
+   },
+   "oos": {
+    "cagr": 20.66,
+    "mdd": -30.1,
+    "sharpe": 0.98,
+    "te": 6.28,
+    "ir": -0.67,
+    "active_pct_yr": -4.19
+   },
+   "var95_1d_pct": 1.65,
+   "worst_month_pct": -13.3,
+   "turnover_two_sided_per_year": 3.89,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 17.15,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 66,
+    "industry_cap_months": 61,
+    "liquidity_capped_positions": 940,
+    "te_scaled_months": 11,
+    "avg_te_k": 0.992,
+    "min_te_k": 0.711,
+    "avg_satellite_weight_pct": 29.8,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F04 衛星單獨：多因子20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 13.65,
+    "mdd": -38.5,
+    "sharpe": 0.77,
+    "te": 14.71,
+    "ir": -0.51,
+    "active_pct_yr": -7.47
+   },
+   "is": {
+    "cagr": 9.24,
+    "mdd": -38.5,
+    "sharpe": 0.6,
+    "te": 12.66,
+    "ir": -0.72,
+    "active_pct_yr": -9.14
+   },
+   "oos": {
+    "cagr": 19.28,
+    "mdd": -30.1,
+    "sharpe": 0.94,
+    "te": 16.87,
+    "ir": -0.32,
+    "active_pct_yr": -5.44
+   },
+   "var95_1d_pct": 1.82,
+   "worst_month_pct": -11.7,
+   "turnover_two_sided_per_year": 17.26,
+   "avg_equity_exposure_pct": 99.9,
+   "cagr_cost2x": 7.21
+  },
+  "F04 因子單獨：營收3月年增20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 11.27,
+    "mdd": -47.5,
+    "sharpe": 0.5,
+    "te": 24.07,
+    "ir": -0.27,
+    "active_pct_yr": -6.53
+   },
+   "is": {
+    "cagr": 8.57,
+    "mdd": -44.1,
+    "sharpe": 0.44,
+    "te": 21.93,
+    "ir": -0.35,
+    "active_pct_yr": -7.63
+   },
+   "oos": {
+    "cagr": 14.64,
+    "mdd": -47.5,
+    "sharpe": 0.56,
+    "te": 26.46,
+    "ir": -0.2,
+    "active_pct_yr": -5.19
+   },
+   "var95_1d_pct": 3.44,
+   "worst_month_pct": -20.0,
+   "turnover_two_sided_per_year": 7.49,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 8.49
+  },
+  "F04 因子單獨：低波動20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 13.32,
+    "mdd": -23.4,
+    "sharpe": 1.11,
+    "te": 16.13,
+    "ir": -0.55,
+    "active_pct_yr": -8.87
+   },
+   "is": {
+    "cagr": 13.32,
+    "mdd": -23.4,
+    "sharpe": 1.18,
+    "te": 10.71,
+    "ir": -0.59,
+    "active_pct_yr": -6.32
+   },
+   "oos": {
+    "cagr": 13.32,
+    "mdd": -13.7,
+    "sharpe": 1.04,
+    "te": 20.93,
+    "ir": -0.57,
+    "active_pct_yr": -11.98
+   },
+   "var95_1d_pct": 1.01,
+   "worst_month_pct": -12.8,
+   "turnover_two_sided_per_year": 2.97,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 12.19
+  },
+  "F04 因子單獨：投信買超比20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 6.33,
+    "mdd": -44.2,
+    "sharpe": 0.39,
+    "te": 17.2,
+    "ir": -0.79,
+    "active_pct_yr": -13.52
+   },
+   "is": {
+    "cagr": 3.67,
+    "mdd": -44.2,
+    "sharpe": 0.28,
+    "te": 16.11,
+    "ir": -0.84,
+    "active_pct_yr": -13.55
+   },
+   "oos": {
+    "cagr": 9.66,
+    "mdd": -32.0,
+    "sharpe": 0.52,
+    "te": 18.43,
+    "ir": -0.73,
+    "active_pct_yr": -13.5
+   },
+   "var95_1d_pct": 2.13,
+   "worst_month_pct": -16.4,
+   "turnover_two_sided_per_year": 18.58,
+   "avg_equity_exposure_pct": 99.9,
+   "cagr_cost2x": -0.15
+  },
+  "F04 因子單獨：外資買超比20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 14.54,
+    "mdd": -30.6,
+    "sharpe": 0.84,
+    "te": 14.51,
+    "ir": -0.47,
+    "active_pct_yr": -6.84
+   },
+   "is": {
+    "cagr": 11.81,
+    "mdd": -30.6,
+    "sharpe": 0.77,
+    "te": 11.56,
+    "ir": -0.6,
+    "active_pct_yr": -6.97
+   },
+   "oos": {
+    "cagr": 17.95,
+    "mdd": -26.9,
+    "sharpe": 0.91,
+    "te": 17.44,
+    "ir": -0.38,
+    "active_pct_yr": -6.67
+   },
+   "var95_1d_pct": 1.73,
+   "worst_month_pct": -14.9,
+   "turnover_two_sided_per_year": 18.12,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 7.73
+  },
+  "F05 增強指數：外資買超衛星25% TE6%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.91,
+    "mdd": -28.7,
+    "sharpe": 1.08,
+    "te": 3.89,
+    "ir": -0.57,
+    "active_pct_yr": -2.23
+   },
+   "is": {
+    "cagr": 18.01,
+    "mdd": -27.5,
+    "sharpe": 1.19,
+    "te": 2.84,
+    "ir": -0.62,
+    "active_pct_yr": -1.76
+   },
+   "oos": {
+    "cagr": 22.26,
+    "mdd": -28.7,
+    "sharpe": 1.03,
+    "te": 4.87,
+    "ir": -0.57,
+    "active_pct_yr": -2.8
+   },
+   "var95_1d_pct": 1.64,
+   "worst_month_pct": -13.1,
+   "turnover_two_sided_per_year": 2.89,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.78,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 88,
+    "industry_cap_months": 3,
+    "liquidity_capped_positions": 615,
+    "te_scaled_months": 11,
+    "avg_te_k": 0.984,
+    "min_te_k": 0.612,
+    "avg_satellite_weight_pct": 22.5,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F06 產業輪動：前3產業×5檔 衛星25% TE6%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 18.79,
+    "mdd": -31.4,
+    "sharpe": 0.94,
+    "te": 5.31,
+    "ir": -0.52,
+    "active_pct_yr": -2.76
+   },
+   "is": {
+    "cagr": 17.29,
+    "mdd": -29.7,
+    "sharpe": 1.07,
+    "te": 4.76,
+    "ir": -0.46,
+    "active_pct_yr": -2.17
+   },
+   "oos": {
+    "cagr": 20.65,
+    "mdd": -31.4,
+    "sharpe": 0.88,
+    "te": 5.91,
+    "ir": -0.59,
+    "active_pct_yr": -3.48
+   },
+   "var95_1d_pct": 1.83,
+   "worst_month_pct": -15.6,
+   "turnover_two_sided_per_year": 3.11,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 17.61,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 430,
+    "te_scaled_months": 65,
+    "avg_te_k": 0.892,
+    "min_te_k": 0.486,
+    "avg_satellite_weight_pct": 20.2
+   }
+  },
+  "F06 衛星單獨：前3產業×5檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 7.44,
+    "mdd": -65.8,
+    "sharpe": 0.38,
+    "te": 25.99,
+    "ir": -0.36,
+    "active_pct_yr": -9.44
+   },
+   "is": {
+    "cagr": 6.25,
+    "mdd": -65.8,
+    "sharpe": 0.35,
+    "te": 24.63,
+    "ir": -0.37,
+    "active_pct_yr": -9.01
+   },
+   "oos": {
+    "cagr": 8.89,
+    "mdd": -43.1,
+    "sharpe": 0.42,
+    "te": 27.58,
+    "ir": -0.36,
+    "active_pct_yr": -9.96
+   },
+   "var95_1d_pct": 3.42,
+   "worst_month_pct": -26.0,
+   "turnover_two_sided_per_year": 13.33,
+   "avg_equity_exposure_pct": 100.0,
+   "cagr_cost2x": 2.71
+  },
+  "F09 中小型投信愛股 衛星30% TE8%": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 18.12,
+    "mdd": -27.9,
+    "sharpe": 1.01,
+    "te": 5.07,
+    "ir": -0.74,
+    "active_pct_yr": -3.76
+   },
+   "is": {
+    "cagr": 15.45,
+    "mdd": -27.7,
+    "sharpe": 1.02,
+    "te": 4.01,
+    "ir": -0.97,
+    "active_pct_yr": -3.9
+   },
+   "oos": {
+    "cagr": 21.46,
+    "mdd": -27.9,
+    "sharpe": 1.02,
+    "te": 6.11,
+    "ir": -0.59,
+    "active_pct_yr": -3.59
+   },
+   "var95_1d_pct": 1.65,
+   "worst_month_pct": -13.5,
+   "turnover_two_sided_per_year": 4.11,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 16.56,
+   "limits": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 71,
+    "industry_cap_months": 22,
+    "liquidity_capped_positions": 916,
+    "te_scaled_months": 5,
+    "avg_te_k": 0.996,
+    "min_te_k": 0.799,
+    "avg_satellite_weight_pct": 25.5,
+    "first_month_with_picks": "2015-11-30"
+   }
+  },
+  "F09 衛星單獨：中小型投信愛股20檔等權": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 9.3,
+    "mdd": -40.3,
+    "sharpe": 0.54,
+    "te": 16.75,
+    "ir": -0.67,
+    "active_pct_yr": -11.16
+   },
+   "is": {
+    "cagr": 7.36,
+    "mdd": -40.3,
+    "sharpe": 0.46,
+    "te": 15.67,
+    "ir": -0.66,
+    "active_pct_yr": -10.33
+   },
+   "oos": {
+    "cagr": 11.71,
+    "mdd": -32.0,
+    "sharpe": 0.65,
+    "te": 17.99,
+    "ir": -0.68,
+    "active_pct_yr": -12.16
+   },
+   "var95_1d_pct": 1.93,
+   "worst_month_pct": -17.0,
+   "turnover_two_sided_per_year": 17.82,
+   "avg_equity_exposure_pct": 99.9,
+   "cagr_cost2x": 2.9
+  },
+  "F07 季底作帳 進場T-10 出場T+1開盤（主）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.88,
+    "mdd": -33.3,
+    "sharpe": 1.01,
+    "te": 1.94,
+    "ir": -1.02,
+    "active_pct_yr": -1.98
+   },
+   "is": {
+    "cagr": 18.41,
+    "mdd": -27.1,
+    "sharpe": 1.17,
+    "te": 1.68,
+    "ir": -0.79,
+    "active_pct_yr": -1.32
+   },
+   "oos": {
+    "cagr": 21.68,
+    "mdd": -33.3,
+    "sharpe": 0.94,
+    "te": 2.23,
+    "ir": -1.25,
+    "active_pct_yr": -2.78
+   },
+   "var95_1d_pct": 1.76,
+   "worst_month_pct": -12.2,
+   "turnover_two_sided_per_year": 3.64,
+   "avg_equity_exposure_pct": 95.2,
+   "cagr_cost2x": 18.66,
+   "limits": {
+    "months": 44,
+    "months_with_picks": 44,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 198,
+    "te_scaled_months": 3,
+    "avg_te_k": 0.988
+   }
+  },
+  "F07 季底作帳 進場T-10 出場T開盤": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.93,
+    "mdd": -33.3,
+    "sharpe": 1.01,
+    "te": 1.89,
+    "ir": -1.02,
+    "active_pct_yr": -1.93
+   },
+   "is": {
+    "cagr": 18.58,
+    "mdd": -27.1,
+    "sharpe": 1.17,
+    "te": 1.62,
+    "ir": -0.73,
+    "active_pct_yr": -1.19
+   },
+   "oos": {
+    "cagr": 21.6,
+    "mdd": -33.3,
+    "sharpe": 0.93,
+    "te": 2.17,
+    "ir": -1.31,
+    "active_pct_yr": -2.85
+   },
+   "var95_1d_pct": 1.76,
+   "worst_month_pct": -12.6,
+   "turnover_two_sided_per_year": 3.69,
+   "avg_equity_exposure_pct": 95.2,
+   "cagr_cost2x": 18.69,
+   "limits": {
+    "months": 44,
+    "months_with_picks": 44,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 198,
+    "te_scaled_months": 3,
+    "avg_te_k": 0.988
+   }
+  },
+  "F07 季底作帳 進場T-5 出場T+1開盤": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.29,
+    "mdd": -33.1,
+    "sharpe": 0.99,
+    "te": 1.66,
+    "ir": -1.48,
+    "active_pct_yr": -2.46
+   },
+   "is": {
+    "cagr": 17.46,
+    "mdd": -26.9,
+    "sharpe": 1.11,
+    "te": 1.37,
+    "ir": -1.56,
+    "active_pct_yr": -2.13
+   },
+   "oos": {
+    "cagr": 21.56,
+    "mdd": -33.1,
+    "sharpe": 0.93,
+    "te": 1.96,
+    "ir": -1.46,
+    "active_pct_yr": -2.86
+   },
+   "var95_1d_pct": 1.77,
+   "worst_month_pct": -12.4,
+   "turnover_two_sided_per_year": 3.72,
+   "avg_equity_exposure_pct": 95.2,
+   "cagr_cost2x": 18.06,
+   "limits": {
+    "months": 44,
+    "months_with_picks": 44,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 180,
+    "te_scaled_months": 3,
+    "avg_te_k": 0.989
+   }
+  },
+  "F07 季底作帳 進場T-5 出場T開盤": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.4,
+    "mdd": -33.0,
+    "sharpe": 0.99,
+    "te": 1.58,
+    "ir": -1.5,
+    "active_pct_yr": -2.37
+   },
+   "is": {
+    "cagr": 17.53,
+    "mdd": -26.9,
+    "sharpe": 1.11,
+    "te": 1.31,
+    "ir": -1.58,
+    "active_pct_yr": -2.07
+   },
+   "oos": {
+    "cagr": 21.72,
+    "mdd": -33.0,
+    "sharpe": 0.93,
+    "te": 1.86,
+    "ir": -1.47,
+    "active_pct_yr": -2.73
+   },
+   "var95_1d_pct": 1.77,
+   "worst_month_pct": -12.6,
+   "turnover_two_sided_per_year": 3.76,
+   "avg_equity_exposure_pct": 95.2,
+   "cagr_cost2x": 18.15,
+   "limits": {
+    "months": 44,
+    "months_with_picks": 44,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 0,
+    "liquidity_capped_positions": 180,
+    "te_scaled_months": 3,
+    "avg_te_k": 0.989
+   }
+  },
+  "F10 外資資金流水位 20日（主）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 17.95,
+    "mdd": -27.3,
+    "sharpe": 1.06,
+    "te": 4.71,
+    "ir": -0.88,
+    "active_pct_yr": -4.14
+   },
+   "is": {
+    "cagr": 15.84,
+    "mdd": -22.1,
+    "sharpe": 1.14,
+    "te": 3.31,
+    "ir": -1.15,
+    "active_pct_yr": -3.79
+   },
+   "oos": {
+    "cagr": 20.57,
+    "mdd": -27.3,
+    "sharpe": 1.03,
+    "te": 6.0,
+    "ir": -0.76,
+    "active_pct_yr": -4.57
+   },
+   "var95_1d_pct": 1.53,
+   "worst_month_pct": -10.5,
+   "turnover_two_sided_per_year": 1.75,
+   "avg_equity_exposure_pct": 83.6,
+   "cagr_cost2x": 17.47,
+   "limits": {
+    "switches": 94,
+    "weeks_low_level_pct": 56.7
+   }
+  },
+  "F10 外資資金流水位 60日": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 17.0,
+    "mdd": -26.3,
+    "sharpe": 1.03,
+    "te": 4.83,
+    "ir": -1.03,
+    "active_pct_yr": -4.99
+   },
+   "is": {
+    "cagr": 15.72,
+    "mdd": -22.4,
+    "sharpe": 1.15,
+    "te": 3.42,
+    "ir": -1.14,
+    "active_pct_yr": -3.92
+   },
+   "oos": {
+    "cagr": 18.58,
+    "mdd": -26.3,
+    "sharpe": 0.96,
+    "te": 6.13,
+    "ir": -1.03,
+    "active_pct_yr": -6.29
+   },
+   "var95_1d_pct": 1.51,
+   "worst_month_pct": -10.5,
+   "turnover_two_sided_per_year": 0.79,
+   "avg_equity_exposure_pct": 81.6,
+   "cagr_cost2x": 16.79,
+   "limits": {
+    "switches": 44,
+    "weeks_low_level_pct": 63.6
+   }
+  },
+  "F11a 指數複製代理（台積電不設上限）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 27.26,
+    "mdd": -41.8,
+    "sharpe": 1.1,
+    "te": 8.55,
+    "ir": 0.6,
+    "active_pct_yr": 5.1
+   },
+   "is": {
+    "cagr": 26.39,
+    "mdd": -29.9,
+    "sharpe": 1.24,
+    "te": 8.34,
+    "ir": 0.73,
+    "active_pct_yr": 6.12
+   },
+   "oos": {
+    "cagr": 28.33,
+    "mdd": -41.8,
+    "sharpe": 1.01,
+    "te": 8.79,
+    "ir": 0.44,
+    "active_pct_yr": 3.84
+   },
+   "var95_1d_pct": 2.33,
+   "worst_month_pct": -15.3,
+   "turnover_two_sided_per_year": 1.66,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 26.57,
+   "limits": {
+    "months": 134,
+    "tsmc_cap_binding_months": 0,
+    "other_stock_cap_binding_months": 0
+   }
+  },
+  "F11b 指數複製代理（台積電 ≤10%）": {
+   "start": "2016-01-04",
+   "end": "2026-12-22",
+   "all": {
+    "cagr": 19.22,
+    "mdd": -46.2,
+    "sharpe": 0.75,
+    "te": 17.69,
+    "ir": -0.01,
+    "active_pct_yr": -0.2
+   },
+   "is": {
+    "cagr": 17.24,
+    "mdd": -45.6,
+    "sharpe": 0.76,
+    "te": 16.43,
+    "ir": -0.02,
+    "active_pct_yr": -0.4
+   },
+   "oos": {
+    "cagr": 21.67,
+    "mdd": -41.8,
+    "sharpe": 0.75,
+    "te": 19.12,
+    "ir": 0.0,
+    "active_pct_yr": 0.04
+   },
+   "var95_1d_pct": 2.9,
+   "worst_month_pct": -20.8,
+   "turnover_two_sided_per_year": 3.02,
+   "avg_equity_exposure_pct": 95.1,
+   "cagr_cost2x": 18.02,
+   "limits": {
+    "months": 134,
+    "tsmc_cap_binding_months": 134,
+    "other_stock_cap_binding_months": 18
+   }
+  }
+ }
+}
