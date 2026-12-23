@@ -274,6 +274,30 @@ R["C04 除息日買、填息或60日賣（殖利率≥3%）"] = run(Wc)
 EXTRA["C04_trades"] = nc
 EXTRA["C04_avg_exposure"] = round(float(Wc[idx >= "2016-01-01"].sum(axis=1).mean()) * 100, 1)
 
+
+# ---------- 檢查：大盤濾網為什麼讓 B05/B03 變差那麼多（只輸出彙總） ----------
+DIAG = {}
+gate_me = mkt_up[pd.Series(ME, index=idx)]
+gate_me = gate_me[gate_me.index >= "2015-12-01"]
+DIAG["months"] = int(len(gate_me))
+DIAG["months_gate_off"] = int((~gate_me).sum())
+for name in ("B05 12-1 動能前30", "B03 Minervini 樣板 最多30", "基準 流動性前300等權"):
+    r = R[name][0]
+    r = r[r.index >= "2016-01-01"]
+    mr = (1 + r).groupby(r.index.to_period("M")).prod() - 1
+    g = gate_me.copy()
+    g.index = (g.index.to_period("M") + 1)
+    g = g.reindex(mr.index)
+    DIAG[name] = {"next_month_mean_pct_when_gate_on": round(float(mr[g == True].mean()) * 100, 2),  # noqa: E712
+                  "next_month_mean_pct_when_gate_off": round(float(mr[g == False].mean()) * 100, 2),  # noqa: E712
+                  "yearly_pct": {str(y): round(float(v) * 100, 1) for y, v in ((1 + r).groupby(r.index.year).prod() - 1).items()}}
+for name in ("B05 12-1 動能前30＋大盤200MA", "B03 Minervini 樣板＋大盤200MA"):
+    r = R[name][0]
+    r = r[r.index >= "2016-01-01"]
+    DIAG[name] = {"yearly_pct": {str(y): round(float(v) * 100, 1) for y, v in ((1 + r).groupby(r.index.year).prod() - 1).items()}}
+tx = taiex[taiex.index >= "2016-01-01"]
+DIAG["taiex_yearly_pct"] = {str(y): round(float(v) * 100, 1) for y, v in (tx.groupby(tx.index.year).last() / tx.groupby(tx.index.year).first() - 1).items()}
+
 out = {"coverage": {"stocks": int(len(stocks)), "first": str(idx[0].date()), "last": str(idx[-1].date()),
                     "revenue_rows": int(len(rv)), "div_events_ge3pct": int(len(dv))}}
 for k in ("B03_count", "B02_count"):
@@ -281,6 +305,7 @@ for k in ("B03_count", "B02_count"):
         v = EXTRA.pop(k)
         out[k.replace("count", "picks_per_month")] = {"mean": round(float(np.mean(v)), 1), "min": int(np.min(v)), "max": int(np.max(v))}
 out["events"] = EXTRA
+out["diag"] = DIAG
 for k, (r, t) in R.items():
     out[k] = {"turnover_per_year": round(t, 1), **split(r)}
 json.dump(out, open(OUT, "w"), ensure_ascii=False, indent=1)
