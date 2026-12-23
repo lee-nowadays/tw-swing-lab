@@ -4,8 +4,9 @@
 
 每個組合（ETF 新買點、核心加衛星…）和 0050 基準，比全期、樣本外的年化報酬、最大跌幅、夏普；
 再列設定檔（ETF 規則、保留的型態、持股上限…）有沒有變。最後一行是結論：
-- 「站得住」：正式在用的組合（status live）全期夏普還是不低於一直拿 0050，而且設定沒變。
+- 「站得住」：正式在用的組合（status live）**樣本外（2022 年以後）**夏普不低於一直拿 0050，而且設定沒變。
 - 否則寫出是哪一條沒過，交給人看。
+只看樣本外（12/23 審查）：全期裡 2015～2021 是當初挑規則的年份，拿來判斷幾乎一定過。
 """
 
 from __future__ import annotations
@@ -43,16 +44,16 @@ def compare(old: dict, new: dict) -> tuple[str, bool]:
             lines.append(f"| {p.get('name', pid)} | {plabel} | " + " | ".join(cells) + " |")
     changed = [k for k in CONFIG_KEYS if (old.get("config") or {}).get(k) != (new.get("config") or {}).get(k)]
     lines += ["", "設定有變：" + ("、".join(changed) if changed else "沒有")]
-    bench = ((n.get("hold_0050") or {}).get("all") or {}).get("sharpe")
+    bench = ((n.get("hold_0050") or {}).get("out_of_sample") or {}).get("sharpe")
     problems = list(f"設定 {k} 變了" for k in changed)
     for p in n.values():
         if p.get("status") != "live":
             continue
-        s = (p.get("all") or {}).get("sharpe")
+        s = (p.get("out_of_sample") or {}).get("sharpe")
         if s is None or bench is None or s < bench:
-            problems.append(f"{p.get('name')} 全期夏普 {_fmt(s, 'num')} 低於一直拿 0050 的 {_fmt(bench, 'num')}")
+            problems.append(f"{p.get('name')} 樣本外夏普 {_fmt(s, 'num')} 低於一直拿 0050 的 {_fmt(bench, 'num')}")
     ok = not problems
-    lines += ["", "結論：站得住（正式在用的組合夏普不低於 0050，設定沒變）" if ok else "結論：要人看：" + "；".join(problems)]
+    lines += ["", "結論：站得住（正式在用的組合樣本外夏普不低於 0050，設定沒變）" if ok else "結論：要人看：" + "；".join(problems)]
     return "\n".join(lines), ok
 
 

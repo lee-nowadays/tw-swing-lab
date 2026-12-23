@@ -224,7 +224,7 @@ import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
-  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard, twUpdateLine } from "../site.js";
+  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard, twUpdateLine, worstText } from "../site.js";
 import { getForward } from "../todo.js";
 import PLAN_STATS from "../plans.json";
 
@@ -261,7 +261,7 @@ const backtestSource = computed(() => data.value?.sources?.backtest?.text || "�
 const planStat = computed(() => {
   const p = PLAN_STATS.plans[plan.value];
   if (!p) return "";
-  return `回測每年平均 ${pct(p.all.cagr, 0)}；最慘從高點跌 ${(Math.abs(p.all.max_drawdown) * 100).toFixed(0)}%，${p.worst_year.year} 年整年 ${pct(p.worst_year.return, 0)}，最久 ${months(p.longest_underwater_days)} 個月沒回到高點（資料到 ${p.data_through}）。${backtestSource.value}`;
+  return `回測每年平均 ${pct(p.all.cagr, 0)}；最慘從高點跌 ${(Math.abs(p.all.max_drawdown) * 100).toFixed(0)}%，${worstText(p)}，最久 ${months(p.longest_underwater_days)} 個月沒回到高點（資料到 ${p.data_through}）。${backtestSource.value}`;
 });
 const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
 // 沒填本金就用持倉的成本合計（每天投錢，手填的本金很快就對不上；獨立審查 a/d-11）
@@ -386,7 +386,7 @@ const risk = computed(() => {
     const same = Math.abs(Math.abs(p.recent_drop) - dd) < 0.005;
     recent = `最近一次大跌是 ${dateText(a)} 到 ${dateText(b)}，跌了 ${(Math.abs(p.recent_drop) * 100).toFixed(0)}%${same ? "，就是回測裡最慘的一次" : ""}。`;
   }
-  const base = `先想清楚：照回測，這個配法最慘曾經從高點跌掉 ${(dd * 100).toFixed(0)}%，${p.worst_year.year} 年整年 ${pct(p.worst_year.return, 0)}，最久大約 ${months(p.longest_underwater_days)} 個月才回到之前的高點。${recent}`;
+  const base = `先想清楚：照回測，這個配法最慘曾經從高點跌掉 ${(dd * 100).toFixed(0)}%，${worstText(p)}，最久大約 ${months(p.longest_underwater_days)} 個月才回到之前的高點。${recent}`;
   const m = cap.value > 0 ? `以台股本金 NT$${money(cap.value)} 來說，帳面一度少掉 NT$${money(cap.value * dd)} 是可能的。` : "只放跌掉也不會影響生活的錢。";
   return `${base}${m}（回測＝拿過去的股價照規則算一遍，不保證以後一樣。${backtestSource.value}）`;
 });

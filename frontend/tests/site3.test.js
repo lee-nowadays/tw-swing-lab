@@ -120,3 +120,11 @@ test("ETF 成分透視：0050 照權重、00631L 算兩倍、讀不到成分的 
   assert.deepEqual(r.items[0].via, ["0050", "00631L", "自己買的"]);
   assert.deepEqual(r.unknown.map((x) => x.id), ["00981A"]);
 });
+
+
+test("最慘的連續幾個月：有 worst_windows 就用，沒有退回整年", async () => {
+  const { worstText } = await import("../src/site.js");
+  const p = { worst_windows: { 3: { return: -0.4012 }, 6: { return: -0.35 }, 12: { return: -0.2 } }, worst_year: { year: 2022, return: -0.24 } };
+  assert.equal(worstText(p), "連續 3 個月最多跌 40%、連續 6 個月最多跌 35%、連續 12 個月最多跌 20%");
+  assert.equal(worstText({ worst_year: { year: 2022, return: -0.243 } }), "2022 年整年 -24%");
+});
