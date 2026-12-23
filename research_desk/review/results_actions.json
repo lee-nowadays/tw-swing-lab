@@ -1,0 +1,77 @@
+{
+ "stocks_with_prices": 2112,
+ "no_industry": 46,
+ "no_industry_and_stopped_trading": 46,
+ "no_industry_still_trading": 0,
+ "stopped_trading_total": 152,
+ "stopped_trading_with_industry": 106,
+ "universe_top300_by_year": [
+  {
+   "y": 2016,
+   "n": 300.0,
+   "noind": 4.2,
+   "gone_later": 26.2
+  },
+  {
+   "y": 2017,
+   "n": 300.0,
+   "noind": 2.6,
+   "gone_later": 18.7
+  },
+  {
+   "y": 2018,
+   "n": 300.0,
+   "noind": 2.9,
+   "gone_later": 17.5
+  },
+  {
+   "y": 2019,
+   "n": 300.0,
+   "noind": 1.2,
+   "gone_later": 13.2
+  },
+  {
+   "y": 2020,
+   "n": 300.0,
+   "noind": 0.2,
+   "gone_later": 9.2
+  },
+  {
+   "y": 2021,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 4.4
+  },
+  {
+   "y": 2022,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 3.8
+  },
+  {
+   "y": 2023,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 4.3
+  },
+  {
+   "y": 2024,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 2.8
+  },
+  {
+   "y": 2025,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 1.8
+  },
+  {
+   "y": 2026,
+   "n": 300.0,
+   "noind": 0.0,
+   "gone_later": 0.5
+  }
+ ],
+ "universe_noind_share_pct": 0.34
+}
