@@ -1,0 +1,35 @@
+name: 每日更新保險
+
+# 12/23 晚上 GitHub 沒觸發 18:30、19:30 的每日更新。這裡晚上再看三次：今天（台北）還沒有成功的每日更新就補跑一次
+# （不加 --force：已經跑完的話每日更新自己會直接結束；休市日它也會自己略過）。
+
+on:
+  schedule:
+    - cron: "10 12 * * 1-5"   # 台灣時間 20:10
+    - cron: "10 14 * * 1-5"   # 22:10
+    - cron: "40 15 * * 1-5"   # 23:40
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 今天跑過了嗎
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(TZ=Asia/Taipei date +%F)
+          since=$(date -u -d "$today 00:00 +0800" +%Y-%m-%dT%H:%M:%SZ)
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?branch=main&created=>=$since&per_page=50" \
+            --jq '[.workflow_runs[] | {s: .status, c: .conclusion}]')
+          ok=$(echo "$runs" | jq '[.[] | select(.c == "success")] | length')
+          busy=$(echo "$runs" | jq '[.[] | select(.s != "completed")] | length')
+          echo "今天（$today）每日更新：成功 $ok 次、還在跑 $busy 次" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ok" -gt 0 ] || [ "$busy" -gt 0 ]; then exit 0; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/dispatches" -f ref=main -F "inputs[force]=false"
+          echo "### 今天還沒有成功的每日更新：已補跑一次" >> "$GITHUB_STEP_SUMMARY"

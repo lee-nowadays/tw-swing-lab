@@ -18,6 +18,10 @@ on:
         description: "第一次建資料庫（從完整資料庫搬近兩年資料）"
         type: boolean
         default: false
+      force:
+        description: "今天已經完整跑過也再跑一次"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -91,11 +95,11 @@ jobs:
       - name: 更新
         if: ${{ !inputs.bootstrap }}
         # 有 pipefail：程式失敗、或後段（模擬帳戶、儀表板等）有錯時這一步要變紅，不會被 tee 蓋掉
-        # 手動執行沒填日期時加 --force：今天已經跑過也再跑一次
+        # 手動執行沒填日期、也沒取消「force」時加 --force：今天已經跑過也再跑一次（保險流程 daily-guard 會取消它）
         shell: bash
         run: >-
           python -m twswing.web.daily
-          ${{ inputs.date && format('--date {0}', inputs.date) || (github.event_name == 'workflow_dispatch' && '--force' || '') }}
+          ${{ inputs.date && format('--date {0}', inputs.date) || (github.event_name == 'workflow_dispatch' && inputs.force && '--force' || '') }}
           | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 存本機資料
