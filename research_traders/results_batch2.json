@@ -1,0 +1,471 @@
+{
+ "M01 GEM（SPY/EFA/AGG）": {
+  "start": "2004-01-02",
+  "all": {
+   "cagr": 8.2,
+   "mdd": -33.7,
+   "sharpe": 0.59
+  },
+  "is": {
+   "cagr": 8.78,
+   "mdd": -33.7,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 6.12,
+   "mdd": -21.9,
+   "sharpe": 0.47
+  },
+  "rebalances": 39,
+  "turnover_per_year": 3.36,
+  "cagr_cost2x": 7.84,
+  "spy_same_period": {
+   "cagr": 10.44,
+   "mdd": -55.2,
+   "sharpe": 0.63
+  }
+ },
+ "M02 加速雙動能（SPY/SCZ/TLT）": {
+  "start": "2009-01-02",
+  "all": {
+   "cagr": 10.25,
+   "mdd": -36.5,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 13.63,
+   "mdd": -20.0,
+   "sharpe": 0.86
+  },
+  "oos": {
+   "cagr": 1.85,
+   "mdd": -36.5,
+   "sharpe": 0.19
+  },
+  "rebalances": 68,
+  "turnover_per_year": 7.53,
+  "cagr_cost2x": 9.44,
+  "spy_same_period": {
+   "cagr": 14.26,
+   "mdd": -33.7,
+   "sharpe": 0.84
+  }
+ },
+ "M03 VAA-G4": {
+  "start": "2005-01-03",
+  "all": {
+   "cagr": 8.82,
+   "mdd": -22.1,
+   "sharpe": 0.69
+  },
+  "is": {
+   "cagr": 11.29,
+   "mdd": -22.1,
+   "sharpe": 0.85
+  },
+  "oos": {
+   "cagr": 0.76,
+   "mdd": -14.9,
+   "sharpe": 0.12
+  },
+  "rebalances": 161,
+  "turnover_per_year": 14.65,
+  "cagr_cost2x": 7.25,
+  "spy_same_period": {
+   "cagr": 10.43,
+   "mdd": -55.2,
+   "sharpe": 0.62
+  }
+ },
+ "M04 GTAA5 各自 10 月均線": {
+  "start": "2007-06-01",
+  "all": {
+   "cagr": 4.56,
+   "mdd": -14.6,
+   "sharpe": 0.6
+  },
+  "is": {
+   "cagr": 4.63,
+   "mdd": -14.6,
+   "sharpe": 0.59
+  },
+  "oos": {
+   "cagr": 4.35,
+   "mdd": -7.4,
+   "sharpe": 0.65
+  },
+  "rebalances": 153,
+  "turnover_per_year": 2.05,
+  "cagr_cost2x": 4.35,
+  "spy_same_period": {
+   "cagr": 10.21,
+   "mdd": -55.2,
+   "sharpe": 0.59
+  }
+ },
+ "M05 Ivy 動能前 3＋10 月均線": {
+  "start": "2007-06-01",
+  "all": {
+   "cagr": 7.09,
+   "mdd": -24.2,
+   "sharpe": 0.67
+  },
+  "is": {
+   "cagr": 7.3,
+   "mdd": -24.2,
+   "sharpe": 0.67
+  },
+  "oos": {
+   "cagr": 6.49,
+   "mdd": -11.1,
+   "sharpe": 0.66
+  },
+  "rebalances": 133,
+  "turnover_per_year": 2.81,
+  "cagr_cost2x": 6.8,
+  "spy_same_period": {
+   "cagr": 10.21,
+   "mdd": -55.2,
+   "sharpe": 0.59
+  }
+ },
+ "M04 對照 GTAA5 固定各 20%": {
+  "start": "2007-06-01",
+  "all": {
+   "cagr": 5.62,
+   "mdd": -47.1,
+   "sharpe": 0.45
+  },
+  "is": {
+   "cagr": 5.6,
+   "mdd": -47.1,
+   "sharpe": 0.43
+  },
+  "oos": {
+   "cagr": 5.66,
+   "mdd": -18.3,
+   "sharpe": 0.56
+  },
+  "rebalances": 137,
+  "turnover_per_year": 0.36,
+  "cagr_cost2x": 5.59,
+  "spy_same_period": {
+   "cagr": 10.21,
+   "mdd": -55.2,
+   "sharpe": 0.59
+  }
+ },
+ "M06 類股輪動前 3＋大盤 10 月均線": {
+  "start": "2001-01-02",
+  "all": {
+   "cagr": 8.62,
+   "mdd": -22.6,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 9.22,
+   "mdd": -22.6,
+   "sharpe": 0.76
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -13.9,
+   "sharpe": 0.55
+  },
+  "rebalances": 212,
+  "turnover_per_year": 7.68,
+  "cagr_cost2x": 7.79,
+  "spy_same_period": {
+   "cagr": 8.68,
+   "mdd": -55.2,
+   "sharpe": 0.53
+  }
+ },
+ "M06 類股輪動前 3（不加濾網）": {
+  "start": "2001-01-02",
+  "all": {
+   "cagr": 7.87,
+   "mdd": -48.7,
+   "sharpe": 0.51
+  },
+  "is": {
+   "cagr": 7.88,
+   "mdd": -48.7,
+   "sharpe": 0.5
+  },
+  "oos": {
+   "cagr": 7.84,
+   "mdd": -19.2,
+   "sharpe": 0.56
+  },
+  "rebalances": 274,
+  "turnover_per_year": 9.33,
+  "cagr_cost2x": 6.88,
+  "spy_same_period": {
+   "cagr": 8.68,
+   "mdd": -55.2,
+   "sharpe": 0.53
+  }
+ },
+ "M06 對照 9 類股等權月再平衡": {
+  "start": "2001-01-02",
+  "all": {
+   "cagr": 9.0,
+   "mdd": -53.5,
+   "sharpe": 0.57
+  },
+  "is": {
+   "cagr": 8.85,
+   "mdd": -53.5,
+   "sharpe": 0.55
+  },
+  "oos": {
+   "cagr": 9.62,
+   "mdd": -17.0,
+   "sharpe": 0.7
+  },
+  "rebalances": 197,
+  "turnover_per_year": 0.34,
+  "cagr_cost2x": 8.96,
+  "spy_same_period": {
+   "cagr": 8.68,
+   "mdd": -55.2,
+   "sharpe": 0.53
+  }
+ },
+ "A04 股債 60/40 季再平衡": {
+  "start": "2003-01-02",
+  "all": {
+   "cagr": 8.42,
+   "mdd": -31.7,
+   "sharpe": 0.83
+  },
+  "is": {
+   "cagr": 9.17,
+   "mdd": -31.7,
+   "sharpe": 0.92
+  },
+  "oos": {
+   "cagr": 5.59,
+   "mdd": -20.9,
+   "sharpe": 0.54
+  },
+  "rebalances": 63,
+  "turnover_per_year": 0.19,
+  "cagr_cost2x": 8.41,
+  "spy_same_period": {
+   "cagr": 11.13,
+   "mdd": -55.2,
+   "sharpe": 0.66
+  }
+ },
+ "A01 永久組合": {
+  "start": "2005-01-03",
+  "all": {
+   "cagr": 6.96,
+   "mdd": -17.0,
+   "sharpe": 0.95
+  },
+  "is": {
+   "cagr": 7.32,
+   "mdd": -14.4,
+   "sharpe": 1.07
+  },
+  "oos": {
+   "cagr": 5.71,
+   "mdd": -16.3,
+   "sharpe": 0.67
+  },
+  "rebalances": 22,
+  "turnover_per_year": 0.14,
+  "cagr_cost2x": 6.95,
+  "spy_same_period": {
+   "cagr": 10.43,
+   "mdd": -55.2,
+   "sharpe": 0.62
+  }
+ },
+ "A02 全天候（簡化版）": {
+  "start": "2007-01-03",
+  "all": {
+   "cagr": 6.4,
+   "mdd": -23.0,
+   "sharpe": 0.81
+  },
+  "is": {
+   "cagr": 7.98,
+   "mdd": -14.2,
+   "sharpe": 1.07
+  },
+  "oos": {
+   "cagr": 1.74,
+   "mdd": -21.9,
+   "sharpe": 0.22
+  },
+  "rebalances": 21,
+  "turnover_per_year": 0.15,
+  "cagr_cost2x": 6.39,
+  "spy_same_period": {
+   "cagr": 10.45,
+   "mdd": -55.2,
+   "sharpe": 0.61
+  }
+ },
+ "A03 黃金蝴蝶": {
+  "start": "2005-01-03",
+  "all": {
+   "cagr": 7.48,
+   "mdd": -19.4,
+   "sharpe": 0.86
+  },
+  "is": {
+   "cagr": 8.14,
+   "mdd": -18.7,
+   "sharpe": 0.97
+  },
+  "oos": {
+   "cagr": 5.25,
+   "mdd": -18.0,
+   "sharpe": 0.55
+  },
+  "rebalances": 23,
+  "turnover_per_year": 0.14,
+  "cagr_cost2x": 7.47,
+  "spy_same_period": {
+   "cagr": 10.43,
+   "mdd": -55.2,
+   "sharpe": 0.62
+  }
+ },
+ "A05 HFEA 55/45 季再平衡": {
+  "start": "2003-01-02",
+  "all": {
+   "cagr": 17.14,
+   "mdd": -70.6,
+   "sharpe": 0.68
+  },
+  "is": {
+   "cagr": 25.51,
+   "mdd": -65.2,
+   "sharpe": 0.97
+  },
+  "oos": {
+   "cagr": -10.17,
+   "mdd": -69.5,
+   "sharpe": -0.11
+  },
+  "rebalances": 89,
+  "turnover_per_year": 0.6,
+  "cagr_cost2x": 17.07,
+  "spy_same_period": {
+   "cagr": 11.13,
+   "mdd": -55.2,
+   "sharpe": 0.66
+  }
+ },
+ "A05 對照 UPRO 一直抱": {
+  "start": "2003-01-02",
+  "all": {
+   "cagr": 17.22,
+   "mdd": -95.5,
+   "sharpe": 0.57
+  },
+  "is": {
+   "cagr": 19.32,
+   "mdd": -95.5,
+   "sharpe": 0.6
+  },
+  "oos": {
+   "cagr": 9.47,
+   "mdd": -63.9,
+   "sharpe": 0.43
+  },
+  "rebalances": 1,
+  "turnover_per_year": 0.04,
+  "cagr_cost2x": 17.22,
+  "spy_same_period": {
+   "cagr": 11.13,
+   "mdd": -55.2,
+   "sharpe": 0.66
+  }
+ },
+ "A05 HFEA 真 ETF 2010 起": {
+  "start": "2010-01-04",
+  "all": {
+   "cagr": 21.0,
+   "mdd": -70.6,
+   "sharpe": 0.8
+  },
+  "is": {
+   "cagr": 36.8,
+   "mdd": -44.3,
+   "sharpe": 1.36
+  },
+  "oos": {
+   "cagr": -10.17,
+   "mdd": -69.5,
+   "sharpe": -0.11
+  },
+  "rebalances": 63,
+  "turnover_per_year": 0.62,
+  "cagr_cost2x": 20.93,
+  "spy_same_period": {
+   "cagr": 13.58,
+   "mdd": -33.7,
+   "sharpe": 0.83
+  }
+ },
+ "V03 VIX<VIX3M 持 SPY": {
+  "start": "2008-01-02",
+  "all": {
+   "cagr": 8.72,
+   "mdd": -31.4,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 10.38,
+   "mdd": -31.4,
+   "sharpe": 0.79
+  },
+  "oos": {
+   "cagr": 4.15,
+   "mdd": -30.5,
+   "sharpe": 0.34
+  },
+  "rebalances": 273,
+  "turnover_per_year": 14.43,
+  "cagr_cost2x": 7.19,
+  "spy_same_period": {
+   "cagr": 10.74,
+   "mdd": -51.9,
+   "sharpe": 0.61
+  }
+ },
+ "V03 VIX<VIX3M 持 QQQ": {
+  "start": "2008-01-02",
+  "all": {
+   "cagr": 11.9,
+   "mdd": -44.2,
+   "sharpe": 0.72
+  },
+  "is": {
+   "cagr": 15.03,
+   "mdd": -27.6,
+   "sharpe": 0.95
+  },
+  "oos": {
+   "cagr": 3.51,
+   "mdd": -43.0,
+   "sharpe": 0.27
+  },
+  "rebalances": 273,
+  "turnover_per_year": 14.43,
+  "cagr_cost2x": 10.32,
+  "spy_same_period": {
+   "cagr": 10.74,
+   "mdd": -51.9,
+   "sharpe": 0.61
+  }
+ },
+ "_skipped": {}
+}
