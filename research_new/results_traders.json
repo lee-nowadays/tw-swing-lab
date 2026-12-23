@@ -1,0 +1,1410 @@
+{
+ "SPY 一直抱": {
+  "trades": 1,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.7,
+   "mdd": -55.2,
+   "sharpe": 0.53,
+   "mar": 0.16
+  },
+  "is": {
+   "cagr": 8.4,
+   "mdd": -55.2,
+   "sharpe": 0.51,
+   "mar": 0.15
+  },
+  "oos": {
+   "cagr": 10.1,
+   "mdd": -24.5,
+   "sharpe": 0.63,
+   "mar": 0.41
+  }
+ },
+ "SPY 200MA（對照）": {
+  "trades": 188,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.59,
+   "mar": 0.25
+  },
+  "is": {
+   "cagr": 6.2,
+   "mdd": -24.9,
+   "sharpe": 0.6,
+   "mar": 0.25
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -20.4,
+   "sharpe": 0.57,
+   "mar": 0.3
+  }
+ },
+ "SPY Connors RSI2<5": {
+  "trades": 206,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 1.1,
+   "mdd": -16.0,
+   "sharpe": 0.24,
+   "mar": 0.07
+  },
+  "is": {
+   "cagr": 1.0,
+   "mdd": -16.0,
+   "sharpe": 0.23,
+   "mar": 0.06
+  },
+  "oos": {
+   "cagr": 1.3,
+   "mdd": -6.6,
+   "sharpe": 0.3,
+   "mar": 0.2
+  }
+ },
+ "SPY Connors RSI2<5 收盤成交": {
+  "trades": 206,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 1.4,
+   "mdd": -14.2,
+   "sharpe": 0.32,
+   "mar": 0.1
+  },
+  "is": {
+   "cagr": 1.2,
+   "mdd": -14.2,
+   "sharpe": 0.27,
+   "mar": 0.08
+  },
+  "oos": {
+   "cagr": 2.3,
+   "mdd": -5.7,
+   "sharpe": 0.52,
+   "mar": 0.41
+  }
+ },
+ "SPY Connors RSI2<10": {
+  "trades": 408,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 1.6,
+   "mdd": -15.5,
+   "sharpe": 0.29,
+   "mar": 0.1
+  },
+  "is": {
+   "cagr": 1.7,
+   "mdd": -15.5,
+   "sharpe": 0.3,
+   "mar": 0.11
+  },
+  "oos": {
+   "cagr": 1.1,
+   "mdd": -8.0,
+   "sharpe": 0.22,
+   "mar": 0.14
+  }
+ },
+ "SPY Connors RSI2<10 收盤成交": {
+  "trades": 408,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.3,
+   "mdd": -15.3,
+   "sharpe": 0.4,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 1.9,
+   "mdd": -15.3,
+   "sharpe": 0.35,
+   "mar": 0.13
+  },
+  "oos": {
+   "cagr": 3.8,
+   "mdd": -7.0,
+   "sharpe": 0.66,
+   "mar": 0.54
+  }
+ },
+ "SPY Connors RSI2<15": {
+  "trades": 614,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.0,
+   "mdd": -14.7,
+   "sharpe": 0.33,
+   "mar": 0.14
+  },
+  "is": {
+   "cagr": 2.0,
+   "mdd": -14.7,
+   "sharpe": 0.32,
+   "mar": 0.14
+  },
+  "oos": {
+   "cagr": 2.1,
+   "mdd": -8.5,
+   "sharpe": 0.34,
+   "mar": 0.25
+  }
+ },
+ "SPY Connors RSI2<15 收盤成交": {
+  "trades": 614,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.5,
+   "mdd": -14.6,
+   "sharpe": 0.39,
+   "mar": 0.17
+  },
+  "is": {
+   "cagr": 2.5,
+   "mdd": -14.6,
+   "sharpe": 0.39,
+   "mar": 0.17
+  },
+  "oos": {
+   "cagr": 2.4,
+   "mdd": -8.0,
+   "sharpe": 0.37,
+   "mar": 0.3
+  }
+ },
+ "SPY Double5s 收盤成交": {
+  "trades": 752,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.9,
+   "mdd": -16.7,
+   "sharpe": 0.37,
+   "mar": 0.17
+  },
+  "is": {
+   "cagr": 2.9,
+   "mdd": -16.7,
+   "sharpe": 0.37,
+   "mar": 0.17
+  },
+  "oos": {
+   "cagr": 3.1,
+   "mdd": -10.0,
+   "sharpe": 0.38,
+   "mar": 0.31
+  }
+ },
+ "SPY Double7s 收盤成交": {
+  "trades": 514,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.7,
+   "mdd": -15.8,
+   "sharpe": 0.44,
+   "mar": 0.24
+  },
+  "is": {
+   "cagr": 4.0,
+   "mdd": -15.8,
+   "sharpe": 0.47,
+   "mar": 0.25
+  },
+  "oos": {
+   "cagr": 2.7,
+   "mdd": -12.9,
+   "sharpe": 0.32,
+   "mar": 0.21
+  }
+ },
+ "SPY Double10s 收盤成交": {
+  "trades": 360,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 4.9,
+   "mdd": -31.0,
+   "sharpe": 0.51,
+   "mar": 0.16
+  },
+  "is": {
+   "cagr": 5.0,
+   "mdd": -31.0,
+   "sharpe": 0.52,
+   "mar": 0.16
+  },
+  "oos": {
+   "cagr": 4.2,
+   "mdd": -16.3,
+   "sharpe": 0.45,
+   "mar": 0.26
+  }
+ },
+ "SPY IBS<0.1 收盤成交": {
+  "trades": 861,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.9,
+   "mdd": -27.8,
+   "sharpe": 0.64,
+   "mar": 0.28
+  },
+  "is": {
+   "cagr": 7.7,
+   "mdd": -27.8,
+   "sharpe": 0.62,
+   "mar": 0.28
+  },
+  "oos": {
+   "cagr": 8.7,
+   "mdd": -12.3,
+   "sharpe": 0.73,
+   "mar": 0.71
+  }
+ },
+ "SPY IBS<0.2 收盤成交": {
+  "trades": 1601,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 6.0,
+   "mdd": -26.2,
+   "sharpe": 0.5,
+   "mar": 0.23
+  },
+  "is": {
+   "cagr": 6.0,
+   "mdd": -26.2,
+   "sharpe": 0.49,
+   "mar": 0.23
+  },
+  "oos": {
+   "cagr": 5.8,
+   "mdd": -13.8,
+   "sharpe": 0.51,
+   "mar": 0.42
+  }
+ },
+ "SPY IBS<0.3 收盤成交": {
+  "trades": 2242,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.6,
+   "mdd": -27.7,
+   "sharpe": 0.26,
+   "mar": 0.09
+  },
+  "is": {
+   "cagr": 2.7,
+   "mdd": -27.7,
+   "sharpe": 0.26,
+   "mar": 0.1
+  },
+  "oos": {
+   "cagr": 2.4,
+   "mdd": -14.1,
+   "sharpe": 0.24,
+   "mar": 0.17
+  }
+ },
+ "SPY 週一跌週二賣 收盤成交": {
+  "trades": 1170,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 0.3,
+   "mdd": -26.8,
+   "sharpe": 0.08,
+   "mar": 0.01
+  },
+  "is": {
+   "cagr": 0.9,
+   "mdd": -26.8,
+   "sharpe": 0.16,
+   "mar": 0.03
+  },
+  "oos": {
+   "cagr": -2.0,
+   "mdd": -13.4,
+   "sharpe": -0.44,
+   "mar": -0.15
+  }
+ },
+ "SPY 海龜20/10": {
+  "trades": 340,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.7,
+   "mdd": -32.2,
+   "sharpe": 0.44,
+   "mar": 0.11
+  },
+  "is": {
+   "cagr": 2.7,
+   "mdd": -32.2,
+   "sharpe": 0.33,
+   "mar": 0.08
+  },
+  "oos": {
+   "cagr": 8.2,
+   "mdd": -8.5,
+   "sharpe": 0.89,
+   "mar": 0.96
+  }
+ },
+ "SPY 海龜55/20": {
+  "trades": 170,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.7,
+   "mdd": -21.0,
+   "sharpe": 0.35,
+   "mar": 0.13
+  },
+  "is": {
+   "cagr": 2.5,
+   "mdd": -21.0,
+   "sharpe": 0.33,
+   "mar": 0.12
+  },
+  "oos": {
+   "cagr": 3.4,
+   "mdd": -18.5,
+   "sharpe": 0.45,
+   "mar": 0.19
+  }
+ },
+ "SPY 海龜100/50": {
+  "trades": 68,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.5,
+   "mdd": -14.1,
+   "sharpe": 0.62,
+   "mar": 0.39
+  },
+  "is": {
+   "cagr": 5.5,
+   "mdd": -14.1,
+   "sharpe": 0.63,
+   "mar": 0.39
+  },
+  "oos": {
+   "cagr": 5.5,
+   "mdd": -13.5,
+   "sharpe": 0.61,
+   "mar": 0.41
+  }
+ },
+ "SPY 均線交叉50/200": {
+  "trades": 27,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.9,
+   "mdd": -33.7,
+   "sharpe": 0.64,
+   "mar": 0.23
+  },
+  "is": {
+   "cagr": 7.9,
+   "mdd": -33.7,
+   "sharpe": 0.66,
+   "mar": 0.24
+  },
+  "oos": {
+   "cagr": 7.7,
+   "mdd": -18.8,
+   "sharpe": 0.6,
+   "mar": 0.41
+  }
+ },
+ "SPY 均線交叉20/100": {
+  "trades": 82,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.5,
+   "mdd": -27.0,
+   "sharpe": 0.51,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 5.3,
+   "mdd": -27.0,
+   "sharpe": 0.5,
+   "mar": 0.2
+  },
+  "oos": {
+   "cagr": 6.3,
+   "mdd": -20.1,
+   "sharpe": 0.59,
+   "mar": 0.32
+  }
+ },
+ "SPY 均線交叉100/300": {
+  "trades": 15,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.3,
+   "mdd": -33.7,
+   "sharpe": 0.71,
+   "mar": 0.28
+  },
+  "is": {
+   "cagr": 9.3,
+   "mdd": -33.7,
+   "sharpe": 0.72,
+   "mar": 0.27
+  },
+  "oos": {
+   "cagr": 9.6,
+   "mdd": -18.8,
+   "sharpe": 0.69,
+   "mar": 0.51
+  }
+ },
+ "QQQ 一直抱": {
+  "trades": 1,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.6,
+   "mdd": -70.4,
+   "sharpe": 0.53,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 10.3,
+   "mdd": -70.4,
+   "sharpe": 0.52,
+   "mar": 0.15
+  },
+  "oos": {
+   "cagr": 11.5,
+   "mdd": -34.8,
+   "sharpe": 0.58,
+   "mar": 0.33
+  }
+ },
+ "QQQ 200MA（對照）": {
+  "trades": 190,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.2,
+   "mdd": -27.6,
+   "sharpe": 0.59,
+   "mar": 0.3
+  },
+  "is": {
+   "cagr": 7.7,
+   "mdd": -27.6,
+   "sharpe": 0.56,
+   "mar": 0.28
+  },
+  "oos": {
+   "cagr": 10.2,
+   "mdd": -21.5,
+   "sharpe": 0.69,
+   "mar": 0.47
+  }
+ },
+ "QQQ Connors RSI2<5": {
+  "trades": 220,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 1.7,
+   "mdd": -12.6,
+   "sharpe": 0.3,
+   "mar": 0.13
+  },
+  "is": {
+   "cagr": 1.6,
+   "mdd": -12.6,
+   "sharpe": 0.29,
+   "mar": 0.13
+  },
+  "oos": {
+   "cagr": 1.9,
+   "mdd": -7.5,
+   "sharpe": 0.38,
+   "mar": 0.25
+  }
+ },
+ "QQQ Connors RSI2<5 收盤成交": {
+  "trades": 220,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 1.9,
+   "mdd": -12.3,
+   "sharpe": 0.34,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 1.7,
+   "mdd": -12.3,
+   "sharpe": 0.3,
+   "mar": 0.14
+  },
+  "oos": {
+   "cagr": 2.8,
+   "mdd": -6.0,
+   "sharpe": 0.56,
+   "mar": 0.46
+  }
+ },
+ "QQQ Connors RSI2<10": {
+  "trades": 428,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.2,
+   "mdd": -14.2,
+   "sharpe": 0.32,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 2.0,
+   "mdd": -14.2,
+   "sharpe": 0.3,
+   "mar": 0.14
+  },
+  "oos": {
+   "cagr": 2.7,
+   "mdd": -9.5,
+   "sharpe": 0.37,
+   "mar": 0.29
+  }
+ },
+ "QQQ Connors RSI2<10 收盤成交": {
+  "trades": 428,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 2.8,
+   "mdd": -14.7,
+   "sharpe": 0.39,
+   "mar": 0.19
+  },
+  "is": {
+   "cagr": 2.4,
+   "mdd": -14.7,
+   "sharpe": 0.34,
+   "mar": 0.16
+  },
+  "oos": {
+   "cagr": 4.6,
+   "mdd": -7.5,
+   "sharpe": 0.6,
+   "mar": 0.62
+  }
+ },
+ "QQQ Connors RSI2<15": {
+  "trades": 594,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.2,
+   "mdd": -17.1,
+   "sharpe": 0.4,
+   "mar": 0.19
+  },
+  "is": {
+   "cagr": 3.2,
+   "mdd": -17.1,
+   "sharpe": 0.41,
+   "mar": 0.19
+  },
+  "oos": {
+   "cagr": 3.3,
+   "mdd": -9.9,
+   "sharpe": 0.39,
+   "mar": 0.33
+  }
+ },
+ "QQQ Connors RSI2<15 收盤成交": {
+  "trades": 594,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.7,
+   "mdd": -14.5,
+   "sharpe": 0.46,
+   "mar": 0.26
+  },
+  "is": {
+   "cagr": 3.4,
+   "mdd": -14.5,
+   "sharpe": 0.43,
+   "mar": 0.23
+  },
+  "oos": {
+   "cagr": 5.1,
+   "mdd": -8.1,
+   "sharpe": 0.6,
+   "mar": 0.63
+  }
+ },
+ "QQQ Double5s 收盤成交": {
+  "trades": 758,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.1,
+   "mdd": -27.4,
+   "sharpe": 0.31,
+   "mar": 0.11
+  },
+  "is": {
+   "cagr": 2.5,
+   "mdd": -27.4,
+   "sharpe": 0.26,
+   "mar": 0.09
+  },
+  "oos": {
+   "cagr": 5.8,
+   "mdd": -12.5,
+   "sharpe": 0.53,
+   "mar": 0.47
+  }
+ },
+ "QQQ Double7s 收盤成交": {
+  "trades": 528,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.4,
+   "mdd": -48.6,
+   "sharpe": 0.32,
+   "mar": 0.07
+  },
+  "is": {
+   "cagr": 3.2,
+   "mdd": -48.6,
+   "sharpe": 0.31,
+   "mar": 0.07
+  },
+  "oos": {
+   "cagr": 4.4,
+   "mdd": -15.2,
+   "sharpe": 0.39,
+   "mar": 0.29
+  }
+ },
+ "QQQ Double10s 收盤成交": {
+  "trades": 358,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.5,
+   "mdd": -23.7,
+   "sharpe": 0.48,
+   "mar": 0.23
+  },
+  "is": {
+   "cagr": 5.6,
+   "mdd": -23.7,
+   "sharpe": 0.49,
+   "mar": 0.24
+  },
+  "oos": {
+   "cagr": 5.2,
+   "mdd": -17.8,
+   "sharpe": 0.45,
+   "mar": 0.29
+  }
+ },
+ "QQQ IBS<0.1 收盤成交": {
+  "trades": 891,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.8,
+   "mdd": -43.2,
+   "sharpe": 0.61,
+   "mar": 0.23
+  },
+  "is": {
+   "cagr": 9.8,
+   "mdd": -43.2,
+   "sharpe": 0.6,
+   "mar": 0.23
+  },
+  "oos": {
+   "cagr": 9.9,
+   "mdd": -13.8,
+   "sharpe": 0.65,
+   "mar": 0.72
+  }
+ },
+ "QQQ IBS<0.2 收盤成交": {
+  "trades": 1643,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 9.1,
+   "mdd": -45.2,
+   "sharpe": 0.57,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 9.3,
+   "mdd": -45.2,
+   "sharpe": 0.57,
+   "mar": 0.21
+  },
+  "oos": {
+   "cagr": 8.0,
+   "mdd": -15.8,
+   "sharpe": 0.53,
+   "mar": 0.51
+  }
+ },
+ "QQQ IBS<0.3 收盤成交": {
+  "trades": 2294,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 7.1,
+   "mdd": -36.2,
+   "sharpe": 0.47,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 7.6,
+   "mdd": -36.2,
+   "sharpe": 0.49,
+   "mar": 0.21
+  },
+  "oos": {
+   "cagr": 4.8,
+   "mdd": -14.3,
+   "sharpe": 0.35,
+   "mar": 0.34
+  }
+ },
+ "QQQ 週一跌週二賣 收盤成交": {
+  "trades": 1118,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 0.3,
+   "mdd": -31.4,
+   "sharpe": 0.07,
+   "mar": 0.01
+  },
+  "is": {
+   "cagr": 0.7,
+   "mdd": -31.4,
+   "sharpe": 0.13,
+   "mar": 0.02
+  },
+  "oos": {
+   "cagr": -1.7,
+   "mdd": -14.8,
+   "sharpe": -0.28,
+   "mar": -0.11
+  }
+ },
+ "QQQ 海龜20/10": {
+  "trades": 344,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 3.4,
+   "mdd": -34.0,
+   "sharpe": 0.33,
+   "mar": 0.1
+  },
+  "is": {
+   "cagr": 2.8,
+   "mdd": -34.0,
+   "sharpe": 0.28,
+   "mar": 0.08
+  },
+  "oos": {
+   "cagr": 6.1,
+   "mdd": -19.0,
+   "sharpe": 0.55,
+   "mar": 0.32
+  }
+ },
+ "QQQ 海龜55/20": {
+  "trades": 156,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.0,
+   "mdd": -21.2,
+   "sharpe": 0.48,
+   "mar": 0.24
+  },
+  "is": {
+   "cagr": 4.4,
+   "mdd": -21.2,
+   "sharpe": 0.42,
+   "mar": 0.21
+  },
+  "oos": {
+   "cagr": 7.6,
+   "mdd": -12.4,
+   "sharpe": 0.7,
+   "mar": 0.61
+  }
+ },
+ "QQQ 海龜100/50": {
+  "trades": 74,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 5.0,
+   "mdd": -29.0,
+   "sharpe": 0.43,
+   "mar": 0.17
+  },
+  "is": {
+   "cagr": 5.1,
+   "mdd": -29.0,
+   "sharpe": 0.44,
+   "mar": 0.18
+  },
+  "oos": {
+   "cagr": 4.3,
+   "mdd": -17.7,
+   "sharpe": 0.38,
+   "mar": 0.24
+  }
+ },
+ "QQQ 均線交叉50/200": {
+  "trades": 34,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 10.9,
+   "mdd": -28.6,
+   "sharpe": 0.7,
+   "mar": 0.38
+  },
+  "is": {
+   "cagr": 10.9,
+   "mdd": -28.6,
+   "sharpe": 0.71,
+   "mar": 0.38
+  },
+  "oos": {
+   "cagr": 11.2,
+   "mdd": -22.8,
+   "sharpe": 0.66,
+   "mar": 0.49
+  }
+ },
+ "QQQ 均線交叉20/100": {
+  "trades": 72,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 8.3,
+   "mdd": -28.6,
+   "sharpe": 0.58,
+   "mar": 0.29
+  },
+  "is": {
+   "cagr": 8.4,
+   "mdd": -28.6,
+   "sharpe": 0.59,
+   "mar": 0.3
+  },
+  "oos": {
+   "cagr": 7.9,
+   "mdd": -24.0,
+   "sharpe": 0.56,
+   "mar": 0.33
+  }
+ },
+ "QQQ 均線交叉100/300": {
+  "trades": 17,
+  "start": "2001-01-01",
+  "all": {
+   "cagr": 11.3,
+   "mdd": -28.6,
+   "sharpe": 0.7,
+   "mar": 0.4
+  },
+  "is": {
+   "cagr": 11.7,
+   "mdd": -28.6,
+   "sharpe": 0.74,
+   "mar": 0.41
+  },
+  "oos": {
+   "cagr": 9.7,
+   "mdd": -25.9,
+   "sharpe": 0.56,
+   "mar": 0.37
+  }
+ },
+ "HFEA 55UPRO/45TMF 季再平衡（合成）": {
+  "trades": 0,
+  "start": "2003-01-01",
+  "all": {
+   "cagr": 17.4,
+   "mdd": -70.3,
+   "sharpe": 0.69,
+   "mar": 0.25
+  },
+  "is": {
+   "cagr": 25.5,
+   "mdd": -64.3,
+   "sharpe": 0.97,
+   "mar": 0.4
+  },
+  "oos": {
+   "cagr": -9.2,
+   "mdd": -69.1,
+   "sharpe": -0.07,
+   "mar": -0.13
+  }
+ },
+ "HFEA 對照 SPY": {
+  "trades": 0,
+  "start": "2003-01-01",
+  "all": {
+   "cagr": 11.1,
+   "mdd": -55.2,
+   "sharpe": 0.66,
+   "mar": 0.2
+  },
+  "is": {
+   "cagr": 11.4,
+   "mdd": -55.2,
+   "sharpe": 0.67,
+   "mar": 0.21
+  },
+  "oos": {
+   "cagr": 10.1,
+   "mdd": -24.5,
+   "sharpe": 0.63,
+   "mar": 0.41
+  }
+ },
+ "9-sig TQQQ/IEF（合成 TQQQ）": {
+  "trades": 0,
+  "start": "2003-01-01",
+  "all": {
+   "cagr": 28.2,
+   "mdd": -93.8,
+   "sharpe": 0.74,
+   "mar": 0.3
+  },
+  "is": {
+   "cagr": 29.4,
+   "mdd": -93.8,
+   "sharpe": 0.76,
+   "mar": 0.31
+  },
+  "oos": {
+   "cagr": 23.7,
+   "mdd": -64.5,
+   "sharpe": 0.66,
+   "mar": 0.37
+  }
+ },
+ "9-sig 對照 QQQ 一直抱": {
+  "trades": 0,
+  "start": "2003-01-01",
+  "all": {
+   "cagr": 15.6,
+   "mdd": -53.4,
+   "sharpe": 0.78,
+   "mar": 0.29
+  },
+  "is": {
+   "cagr": 16.7,
+   "mdd": -53.4,
+   "sharpe": 0.84,
+   "mar": 0.31
+  },
+  "oos": {
+   "cagr": 11.5,
+   "mdd": -34.8,
+   "sharpe": 0.58,
+   "mar": 0.33
+  }
+ },
+ "9-sig 對照 TQQQ 一直抱（合成）": {
+  "trades": 0,
+  "start": "2003-01-01",
+  "all": {
+   "cagr": 28.2,
+   "mdd": -94.5,
+   "sharpe": 0.71,
+   "mar": 0.3
+  },
+  "is": {
+   "cagr": 34.3,
+   "mdd": -94.5,
+   "sharpe": 0.79,
+   "mar": 0.36
+  },
+  "oos": {
+   "cagr": 7.0,
+   "mdd": -80.7,
+   "sharpe": 0.45,
+   "mar": 0.09
+  }
+ },
+ "TW 0050 一直抱": {
+  "trades": 1,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 21.6,
+   "mdd": -34.0,
+   "sharpe": 1.04,
+   "mar": 0.64
+  },
+  "is": {
+   "cagr": 19.8,
+   "mdd": -28.2,
+   "sharpe": 1.19,
+   "mar": 0.7
+  },
+  "oos": {
+   "cagr": 23.8,
+   "mdd": -34.0,
+   "sharpe": 0.96,
+   "mar": 0.7
+  }
+ },
+ "TW 現行（對照）": {
+  "trades": 15,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 35.7,
+   "mdd": -45.1,
+   "sharpe": 1.06,
+   "mar": 0.79
+  },
+  "is": {
+   "cagr": 37.6,
+   "mdd": -37.3,
+   "sharpe": 1.27,
+   "mar": 1.01
+  },
+  "oos": {
+   "cagr": 33.4,
+   "mdd": -45.1,
+   "sharpe": 0.91,
+   "mar": 0.74
+  }
+ },
+ "TW 正二50%＋現金 每月再平衡": {
+  "trades": 0,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 19.2,
+   "mdd": -31.1,
+   "sharpe": 0.99,
+   "mar": 0.62
+  },
+  "is": {
+   "cagr": 21.3,
+   "mdd": -27.8,
+   "sharpe": 1.3,
+   "mar": 0.77
+  },
+  "oos": {
+   "cagr": 16.7,
+   "mdd": -31.1,
+   "sharpe": 0.77,
+   "mar": 0.54
+  }
+ },
+ "TW 正二60%＋現金 每月再平衡": {
+  "trades": 0,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 22.9,
+   "mdd": -36.5,
+   "sharpe": 0.99,
+   "mar": 0.63
+  },
+  "is": {
+   "cagr": 25.7,
+   "mdd": -32.9,
+   "sharpe": 1.29,
+   "mar": 0.78
+  },
+  "oos": {
+   "cagr": 19.6,
+   "mdd": -36.5,
+   "sharpe": 0.77,
+   "mar": 0.54
+  }
+ },
+ "TW 正二50%＋現金 每季再平衡": {
+  "trades": 0,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 20.2,
+   "mdd": -31.2,
+   "sharpe": 1.02,
+   "mar": 0.65
+  },
+  "is": {
+   "cagr": 22.1,
+   "mdd": -26.4,
+   "sharpe": 1.32,
+   "mar": 0.83
+  },
+  "oos": {
+   "cagr": 17.9,
+   "mdd": -31.2,
+   "sharpe": 0.8,
+   "mar": 0.57
+  }
+ },
+ "TW 正二60%＋現金 每季再平衡": {
+  "trades": 0,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 23.8,
+   "mdd": -36.5,
+   "sharpe": 1.01,
+   "mar": 0.65
+  },
+  "is": {
+   "cagr": 26.4,
+   "mdd": -31.6,
+   "sharpe": 1.31,
+   "mar": 0.83
+  },
+  "oos": {
+   "cagr": 20.7,
+   "mdd": -36.5,
+   "sharpe": 0.8,
+   "mar": 0.57
+  }
+ },
+ "TW 9-sig 00631L/現金": {
+  "trades": 0,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 35.2,
+   "mdd": -50.4,
+   "sharpe": 1.11,
+   "mar": 0.7
+  },
+  "is": {
+   "cagr": 36.2,
+   "mdd": -43.8,
+   "sharpe": 1.27,
+   "mar": 0.83
+  },
+  "oos": {
+   "cagr": 33.9,
+   "mdd": -50.4,
+   "sharpe": 0.98,
+   "mar": 0.67
+  }
+ },
+ "TW KD20/80 0050": {
+  "trades": 59,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 3.9,
+   "mdd": -26.7,
+   "sharpe": 0.37,
+   "mar": 0.15
+  },
+  "is": {
+   "cagr": 8.5,
+   "mdd": -9.0,
+   "sharpe": 1.26,
+   "mar": 0.94
+  },
+  "oos": {
+   "cagr": -1.6,
+   "mdd": -26.7,
+   "sharpe": -0.01,
+   "mar": -0.06
+  }
+ },
+ "TW KD20/80 正二": {
+  "trades": 59,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 6.9,
+   "mdd": -52.6,
+   "sharpe": 0.4,
+   "mar": 0.13
+  },
+  "is": {
+   "cagr": 20.3,
+   "mdd": -14.0,
+   "sharpe": 1.51,
+   "mar": 1.45
+  },
+  "oos": {
+   "cagr": -7.6,
+   "mdd": -52.6,
+   "sharpe": -0.07,
+   "mar": -0.14
+  }
+ },
+ "TW KD30/70 0050": {
+  "trades": 98,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 2.3,
+   "mdd": -28.4,
+   "sharpe": 0.23,
+   "mar": 0.08
+  },
+  "is": {
+   "cagr": 2.1,
+   "mdd": -28.4,
+   "sharpe": 0.27,
+   "mar": 0.07
+  },
+  "oos": {
+   "cagr": 2.5,
+   "mdd": -24.7,
+   "sharpe": 0.23,
+   "mar": 0.1
+  }
+ },
+ "TW KD30/70 正二": {
+  "trades": 98,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 3.4,
+   "mdd": -50.0,
+   "sharpe": 0.26,
+   "mar": 0.07
+  },
+  "is": {
+   "cagr": 6.1,
+   "mdd": -50.0,
+   "sharpe": 0.41,
+   "mar": 0.12
+  },
+  "oos": {
+   "cagr": 0.1,
+   "mdd": -46.9,
+   "sharpe": 0.18,
+   "mar": 0.0
+  }
+ },
+ "TW 海龜20/10 正二否則0050": {
+  "trades": 141,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 24.8,
+   "mdd": -40.3,
+   "sharpe": 0.92,
+   "mar": 0.62
+  },
+  "is": {
+   "cagr": 22.5,
+   "mdd": -34.0,
+   "sharpe": 0.98,
+   "mar": 0.66
+  },
+  "oos": {
+   "cagr": 27.6,
+   "mdd": -40.3,
+   "sharpe": 0.9,
+   "mar": 0.69
+  }
+ },
+ "TW 海龜55/20 正二否則0050": {
+  "trades": 69,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 27.5,
+   "mdd": -38.7,
+   "sharpe": 0.99,
+   "mar": 0.71
+  },
+  "is": {
+   "cagr": 27.2,
+   "mdd": -33.3,
+   "sharpe": 1.15,
+   "mar": 0.82
+  },
+  "oos": {
+   "cagr": 27.8,
+   "mdd": -38.7,
+   "sharpe": 0.89,
+   "mar": 0.72
+  }
+ },
+ "TW 海龜100/50 正二否則0050": {
+  "trades": 23,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 31.3,
+   "mdd": -42.9,
+   "sharpe": 1.02,
+   "mar": 0.73
+  },
+  "is": {
+   "cagr": 31.1,
+   "mdd": -33.3,
+   "sharpe": 1.2,
+   "mar": 0.93
+  },
+  "oos": {
+   "cagr": 31.5,
+   "mdd": -42.9,
+   "sharpe": 0.91,
+   "mar": 0.73
+  }
+ },
+ "TW 均線交叉50/200 正二否則0050": {
+  "trades": 10,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 28.5,
+   "mdd": -52.1,
+   "sharpe": 0.86,
+   "mar": 0.55
+  },
+  "is": {
+   "cagr": 31.7,
+   "mdd": -52.1,
+   "sharpe": 1.06,
+   "mar": 0.61
+  },
+  "oos": {
+   "cagr": 24.6,
+   "mdd": -49.5,
+   "sharpe": 0.72,
+   "mar": 0.5
+  }
+ },
+ "TW 均線交叉20/100 正二否則0050": {
+  "trades": 41,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 32.3,
+   "mdd": -42.1,
+   "sharpe": 0.99,
+   "mar": 0.77
+  },
+  "is": {
+   "cagr": 30.6,
+   "mdd": -33.7,
+   "sharpe": 1.11,
+   "mar": 0.91
+  },
+  "oos": {
+   "cagr": 34.5,
+   "mdd": -42.1,
+   "sharpe": 0.93,
+   "mar": 0.82
+  }
+ },
+ "TW 均線交叉100/300 正二否則0050": {
+  "trades": 10,
+  "start": "2016-01-01",
+  "all": {
+   "cagr": 28.7,
+   "mdd": -55.1,
+   "sharpe": 0.85,
+   "mar": 0.52
+  },
+  "is": {
+   "cagr": 33.9,
+   "mdd": -52.1,
+   "sharpe": 1.12,
+   "mar": 0.65
+  },
+  "oos": {
+   "cagr": 22.7,
+   "mdd": -55.1,
+   "sharpe": 0.67,
+   "mar": 0.41
+  }
+ }
+}
