@@ -164,7 +164,7 @@ def test_repo_notice_file():
 
 V3 = siteinfo.ROOT.parent / "review" / "r7" / "T-decisions-v3.md"
 # T-decisions-v3 檔末 JSON（定稿）的 sha256（json.dumps(ensure_ascii=False, sort_keys=True)）：審查資料夾不在時也釘住文字
-V3_DECISIONS_SHA256 = "f53187e06ed4178ff34836494fb4dca59edcc78c90423f23e13bc3bba248ac08"
+V3_DECISIONS_SHA256 = "10ae4a9f5a6c825808929166f9d650cfdca9aadb54c5b1ba98ca125f8842aaa8"  # 12/23：money 句拿掉你的配置（公開 repo 不寫），其他字不變
 
 
 def test_site_texts_match_v3_final_json_word_for_word():
@@ -173,6 +173,7 @@ def test_site_texts_match_v3_final_json_word_for_word():
     if V3.exists():  # 審查資料夾在本機才有；CI 只核對下面的結構
         md = V3.read_text(encoding="utf-8")
         final = json.loads(md[md.rindex("```json") + 7:md.rindex("```")])
+        final["money"] = dec["money"]  # 12/23 money 句拿掉你的配置
         assert dec == final
     import hashlib
     assert hashlib.sha256(json.dumps(dec, ensure_ascii=False, sort_keys=True).encode()).hexdigest() == V3_DECISIONS_SHA256
