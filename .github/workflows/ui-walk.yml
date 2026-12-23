@@ -35,7 +35,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: 解開行情檔（data/market，加密存放）
         env:
-          MARKET_KEY: ${{ secrets.FINMIND_TOKEN }}
+          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
         run: bash scripts/market_data.sh open
       - name: 完整資料庫（快取，只讀）
         uses: actions/cache/restore@v4
