@@ -1,0 +1,932 @@
+{
+ "基準檢查": {
+  "0050 抱著": {
+   "all": {
+    "cagr": 21.54,
+    "mdd": -34.0,
+    "sharpe": 1.04
+   },
+   "is": {
+    "cagr": 19.8,
+    "mdd": -28.2,
+    "sharpe": 1.18
+   },
+   "oos": {
+    "cagr": 23.71,
+    "mdd": -34.0,
+    "sharpe": 0.96
+   }
+  },
+  "網站台股規則": {
+   "all": {
+    "cagr": 35.69,
+    "mdd": -45.2,
+    "sharpe": 1.05
+   },
+   "is": {
+    "cagr": 37.64,
+    "mdd": -37.4,
+    "sharpe": 1.27
+   },
+   "oos": {
+    "cagr": 33.34,
+    "mdd": -45.2,
+    "sharpe": 0.91
+   }
+  }
+ },
+ "fx D01 主格（原始版）": {
+  "all": {
+   "cagr": 25.87,
+   "mdd": -43.2,
+   "sharpe": 0.94
+  },
+  "is": {
+   "cagr": 20.14,
+   "mdd": -37.1,
+   "sharpe": 0.81
+  },
+  "oos": {
+   "cagr": 33.27,
+   "mdd": -37.0,
+   "sharpe": 1.08
+  }
+ },
+ "fx D01 保守時點（參考）": {
+  "all": {
+   "cagr": 25.07,
+   "mdd": -47.3,
+   "sharpe": 0.9
+  },
+  "is": {
+   "cagr": 18.32,
+   "mdd": -47.3,
+   "sharpe": 0.74
+  },
+  "oos": {
+   "cagr": 33.88,
+   "mdd": -35.8,
+   "sharpe": 1.08
+  }
+ },
+ "fx D07 主格（原始版）": {
+  "all": {
+   "cagr": 38.65,
+   "mdd": -43.2,
+   "sharpe": 1.15
+  },
+  "is": {
+   "cagr": 36.62,
+   "mdd": -37.4,
+   "sharpe": 1.26
+  },
+  "oos": {
+   "cagr": 41.18,
+   "mdd": -43.2,
+   "sharpe": 1.08
+  },
+  "bill_days_pct": 10.1
+ },
+ "risk R04 CPPI 20% on QQQ": {
+  "all": {
+   "cagr": 12.12,
+   "mdd": -40.9,
+   "sharpe": 0.74
+  },
+  "is": {
+   "cagr": 11.85,
+   "mdd": -40.9,
+   "sharpe": 0.73
+  },
+  "oos": {
+   "cagr": 13.25,
+   "mdd": -20.6,
+   "sharpe": 0.78
+  },
+  "avg_exposure": 85.2
+ },
+ "risk R04 CPPI 20% on 0050": {
+  "all": {
+   "cagr": 18.45,
+   "mdd": -27.5,
+   "sharpe": 1.01
+  },
+  "is": {
+   "cagr": 15.64,
+   "mdd": -19.1,
+   "sharpe": 1.08
+  },
+  "oos": {
+   "cagr": 21.99,
+   "mdd": -27.5,
+   "sharpe": 0.99
+  }
+ },
+ "risk R01 VaR 2.5% on TQQQ": {
+  "all": {
+   "cagr": 13.71,
+   "mdd": -48.7,
+   "sharpe": 0.64
+  },
+  "is": {
+   "cagr": 14.64,
+   "mdd": -48.7,
+   "sharpe": 0.68
+  },
+  "oos": {
+   "cagr": 9.85,
+   "mdd": -35.7,
+   "sharpe": 0.5
+  },
+  "avg_m": 46.1
+ },
+ "risk 基礎部位檢查": {
+  "QQQ": {
+   "all": {
+    "cagr": 10.55,
+    "mdd": -70.5,
+    "sharpe": 0.53
+   },
+   "is": {
+    "cagr": 10.32,
+    "mdd": -70.5,
+    "sharpe": 0.52
+   },
+   "oos": {
+    "cagr": 11.55,
+    "mdd": -34.8,
+    "sharpe": 0.58
+   }
+  },
+  "TQQQ": {
+   "all": {
+    "cagr": 6.33,
+    "mdd": -99.7,
+    "sharpe": 0.45
+   },
+   "is": {
+    "cagr": 6.61,
+    "mdd": -99.7,
+    "sharpe": 0.46
+   },
+   "oos": {
+    "cagr": 5.15,
+    "mdd": -81.0,
+    "sharpe": 0.42
+   }
+  }
+ },
+ "mm MM05 0050 零成本 無風控": {
+  "隔夜": {
+   "all": {
+    "cagr": 19.11,
+    "mdd": -22.0,
+    "sharpe": 1.2
+   },
+   "is": {
+    "cagr": 12.94,
+    "mdd": -20.5,
+    "sharpe": 1.18
+   },
+   "oos": {
+    "cagr": 27.14,
+    "mdd": -22.0,
+    "sharpe": 1.3
+   },
+   "算術年化": 18.71,
+   "日曆年化": 18.39
+  },
+  "盤中": {
+   "all": {
+    "cagr": 2.05,
+    "mdd": -32.4,
+    "sharpe": 0.22
+   },
+   "is": {
+    "cagr": 6.1,
+    "mdd": -11.4,
+    "sharpe": 0.57
+   },
+   "oos": {
+    "cagr": -2.7,
+    "mdd": -28.4,
+    "sharpe": -0.12
+   },
+   "算術年化": 2.86,
+   "日曆年化": 1.98
+  }
+ },
+ "mm MM05 0050 零成本 套風控（參考）": {
+  "隔夜": {
+   "all": {
+    "cagr": 17.34,
+    "mdd": -16.4,
+    "sharpe": 1.32
+   },
+   "is": {
+    "cagr": 11.83,
+    "mdd": -13.9,
+    "sharpe": 1.25
+   },
+   "oos": {
+    "cagr": 24.46,
+    "mdd": -16.4,
+    "sharpe": 1.45
+   },
+   "算術年化": 16.8,
+   "日曆年化": 16.69
+  },
+  "盤中": {
+   "all": {
+    "cagr": 0.91,
+    "mdd": -32.3,
+    "sharpe": 0.14
+   },
+   "is": {
+    "cagr": 3.93,
+    "mdd": -20.1,
+    "sharpe": 0.42
+   },
+   "oos": {
+    "cagr": -2.68,
+    "mdd": -26.4,
+    "sharpe": -0.16
+   },
+   "算術年化": 1.55,
+   "日曆年化": 0.88
+  }
+ },
+ "prop L3 主格（套風控＋流動性）": {
+  "all": {
+   "cagr": 4.88,
+   "mdd": -24.4,
+   "sharpe": 0.52
+  },
+  "is": {
+   "cagr": 3.01,
+   "mdd": -19.7,
+   "sharpe": 0.36
+  },
+  "oos": {
+   "cagr": 7.22,
+   "mdd": -18.5,
+   "sharpe": 0.69
+  },
+  "fires": {
+   "R4": 4,
+   "R6": 9,
+   "R7": 2,
+   "R8": 3
+  }
+ },
+ "prop L3 不套風控、無流動性上限": {
+  "all": {
+   "cagr": 7.73,
+   "mdd": -28.5,
+   "sharpe": 0.66
+  },
+  "is": {
+   "cagr": 5.8,
+   "mdd": -28.5,
+   "sharpe": 0.5
+  },
+  "oos": {
+   "cagr": 10.15,
+   "mdd": -15.7,
+   "sharpe": 0.89
+  }
+ },
+ "prop L3 套風控、無流動性上限（參考）": {
+  "all": {
+   "cagr": 7.32,
+   "mdd": -23.0,
+   "sharpe": 0.65
+  },
+  "is": {
+   "cagr": 7.72,
+   "mdd": -23.0,
+   "sharpe": 0.65
+  },
+  "oos": {
+   "cagr": 6.83,
+   "mdd": -18.5,
+   "sharpe": 0.65
+  },
+  "fires": {
+   "R4": 2,
+   "R6": 10,
+   "R7": 2,
+   "R8": 3
+  }
+ },
+ "fund F01 主格（±2%、低水位 70%）": {
+  "all": {
+   "cagr": 20.24,
+   "mdd": -26.9,
+   "sharpe": 1.1
+  },
+  "is": {
+   "cagr": 18.21,
+   "mdd": -22.9,
+   "sharpe": 1.23
+  },
+  "oos": {
+   "cagr": 22.79,
+   "mdd": -26.9,
+   "sharpe": 1.04
+  }
+ },
+ "quant Q02 主格（進場 z2）": {
+  "all": {
+   "cagr": 0.76,
+   "mdd": -16.8,
+   "sharpe": 0.3
+  },
+  "is": {
+   "cagr": -0.19,
+   "mdd": -15.5,
+   "sharpe": -0.05
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  },
+  "info": {
+   "pairs_selected": 115,
+   "empty_formations": 12,
+   "entries": 141,
+   "z_stops": 64,
+   "dd_stops": 2
+  }
+ },
+ "quant Q02 敏感度：SPY 避險空單不收借券費": {
+  "all": {
+   "cagr": 0.76,
+   "mdd": -16.8,
+   "sharpe": 0.29
+  },
+  "is": {
+   "cagr": -0.19,
+   "mdd": -15.5,
+   "sharpe": -0.06
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  }
+ },
+ "quant Q02 敏感度：配對 y/x 方向對調": {
+  "all": {
+   "cagr": 0.77,
+   "mdd": -15.3,
+   "sharpe": 0.33
+  },
+  "is": {
+   "cagr": 0.26,
+   "mdd": -15.3,
+   "sharpe": 0.11
+  },
+  "oos": {
+   "cagr": 2.95,
+   "mdd": -2.8,
+   "sharpe": 2.11
+  },
+  "info": {
+   "pairs_selected": 100,
+   "empty_formations": 14,
+   "entries": 117,
+   "z_stops": 58,
+   "dd_stops": 1
+  }
+ },
+ "診斷 fx D01：匯率用『日期 < 下一個台股交易日』": {
+  "all": {
+   "cagr": 25.68,
+   "mdd": -44.0,
+   "sharpe": 0.93
+  },
+  "is": {
+   "cagr": 20.13,
+   "mdd": -37.2,
+   "sharpe": 0.81
+  },
+  "oos": {
+   "cagr": 32.85,
+   "mdd": -38.0,
+   "sharpe": 1.07
+  }
+ },
+ "診斷 prop L3：流動性上限只限制『每天加碼金額』（研究員做法）": {
+  "all": {
+   "cagr": 7.1,
+   "mdd": -25.1,
+   "sharpe": 0.63
+  },
+  "is": {
+   "cagr": 7.32,
+   "mdd": -25.1,
+   "sharpe": 0.62
+  },
+  "oos": {
+   "cagr": 6.82,
+   "mdd": -18.5,
+   "sharpe": 0.65
+  },
+  "fires": {
+   "R4": 3,
+   "R6": 11,
+   "R7": 3,
+   "R8": 3
+  }
+ },
+ "診斷 quant Q02：ddof0": {
+  "all": {
+   "cagr": 0.78,
+   "mdd": -16.8,
+   "sharpe": 0.3
+  },
+  "is": {
+   "cagr": -0.17,
+   "mdd": -15.5,
+   "sharpe": -0.05
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  },
+  "info": {
+   "pairs_selected": 115,
+   "empty_formations": 12,
+   "entries": 141,
+   "z_stops": 64,
+   "dd_stops": 2
+  }
+ },
+ "診斷 quant Q02：進場不看 z>4": {
+  "all": {
+   "cagr": 0.74,
+   "mdd": -16.8,
+   "sharpe": 0.29
+  },
+  "is": {
+   "cagr": -0.22,
+   "mdd": -15.5,
+   "sharpe": -0.07
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  },
+  "info": {
+   "pairs_selected": 115,
+   "empty_formations": 12,
+   "entries": 141,
+   "z_stops": 64,
+   "dd_stops": 2
+  }
+ },
+ "診斷 quant Q02：回撤停損只在有部位時": {
+  "all": {
+   "cagr": 0.76,
+   "mdd": -16.8,
+   "sharpe": 0.3
+  },
+  "is": {
+   "cagr": -0.19,
+   "mdd": -15.5,
+   "sharpe": -0.05
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  },
+  "info": {
+   "pairs_selected": 115,
+   "empty_formations": 12,
+   "entries": 141,
+   "z_stops": 64,
+   "dd_stops": 2
+  }
+ },
+ "診斷 quant Q02：三者合併": {
+  "all": {
+   "cagr": 0.75,
+   "mdd": -16.8,
+   "sharpe": 0.3
+  },
+  "is": {
+   "cagr": -0.2,
+   "mdd": -15.5,
+   "sharpe": -0.06
+  },
+  "oos": {
+   "cagr": 4.9,
+   "mdd": -4.5,
+   "sharpe": 2.16
+  },
+  "info": {
+   "pairs_selected": 115,
+   "empty_formations": 12,
+   "entries": 141,
+   "z_stops": 64,
+   "dd_stops": 2
+  }
+ },
+ "對照": {
+  "fx D07": {
+   "all": {
+    "theirs": [
+     38.64,
+     -43.1
+    ],
+    "mine": [
+     38.65,
+     -43.2
+    ],
+    "d_cagr": 0.01,
+    "d_mdd": -0.1
+   },
+   "is": {
+    "theirs": [
+     36.62,
+     -37.3
+    ],
+    "mine": [
+     36.62,
+     -37.4
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": -0.1
+   },
+   "oos": {
+    "theirs": [
+     41.18,
+     -43.1
+    ],
+    "mine": [
+     41.18,
+     -43.2
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": -0.1
+   },
+   "over_threshold": false
+  },
+  "fx D01": {
+   "all": {
+    "theirs": [
+     25.65,
+     -43.9
+    ],
+    "mine": [
+     25.87,
+     -43.2
+    ],
+    "d_cagr": 0.22,
+    "d_mdd": 0.7
+   },
+   "is": {
+    "theirs": [
+     20.1,
+     -37.1
+    ],
+    "mine": [
+     20.14,
+     -37.1
+    ],
+    "d_cagr": 0.04,
+    "d_mdd": 0.0
+   },
+   "oos": {
+    "theirs": [
+     32.83,
+     -37.9
+    ],
+    "mine": [
+     33.27,
+     -37.0
+    ],
+    "d_cagr": 0.44,
+    "d_mdd": 0.9
+   },
+   "over_threshold": true
+  },
+  "risk R04 CPPI QQQ": {
+   "all": {
+    "theirs": [
+     12.12,
+     -40.9
+    ],
+    "mine": [
+     12.12,
+     -40.9
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     11.86,
+     -40.9
+    ],
+    "mine": [
+     11.85,
+     -40.9
+    ],
+    "d_cagr": -0.01,
+    "d_mdd": 0.0
+   },
+   "oos": {
+    "theirs": [
+     13.25,
+     -20.6
+    ],
+    "mine": [
+     13.25,
+     -20.6
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "over_threshold": false
+  },
+  "risk R04 CPPI 0050": {
+   "all": {
+    "theirs": [
+     18.48,
+     -27.5
+    ],
+    "mine": [
+     18.45,
+     -27.5
+    ],
+    "d_cagr": -0.03,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     15.64,
+     -19.1
+    ],
+    "mine": [
+     15.64,
+     -19.1
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "oos": {
+    "theirs": [
+     22.07,
+     -27.5
+    ],
+    "mine": [
+     21.99,
+     -27.5
+    ],
+    "d_cagr": -0.08,
+    "d_mdd": 0.0
+   },
+   "over_threshold": false
+  },
+  "risk R01 VaR TQQQ": {
+   "all": {
+    "theirs": [
+     13.71,
+     -48.7
+    ],
+    "mine": [
+     13.71,
+     -48.7
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     14.64,
+     -48.7
+    ],
+    "mine": [
+     14.64,
+     -48.7
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "oos": {
+    "theirs": [
+     9.85,
+     -35.7
+    ],
+    "mine": [
+     9.85,
+     -35.7
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "over_threshold": false
+  },
+  "mm MM05 0050 隔夜（零成本）": {
+   "all": {
+    "theirs": [
+     19.11,
+     -22.0
+    ],
+    "mine": [
+     19.11,
+     -22.0
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     12.94,
+     null
+    ],
+    "mine": [
+     12.94,
+     -20.5
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": null
+   },
+   "oos": {
+    "theirs": [
+     27.14,
+     null
+    ],
+    "mine": [
+     27.14,
+     -22.0
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": null
+   },
+   "over_threshold": false
+  },
+  "mm MM05 0050 盤中（零成本）": {
+   "all": {
+    "theirs": [
+     2.05,
+     -32.4
+    ],
+    "mine": [
+     2.05,
+     -32.4
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     6.1,
+     null
+    ],
+    "mine": [
+     6.1,
+     -11.4
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": null
+   },
+   "oos": {
+    "theirs": [
+     -2.7,
+     null
+    ],
+    "mine": [
+     -2.7,
+     -28.4
+    ],
+    "d_cagr": 0.0,
+    "d_mdd": null
+   },
+   "over_threshold": false
+  },
+  "prop L3": {
+   "all": {
+    "theirs": [
+     7.11,
+     -25.1
+    ],
+    "mine": [
+     4.88,
+     -24.4
+    ],
+    "d_cagr": -2.23,
+    "d_mdd": 0.7
+   },
+   "is": {
+    "theirs": [
+     7.32,
+     -25.1
+    ],
+    "mine": [
+     3.01,
+     -19.7
+    ],
+    "d_cagr": -4.31,
+    "d_mdd": 5.4
+   },
+   "oos": {
+    "theirs": [
+     6.85,
+     -18.5
+    ],
+    "mine": [
+     7.22,
+     -18.5
+    ],
+    "d_cagr": 0.37,
+    "d_mdd": 0.0
+   },
+   "over_threshold": true
+  },
+  "fund F01": {
+   "all": {
+    "theirs": [
+     20.3,
+     -26.9
+    ],
+    "mine": [
+     20.24,
+     -26.9
+    ],
+    "d_cagr": -0.06,
+    "d_mdd": 0.0
+   },
+   "is": {
+    "theirs": [
+     18.24,
+     -22.9
+    ],
+    "mine": [
+     18.21,
+     -22.9
+    ],
+    "d_cagr": -0.03,
+    "d_mdd": 0.0
+   },
+   "oos": {
+    "theirs": [
+     22.88,
+     -26.9
+    ],
+    "mine": [
+     22.79,
+     -26.9
+    ],
+    "d_cagr": -0.09,
+    "d_mdd": 0.0
+   },
+   "over_threshold": false
+  },
+  "quant Q02": {
+   "all": {
+    "theirs": [
+     0.85,
+     -14.6
+    ],
+    "mine": [
+     0.76,
+     -16.8
+    ],
+    "d_cagr": -0.09,
+    "d_mdd": -2.2
+   },
+   "is": {
+    "theirs": [
+     -0.08,
+     -13.2
+    ],
+    "mine": [
+     -0.19,
+     -15.5
+    ],
+    "d_cagr": -0.11,
+    "d_mdd": -2.3
+   },
+   "oos": {
+    "theirs": [
+     4.89,
+     -4.5
+    ],
+    "mine": [
+     4.9,
+     -4.5
+    ],
+    "d_cagr": 0.01,
+    "d_mdd": 0.0
+   },
+   "over_threshold": true
+  }
+ }
+}
