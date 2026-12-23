@@ -98,3 +98,12 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
   // 12/22 使用者：一次貼上全部拿掉
   assert.doesNotMatch(read("views/HoldingsView.vue"), /一次貼上/);
 });
+
+test("台股更新提示分得出還在更新、沒成功（12/23）", async () => {
+  const { twUpdateLine } = await import("../src/site.js");
+  const base = { date: "2026-12-21", expected: "2026-12-22" };
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T19:00" }), /^台股 12\/22 的收盤資料還在更新/);
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T22:30" }), /^台股 12\/22 晚上的自動更新沒有成功/);
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-23T09:00" }), /沒有成功.*下一次自動更新/);
+  assert.match(twUpdateLine({ ...base, failedAt: "x", failedText: "12/22 19:40" }), /^台股自動更新沒成功（12\/22 19:40）/);
+});

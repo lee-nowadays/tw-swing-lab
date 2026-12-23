@@ -120,7 +120,8 @@ def fetch_day(engine, day: str, source: str = "auto", prev_day: str | None = Non
             if source == "exchange":
                 raise
             print(f"交易所資料失敗，改用 FinMind：{exc}", flush=True)
-    client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
+    from twswing.data.finmind import BACKOFF_402_DAILY
+    client = FinMindClient(os.environ.get("FINMIND_TOKEN"), backoff_402=BACKOFF_402_DAILY)
     ids = liquid_ids(engine, day)
     return fetch_finmind(day, ids, client, inst_ids=ids[:150])
 
@@ -426,7 +427,12 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     errors: list[str] = []
     done: list[tuple[str, DayData, dict]] = []
     for d in days:
-        data = fetch(engine, d, source, prev_tw_day(d, holidays))
+        try:
+            data = fetch(engine, d, source, prev_tw_day(d, holidays))
+        except Exception:  # noqa: BLE001 抓不到這天：前面已經算好的天數照存，新鮮度也照寫（12/22 卡住一小時被取消、什麼都沒存）
+            print(f"{d} 抓資料失敗：{traceback.format_exc()}", flush=True)
+            errors.append(f"{d} 抓資料失敗：{_last_line()}")
+            break
         if data.empty:
             print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
             if data.source == "exchange" and d < today and d not in pending and seen_empty_before(engine, d, today):

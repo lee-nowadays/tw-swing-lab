@@ -1,8 +1,9 @@
 // 選股表、自選股：幾個頁面共用，載入一次就好
 import { reactive } from "vue";
-import { api } from "../../api.js";
+import { api, onFresh } from "../../api.js";
 
 let screenerPromise = null;
+onFresh(() => { screenerPromise = null; });
 let screenerAt = 0;
 // 開著分頁過夜也會換新：載入超過 30 分鐘就重抓（獨立審查 d-2）
 export function getScreener() {

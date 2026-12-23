@@ -5,7 +5,9 @@
   <NGlobalStyle />
   <NDialogProvider><NMessageProvider>
   <main>
-    <RouterView />
+    <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
+    <p v-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <RouterView :key="freshKey" />
   </main>
   <nav class="tabs" aria-label="頁面">
     <RouterLink to="/" exact-active-class="on">
@@ -32,6 +34,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import { live } from "./api.js";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
@@ -55,6 +58,13 @@ onMounted(async () => {
 });
 
 // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
+const freshKey = ref(0);
+onMounted(() => window.addEventListener("api-fresh", () => { freshKey.value += 1; }));
+const savedText = computed(() => {
+  if (!live.savedAt) return "";
+  const d = new Date(live.savedAt);
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+});
 </script>
 
 <style scoped>
@@ -78,4 +88,6 @@ onMounted(async () => {
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: 9px; background: var(--warn); color: var(--bg); font-size: var(--fs-micro); line-height: 18px; text-align: center; }
+.waking { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-inner); background: var(--card-2); color: var(--muted);
+  font-size: var(--fs-small); }
 </style>
