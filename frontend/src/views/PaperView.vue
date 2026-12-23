@@ -45,6 +45,8 @@
           </tbody>
         </table>
       </template>
+      <!-- 驗收 12/23：「一半一半」持股和一直拿 0050 一樣卻少賺一點，原因是分兩份各自下單 -->
+      <p v-if="started && splitNote" class="muted small">{{ splitNote }}</p>
       <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
     </div>
 
@@ -227,6 +229,13 @@ const statusRows = computed(() => {
   const accs = [...choices.value, ...(bench.value ? [bench.value] : [])];
   return accs.map((a) => ({ ...a, pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
     vs: a.benchmark || a.return == null || b == null ? null : a.return - b }));
+});
+const splitNote = computed(() => {
+  const accs = d.value?.accounts || [];
+  const twin = accs.find((a) => a.id === "half" && a.same_as && a.return != null);
+  const other = twin && accs.find((a) => a.id === twin.same_as);
+  if (!other || other.return == null || Math.abs(other.return - twin.return) < 0.00005) return "";
+  return `「${twin.name}」現在的持股和「${other.name}」一樣，賺賠卻差一點：它分成兩份各自下單，零股的部分每份都多算 0.2% 的成本、手續費也算兩次。`;
 });
 const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
 const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
