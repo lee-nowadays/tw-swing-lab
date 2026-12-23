@@ -1,10 +1,11 @@
 # tw-swing-lab
 
-每天打開看「今天能不能買、買什麼」的個人網站，加上背後的台股資料庫和回測。
+每天看「規則現在怎麼說、我的錢怎麼樣」的個人網站，加上背後的台股資料庫和回測。網站只寫規則的狀態，不對真錢出買賣建議。
 
-- **今天**：一顆燈（綠＝可以買、黃＝小量就好、紅＝今天不要買）和建議持股比例；「今天可以買」列出 ETF 和最多 5 檔個股，每檔一句理由和停損價；你的持倉該賣時提醒。
-- **持倉**：自己輸入手上的股票。
-- **細節**：各 50 萬的模擬組合比較（第三輪後剩 5 組）、個股走勢和買點。
+- **今天**：大盤偏強／普通／轉弱、ETF 換檔規則和 QQQ 200 日線規則現在的狀態；照規則每天算的個股候選（只列出來，不給股數，處置股、注意股會標出來）；這筆錢照規則會買成什麼（換算成張和零股）。燈號或規則有變的那天可以推播到手機。
+- **持倉**：自己輸入手上的股票（明細、調整成本、停損價）；每天加密備份一份。
+- **模擬帳戶**：照規則每天自己下單的假帳戶，可以選開始日和本金。
+- **其他**：選股、個股頁、市場儀表板、ETF 成分透視、前瞻檢查。
 
 上線步驟見 [docs/SETUP.md](docs/SETUP.md)（Neon 資料庫、Render 後端、Cloudflare Pages 網頁＋密碼，全部免費方案）。
 
@@ -12,10 +13,9 @@
 
 | 部分 | 規則 | 程式 |
 |---|---|---|
-| 大盤燈號 | 加權趨勢（200／50 日線）、普通股站上 200 日線的比例與其動能、成交值 5,000 萬以上個股多頭排列的比例，合成 0～100 分 | `analysis/regime.py` |
+| 大盤強弱 | 加權趨勢（200／50 日線）、普通股站上 200 日線的比例與其動能、成交值 5,000 萬以上個股多頭排列的比例，合成 0～100 分 | `analysis/regime.py` |
 | ETF 新買點 | 在 2015–2021 年找報酬最高的規則，2022 年後驗證；目前是「加權站上 200 日線（上下 2% 緩衝）拿 00631L，跌破換 0050」 | `analysis/etf.py` |
 | 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、6 個月期限）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著，法人之後用同參數重驗）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
-| 持股比例 | ETF 七成＋個股三成（綠燈全開、黃燈一半、紅燈不買個股） | `analysis/regime.py` |
 
 回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在下載完整資料後自動跑）。
 
@@ -31,7 +31,7 @@
 | `src/twswing/research/` | 回測與找參數 |
 | `src/twswing/web/` | 每日更新（交易所公開資料，抓不到才用 FinMind）、Postgres 資料表、FastAPI |
 | `frontend/` | Vue 網頁與 Cloudflare Pages 轉送 |
-| `.github/workflows/` | 下載資料、每日更新、回測 |
+| `.github/workflows/` | 每日更新（含保險補跑）、美股更新、每週補完整資料庫、回測、備份你輸入的資料、後端保持醒著 |
 
 本機開發：`pip install -e ".[dev]"`、`python -m pytest`；後端 `DATABASE_URL=sqlite:///data/web.sqlite uvicorn twswing.web.api:app --reload`，網頁 `cd frontend && npm install && npm run dev`。
 
@@ -46,7 +46,7 @@
 | 月營收 | TaiwanStockMonthRevenue | 曾進入成交值前 200 名的股票 |
 | 美股（費半、台積電 ADR、那斯達克、標普 500、VIX） | USStockPrice | 2014-06 起 |
 
-`data/market/*.csv` 是加權指數、0050、00631L、除權息與美股的小份資料（停止更新，到 2026-12-16）。
+`data/market/*.csv.enc` 是加權指數、0050、00631L、除權息與美股的小份資料（加密存放，GitHub 上用 `scripts/market_data.sh open` 解開；停止更新，到 2026-12-16）。第 3～6 輪的事前登記研究封存在 `archive/research-2026-12/`。
 
 ## 下載
 

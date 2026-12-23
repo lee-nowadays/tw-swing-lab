@@ -245,6 +245,19 @@ def build_today(ctx: Context) -> tuple[dict, list[dict]]:
     return market, picks
 
 
+def all_candidates(ctx: Context, listed: set[str]) -> list[dict]:
+    """這天照規則算出的全部個股候選（不管燈號、不截前幾檔）；listed＝網站上列出的那幾檔。"""
+    if not (ctx.has_stocks and ctx.cfg.kept):
+        return []
+    i = len(ctx.panel.dates) - 1
+    day = str(ctx.panel.dates[i])
+    strat = ctx.stock_strategy(ctx.satellite_params())
+    return [{"date": day, "stock_id": c["stock_id"], "rank": k, "pattern": c["pattern"],
+             "close": float(ctx.panel.raw_close[c["stock_id"]].iloc[i]), "stop": round(float(c["stop"]), 2),
+             "listed": c["stock_id"] in listed, "reason": c["reason"]}
+            for k, c in enumerate(strat.candidate_details(i), start=1)]
+
+
 def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_light: bool = True) -> str:
     stocks = [p for p in picks if p["kind"] == "stock"]
     if not stocks_follow_light:
@@ -371,6 +384,13 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     with engine.begin() as conn:
         conn.execute(db.picks.delete().where(db.picks.c.date == day))
     db.upsert(engine, db.picks, picks)
+    try:  # 全部候選另外存（檢討訊號用），失敗不影響燈號和買點
+        cands = all_candidates(ctx, {p["stock_id"] for p in picks if p["kind"] == "stock"})
+        with engine.begin() as conn:
+            conn.execute(db.candidates.delete().where(db.candidates.c.date == day))
+        db.upsert(engine, db.candidates, cands)
+    except Exception as err:  # noqa: BLE001
+        print(f"全部候選沒存：{err}", flush=True)
     stocks = [p["stock_id"] for p in picks if p["kind"] == "stock"]
     rev_last = None if panel.revenue_high is None else str(panel.revenue_high.dropna(how="all").index.max())
     print(f"個股候選 {len(stocks)} 檔 {' '.join(stocks)}（月營收資料到 {rev_last}）", flush=True)
@@ -498,6 +518,11 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         _push(engine, day, _prev_market(engine, day), market)
     dashboard_date = None
     if side_jobs:
+        try:  # 注意股、處置股名單（12/23）：抓不到就用上次的，不影響燈號和買點
+            from twswing.web import attention
+            print(attention.update(engine, Http(pause=1.0), day), flush=True)
+        except Exception as err:  # noqa: BLE001
+            print(f"注意股、處置股沒更新：{err}", flush=True)
         try:  # ETF 成分透視用的已發行股數（證交所公開資料）；抓不到就用上次的，不影響燈號和買點
             from twswing.web import etfthrough
             print(etfthrough.update(engine, Http(pause=1.0)), flush=True)

@@ -26,7 +26,13 @@ function readCookie(request, name) {
   return "";
 }
 
-function page(message, status = 200) {
+// 登入後回到原本要去的頁面（12/23 審查：以前一律回首頁）。只收站內路徑，擋掉 //example.com 這種跳到別站的
+export function safeNext(v) {
+  const s = String(v || "");
+  return /^\/(?!\/)[\w\-./?=&%#]*$/.test(s) && !s.startsWith("/login") && !s.startsWith("/logout") ? s : "/";
+}
+
+function page(message, status = 200, next = "/") {
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>登入</title><style>
@@ -35,7 +41,7 @@ form{background:#262a33;padding:28px;border-radius:12px;box-shadow:0 2px 12px rg
 h1{font-size:18px;margin:0 0 16px}input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #3a3f4a;border-radius:8px;background:#30343e;color:#eef0f3}
 button{margin-top:12px;width:100%;padding:10px;font-size:16px;border:0;border-radius:8px;background:#7aa7ff;color:#1a1d23;font-weight:600}
 p{color:#ff7b72;font-size:14px;margin:10px 0 0}
-</style></head><body><form method="post" action="/login">
+</style></head><body><form method="post" action="/login"><input type="hidden" name="next" value="${safeNext(next).replace(/"/g, "&quot;")}">
 <h1>台股每日買點</h1><input type="password" name="password" placeholder="密碼" autocomplete="current-password" autofocus required>
 <button type="submit">進入</button>${message ? `<p>${message}</p>` : ""}</form></body></html>`;
   return new Response(html, {
@@ -89,17 +95,26 @@ export async function onRequest({ request, env, next }) {
       return new Response(null, {
         status: 303,
         headers: {
-          location: "/",
+          location: safeNext(form.get("next")),
           "set-cookie": `${COOKIE}=${expected}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Strict`,
         },
       });
     }
     noteFail(ip);
     await new Promise((r) => setTimeout(r, 1500)); // 拖慢亂猜
-    return page("密碼不對。", 401);
+    return page("密碼不對。", 401, form.get("next"));
   }
 
-  if (same(readCookie(request, COOKIE), expected)) return next();
+  if (same(readCookie(request, COOKIE), expected)) {
+    const resp = await next();
+    // 90 天從最後一次打開網站算（12/23 審查：以前從登入那天算，常用的人也會突然被登出）；只在打開頁面時續，不在每個 /api
+    if (request.method === "GET" && !url.pathname.startsWith("/api/") && (request.headers.get("sec-fetch-mode") || "navigate") === "navigate") {
+      const out = new Response(resp.body, resp);
+      out.headers.append("set-cookie", `${COOKIE}=${expected}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; Secure; SameSite=Strict`);
+      return out;
+    }
+    return resp;
+  }
 
   if (url.pathname.startsWith("/api/")) {
     return new Response(JSON.stringify({ detail: "需要登入" }), {
@@ -107,5 +122,5 @@ export async function onRequest({ request, env, next }) {
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     });
   }
-  return page("");
+  return page("", 200, url.pathname + url.search);
 }

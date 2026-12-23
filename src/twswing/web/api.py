@@ -33,8 +33,10 @@ from twswing.status import (
     EXPERIMENTS, REMOVED_PATTERN_PARAMS, REMOVED_PATTERNS, REMOVED_REFERENCE,
     is_removed_pattern, normalize_pattern_status, portfolio_status,
 )
+from twswing.sim.engine import Costs
 from twswing.web import db
 from twswing.web import paper as paper_account
+from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
@@ -135,7 +137,7 @@ def today():
         "exposure": m["exposure"],
         "summary": (m["detail"] or {}).get("summary", ""),
         "detail": m["detail"],
-        "picks": records(p if m["light"] != "red" else p[p["kind"] == "stock"]),
+        "picks": with_attention(e, records(p if m["light"] != "red" else p[p["kind"] == "stock"]), day),
         "alerts": holding_alerts(e, m, q1["mode"]),
         # 第七輪第二批：你登記的持股（個股、美股、QQQ／QLD／TQQQ）只顯示規則現在的狀態，不出買賣提醒
         "holding_rules": holding_rules(e, m),
@@ -481,14 +483,15 @@ def edit_holding(hid: int, body: HoldingIn):
 
 # ---------- 手續費、證交稅（估算，和回測用同一套） ----------
 
-FEE_RATE = 0.001425  # 券商手續費上限，實際看折扣
+# 費率只寫在 sim/engine.py 的 Costs 一處（12/23 審查：抄在好幾個地方，已經開始不一致）
+FEE_RATE = Costs.commission_rate  # 券商手續費上限，實際看折扣
 
 
 def tw_fees(stock_id: str, shares: int, buy_price: float | None, sell_price: float, discount: float) -> float:
     """一筆台股買進加賣出的手續費和證交稅。整股最低 20 元；零股多數券商最低 1 元。"""
     min_fee = 20 if shares >= 1000 else 1
     fee = lambda v: max(min_fee, v * FEE_RATE * discount)  # noqa: E731
-    tax = sell_price * shares * (0.001 if stock_id.startswith("00") else 0.003)
+    tax = sell_price * shares * (Costs.etf_tax if stock_id.startswith("00") else Costs.stock_tax)
     buy = fee(buy_price * shares) if buy_price else 0
     return buy + fee(sell_price * shares) + tax
 
@@ -1045,7 +1048,19 @@ def stock_page(sid: str):
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
         raise HTTPException(404, "找不到這檔股票的資料")
+    out["attention"] = attention.label(attention.flags(e).get(sid), out.get("date"))
     return out
+
+
+def with_attention(e, picks: list[dict], day: str) -> list[dict]:
+    """個股候選加上注意股、處置股的一句（12/23）；名單讀不到就不加。"""
+    try:
+        f = attention.flags(e)
+    except Exception:  # noqa: BLE001
+        return picks
+    for p in picks:
+        p["attention"] = attention.label(f.get(p["stock_id"]), day)
+    return picks
 
 
 class WatchlistIn(BaseModel):

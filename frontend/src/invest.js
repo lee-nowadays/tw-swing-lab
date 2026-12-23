@@ -1,11 +1,12 @@
 // 「今天要投入的錢，照規則會怎麼分」（使用者 12/22：我今天只負責丟錢，你要告訴我哪些值得嘗試）
 // 純計算：照三種配法把這筆錢分到 0050／00631L，算大約幾股、手續費、回測最慘跌幅換成金額。
 // 只是規則算出來的分法和過去的數字，不是買進建議；網站不下單。
-export const FEE_RATE = 0.001425;
+export { FEE_RATE } from "./fees.js";
+import { FEE_RATE, fee as feeOf } from "./fees.js";
 
 export function buyFee(shares, px, discount = 0.6) {
   if (!(shares > 0) || !(px > 0)) return 0;
-  return Math.max(shares >= 1000 ? 20 : 1, Math.floor(shares * px * FEE_RATE * (discount || 1)));
+  return feeOf(shares * px, shares, discount);
 }
 // 這筆錢扣掉手續費能買幾股（零股也算）
 export function sharesWith(money, px, discount = 0.6) {

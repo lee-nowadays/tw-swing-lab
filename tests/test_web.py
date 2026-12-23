@@ -154,6 +154,10 @@ def test_stock_picks_when_patterns_kept(engine, monkeypatch, tmp_path):
     assert 0 < len(stocks) <= 5
     assert (stocks["stop"] < stocks["close"]).all()
     assert set(stocks["pattern"]) == {"breakout"}
+    # 12/23：全部候選另外存，網站列出的那幾檔標 listed
+    allc = db.read_df(engine, select(db.candidates).where(db.candidates.c.date == "2026-12-16"))
+    assert len(allc) >= len(stocks) and set(allc.loc[allc["listed"].astype(bool), "stock_id"]) == set(stocks["stock_id"])
+    assert list(allc.sort_values("rank")["rank"]) == list(range(1, len(allc) + 1))
 
 
 def test_mirror_matches_database(engine, monkeypatch, tmp_path):

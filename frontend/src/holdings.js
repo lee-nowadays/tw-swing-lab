@@ -6,13 +6,12 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
 
 // 台股賣掉要付的手續費（打折後，整股最低 20 元、零股最低 1 元）和證交稅（ETF 0.1%、股票 0.3%）
 // 券商 App 的「未實現損益」多半是扣掉這些估出來的，網站跟著扣，數字才對得起來（獨立審查 e-6）
-export const FEE_RATE = 0.001425;
+export { FEE_RATE } from "./fees.js";
+import { fee as feeOf, sellTax } from "./fees.js";
 export function sellCost(stockId, shares, px, discount = 0.6) {
   if (isUs(stockId) || !(shares > 0) || !(px > 0)) return 0;
   const gross = shares * px;
-  const fee = Math.max(shares >= 1000 ? 20 : 1, Math.floor(gross * FEE_RATE * (discount || 1)));
-  const tax = Math.floor(gross * (String(stockId).startsWith("00") ? 0.001 : 0.003));
-  return fee + tax;
+  return feeOf(gross, shares, discount) + sellTax(gross, stockId);
 }
 
 export function amounts(h, discount = 0.6) {
