@@ -19,12 +19,12 @@
 | 3 | `r3` | 新策略 S1～S3 的事前登記回測 |
 | 3 | `r3_s4` | S4 營收策略。12/23 結果：沒過（樣本內前半年化 1.6%，0050 9.0%；夏普 0.77 < 1.14） |
 | 4 | `r4_h1`、`r4_risk` | 帳戶風險規則（跌深熔斷、半額）的歷史壓力測試，定出 `config/account_policy.json` |
-| 4 | `r4_u1` | 美股輪動 |
+| 4 | `r4_u1` | 美股輪動（結果 `results/r4_u1.json`，原本只在 research-r4-us-result 分支） |
 | 5 | `r5_b`、`r5_recheck`、`r5_engine_fixes` | 帳戶規則的歷史演練，和引擎修正後的重驗 |
-| 6 | （`docs/r6/` 仍在原處） | 前瞻檢查的登記規格；規則留在 `forward.py`、`config/forward_windows.json`，網站「前瞻」頁照用 |
+| 6 | （`docs/r6/` 仍在原處；程式審查往返在 `docs/r6-review/`） | 前瞻檢查的登記規格；規則留在 `forward.py`、`config/forward_windows.json`，網站「前瞻」頁照用 |
 | — | `staging` | 分批進場、小本金試算 |
 
-第三輪移除的法人型態，12/23 重驗仍不通過（樣本內夏普 0.828 < 0050 的 0.978），結果在 research-r3-s4 分支。
+第三輪移除的法人型態，12/23 重驗仍不通過（樣本內夏普 0.828 < 0050 的 0.978），結果在 `results/recheck_institutional.json`；S4 的結果在 `results/r3_s4.json`（兩份原本只在 research-r3-s4 分支）。
 
 ## commit 編號
 

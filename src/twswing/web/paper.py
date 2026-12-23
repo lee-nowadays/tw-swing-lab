@@ -110,7 +110,13 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
             states = [State.from_dict(s) for s in prev["sleeves"]]
             started = row["started_on"]
         skipped: list[dict] = []
-        if daily is not None:
+        backfill = None
+        if row is None and first_day < day:
+            # 開新一輪選了過去的開始日（12/23 修）：開始日～今天一次補算。一天一天重建資料要讀幾百次完整資料庫，
+            # 所以這段照回測的做法用今天的還原價（股利算在股價裡）、不另外處理除權息；今天以後每天照實際價格往前跑。
+            curve, trades = sim.run_account(plan, ctx, states, start=first_day, end=day, actions=None, skipped=skipped)
+            backfill = {"from": first_day, "to": day}
+        elif daily is not None:
             curve, trades = sim.run_account_daily(plan, daily, states, days, start=started, actions=actions,
                                                   skipped=skipped)
         else:
@@ -118,6 +124,10 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
         # 指紋換了時 from 記這次補跑的第一天（不是最後一天）：新成本和新引擎從那天就用了（第二次審查建議 1）
         switch = sim.ledger_switch_day(row["updated_on"] if row is not None else None, days, day)
         extra = ledger_state(prev, skipped, fp, switch, parts)
+        if backfill:
+            extra["backfill"] = backfill
+        elif prev.get("backfill"):
+            extra["backfill"] = prev["backfill"]
         save_account(engine, pid, plan, states, started, day, curve, trades, capital, rnd, extra=extra,
                      since=row["updated_on"] if row is not None else None)
         eq = float(curve.iloc[-1]) if len(curve) else capital
