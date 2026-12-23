@@ -77,14 +77,19 @@ def unsubscribe(engine, endpoint: str) -> int:
 
 def _send_one(sub: dict, payload: dict, v: dict) -> int:
     """回傳狀態碼（201 成功）。用 pywebpush；測試會換掉這個函式。"""
+    from py_vapid import Vapid01  # noqa: PLC0415
     from pywebpush import WebPushException, webpush  # noqa: PLC0415
 
     try:
+        # 金鑰存的是 PEM：要先轉成 Vapid 物件（直接給字串，pywebpush 會當成 base64 解，每次都失敗）
+        key = Vapid01.from_pem(v["private"].encode())
         r = webpush({"endpoint": sub["endpoint"], "keys": sub["keys"]}, json.dumps(payload, ensure_ascii=False),
-                    vapid_private_key=v["private"], vapid_claims={"sub": CONTACT}, ttl=12 * 3600, timeout=15)
+                    vapid_private_key=key, vapid_claims={"sub": CONTACT}, ttl=12 * 3600, timeout=15)
         return getattr(r, "status_code", 201)
     except WebPushException as err:
         return getattr(err.response, "status_code", 0) or 0
+    except Exception:  # noqa: BLE001 連線逾時等：這一個算失敗，其他訂閱照推
+        return 0
 
 
 def send(engine, title: str, body: str, url: str = "/", only: str | None = None, sender=None) -> dict:

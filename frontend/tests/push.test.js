@@ -15,3 +15,9 @@ test("iPhone 沒加到主畫面時說明要怎麼做；支援時可以開", () =
   assert.equal(support(ok).ok, true);
   assert.equal(support({ navigator: { userAgent: "Firefox" } }).ok, false);
 });
+
+test("iPad（自稱 Macintosh、有觸控）也要先加入主畫面", () => {
+  const ipad = { navigator: { userAgent: "Macintosh", maxTouchPoints: 5, serviceWorker: {} }, PushManager: {}, Notification: {},
+    matchMedia: () => ({ matches: false }) };
+  assert.match(support(ipad).why, /加入主畫面/);
+});

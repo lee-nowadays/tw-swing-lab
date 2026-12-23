@@ -114,7 +114,13 @@ self.addEventListener("notificationclick", (event) => {
   const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) { if ("focus" in c) { await c.navigate(url).catch(() => {}); return c.focus(); } }
+    for (const c of all) {
+      try {
+        const w = await c.focus();
+        if (w && "navigate" in w) await w.navigate(url).catch(() => {});
+        return w;
+      } catch { /* 這個視窗叫不起來，換下一個 */ }
+    }
     return self.clients.openWindow(url);
   })());
 });

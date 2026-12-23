@@ -11,7 +11,9 @@ export function keyBytes(b64) {
 // 這台裝置能不能開通知；不能的話給一句原因
 export function support(env = globalThis) {
   const nav = env.navigator || {};
-  const ios = /iPhone|iPad|iPod/.test(nav.userAgent || "");
+  const ua = nav.userAgent || "";
+  // iPadOS 的瀏覽器自稱 Macintosh，用觸控點數分辨
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1);
   const standalone = nav.standalone === true || !!env.matchMedia?.("(display-mode: standalone)")?.matches;
   if (ios && !standalone) return { ok: false, why: "iPhone 要先在 Safari 按分享 →「加入主畫面」，從主畫面的圖示打開，才能開通知。" };
   if (!("serviceWorker" in nav) || !("PushManager" in env) || !("Notification" in env)) {
@@ -36,7 +38,7 @@ export async function enable() {
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
-  const label = /iPhone|iPad/.test(navigator.userAgent) ? "iPhone" : /Android/.test(navigator.userAgent) ? "Android" : "電腦";
+  const label = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? "iPhone／iPad" : /Android/.test(navigator.userAgent) ? "Android" : "電腦";
   await api.post("/push/subscribe", { subscription: sub.toJSON(), label });
   await api.post("/push/test", { endpoint: sub.endpoint });
   return sub;

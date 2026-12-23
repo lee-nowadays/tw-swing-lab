@@ -332,7 +332,9 @@ def _prev_market(engine, day: str) -> dict | None:
 def _push(engine, day: str, prev: dict | None, market: dict) -> None:
     """燈號或 ETF 規則有變就推播；推播失敗只印出來，不讓每日更新變紅。"""
     try:
-        r = push.notify(engine, f"tw:{day}", push.tw_changes(prev, market), "台股規則有變動")
+        lines = push.tw_changes(prev, market)
+        r = push.notify(engine, f"tw:{day}", [f"{int(day[5:7])}/{int(day[8:10])} 收盤：", *lines] if lines else [],
+                        "台股規則有變動")
         if r:
             print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
     except Exception as err:  # noqa: BLE001
@@ -364,9 +366,7 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
     ctx_for = daily_contexts(lambda d: ctx if d == day else Context(panel_for(d), cfg, FORWARD_FIXES))
     pctx_for = daily_contexts(lambda d: pctx if d == day else Context(panel_for(d), cfg, pctx.fixes))
     market, picks = build_today(ctx)
-    prev_market = _prev_market(engine, day)
     db.upsert(engine, db.market_daily, [market])
-    _push(engine, day, prev_market, market)
     with engine.begin() as conn:
         conn.execute(db.picks.delete().where(db.picks.c.date == day))
     db.upsert(engine, db.picks, picks)
@@ -493,6 +493,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         return 1 if errors else 0
 
     day, data, market = done[-1]
+    if day == target and day not in pending:  # 只推今天、資料完整的那天（補跑舊日子、重算不推）
+        _push(engine, day, _prev_market(engine, day), market)
     dashboard_date = None
     if side_jobs:
         try:  # ETF 成分透視用的已發行股數（證交所公開資料）；抓不到就用上次的，不影響燈號和買點
