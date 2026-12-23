@@ -48,6 +48,14 @@
       </div>
       <p class="muted help">{{ HELP[entry.kind] }}</p>
 
+      <!-- 停損價（12/23 審查：以前一律存成空的，停損那行永遠不出現）：自己設，網站只寫有沒有碰到，不叫你賣 -->
+      <div v-if="!isUs(holding.stock_id)" class="stop">
+        <NInputNumber v-model:value="stopDraft" :show-button="false" :min="0" size="small" clearable placeholder="停損價（自己設，可空白）"
+          :input-props="{ inputmode: 'decimal', 'aria-label': '停損價' }"><template #suffix>元</template></NInputNumber>
+        <NButton size="small" secondary :loading="saving" :disabled="stopDraft === (holding.stop ?? null)" @click="saveStop">存停損價</NButton>
+      </div>
+      <p v-if="!isUs(holding.stock_id)" class="muted help">停損價是你自己定的價位。網站只在「今天」頁寫收盤有沒有碰到，不會叫你賣；除息時會跟著調。</p>
+
       <!-- 賣出、移出 -->
       <div class="foot">
         <NButton size="small" secondary @click="sellOpen = !sellOpen">{{ sellOpen ? "收起賣出" : "記下賣出" }}</NButton>
@@ -154,6 +162,13 @@ const saveEdit = (e) => run(async () => {
   editId.value = null;
   await done(r);
 });
+const stopDraft = ref(props.holding.stop ?? null);
+const saveStop = () => run(async () => {
+  const h = props.holding;
+  await api.put(`/holdings/${h.id}`, { stock_id: h.stock_id, shares: h.shares, cost: h.cost ?? null,
+    bought_on: h.bought_on || null, stop: stopDraft.value ?? null, note: h.note || "" });
+  emit("changed");
+});
 const newEntry = () => ({ kind: "cost_adjust", date: todayTaipei(), shares: null, price: null, amount: null });
 const entry = ref(newEntry());
 const add = () => run(async () => {
@@ -205,6 +220,7 @@ async function remove() {
 .edit .btns :deep(.n-button) { min-height: 36px; min-width: 44px; }
 .delbtn { color: var(--muted); }
 .rm { color: var(--muted); }
+.stop { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 190px)); gap: 8px; align-items: center; }
 .help { margin: 0; font-size: var(--fs-small); }
 .foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
