@@ -65,6 +65,7 @@
 
     <!-- 還沒開始時上面的狀態卡已經說了 -->
     <template v-if="acc?.started_on">
+      <p v-if="acc.backfill" class="card muted twin-note">{{ md(acc.backfill.from) }}～{{ md(acc.backfill.to) }} 是開這一輪時一次補算的，用的是還原價（股利算在股價裡），所以這段的成交價和股數跟當時的實際報價會有差；之後每天照實際價格算。</p>
       <p v-if="acc.ledger?.text" class="card muted twin-note"><strong>帳本切換日</strong>：{{ acc.ledger.text }}</p>
       <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
       <div class="tiles">

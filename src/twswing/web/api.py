@@ -885,7 +885,7 @@ def read_paper():
     out["calendar"] = calendar_info(tw_holidays(e))
     out["sources"] = siteinfo.number_sources(db.get_kv(e, "backtest", {}) or {})
     out["decisions"] = site_texts()
-    # web/paper.py 是 r6 登記鎖定的檔（web_lock），不改它；期限和帳本切換日在這裡補上
+    # 期限、帳本切換日、補算期間在這裡補上
     rnd = int(out["config"]["round"])
     ids = [paper_account.account_id(rnd, a["id"]) for a in out["accounts"]]
     states = {r["id"]: r for r in records(db.read_df(e, select(db.portfolios.c.id, db.portfolios.c.state)
@@ -896,6 +896,7 @@ def read_paper():
         if isinstance(st, str):
             st = json.loads(st)
         a["ledger"] = siteinfo.ledger_switch(st.get("config_history"), a.get("started_on"))
+        a["backfill"] = st.get("backfill")
     return out
 
 

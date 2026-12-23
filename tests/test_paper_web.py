@@ -215,3 +215,23 @@ def test_dividend_booked_on_catch_up_and_switch_day_is_first_catch_up_day(div_se
     assert int(div["shares"].iloc[0]) == held and div["pnl"].iloc[0] == pytest.approx(held * DIV, abs=1)
     eq = db.read_df(eng, select(db.portfolio_equity).where(db.portfolio_equity.c.portfolio_id == f"paper1_{sim.BENCHMARK}"))
     assert set(days[2:]) <= set(eq["date"])  # 補跑的每一天都有淨值（逐日重建）
+
+
+def test_past_start_on_backfills_across_dividend_without_catch_up_error(div_setup, tmp_path, monkeypatch):
+    # 12/23：開新一輪選了過去的開始日，中間有除權息 → 以前會 CatchUpError、整個模擬帳戶沒更新。
+    # 現在開始日～今天用今天的還原價一次補算（不另外處理除權息），記下補算期間；隔天起照常逐日跑、照常入帳股利。
+    acts, days, ctx_for = div_setup
+    eng = _div_db(tmp_path, acts)
+    monkeypatch.setattr(paper, "EARLIEST_START", "2000-01-01")  # 合成資料的日子比正式的最早開始日還早
+    paper.set_config(eng, capital=1_000_000, start_on=days[1], today=days[-1])
+    paper.step(eng, ctx_for(days[6]), days[6], ctx_for=ctx_for)
+    rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
+    assert len(rows) == 5 and {r["started_on"] for r in rows} == {days[1]} and {r["updated_on"] for r in rows} == {days[6]}
+    for r in rows:
+        assert paper._state(r)["backfill"] == {"from": days[1], "to": days[6]}
+    tr, div = _dividends(eng, f"paper1_{sim.BENCHMARK}")
+    assert int(tr.loc[tr["side"] == "buy", "shares"].sum()) > 0 and div.empty  # 股利已在還原價裡
+    paper.step(eng, ctx_for(days[7]), days[7], ctx_for=ctx_for)
+    rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
+    assert {r["updated_on"] for r in rows} == {days[7]}
+    assert all(paper._state(r)["backfill"] == {"from": days[1], "to": days[6]} for r in rows)
