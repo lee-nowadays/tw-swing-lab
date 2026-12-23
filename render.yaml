@@ -10,6 +10,15 @@ services:
     startCommand: uvicorn twswing.web.api:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     autoDeploy: true
+    # 只有後端的檔案變了才重新部署（12/23 審查：只改網頁也會重新部署，部署那幾分鐘網站會慢）
+    buildFilter:
+      paths:
+        - src/**
+        - pyproject.toml
+        - render.yaml
+        - config/**
+        - results/**
+        - data/industry.csv
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"

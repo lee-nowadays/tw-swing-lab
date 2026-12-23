@@ -31,6 +31,7 @@ const CACHED = ["/today", "/holdings", "/freshness", "/forward", "/paper"];
 const KEY = (p) => `api:${p}`;
 const resets = [];
 export const onFresh = (fn) => resets.push(fn);
+export function resetCaches() { resets.forEach((fn) => { try { fn(); } catch { /* 略過 */ } }); }
 let awake = false;
 let waitingFresh = 0;
 let anyFresh = false;

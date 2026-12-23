@@ -11,6 +11,9 @@ export function baseOptions(height) {
     grid: { vertLines: { visible: false }, horzLines: { color: cssColor("--line") } },
     rightPriceScale: { borderVisible: false },
     timeScale: { borderVisible: false },
+    // 手機上手指上下滑要能捲頁面，不要被圖表吃掉（12/23 審查）；左右拖和兩指縮放照常
+    handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
   };
 }
 

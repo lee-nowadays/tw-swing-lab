@@ -17,6 +17,8 @@
       <summary class="stale-line">{{ banners.map((b) => b.split("：")[0]).join("；") }}</summary>
       <p v-for="b in banners" :key="b" class="muted">{{ b }}</p>
     </details>
+    <!-- 手機通知還沒開：放在上面問一次（12/23 審查：放在頁面最下面很難找到）；按「不用」就收起來，最下面還有開關 -->
+    <PushCard placement="top" />
     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
     <div v-if="register" class="card todo1">
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
@@ -177,7 +179,7 @@
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
     <p class="muted note">藍色＝規則積極（台股規則拿 00631L／QQQ 規則持有），灰色＝規則保守（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
-    <PushCard />
+    <PushCard placement="bottom" />
 
     <!-- 說明 -->
     <details class="card help">

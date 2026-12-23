@@ -14,7 +14,8 @@ const KEYS = ["capital", "capital_us", "stage4", "fee_discount", "core_swap", "p
   "holdings_done", "qqq_follow"];
 const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount: 0.6, core_swap: null,
   plan: "half", rebalanced: null, sleeve: null, rebal: null, plan_note: null, holdings_done: false, qqq_follow: null };
-export const FEE_RATE = 0.001425;
+export { FEE_RATE } from "./fees.js";
+import { FEE_RATE, fee as feeOf, sellTax } from "./fees.js";
 
 export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "" });
 
@@ -113,7 +114,5 @@ export function sharesFor(budget, px) {
 // 賣掉這些股數，扣掉手續費和證交稅後拿回多少（ETF 稅 0.1%，股票 0.3%）
 export function netSale(stockId, shares, px) {
   const gross = shares * px;
-  const fee = Math.max(shares >= 1000 ? 20 : 1, Math.floor(gross * FEE_RATE * (settings.fee_discount || 1)));
-  const tax = gross * (String(stockId).startsWith("00") ? 0.001 : 0.003);
-  return gross - fee - tax;
+  return gross - feeOf(gross, shares, settings.fee_discount) - sellTax(gross, stockId);
 }

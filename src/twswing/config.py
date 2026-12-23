@@ -19,15 +19,6 @@ class AccountConfig:
 
 
 @dataclass(frozen=True)
-class CostConfig:
-    commission_rate: float = 0.001425
-    commission_discount: float = 0.6
-    min_commission: float = 20
-    sell_tax_rate: float = 0.003
-    slippage: float = 0.001
-
-
-@dataclass(frozen=True)
 class RiskConfig:
     stop_loss_pct: float = 0.07
     max_holding_days: int = 10
@@ -46,6 +37,5 @@ class BacktestConfig:
 class Config:
     universe: UniverseConfig = UniverseConfig()
     account: AccountConfig = AccountConfig()
-    cost: CostConfig = CostConfig()
     risk: RiskConfig = RiskConfig()
     backtest: BacktestConfig = BacktestConfig()

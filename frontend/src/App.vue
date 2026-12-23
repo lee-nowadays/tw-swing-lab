@@ -35,7 +35,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { live } from "./api.js";
+import { live, resetCaches } from "./api.js";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
@@ -67,6 +67,15 @@ onMounted(() => window.addEventListener("api-fresh", () => {
   else freshKey.value += 1;
 }));
 function useFresh() { live.freshReady = false; freshKey.value += 1; }
+// 手機 App 從背景回來（12/23 審查：只有今天頁會重抓，其他頁停在舊的數字）：離開超過 10 分鐘就整頁重抓
+let hiddenAt = 0;
+onMounted(() => document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+  if (!hiddenAt || Date.now() - hiddenAt < 10 * 60 * 1000) return;
+  hiddenAt = 0;
+  resetCaches();
+  window.dispatchEvent(new Event("api-fresh"));
+}));
 const savedText = computed(() => {
   if (!live.savedAt) return "";
   const d = new Date(live.savedAt);
