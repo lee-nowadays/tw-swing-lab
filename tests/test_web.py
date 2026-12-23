@@ -336,7 +336,7 @@ def test_stop_alert_follows_ex_dividend():
 def test_paper_accounts_run_every_day(engine):
     pf = db.read_df(engine, select(db.portfolios))
     acc = pf[pf["id"].str.startswith("paper1_")]
-    assert sorted(acc["id"]) == sorted(f"paper1_{k}" for k in ("stocks", "half", "all", "hold0050"))
+    assert sorted(acc["id"]) == sorted(f"paper1_{k}" for k in ("stocks", "half", "all", "early", "hold0050"))
     assert set(acc["started_on"]) == {"2026-12-15"} and set(acc["updated_on"]) == {"2026-12-16"}
     tr = db.read_df(engine, select(db.portfolio_trades).where(db.portfolio_trades.c.portfolio_id.like("paper1_%")))
     buys = tr[tr["side"] == "buy"]
