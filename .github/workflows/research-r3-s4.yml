@@ -53,6 +53,11 @@ jobs:
       - name: 安裝
         run: pip install -e .
 
+      - name: 解開行情檔（data/market，加密存放）
+        env:
+          MARKET_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: bash scripts/market_data.sh open
+
       - name: 下載研究用資料庫
         env:
           GH_TOKEN: ${{ github.token }}
