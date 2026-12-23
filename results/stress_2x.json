@@ -1,0 +1,257 @@
+{
+  "generated_at": "2026-12-23T15:08:26+00:00",
+  "period": {
+    "start": "2003-06-30",
+    "end": "2014-12-31"
+  },
+  "rule": {
+    "kind": "ma",
+    "n": 200,
+    "fast": 0,
+    "band": 0.02,
+    "threshold": 60,
+    "on": "00631L",
+    "off": "0050"
+  },
+  "rule_text": "加權站上 200 日均線（上下 2% 緩衝）拿 00631L，跌破換成 0050",
+  "assumptions": {
+    "synthetic_2x": "每天 2×(0050 含息日報酬) − 每年 drag/252；開盤 = 昨收×(1+2×0050 開盤跳空)",
+    "base_drag_per_year": 0.025,
+    "drag_note": "1% 費用 + 1.5% 融資成本（基準）；另列 0%、1.5%、4% 敏感度",
+    "dividends": "0050 用 TaiwanStockDividendResult 的除息前後參考價還原（配息再投入）",
+    "execution": "收盤看訊號、隔天開盤全數換；手續費 0.1425%×6折(最低20)、賣出證交稅 0.1%、滑價每邊 0.1%",
+    "not_modeled": "ETF 折溢價、正二的期貨轉倉／追蹤誤差、零股、漲跌停"
+  },
+  "data": {
+    "taiex_rows": 3475,
+    "taiex_first": "2002-01-02",
+    "taiex_last": "2015-12-31",
+    "p0050_rows": 3109,
+    "p0050_first": "2003-06-30",
+    "p0050_last": "2015-12-31",
+    "dividend_events": 11,
+    "dividend_years": [
+      2005,
+      2006,
+      2007,
+      2008,
+      2009,
+      2010,
+      2011,
+      2012,
+      2013,
+      2014,
+      2015
+    ]
+  },
+  "results": {
+    "rule": {
+      "cagr_pct": 10.3,
+      "final_multiple": 3.07,
+      "max_drawdown": {
+        "pct": -64.7,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": "2010-12-23"
+      },
+      "worst_3m": {
+        "pct": -40.9,
+        "end": "2008-11-24"
+      },
+      "worst_6m": {
+        "pct": -54.3,
+        "end": "2008-10-27"
+      },
+      "worst_12m": {
+        "pct": -59.9,
+        "end": "2008-10-27"
+      },
+      "crash_2008": {
+        "pct": -64.7,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": "2010-12-23"
+      },
+      "switches": 26,
+      "days_in_2x_pct": 67.1
+    },
+    "always_0050": {
+      "cagr_pct": 8.8,
+      "final_multiple": 2.64,
+      "max_drawdown": {
+        "pct": -55.8,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": "2011-01-28"
+      },
+      "worst_3m": {
+        "pct": -40.9,
+        "end": "2008-11-24"
+      },
+      "worst_6m": {
+        "pct": -50.3,
+        "end": "2008-10-27"
+      },
+      "worst_12m": {
+        "pct": -52.4,
+        "end": "2008-10-27"
+      },
+      "crash_2008": {
+        "pct": -55.8,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": "2011-01-28"
+      }
+    },
+    "always_2x": {
+      "cagr_pct": 10.4,
+      "final_multiple": 3.11,
+      "max_drawdown": {
+        "pct": -83.5,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": null
+      },
+      "worst_3m": {
+        "pct": -67.9,
+        "end": "2008-11-24"
+      },
+      "worst_6m": {
+        "pct": -77.6,
+        "end": "2008-11-20"
+      },
+      "worst_12m": {
+        "pct": -80.4,
+        "end": "2008-10-27"
+      },
+      "crash_2008": {
+        "pct": -83.5,
+        "peak": "2007-10-29",
+        "trough": "2008-11-20",
+        "recovered": null
+      }
+    }
+  },
+  "sensitivity": {
+    "0.000": {
+      "rule": {
+        "cagr_pct": 12.1,
+        "max_dd_pct": -64.4,
+        "crash_2008_pct": -64.4
+      },
+      "always_0050": {
+        "cagr_pct": 8.8,
+        "max_dd_pct": -55.8,
+        "crash_2008_pct": -55.8
+      },
+      "always_2x": {
+        "cagr_pct": 13.1,
+        "max_dd_pct": -83.1,
+        "crash_2008_pct": -83.1
+      }
+    },
+    "0.015": {
+      "rule": {
+        "cagr_pct": 11.0,
+        "max_dd_pct": -64.6,
+        "crash_2008_pct": -64.6
+      },
+      "always_0050": {
+        "cagr_pct": 8.8,
+        "max_dd_pct": -55.8,
+        "crash_2008_pct": -55.8
+      },
+      "always_2x": {
+        "cagr_pct": 11.5,
+        "max_dd_pct": -83.4,
+        "crash_2008_pct": -83.4
+      }
+    },
+    "0.025": {
+      "rule": {
+        "cagr_pct": 10.3,
+        "max_dd_pct": -64.7,
+        "crash_2008_pct": -64.7
+      },
+      "always_0050": {
+        "cagr_pct": 8.8,
+        "max_dd_pct": -55.8,
+        "crash_2008_pct": -55.8
+      },
+      "always_2x": {
+        "cagr_pct": 10.4,
+        "max_dd_pct": -83.5,
+        "crash_2008_pct": -83.5
+      }
+    },
+    "0.040": {
+      "rule": {
+        "cagr_pct": 9.2,
+        "max_dd_pct": -64.8,
+        "crash_2008_pct": -64.8
+      },
+      "always_0050": {
+        "cagr_pct": 8.8,
+        "max_dd_pct": -55.8,
+        "crash_2008_pct": -55.8
+      },
+      "always_2x": {
+        "cagr_pct": 8.8,
+        "max_dd_pct": -83.8,
+        "crash_2008_pct": -83.8
+      }
+    }
+  },
+  "rule_switches_2007_2009": [
+    {
+      "signal_close": "2007-11-23",
+      "to": "0050"
+    },
+    {
+      "signal_close": "2008-04-11",
+      "to": "2x"
+    },
+    {
+      "signal_close": "2008-06-10",
+      "to": "0050"
+    },
+    {
+      "signal_close": "2009-04-09",
+      "to": "2x"
+    }
+  ],
+  "rule_switches_per_year": {
+    "2004": 2,
+    "2005": 4,
+    "2006": 6,
+    "2007": 1,
+    "2008": 2,
+    "2009": 1,
+    "2010": 2,
+    "2011": 1,
+    "2012": 5,
+    "2014": 2
+  },
+  "taiex_price_index": {
+    "max_drawdown": {
+      "pct": -58.3,
+      "peak": "2007-10-29",
+      "trough": "2008-11-20",
+      "recovered": null
+    },
+    "crash_2008": {
+      "pct": -58.3,
+      "peak": "2007-10-29",
+      "trough": "2008-11-20",
+      "recovered": null
+    }
+  },
+  "calibration_vs_real_00631L": {
+    "period": "2015",
+    "days": 243,
+    "real_00631L_return_pct": -15.9,
+    "synthetic_return_pct": -15.7,
+    "daily_corr": 0.97,
+    "tracking_error_ann_pct": 8.1
+  }
+}
