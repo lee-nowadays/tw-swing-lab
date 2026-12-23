@@ -1,0 +1,51 @@
+name: 研究：模擬正二壓力測試
+
+# 只在 research/stress-2x 分支跑：用 FinMind 抓 2002–2015 的加權、0050（含配息）和 00631L，
+# 在記憶體裡模擬 2003–2014 的正二，跑網站的 ETF 規則，只把摘要存回分支
+# （results/stress_2x.json、results/stress_2x.md）。原始行情不存、不印（授權）。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/stress-2x]
+    paths:
+      - ".github/workflows/research-stress-2x.yml"
+      - "src/twswing/research/stress_2x.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research-stress-2x
+  cancel-in-progress: true
+
+jobs:
+  stress:
+    if: ${{ github.ref == 'refs/heads/research/stress-2x' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: pip install -e .
+
+      - name: 抓資料並模擬（只輸出摘要）
+        shell: bash
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python -m twswing.research.stress_2x | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 存摘要回分支
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/stress_2x.json results/stress_2x.md
+          if git diff --cached --quiet; then echo "結果沒變"; exit 0; fi
+          git commit -m "研究：模擬正二壓力測試結果"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
