@@ -1,0 +1,1550 @@
+{
+ "meta": {
+  "desk": "quant/stat-arb TW",
+  "note": "數字＝年化%/最大跌幅%/Sharpe；2016 起，IS≤2021、OOS≥2022；部位會漂移；台指期代理＝空 0050 還原價（含息）每邊 0.02%",
+  "runtime_sec": 77.6,
+  "n_stocks": 2112
+ },
+ "baselines": {
+  "0050 抱著": {
+   "start": "2016-01-01",
+   "all": {
+    "cagr": 21.59,
+    "mdd": -34.0,
+    "sharpe": 1.04
+   },
+   "is": {
+    "cagr": 19.83,
+    "mdd": -28.2,
+    "sharpe": 1.19
+   },
+   "oos": {
+    "cagr": 23.79,
+    "mdd": -34.0,
+    "sharpe": 0.96
+   },
+   "cagr_cost2x": 21.59,
+   "changes": 0,
+   "changes_per_year": 0.0,
+   "exposure": 100.0
+  },
+  "網站規則（TAIEX 200日線±2% → 00631L/0050）": {
+   "start": "2016-01-01",
+   "all": {
+    "cagr": 35.67,
+    "mdd": -45.1,
+    "sharpe": 1.06
+   },
+   "is": {
+    "cagr": 37.56,
+    "mdd": -37.3,
+    "sharpe": 1.27
+   },
+   "oos": {
+    "cagr": 33.37,
+    "mdd": -45.1,
+    "sharpe": 0.91
+   },
+   "cagr_cost2x": 34.82,
+   "changes": 14,
+   "changes_per_year": 1.3,
+   "exposure": 100.0
+  }
+ },
+ "Q08 台股產業中性短期反轉＋台指期避險": {
+  "回看5日_30檔": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -18.41,
+    "mdd": -88.5,
+    "sharpe": -1.2
+   },
+   "is": {
+    "cagr": -12.54,
+    "mdd": -57.6,
+    "sharpe": -0.9
+   },
+   "oos": {
+    "cagr": -25.04,
+    "mdd": -74.8,
+    "sharpe": -1.49
+   },
+   "var95_1d": 1.83,
+   "worst_month": -12.7,
+   "avg_gross": 120.4,
+   "avg_net": 7.3,
+   "excess_ret_on_gross": -15.83,
+   "turnover_per_year": 71.6,
+   "trade_days_per_year": 47.9,
+   "cost_per_year": 21.27,
+   "dd_stops": 24,
+   "cagr_cost2x": -27.69,
+   "corr": {
+    "0050": 0.04
+   },
+   "limits": {
+    "hedge_cap": 91,
+    "beta_band_breach": 48,
+    "name_cap_hits": 7774,
+    "industry_cap_skips": 2204,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 23.8,
+     "mdd": -39.3,
+     "sharpe": 0.9
+    },
+    "is": {
+     "cagr": 26.57,
+     "mdd": -31.8,
+     "sharpe": 1.14
+    },
+    "oos": {
+     "cagr": 20.48,
+     "mdd": -39.3,
+     "sharpe": 0.72
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.031,
+   "delay_1day": {
+    "all": {
+     "cagr": -23.98,
+     "mdd": -94.5,
+     "sharpe": -1.69
+    },
+    "is": {
+     "cagr": -16.02,
+     "mdd": -65.6,
+     "sharpe": -1.21
+    },
+    "oos": {
+     "cagr": -32.66,
+     "mdd": -84.8,
+     "sharpe": -2.17
+    }
+   },
+   "zero_cost_gross": {
+    "all": {
+     "cagr": 2.07,
+     "mdd": -41.8,
+     "sharpe": 0.21
+    },
+    "is": {
+     "cagr": 8.2,
+     "mdd": -17.6,
+     "sharpe": 0.63
+    },
+    "oos": {
+     "cagr": -4.94,
+     "mdd": -41.8,
+     "sharpe": -0.17
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -17.12,
+     "mdd": -87.0,
+     "sharpe": -0.87
+    },
+    "is": {
+     "cagr": -10.69,
+     "mdd": -52.1,
+     "sharpe": -0.63
+    },
+    "oos": {
+     "cagr": -24.33,
+     "mdd": -74.8,
+     "sharpe": -1.09
+    }
+   }
+  },
+  "回看5日_50檔": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -22.64,
+    "mdd": -93.4,
+    "sharpe": -1.58
+   },
+   "is": {
+    "cagr": -16.23,
+    "mdd": -66.4,
+    "sharpe": -1.25
+   },
+   "oos": {
+    "cagr": -29.8,
+    "mdd": -81.5,
+    "sharpe": -1.91
+   },
+   "var95_1d": 1.9,
+   "worst_month": -13.6,
+   "avg_gross": 125.2,
+   "avg_net": 10.0,
+   "excess_ret_on_gross": -19.52,
+   "turnover_per_year": 71.2,
+   "trade_days_per_year": 46.4,
+   "cost_per_year": 21.25,
+   "dd_stops": 29,
+   "cagr_cost2x": -32.47,
+   "corr": {
+    "0050": 0.06
+   },
+   "limits": {
+    "hedge_cap": 127,
+    "beta_band_breach": 73,
+    "name_cap_hits": 8953,
+    "industry_cap_skips": 2624,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 22.48,
+     "mdd": -39.4,
+     "sharpe": 0.86
+    },
+    "is": {
+     "cagr": 25.46,
+     "mdd": -32.2,
+     "sharpe": 1.1
+    },
+    "oos": {
+     "cagr": 18.9,
+     "mdd": -39.4,
+     "sharpe": 0.68
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.043
+  },
+  "回看20日_30檔": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -15.65,
+    "mdd": -83.8,
+    "sharpe": -1.11
+   },
+   "is": {
+    "cagr": -9.58,
+    "mdd": -47.4,
+    "sharpe": -0.76
+   },
+   "oos": {
+    "cagr": -22.5,
+    "mdd": -71.1,
+    "sharpe": -1.45
+   },
+   "var95_1d": 1.67,
+   "worst_month": -11.2,
+   "avg_gross": 111.4,
+   "avg_net": 7.2,
+   "excess_ret_on_gross": -14.35,
+   "turnover_per_year": 43.32,
+   "trade_days_per_year": 48.4,
+   "cost_per_year": 12.37,
+   "dd_stops": 21,
+   "cagr_cost2x": -23.14,
+   "corr": {
+    "0050": 0.04
+   },
+   "limits": {
+    "hedge_cap": 78,
+    "beta_band_breach": 37,
+    "name_cap_hits": 9523,
+    "industry_cap_skips": 2201,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 24.61,
+     "mdd": -39.6,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 27.39,
+     "mdd": -31.4,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 21.28,
+     "mdd": -39.6,
+     "sharpe": 0.74
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.029
+  },
+  "回看20日_50檔": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -14.96,
+    "mdd": -82.2,
+    "sharpe": -1.01
+   },
+   "is": {
+    "cagr": -10.34,
+    "mdd": -51.3,
+    "sharpe": -0.79
+   },
+   "oos": {
+    "cagr": -20.26,
+    "mdd": -66.6,
+    "sharpe": -1.23
+   },
+   "var95_1d": 1.75,
+   "worst_month": -9.9,
+   "avg_gross": 128.9,
+   "avg_net": 9.7,
+   "excess_ret_on_gross": -11.7,
+   "turnover_per_year": 43.53,
+   "trade_days_per_year": 48.3,
+   "cost_per_year": 12.62,
+   "dd_stops": 21,
+   "cagr_cost2x": -27.02,
+   "corr": {
+    "0050": 0.07
+   },
+   "limits": {
+    "hedge_cap": 105,
+    "beta_band_breach": 63,
+    "name_cap_hits": 11315,
+    "industry_cap_skips": 2623,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 24.81,
+     "mdd": -39.3,
+     "sharpe": 0.93
+    },
+    "is": {
+     "cagr": 27.17,
+     "mdd": -32.7,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 21.96,
+     "mdd": -39.3,
+     "sharpe": 0.76
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.046
+  }
+ },
+ "Q08b 台股產業中性短期反轉 多空（融券限制）": {
+  "回看5日_30檔": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -29.4,
+    "mdd": -97.6,
+    "sharpe": -2.49
+   },
+   "is": {
+    "cagr": -25.8,
+    "mdd": -82.9,
+    "sharpe": -2.26
+   },
+   "oos": {
+    "cagr": -33.54,
+    "mdd": -86.3,
+    "sharpe": -2.74
+   },
+   "var95_1d": 1.66,
+   "worst_month": -12.2,
+   "avg_gross": 140.7,
+   "avg_net": 2.2,
+   "excess_ret_on_gross": -24.06,
+   "turnover_per_year": 126.05,
+   "trade_days_per_year": 45.3,
+   "cost_per_year": 41.74,
+   "dd_stops": 35,
+   "cagr_cost2x": -49.53,
+   "corr": {
+    "0050": -0.01
+   },
+   "limits": {
+    "hedge_cap": 2,
+    "beta_band_breach": 1,
+    "name_cap_hits": 12324,
+    "industry_cap_skips": 2204,
+    "short_blocked_not_shortable": 19280,
+    "short_blocked_exdate": 1322,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 20.41,
+     "mdd": -39.9,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 22.52,
+     "mdd": -31.2,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 17.86,
+     "mdd": -39.9,
+     "sharpe": 0.66
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": -0.003,
+   "delay_1day": {
+    "all": {
+     "cagr": -33.87,
+     "mdd": -98.8,
+     "sharpe": -3.02
+    },
+    "is": {
+     "cagr": -29.37,
+     "mdd": -87.0,
+     "sharpe": -2.99
+    },
+    "oos": {
+     "cagr": -38.98,
+     "mdd": -91.1,
+     "sharpe": -3.11
+    }
+   },
+   "zero_cost_gross": {
+    "all": {
+     "cagr": 8.44,
+     "mdd": -30.7,
+     "sharpe": 0.65
+    },
+    "is": {
+     "cagr": 13.04,
+     "mdd": -15.8,
+     "sharpe": 1.03
+    },
+    "oos": {
+     "cagr": 3.08,
+     "mdd": -30.7,
+     "sharpe": 0.27
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -36.9,
+     "mdd": -99.2,
+     "sharpe": -2.71
+    },
+    "is": {
+     "cagr": -31.58,
+     "mdd": -89.5,
+     "sharpe": -2.53
+    },
+    "oos": {
+     "cagr": -42.82,
+     "mdd": -93.1,
+     "sharpe": -2.92
+    }
+   }
+  },
+  "診斷_借券版（不受除權息停券限制）": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -28.02,
+    "mdd": -97.0,
+    "sharpe": -2.28
+   },
+   "is": {
+    "cagr": -24.84,
+    "mdd": -81.6,
+    "sharpe": -2.11
+   },
+   "oos": {
+    "cagr": -31.72,
+    "mdd": -84.4,
+    "sharpe": -2.47
+   },
+   "var95_1d": 1.69,
+   "worst_month": -12.2,
+   "avg_gross": 144.4,
+   "avg_net": 2.6,
+   "excess_ret_on_gross": -22.08,
+   "turnover_per_year": 127.84,
+   "trade_days_per_year": 45.3,
+   "cost_per_year": 42.26,
+   "dd_stops": 33,
+   "cagr_cost2x": -49.68,
+   "corr": {
+    "0050": -0.0
+   },
+   "limits": {
+    "hedge_cap": 2,
+    "beta_band_breach": 1,
+    "name_cap_hits": 12281,
+    "industry_cap_skips": 2204,
+    "short_blocked_not_shortable": 18087,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 20.89,
+     "mdd": -40.1,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 22.84,
+     "mdd": -31.1,
+     "sharpe": 1.02
+    },
+    "oos": {
+     "cagr": 18.53,
+     "mdd": -40.1,
+     "sharpe": 0.68
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": -0.0
+  }
+ },
+ "Q11 散戶版 台股反轉多方腳": {
+  "不加濾網（只做多方腳）": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -6.19,
+    "mdd": -66.9,
+    "sharpe": -0.1
+   },
+   "is": {
+    "cagr": -2.22,
+    "mdd": -50.2,
+    "sharpe": -0.01
+   },
+   "oos": {
+    "cagr": -10.82,
+    "mdd": -61.5,
+    "sharpe": -0.18
+   },
+   "var95_1d": 2.66,
+   "worst_month": -29.3,
+   "avg_gross": 79.6,
+   "avg_net": 79.6,
+   "excess_ret_on_gross": -3.48,
+   "turnover_per_year": 73.15,
+   "trade_days_per_year": 53.4,
+   "cost_per_year": 24.62,
+   "dd_stops": 0,
+   "cagr_cost2x": -26.84,
+   "corr": {
+    "0050": 0.67
+   },
+   "realized_beta_vs_0050": 0.859
+  },
+  "加權指數200日線濾網": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -9.71,
+    "mdd": -67.8,
+    "sharpe": -0.34
+   },
+   "is": {
+    "cagr": -8.95,
+    "mdd": -50.7,
+    "sharpe": -0.44
+   },
+   "oos": {
+    "cagr": -10.63,
+    "mdd": -47.9,
+    "sharpe": -0.28
+   },
+   "var95_1d": 2.36,
+   "worst_month": -29.3,
+   "avg_gross": 63.0,
+   "avg_net": 63.0,
+   "excess_ret_on_gross": -12.16,
+   "turnover_per_year": 61.4,
+   "trade_days_per_year": 46.9,
+   "cost_per_year": 20.67,
+   "dd_stops": 0,
+   "cagr_cost2x": -26.73,
+   "corr": {
+    "0050": 0.49
+   },
+   "realized_beta_vs_0050": 0.528
+  }
+ },
+ "Q09 台股產業動能": {
+  "(a)只做多_6m": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": 8.97,
+    "mdd": -44.3,
+    "sharpe": 0.47
+   },
+   "is": {
+    "cagr": 11.35,
+    "mdd": -44.3,
+    "sharpe": 0.61
+   },
+   "oos": {
+    "cagr": 6.14,
+    "mdd": -41.9,
+    "sharpe": 0.35
+   },
+   "var95_1d": 2.6,
+   "worst_month": -24.2,
+   "avg_gross": 76.1,
+   "avg_net": 76.1,
+   "excess_ret_on_gross": 15.57,
+   "turnover_per_year": 8.94,
+   "trade_days_per_year": 12.4,
+   "cost_per_year": 3.01,
+   "dd_stops": 0,
+   "cagr_cost2x": 5.73,
+   "corr": {
+    "0050": 0.59
+   },
+   "limits": {
+    "hedge_cap": 0,
+    "beta_band_breach": 0,
+    "name_cap_hits": 1866,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0,
+    "short_to_futures": 0
+   },
+   "realized_beta_vs_0050": 0.716
+  },
+  "(a)只做多_12-1": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": 6.56,
+    "mdd": -43.4,
+    "sharpe": 0.38
+   },
+   "is": {
+    "cagr": 6.41,
+    "mdd": -37.7,
+    "sharpe": 0.42
+   },
+   "oos": {
+    "cagr": 6.74,
+    "mdd": -43.4,
+    "sharpe": 0.37
+   },
+   "var95_1d": 2.54,
+   "worst_month": -24.2,
+   "avg_gross": 74.4,
+   "avg_net": 74.4,
+   "excess_ret_on_gross": 12.91,
+   "turnover_per_year": 7.67,
+   "trade_days_per_year": 12.4,
+   "cost_per_year": 2.58,
+   "dd_stops": 0,
+   "cagr_cost2x": 3.86,
+   "corr": {
+    "0050": 0.64
+   },
+   "limits": {
+    "hedge_cap": 0,
+    "beta_band_breach": 0,
+    "name_cap_hits": 1813,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0,
+    "short_to_futures": 0
+   },
+   "realized_beta_vs_0050": 0.772
+  },
+  "(b)只做多＋台指期避險_6m": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -8.37,
+    "mdd": -65.6,
+    "sharpe": -0.43
+   },
+   "is": {
+    "cagr": -3.05,
+    "mdd": -36.5,
+    "sharpe": -0.13
+   },
+   "oos": {
+    "cagr": -14.45,
+    "mdd": -62.5,
+    "sharpe": -0.72
+   },
+   "var95_1d": 1.89,
+   "worst_month": -12.7,
+   "avg_gross": 106.3,
+   "avg_net": 11.3,
+   "excess_ret_on_gross": -6.84,
+   "turnover_per_year": 16.0,
+   "trade_days_per_year": 14.8,
+   "cost_per_year": 3.87,
+   "dd_stops": 26,
+   "cagr_cost2x": -10.99,
+   "corr": {
+    "0050": 0.07
+   },
+   "limits": {
+    "hedge_cap": 6,
+    "beta_band_breach": 2,
+    "name_cap_hits": 1866,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0,
+    "short_to_futures": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 26.66,
+     "mdd": -39.4,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 29.19,
+     "mdd": -32.1,
+     "sharpe": 1.22
+    },
+    "oos": {
+     "cagr": 23.61,
+     "mdd": -39.4,
+     "sharpe": 0.8
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.054,
+   "delay_1day": {
+    "all": {
+     "cagr": -6.74,
+     "mdd": -58.9,
+     "sharpe": -0.32
+    },
+    "is": {
+     "cagr": -2.04,
+     "mdd": -38.3,
+     "sharpe": -0.06
+    },
+    "oos": {
+     "cagr": -12.17,
+     "mdd": -58.8,
+     "sharpe": -0.58
+    }
+   },
+   "zero_cost_gross": {
+    "all": {
+     "cagr": -5.58,
+     "mdd": -59.3,
+     "sharpe": -0.25
+    },
+    "is": {
+     "cagr": -0.31,
+     "mdd": -33.9,
+     "sharpe": 0.06
+    },
+    "oos": {
+     "cagr": -11.63,
+     "mdd": -58.9,
+     "sharpe": -0.56
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -3.92,
+     "mdd": -58.1,
+     "sharpe": -0.09
+    },
+    "is": {
+     "cagr": 2.95,
+     "mdd": -37.7,
+     "sharpe": 0.25
+    },
+    "oos": {
+     "cagr": -11.68,
+     "mdd": -58.1,
+     "sharpe": -0.42
+    }
+   }
+  },
+  "(b)只做多＋台指期避險_12-1": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -9.53,
+    "mdd": -66.1,
+    "sharpe": -0.53
+   },
+   "is": {
+    "cagr": -4.61,
+    "mdd": -40.9,
+    "sharpe": -0.26
+   },
+   "oos": {
+    "cagr": -15.17,
+    "mdd": -66.1,
+    "sharpe": -0.79
+   },
+   "var95_1d": 1.86,
+   "worst_month": -12.7,
+   "avg_gross": 109.5,
+   "avg_net": 10.6,
+   "excess_ret_on_gross": -7.91,
+   "turnover_per_year": 14.11,
+   "trade_days_per_year": 14.3,
+   "cost_per_year": 3.35,
+   "dd_stops": 22,
+   "cagr_cost2x": -11.52,
+   "corr": {
+    "0050": 0.04
+   },
+   "limits": {
+    "hedge_cap": 16,
+    "beta_band_breach": 12,
+    "name_cap_hits": 1813,
+    "short_blocked_not_shortable": 0,
+    "short_blocked_exdate": 0,
+    "forced_cover_exdate": 0,
+    "short_to_futures": 0
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 26.34,
+     "mdd": -39.5,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 28.82,
+     "mdd": -31.3,
+     "sharpe": 1.22
+    },
+    "oos": {
+     "cagr": 23.36,
+     "mdd": -39.5,
+     "sharpe": 0.79
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.034
+  },
+  "(c)多前3空後3產業_6m": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -12.47,
+    "mdd": -77.9,
+    "sharpe": -0.75
+   },
+   "is": {
+    "cagr": -9.25,
+    "mdd": -48.1,
+    "sharpe": -0.58
+   },
+   "oos": {
+    "cagr": -16.24,
+    "mdd": -62.3,
+    "sharpe": -0.93
+   },
+   "var95_1d": 1.72,
+   "worst_month": -12.0,
+   "avg_gross": 127.0,
+   "avg_net": -0.4,
+   "excess_ret_on_gross": -9.46,
+   "turnover_per_year": 23.51,
+   "trade_days_per_year": 14.9,
+   "cost_per_year": 7.48,
+   "dd_stops": 27,
+   "cagr_cost2x": -18.74,
+   "corr": {
+    "0050": 0.07
+   },
+   "limits": {
+    "hedge_cap": 0,
+    "beta_band_breach": 0,
+    "name_cap_hits": 2964,
+    "short_blocked_not_shortable": 2928,
+    "short_blocked_exdate": 371,
+    "forced_cover_exdate": 4,
+    "short_to_futures": 35
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 25.49,
+     "mdd": -39.7,
+     "sharpe": 0.94
+    },
+    "is": {
+     "cagr": 27.53,
+     "mdd": -31.1,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 23.02,
+     "mdd": -39.7,
+     "sharpe": 0.78
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.052,
+   "delay_1day": {
+    "all": {
+     "cagr": -11.45,
+     "mdd": -75.1,
+     "sharpe": -0.67
+    },
+    "is": {
+     "cagr": -7.94,
+     "mdd": -45.0,
+     "sharpe": -0.48
+    },
+    "oos": {
+     "cagr": -15.54,
+     "mdd": -61.4,
+     "sharpe": -0.88
+    }
+   },
+   "zero_cost_gross": {
+    "all": {
+     "cagr": -6.08,
+     "mdd": -59.4,
+     "sharpe": -0.32
+    },
+    "is": {
+     "cagr": -3.42,
+     "mdd": -35.9,
+     "sharpe": -0.16
+    },
+    "oos": {
+     "cagr": -9.22,
+     "mdd": -52.2,
+     "sharpe": -0.48
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -10.18,
+     "mdd": -73.4,
+     "sharpe": -0.48
+    },
+    "is": {
+     "cagr": -1.38,
+     "mdd": -46.4,
+     "sharpe": 0.01
+    },
+    "oos": {
+     "cagr": -19.85,
+     "mdd": -69.3,
+     "sharpe": -0.98
+    }
+   }
+  },
+  "(c)多前3空後3產業_12-1": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -12.05,
+    "mdd": -75.1,
+    "sharpe": -0.77
+   },
+   "is": {
+    "cagr": -10.28,
+    "mdd": -48.8,
+    "sharpe": -0.72
+   },
+   "oos": {
+    "cagr": -14.16,
+    "mdd": -61.3,
+    "sharpe": -0.83
+   },
+   "var95_1d": 1.58,
+   "worst_month": -12.6,
+   "avg_gross": 130.9,
+   "avg_net": -4.7,
+   "excess_ret_on_gross": -8.93,
+   "turnover_per_year": 21.21,
+   "trade_days_per_year": 14.6,
+   "cost_per_year": 6.82,
+   "dd_stops": 24,
+   "cagr_cost2x": -16.47,
+   "corr": {
+    "0050": 0.02
+   },
+   "limits": {
+    "hedge_cap": 6,
+    "beta_band_breach": 2,
+    "name_cap_hits": 2817,
+    "short_blocked_not_shortable": 2381,
+    "short_blocked_exdate": 370,
+    "forced_cover_exdate": 5,
+    "short_to_futures": 26
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 25.73,
+     "mdd": -39.3,
+     "sharpe": 0.96
+    },
+    "is": {
+     "cagr": 27.27,
+     "mdd": -30.5,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 23.86,
+     "mdd": -39.3,
+     "sharpe": 0.81
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.014
+  }
+ },
+ "Q10 台股產業內共整合配對": {
+  "進場z2.0_10對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -6.23,
+    "mdd": -50.7,
+    "sharpe": -0.85
+   },
+   "is": {
+    "cagr": -5.1,
+    "mdd": -27.3,
+    "sharpe": -0.82
+   },
+   "oos": {
+    "cagr": -7.58,
+    "mdd": -34.4,
+    "sharpe": -0.89
+   },
+   "var95_1d": 0.77,
+   "worst_month": -8.5,
+   "avg_gross": 53.7,
+   "avg_net": -5.1,
+   "excess_ret_on_gross": -11.47,
+   "turnover_per_year": 11.07,
+   "trade_days_per_year": 41.8,
+   "cost_per_year": 4.38,
+   "dd_stops": 9,
+   "cagr_cost2x": -10.86,
+   "corr": {
+    "0050": -0.01
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 220,
+    "entries": 288,
+    "z_stops": 139,
+    "closed_exdate": 26,
+    "blocked_entry_exdate_days": 155,
+    "closed_missing_price": 3
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.31,
+     "mdd": -38.1,
+     "sharpe": 1.01
+    },
+    "is": {
+     "cagr": 28.61,
+     "mdd": -30.4,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 25.73,
+     "mdd": -38.1,
+     "sharpe": 0.86
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": -0.003,
+   "delay_1day": {
+    "all": {
+     "cagr": -6.74,
+     "mdd": -53.4,
+     "sharpe": -0.92
+    },
+    "is": {
+     "cagr": -7.14,
+     "mdd": -35.9,
+     "sharpe": -1.16
+    },
+    "oos": {
+     "cagr": -6.25,
+     "mdd": -30.5,
+     "sharpe": -0.72
+    }
+   },
+   "zero_cost_gross": {
+    "all": {
+     "cagr": -3.34,
+     "mdd": -34.6,
+     "sharpe": -0.42
+    },
+    "is": {
+     "cagr": -1.31,
+     "mdd": -13.6,
+     "sharpe": -0.18
+    },
+    "oos": {
+     "cagr": -5.75,
+     "mdd": -28.9,
+     "sharpe": -0.65
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -11.04,
+     "mdd": -86.4,
+     "sharpe": -0.2
+    },
+    "is": {
+     "cagr": -7.34,
+     "mdd": -36.7,
+     "sharpe": -0.89
+    },
+    "oos": {
+     "cagr": -15.33,
+     "mdd": -79.0,
+     "sharpe": -0.11
+    }
+   }
+  },
+  "進場z2.0_5對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -4.8,
+    "mdd": -40.8,
+    "sharpe": -0.92
+   },
+   "is": {
+    "cagr": -3.77,
+    "mdd": -20.1,
+    "sharpe": -0.85
+   },
+   "oos": {
+    "cagr": -6.03,
+    "mdd": -28.1,
+    "sharpe": -1.0
+   },
+   "var95_1d": 0.54,
+   "worst_month": -6.3,
+   "avg_gross": 33.8,
+   "avg_net": -6.5,
+   "excess_ret_on_gross": -14.13,
+   "turnover_per_year": 5.77,
+   "trade_days_per_year": 25.1,
+   "cost_per_year": 2.35,
+   "dd_stops": 6,
+   "cagr_cost2x": -6.88,
+   "corr": {
+    "0050": -0.05
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 110,
+    "entries": 148,
+    "z_stops": 73,
+    "closed_exdate": 10,
+    "blocked_entry_exdate_days": 85,
+    "closed_missing_price": 1
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.67,
+     "mdd": -38.2,
+     "sharpe": 1.02
+    },
+    "is": {
+     "cagr": 28.95,
+     "mdd": -30.9,
+     "sharpe": 1.25
+    },
+    "oos": {
+     "cagr": 26.11,
+     "mdd": -38.2,
+     "sharpe": 0.87
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": -0.012
+  },
+  "進場z1.5_10對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -4.23,
+    "mdd": -50.7,
+    "sharpe": -0.3
+   },
+   "is": {
+    "cagr": -7.24,
+    "mdd": -35.9,
+    "sharpe": -0.93
+   },
+   "oos": {
+    "cagr": -0.42,
+    "mdd": -30.7,
+    "sharpe": 0.05
+   },
+   "var95_1d": 1.18,
+   "worst_month": -9.9,
+   "avg_gross": 89.6,
+   "avg_net": 9.3,
+   "excess_ret_on_gross": -4.0,
+   "turnover_per_year": 14.78,
+   "trade_days_per_year": 49.3,
+   "cost_per_year": 5.85,
+   "dd_stops": 13,
+   "cagr_cost2x": -9.36,
+   "corr": {
+    "0050": 0.14
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 220,
+    "entries": 356,
+    "z_stops": 139,
+    "closed_exdate": 36,
+    "blocked_entry_exdate_days": 222,
+    "closed_missing_price": 4
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.65,
+     "mdd": -39.3,
+     "sharpe": 1.01
+    },
+    "is": {
+     "cagr": 28.05,
+     "mdd": -30.6,
+     "sharpe": 1.21
+    },
+    "oos": {
+     "cagr": 27.15,
+     "mdd": -39.3,
+     "sharpe": 0.88
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.083
+  },
+  "進場z1.5_5對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -3.51,
+    "mdd": -38.6,
+    "sharpe": -0.32
+   },
+   "is": {
+    "cagr": -4.46,
+    "mdd": -25.6,
+    "sharpe": -0.64
+   },
+   "oos": {
+    "cagr": -2.34,
+    "mdd": -29.0,
+    "sharpe": -0.13
+   },
+   "var95_1d": 0.99,
+   "worst_month": -9.3,
+   "avg_gross": 54.7,
+   "avg_net": 6.3,
+   "excess_ret_on_gross": -5.68,
+   "turnover_per_year": 7.3,
+   "trade_days_per_year": 28.7,
+   "cost_per_year": 2.95,
+   "dd_stops": 10,
+   "cagr_cost2x": -5.66,
+   "corr": {
+    "0050": 0.16
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 110,
+    "entries": 177,
+    "z_stops": 73,
+    "closed_exdate": 15,
+    "blocked_entry_exdate_days": 106,
+    "closed_missing_price": 2
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.88,
+     "mdd": -37.8,
+     "sharpe": 1.02
+    },
+    "is": {
+     "cagr": 28.73,
+     "mdd": -31.0,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 26.83,
+     "mdd": -37.8,
+     "sharpe": 0.88
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.074
+  },
+  "進場z2.5_10對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -7.2,
+    "mdd": -54.9,
+    "sharpe": -1.19
+   },
+   "is": {
+    "cagr": -4.92,
+    "mdd": -25.7,
+    "sharpe": -0.99
+   },
+   "oos": {
+    "cagr": -9.9,
+    "mdd": -39.5,
+    "sharpe": -1.39
+   },
+   "var95_1d": 0.66,
+   "worst_month": -5.4,
+   "avg_gross": 32.4,
+   "avg_net": 0.2,
+   "excess_ret_on_gross": -22.48,
+   "turnover_per_year": 8.64,
+   "trade_days_per_year": 35.5,
+   "cost_per_year": 3.31,
+   "dd_stops": 8,
+   "cagr_cost2x": -9.83,
+   "corr": {
+    "0050": 0.06
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 220,
+    "entries": 229,
+    "z_stops": 139,
+    "closed_exdate": 19,
+    "blocked_entry_exdate_days": 109,
+    "closed_missing_price": 3
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.0,
+     "mdd": -37.9,
+     "sharpe": 1.0
+    },
+    "is": {
+     "cagr": 28.62,
+     "mdd": -30.6,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 25.04,
+     "mdd": -37.9,
+     "sharpe": 0.84
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.016
+  },
+  "進場z2.5_5對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -3.77,
+    "mdd": -33.6,
+    "sharpe": -0.86
+   },
+   "is": {
+    "cagr": -3.41,
+    "mdd": -18.9,
+    "sharpe": -0.99
+   },
+   "oos": {
+    "cagr": -4.22,
+    "mdd": -19.0,
+    "sharpe": -0.8
+   },
+   "var95_1d": 0.45,
+   "worst_month": -3.5,
+   "avg_gross": 18.7,
+   "avg_net": 0.4,
+   "excess_ret_on_gross": -20.09,
+   "turnover_per_year": 4.21,
+   "trade_days_per_year": 19.3,
+   "cost_per_year": 1.63,
+   "dd_stops": 4,
+   "cagr_cost2x": -5.92,
+   "corr": {
+    "0050": 0.05
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 110,
+    "entries": 115,
+    "z_stops": 73,
+    "closed_exdate": 7,
+    "blocked_entry_exdate_days": 55,
+    "closed_missing_price": 1
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 27.9,
+     "mdd": -37.9,
+     "sharpe": 1.03
+    },
+    "is": {
+     "cagr": 29.02,
+     "mdd": -31.0,
+     "sharpe": 1.24
+    },
+    "oos": {
+     "cagr": 26.55,
+     "mdd": -37.9,
+     "sharpe": 0.88
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.01
+  },
+  "診斷_借券版（不受除權息停券限制）_進場z2.0_10對": {
+   "start": "2016-01-04",
+   "all": {
+    "cagr": -8.63,
+    "mdd": -62.4,
+    "sharpe": -0.97
+   },
+   "is": {
+    "cagr": -6.74,
+    "mdd": -33.9,
+    "sharpe": -0.94
+   },
+   "oos": {
+    "cagr": -10.88,
+    "mdd": -43.2,
+    "sharpe": -1.02
+   },
+   "var95_1d": 0.93,
+   "worst_month": -7.9,
+   "avg_gross": 61.3,
+   "avg_net": -7.7,
+   "excess_ret_on_gross": -14.07,
+   "turnover_per_year": 10.99,
+   "trade_days_per_year": 40.1,
+   "cost_per_year": 4.42,
+   "dd_stops": 12,
+   "cagr_cost2x": -13.07,
+   "corr": {
+    "0050": 0.04
+   },
+   "limits": {
+    "formations": 22,
+    "candidate_pairs": 27435,
+    "coint_pairs": 949,
+    "pairs_selected": 220,
+    "entries": 270,
+    "z_stops": 142,
+    "closed_exdate": 0,
+    "blocked_entry_exdate_days": 0,
+    "closed_missing_price": 2
+   },
+   "blend_80_site_20_this": {
+    "all": {
+     "cagr": 26.58,
+     "mdd": -38.4,
+     "sharpe": 0.99
+    },
+    "is": {
+     "cagr": 28.24,
+     "mdd": -29.8,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 24.57,
+     "mdd": -38.4,
+     "sharpe": 0.82
+    },
+    "site_alone_same_window": {
+     "cagr": 35.67,
+     "mdd": -45.1,
+     "sharpe": 1.06
+    }
+   },
+   "realized_beta_vs_0050": 0.018
+  }
+ }
+}
