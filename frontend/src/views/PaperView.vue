@@ -37,7 +37,7 @@
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
             <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
-              <td>{{ a.name }}</td>
+              <td>{{ a.name }}<span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ md(a.started_on) }} 才開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</td>
               <td class="num" :class="sign(a.vs)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
@@ -337,6 +337,7 @@ onMounted(() => {
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl tr { cursor: pointer; }
+.late { font-size: var(--fs-micro); white-space: nowrap; }
 .stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }

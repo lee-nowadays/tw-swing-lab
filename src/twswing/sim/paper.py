@@ -147,6 +147,10 @@ def sleeve_strategy(kind: str, ctx: Context):
                 ma = m.rolling(EARLY_MA).mean().iloc[i]
                 return (f"跌深收復：加權曾從一年高點跌超過 {EARLY_DD:.0%}，現在 {m.iloc[i]:,.0f} 站回 {EARLY_MA} 日線"
                         f" {ma:,.0f}，先拿 {on}")
+            if 0 < i < len(flags) and flags[i - 1] and not flags[i] and target != on:
+                ma = m.rolling(EARLY_MA).mean().iloc[i]
+                return (f"跌深收復結束：加權 {m.iloc[i]:,.0f} 跌破 {EARLY_MA} 日線 {ma:,.0f}，"
+                        f"回到 ETF 規則拿 {target or '現金'}")
             return rule.explain(i, target)
         return ExplainedEtf(early_targets(ctx), explain_early)
     if kind == "0050":
