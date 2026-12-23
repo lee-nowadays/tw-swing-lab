@@ -804,10 +804,10 @@
   "impl": "台股全市場（含下市）",
   "market": "台",
   "data": "Actions 研究資料庫",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "10.2%/-47%（加大盤濾網 9.5%/-35%），一年 1,149 筆交易；輸 0050（21.1%）也輸股票池等權（12.8%）"
  },
  {
   "id": "B02",
@@ -822,7 +822,7 @@
   "status": "partial",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "13.9%/-54%，但 2016–21 只 5.3%、2022 後 25.4%，前後差太多；輸 0050。缺 EPS，只是營收代理"
  },
  {
   "id": "B03",
@@ -834,10 +834,10 @@
   "impl": "台股全市場；美股前一條線測過（S&P 500）",
   "market": "台",
   "data": "Actions 研究資料庫",
-  "status": "todo",
+  "status": "tested",
   "earlier": "美股研究線（research/us）",
   "claim": null,
-  "verdict": null
+  "verdict": "13.7%/-60%：2016–21 有 21.5%（略贏 0050 19.8%），2022 後只 4.9%；加大盤 200 日線反而 7.3%（濾網剛好錯過 2019、2020 反彈）。不穩"
  },
  {
   "id": "B04",
@@ -849,10 +849,10 @@
   "impl": "台股；美股前一條線 H1",
   "market": "台",
   "data": "Actions 研究資料庫",
-  "status": "todo",
+  "status": "tested",
   "earlier": "bt_stocks.py H1（美股）",
   "claim": null,
-  "verdict": null
+  "verdict": "13.3%/-37%，比股票池等權（12.8%）多一點，輸 0050；一年換手 18 次"
  },
  {
   "id": "B05",
@@ -864,10 +864,10 @@
   "impl": "台股前 300 大成交",
   "market": "台",
   "data": "Actions 研究資料庫",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "8.3%/-54%，輸股票池等權；2022 後 1.6%。加大盤濾網更差（-0.6%）：檢查過，大盤跌破 200 日線的下個月股票池平均漲 2.9%，濾網剛好錯過反彈，不是程式錯"
  },
  {
   "id": "B06",
@@ -1014,10 +1014,10 @@
   "impl": "台股前 300 大成交、殖利率 ≥ 3%",
   "market": "台",
   "data": "Actions 研究資料庫",
-  "status": "todo",
+  "status": "tested",
   "earlier": null,
   "claim": null,
-  "verdict": null
+  "verdict": "-4.9%/-48%，571 筆；殖利率 3% 以上的股票除息後常常 60 天內填不了息"
  },
  {
   "id": "C05",

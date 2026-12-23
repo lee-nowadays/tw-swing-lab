@@ -1,0 +1,330 @@
+{
+ "BH_SPY": {
+  "full": {
+   "cagr": 8.65,
+   "mdd": -55.19,
+   "changes": 1,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 8.32,
+   "mdd": -55.19,
+   "changes": 1,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 10.06,
+   "mdd": -24.5,
+   "changes": 0,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "BH_QQQ": {
+  "full": {
+   "cagr": 10.55,
+   "mdd": -70.4,
+   "changes": 1,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 10.32,
+   "mdd": -70.4,
+   "changes": 1,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 11.55,
+   "mdd": -34.83,
+   "changes": 0,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "1_faber_spy": {
+  "full": {
+   "cagr": 7.65,
+   "mdd": -24.62,
+   "changes": 38,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 8.68,
+   "mdd": -22.51,
+   "changes": 26,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 3.37,
+   "mdd": -24.62,
+   "changes": 12,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "2_golden_cross_qqq": {
+  "full": {
+   "cagr": 11.51,
+   "mdd": -28.56,
+   "changes": 33,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 11.38,
+   "mdd": -28.56,
+   "changes": 28,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 12.04,
+   "mdd": -22.77,
+   "changes": 5,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "3_gayed_qld": {
+  "full": {
+   "cagr": 13.07,
+   "mdd": -47.43,
+   "changes": 179,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 12.71,
+   "mdd": -47.43,
+   "changes": 156,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 14.62,
+   "mdd": -37.45,
+   "changes": 23,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "4_voltarget_qqq": {
+  "full": {
+   "cagr": 11.87,
+   "mdd": -41.84,
+   "changes": 245,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 11.71,
+   "mdd": -41.84,
+   "changes": 192,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 12.54,
+   "mdd": -25.12,
+   "changes": 53,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  },
+  "rebalance_trades_full": 245
+ },
+ "4b_voltarget_constw_variant": {
+  "full": {
+   "cagr": 11.8,
+   "mdd": -42.63,
+   "changes": 244,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 11.62,
+   "mdd": -42.63,
+   "changes": 191,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 12.54,
+   "mdd": -25.12,
+   "changes": 53,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "5_connors_rsi2_spy": {
+  "full": {
+   "cagr": 3.15,
+   "mdd": -14.13,
+   "changes": 200,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 2.44,
+   "mdd": -14.13,
+   "changes": 152,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 6.24,
+   "mdd": -5.63,
+   "changes": 48,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "6_avoid_sept_spy": {
+  "full": {
+   "cagr": 9.85,
+   "mdd": -51.72,
+   "changes": 53,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 9.27,
+   "mdd": -51.72,
+   "changes": 43,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 12.32,
+   "mdd": -23.01,
+   "changes": 10,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  }
+ },
+ "7_tw_taiex_band": {
+  "full": {
+   "cagr": 35.49,
+   "mdd": -45.17,
+   "changes": 15,
+   "start": "2015-12-31",
+   "end": "2026-12-16"
+  },
+  "IS": {
+   "cagr": 37.5,
+   "mdd": -37.29,
+   "changes": 8,
+   "start": "2015-12-31",
+   "end": "2021-12-30"
+  },
+  "OOS": {
+   "cagr": 33.06,
+   "mdd": -45.17,
+   "changes": 7,
+   "start": "2021-12-30",
+   "end": "2026-12-16"
+  },
+  "state_on_frac_2016+": 0.795
+ },
+ "BH_0050": {
+  "full": {
+   "cagr": 21.48,
+   "mdd": -33.96,
+   "changes": 1,
+   "start": "2015-12-31",
+   "end": "2026-12-16"
+  },
+  "IS": {
+   "cagr": 19.77,
+   "mdd": -28.22,
+   "changes": 1,
+   "start": "2015-12-31",
+   "end": "2021-12-30"
+  },
+  "OOS": {
+   "cagr": 23.59,
+   "mdd": -33.96,
+   "changes": 0,
+   "start": "2021-12-30",
+   "end": "2026-12-16"
+  }
+ },
+ "BH_00631L": {
+  "full": {
+   "cagr": 36.49,
+   "mdd": -55.14,
+   "changes": 1,
+   "start": "2015-12-31",
+   "end": "2026-12-16"
+  },
+  "IS": {
+   "cagr": 43.3,
+   "mdd": -52.13,
+   "changes": 1,
+   "start": "2015-12-31",
+   "end": "2021-12-30"
+  },
+  "OOS": {
+   "cagr": 28.6,
+   "mdd": -55.14,
+   "changes": 0,
+   "start": "2021-12-30",
+   "end": "2026-12-16"
+  }
+ },
+ "8_faber_sector": {
+  "full": {
+   "cagr": 8.61,
+   "mdd": -22.59,
+   "changes": 205,
+   "start": "2000-12-29",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 9.21,
+   "mdd": -22.59,
+   "changes": 158,
+   "start": "2000-12-29",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": 6.1,
+   "mdd": -13.84,
+   "changes": 47,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  },
+  "rebalance_trades_full": 312,
+  "note": "changes = rebalances where target set/cash state changed; rebalance_trades_full counts every monthly rebalance"
+ },
+ "9_hfea": {
+  "full": {
+   "cagr": 17.52,
+   "mdd": -70.53,
+   "changes": 1,
+   "start": "2002-12-31",
+   "end": "2026-12-17"
+  },
+  "IS": {
+   "cagr": 25.81,
+   "mdd": -65.18,
+   "changes": 1,
+   "start": "2002-12-31",
+   "end": "2021-12-31"
+  },
+  "OOS": {
+   "cagr": -9.56,
+   "mdd": -70.09,
+   "changes": 0,
+   "start": "2021-12-31",
+   "end": "2026-12-17"
+  },
+  "rebalance_trades_full": 96,
+  "note": "changes counts only the initial allocation (target constant); rebalance_trades_full = quarterly rebalances"
+ }
+}
