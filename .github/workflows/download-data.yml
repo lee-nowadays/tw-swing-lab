@@ -10,6 +10,8 @@ name: 下載資料
 # 沒設這個 secret 就不上傳。下載後用 7-Zip 輸入同一個密碼解壓縮。
 
 on:
+  schedule:
+    - cron: "0 18 * * 6"   # 每週日台灣時間 02:00：補抓這一週的新資料，重存加密的完整資料庫（不讓它過期）
   workflow_dispatch:
     inputs:
       update:
@@ -23,6 +25,7 @@ on:
 
 permissions:
   contents: read
+  actions: read   # 快取過期時改用上次加密的完整資料庫接著抓
 
 concurrency:
   group: download-data
@@ -59,11 +62,18 @@ jobs:
           key: twswing-db-${{ github.run_id }}
           restore-keys: twswing-db-
 
+      - name: 快取過期就用上次的完整資料庫
+        if: ${{ !inputs.fresh && hashFiles('data/twswing.sqlite') == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: scripts/get_full_db.sh || echo "也沒有加密的完整資料庫，從頭抓"
+
       - name: 下載
         id: download
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-          RUN_DOWNLOAD: ${{ inputs.update || inputs.fresh }}
+          RUN_DOWNLOAD: ${{ inputs.update || inputs.fresh || github.event_name == 'schedule' }}
         run: |
           if [ "$RUN_DOWNLOAD" != "true" ]; then
             if [ -f data/twswing.sqlite ]; then
@@ -125,5 +135,5 @@ jobs:
         with:
           name: twswing-sqlite-encrypted
           path: data/twswing.sqlite.7z
-          retention-days: 30
+          retention-days: 90
           compression-level: 0

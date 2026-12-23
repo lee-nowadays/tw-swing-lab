@@ -25,7 +25,8 @@ concurrency:
 
 jobs:
   backtest:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    # 每週自動補資料（排程觸發的「下載資料」）不接著回測：main 的回測結果凍結到 1 月重新驗證
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'schedule') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:

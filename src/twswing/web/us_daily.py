@@ -233,6 +233,14 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     db.prune_us(engine, (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat())
     db.set_kv(engine, "us_last_run", {"date": last["date"], "source": source, "notes": notes,
                                       "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    try:
+        from twswing.web import push  # noqa: PLC0415
+
+        r = push.notify(engine, f"us:{last['date']}", push.us_changes(last), "美股規則有變動")
+        if r:
+            print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
+    except Exception as err:  # noqa: BLE001
+        print(f"推播沒送出：{err}", flush=True)
     state = "持有 QQQ" if last["on"] else "放現金"
     print(f"美股 {last['date']}：{state}。{last['detail']['summary']}（資料來源 {source}）")
     if last["date"] != session:

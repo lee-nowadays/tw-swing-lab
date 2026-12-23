@@ -1,0 +1,67 @@
+"""手機推播（web/push）：金鑰、訂閱、哪些變動要推、同一天不重推、404／410 自動刪訂閱。需要 sqlalchemy（CI 跑）。"""
+
+import pytest
+
+from twswing.web import db, push
+
+
+@pytest.fixture()
+def eng(tmp_path):
+    e = db.get_engine(f"sqlite:///{tmp_path / 'p.sqlite'}")
+    db.init_db(e)
+    return e
+
+
+SUB = {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "k", "auth": "a"}}
+
+
+def test_vapid_made_once_and_kept(eng):
+    v = push.vapid(eng)
+    assert v["public"] and "PRIVATE KEY" in v["private"]
+    assert push.vapid(eng) == v
+    assert len(push._b64(b"x" * 65)) == 87  # 未壓縮公鑰 65 bytes → base64url 87 字
+
+
+def test_subscribe_dedupes_and_validates(eng):
+    assert push.subscribe(eng, SUB, "iPhone") == 1
+    assert push.subscribe(eng, SUB, "iPhone") == 1
+    with pytest.raises(ValueError):
+        push.subscribe(eng, {"endpoint": "http://x", "keys": {}})
+    assert push.unsubscribe(eng, SUB["endpoint"]) == 0
+
+
+def test_send_removes_gone_and_counts(eng):
+    push.subscribe(eng, SUB)
+    push.subscribe(eng, {**SUB, "endpoint": "https://push.example.com/gone"})
+    codes = {"https://push.example.com/abc": 201, "https://push.example.com/gone": 410}
+    r = push.send(eng, "t", "b", sender=lambda s, payload, v: codes[s["endpoint"]])
+    assert r == {"sent": 1, "failed": 0, "removed": 1}
+    assert [s["endpoint"] for s in push.subs(eng)] == ["https://push.example.com/abc"]
+
+
+def test_tw_changes_only_on_light_or_rule_change():
+    prev = {"light": "yellow", "detail": {"etf_target": "0050"}}
+    assert push.tw_changes(None, prev) == []
+    assert push.tw_changes(prev, {"light": "yellow", "detail": {"etf_target": "0050"}}) == []
+    lines = push.tw_changes(prev, {"light": "red", "detail": {"etf_target": "00631L"}})
+    assert lines == ["台股大盤從「普通」變成「轉弱」。", "台股 ETF 換檔規則轉為積極狀態（規則的做法是拿 00631L）。"]
+    assert not any(w in "".join(lines) for w in ("買進", "賣出", "賣掉"))
+
+
+def test_us_changes():
+    assert push.us_changes({"on": True, "detail": {"changed": False}}) == []
+    assert push.us_changes({"on": False, "detail": {"changed": True}}) == ["QQQ 200 日線規則轉為放現金狀態。"]
+
+
+def test_notify_once_per_key_and_skips_without_subs(eng):
+    calls = []
+
+    def sender(s, payload, v):
+        calls.append(payload)
+        return 201
+    assert push.notify(eng, "tw:2026-12-23", ["x"], "t", sender=sender) is None  # 沒人訂閱
+    push.subscribe(eng, SUB)
+    assert push.notify(eng, "tw:2026-12-23", [], "t", sender=sender) is None  # 沒變動
+    assert push.notify(eng, "tw:2026-12-23", ["x", "y"], "t", sender=sender)["sent"] == 1
+    assert push.notify(eng, "tw:2026-12-23", ["x"], "t", sender=sender) is None  # 同一天不重推
+    assert calls == [{"title": "t", "body": "x\ny", "url": "/"}]

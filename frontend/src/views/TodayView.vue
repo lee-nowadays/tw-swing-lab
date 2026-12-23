@@ -177,6 +177,8 @@
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
     <p class="muted note">藍色＝規則積極（台股規則拿 00631L／QQQ 規則持有），灰色＝規則保守（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
+    <PushCard />
+
     <!-- 說明 -->
     <details class="card help">
       <summary>名詞解析</summary>
@@ -218,6 +220,7 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
 import { marketExposure, totals } from "../holdings.js";
 import InvestBox from "../components/InvestBox.vue";
+import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,

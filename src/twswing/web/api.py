@@ -36,6 +36,7 @@ from twswing.status import (
 from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web import ledger
+from twswing.web import push
 from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
 from twswing.web.us_daily import QQQ_FAMILY
 
@@ -898,6 +899,46 @@ def read_paper():
         a["ledger"] = siteinfo.ledger_switch(st.get("config_history"), a.get("started_on"))
         a["backfill"] = st.get("backfill")
     return out
+
+
+# ---------- 手機推播（12/23）：規則有變時通知 ----------
+
+class PushSub(BaseModel):
+    subscription: dict
+    label: str = Field(default="", max_length=40)
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=2000)
+
+
+@app.get("/api/push", dependencies=[Depends(check_key)])
+def push_info():
+    e = engine()
+    return {"public_key": push.vapid(e)["public"], "count": len(push.subs(e))}
+
+
+@app.post("/api/push/subscribe", dependencies=[Depends(check_key)])
+def push_subscribe(body: PushSub):
+    try:
+        n = push.subscribe(engine(), body.subscription, body.label)
+    except ValueError as err:
+        raise HTTPException(400, str(err)) from err
+    return {"ok": True, "count": n}
+
+
+@app.post("/api/push/unsubscribe", dependencies=[Depends(check_key)])
+def push_unsubscribe(body: PushEndpoint):
+    return {"ok": True, "count": push.unsubscribe(engine(), body.endpoint)}
+
+
+@app.post("/api/push/test", dependencies=[Depends(check_key)])
+def push_test(body: PushEndpoint):
+    r = push.send(engine(), "台股每日買點", "通知開好了：台股燈號、ETF 換檔規則或 QQQ 規則有變的那天，會傳一則到這裡。",
+                  only=body.endpoint)
+    if not r["sent"]:
+        raise HTTPException(502, "這台裝置沒收到，請關掉通知再重開一次")
+    return r
 
 
 @app.get("/api/forward", dependencies=[Depends(check_key)])
