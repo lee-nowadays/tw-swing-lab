@@ -7,6 +7,7 @@
   <main>
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
     <p v-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
     <RouterView :key="freshKey" />
   </main>
   <nav class="tabs" aria-label="頁面">
@@ -59,7 +60,13 @@ onMounted(async () => {
 
 // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
 const freshKey = ref(0);
-onMounted(() => window.addEventListener("api-fresh", () => { freshKey.value += 1; }));
+// 最新的數字回來了：正在打字的話不要重畫（會清掉填到一半的表單），改成讓人自己按
+onMounted(() => window.addEventListener("api-fresh", () => {
+  const el = document.activeElement;
+  if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) live.freshReady = true;
+  else freshKey.value += 1;
+}));
+function useFresh() { live.freshReady = false; freshKey.value += 1; }
 const savedText = computed(() => {
   if (!live.savedAt) return "";
   const d = new Date(live.savedAt);
@@ -88,6 +95,7 @@ const savedText = computed(() => {
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .badge { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: 9px; background: var(--warn); color: var(--bg); font-size: var(--fs-micro); line-height: 18px; text-align: center; }
+.linkbtn { border: 0; background: none; color: var(--accent); padding: 0 4px; font: inherit; cursor: pointer; }
 .waking { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-inner); background: var(--card-2); color: var(--muted);
   font-size: var(--fs-small); }
 </style>

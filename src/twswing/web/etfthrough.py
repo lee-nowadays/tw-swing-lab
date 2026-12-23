@@ -37,7 +37,8 @@ def parse_shares(rows: list[dict]) -> dict[str, float]:
         n = _num(r.get("已發行普通股數或TDR原股發行股數"))
         if n is None:
             cap = _num(r.get("實收資本額"))
-            n = cap / 10 if cap else None
+            par = _num("".join(ch for ch in str(r.get("普通股每股面額") or "") if ch.isdigit() or ch == ".")) or 10.0
+            n = cap / par if cap else None
         if n:
             out[sid] = n
     return out

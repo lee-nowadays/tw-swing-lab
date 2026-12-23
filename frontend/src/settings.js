@@ -95,7 +95,7 @@ async function save() {
 }
 
 watch(() => JSON.stringify(pick()), (v) => {
-  localStorage.setItem("settings", v);
+  try { localStorage.setItem("settings", v); } catch { /* 存不下也要繼續同步到伺服器 */ }
   const a = JSON.parse(v);
   let changed = false;
   for (const k of KEYS) {
