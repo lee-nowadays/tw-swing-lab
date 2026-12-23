@@ -96,12 +96,13 @@ export function lookThrough(rows, lt) {
   const etfs = lt?.etfs || {};
   const m = new Map();
   const unknown = [];
-  let total = 0;
+  let total = 0, split = 0;
   for (const r of rows) {
     const v = r.value || 0;
     total += v;
     const e = etfs[r.id];
     if (e?.holdings?.length) {
+      split += 1;
       for (const h of e.holdings) {
         const x = m.get(h.id) || { id: h.id, name: h.name, value: 0, via: new Set() };
         x.value += v * h.w * (e.leverage || 1);
@@ -119,5 +120,5 @@ export function lookThrough(rows, lt) {
   }
   const items = [...m.values()].sort((a, b) => b.value - a.value)
     .map((x) => ({ ...x, via: [...x.via], share: total ? x.value / total : null }));
-  return { items, unknown, total };
+  return { items, unknown, total, split };
 }

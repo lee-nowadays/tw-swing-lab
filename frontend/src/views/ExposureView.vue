@@ -29,7 +29,7 @@
       </div>
 
       <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
-      <div v-if="through.items.length" class="card thru">
+      <div v-if="through.split" class="card thru">
         <h3>拆開 ETF 之後，錢實際押在哪幾檔</h3>
         <p class="muted small">0050 照上市市值前 50 大估算，00631L 算兩倍的 0050；實際權重以發行商公布為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤。</template></p>
         <div v-for="x in through.items.slice(0, thruAll ? 30 : 8)" :key="x.id" class="bar thrubar">
@@ -42,7 +42,7 @@
         <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${N(u.value / 1e4, 0)} 萬）`).join("、") }}。主動式 ETF 的持股由發行商每天公布，網站還讀不到。</p>
         <p class="muted small">右邊的百分比是占台股市值的比例；00631L 是兩倍，所以加起來會超過 100%。</p>
       </div>
-      <p v-else-if="ltLoaded && hasEtf" class="card muted small">ETF 成分透視要等今晚收盤更新抓到上市公司股數後才有。</p>
+      <p v-else-if="ltLoaded && hasEtf && !lt?.etfs?.['0050']" class="card muted small">ETF 成分透視要等今晚收盤更新抓到上市公司股數後才有。</p>
 
       <div class="grid2">
         <div class="card">
