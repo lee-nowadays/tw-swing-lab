@@ -43,3 +43,16 @@ def test_update_and_label(tmp_path):
     assert a.label(f["2454"], "2027-01-05") is None  # 處置過了就不寫
     assert a.label(f["2330"]).startswith("注意股")
     assert a.label(None) is None
+
+
+def test_failed_list_keeps_previous_and_old_notice_expires(tmp_path):
+    e = db.get_engine(f"sqlite:///{tmp_path / 'b.sqlite'}")
+    db.init_db(e)
+    db.set_kv(e, a.KV_KEY, {"date": "2026-12-22", "items": {
+        "3259": {"kind": "disposal", "until": "2026-12-31", "text": "再次處置"},
+        "9999": {"kind": "disposal", "until": "2026-12-20", "text": "過期"}}})
+    a.update(e, FakeHttp(), "2026-12-23")  # 櫃買處置名單沒抓到：沿用上次還沒過期的
+    f = a.flags(e, "2026-12-23")
+    assert "3259" in f and "9999" not in f and "2454" in f
+    assert "2330" not in a.flags(e, "2026-12-24")  # 名單是前一天的：注意股不算
+    assert "3259" in a.flags(e, "2026-12-24")

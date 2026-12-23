@@ -21,24 +21,25 @@
 <script setup>
 import { NButton } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
-import { current, disable, enable, support } from "../push.js";
+import { current, disable, enable, pushState, support } from "../push.js";
 
 const props = defineProps({ placement: { type: String, default: "bottom" } });
 const HIDE = "push_prompt_hidden";
 const can = ref(support());
-const on = ref(false);
+const on = computed({ get: () => pushState.on, set: (v) => { pushState.on = v; } });
 const busy = ref(false);
 const msg = ref("");
-const checked = ref(false);
+const checked = computed(() => pushState.checked);
 const hidden = ref(false);
 try { hidden.value = localStorage.getItem(HIDE) === "1"; } catch { /* 略過 */ }
 const showTop = computed(() => checked.value && !on.value && !hidden.value && (can.value.ok || /加入主畫面/.test(can.value.why)));
 
 onMounted(async () => {
+  if (pushState.checked) return;
   if (can.value.ok) {
     try { on.value = !!(await current()); } catch { /* 還沒註冊好 */ }
   }
-  checked.value = true;
+  pushState.checked = true;
 });
 
 function dismiss() {

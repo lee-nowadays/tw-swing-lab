@@ -71,31 +71,49 @@ def parse_disposal(payload: dict) -> dict[str, dict]:
     return out
 
 
-def fetch(http) -> tuple[dict[str, dict], list[str]]:
-    """抓四份名單；處置蓋過注意。抓不到的那份記在 notes，不影響其他。"""
+def fetch(http) -> tuple[dict[str, dict], list[str], set[str]]:
+    """抓四份名單；處置蓋過注意。回傳 (名單, 抓不到的說明, 抓不到的是哪幾種 {"notice","disposal"})。"""
     items: dict[str, dict] = {}
-    notes = []
-    for url, parse in ((TWSE_NOTICE, parse_notice), (TPEX_NOTICE, parse_notice),
-                       (TWSE_PUNISH, parse_disposal), (TPEX_PUNISH, parse_disposal)):
+    notes, failed = [], set()
+    for url, parse, kind in ((TWSE_NOTICE, parse_notice, "notice"), (TPEX_NOTICE, parse_notice, "notice"),
+                             (TWSE_PUNISH, parse_disposal, "disposal"), (TPEX_PUNISH, parse_disposal, "disposal")):
         try:
-            items.update(parse(http.json(url)))
+            for sid, v in parse(http.json(url)).items():
+                if kind == "notice" and items.get(sid, {}).get("kind") == "disposal":
+                    continue
+                items[sid] = v
         except Exception as err:  # noqa: BLE001
             notes.append(f"注意股、處置股名單沒抓到一份：{err}")
-    return items, notes
+            failed.add(kind)
+    return items, notes, failed
 
 
 def update(engine, http, day: str) -> str:
-    items, notes = fetch(http)
+    """有一份沒抓到時，那一種沿用上次的（處置期間還沒過的處置股不會因為一次沒抓到就消失；審查 12/23）。"""
+    items, notes, failed = fetch(http)
     if not items and notes:
         return "；".join(notes)
+    if failed:
+        old = (db.get_kv(engine, KV_KEY, {}) or {}).get("items") or {}
+        for sid, v in old.items():
+            if v.get("kind") in failed and sid not in items:
+                if v["kind"] == "disposal" and v.get("until") and v["until"] < day:
+                    continue
+                items[sid] = v
     db.set_kv(engine, KV_KEY, {"date": day, "items": items})
     n_d = sum(1 for v in items.values() if v["kind"] == "disposal")
     return f"注意股 {len(items) - n_d} 檔、處置股 {n_d} 檔" + (f"（{'；'.join(notes)}）" if notes else "")
 
 
-def flags(engine) -> dict[str, dict]:
+def flags(engine, today: str | None = None) -> dict[str, dict]:
+    """注意股沒有結束日：名單不是 today 這天的就不算注意股（一直抓不到時不會永遠掛著）。處置股看自己的結束日。"""
     v = db.get_kv(engine, KV_KEY, {}) or {}
-    return v.get("items") or {} if isinstance(v, dict) else {}
+    if not isinstance(v, dict):
+        return {}
+    items = v.get("items") or {}
+    if today and v.get("date") and v["date"] < today:
+        items = {k: x for k, x in items.items() if x.get("kind") == "disposal"}
+    return items
 
 
 def label(item: dict | None, today: str | None = None) -> str | None:

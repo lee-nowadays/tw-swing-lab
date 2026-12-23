@@ -1048,14 +1048,14 @@ def stock_page(sid: str):
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
         raise HTTPException(404, "找不到這檔股票的資料")
-    out["attention"] = attention.label(attention.flags(e).get(sid), out.get("date"))
+    out["attention"] = attention.label(attention.flags(e, out.get("date")).get(sid), out.get("date"))
     return out
 
 
 def with_attention(e, picks: list[dict], day: str) -> list[dict]:
     """個股候選加上注意股、處置股的一句（12/23）；名單讀不到就不加。"""
     try:
-        f = attention.flags(e)
+        f = attention.flags(e, day)
     except Exception:  # noqa: BLE001
         return picks
     for p in picks:

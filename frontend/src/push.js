@@ -1,6 +1,10 @@
 // 手機推播（使用者 12/23）：台股燈號、ETF 換檔規則、QQQ 規則有變的那天推一則通知。
 // iPhone 要 iOS 16.4 以上，而且要先「加入主畫面」、從主畫面的圖示打開才能開通知。
+import { reactive } from "vue";
 import { api } from "./api.js";
+
+// 今天頁上下兩張開關共用同一個狀態（審查 12/23）
+export const pushState = reactive({ on: false, checked: false });
 
 export function keyBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
