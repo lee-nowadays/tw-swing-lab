@@ -1,0 +1,4677 @@
+{
+ "meta": {
+  "generated": "2026-12-23",
+  "window": [
+   "2016-01-04",
+   "2026-12-16"
+  ],
+  "oos_from": "2022-01-01",
+  "costs": {
+   "tw_buy": 0.0018549999999999999,
+   "tw_sell": 0.002855,
+   "us_side": 0.001,
+   "fx_retail": 0.001,
+   "fx_desk": 0.0001,
+   "fwd": 0.0002,
+   "roll_per_year": 0.0012
+  },
+  "limits": {
+   "fx_open": 0.5,
+   "dur": 5.0,
+   "var": 0.04,
+   "var_n": 60,
+   "mtd": -0.08,
+   "tol": 0.1
+  },
+  "trade_stop_D11": 0.03,
+  "twd_rate": "央行重貼現率−1.2%（下限0.05%），近似",
+  "runtime_sec": 27.7
+ },
+ "fx_taiex_link": {
+  "months": 131,
+  "corr_same_month": -0.468,
+  "corr_fx_then_next_month_taiex": 0.01,
+  "corr_same_month_is": -0.433,
+  "corr_same_month_oos": -0.5,
+  "corr_next_is": 0.114,
+  "corr_next_oos": -0.04,
+  "usdtwd_cagr_2016_on": -0.1,
+  "avg_carry_by_year": {
+   "2016": 0.06,
+   "2017": 0.77,
+   "2018": 1.77,
+   "2019": 1.88,
+   "2020": 0.26,
+   "2021": -0.0,
+   "2022": 1.82,
+   "2023": 4.44,
+   "2024": 4.19,
+   "2025": 3.26,
+   "2026": 2.97
+  }
+ },
+ "results": {
+  "B1 0050 抱著": {
+   "desc": "基準",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 21.59,
+     "mdd": -34.0,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 19.83,
+     "mdd": -28.2,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 23.79,
+     "mdd": -34.0,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 21.59,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 100.0
+    },
+    "var95_1d": 1.87,
+    "worst_month": -14.1,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 19.6,
+     "2017": 18.1,
+     "2018": -4.9,
+     "2019": 33.5,
+     "2020": 31.1,
+     "2021": 21.9,
+     "2022": -21.4,
+     "2023": 27.5,
+     "2024": 48.6,
+     "2025": 36.9,
+     "2026": 34.5
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 17.51,
+     "mdd": -33.6,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 17.55,
+     "mdd": -18.6,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 17.47,
+     "mdd": -33.6,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": 16.75,
+    "trades_per_year": 2.7,
+    "time_in_market": 94.5,
+    "avg_weight": {
+     "CASH": 5.6,
+     "0050": 94.4
+    },
+    "var95_1d": 1.7,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 17,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    },
+    "yearly": {
+     "2016": 12.9,
+     "2017": 18.1,
+     "2018": -6.2,
+     "2019": 33.5,
+     "2020": 35.7,
+     "2021": 13.2,
+     "2022": -15.4,
+     "2023": 27.5,
+     "2024": 36.8,
+     "2025": 12.8,
+     "2026": 28.6
+    }
+   }
+  },
+  "B2 網站台股規則": {
+   "desc": "基準",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 35.66,
+     "mdd": -45.2,
+     "sharpe": 1.06
+    },
+    "is": {
+     "cagr": 37.57,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 33.35,
+     "mdd": -45.2,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": 34.81,
+    "trades_per_year": 1.3,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 20.3,
+     "00631L": 79.7
+    },
+    "var95_1d": 3.13,
+    "worst_month": -22.8,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 24.9,
+     "2017": 39.8,
+     "2018": -3.2,
+     "2019": 53.4,
+     "2020": 52.4,
+     "2021": 62.2,
+     "2022": -27.3,
+     "2023": 51.1,
+     "2024": 59.0,
+     "2025": 56.7,
+     "2026": 42.7
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 27.91,
+     "mdd": -45.7,
+     "sharpe": 1.01
+    },
+    "is": {
+     "cagr": 35.73,
+     "mdd": -24.3,
+     "sharpe": 1.34
+    },
+    "oos": {
+     "cagr": 18.9,
+     "mdd": -45.7,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": 28.43,
+    "trades_per_year": 6.4,
+    "time_in_market": 90.0,
+    "avg_weight": {
+     "CASH": 13.4,
+     "0050": 16.4,
+     "00631L": 70.2
+    },
+    "var95_1d": 2.57,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L3": {
+      "days": 339,
+      "episodes": 21
+     },
+     "L4": {
+      "days": 24,
+      "episodes": 24
+     }
+    },
+    "yearly": {
+     "2016": 20.3,
+     "2017": 39.8,
+     "2018": 0.5,
+     "2019": 55.8,
+     "2020": 64.0,
+     "2021": 37.3,
+     "2022": -22.6,
+     "2023": 47.1,
+     "2024": 19.7,
+     "2025": 32.9,
+     "2026": 25.2
+    }
+   }
+  },
+  "B3 QQQ 抱著（台幣）": {
+   "desc": "基準",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 18.49,
+     "mdd": -28.4,
+     "sharpe": 0.86
+    },
+    "is": {
+     "cagr": 21.54,
+     "mdd": -28.4,
+     "sharpe": 1.02
+    },
+    "oos": {
+     "cagr": 14.84,
+     "mdd": -27.4,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": 18.49,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 100.0
+    },
+    "var95_1d": 2.29,
+    "worst_month": -13.8,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 4.6,
+     "2017": 22.0,
+     "2018": 1.9,
+     "2019": 36.3,
+     "2020": 38.7,
+     "2021": 26.8,
+     "2022": -25.7,
+     "2023": 55.3,
+     "2024": 34.7,
+     "2025": 15.1,
+     "2026": 7.5
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.68,
+     "mdd": -40.7,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 20.71,
+     "mdd": -18.5,
+     "sharpe": 1.15
+    },
+    "oos": {
+     "cagr": 3.51,
+     "mdd": -40.3,
+     "sharpe": 0.27
+    },
+    "cagr_cost2x": 11.94,
+    "trades_per_year": 3.0,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.8,
+     "QQQ_U": 47.0,
+     "QQQ_H": 46.2
+    },
+    "var95_1d": 2.0,
+    "worst_month": -13.1,
+    "limit_fires": {
+     "L1": {
+      "days": 2504,
+      "episodes": 16
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    },
+    "yearly": {
+     "2016": 4.0,
+     "2017": 26.5,
+     "2018": -5.6,
+     "2019": 38.3,
+     "2020": 36.3,
+     "2021": 27.8,
+     "2022": -38.9,
+     "2023": 52.0,
+     "2024": 28.0,
+     "2025": -0.3,
+     "2026": -0.7
+    }
+   }
+  },
+  "B4 QQQ 200 日線（台幣，跌破抱美元國庫券）": {
+   "desc": "基準",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 15.55,
+     "mdd": -23.6,
+     "sharpe": 0.94
+    },
+    "is": {
+     "cagr": 13.94,
+     "mdd": -23.6,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 17.56,
+     "mdd": -18.8,
+     "sharpe": 1.09
+    },
+    "cagr_cost2x": 15.01,
+    "trades_per_year": 4.6,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 82.1,
+     "BILL_U": 17.9
+    },
+    "var95_1d": 1.67,
+    "worst_month": -15.5,
+    "limit_fires": {},
+    "yearly": {
+     "2016": -6.3,
+     "2017": 22.0,
+     "2018": 3.5,
+     "2019": 13.9,
+     "2020": 25.2,
+     "2021": 26.8,
+     "2022": 0.1,
+     "2023": 35.6,
+     "2024": 34.7,
+     "2025": 8.2,
+     "2026": 8.7
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 13.97,
+     "mdd": -18.5,
+     "sharpe": 0.9
+    },
+    "is": {
+     "cagr": 13.98,
+     "mdd": -18.5,
+     "sharpe": 0.89
+    },
+    "oos": {
+     "cagr": 13.94,
+     "mdd": -15.3,
+     "sharpe": 0.92
+    },
+    "cagr_cost2x": 13.24,
+    "trades_per_year": 5.0,
+    "time_in_market": 97.5,
+    "avg_weight": {
+     "CASH": 3.6,
+     "QQQ_U": 40.2,
+     "QQQ_H": 39.8,
+     "BILL_U": 8.3,
+     "BILL_H": 8.1
+    },
+    "var95_1d": 1.66,
+    "worst_month": -10.8,
+    "limit_fires": {
+     "L1": {
+      "days": 2593,
+      "episodes": 7
+     },
+     "L3": {
+      "days": 81,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 6,
+      "episodes": 6
+     }
+    },
+    "yearly": {
+     "2016": -5.3,
+     "2017": 26.5,
+     "2018": -3.0,
+     "2019": 14.2,
+     "2020": 26.5,
+     "2021": 27.8,
+     "2022": -3.8,
+     "2023": 32.6,
+     "2024": 27.9,
+     "2025": 7.5,
+     "2026": 5.6
+    }
+   }
+  },
+  "D01 台幣強弱濾網": {
+   "desc": "USD/TWD<60日線→00631L，否則0050",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 25.65,
+     "mdd": -43.9,
+     "sharpe": 0.93
+    },
+    "is": {
+     "cagr": 20.1,
+     "mdd": -37.1,
+     "sharpe": 0.81
+    },
+    "oos": {
+     "cagr": 32.83,
+     "mdd": -37.9,
+     "sharpe": 1.07
+    },
+    "cagr_cost2x": 17.46,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 51.7,
+     "00631L": 48.3
+    },
+    "var95_1d": 2.65,
+    "worst_month": -20.0,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 15.9,
+     "2017": 13.5,
+     "2018": -17.4,
+     "2019": 32.6,
+     "2020": 77.9,
+     "2021": 13.4,
+     "2022": -26.8,
+     "2023": 37.4,
+     "2024": 53.9,
+     "2025": 64.1,
+     "2026": 50.9
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 16.83,
+     "mdd": -43.3,
+     "sharpe": 0.78
+    },
+    "is": {
+     "cagr": 16.93,
+     "mdd": -30.9,
+     "sharpe": 0.79
+    },
+    "oos": {
+     "cagr": 16.71,
+     "mdd": -37.5,
+     "sharpe": 0.76
+    },
+    "cagr_cost2x": 9.53,
+    "trades_per_year": 17.4,
+    "time_in_market": 90.9,
+    "avg_weight": {
+     "CASH": 13.1,
+     "0050": 45.9,
+     "00631L": 41.0
+    },
+    "var95_1d": 2.23,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 326,
+      "episodes": 29
+     },
+     "L4": {
+      "days": 24,
+      "episodes": 24
+     }
+    },
+    "yearly": {
+     "2016": 12.9,
+     "2017": 13.5,
+     "2018": -19.2,
+     "2019": 38.4,
+     "2020": 70.3,
+     "2021": 1.9,
+     "2022": -19.1,
+     "2023": 35.8,
+     "2024": 32.4,
+     "2025": 11.9,
+     "2026": 27.6
+    }
+   }
+  },
+  "D01 台幣強弱濾網 [均線20]": {
+   "desc": "",
+   "cell": "均線20",
+   "raw": {
+    "all": {
+     "cagr": 14.08,
+     "mdd": -52.1,
+     "sharpe": 0.59
+    },
+    "is": {
+     "cagr": 8.69,
+     "mdd": -52.1,
+     "sharpe": 0.45
+    },
+    "oos": {
+     "cagr": 21.1,
+     "mdd": -45.5,
+     "sharpe": 0.74
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 27.9,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 52.4,
+     "00631L": 47.6
+    },
+    "var95_1d": 2.61,
+    "worst_month": -30.3,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.25,
+     "mdd": -42.1,
+     "sharpe": 0.61
+    },
+    "is": {
+     "cagr": 12.2,
+     "mdd": -37.2,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 12.3,
+     "mdd": -42.1,
+     "sharpe": 0.59
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 30.4,
+    "time_in_market": 91.8,
+    "avg_weight": {
+     "CASH": 11.6,
+     "0050": 47.3,
+     "00631L": 41.1
+    },
+    "var95_1d": 2.24,
+    "worst_month": -16.9,
+    "limit_fires": {
+     "L3": {
+      "days": 297,
+      "episodes": 39
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "D01 台幣強弱濾網 [均線120]": {
+   "desc": "",
+   "cell": "均線120",
+   "raw": {
+    "all": {
+     "cagr": 26.04,
+     "mdd": -48.9,
+     "sharpe": 0.94
+    },
+    "is": {
+     "cagr": 25.53,
+     "mdd": -48.9,
+     "sharpe": 0.94
+    },
+    "oos": {
+     "cagr": 26.66,
+     "mdd": -36.8,
+     "sharpe": 0.93
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 8.9,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 47.4,
+     "00631L": 52.6
+    },
+    "var95_1d": 2.6,
+    "worst_month": -28.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 20.51,
+     "mdd": -43.3,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 23.44,
+     "mdd": -27.1,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 17.0,
+     "mdd": -37.9,
+     "sharpe": 0.77
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 12.2,
+    "time_in_market": 92.0,
+    "avg_weight": {
+     "CASH": 11.7,
+     "0050": 42.7,
+     "00631L": 45.6
+    },
+    "var95_1d": 2.25,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 309,
+      "episodes": 27
+     },
+     "L4": {
+      "days": 23,
+      "episodes": 23
+     }
+    }
+   }
+  },
+  "D02 現行規則＋匯率否決": {
+   "desc": "網站多頭且USD/TWD<60日線→00631L",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 22.86,
+     "mdd": -42.9,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 20.11,
+     "mdd": -36.7,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 26.33,
+     "mdd": -36.8,
+     "sharpe": 0.94
+    },
+    "cagr_cost2x": 16.2,
+    "trades_per_year": 11.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 59.0,
+     "00631L": 41.0
+    },
+    "var95_1d": 2.44,
+    "worst_month": -20.0,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 14.9,
+     "2017": 13.5,
+     "2018": -6.1,
+     "2019": 36.0,
+     "2020": 53.8,
+     "2021": 13.4,
+     "2022": -25.0,
+     "2023": 27.4,
+     "2024": 53.9,
+     "2025": 36.2,
+     "2026": 50.9
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 16.89,
+     "mdd": -43.5,
+     "sharpe": 0.79
+    },
+    "is": {
+     "cagr": 18.19,
+     "mdd": -26.8,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 15.31,
+     "mdd": -37.9,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 10.64,
+    "trades_per_year": 15.2,
+    "time_in_market": 92.0,
+    "avg_weight": {
+     "CASH": 10.5,
+     "0050": 53.1,
+     "00631L": 36.4
+    },
+    "var95_1d": 2.14,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 204,
+      "episodes": 21
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    },
+    "yearly": {
+     "2016": 12.1,
+     "2017": 13.5,
+     "2018": -8.3,
+     "2019": 36.0,
+     "2020": 63.7,
+     "2021": 1.9,
+     "2022": -19.3,
+     "2023": 27.4,
+     "2024": 32.4,
+     "2025": 12.9,
+     "2026": 27.6
+    }
+   }
+  },
+  "D02 現行規則＋匯率否決 [均線20]": {
+   "desc": "",
+   "cell": "均線20",
+   "raw": {
+    "all": {
+     "cagr": 13.59,
+     "mdd": -43.5,
+     "sharpe": 0.61
+    },
+    "is": {
+     "cagr": 11.27,
+     "mdd": -36.9,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 16.5,
+     "mdd": -36.5,
+     "sharpe": 0.66
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 24.4,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 60.0,
+     "00631L": 40.0
+    },
+    "var95_1d": 2.43,
+    "worst_month": -20.0,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.14,
+     "mdd": -40.9,
+     "sharpe": 0.61
+    },
+    "is": {
+     "cagr": 12.86,
+     "mdd": -31.6,
+     "sharpe": 0.66
+    },
+    "oos": {
+     "cagr": 11.26,
+     "mdd": -40.9,
+     "sharpe": 0.56
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 27.0,
+    "time_in_market": 92.5,
+    "avg_weight": {
+     "CASH": 9.3,
+     "0050": 54.7,
+     "00631L": 36.0
+    },
+    "var95_1d": 2.14,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 157,
+      "episodes": 26
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "D02 現行規則＋匯率否決 [均線120]": {
+   "desc": "",
+   "cell": "均線120",
+   "raw": {
+    "all": {
+     "cagr": 23.96,
+     "mdd": -41.7,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 25.57,
+     "mdd": -37.3,
+     "sharpe": 0.99
+    },
+    "oos": {
+     "cagr": 22.0,
+     "mdd": -36.8,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.6,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 53.9,
+     "00631L": 46.1
+    },
+    "var95_1d": 2.43,
+    "worst_month": -18.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 19.62,
+     "mdd": -43.3,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 22.5,
+     "mdd": -27.1,
+     "sharpe": 0.98
+    },
+    "oos": {
+     "cagr": 16.16,
+     "mdd": -38.3,
+     "sharpe": 0.74
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.2,
+    "time_in_market": 92.2,
+    "avg_weight": {
+     "CASH": 10.0,
+     "0050": 48.3,
+     "00631L": 41.7
+    },
+    "var95_1d": 2.17,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 205,
+      "episodes": 23
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "D03 現行規則＋資金外逃減碼": {
+   "desc": "USD/TWD 20日漲>2%→0050半＋現金半",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 30.56,
+     "mdd": -41.7,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 33.32,
+     "mdd": -37.3,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 27.25,
+     "mdd": -41.7,
+     "sharpe": 0.82
+    },
+    "cagr_cost2x": 26.87,
+    "trades_per_year": 9.5,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 3.5,
+     "0050": 20.9,
+     "00631L": 75.6
+    },
+    "var95_1d": 3.01,
+    "worst_month": -21.7,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 21.1,
+     "2017": 39.8,
+     "2018": -9.2,
+     "2019": 51.7,
+     "2020": 52.4,
+     "2021": 50.3,
+     "2022": -25.4,
+     "2023": 47.8,
+     "2024": 47.6,
+     "2025": 22.0,
+     "2026": 57.6
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 26.72,
+     "mdd": -46.6,
+     "sharpe": 1.0
+    },
+    "is": {
+     "cagr": 32.6,
+     "mdd": -24.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 19.85,
+     "mdd": -46.6,
+     "sharpe": 0.75
+    },
+    "cagr_cost2x": 22.78,
+    "trades_per_year": 11.5,
+    "time_in_market": 91.0,
+    "avg_weight": {
+     "CASH": 15.0,
+     "0050": 17.1,
+     "00631L": 67.9
+    },
+    "var95_1d": 2.53,
+    "worst_month": -16.7,
+    "limit_fires": {
+     "L3": {
+      "days": 321,
+      "episodes": 25
+     },
+     "L4": {
+      "days": 22,
+      "episodes": 22
+     }
+    },
+    "yearly": {
+     "2016": 20.0,
+     "2017": 39.8,
+     "2018": -5.2,
+     "2019": 55.8,
+     "2020": 64.0,
+     "2021": 27.3,
+     "2022": -20.9,
+     "2023": 44.7,
+     "2024": 15.3,
+     "2025": 15.0,
+     "2026": 55.2
+    }
+   }
+  },
+  "D03 現行規則＋資金外逃減碼 [門檻1.5%]": {
+   "desc": "",
+   "cell": "門檻1.5%",
+   "raw": {
+    "all": {
+     "cagr": 29.63,
+     "mdd": -42.9,
+     "sharpe": 0.98
+    },
+    "is": {
+     "cagr": 30.37,
+     "mdd": -37.3,
+     "sharpe": 1.1
+    },
+    "oos": {
+     "cagr": 28.71,
+     "mdd": -42.9,
+     "sharpe": 0.89
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 12.1,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 6.3,
+     "0050": 22.2,
+     "00631L": 71.5
+    },
+    "var95_1d": 2.85,
+    "worst_month": -21.6,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 25.2,
+     "mdd": -52.3,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 30.3,
+     "mdd": -26.2,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 19.2,
+     "mdd": -52.3,
+     "sharpe": 0.75
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.9,
+    "time_in_market": 91.9,
+    "avg_weight": {
+     "CASH": 16.4,
+     "0050": 18.7,
+     "00631L": 64.9
+    },
+    "var95_1d": 2.45,
+    "worst_month": -16.7,
+    "limit_fires": {
+     "L3": {
+      "days": 300,
+      "episodes": 25
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    }
+   }
+  },
+  "D03 現行規則＋資金外逃減碼 [門檻3.0%]": {
+   "desc": "",
+   "cell": "門檻3.0%",
+   "raw": {
+    "all": {
+     "cagr": 36.63,
+     "mdd": -38.9,
+     "sharpe": 1.08
+    },
+    "is": {
+     "cagr": 37.57,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 35.48,
+     "mdd": -38.9,
+     "sharpe": 0.95
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 0.6,
+     "0050": 20.2,
+     "00631L": 79.3
+    },
+    "var95_1d": 3.12,
+    "worst_month": -21.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 29.53,
+     "mdd": -45.7,
+     "sharpe": 1.07
+    },
+    "is": {
+     "cagr": 35.73,
+     "mdd": -24.3,
+     "sharpe": 1.34
+    },
+    "oos": {
+     "cagr": 22.28,
+     "mdd": -45.7,
+     "sharpe": 0.81
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.7,
+    "time_in_market": 90.1,
+    "avg_weight": {
+     "CASH": 13.8,
+     "0050": 16.2,
+     "00631L": 70.0
+    },
+    "var95_1d": 2.56,
+    "worst_month": -16.7,
+    "limit_fires": {
+     "L3": {
+      "days": 337,
+      "episodes": 21
+     },
+     "L4": {
+      "days": 24,
+      "episodes": 24
+     }
+    }
+   }
+  },
+  "D04 QQQ 全避險抱著": {
+   "desc": "QQQ 100% 遠期全避險（交易室）",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 15.94,
+     "mdd": -36.2,
+     "sharpe": 0.76
+    },
+    "is": {
+     "cagr": 24.11,
+     "mdd": -28.6,
+     "sharpe": 1.1
+    },
+    "oos": {
+     "cagr": 6.61,
+     "mdd": -36.0,
+     "sharpe": 0.39
+    },
+    "cagr_cost2x": 15.79,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_H": 100.0
+    },
+    "var95_1d": 2.27,
+    "worst_month": -14.1,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 6.7,
+     "2017": 31.0,
+     "2018": -3.3,
+     "2019": 37.0,
+     "2020": 47.7,
+     "2021": 28.8,
+     "2022": -34.4,
+     "2023": 48.6,
+     "2024": 20.7,
+     "2025": 16.7,
+     "2026": -1.5
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 10.63,
+     "mdd": -48.0,
+     "sharpe": 0.62
+    },
+    "is": {
+     "cagr": 22.8,
+     "mdd": -18.4,
+     "sharpe": 1.24
+    },
+    "oos": {
+     "cagr": -2.71,
+     "mdd": -47.7,
+     "sharpe": -0.02
+    },
+    "cagr_cost2x": 9.99,
+    "trades_per_year": 3.8,
+    "time_in_market": 93.2,
+    "avg_weight": {
+     "CASH": 7.8,
+     "QQQ_H": 92.2
+    },
+    "var95_1d": 2.01,
+    "worst_month": -12.8,
+    "limit_fires": {
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    },
+    "yearly": {
+     "2016": 7.6,
+     "2017": 31.0,
+     "2018": -7.9,
+     "2019": 40.8,
+     "2020": 40.5,
+     "2021": 28.8,
+     "2022": -46.4,
+     "2023": 48.6,
+     "2024": 20.7,
+     "2025": -2.1,
+     "2026": -6.7
+    }
+   }
+  },
+  "D05 QQQ 選擇性避險": {
+   "desc": "USD/TWD<60日線全避險，否則不避險（交易室）",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 19.2,
+     "mdd": -30.0,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 22.32,
+     "mdd": -30.0,
+     "sharpe": 1.04
+    },
+    "oos": {
+     "cagr": 15.46,
+     "mdd": -28.2,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": 18.78,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 51.7,
+     "QQQ_H": 48.3
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.1,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 4.9,
+     "2017": 26.2,
+     "2018": 0.9,
+     "2019": 35.1,
+     "2020": 43.9,
+     "2021": 24.5,
+     "2022": -26.3,
+     "2023": 59.4,
+     "2024": 28.6,
+     "2025": 26.0,
+     "2026": 3.7
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.76,
+     "mdd": -40.2,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 20.93,
+     "mdd": -19.1,
+     "sharpe": 1.15
+    },
+    "oos": {
+     "cagr": 3.45,
+     "mdd": -39.8,
+     "sharpe": 0.27
+    },
+    "cagr_cost2x": 12.11,
+    "trades_per_year": 16.9,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.6,
+     "QQQ_U": 24.0,
+     "QQQ_H": 69.4
+    },
+    "var95_1d": 2.02,
+    "worst_month": -13.0,
+    "limit_fires": {
+     "L1": {
+      "days": 1264,
+      "episodes": 84
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    },
+    "yearly": {
+     "2016": 4.3,
+     "2017": 28.6,
+     "2018": -5.7,
+     "2019": 37.8,
+     "2020": 37.1,
+     "2021": 26.6,
+     "2022": -38.3,
+     "2023": 54.0,
+     "2024": 24.6,
+     "2025": 1.8,
+     "2026": -2.6
+    }
+   }
+  },
+  "D05 QQQ 選擇性避險 [均線20]": {
+   "desc": "",
+   "cell": "均線20",
+   "raw": {
+    "all": {
+     "cagr": 19.0,
+     "mdd": -29.1,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 22.06,
+     "mdd": -29.1,
+     "sharpe": 1.04
+    },
+    "oos": {
+     "cagr": 15.34,
+     "mdd": -27.4,
+     "sharpe": 0.71
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 27.9,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 52.4,
+     "QQQ_H": 47.6
+    },
+    "var95_1d": 2.26,
+    "worst_month": -14.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.63,
+     "mdd": -39.6,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 20.96,
+     "mdd": -18.7,
+     "sharpe": 1.15
+    },
+    "oos": {
+     "cagr": 3.15,
+     "mdd": -39.2,
+     "sharpe": 0.25
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 29.8,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.6,
+     "QQQ_U": 24.2,
+     "QQQ_H": 69.2
+    },
+    "var95_1d": 2.01,
+    "worst_month": -13.0,
+    "limit_fires": {
+     "L1": {
+      "days": 1285,
+      "episodes": 152
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    }
+   }
+  },
+  "D05 QQQ 選擇性避險 [均線120]": {
+   "desc": "",
+   "cell": "均線120",
+   "raw": {
+    "all": {
+     "cagr": 18.85,
+     "mdd": -29.0,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 23.93,
+     "mdd": -28.6,
+     "sharpe": 1.1
+    },
+    "oos": {
+     "cagr": 12.88,
+     "mdd": -28.6,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 8.9,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 47.4,
+     "QQQ_H": 52.6
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.7,
+     "mdd": -40.3,
+     "sharpe": 0.71
+    },
+    "is": {
+     "cagr": 21.79,
+     "mdd": -18.4,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 2.44,
+     "mdd": -40.0,
+     "sharpe": 0.22
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.1,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.7,
+     "QQQ_U": 21.9,
+     "QQQ_H": 71.4
+    },
+    "var95_1d": 2.02,
+    "worst_month": -13.0,
+    "limit_fires": {
+     "L1": {
+      "days": 1153,
+      "episodes": 54
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    }
+   }
+  },
+  "D06 現行規則＋美債利率衝擊": {
+   "desc": "網站多頭且IEF 60日報酬≥−3%→00631L",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 31.58,
+     "mdd": -45.4,
+     "sharpe": 0.99
+    },
+    "is": {
+     "cagr": 34.55,
+     "mdd": -37.3,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 28.0,
+     "mdd": -45.4,
+     "sharpe": 0.82
+    },
+    "cagr_cost2x": 26.25,
+    "trades_per_year": 8.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 30.0,
+     "00631L": 70.0
+    },
+    "var95_1d": 2.92,
+    "worst_month": -22.8,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 23.0,
+     "2017": 36.7,
+     "2018": -4.0,
+     "2019": 53.4,
+     "2020": 52.4,
+     "2021": 49.3,
+     "2022": -30.0,
+     "2023": 45.5,
+     "2024": 47.5,
+     "2025": 55.9,
+     "2026": 37.3
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 22.02,
+     "mdd": -51.5,
+     "sharpe": 0.86
+    },
+    "is": {
+     "cagr": 29.33,
+     "mdd": -30.3,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 13.58,
+     "mdd": -51.5,
+     "sharpe": 0.57
+    },
+    "cagr_cost2x": 16.46,
+    "trades_per_year": 12.9,
+    "time_in_market": 90.6,
+    "avg_weight": {
+     "CASH": 12.4,
+     "0050": 25.6,
+     "00631L": 62.0
+    },
+    "var95_1d": 2.46,
+    "worst_month": -26.9,
+    "limit_fires": {
+     "L3": {
+      "days": 274,
+      "episodes": 26
+     },
+     "L4": {
+      "days": 24,
+      "episodes": 24
+     }
+    },
+    "yearly": {
+     "2016": 18.4,
+     "2017": 36.7,
+     "2018": 0.7,
+     "2019": 55.8,
+     "2020": 64.0,
+     "2021": 7.4,
+     "2022": -25.4,
+     "2023": 45.5,
+     "2024": 6.9,
+     "2025": 32.1,
+     "2026": 19.2
+    }
+   }
+  },
+  "D06 現行規則＋美債利率衝擊 [門檻-2%]": {
+   "desc": "",
+   "cell": "門檻-2%",
+   "raw": {
+    "all": {
+     "cagr": 30.53,
+     "mdd": -42.1,
+     "sharpe": 0.99
+    },
+    "is": {
+     "cagr": 32.54,
+     "mdd": -38.2,
+     "sharpe": 1.22
+    },
+    "oos": {
+     "cagr": 28.1,
+     "mdd": -42.1,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 9.1,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 35.8,
+     "00631L": 64.2
+    },
+    "var95_1d": 2.86,
+    "worst_month": -21.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 23.18,
+     "mdd": -46.5,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 28.32,
+     "mdd": -25.2,
+     "sharpe": 1.17
+    },
+    "oos": {
+     "cagr": 17.13,
+     "mdd": -46.5,
+     "sharpe": 0.68
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 12.8,
+    "time_in_market": 91.5,
+    "avg_weight": {
+     "CASH": 11.3,
+     "0050": 31.6,
+     "00631L": 57.1
+    },
+    "var95_1d": 2.41,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L3": {
+      "days": 245,
+      "episodes": 23
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "D06 現行規則＋美債利率衝擊 [門檻-4%]": {
+   "desc": "",
+   "cell": "門檻-4%",
+   "raw": {
+    "all": {
+     "cagr": 31.51,
+     "mdd": -46.1,
+     "sharpe": 0.97
+    },
+    "is": {
+     "cagr": 32.94,
+     "mdd": -37.3,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 29.76,
+     "mdd": -46.1,
+     "sharpe": 0.84
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.1,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 25.0,
+     "00631L": 75.0
+    },
+    "var95_1d": 3.13,
+    "worst_month": -22.8,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 24.33,
+     "mdd": -47.5,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 31.52,
+     "mdd": -24.3,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 16.02,
+     "mdd": -47.5,
+     "sharpe": 0.63
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 9.8,
+    "time_in_market": 90.2,
+    "avg_weight": {
+     "CASH": 13.2,
+     "0050": 20.9,
+     "00631L": 65.9
+    },
+    "var95_1d": 2.57,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L3": {
+      "days": 313,
+      "episodes": 24
+     },
+     "L4": {
+      "days": 24,
+      "episodes": 24
+     }
+    }
+   }
+  },
+  "D07 現行規則＋空頭抱美元利差": {
+   "desc": "空頭時利差>1%且美元趨勢向上→美元國庫券",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 38.64,
+     "mdd": -43.1,
+     "sharpe": 1.15
+    },
+    "is": {
+     "cagr": 36.62,
+     "mdd": -37.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 41.18,
+     "mdd": -43.1,
+     "sharpe": 1.08
+    },
+    "cagr_cost2x": 37.24,
+    "trades_per_year": 2.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 10.2,
+     "00631L": 79.7,
+     "BILL_U": 10.1
+    },
+    "var95_1d": 2.99,
+    "worst_month": -27.4,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 24.9,
+     "2017": 39.8,
+     "2018": 3.5,
+     "2019": 37.9,
+     "2020": 52.4,
+     "2021": 62.2,
+     "2022": -18.1,
+     "2023": 51.1,
+     "2024": 59.0,
+     "2025": 71.5,
+     "2026": 51.5
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 31.09,
+     "mdd": -37.2,
+     "sharpe": 1.12
+    },
+    "is": {
+     "cagr": 33.52,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 28.16,
+     "mdd": -37.2,
+     "sharpe": 0.96
+    },
+    "cagr_cost2x": 31.64,
+    "trades_per_year": 7.1,
+    "time_in_market": 91.4,
+    "avg_weight": {
+     "CASH": 12.1,
+     "0050": 8.7,
+     "00631L": 70.2,
+     "BILL_U": 4.6,
+     "BILL_H": 4.5
+    },
+    "var95_1d": 2.45,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 241,
+      "episodes": 10
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    },
+    "yearly": {
+     "2016": 20.3,
+     "2017": 39.8,
+     "2018": 1.7,
+     "2019": 40.0,
+     "2020": 64.0,
+     "2021": 37.3,
+     "2022": -21.9,
+     "2023": 47.1,
+     "2024": 19.7,
+     "2025": 69.8,
+     "2026": 38.5
+    }
+   }
+  },
+  "D07 現行規則＋空頭抱美元利差 [利差0.5%]": {
+   "desc": "",
+   "cell": "利差0.5%",
+   "raw": {
+    "all": {
+     "cagr": 39.48,
+     "mdd": -43.1,
+     "sharpe": 1.17
+    },
+    "is": {
+     "cagr": 36.62,
+     "mdd": -37.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 43.08,
+     "mdd": -43.1,
+     "sharpe": 1.12
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 8.7,
+     "00631L": 79.7,
+     "BILL_U": 11.6
+    },
+    "var95_1d": 2.99,
+    "worst_month": -27.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 31.76,
+     "mdd": -37.2,
+     "sharpe": 1.14
+    },
+    "is": {
+     "cagr": 33.52,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 29.62,
+     "mdd": -37.2,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.1,
+    "time_in_market": 91.4,
+    "avg_weight": {
+     "CASH": 12.1,
+     "0050": 7.2,
+     "00631L": 70.2,
+     "BILL_U": 5.4,
+     "BILL_H": 5.2
+    },
+    "var95_1d": 2.45,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 281,
+      "episodes": 10
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "D07 現行規則＋空頭抱美元利差 [利差2.0%]": {
+   "desc": "",
+   "cell": "利差2.0%",
+   "raw": {
+    "all": {
+     "cagr": 37.08,
+     "mdd": -43.1,
+     "sharpe": 1.12
+    },
+    "is": {
+     "cagr": 36.62,
+     "mdd": -37.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 37.66,
+     "mdd": -43.1,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.8,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 11.3,
+     "00631L": 79.7,
+     "BILL_U": 9.1
+    },
+    "var95_1d": 3.01,
+    "worst_month": -27.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 30.44,
+     "mdd": -37.2,
+     "sharpe": 1.1
+    },
+    "is": {
+     "cagr": 33.52,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 26.73,
+     "mdd": -37.2,
+     "sharpe": 0.92
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.5,
+    "time_in_market": 91.1,
+    "avg_weight": {
+     "CASH": 12.3,
+     "0050": 9.5,
+     "00631L": 70.2,
+     "BILL_U": 4.0,
+     "BILL_H": 3.9
+    },
+    "var95_1d": 2.46,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 213,
+      "episodes": 11
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "D08 台幣計價股債風險平價": {
+   "desc": "0050＋IEF（台幣）波動度倒數，月再平衡",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 6.83,
+     "mdd": -15.8,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 5.92,
+     "mdd": -9.0,
+     "sharpe": 0.92
+    },
+    "oos": {
+     "cagr": 7.96,
+     "mdd": -14.4,
+     "sharpe": 0.87
+    },
+    "cagr_cost2x": 6.62,
+    "trades_per_year": 10.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 30.6,
+     "IEF_U": 69.4
+    },
+    "var95_1d": 0.75,
+    "worst_month": -5.9,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 5.7,
+     "2017": 3.0,
+     "2018": 2.0,
+     "2019": 16.3,
+     "2020": 7.1,
+     "2021": 1.0,
+     "2022": -10.2,
+     "2023": 11.6,
+     "2024": 17.6,
+     "2025": 11.0,
+     "2026": 9.8
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.63,
+     "mdd": -17.5,
+     "sharpe": 0.9
+    },
+    "is": {
+     "cagr": 6.41,
+     "mdd": -9.2,
+     "sharpe": 1.05
+    },
+    "oos": {
+     "cagr": 6.91,
+     "mdd": -16.6,
+     "sharpe": 0.8
+    },
+    "cagr_cost2x": 6.44,
+    "trades_per_year": 11.4,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 4.9,
+     "0050": 30.7,
+     "IEF_U": 46.7,
+     "IEF_H": 17.7
+    },
+    "var95_1d": 0.71,
+    "worst_month": -5.3,
+    "limit_fires": {
+     "L1": {
+      "days": 2660,
+      "episodes": 1
+     },
+     "L2": {
+      "days": 1596,
+      "episodes": 11
+     }
+    },
+    "yearly": {
+     "2016": 5.8,
+     "2017": 4.4,
+     "2018": 0.5,
+     "2019": 15.8,
+     "2020": 9.7,
+     "2021": 1.8,
+     "2022": -11.9,
+     "2023": 11.4,
+     "2024": 15.3,
+     "2025": 13.1,
+     "2026": 7.1
+    }
+   }
+  },
+  "D08 台幣計價股債風險平價 [回看20]": {
+   "desc": "",
+   "cell": "回看20",
+   "raw": {
+    "all": {
+     "cagr": 6.57,
+     "mdd": -15.5,
+     "sharpe": 0.84
+    },
+    "is": {
+     "cagr": 5.57,
+     "mdd": -9.4,
+     "sharpe": 0.85
+    },
+    "oos": {
+     "cagr": 7.81,
+     "mdd": -14.4,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.5,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 31.3,
+     "IEF_U": 68.7
+    },
+    "var95_1d": 0.76,
+    "worst_month": -6.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.46,
+     "mdd": -17.2,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 6.16,
+     "mdd": -9.6,
+     "sharpe": 0.99
+    },
+    "oos": {
+     "cagr": 6.84,
+     "mdd": -16.5,
+     "sharpe": 0.8
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 12.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 5.1,
+     "0050": 31.3,
+     "IEF_U": 46.5,
+     "IEF_H": 17.1
+    },
+    "var95_1d": 0.72,
+    "worst_month": -5.3,
+    "limit_fires": {
+     "L1": {
+      "days": 2520,
+      "episodes": 6
+     },
+     "L2": {
+      "days": 1576,
+      "episodes": 27
+     }
+    }
+   }
+  },
+  "D08 台幣計價股債風險平價 [回看120]": {
+   "desc": "",
+   "cell": "回看120",
+   "raw": {
+    "all": {
+     "cagr": 6.97,
+     "mdd": -15.4,
+     "sharpe": 0.9
+    },
+    "is": {
+     "cagr": 5.72,
+     "mdd": -9.5,
+     "sharpe": 0.89
+    },
+    "oos": {
+     "cagr": 8.53,
+     "mdd": -14.6,
+     "sharpe": 0.93
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 8.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 30.5,
+     "IEF_U": 69.5
+    },
+    "var95_1d": 0.75,
+    "worst_month": -5.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.65,
+     "mdd": -17.1,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 6.13,
+     "mdd": -9.7,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 7.31,
+     "mdd": -16.8,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 10.3,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 4.6,
+     "0050": 30.5,
+     "IEF_U": 46.9,
+     "IEF_H": 18.0
+    },
+    "var95_1d": 0.72,
+    "worst_month": -5.3,
+    "limit_fires": {
+     "L1": {
+      "days": 2660,
+      "episodes": 1
+     },
+     "L2": {
+      "days": 1617,
+      "episodes": 6
+     }
+    }
+   }
+  },
+  "D09 槓桿版風險平價": {
+   "desc": "00631L＋IEF（台幣）波動度倒數，月再平衡",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 7.77,
+     "mdd": -16.5,
+     "sharpe": 0.85
+    },
+    "is": {
+     "cagr": 7.43,
+     "mdd": -10.9,
+     "sharpe": 0.96
+    },
+    "oos": {
+     "cagr": 8.19,
+     "mdd": -16.0,
+     "sharpe": 0.78
+    },
+    "cagr_cost2x": 7.6,
+    "trades_per_year": 9.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.2,
+     "IEF_U": 80.8
+    },
+    "var95_1d": 0.89,
+    "worst_month": -6.7,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 6.6,
+     "2017": 4.6,
+     "2018": 2.1,
+     "2019": 19.9,
+     "2020": 8.2,
+     "2021": 2.7,
+     "2022": -11.0,
+     "2023": 16.2,
+     "2024": 17.0,
+     "2025": 10.7,
+     "2026": 8.3
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.58,
+     "mdd": -18.7,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 6.8,
+     "mdd": -10.8,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 6.31,
+     "mdd": -18.6,
+     "sharpe": 0.68
+    },
+    "cagr_cost2x": 6.39,
+    "trades_per_year": 11.3,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 14.6,
+     "00631L": 19.2,
+     "IEF_U": 41.2,
+     "IEF_H": 25.1
+    },
+    "var95_1d": 0.81,
+    "worst_month": -8.1,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    },
+    "yearly": {
+     "2016": 7.6,
+     "2017": 7.4,
+     "2018": -0.1,
+     "2019": 18.4,
+     "2020": 3.1,
+     "2021": 4.1,
+     "2022": -13.1,
+     "2023": 15.0,
+     "2024": 13.5,
+     "2025": 12.4,
+     "2026": 4.8
+    }
+   }
+  },
+  "D09 槓桿版風險平價 [回看20]": {
+   "desc": "",
+   "cell": "回看20",
+   "raw": {
+    "all": {
+     "cagr": 7.84,
+     "mdd": -15.8,
+     "sharpe": 0.85
+    },
+    "is": {
+     "cagr": 7.34,
+     "mdd": -11.4,
+     "sharpe": 0.92
+    },
+    "oos": {
+     "cagr": 8.45,
+     "mdd": -15.8,
+     "sharpe": 0.8
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 10.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.9,
+     "IEF_U": 80.1
+    },
+    "var95_1d": 0.92,
+    "worst_month": -7.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.79,
+     "mdd": -18.5,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 6.85,
+     "mdd": -11.5,
+     "sharpe": 0.97
+    },
+    "oos": {
+     "cagr": 6.71,
+     "mdd": -18.5,
+     "sharpe": 0.71
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 12.2,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 14.1,
+     "00631L": 19.9,
+     "IEF_U": 41.5,
+     "IEF_H": 24.6
+    },
+    "var95_1d": 0.82,
+    "worst_month": -8.6,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 2507,
+      "episodes": 8
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    }
+   }
+  },
+  "D09 槓桿版風險平價 [回看120]": {
+   "desc": "",
+   "cell": "回看120",
+   "raw": {
+    "all": {
+     "cagr": 7.71,
+     "mdd": -16.8,
+     "sharpe": 0.85
+    },
+    "is": {
+     "cagr": 7.02,
+     "mdd": -11.9,
+     "sharpe": 0.9
+    },
+    "oos": {
+     "cagr": 8.56,
+     "mdd": -16.2,
+     "sharpe": 0.82
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.8,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.0,
+     "IEF_U": 81.0
+    },
+    "var95_1d": 0.88,
+    "worst_month": -6.5,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 6.35,
+     "mdd": -18.7,
+     "sharpe": 0.79
+    },
+    "is": {
+     "cagr": 6.26,
+     "mdd": -12.1,
+     "sharpe": 0.92
+    },
+    "oos": {
+     "cagr": 6.47,
+     "mdd": -18.7,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 10.7,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 14.8,
+     "00631L": 18.9,
+     "IEF_U": 41.0,
+     "IEF_H": 25.3
+    },
+    "var95_1d": 0.78,
+    "worst_month": -9.3,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    }
+   }
+  },
+  "D10 股債相關係數切換": {
+   "desc": "D09；相關>0時債券改美元國庫券",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 6.86,
+     "mdd": -15.5,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 7.21,
+     "mdd": -10.9,
+     "sharpe": 0.95
+    },
+    "oos": {
+     "cagr": 6.43,
+     "mdd": -15.5,
+     "sharpe": 0.7
+    },
+    "cagr_cost2x": 6.48,
+    "trades_per_year": 9.5,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.3,
+     "IEF_U": 54.5,
+     "BILL_U": 26.2
+    },
+    "var95_1d": 0.82,
+    "worst_month": -6.7,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 6.6,
+     "2017": 4.6,
+     "2018": 3.6,
+     "2019": 19.9,
+     "2020": 8.7,
+     "2021": -0.5,
+     "2022": -9.7,
+     "2023": 13.6,
+     "2024": 13.1,
+     "2025": 7.1,
+     "2026": 8.1
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 5.83,
+     "mdd": -16.9,
+     "sharpe": 0.78
+    },
+    "is": {
+     "cagr": 6.45,
+     "mdd": -10.8,
+     "sharpe": 0.97
+    },
+    "oos": {
+     "cagr": 5.08,
+     "mdd": -16.7,
+     "sharpe": 0.61
+    },
+    "cagr_cost2x": 5.42,
+    "trades_per_year": 11.2,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 9.7,
+     "00631L": 19.2,
+     "IEF_U": 28.0,
+     "IEF_H": 16.8,
+     "BILL_U": 16.0,
+     "BILL_H": 10.2
+    },
+    "var95_1d": 0.75,
+    "worst_month": -8.1,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 1798,
+      "episodes": 16
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    },
+    "yearly": {
+     "2016": 7.6,
+     "2017": 7.4,
+     "2018": 1.0,
+     "2019": 18.4,
+     "2020": 3.0,
+     "2021": 1.2,
+     "2022": -12.0,
+     "2023": 12.7,
+     "2024": 10.5,
+     "2025": 9.6,
+     "2026": 5.2
+    }
+   }
+  },
+  "D10 股債相關係數切換 [門檻-0.2]": {
+   "desc": "",
+   "cell": "門檻-0.2",
+   "raw": {
+    "all": {
+     "cagr": 9.28,
+     "mdd": -13.8,
+     "sharpe": 1.15
+    },
+    "is": {
+     "cagr": 7.21,
+     "mdd": -10.9,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 11.87,
+     "mdd": -13.8,
+     "sharpe": 1.3
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 9.5,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.2,
+     "IEF_U": 18.0,
+     "BILL_U": 62.8
+    },
+    "var95_1d": 0.74,
+    "worst_month": -4.9,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 7.84,
+     "mdd": -11.6,
+     "sharpe": 1.07
+    },
+    "is": {
+     "cagr": 6.34,
+     "mdd": -10.8,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 9.71,
+     "mdd": -11.6,
+     "sharpe": 1.16
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.0,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 3.2,
+     "00631L": 19.2,
+     "IEF_U": 9.4,
+     "IEF_H": 5.4,
+     "BILL_U": 38.6,
+     "BILL_H": 24.2
+    },
+    "var95_1d": 0.67,
+    "worst_month": -8.1,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 596,
+      "episodes": 12
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    }
+   }
+  },
+  "D10 股債相關係數切換 [門檻+0.2]": {
+   "desc": "",
+   "cell": "門檻+0.2",
+   "raw": {
+    "all": {
+     "cagr": 6.89,
+     "mdd": -15.3,
+     "sharpe": 0.78
+    },
+    "is": {
+     "cagr": 7.23,
+     "mdd": -10.9,
+     "sharpe": 0.94
+    },
+    "oos": {
+     "cagr": 6.46,
+     "mdd": -15.0,
+     "sharpe": 0.65
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 9.8,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 19.3,
+     "IEF_U": 71.9,
+     "BILL_U": 8.8
+    },
+    "var95_1d": 0.87,
+    "worst_month": -6.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 5.84,
+     "mdd": -18.0,
+     "sharpe": 0.75
+    },
+    "is": {
+     "cagr": 6.67,
+     "mdd": -10.8,
+     "sharpe": 0.99
+    },
+    "oos": {
+     "cagr": 4.83,
+     "mdd": -18.0,
+     "sharpe": 0.55
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.4,
+    "time_in_market": 99.7,
+    "avg_weight": {
+     "CASH": 13.0,
+     "00631L": 19.2,
+     "IEF_U": 36.6,
+     "IEF_H": 22.3,
+     "BILL_U": 5.5,
+     "BILL_H": 3.4
+    },
+    "var95_1d": 0.79,
+    "worst_month": -8.1,
+    "limit_fires": {
+     "L1": {
+      "days": 2651,
+      "episodes": 2
+     },
+     "L2": {
+      "days": 2359,
+      "episodes": 10
+     },
+     "L4": {
+      "days": 1,
+      "episodes": 1
+     }
+    }
+   }
+  },
+  "D11 美元利差部位": {
+   "desc": "利差>1%且美元趨勢向上→美元國庫券，否則台幣現金；停損3%",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 2.58,
+     "mdd": -5.2,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 0.92,
+     "mdd": -1.9,
+     "sharpe": 0.47
+    },
+    "oos": {
+     "cagr": 4.66,
+     "mdd": -5.2,
+     "sharpe": 1.3
+    },
+    "cagr_cost2x": 2.04,
+    "trades_per_year": 5.2,
+    "time_in_market": 39.1,
+    "avg_weight": {
+     "CASH": 60.9,
+     "BILL_U": 39.1
+    },
+    "var95_1d": 0.26,
+    "worst_month": -3.2,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 0.3,
+     "2017": 0.2,
+     "2018": 5.3,
+     "2019": -0.4,
+     "2020": 0.1,
+     "2021": 0.0,
+     "2022": 5.1,
+     "2023": 5.2,
+     "2024": 5.2,
+     "2025": 2.8,
+     "2026": 3.7
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 1.16,
+     "mdd": -2.9,
+     "sharpe": 0.8
+    },
+    "is": {
+     "cagr": 0.29,
+     "mdd": -2.1,
+     "sharpe": 0.29
+    },
+    "oos": {
+     "cagr": 2.24,
+     "mdd": -2.9,
+     "sharpe": 1.21
+    },
+    "cagr_cost2x": 0.56,
+    "trades_per_year": 5.2,
+    "time_in_market": 39.1,
+    "avg_weight": {
+     "CASH": 60.9,
+     "BILL_U": 19.8,
+     "BILL_H": 19.3
+    },
+    "var95_1d": 0.13,
+    "worst_month": -1.7,
+    "limit_fires": {
+     "L1": {
+      "days": 1041,
+      "episodes": 28
+     }
+    },
+    "yearly": {
+     "2016": 0.3,
+     "2017": 0.2,
+     "2018": 2.4,
+     "2019": -1.2,
+     "2020": 0.1,
+     "2021": 0.0,
+     "2022": 2.5,
+     "2023": 2.8,
+     "2024": 2.6,
+     "2025": 1.5,
+     "2026": 1.2
+    }
+   }
+  },
+  "D11 美元利差部位 [利差0.5%]": {
+   "desc": "",
+   "cell": "利差0.5%",
+   "raw": {
+    "all": {
+     "cagr": 2.56,
+     "mdd": -5.2,
+     "sharpe": 0.89
+    },
+    "is": {
+     "cagr": 0.55,
+     "mdd": -2.1,
+     "sharpe": 0.28
+    },
+    "oos": {
+     "cagr": 5.1,
+     "mdd": -5.2,
+     "sharpe": 1.37
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 6.0,
+    "time_in_market": 41.2,
+    "avg_weight": {
+     "CASH": 58.8,
+     "BILL_U": 41.2
+    },
+    "var95_1d": 0.27,
+    "worst_month": -3.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 1.11,
+     "mdd": -2.9,
+     "sharpe": 0.74
+    },
+    "is": {
+     "cagr": 0.02,
+     "mdd": -2.1,
+     "sharpe": 0.03
+    },
+    "oos": {
+     "cagr": 2.46,
+     "mdd": -2.9,
+     "sharpe": 1.28
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 6.0,
+    "time_in_market": 41.2,
+    "avg_weight": {
+     "CASH": 58.8,
+     "BILL_U": 20.9,
+     "BILL_H": 20.3
+    },
+    "var95_1d": 0.14,
+    "worst_month": -1.7,
+    "limit_fires": {
+     "L1": {
+      "days": 1098,
+      "episodes": 32
+     }
+    }
+   }
+  },
+  "D11 美元利差部位 [利差2.0%]": {
+   "desc": "",
+   "cell": "利差2.0%",
+   "raw": {
+    "all": {
+     "cagr": 2.1,
+     "mdd": -5.2,
+     "sharpe": 0.84
+    },
+    "is": {
+     "cagr": 0.36,
+     "mdd": -1.9,
+     "sharpe": 0.3
+    },
+    "oos": {
+     "cagr": 4.29,
+     "mdd": -5.2,
+     "sharpe": 1.21
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.8,
+    "time_in_market": 31.7,
+    "avg_weight": {
+     "CASH": 68.3,
+     "BILL_U": 31.7
+    },
+    "var95_1d": 0.22,
+    "worst_month": -3.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 0.89,
+     "mdd": -2.9,
+     "sharpe": 0.69
+    },
+    "is": {
+     "cagr": -0.02,
+     "mdd": -2.1,
+     "sharpe": -0.03
+    },
+    "oos": {
+     "cagr": 2.03,
+     "mdd": -2.9,
+     "sharpe": 1.11
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.8,
+    "time_in_market": 31.7,
+    "avg_weight": {
+     "CASH": 68.3,
+     "BILL_U": 16.1,
+     "BILL_H": 15.6
+    },
+    "var95_1d": 0.11,
+    "worst_month": -1.7,
+    "limit_fires": {
+     "L1": {
+      "days": 844,
+      "episodes": 31
+     }
+    }
+   }
+  },
+  "D12 匯率決定台美市場": {
+   "desc": "台幣弱勢且QQQ>200日線→QQQ，否則網站台股規則",
+   "cell": "主格",
+   "raw": {
+    "all": {
+     "cagr": 21.14,
+     "mdd": -45.6,
+     "sharpe": 0.82
+    },
+    "is": {
+     "cagr": 19.05,
+     "mdd": -45.6,
+     "sharpe": 0.78
+    },
+    "oos": {
+     "cagr": 23.77,
+     "mdd": -38.6,
+     "sharpe": 0.87
+    },
+    "cagr_cost2x": 13.51,
+    "trades_per_year": 14.8,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 19.0,
+     "00631L": 42.4,
+     "QQQ_U": 38.6
+    },
+    "var95_1d": 2.58,
+    "worst_month": -20.6,
+    "limit_fires": {},
+    "yearly": {
+     "2016": 15.6,
+     "2017": 12.2,
+     "2018": 3.1,
+     "2019": 15.2,
+     "2020": 32.0,
+     "2021": 35.9,
+     "2022": -27.2,
+     "2023": 58.6,
+     "2024": 26.3,
+     "2025": 19.4,
+     "2026": 57.4
+    }
+   },
+   "limited": {
+    "all": {
+     "cagr": 15.9,
+     "mdd": -37.5,
+     "sharpe": 0.74
+    },
+    "is": {
+     "cagr": 19.55,
+     "mdd": -26.6,
+     "sharpe": 0.87
+    },
+    "oos": {
+     "cagr": 11.56,
+     "mdd": -34.8,
+     "sharpe": 0.59
+    },
+    "cagr_cost2x": 8.92,
+    "trades_per_year": 16.8,
+    "time_in_market": 92.5,
+    "avg_weight": {
+     "CASH": 10.2,
+     "0050": 14.9,
+     "00631L": 38.2,
+     "QQQ_U": 18.5,
+     "QQQ_H": 18.2
+    },
+    "var95_1d": 2.22,
+    "worst_month": -14.9,
+    "limit_fires": {
+     "L1": {
+      "days": 976,
+      "episodes": 68
+     },
+     "L3": {
+      "days": 216,
+      "episodes": 23
+     },
+     "L4": {
+      "days": 17,
+      "episodes": 17
+     }
+    },
+    "yearly": {
+     "2016": 10.8,
+     "2017": 13.8,
+     "2018": 4.2,
+     "2019": 12.0,
+     "2020": 52.8,
+     "2021": 25.7,
+     "2022": -22.6,
+     "2023": 53.0,
+     "2024": 21.1,
+     "2025": 4.5,
+     "2026": 12.0
+    }
+   }
+  },
+  "D12 匯率決定台美市場 [均線20]": {
+   "desc": "",
+   "cell": "均線20",
+   "raw": {
+    "all": {
+     "cagr": 10.75,
+     "mdd": -45.9,
+     "sharpe": 0.51
+    },
+    "is": {
+     "cagr": 11.7,
+     "mdd": -45.9,
+     "sharpe": 0.55
+    },
+    "oos": {
+     "cagr": 9.58,
+     "mdd": -38.9,
+     "sharpe": 0.46
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 27.3,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 18.6,
+     "00631L": 41.6,
+     "QQQ_U": 39.8
+    },
+    "var95_1d": 2.68,
+    "worst_month": -21.0,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 7.13,
+     "mdd": -36.1,
+     "sharpe": 0.41
+    },
+    "is": {
+     "cagr": 12.49,
+     "mdd": -35.6,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 0.88,
+     "mdd": -36.1,
+     "sharpe": 0.16
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 28.7,
+    "time_in_market": 91.2,
+    "avg_weight": {
+     "CASH": 10.7,
+     "0050": 14.3,
+     "00631L": 37.5,
+     "QQQ_U": 18.8,
+     "QQQ_H": 18.7
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.9,
+    "limit_fires": {
+     "L1": {
+      "days": 999,
+      "episodes": 129
+     },
+     "L3": {
+      "days": 175,
+      "episodes": 28
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "D12 匯率決定台美市場 [均線120]": {
+   "desc": "",
+   "cell": "均線120",
+   "raw": {
+    "all": {
+     "cagr": 23.0,
+     "mdd": -38.6,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 26.25,
+     "mdd": -37.3,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 19.12,
+     "mdd": -38.6,
+     "sharpe": 0.75
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 10.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 19.0,
+     "00631L": 47.4,
+     "QQQ_U": 33.6
+    },
+    "var95_1d": 2.54,
+    "worst_month": -18.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 17.74,
+     "mdd": -40.4,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 22.47,
+     "mdd": -26.0,
+     "sharpe": 0.96
+    },
+    "oos": {
+     "cagr": 12.16,
+     "mdd": -34.8,
+     "sharpe": 0.61
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 13.1,
+    "time_in_market": 93.6,
+    "avg_weight": {
+     "CASH": 8.8,
+     "0050": 14.9,
+     "00631L": 43.4,
+     "QQQ_U": 16.6,
+     "QQQ_H": 16.3
+    },
+    "var95_1d": 2.23,
+    "worst_month": -14.9,
+    "limit_fires": {
+     "L1": {
+      "days": 875,
+      "episodes": 47
+     },
+     "L3": {
+      "days": 211,
+      "episodes": 24
+     },
+     "L4": {
+      "days": 17,
+      "episodes": 17
+     }
+    }
+   }
+  },
+  "S D04 [台幣利率=0]": {
+   "desc": "",
+   "cell": "台幣利率=0",
+   "raw": {
+    "all": {
+     "cagr": 15.48,
+     "mdd": -36.4,
+     "sharpe": 0.74
+    },
+    "is": {
+     "cagr": 23.92,
+     "mdd": -28.6,
+     "sharpe": 1.09
+    },
+    "oos": {
+     "cagr": 5.88,
+     "mdd": -36.1,
+     "sharpe": 0.36
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_H": 100.0
+    },
+    "var95_1d": 2.27,
+    "worst_month": -14.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 10.19,
+     "mdd": -48.1,
+     "sharpe": 0.6
+    },
+    "is": {
+     "cagr": 22.6,
+     "mdd": -18.4,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": -3.38,
+     "mdd": -47.8,
+     "sharpe": -0.06
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 3.8,
+    "time_in_market": 93.2,
+    "avg_weight": {
+     "CASH": 7.8,
+     "QQQ_H": 92.2
+    },
+    "var95_1d": 2.01,
+    "worst_month": -12.8,
+    "limit_fires": {
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    }
+   }
+  },
+  "S D05 [台幣利率=0]": {
+   "desc": "",
+   "cell": "台幣利率=0",
+   "raw": {
+    "all": {
+     "cagr": 19.02,
+     "mdd": -30.0,
+     "sharpe": 0.88
+    },
+    "is": {
+     "cagr": 22.2,
+     "mdd": -30.0,
+     "sharpe": 1.04
+    },
+    "oos": {
+     "cagr": 15.21,
+     "mdd": -28.2,
+     "sharpe": 0.71
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 51.7,
+     "QQQ_H": 48.3
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 12.2,
+     "mdd": -40.3,
+     "sharpe": 0.69
+    },
+    "is": {
+     "cagr": 20.78,
+     "mdd": -19.2,
+     "sharpe": 1.15
+    },
+    "oos": {
+     "cagr": 2.48,
+     "mdd": -39.9,
+     "sharpe": 0.22
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 17.1,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.7,
+     "QQQ_U": 23.9,
+     "QQQ_H": 69.3
+    },
+    "var95_1d": 2.02,
+    "worst_month": -13.0,
+    "limit_fires": {
+     "L1": {
+      "days": 1262,
+      "episodes": 85
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 16,
+      "episodes": 16
+     }
+    }
+   }
+  },
+  "S D04 [台幣利率=重貼現率]": {
+   "desc": "",
+   "cell": "台幣利率=重貼現率",
+   "raw": {
+    "all": {
+     "cagr": 17.37,
+     "mdd": -35.5,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 25.61,
+     "mdd": -28.5,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 7.96,
+     "mdd": -35.2,
+     "sharpe": 0.44
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_H": 100.0
+    },
+    "var95_1d": 2.27,
+    "worst_month": -14.0,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 11.49,
+     "mdd": -49.0,
+     "sharpe": 0.66
+    },
+    "is": {
+     "cagr": 23.96,
+     "mdd": -18.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": -2.15,
+     "mdd": -48.8,
+     "sharpe": 0.0
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 3.6,
+    "time_in_market": 93.3,
+    "avg_weight": {
+     "CASH": 7.7,
+     "QQQ_H": 92.3
+    },
+    "var95_1d": 2.03,
+    "worst_month": -12.7,
+    "limit_fires": {
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 18,
+      "episodes": 18
+     }
+    }
+   }
+  },
+  "S D05 [台幣利率=重貼現率]": {
+   "desc": "",
+   "cell": "台幣利率=重貼現率",
+   "raw": {
+    "all": {
+     "cagr": 19.91,
+     "mdd": -29.9,
+     "sharpe": 0.92
+    },
+    "is": {
+     "cagr": 23.26,
+     "mdd": -29.9,
+     "sharpe": 1.08
+    },
+    "oos": {
+     "cagr": 15.91,
+     "mdd": -28.1,
+     "sharpe": 0.74
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 51.7,
+     "QQQ_H": 48.3
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.0,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 13.82,
+     "mdd": -39.6,
+     "sharpe": 0.76
+    },
+    "is": {
+     "cagr": 22.15,
+     "mdd": -19.1,
+     "sharpe": 1.21
+    },
+    "oos": {
+     "cagr": 4.34,
+     "mdd": -39.3,
+     "sharpe": 0.31
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 16.9,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.6,
+     "QQQ_U": 23.9,
+     "QQQ_H": 69.4
+    },
+    "var95_1d": 2.01,
+    "worst_month": -12.9,
+    "limit_fires": {
+     "L1": {
+      "days": 1264,
+      "episodes": 84
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 15,
+      "episodes": 15
+     }
+    }
+   }
+  },
+  "S D04 [避險基差+1%]": {
+   "desc": "",
+   "cell": "避險基差+1%",
+   "raw": {
+    "all": {
+     "cagr": 14.74,
+     "mdd": -36.9,
+     "sharpe": 0.72
+    },
+    "is": {
+     "cagr": 22.84,
+     "mdd": -28.7,
+     "sharpe": 1.05
+    },
+    "oos": {
+     "cagr": 5.5,
+     "mdd": -36.6,
+     "sharpe": 0.34
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 0.0,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_H": 100.0
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 9.58,
+     "mdd": -48.4,
+     "sharpe": 0.57
+    },
+    "is": {
+     "cagr": 21.62,
+     "mdd": -18.4,
+     "sharpe": 1.18
+    },
+    "oos": {
+     "cagr": -3.62,
+     "mdd": -48.1,
+     "sharpe": -0.07
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 3.8,
+    "time_in_market": 93.2,
+    "avg_weight": {
+     "CASH": 7.8,
+     "QQQ_H": 92.2
+    },
+    "var95_1d": 2.02,
+    "worst_month": -12.8,
+    "limit_fires": {
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    }
+   }
+  },
+  "S D05 [避險基差+1%]": {
+   "desc": "",
+   "cell": "避險基差+1%",
+   "raw": {
+    "all": {
+     "cagr": 18.59,
+     "mdd": -30.0,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 21.51,
+     "mdd": -30.0,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 15.08,
+     "mdd": -28.2,
+     "sharpe": 0.71
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 51.7,
+     "QQQ_H": 48.3
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.1,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 11.71,
+     "mdd": -40.5,
+     "sharpe": 0.67
+    },
+    "is": {
+     "cagr": 19.97,
+     "mdd": -19.2,
+     "sharpe": 1.11
+    },
+    "oos": {
+     "cagr": 2.31,
+     "mdd": -40.1,
+     "sharpe": 0.21
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 17.1,
+    "time_in_market": 94.1,
+    "avg_weight": {
+     "CASH": 6.7,
+     "QQQ_U": 23.9,
+     "QQQ_H": 69.3
+    },
+    "var95_1d": 2.02,
+    "worst_month": -13.0,
+    "limit_fires": {
+     "L1": {
+      "days": 1262,
+      "episodes": 85
+     },
+     "L3": {
+      "days": 92,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 16,
+      "episodes": 16
+     }
+    }
+   }
+  },
+  "S D07 [台幣利率=0]": {
+   "desc": "",
+   "cell": "台幣利率=0",
+   "raw": {
+    "all": {
+     "cagr": 37.97,
+     "mdd": -43.1,
+     "sharpe": 1.14
+    },
+    "is": {
+     "cagr": 36.62,
+     "mdd": -37.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 39.66,
+     "mdd": -43.1,
+     "sharpe": 1.06
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 9.7,
+     "00631L": 79.7,
+     "BILL_U": 10.7
+    },
+    "var95_1d": 2.99,
+    "worst_month": -27.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 30.4,
+     "mdd": -37.2,
+     "sharpe": 1.1
+    },
+    "is": {
+     "cagr": 33.5,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 26.68,
+     "mdd": -37.2,
+     "sharpe": 0.93
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.1,
+    "time_in_market": 91.4,
+    "avg_weight": {
+     "CASH": 12.1,
+     "0050": 8.1,
+     "00631L": 70.2,
+     "BILL_U": 4.8,
+     "BILL_H": 4.7
+    },
+    "var95_1d": 2.45,
+    "worst_month": -27.1,
+    "limit_fires": {
+     "L1": {
+      "days": 256,
+      "episodes": 10
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "S D11 [台幣利率=0]": {
+   "desc": "",
+   "cell": "台幣利率=0",
+   "raw": {
+    "all": {
+     "cagr": 2.12,
+     "mdd": -5.3,
+     "sharpe": 0.75
+    },
+    "is": {
+     "cagr": 0.46,
+     "mdd": -2.1,
+     "sharpe": 0.24
+    },
+    "oos": {
+     "cagr": 4.2,
+     "mdd": -5.3,
+     "sharpe": 1.15
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 6.2,
+    "time_in_market": 40.3,
+    "avg_weight": {
+     "CASH": 59.7,
+     "BILL_U": 40.3
+    },
+    "var95_1d": 0.27,
+    "worst_month": -3.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 0.68,
+     "mdd": -3.2,
+     "sharpe": 0.46
+    },
+    "is": {
+     "cagr": -0.12,
+     "mdd": -2.1,
+     "sharpe": -0.11
+    },
+    "oos": {
+     "cagr": 1.67,
+     "mdd": -3.2,
+     "sharpe": 0.89
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 6.2,
+    "time_in_market": 40.3,
+    "avg_weight": {
+     "CASH": 59.7,
+     "BILL_U": 20.4,
+     "BILL_H": 19.8
+    },
+    "var95_1d": 0.14,
+    "worst_month": -1.7,
+    "limit_fires": {
+     "L1": {
+      "days": 1072,
+      "episodes": 33
+     }
+    }
+   }
+  },
+  "S D07 [台幣利率=重貼現率]": {
+   "desc": "",
+   "cell": "台幣利率=重貼現率",
+   "raw": {
+    "all": {
+     "cagr": 35.74,
+     "mdd": -43.1,
+     "sharpe": 1.08
+    },
+    "is": {
+     "cagr": 34.18,
+     "mdd": -37.3,
+     "sharpe": 1.19
+    },
+    "oos": {
+     "cagr": 37.69,
+     "mdd": -43.1,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 3.1,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 14.2,
+     "00631L": 79.7,
+     "BILL_U": 6.2
+    },
+    "var95_1d": 3.02,
+    "worst_month": -27.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 30.12,
+     "mdd": -37.2,
+     "sharpe": 1.09
+    },
+    "is": {
+     "cagr": 32.52,
+     "mdd": -24.3,
+     "sharpe": 1.25
+    },
+    "oos": {
+     "cagr": 27.21,
+     "mdd": -37.2,
+     "sharpe": 0.94
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.8,
+    "time_in_market": 91.1,
+    "avg_weight": {
+     "CASH": 12.3,
+     "0050": 11.8,
+     "00631L": 70.2,
+     "BILL_U": 2.9,
+     "BILL_H": 2.8
+    },
+    "var95_1d": 2.46,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 153,
+      "episodes": 11
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "S D11 [台幣利率=重貼現率]": {
+   "desc": "",
+   "cell": "台幣利率=重貼現率",
+   "raw": {
+    "all": {
+     "cagr": 2.65,
+     "mdd": -5.2,
+     "sharpe": 1.1
+    },
+    "is": {
+     "cagr": 1.0,
+     "mdd": -2.6,
+     "sharpe": 1.38
+    },
+    "oos": {
+     "cagr": 4.72,
+     "mdd": -5.2,
+     "sharpe": 1.33
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.2,
+    "time_in_market": 27.5,
+    "avg_weight": {
+     "CASH": 72.5,
+     "BILL_U": 27.5
+    },
+    "var95_1d": 0.19,
+    "worst_month": -3.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 1.81,
+     "mdd": -2.7,
+     "sharpe": 1.43
+    },
+    "is": {
+     "cagr": 0.95,
+     "mdd": -2.3,
+     "sharpe": 2.21
+    },
+    "oos": {
+     "cagr": 2.88,
+     "mdd": -2.7,
+     "sharpe": 1.57
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.2,
+    "time_in_market": 27.5,
+    "avg_weight": {
+     "CASH": 72.5,
+     "BILL_U": 13.9,
+     "BILL_H": 13.6
+    },
+    "var95_1d": 0.11,
+    "worst_month": -1.6,
+    "limit_fires": {
+     "L1": {
+      "days": 732,
+      "episodes": 28
+     }
+    }
+   }
+  },
+  "S D07 [交易室換匯成本0.01%]": {
+   "desc": "",
+   "cell": "交易室換匯成本",
+   "raw": {
+    "all": {
+     "cagr": 38.87,
+     "mdd": -43.0,
+     "sharpe": 1.16
+    },
+    "is": {
+     "cagr": 36.87,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 41.37,
+     "mdd": -43.0,
+     "sharpe": 1.09
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 10.2,
+     "00631L": 79.7,
+     "BILL_U": 10.1
+    },
+    "var95_1d": 2.99,
+    "worst_month": -27.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 31.3,
+     "mdd": -37.2,
+     "sharpe": 1.13
+    },
+    "is": {
+     "cagr": 33.81,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 28.28,
+     "mdd": -37.2,
+     "sharpe": 0.97
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 7.1,
+    "time_in_market": 91.4,
+    "avg_weight": {
+     "CASH": 12.1,
+     "0050": 8.7,
+     "00631L": 70.2,
+     "BILL_U": 4.6,
+     "BILL_H": 4.5
+    },
+    "var95_1d": 2.45,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 241,
+      "episodes": 10
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "S D11 [交易室換匯成本0.01%]": {
+   "desc": "",
+   "cell": "交易室換匯成本",
+   "raw": {
+    "all": {
+     "cagr": 3.06,
+     "mdd": -5.1,
+     "sharpe": 1.09
+    },
+    "is": {
+     "cagr": 1.29,
+     "mdd": -1.8,
+     "sharpe": 0.66
+    },
+    "oos": {
+     "cagr": 5.28,
+     "mdd": -5.1,
+     "sharpe": 1.47
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.2,
+    "time_in_market": 39.1,
+    "avg_weight": {
+     "CASH": 60.9,
+     "BILL_U": 39.1
+    },
+    "var95_1d": 0.26,
+    "worst_month": -3.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 1.64,
+     "mdd": -2.7,
+     "sharpe": 1.14
+    },
+    "is": {
+     "cagr": 0.66,
+     "mdd": -0.9,
+     "sharpe": 0.66
+    },
+    "oos": {
+     "cagr": 2.85,
+     "mdd": -2.7,
+     "sharpe": 1.56
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.2,
+    "time_in_market": 39.1,
+    "avg_weight": {
+     "CASH": 60.9,
+     "BILL_U": 19.8,
+     "BILL_H": 19.3
+    },
+    "var95_1d": 0.13,
+    "worst_month": -1.7,
+    "limit_fires": {
+     "L1": {
+      "days": 1041,
+      "episodes": 28
+     }
+    }
+   }
+  },
+  "S D12 [交易室換匯成本0.01%]": {
+   "desc": "",
+   "cell": "交易室換匯成本",
+   "raw": {
+    "all": {
+     "cagr": 22.66,
+     "mdd": -44.2,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 20.67,
+     "mdd": -44.2,
+     "sharpe": 0.83
+    },
+    "oos": {
+     "cagr": 25.15,
+     "mdd": -38.4,
+     "sharpe": 0.91
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.8,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 19.0,
+     "00631L": 42.4,
+     "QQQ_U": 38.6
+    },
+    "var95_1d": 2.57,
+    "worst_month": -20.5,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 17.38,
+     "mdd": -36.6,
+     "sharpe": 0.8
+    },
+    "is": {
+     "cagr": 21.08,
+     "mdd": -25.6,
+     "sharpe": 0.92
+    },
+    "oos": {
+     "cagr": 12.97,
+     "mdd": -34.6,
+     "sharpe": 0.64
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 16.8,
+    "time_in_market": 92.7,
+    "avg_weight": {
+     "CASH": 10.0,
+     "0050": 14.9,
+     "00631L": 38.2,
+     "QQQ_U": 18.6,
+     "QQQ_H": 18.2
+    },
+    "var95_1d": 2.21,
+    "worst_month": -14.9,
+    "limit_fires": {
+     "L1": {
+      "days": 980,
+      "episodes": 68
+     },
+     "L3": {
+      "days": 216,
+      "episodes": 23
+     },
+     "L4": {
+      "days": 17,
+      "episodes": 17
+     }
+    }
+   }
+  },
+  "S B4 [交易室換匯成本0.01%]": {
+   "desc": "",
+   "cell": "交易室換匯成本",
+   "raw": {
+    "all": {
+     "cagr": 15.55,
+     "mdd": -23.6,
+     "sharpe": 0.94
+    },
+    "is": {
+     "cagr": 13.94,
+     "mdd": -23.6,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 17.56,
+     "mdd": -18.8,
+     "sharpe": 1.09
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 4.6,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "QQQ_U": 82.1,
+     "BILL_U": 17.9
+    },
+    "var95_1d": 1.67,
+    "worst_month": -15.5,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 14.09,
+     "mdd": -18.5,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 14.13,
+     "mdd": -18.5,
+     "sharpe": 0.89
+    },
+    "oos": {
+     "cagr": 14.04,
+     "mdd": -15.3,
+     "sharpe": 0.92
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.0,
+    "time_in_market": 97.5,
+    "avg_weight": {
+     "CASH": 3.6,
+     "QQQ_U": 40.2,
+     "QQQ_H": 39.8,
+     "BILL_U": 8.3,
+     "BILL_H": 8.1
+    },
+    "var95_1d": 1.66,
+    "worst_month": -10.7,
+    "limit_fires": {
+     "L1": {
+      "days": 2593,
+      "episodes": 7
+     },
+     "L3": {
+      "days": 81,
+      "episodes": 2
+     },
+     "L4": {
+      "days": 6,
+      "episodes": 6
+     }
+    }
+   }
+  },
+  "C D01 保守時點（匯率晚一天）": {
+   "desc": "",
+   "cell": "保守時點",
+   "raw": {
+    "all": {
+     "cagr": 25.04,
+     "mdd": -47.2,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 18.31,
+     "mdd": -47.2,
+     "sharpe": 0.74
+    },
+    "oos": {
+     "cagr": 33.86,
+     "mdd": -35.6,
+     "sharpe": 1.08
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 51.7,
+     "00631L": 48.3
+    },
+    "var95_1d": 2.7,
+    "worst_month": -29.9,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 17.88,
+     "mdd": -38.9,
+     "sharpe": 0.81
+    },
+    "is": {
+     "cagr": 18.49,
+     "mdd": -28.5,
+     "sharpe": 0.84
+    },
+    "oos": {
+     "cagr": 17.14,
+     "mdd": -36.9,
+     "sharpe": 0.77
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 18.5,
+    "time_in_market": 91.7,
+    "avg_weight": {
+     "CASH": 12.3,
+     "0050": 46.2,
+     "00631L": 41.5
+    },
+    "var95_1d": 2.28,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 334,
+      "episodes": 32
+     },
+     "L4": {
+      "days": 23,
+      "episodes": 23
+     }
+    }
+   }
+  },
+  "C D02 保守時點（匯率晚一天）": {
+   "desc": "",
+   "cell": "保守時點",
+   "raw": {
+    "all": {
+     "cagr": 22.7,
+     "mdd": -39.3,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 19.84,
+     "mdd": -39.3,
+     "sharpe": 0.82
+    },
+    "oos": {
+     "cagr": 26.32,
+     "mdd": -35.8,
+     "sharpe": 0.93
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.9,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 58.9,
+     "00631L": 41.1
+    },
+    "var95_1d": 2.46,
+    "worst_month": -19.5,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 17.36,
+     "mdd": -39.1,
+     "sharpe": 0.8
+    },
+    "is": {
+     "cagr": 18.61,
+     "mdd": -24.1,
+     "sharpe": 0.85
+    },
+    "oos": {
+     "cagr": 15.82,
+     "mdd": -37.3,
+     "sharpe": 0.74
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 15.9,
+    "time_in_market": 92.0,
+    "avg_weight": {
+     "CASH": 10.5,
+     "0050": 52.8,
+     "00631L": 36.8
+    },
+    "var95_1d": 2.15,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 205,
+      "episodes": 21
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "C D03 保守時點（匯率晚一天）": {
+   "desc": "",
+   "cell": "保守時點",
+   "raw": {
+    "all": {
+     "cagr": 33.6,
+     "mdd": -38.9,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 32.91,
+     "mdd": -37.3,
+     "sharpe": 1.16
+    },
+    "oos": {
+     "cagr": 34.47,
+     "mdd": -38.9,
+     "sharpe": 0.97
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 9.5,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "CASH": 3.5,
+     "0050": 20.9,
+     "00631L": 75.6
+    },
+    "var95_1d": 2.94,
+    "worst_month": -24.2,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 28.65,
+     "mdd": -46.1,
+     "sharpe": 1.06
+    },
+    "is": {
+     "cagr": 32.62,
+     "mdd": -24.3,
+     "sharpe": 1.26
+    },
+    "oos": {
+     "cagr": 23.93,
+     "mdd": -46.1,
+     "sharpe": 0.86
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.0,
+    "time_in_market": 90.6,
+    "avg_weight": {
+     "CASH": 15.2,
+     "0050": 16.9,
+     "00631L": 67.9
+    },
+    "var95_1d": 2.49,
+    "worst_month": -16.7,
+    "limit_fires": {
+     "L3": {
+      "days": 321,
+      "episodes": 23
+     },
+     "L4": {
+      "days": 21,
+      "episodes": 21
+     }
+    }
+   }
+  },
+  "C D01 故意前視（用成交日的紐約匯率）": {
+   "desc": "",
+   "cell": "故意前視",
+   "raw": {
+    "all": {
+     "cagr": 33.24,
+     "mdd": -37.4,
+     "sharpe": 1.13
+    },
+    "is": {
+     "cagr": 30.3,
+     "mdd": -32.3,
+     "sharpe": 1.13
+    },
+    "oos": {
+     "cagr": 36.96,
+     "mdd": -36.8,
+     "sharpe": 1.14
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 14.2,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 51.5,
+     "00631L": 48.5
+    },
+    "var95_1d": 2.61,
+    "worst_month": -15.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 20.33,
+     "mdd": -38.5,
+     "sharpe": 0.91
+    },
+    "is": {
+     "cagr": 23.16,
+     "mdd": -26.3,
+     "sharpe": 1.01
+    },
+    "oos": {
+     "cagr": 16.94,
+     "mdd": -37.7,
+     "sharpe": 0.78
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 18.2,
+    "time_in_market": 92.9,
+    "avg_weight": {
+     "CASH": 11.1,
+     "0050": 47.3,
+     "00631L": 41.6
+    },
+    "var95_1d": 2.26,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 336,
+      "episodes": 33
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "C D02 故意前視（用成交日的紐約匯率）": {
+   "desc": "",
+   "cell": "故意前視",
+   "raw": {
+    "all": {
+     "cagr": 27.92,
+     "mdd": -37.4,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 27.16,
+     "mdd": -32.3,
+     "sharpe": 1.07
+    },
+    "oos": {
+     "cagr": 28.85,
+     "mdd": -36.8,
+     "sharpe": 1.01
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 11.7,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "0050": 59.1,
+     "00631L": 40.9
+    },
+    "var95_1d": 2.41,
+    "worst_month": -15.7,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 19.07,
+     "mdd": -39.7,
+     "sharpe": 0.87
+    },
+    "is": {
+     "cagr": 22.46,
+     "mdd": -24.3,
+     "sharpe": 1.0
+    },
+    "oos": {
+     "cagr": 15.02,
+     "mdd": -38.1,
+     "sharpe": 0.72
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 15.5,
+    "time_in_market": 93.3,
+    "avg_weight": {
+     "CASH": 9.1,
+     "0050": 54.3,
+     "00631L": 36.6
+    },
+    "var95_1d": 2.15,
+    "worst_month": -14.7,
+    "limit_fires": {
+     "L3": {
+      "days": 203,
+      "episodes": 22
+     },
+     "L4": {
+      "days": 18,
+      "episodes": 18
+     }
+    }
+   }
+  },
+  "X D07 拆解：同條件但抱台幣現金": {
+   "desc": "",
+   "cell": "事後拆解",
+   "raw": {
+    "all": {
+     "cagr": 38.27,
+     "mdd": -43.0,
+     "sharpe": 1.14
+    },
+    "is": {
+     "cagr": 36.86,
+     "mdd": -37.3,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 40.04,
+     "mdd": -43.0,
+     "sharpe": 1.06
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 2.7,
+    "time_in_market": 89.9,
+    "avg_weight": {
+     "CASH": 10.1,
+     "0050": 10.2,
+     "00631L": 79.7
+    },
+    "var95_1d": 2.99,
+    "worst_month": -27.3,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 31.04,
+     "mdd": -37.2,
+     "sharpe": 1.12
+    },
+    "is": {
+     "cagr": 33.81,
+     "mdd": -24.3,
+     "sharpe": 1.29
+    },
+    "oos": {
+     "cagr": 27.71,
+     "mdd": -37.2,
+     "sharpe": 0.95
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 6.8,
+    "time_in_market": 82.3,
+    "avg_weight": {
+     "CASH": 21.1,
+     "0050": 8.7,
+     "00631L": 70.2
+    },
+    "var95_1d": 2.45,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 20,
+      "episodes": 20
+     }
+    }
+   }
+  },
+  "X D07 拆解：空頭一律抱美元國庫券": {
+   "desc": "",
+   "cell": "事後拆解",
+   "raw": {
+    "all": {
+     "cagr": 34.19,
+     "mdd": -43.1,
+     "sharpe": 1.07
+    },
+    "is": {
+     "cagr": 34.81,
+     "mdd": -25.3,
+     "sharpe": 1.25
+    },
+    "oos": {
+     "cagr": 33.42,
+     "mdd": -43.1,
+     "sharpe": 0.95
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 1.3,
+    "time_in_market": 100.0,
+    "avg_weight": {
+     "00631L": 79.7,
+     "BILL_U": 20.3
+    },
+    "var95_1d": 2.93,
+    "worst_month": -27.4,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 27.14,
+     "mdd": -37.7,
+     "sharpe": 1.02
+    },
+    "is": {
+     "cagr": 30.97,
+     "mdd": -24.3,
+     "sharpe": 1.23
+    },
+    "oos": {
+     "cagr": 22.58,
+     "mdd": -37.7,
+     "sharpe": 0.83
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.6,
+    "time_in_market": 91.7,
+    "avg_weight": {
+     "CASH": 11.8,
+     "00631L": 70.2,
+     "BILL_U": 9.1,
+     "BILL_H": 8.9
+    },
+    "var95_1d": 2.43,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L1": {
+      "days": 479,
+      "episodes": 8
+     },
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    }
+   }
+  },
+  "X D07 拆解：空頭一律抱台幣現金": {
+   "desc": "",
+   "cell": "事後拆解",
+   "raw": {
+    "all": {
+     "cagr": 34.85,
+     "mdd": -43.0,
+     "sharpe": 1.09
+    },
+    "is": {
+     "cagr": 35.13,
+     "mdd": -24.6,
+     "sharpe": 1.27
+    },
+    "oos": {
+     "cagr": 34.51,
+     "mdd": -43.0,
+     "sharpe": 0.97
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 1.3,
+    "time_in_market": 79.7,
+    "avg_weight": {
+     "CASH": 20.3,
+     "00631L": 79.7
+    },
+    "var95_1d": 2.91,
+    "worst_month": -27.3,
+    "limit_fires": {}
+   },
+   "limited": {
+    "all": {
+     "cagr": 27.64,
+     "mdd": -37.2,
+     "sharpe": 1.04
+    },
+    "is": {
+     "cagr": 31.32,
+     "mdd": -24.3,
+     "sharpe": 1.24
+    },
+    "oos": {
+     "cagr": 23.26,
+     "mdd": -37.2,
+     "sharpe": 0.85
+    },
+    "cagr_cost2x": null,
+    "trades_per_year": 5.1,
+    "time_in_market": 73.6,
+    "avg_weight": {
+     "CASH": 29.8,
+     "00631L": 70.2
+    },
+    "var95_1d": 2.43,
+    "worst_month": -27.0,
+    "limit_fires": {
+     "L3": {
+      "days": 334,
+      "episodes": 20
+     },
+     "L4": {
+      "days": 19,
+      "episodes": 19
+     }
+    }
+   }
+  }
+ }
+}

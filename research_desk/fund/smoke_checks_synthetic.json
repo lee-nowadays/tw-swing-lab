@@ -1,0 +1,69 @@
+{
+ "trust_lag_trap": {
+  "pass": true,
+  "detail": {
+   "ic_correct": 0.0047,
+   "ic_leaky": 0.1798
+  }
+ },
+ "revenue_avail_trap": {
+  "pass": true,
+  "detail": {
+   "correct": 26.39,
+   "leaky": 35.61,
+   "universe_ew": 25.07
+  }
+ },
+ "trust_ratio_manual": {
+  "pass": true,
+  "detail": {
+   "max_abs_err": 5.4752209710517974e-18
+  }
+ },
+ "revenue_available_after_10th": {
+  "pass": true,
+  "detail": {
+   "before_11th_uses": "2020-01",
+   "after_uses": "2020-02"
+  }
+ },
+ "limits_hold_every_rebalance": {
+  "pass": true,
+  "detail": {
+   "violations": [],
+   "limit_counts": {
+    "months": 134,
+    "months_with_picks": 134,
+    "turnover_limit_months": 0,
+    "industry_cap_months": 33,
+    "liquidity_capped_positions": 1200,
+    "te_scaled_months": 0,
+    "avg_te_k": 1.0,
+    "min_te_k": 1.0,
+    "avg_satellite_weight_pct": 27.4,
+    "first_month_with_picks": "2015-11-30"
+   }
+  }
+ },
+ "delisted_handled": {
+  "pass": true,
+  "detail": {
+   "delisted": 1,
+   "nan_results": []
+  }
+ },
+ "0050_matches_local": {
+  "pass": true,
+  "detail": {
+   "actions": 21.55,
+   "local": 21.59
+  }
+ },
+ "te_budget_binds": {
+  "pass": true,
+  "detail": {
+   "ex_ante_te": 0.015,
+   "budget": 0.015
+  }
+ }
+}

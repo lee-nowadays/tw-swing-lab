@@ -1,0 +1,1230 @@
+{
+ "meta": {
+  "first": "2015-01-05",
+  "last": "2026-12-16",
+  "start": "2016-01-01",
+  "oos": "2022-01-01",
+  "book_ntd": 300000000.0,
+  "risk": {
+   "book": 300000000.0,
+   "name_cap": 0.1,
+   "gross": 1.0,
+   "stop": 0.08,
+   "max_hold": 20,
+   "daily": 0.03,
+   "month": 0.08,
+   "dd": 0.15,
+   "cool": 20
+  }
+ },
+ "results": {
+  "BASE 0050 抱著（不套風控）": {
+   "all": {
+    "cagr": 21.58,
+    "mdd": -34.0,
+    "sharpe": 1.04
+   },
+   "is": {
+    "cagr": 19.8,
+    "mdd": -28.2,
+    "sharpe": 1.18
+   },
+   "oos": {
+    "cagr": 23.8,
+    "mdd": -34.0,
+    "sharpe": 0.96
+   },
+   "entries_per_year": 0.1,
+   "time_in_market_pct": 100.0,
+   "avg_gross_pct": 100.1,
+   "var95_1d_pct": 1.87,
+   "var95_1d_inmarket_pct": 1.87,
+   "worst_month_pct": -14.1,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   },
+   "cagr_cost2x": 21.57,
+   "cagr_desk_cost": 21.58
+  },
+  "BASE 0050 抱著（套交易台風控）": {
+   "all": {
+    "cagr": 19.38,
+    "mdd": -28.1,
+    "sharpe": 1.12
+   },
+   "is": {
+    "cagr": 18.3,
+    "mdd": -16.8,
+    "sharpe": 1.23
+   },
+   "oos": {
+    "cagr": 20.72,
+    "mdd": -28.1,
+    "sharpe": 1.05
+   },
+   "entries_per_year": 3.2,
+   "time_in_market_pct": 92.5,
+   "avg_gross_pct": 90.9,
+   "var95_1d_pct": 1.61,
+   "var95_1d_inmarket_pct": 1.67,
+   "worst_month_pct": -11.2,
+   "risk_fired": {
+    "R4_stop": 4,
+    "R5_maxhold": 0,
+    "R6_daily": 27,
+    "R7_month": 11,
+    "R8_drawdown": 7
+   },
+   "cagr_cost2x": 17.46,
+   "cagr_desk_cost": 19.75,
+   "cagr_no_risk_limits": 21.58,
+   "mdd_no_risk_limits": -34.0
+  },
+  "BASE 網站規則 200MA±2% 00631L/0050（不套風控）": {
+   "all": {
+    "cagr": 35.75,
+    "mdd": -45.2,
+    "sharpe": 1.06
+   },
+   "is": {
+    "cagr": 37.64,
+    "mdd": -37.4,
+    "sharpe": 1.27
+   },
+   "oos": {
+    "cagr": 33.47,
+    "mdd": -45.2,
+    "sharpe": 0.91
+   },
+   "entries_per_year": 1.4,
+   "time_in_market_pct": 100.0,
+   "avg_gross_pct": 100.3,
+   "var95_1d_pct": 3.14,
+   "var95_1d_inmarket_pct": 3.14,
+   "worst_month_pct": -22.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 0,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   },
+   "cagr_cost2x": 35.0,
+   "cagr_desk_cost": 36.03
+  },
+  "BASE 網站規則（套交易台風控）": {
+   "all": {
+    "cagr": 23.13,
+    "mdd": -44.2,
+    "sharpe": 1.0
+   },
+   "is": {
+    "cagr": 22.62,
+    "mdd": -29.6,
+    "sharpe": 1.08
+   },
+   "oos": {
+    "cagr": 23.77,
+    "mdd": -42.9,
+    "sharpe": 0.94
+   },
+   "entries_per_year": 7.7,
+   "time_in_market_pct": 82.7,
+   "avg_gross_pct": 72.0,
+   "var95_1d_pct": 2.14,
+   "var95_1d_inmarket_pct": 2.39,
+   "worst_month_pct": -15.5,
+   "risk_fired": {
+    "R4_stop": 12,
+    "R5_maxhold": 0,
+    "R6_daily": 68,
+    "R7_month": 13,
+    "R8_drawdown": 12
+   },
+   "cagr_cost2x": 13.12,
+   "cagr_desk_cost": 15.89,
+   "cagr_no_risk_limits": 35.75,
+   "mdd_no_risk_limits": -45.2
+  },
+  "L1 TSM ADR ±1.0% 多空": {
+   "all": {
+    "cagr": -32.5,
+    "mdd": -98.4,
+    "sharpe": -4.39
+   },
+   "is": {
+    "cagr": -28.8,
+    "mdd": -86.3,
+    "sharpe": -4.48
+   },
+   "oos": {
+    "cagr": -36.8,
+    "mdd": -88.7,
+    "sharpe": -4.42
+   },
+   "entries_per_year": 105.9,
+   "time_in_market_pct": 42.0,
+   "avg_gross_pct": 37.6,
+   "var95_1d_pct": 1.16,
+   "var95_1d_inmarket_pct": 1.61,
+   "worst_month_pct": -9.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 11,
+    "R7_month": 10,
+    "R8_drawdown": 25
+   },
+   "cagr_cost2x": -50.01,
+   "cagr_desk_cost": -24.38,
+   "cagr_no_risk_limits": -45.12,
+   "mdd_no_risk_limits": -99.8
+  },
+  "L1 TSM ADR ±1.0% 只做多": {
+   "all": {
+    "cagr": -22.42,
+    "mdd": -93.1,
+    "sharpe": -3.74
+   },
+   "is": {
+    "cagr": -19.1,
+    "mdd": -71.0,
+    "sharpe": -3.78
+   },
+   "oos": {
+    "cagr": -26.33,
+    "mdd": -76.6,
+    "sharpe": -3.82
+   },
+   "entries_per_year": 64.4,
+   "time_in_market_pct": 25.6,
+   "avg_gross_pct": 22.3,
+   "var95_1d_pct": 0.88,
+   "var95_1d_inmarket_pct": 1.7,
+   "worst_month_pct": -9.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 9,
+    "R7_month": 2,
+    "R8_drawdown": 16
+   },
+   "cagr_cost2x": -36.87,
+   "cagr_desk_cost": -14.55,
+   "cagr_no_risk_limits": -28.23,
+   "mdd_no_risk_limits": -97.0
+  },
+  "L1 TSM ADR ±1.5% 多空 ★主": {
+   "all": {
+    "cagr": -26.39,
+    "mdd": -96.1,
+    "sharpe": -3.84
+   },
+   "is": {
+    "cagr": -22.1,
+    "mdd": -76.9,
+    "sharpe": -3.88
+   },
+   "oos": {
+    "cagr": -31.36,
+    "mdd": -83.3,
+    "sharpe": -3.95
+   },
+   "entries_per_year": 79.9,
+   "time_in_market_pct": 31.7,
+   "avg_gross_pct": 28.4,
+   "var95_1d_pct": 1.05,
+   "var95_1d_inmarket_pct": 1.58,
+   "worst_month_pct": -9.1,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 7,
+    "R7_month": 4,
+    "R8_drawdown": 20
+   },
+   "cagr_cost2x": -42.64,
+   "cagr_desk_cost": -17.72,
+   "cagr_no_risk_limits": -35.21,
+   "mdd_no_risk_limits": -99.0
+  },
+  "L1 TSM ADR ±1.5% 只做多": {
+   "all": {
+    "cagr": -16.85,
+    "mdd": -85.7,
+    "sharpe": -3.16
+   },
+   "is": {
+    "cagr": -13.38,
+    "mdd": -56.8,
+    "sharpe": -3.15
+   },
+   "oos": {
+    "cagr": -20.95,
+    "mdd": -67.4,
+    "sharpe": -3.31
+   },
+   "entries_per_year": 46.6,
+   "time_in_market_pct": 18.5,
+   "avg_gross_pct": 16.3,
+   "var95_1d_pct": 0.69,
+   "var95_1d_inmarket_pct": 1.68,
+   "worst_month_pct": -9.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 6,
+    "R7_month": 1,
+    "R8_drawdown": 11
+   },
+   "cagr_cost2x": -29.53,
+   "cagr_desk_cost": -11.02,
+   "cagr_no_risk_limits": -21.28,
+   "mdd_no_risk_limits": -92.0
+  },
+  "L1 TSM ADR ±2.0% 多空": {
+   "all": {
+    "cagr": -20.59,
+    "mdd": -91.4,
+    "sharpe": -3.11
+   },
+   "is": {
+    "cagr": -16.01,
+    "mdd": -64.1,
+    "sharpe": -3.05
+   },
+   "oos": {
+    "cagr": -25.89,
+    "mdd": -76.2,
+    "sharpe": -3.31
+   },
+   "entries_per_year": 60.9,
+   "time_in_market_pct": 24.2,
+   "avg_gross_pct": 22.0,
+   "var95_1d_pct": 0.93,
+   "var95_1d_inmarket_pct": 1.72,
+   "worst_month_pct": -8.3,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 8,
+    "R7_month": 2,
+    "R8_drawdown": 14
+   },
+   "cagr_cost2x": -35.43,
+   "cagr_desk_cost": -13.9,
+   "cagr_no_risk_limits": -27.09,
+   "mdd_no_risk_limits": -96.5
+  },
+  "L1 TSM ADR ±2.0% 只做多": {
+   "all": {
+    "cagr": -13.95,
+    "mdd": -79.5,
+    "sharpe": -2.76
+   },
+   "is": {
+    "cagr": -11.66,
+    "mdd": -51.4,
+    "sharpe": -2.66
+   },
+   "oos": {
+    "cagr": -16.69,
+    "mdd": -58.2,
+    "sharpe": -2.91
+   },
+   "entries_per_year": 35.1,
+   "time_in_market_pct": 13.9,
+   "avg_gross_pct": 12.6,
+   "var95_1d_pct": 0.61,
+   "var95_1d_inmarket_pct": 1.78,
+   "worst_month_pct": -9.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 6,
+    "R7_month": 1,
+    "R8_drawdown": 9
+   },
+   "cagr_cost2x": -24.48,
+   "cagr_desk_cost": -8.74,
+   "cagr_no_risk_limits": -16.38,
+   "mdd_no_risk_limits": -84.9
+  },
+  "L1 費半 ±1.0% 多空": {
+   "all": {
+    "cagr": -33.03,
+    "mdd": -98.6,
+    "sharpe": -4.62
+   },
+   "is": {
+    "cagr": -29.06,
+    "mdd": -86.7,
+    "sharpe": -4.95
+   },
+   "oos": {
+    "cagr": -37.61,
+    "mdd": -89.3,
+    "sharpe": -4.53
+   },
+   "entries_per_year": 104.3,
+   "time_in_market_pct": 41.4,
+   "avg_gross_pct": 37.1,
+   "var95_1d_pct": 1.16,
+   "var95_1d_inmarket_pct": 1.64,
+   "worst_month_pct": -9.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 7,
+    "R7_month": 6,
+    "R8_drawdown": 25
+   },
+   "cagr_cost2x": -48.96,
+   "cagr_desk_cost": -23.47,
+   "cagr_no_risk_limits": -43.25,
+   "mdd_no_risk_limits": -99.8
+  },
+  "L1 費半 ±1.0% 只做多": {
+   "all": {
+    "cagr": -22.03,
+    "mdd": -92.8,
+    "sharpe": -3.72
+   },
+   "is": {
+    "cagr": -19.71,
+    "mdd": -72.2,
+    "sharpe": -3.85
+   },
+   "oos": {
+    "cagr": -24.79,
+    "mdd": -74.2,
+    "sharpe": -3.69
+   },
+   "entries_per_year": 64.5,
+   "time_in_market_pct": 25.6,
+   "avg_gross_pct": 22.5,
+   "var95_1d_pct": 0.87,
+   "var95_1d_inmarket_pct": 1.68,
+   "worst_month_pct": -9.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 6,
+    "R7_month": 1,
+    "R8_drawdown": 16
+   },
+   "cagr_cost2x": -36.42,
+   "cagr_desk_cost": -15.31,
+   "cagr_no_risk_limits": -27.67,
+   "mdd_no_risk_limits": -96.7
+  },
+  "L1 費半 ±1.5% 多空": {
+   "all": {
+    "cagr": -26.29,
+    "mdd": -96.0,
+    "sharpe": -3.89
+   },
+   "is": {
+    "cagr": -20.6,
+    "mdd": -74.1,
+    "sharpe": -3.49
+   },
+   "oos": {
+    "cagr": -32.73,
+    "mdd": -84.8,
+    "sharpe": -4.36
+   },
+   "entries_per_year": 80.0,
+   "time_in_market_pct": 31.7,
+   "avg_gross_pct": 28.7,
+   "var95_1d_pct": 1.05,
+   "var95_1d_inmarket_pct": 1.73,
+   "worst_month_pct": -9.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 6,
+    "R7_month": 4,
+    "R8_drawdown": 19
+   },
+   "cagr_cost2x": -40.94,
+   "cagr_desk_cost": -18.76,
+   "cagr_no_risk_limits": -34.35,
+   "mdd_no_risk_limits": -98.8
+  },
+  "L1 費半 ±1.5% 只做多": {
+   "all": {
+    "cagr": -16.95,
+    "mdd": -85.9,
+    "sharpe": -3.13
+   },
+   "is": {
+    "cagr": -12.53,
+    "mdd": -54.2,
+    "sharpe": -3.08
+   },
+   "oos": {
+    "cagr": -22.09,
+    "mdd": -69.6,
+    "sharpe": -3.36
+   },
+   "entries_per_year": 49.4,
+   "time_in_market_pct": 19.6,
+   "avg_gross_pct": 17.2,
+   "var95_1d_pct": 0.68,
+   "var95_1d_inmarket_pct": 1.76,
+   "worst_month_pct": -7.2,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 5,
+    "R7_month": 0,
+    "R8_drawdown": 12
+   },
+   "cagr_cost2x": -29.99,
+   "cagr_desk_cost": -12.3,
+   "cagr_no_risk_limits": -21.63,
+   "mdd_no_risk_limits": -92.4
+  },
+  "L1 費半 ±2.0% 多空": {
+   "all": {
+    "cagr": -22.01,
+    "mdd": -92.8,
+    "sharpe": -3.34
+   },
+   "is": {
+    "cagr": -15.05,
+    "mdd": -61.6,
+    "sharpe": -2.76
+   },
+   "oos": {
+    "cagr": -29.79,
+    "mdd": -81.5,
+    "sharpe": -3.97
+   },
+   "entries_per_year": 55.9,
+   "time_in_market_pct": 22.2,
+   "avg_gross_pct": 20.2,
+   "var95_1d_pct": 0.93,
+   "var95_1d_inmarket_pct": 1.8,
+   "worst_month_pct": -8.3,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 7,
+    "R7_month": 3,
+    "R8_drawdown": 16
+   },
+   "cagr_cost2x": -34.46,
+   "cagr_desk_cost": -15.42,
+   "cagr_no_risk_limits": -27.18,
+   "mdd_no_risk_limits": -96.5
+  },
+  "L1 費半 ±2.0% 只做多": {
+   "all": {
+    "cagr": -14.51,
+    "mdd": -80.9,
+    "sharpe": -2.79
+   },
+   "is": {
+    "cagr": -9.74,
+    "mdd": -45.1,
+    "sharpe": -2.34
+   },
+   "oos": {
+    "cagr": -20.03,
+    "mdd": -65.6,
+    "sharpe": -3.27
+   },
+   "entries_per_year": 34.8,
+   "time_in_market_pct": 13.8,
+   "avg_gross_pct": 12.4,
+   "var95_1d_pct": 0.57,
+   "var95_1d_inmarket_pct": 2.09,
+   "worst_month_pct": -9.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 7,
+    "R7_month": 2,
+    "R8_drawdown": 9
+   },
+   "cagr_cost2x": -23.98,
+   "cagr_desk_cost": -9.12,
+   "cagr_no_risk_limits": -16.88,
+   "mdd_no_risk_limits": -85.8
+  },
+  "L2 跳空回補 0.5% 只做多": {
+   "all": {
+    "cagr": -16.04,
+    "mdd": -84.7,
+    "sharpe": -2.89
+   },
+   "is": {
+    "cagr": -10.27,
+    "mdd": -47.1,
+    "sharpe": -2.47
+   },
+   "oos": {
+    "cagr": -22.63,
+    "mdd": -71.0,
+    "sharpe": -3.39
+   },
+   "entries_per_year": 35.9,
+   "time_in_market_pct": 14.2,
+   "avg_gross_pct": 12.6,
+   "var95_1d_pct": 0.69,
+   "var95_1d_inmarket_pct": 1.85,
+   "worst_month_pct": -6.2,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 4,
+    "R7_month": 0,
+    "R8_drawdown": 11
+   },
+   "cagr_cost2x": -25.5,
+   "cagr_desk_cost": -13.17,
+   "cagr_no_risk_limits": -20.93,
+   "mdd_no_risk_limits": -91.9
+  },
+  "L2 跳空回補 0.5% 多空": {
+   "all": {
+    "cagr": -32.26,
+    "mdd": -98.4,
+    "sharpe": -4.54
+   },
+   "is": {
+    "cagr": -24.72,
+    "mdd": -80.9,
+    "sharpe": -4.22
+   },
+   "oos": {
+    "cagr": -40.51,
+    "mdd": -91.6,
+    "sharpe": -5.01
+   },
+   "entries_per_year": 72.1,
+   "time_in_market_pct": 28.6,
+   "avg_gross_pct": 26.0,
+   "var95_1d_pct": 1.23,
+   "var95_1d_inmarket_pct": 1.95,
+   "worst_month_pct": -9.7,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 10,
+    "R7_month": 7,
+    "R8_drawdown": 25
+   },
+   "cagr_cost2x": -44.44,
+   "cagr_desk_cost": -26.1,
+   "cagr_no_risk_limits": -42.89,
+   "mdd_no_risk_limits": -99.7
+  },
+  "L2 跳空回補 1.0% 只做多 ★主": {
+   "all": {
+    "cagr": -8.87,
+    "mdd": -63.0,
+    "sharpe": -1.65
+   },
+   "is": {
+    "cagr": -3.85,
+    "mdd": -21.7,
+    "sharpe": -0.99
+   },
+   "oos": {
+    "cagr": -14.69,
+    "mdd": -52.8,
+    "sharpe": -2.21
+   },
+   "entries_per_year": 18.0,
+   "time_in_market_pct": 7.1,
+   "avg_gross_pct": 6.5,
+   "var95_1d_pct": 0.05,
+   "var95_1d_inmarket_pct": 2.62,
+   "worst_month_pct": -8.5,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 8,
+    "R7_month": 2,
+    "R8_drawdown": 6
+   },
+   "cagr_cost2x": -14.81,
+   "cagr_desk_cost": -5.56,
+   "cagr_no_risk_limits": -10.06,
+   "mdd_no_risk_limits": -68.8
+  },
+  "L2 跳空回補 1.0% 多空": {
+   "all": {
+    "cagr": -18.28,
+    "mdd": -88.6,
+    "sharpe": -2.79
+   },
+   "is": {
+    "cagr": -8.5,
+    "mdd": -41.3,
+    "sharpe": -1.78
+   },
+   "oos": {
+    "cagr": -28.89,
+    "mdd": -80.5,
+    "sharpe": -3.7
+   },
+   "entries_per_year": 35.2,
+   "time_in_market_pct": 14.0,
+   "avg_gross_pct": 13.0,
+   "var95_1d_pct": 0.75,
+   "var95_1d_inmarket_pct": 2.34,
+   "worst_month_pct": -10.4,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 8,
+    "R7_month": 3,
+    "R8_drawdown": 13
+   },
+   "cagr_cost2x": -26.39,
+   "cagr_desk_cost": -13.0,
+   "cagr_no_risk_limits": -22.58,
+   "mdd_no_risk_limits": -93.6
+  },
+  "L2 跳空回補 1.5% 只做多": {
+   "all": {
+    "cagr": -4.64,
+    "mdd": -39.4,
+    "sharpe": -1.08
+   },
+   "is": {
+    "cagr": -1.79,
+    "mdd": -10.0,
+    "sharpe": -0.54
+   },
+   "oos": {
+    "cagr": -8.04,
+    "mdd": -32.7,
+    "sharpe": -1.53
+   },
+   "entries_per_year": 9.3,
+   "time_in_market_pct": 3.7,
+   "avg_gross_pct": 3.4,
+   "var95_1d_pct": -0.0,
+   "var95_1d_inmarket_pct": 2.84,
+   "worst_month_pct": -8.2,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 5,
+    "R7_month": 1,
+    "R8_drawdown": 3
+   },
+   "cagr_cost2x": -8.2,
+   "cagr_desk_cost": -2.44,
+   "cagr_no_risk_limits": -5.06,
+   "mdd_no_risk_limits": -42.2
+  },
+  "L2 跳空回補 1.5% 多空": {
+   "all": {
+    "cagr": -8.19,
+    "mdd": -59.5,
+    "sharpe": -1.51
+   },
+   "is": {
+    "cagr": -2.78,
+    "mdd": -15.2,
+    "sharpe": -0.72
+   },
+   "oos": {
+    "cagr": -14.44,
+    "mdd": -52.3,
+    "sharpe": -2.15
+   },
+   "entries_per_year": 19.1,
+   "time_in_market_pct": 7.6,
+   "avg_gross_pct": 7.2,
+   "var95_1d_pct": 0.06,
+   "var95_1d_inmarket_pct": 2.52,
+   "worst_month_pct": -7.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 6,
+    "R7_month": 0,
+    "R8_drawdown": 5
+   },
+   "cagr_cost2x": -13.75,
+   "cagr_desk_cost": -5.48,
+   "cagr_no_risk_limits": -10.57,
+   "mdd_no_risk_limits": -69.3
+  },
+  "L3 台幣升值 10日 ±0.25%": {
+   "all": {
+    "cagr": 7.17,
+    "mdd": -33.1,
+    "sharpe": 0.64
+   },
+   "is": {
+    "cagr": 0.32,
+    "mdd": -33.1,
+    "sharpe": 0.08
+   },
+   "oos": {
+    "cagr": 16.25,
+    "mdd": -8.8,
+    "sharpe": 1.26
+   },
+   "entries_per_year": 9.0,
+   "time_in_market_pct": 49.8,
+   "avg_gross_pct": 47.8,
+   "var95_1d_pct": 1.07,
+   "var95_1d_inmarket_pct": 1.52,
+   "worst_month_pct": -11.8,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 10,
+    "R7_month": 1,
+    "R8_drawdown": 4
+   },
+   "cagr_cost2x": 2.84,
+   "cagr_desk_cost": 8.83,
+   "cagr_no_risk_limits": 5.81,
+   "mdd_no_risk_limits": -40.1
+  },
+  "L3 台幣升值 10日 ±0.50%": {
+   "all": {
+    "cagr": 8.6,
+    "mdd": -24.5,
+    "sharpe": 0.74
+   },
+   "is": {
+    "cagr": 3.7,
+    "mdd": -24.5,
+    "sharpe": 0.36
+   },
+   "oos": {
+    "cagr": 14.96,
+    "mdd": -11.2,
+    "sharpe": 1.2
+   },
+   "entries_per_year": 6.7,
+   "time_in_market_pct": 50.3,
+   "avg_gross_pct": 49.1,
+   "var95_1d_pct": 1.12,
+   "var95_1d_inmarket_pct": 1.57,
+   "worst_month_pct": -13.5,
+   "risk_fired": {
+    "R4_stop": 1,
+    "R5_maxhold": 0,
+    "R6_daily": 11,
+    "R7_month": 1,
+    "R8_drawdown": 3
+   },
+   "cagr_cost2x": 5.1,
+   "cagr_desk_cost": 9.73,
+   "cagr_no_risk_limits": 7.62,
+   "mdd_no_risk_limits": -30.7
+  },
+  "L3 台幣升值 10日 ±1.00%": {
+   "all": {
+    "cagr": 10.1,
+    "mdd": -22.7,
+    "sharpe": 0.84
+   },
+   "is": {
+    "cagr": 7.22,
+    "mdd": -22.7,
+    "sharpe": 0.65
+   },
+   "oos": {
+    "cagr": 13.75,
+    "mdd": -13.0,
+    "sharpe": 1.05
+   },
+   "entries_per_year": 3.8,
+   "time_in_market_pct": 45.4,
+   "avg_gross_pct": 44.6,
+   "var95_1d_pct": 1.01,
+   "var95_1d_inmarket_pct": 1.64,
+   "worst_month_pct": -10.9,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 13,
+    "R7_month": 3,
+    "R8_drawdown": 2
+   },
+   "cagr_cost2x": 7.25,
+   "cagr_desk_cost": 10.75,
+   "cagr_no_risk_limits": 9.52,
+   "mdd_no_risk_limits": -30.0
+  },
+  "L3 台幣升值 20日 ±0.25%": {
+   "all": {
+    "cagr": 9.12,
+    "mdd": -19.7,
+    "sharpe": 0.79
+   },
+   "is": {
+    "cagr": 7.24,
+    "mdd": -19.7,
+    "sharpe": 0.64
+   },
+   "oos": {
+    "cagr": 11.47,
+    "mdd": -11.3,
+    "sharpe": 0.97
+   },
+   "entries_per_year": 6.3,
+   "time_in_market_pct": 50.8,
+   "avg_gross_pct": 49.1,
+   "var95_1d_pct": 1.08,
+   "var95_1d_inmarket_pct": 1.53,
+   "worst_month_pct": -12.6,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 10,
+    "R7_month": 1,
+    "R8_drawdown": 2
+   },
+   "cagr_cost2x": 5.03,
+   "cagr_desk_cost": 10.33,
+   "cagr_no_risk_limits": 9.4,
+   "mdd_no_risk_limits": -20.3
+  },
+  "L3 台幣升值 20日 ±0.50% ★主": {
+   "all": {
+    "cagr": 7.11,
+    "mdd": -25.1,
+    "sharpe": 0.63
+   },
+   "is": {
+    "cagr": 7.32,
+    "mdd": -25.1,
+    "sharpe": 0.62
+   },
+   "oos": {
+    "cagr": 6.85,
+    "mdd": -18.5,
+    "sharpe": 0.65
+   },
+   "entries_per_year": 4.7,
+   "time_in_market_pct": 50.0,
+   "avg_gross_pct": 48.9,
+   "var95_1d_pct": 1.09,
+   "var95_1d_inmarket_pct": 1.59,
+   "worst_month_pct": -12.8,
+   "risk_fired": {
+    "R4_stop": 1,
+    "R5_maxhold": 0,
+    "R6_daily": 11,
+    "R7_month": 3,
+    "R8_drawdown": 3
+   },
+   "cagr_cost2x": 5.43,
+   "cagr_desk_cost": 8.09,
+   "cagr_no_risk_limits": 7.74,
+   "mdd_no_risk_limits": -28.5
+  },
+  "L3 台幣升值 20日 ±1.00%": {
+   "all": {
+    "cagr": 13.11,
+    "mdd": -20.1,
+    "sharpe": 1.08
+   },
+   "is": {
+    "cagr": 11.78,
+    "mdd": -20.1,
+    "sharpe": 0.97
+   },
+   "oos": {
+    "cagr": 14.77,
+    "mdd": -11.2,
+    "sharpe": 1.21
+   },
+   "entries_per_year": 2.9,
+   "time_in_market_pct": 50.9,
+   "avg_gross_pct": 49.6,
+   "var95_1d_pct": 1.09,
+   "var95_1d_inmarket_pct": 1.55,
+   "worst_month_pct": -13.0,
+   "risk_fired": {
+    "R4_stop": 2,
+    "R5_maxhold": 0,
+    "R6_daily": 9,
+    "R7_month": 1,
+    "R8_drawdown": 1
+   },
+   "cagr_cost2x": 11.62,
+   "cagr_desk_cost": 13.48,
+   "cagr_no_risk_limits": 13.27,
+   "mdd_no_risk_limits": -28.8
+  },
+  "L3 台幣升值 40日 ±0.25%": {
+   "all": {
+    "cagr": 11.57,
+    "mdd": -19.4,
+    "sharpe": 0.99
+   },
+   "is": {
+    "cagr": 7.55,
+    "mdd": -19.4,
+    "sharpe": 0.66
+   },
+   "oos": {
+    "cagr": 16.73,
+    "mdd": -8.6,
+    "sharpe": 1.41
+   },
+   "entries_per_year": 4.5,
+   "time_in_market_pct": 47.6,
+   "avg_gross_pct": 46.4,
+   "var95_1d_pct": 1.07,
+   "var95_1d_inmarket_pct": 1.56,
+   "worst_month_pct": -12.8,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 9,
+    "R7_month": 1,
+    "R8_drawdown": 1
+   },
+   "cagr_cost2x": 9.05,
+   "cagr_desk_cost": 12.39,
+   "cagr_no_risk_limits": 11.03,
+   "mdd_no_risk_limits": -20.4
+  },
+  "L3 台幣升值 40日 ±0.50%": {
+   "all": {
+    "cagr": 10.64,
+    "mdd": -20.1,
+    "sharpe": 0.92
+   },
+   "is": {
+    "cagr": 7.86,
+    "mdd": -20.1,
+    "sharpe": 0.7
+   },
+   "oos": {
+    "cagr": 14.16,
+    "mdd": -9.7,
+    "sharpe": 1.2
+   },
+   "entries_per_year": 3.8,
+   "time_in_market_pct": 46.5,
+   "avg_gross_pct": 45.4,
+   "var95_1d_pct": 1.01,
+   "var95_1d_inmarket_pct": 1.58,
+   "worst_month_pct": -13.5,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 10,
+    "R7_month": 1,
+    "R8_drawdown": 1
+   },
+   "cagr_cost2x": 8.56,
+   "cagr_desk_cost": 11.36,
+   "cagr_no_risk_limits": 9.96,
+   "mdd_no_risk_limits": -22.2
+  },
+  "L3 台幣升值 40日 ±1.00%": {
+   "all": {
+    "cagr": 13.5,
+    "mdd": -14.1,
+    "sharpe": 1.16
+   },
+   "is": {
+    "cagr": 15.09,
+    "mdd": -10.8,
+    "sharpe": 1.26
+   },
+   "oos": {
+    "cagr": 11.57,
+    "mdd": -11.2,
+    "sharpe": 1.03
+   },
+   "entries_per_year": 2.4,
+   "time_in_market_pct": 48.2,
+   "avg_gross_pct": 47.1,
+   "var95_1d_pct": 1.03,
+   "var95_1d_inmarket_pct": 1.52,
+   "worst_month_pct": -5.3,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 8,
+    "R7_month": 0,
+    "R8_drawdown": 0
+   },
+   "cagr_cost2x": 10.96,
+   "cagr_desk_cost": 14.06,
+   "cagr_no_risk_limits": 12.95,
+   "mdd_no_risk_limits": -15.2
+  },
+  "L4a 每天收盤買、隔天開盤賣": {
+   "all": {
+    "cagr": -47.79,
+    "mdd": -99.9,
+    "sharpe": -5.72
+   },
+   "is": {
+    "cagr": -46.76,
+    "mdd": -97.5,
+    "sharpe": -7.82
+   },
+   "oos": {
+    "cagr": -49.02,
+    "mdd": -96.0,
+    "sharpe": -4.66
+   },
+   "entries_per_year": 164.7,
+   "time_in_market_pct": 67.9,
+   "avg_gross_pct": 62.5,
+   "var95_1d_pct": 1.4,
+   "var95_1d_inmarket_pct": 1.67,
+   "worst_month_pct": -15.1,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 14,
+    "R7_month": 30,
+    "R8_drawdown": 40
+   },
+   "cagr_cost2x": -60.24,
+   "cagr_desk_cost": -32.5,
+   "cagr_no_risk_limits": -63.7,
+   "mdd_no_risk_limits": -100.0
+  },
+  "L4b 每天開盤買、收盤賣（當沖）": {
+   "all": {
+    "cagr": -48.7,
+    "mdd": -99.9,
+    "sharpe": -6.96
+   },
+   "is": {
+    "cagr": -47.54,
+    "mdd": -97.6,
+    "sharpe": -7.69
+   },
+   "oos": {
+    "cagr": -50.09,
+    "mdd": -96.3,
+    "sharpe": -6.37
+   },
+   "entries_per_year": 162.9,
+   "time_in_market_pct": 64.7,
+   "avg_gross_pct": 58.2,
+   "var95_1d_pct": 1.32,
+   "var95_1d_inmarket_pct": 1.57,
+   "worst_month_pct": -11.3,
+   "risk_fired": {
+    "R4_stop": 0,
+    "R5_maxhold": 0,
+    "R6_daily": 11,
+    "R7_month": 29,
+    "R8_drawdown": 42
+   },
+   "cagr_cost2x": -61.51,
+   "cagr_desk_cost": -38.45,
+   "cagr_no_risk_limits": -68.96,
+   "mdd_no_risk_limits": -100.0
+  }
+ },
+ "diagnostics": {
+  "L1 TSM ADR 1.0%": {
+   "n_up": 772,
+   "mean_open_to_close_after_up_pct": 0.022,
+   "hit_up_pct": 51.2,
+   "n_down": 672,
+   "mean_open_to_close_after_down_pct": -0.055,
+   "hit_down_pct": 50.1,
+   "mean_gap_after_up_pct": 0.693,
+   "mean_gap_after_down_pct": -0.637
+  },
+  "L1 TSM ADR 1.5%": {
+   "n_up": 552,
+   "mean_open_to_close_after_up_pct": 0.018,
+   "hit_up_pct": 50.9,
+   "n_down": 485,
+   "mean_open_to_close_after_down_pct": -0.053,
+   "hit_down_pct": 49.3,
+   "mean_gap_after_up_pct": 0.835,
+   "mean_gap_after_down_pct": -0.826
+  },
+  "L1 TSM ADR 2.0%": {
+   "n_up": 400,
+   "mean_open_to_close_after_up_pct": 0.004,
+   "hit_up_pct": 49.8,
+   "n_down": 347,
+   "mean_open_to_close_after_down_pct": -0.061,
+   "hit_down_pct": 51.3,
+   "mean_gap_after_up_pct": 0.99,
+   "mean_gap_after_down_pct": -1.01
+  },
+  "L1 費半 1.0%": {
+   "n_up": 785,
+   "mean_open_to_close_after_up_pct": 0.04,
+   "hit_up_pct": 50.7,
+   "n_down": 630,
+   "mean_open_to_close_after_down_pct": -0.07,
+   "hit_down_pct": 48.3,
+   "mean_gap_after_up_pct": 0.729,
+   "mean_gap_after_down_pct": -0.757
+  },
+  "L1 費半 1.5%": {
+   "n_up": 575,
+   "mean_open_to_close_after_up_pct": 0.028,
+   "hit_up_pct": 50.3,
+   "n_down": 466,
+   "mean_open_to_close_after_down_pct": -0.076,
+   "hit_down_pct": 48.9,
+   "mean_gap_after_up_pct": 0.866,
+   "mean_gap_after_down_pct": -0.949
+  },
+  "L1 費半 2.0%": {
+   "n_up": 410,
+   "mean_open_to_close_after_up_pct": 0.0,
+   "hit_up_pct": 50.0,
+   "n_down": 333,
+   "mean_open_to_close_after_down_pct": -0.059,
+   "hit_down_pct": 46.5,
+   "mean_gap_after_up_pct": 1.009,
+   "mean_gap_after_down_pct": -1.202
+  },
+  "L2 gap 0.5%": {
+   "n_gap_down": 428,
+   "mean_open_to_close_after_gap_down_pct": -0.102,
+   "n_gap_up": 601,
+   "mean_open_to_close_after_gap_up_pct": 0.095
+  },
+  "L2 gap 1.0%": {
+   "n_gap_down": 211,
+   "mean_open_to_close_after_gap_down_pct": -0.051,
+   "n_gap_up": 249,
+   "mean_open_to_close_after_gap_up_pct": 0.156
+  },
+  "L2 gap 1.5%": {
+   "n_gap_down": 106,
+   "mean_open_to_close_after_gap_down_pct": -0.035,
+   "n_gap_up": 118,
+   "mean_open_to_close_after_gap_up_pct": 0.055
+  },
+  "L4 零成本拆解": {
+   "overnight_cagr_pct": 19.22,
+   "intraday_cagr_pct": 1.99,
+   "overnight_mean_bp": 7.46,
+   "intraday_mean_bp": 1.11,
+   "is_overnight_mean_bp": 5.06,
+   "oos_overnight_mean_bp": 10.41,
+   "is_intraday_mean_bp": 2.62,
+   "oos_intraday_mean_bp": -0.74
+  }
+ }
+}

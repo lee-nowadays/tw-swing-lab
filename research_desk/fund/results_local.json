@@ -1,0 +1,363 @@
+{
+ "基準 0050 抱著": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 21.59,
+   "mdd": -34.0,
+   "sharpe": 1.04,
+   "te": 0.0,
+   "ir": null,
+   "active_pct_yr": 0.0
+  },
+  "is": {
+   "cagr": 19.83,
+   "mdd": -28.2,
+   "sharpe": 1.19,
+   "te": 0.0,
+   "ir": null,
+   "active_pct_yr": 0.0
+  },
+  "oos": {
+   "cagr": 23.79,
+   "mdd": -34.0,
+   "sharpe": 0.96,
+   "te": 0.0,
+   "ir": null,
+   "active_pct_yr": 0.0
+  },
+  "var95_1d_pct": 1.87,
+  "worst_month_pct": -14.1,
+  "turnover_two_sided_per_year": 0.0,
+  "avg_equity_exposure_pct": 100.0,
+  "cagr_cost2x": 21.59
+ },
+ "基準 0050 95%＋現金 5%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 21.09,
+   "mdd": -33.4,
+   "sharpe": 1.03,
+   "te": 0.46,
+   "ir": -1.07,
+   "active_pct_yr": -0.5
+  },
+  "is": {
+   "cagr": 19.16,
+   "mdd": -27.4,
+   "sharpe": 1.18,
+   "te": 0.54,
+   "ir": -1.19,
+   "active_pct_yr": -0.64
+  },
+  "oos": {
+   "cagr": 23.49,
+   "mdd": -33.4,
+   "sharpe": 0.96,
+   "te": 0.34,
+   "ir": -0.93,
+   "active_pct_yr": -0.32
+  },
+  "var95_1d_pct": 1.82,
+  "worst_month_pct": -13.7,
+  "turnover_two_sided_per_year": 0.0,
+  "avg_equity_exposure_pct": 97.6,
+  "cagr_cost2x": 21.1
+ },
+ "基準 網站台股規則（200MA±2%，00631L/0050）": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 35.66,
+   "mdd": -45.2,
+   "sharpe": 1.06,
+   "te": 16.35,
+   "ir": 0.91,
+   "active_pct_yr": 14.8
+  },
+  "is": {
+   "cagr": 37.57,
+   "mdd": -37.3,
+   "sharpe": 1.27,
+   "te": 13.89,
+   "ir": 1.18,
+   "active_pct_yr": 16.45
+  },
+  "oos": {
+   "cagr": 33.35,
+   "mdd": -45.2,
+   "sharpe": 0.91,
+   "te": 18.94,
+   "ir": 0.67,
+   "active_pct_yr": 12.76
+  },
+  "var95_1d_pct": 3.13,
+  "worst_month_pct": -22.8,
+  "turnover_two_sided_per_year": 2.65,
+  "avg_equity_exposure_pct": 100.0,
+  "cagr_cost2x": 34.81,
+  "limits": {
+   "switches": 14
+  }
+ },
+ "F01 現金水位 200MA±0% 低水位70%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 19.73,
+   "mdd": -27.1,
+   "sharpe": 1.08,
+   "te": 4.09,
+   "ir": -0.5,
+   "active_pct_yr": -2.06
+  },
+  "is": {
+   "cagr": 17.66,
+   "mdd": -22.7,
+   "sharpe": 1.21,
+   "te": 3.11,
+   "ir": -0.69,
+   "active_pct_yr": -2.14
+  },
+  "oos": {
+   "cagr": 22.33,
+   "mdd": -27.1,
+   "sharpe": 1.02,
+   "te": 5.04,
+   "ir": -0.39,
+   "active_pct_yr": -1.97
+  },
+  "var95_1d_pct": 1.59,
+  "worst_month_pct": -11.0,
+  "turnover_two_sided_per_year": 1.33,
+  "avg_equity_exposure_pct": 90.1,
+  "cagr_cost2x": 19.36,
+  "limits": {
+   "switches": 56,
+   "days_low_level_pct": 21.4
+  }
+ },
+ "F01 現金水位 200MA±0% 低水位80%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 20.1,
+   "mdd": -29.2,
+   "sharpe": 1.06,
+   "te": 2.8,
+   "ir": -0.58,
+   "active_pct_yr": -1.63
+  },
+  "is": {
+   "cagr": 18.16,
+   "mdd": -24.4,
+   "sharpe": 1.2,
+   "te": 2.13,
+   "ir": -0.77,
+   "active_pct_yr": -1.65
+  },
+  "oos": {
+   "cagr": 22.54,
+   "mdd": -29.2,
+   "sharpe": 1.0,
+   "te": 3.45,
+   "ir": -0.47,
+   "active_pct_yr": -1.61
+  },
+  "var95_1d_pct": 1.64,
+  "worst_month_pct": -12.0,
+  "turnover_two_sided_per_year": 0.8,
+  "avg_equity_exposure_pct": 92.3,
+  "cagr_cost2x": 19.88,
+  "limits": {
+   "switches": 56,
+   "days_low_level_pct": 21.4
+  }
+ },
+ "F01 現金水位 200MA±2% 低水位70%（主）": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 20.3,
+   "mdd": -26.9,
+   "sharpe": 1.1,
+   "te": 4.04,
+   "ir": -0.39,
+   "active_pct_yr": -1.58
+  },
+  "is": {
+   "cagr": 18.24,
+   "mdd": -22.9,
+   "sharpe": 1.23,
+   "te": 2.97,
+   "ir": -0.55,
+   "active_pct_yr": -1.63
+  },
+  "oos": {
+   "cagr": 22.88,
+   "mdd": -26.9,
+   "sharpe": 1.04,
+   "te": 5.05,
+   "ir": -0.3,
+   "active_pct_yr": -1.53
+  },
+  "var95_1d_pct": 1.6,
+  "worst_month_pct": -11.2,
+  "turnover_two_sided_per_year": 0.33,
+  "avg_equity_exposure_pct": 90.5,
+  "cagr_cost2x": 20.21,
+  "limits": {
+   "switches": 14,
+   "days_low_level_pct": 20.5
+  }
+ },
+ "F01 現金水位 200MA±2% 低水位80%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 20.44,
+   "mdd": -29.2,
+   "sharpe": 1.08,
+   "te": 2.76,
+   "ir": -0.49,
+   "active_pct_yr": -1.34
+  },
+  "is": {
+   "cagr": 18.52,
+   "mdd": -24.5,
+   "sharpe": 1.21,
+   "te": 2.04,
+   "ir": -0.65,
+   "active_pct_yr": -1.33
+  },
+  "oos": {
+   "cagr": 22.85,
+   "mdd": -29.2,
+   "sharpe": 1.01,
+   "te": 3.45,
+   "ir": -0.39,
+   "active_pct_yr": -1.36
+  },
+  "var95_1d_pct": 1.65,
+  "worst_month_pct": -12.1,
+  "turnover_two_sided_per_year": 0.2,
+  "avg_equity_exposure_pct": 92.6,
+  "cagr_cost2x": 20.39,
+  "limits": {
+   "switches": 14,
+   "days_low_level_pct": 20.5
+  }
+ },
+ "F02 波動目標 15%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 18.39,
+   "mdd": -28.8,
+   "sharpe": 1.09,
+   "te": 4.88,
+   "ir": -0.71,
+   "active_pct_yr": -3.45
+  },
+  "is": {
+   "cagr": 17.49,
+   "mdd": -23.1,
+   "sharpe": 1.2,
+   "te": 2.92,
+   "ir": -0.79,
+   "active_pct_yr": -2.3
+  },
+  "oos": {
+   "cagr": 19.51,
+   "mdd": -28.8,
+   "sharpe": 1.02,
+   "te": 6.53,
+   "ir": -0.75,
+   "active_pct_yr": -4.88
+  },
+  "var95_1d_pct": 1.52,
+  "worst_month_pct": -11.7,
+  "turnover_two_sided_per_year": 1.48,
+  "avg_equity_exposure_pct": 86.0,
+  "cagr_cost2x": 17.98,
+  "limits": {
+   "rebalances": 170,
+   "days_at_70pct_floor": 281
+  }
+ },
+ "F02 波動目標 18%（主）": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 18.78,
+   "mdd": -31.1,
+   "sharpe": 1.07,
+   "te": 4.15,
+   "ir": -0.72,
+   "active_pct_yr": -2.99
+  },
+  "is": {
+   "cagr": 17.5,
+   "mdd": -24.6,
+   "sharpe": 1.18,
+   "te": 2.49,
+   "ir": -0.9,
+   "active_pct_yr": -2.25
+  },
+  "oos": {
+   "cagr": 20.37,
+   "mdd": -31.1,
+   "sharpe": 1.0,
+   "te": 5.56,
+   "ir": -0.7,
+   "active_pct_yr": -3.89
+  },
+  "var95_1d_pct": 1.61,
+  "worst_month_pct": -13.3,
+  "turnover_two_sided_per_year": 1.18,
+  "avg_equity_exposure_pct": 89.2,
+  "cagr_cost2x": 18.45,
+  "limits": {
+   "rebalances": 131,
+   "days_at_70pct_floor": 183
+  }
+ },
+ "F02 波動目標 21%": {
+  "start": "2016-01-04",
+  "end": "2026-12-16",
+  "all": {
+   "cagr": 18.55,
+   "mdd": -32.8,
+   "sharpe": 1.03,
+   "te": 3.74,
+   "ir": -0.83,
+   "active_pct_yr": -3.1
+  },
+  "is": {
+   "cagr": 17.73,
+   "mdd": -26.0,
+   "sharpe": 1.17,
+   "te": 2.05,
+   "ir": -0.98,
+   "active_pct_yr": -2.01
+  },
+  "oos": {
+   "cagr": 19.57,
+   "mdd": -32.8,
+   "sharpe": 0.94,
+   "te": 5.1,
+   "ir": -0.87,
+   "active_pct_yr": -4.43
+  },
+  "var95_1d_pct": 1.65,
+  "worst_month_pct": -14.4,
+  "turnover_two_sided_per_year": 0.76,
+  "avg_equity_exposure_pct": 90.8,
+  "cagr_cost2x": 18.34,
+  "limits": {
+   "rebalances": 76,
+   "days_at_70pct_floor": 85
+  }
+ }
+}

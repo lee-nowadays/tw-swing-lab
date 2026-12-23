@@ -1,0 +1,1635 @@
+{
+ "meta": {
+  "desk": "quant/stat-arb",
+  "note": "數字＝年化%/最大跌幅%/Sharpe；IS≤2021、OOS≥2022；部位會漂移；美股每邊 0.10%、空單年 0.25%",
+  "runtime_sec": 264.0
+ },
+ "baselines_2001": {
+  "SPY 抱著": {
+   "start": "2001-01-01",
+   "all": {
+    "cagr": 8.68,
+    "mdd": -55.2,
+    "sharpe": 0.53
+   },
+   "is": {
+    "cagr": 8.36,
+    "mdd": -55.2,
+    "sharpe": 0.51
+   },
+   "oos": {
+    "cagr": 10.06,
+    "mdd": -24.5,
+    "sharpe": 0.63
+   },
+   "cagr_cost2x": 8.68,
+   "changes": 0,
+   "changes_per_year": 0.0,
+   "exposure": 100.0
+  },
+  "QQQ 抱著": {
+   "start": "2001-01-01",
+   "all": {
+    "cagr": 10.57,
+    "mdd": -70.4,
+    "sharpe": 0.53
+   },
+   "is": {
+    "cagr": 10.34,
+    "mdd": -70.4,
+    "sharpe": 0.52
+   },
+   "oos": {
+    "cagr": 11.55,
+    "mdd": -34.8,
+    "sharpe": 0.58
+   },
+   "cagr_cost2x": 10.57,
+   "changes": 0,
+   "changes_per_year": 0.0,
+   "exposure": 100.0
+  },
+  "QQQ 200日線": {
+   "start": "2001-01-01",
+   "all": {
+    "cagr": 8.71,
+    "mdd": -27.0,
+    "sharpe": 0.62
+   },
+   "is": {
+    "cagr": 8.18,
+    "mdd": -27.0,
+    "sharpe": 0.59
+   },
+   "oos": {
+    "cagr": 11.01,
+    "mdd": -19.6,
+    "sharpe": 0.74
+   },
+   "cagr_cost2x": 7.97,
+   "changes": 178,
+   "changes_per_year": 6.9,
+   "exposure": 74.1
+  }
+ },
+ "baselines_2004": {
+  "SPY 抱著": {
+   "start": "2004-01-01",
+   "all": {
+    "cagr": 10.44,
+    "mdd": -55.2,
+    "sharpe": 0.63
+   },
+   "is": {
+    "cagr": 10.54,
+    "mdd": -55.2,
+    "sharpe": 0.62
+   },
+   "oos": {
+    "cagr": 10.06,
+    "mdd": -24.5,
+    "sharpe": 0.63
+   },
+   "cagr_cost2x": 10.44,
+   "changes": 0,
+   "changes_per_year": 0.0,
+   "exposure": 100.0
+  },
+  "QQQ 抱著": {
+   "start": "2004-01-01",
+   "all": {
+    "cagr": 14.35,
+    "mdd": -53.4,
+    "sharpe": 0.73
+   },
+   "is": {
+    "cagr": 15.13,
+    "mdd": -53.4,
+    "sharpe": 0.78
+   },
+   "oos": {
+    "cagr": 11.55,
+    "mdd": -34.8,
+    "sharpe": 0.58
+   },
+   "cagr_cost2x": 14.35,
+   "changes": 0,
+   "changes_per_year": 0.0,
+   "exposure": 100.0
+  },
+  "QQQ 200日線": {
+   "start": "2004-01-01",
+   "all": {
+    "cagr": 9.43,
+    "mdd": -27.0,
+    "sharpe": 0.66
+   },
+   "is": {
+    "cagr": 9.0,
+    "mdd": -27.0,
+    "sharpe": 0.64
+   },
+   "oos": {
+    "cagr": 11.01,
+    "mdd": -19.6,
+    "sharpe": 0.74
+   },
+   "cagr_cost2x": 8.67,
+   "changes": 159,
+   "changes_per_year": 6.9,
+   "exposure": 79.8
+  }
+ },
+ "Q01 美股類股殘差反轉（中性）": {
+  "回看5日": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -12.76,
+    "mdd": -97.6,
+    "sharpe": -1.1
+   },
+   "is": {
+    "cagr": -13.76,
+    "mdd": -96.2,
+    "sharpe": -1.21
+   },
+   "oos": {
+    "cagr": -8.36,
+    "mdd": -39.1,
+    "sharpe": -0.66
+   },
+   "var95_1d": 1.17,
+   "worst_month": -12.1,
+   "avg_gross": 191.1,
+   "avg_net": -1.9,
+   "excess_ret_on_gross": -7.72,
+   "turnover_per_year": 139.19,
+   "trade_days_per_year": 47.8,
+   "cost_per_year": 14.16,
+   "dd_stops": 48,
+   "cagr_cost2x": -22.41,
+   "corr": {
+    "SPY": 0.09
+   },
+   "limits": {
+    "hedge_cap": 163,
+    "beta_band_breach": 95,
+    "rebalances": 1386
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 4.34,
+     "mdd": -25.1,
+     "sharpe": 0.4
+    },
+    "is": {
+     "cagr": 3.68,
+     "mdd": -25.1,
+     "sharpe": 0.35
+    },
+    "oos": {
+     "cagr": 7.15,
+     "mdd": -19.7,
+     "sharpe": 0.59
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    }
+   },
+   "delay_1day": {
+    "all": {
+     "cagr": -13.25,
+     "mdd": -98.3,
+     "sharpe": -1.16
+    },
+    "is": {
+     "cagr": -12.91,
+     "mdd": -96.2,
+     "sharpe": -1.13
+    },
+    "oos": {
+     "cagr": -14.7,
+     "mdd": -55.9,
+     "sharpe": -1.27
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -11.25,
+     "mdd": -96.4,
+     "sharpe": -0.83
+    },
+    "is": {
+     "cagr": -10.6,
+     "mdd": -92.3,
+     "sharpe": -0.77
+    },
+    "oos": {
+     "cagr": -13.98,
+     "mdd": -55.5,
+     "sharpe": -1.09
+    }
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": 1.72,
+      "mdd": -34.9,
+      "sharpe": 0.2
+     },
+     "is": {
+      "cagr": 1.99,
+      "mdd": -34.5,
+      "sharpe": 0.23
+     },
+     "oos": {
+      "cagr": 0.59,
+      "mdd": -22.5,
+      "sharpe": 0.11
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": -2.62,
+      "mdd": -65.3,
+      "sharpe": -0.16
+     },
+     "is": {
+      "cagr": -2.83,
+      "mdd": -61.1,
+      "sharpe": -0.18
+     },
+     "oos": {
+      "cagr": -1.73,
+      "mdd": -23.3,
+      "sharpe": -0.08
+     }
+    }
+   }
+  },
+  "回看10日": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -7.71,
+    "mdd": -90.3,
+    "sharpe": -0.62
+   },
+   "is": {
+    "cagr": -9.34,
+    "mdd": -89.3,
+    "sharpe": -0.77
+   },
+   "oos": {
+    "cagr": -0.44,
+    "mdd": -25.8,
+    "sharpe": 0.02
+   },
+   "var95_1d": 1.16,
+   "worst_month": -12.6,
+   "avg_gross": 200.9,
+   "avg_net": -3.6,
+   "excess_ret_on_gross": -4.54,
+   "turnover_per_year": 104.65,
+   "trade_days_per_year": 48.9,
+   "cost_per_year": 10.72,
+   "dd_stops": 34,
+   "cagr_cost2x": -16.71,
+   "corr": {
+    "SPY": 0.08
+   },
+   "limits": {
+    "hedge_cap": 176,
+    "beta_band_breach": 102,
+    "rebalances": 1386
+   }
+  },
+  "回看21日": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -8.01,
+    "mdd": -91.6,
+    "sharpe": -0.65
+   },
+   "is": {
+    "cagr": -8.47,
+    "mdd": -88.6,
+    "sharpe": -0.7
+   },
+   "oos": {
+    "cagr": -6.05,
+    "mdd": -26.6,
+    "sharpe": -0.45
+   },
+   "var95_1d": 1.18,
+   "worst_month": -11.8,
+   "avg_gross": 198.1,
+   "avg_net": -4.6,
+   "excess_ret_on_gross": -4.78,
+   "turnover_per_year": 75.41,
+   "trade_days_per_year": 48.0,
+   "cost_per_year": 7.79,
+   "dd_stops": 38,
+   "cagr_cost2x": -15.43,
+   "corr": {
+    "SPY": 0.11
+   },
+   "limits": {
+    "hedge_cap": 190,
+    "beta_band_breach": 106,
+    "rebalances": 1386
+   }
+  },
+  "隨機選類股_無停損_5種子_年化": [
+   -13.61,
+   -14.1,
+   -12.55,
+   -10.85,
+   -12.32
+  ],
+  "隨機選類股_零成本_無停損_5種子_年化（應接近國庫券）": [
+   1.28,
+   0.57,
+   2.67,
+   4.43,
+   2.76
+  ],
+  "同期國庫券年化": 1.82
+ },
+ "Q02 美股類股共整合配對": {
+  "進場z2.0": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.85,
+    "mdd": -14.6,
+    "sharpe": 0.33
+   },
+   "is": {
+    "cagr": -0.08,
+    "mdd": -13.2,
+    "sharpe": -0.01
+   },
+   "oos": {
+    "cagr": 4.89,
+    "mdd": -4.5,
+    "sharpe": 2.16
+   },
+   "var95_1d": 0.25,
+   "worst_month": -4.2,
+   "avg_gross": 28.0,
+   "avg_net": -0.0,
+   "excess_ret_on_gross": -3.29,
+   "turnover_per_year": 5.14,
+   "trade_days_per_year": 10.2,
+   "cost_per_year": 0.55,
+   "dd_stops": 2,
+   "cagr_cost2x": 0.13,
+   "corr": {
+    "SPY": 0.02
+   },
+   "limits": {
+    "hedge_cap": 0,
+    "beta_band_breach": 0,
+    "pairs_selected": 118,
+    "pair_entries": 144,
+    "z_stops": 64,
+    "formations_with_no_pair": 12
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 7.3,
+     "mdd": -22.3,
+     "sharpe": 0.63
+    },
+    "is": {
+     "cagr": 6.68,
+     "mdd": -22.3,
+     "sharpe": 0.59
+    },
+    "oos": {
+     "cagr": 9.99,
+     "mdd": -15.8,
+     "sharpe": 0.81
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    }
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": 1.3,
+      "mdd": -11.3,
+      "sharpe": 0.5
+     },
+     "is": {
+      "cagr": 0.37,
+      "mdd": -11.3,
+      "sharpe": 0.15
+     },
+     "oos": {
+      "cagr": 5.35,
+      "mdd": -4.0,
+      "sharpe": 2.36
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": 1.16,
+      "mdd": -11.1,
+      "sharpe": 0.44
+     },
+     "is": {
+      "cagr": 0.23,
+      "mdd": -11.1,
+      "sharpe": 0.1
+     },
+     "oos": {
+      "cagr": 5.2,
+      "mdd": -4.2,
+      "sharpe": 2.29
+     }
+    }
+   }
+  },
+  "進場z1.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.95,
+    "mdd": -16.8,
+    "sharpe": 0.29
+   },
+   "is": {
+    "cagr": 0.07,
+    "mdd": -16.8,
+    "sharpe": 0.04
+   },
+   "oos": {
+    "cagr": 4.74,
+    "mdd": -6.6,
+    "sharpe": 1.58
+   },
+   "var95_1d": 0.33,
+   "worst_month": -6.3,
+   "avg_gross": 36.9,
+   "avg_net": -0.3,
+   "excess_ret_on_gross": -2.18,
+   "turnover_per_year": 6.46,
+   "trade_days_per_year": 12.4,
+   "cost_per_year": 0.69,
+   "dd_stops": 3,
+   "cagr_cost2x": 0.31,
+   "corr": {
+    "SPY": 0.04
+   },
+   "limits": {
+    "hedge_cap": 2,
+    "beta_band_breach": 0,
+    "pairs_selected": 118,
+    "pair_entries": 176,
+    "z_stops": 64,
+    "formations_with_no_pair": 12
+   }
+  },
+  "進場z2.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.87,
+    "mdd": -10.5,
+    "sharpe": 0.39
+   },
+   "is": {
+    "cagr": 0.28,
+    "mdd": -10.5,
+    "sharpe": 0.13
+   },
+   "oos": {
+    "cagr": 3.37,
+    "mdd": -4.2,
+    "sharpe": 2.04
+   },
+   "var95_1d": 0.18,
+   "worst_month": -4.8,
+   "avg_gross": 18.6,
+   "avg_net": 0.0,
+   "excess_ret_on_gross": -4.95,
+   "turnover_per_year": 4.02,
+   "trade_days_per_year": 7.8,
+   "cost_per_year": 0.42,
+   "dd_stops": 1,
+   "cagr_cost2x": 0.48,
+   "corr": {
+    "SPY": 0.03
+   },
+   "limits": {
+    "hedge_cap": 0,
+    "beta_band_breach": 0,
+    "pairs_selected": 118,
+    "pair_entries": 112,
+    "z_stops": 64,
+    "formations_with_no_pair": 12
+   }
+  }
+ },
+ "Q03 SPY／RSP 比值均值回歸": {
+  "窗20_進場1.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -4.44,
+    "mdd": -65.7,
+    "sharpe": -0.92
+   },
+   "is": {
+    "cagr": -4.45,
+    "mdd": -59.2,
+    "sharpe": -1.01
+   },
+   "oos": {
+    "cagr": -4.41,
+    "mdd": -22.0,
+    "sharpe": -0.71
+   },
+   "var95_1d": 0.49,
+   "worst_month": -8.4,
+   "avg_gross": 130.2,
+   "avg_net": -0.5,
+   "excess_ret_on_gross": -4.77,
+   "turnover_per_year": 49.29,
+   "trade_days_per_year": 24.6,
+   "cost_per_year": 5.09,
+   "dd_stops": 12,
+   "cagr_cost2x": -9.41,
+   "corr": {
+    "SPY": -0.02
+   },
+   "limits": {
+    "entries": 282,
+    "z_stops": 0,
+    "time_stops": 1
+   }
+  },
+  "窗20_進場2.0": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -3.12,
+    "mdd": -53.7,
+    "sharpe": -0.71
+   },
+   "is": {
+    "cagr": -3.14,
+    "mdd": -47.9,
+    "sharpe": -0.79
+   },
+   "oos": {
+    "cagr": -3.07,
+    "mdd": -16.9,
+    "sharpe": -0.52
+   },
+   "var95_1d": 0.44,
+   "worst_month": -8.7,
+   "avg_gross": 103.6,
+   "avg_net": -0.3,
+   "excess_ret_on_gross": -4.69,
+   "turnover_per_year": 35.8,
+   "trade_days_per_year": 17.8,
+   "cost_per_year": 3.71,
+   "dd_stops": 9,
+   "cagr_cost2x": -6.58,
+   "corr": {
+    "SPY": -0.02
+   },
+   "limits": {
+    "entries": 202,
+    "z_stops": 0,
+    "time_stops": 1
+   }
+  },
+  "窗20_進場2.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -0.67,
+    "mdd": -29.5,
+    "sharpe": -0.19
+   },
+   "is": {
+    "cagr": -1.09,
+    "mdd": -27.1,
+    "sharpe": -0.37
+   },
+   "oos": {
+    "cagr": 0.89,
+    "mdd": -7.4,
+    "sharpe": 0.22
+   },
+   "var95_1d": 0.27,
+   "worst_month": -5.1,
+   "avg_gross": 49.9,
+   "avg_net": -0.2,
+   "excess_ret_on_gross": -4.81,
+   "turnover_per_year": 14.44,
+   "trade_days_per_year": 7.2,
+   "cost_per_year": 1.51,
+   "dd_stops": 3,
+   "cagr_cost2x": -2.3,
+   "corr": {
+    "SPY": -0.05
+   },
+   "limits": {
+    "entries": 81,
+    "z_stops": 0,
+    "time_stops": 1
+   }
+  },
+  "窗60_進場1.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -1.72,
+    "mdd": -40.4,
+    "sharpe": -0.34
+   },
+   "is": {
+    "cagr": -1.45,
+    "mdd": -30.9,
+    "sharpe": -0.32
+   },
+   "oos": {
+    "cagr": -2.7,
+    "mdd": -18.6,
+    "sharpe": -0.41
+   },
+   "var95_1d": 0.47,
+   "worst_month": -8.3,
+   "avg_gross": 131.1,
+   "avg_net": -0.6,
+   "excess_ret_on_gross": -2.59,
+   "turnover_per_year": 21.02,
+   "trade_days_per_year": 10.5,
+   "cost_per_year": 2.27,
+   "dd_stops": 6,
+   "cagr_cost2x": -3.59,
+   "corr": {
+    "SPY": -0.06
+   },
+   "limits": {
+    "entries": 119,
+    "z_stops": 0,
+    "time_stops": 25
+   }
+  },
+  "窗60_進場2.0": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -0.8,
+    "mdd": -28.2,
+    "sharpe": -0.16
+   },
+   "is": {
+    "cagr": -1.08,
+    "mdd": -26.7,
+    "sharpe": -0.25
+   },
+   "oos": {
+    "cagr": 0.23,
+    "mdd": -12.4,
+    "sharpe": 0.07
+   },
+   "var95_1d": 0.42,
+   "worst_month": -6.2,
+   "avg_gross": 107.3,
+   "avg_net": -0.5,
+   "excess_ret_on_gross": -2.32,
+   "turnover_per_year": 15.86,
+   "trade_days_per_year": 7.9,
+   "cost_per_year": 1.72,
+   "dd_stops": 4,
+   "cagr_cost2x": -2.85,
+   "corr": {
+    "SPY": -0.03
+   },
+   "limits": {
+    "entries": 89,
+    "z_stops": 0,
+    "time_stops": 20
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 7.54,
+     "mdd": -22.6,
+     "sharpe": 0.65
+    },
+    "is": {
+     "cagr": 7.13,
+     "mdd": -22.6,
+     "sharpe": 0.62
+    },
+    "oos": {
+     "cagr": 9.05,
+     "mdd": -15.6,
+     "sharpe": 0.75
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 9.43,
+     "mdd": -27.0,
+     "sharpe": 0.66
+    }
+   },
+   "realized_beta_vs_SPY": -0.006
+  },
+  "窗60_進場2.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -0.53,
+    "mdd": -28.0,
+    "sharpe": -0.13
+   },
+   "is": {
+    "cagr": -0.89,
+    "mdd": -24.3,
+    "sharpe": -0.25
+   },
+   "oos": {
+    "cagr": 0.77,
+    "mdd": -11.0,
+    "sharpe": 0.19
+   },
+   "var95_1d": 0.33,
+   "worst_month": -6.1,
+   "avg_gross": 72.0,
+   "avg_net": -0.3,
+   "excess_ret_on_gross": -3.12,
+   "turnover_per_year": 9.3,
+   "trade_days_per_year": 4.6,
+   "cost_per_year": 1.02,
+   "dd_stops": 3,
+   "cagr_cost2x": -1.64,
+   "corr": {
+    "SPY": -0.04
+   },
+   "limits": {
+    "entries": 52,
+    "z_stops": 0,
+    "time_stops": 14
+   }
+  },
+  "窗120_進場1.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -1.14,
+    "mdd": -38.6,
+    "sharpe": -0.24
+   },
+   "is": {
+    "cagr": -2.09,
+    "mdd": -35.2,
+    "sharpe": -0.53
+   },
+   "oos": {
+    "cagr": 2.4,
+    "mdd": -9.4,
+    "sharpe": 0.43
+   },
+   "var95_1d": 0.43,
+   "worst_month": -6.5,
+   "avg_gross": 117.8,
+   "avg_net": -0.3,
+   "excess_ret_on_gross": -2.4,
+   "turnover_per_year": 13.34,
+   "trade_days_per_year": 6.6,
+   "cost_per_year": 1.48,
+   "dd_stops": 5,
+   "cagr_cost2x": -2.35,
+   "corr": {
+    "SPY": -0.03
+   },
+   "limits": {
+    "entries": 75,
+    "z_stops": 4,
+    "time_stops": 35
+   }
+  },
+  "窗120_進場2.0": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -0.03,
+    "mdd": -32.4,
+    "sharpe": 0.01
+   },
+   "is": {
+    "cagr": -1.35,
+    "mdd": -32.4,
+    "sharpe": -0.37
+   },
+   "oos": {
+    "cagr": 4.92,
+    "mdd": -7.5,
+    "sharpe": 0.91
+   },
+   "var95_1d": 0.36,
+   "worst_month": -6.0,
+   "avg_gross": 89.9,
+   "avg_net": -0.2,
+   "excess_ret_on_gross": -1.93,
+   "turnover_per_year": 10.45,
+   "trade_days_per_year": 5.2,
+   "cost_per_year": 1.16,
+   "dd_stops": 4,
+   "cagr_cost2x": -1.29,
+   "corr": {
+    "SPY": -0.01
+   },
+   "limits": {
+    "entries": 58,
+    "z_stops": 4,
+    "time_stops": 29
+   }
+  },
+  "窗120_進場2.5": {
+   "start": "2004-01-02",
+   "all": {
+    "cagr": -0.01,
+    "mdd": -29.1,
+    "sharpe": 0.01
+   },
+   "is": {
+    "cagr": -1.23,
+    "mdd": -28.0,
+    "sharpe": -0.35
+   },
+   "oos": {
+    "cagr": 4.54,
+    "mdd": -6.3,
+    "sharpe": 1.19
+   },
+   "var95_1d": 0.27,
+   "worst_month": -6.1,
+   "avg_gross": 61.8,
+   "avg_net": -0.1,
+   "excess_ret_on_gross": -2.81,
+   "turnover_per_year": 7.28,
+   "trade_days_per_year": 3.6,
+   "cost_per_year": 0.81,
+   "dd_stops": 4,
+   "cagr_cost2x": -0.74,
+   "corr": {
+    "SPY": -0.05
+   },
+   "limits": {
+    "entries": 40,
+    "z_stops": 4,
+    "time_stops": 20
+   }
+  }
+ },
+ "Q04 QQQ／SPY 比值均值回歸（beta 中性）": {
+  "窗20_進場1.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -3.44,
+    "mdd": -71.4,
+    "sharpe": -0.42
+   },
+   "is": {
+    "cagr": -3.24,
+    "mdd": -65.3,
+    "sharpe": -0.37
+   },
+   "oos": {
+    "cagr": -4.26,
+    "mdd": -21.4,
+    "sharpe": -0.75
+   },
+   "var95_1d": 0.74,
+   "worst_month": -10.6,
+   "avg_gross": 129.1,
+   "avg_net": -0.8,
+   "excess_ret_on_gross": -3.89,
+   "turnover_per_year": 48.98,
+   "trade_days_per_year": 24.4,
+   "cost_per_year": 5.06,
+   "dd_stops": 18,
+   "cagr_cost2x": -7.85,
+   "corr": {
+    "SPY": -0.0
+   },
+   "limits": {
+    "entries": 317,
+    "z_stops": 0,
+    "time_stops": 2
+   }
+  },
+  "窗20_進場2.0": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -1.03,
+    "mdd": -42.3,
+    "sharpe": -0.12
+   },
+   "is": {
+    "cagr": -0.76,
+    "mdd": -38.0,
+    "sharpe": -0.07
+   },
+   "oos": {
+    "cagr": -2.16,
+    "mdd": -16.3,
+    "sharpe": -0.42
+   },
+   "var95_1d": 0.63,
+   "worst_month": -7.2,
+   "avg_gross": 96.9,
+   "avg_net": -0.7,
+   "excess_ret_on_gross": -2.69,
+   "turnover_per_year": 34.36,
+   "trade_days_per_year": 17.1,
+   "cost_per_year": 3.56,
+   "dd_stops": 9,
+   "cagr_cost2x": -4.64,
+   "corr": {
+    "SPY": -0.01
+   },
+   "limits": {
+    "entries": 223,
+    "z_stops": 0,
+    "time_stops": 0
+   }
+  },
+  "窗20_進場2.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.56,
+    "mdd": -14.9,
+    "sharpe": 0.16
+   },
+   "is": {
+    "cagr": 0.31,
+    "mdd": -11.1,
+    "sharpe": 0.1
+   },
+   "oos": {
+    "cagr": 1.65,
+    "mdd": -9.2,
+    "sharpe": 0.55
+   },
+   "var95_1d": 0.35,
+   "worst_month": -6.4,
+   "avg_gross": 41.6,
+   "avg_net": -0.2,
+   "excess_ret_on_gross": -2.79,
+   "turnover_per_year": 13.95,
+   "trade_days_per_year": 6.9,
+   "cost_per_year": 1.45,
+   "dd_stops": 3,
+   "cagr_cost2x": -1.06,
+   "corr": {
+    "SPY": -0.02
+   },
+   "limits": {
+    "entries": 89,
+    "z_stops": 0,
+    "time_stops": 0
+   }
+  },
+  "窗60_進場1.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -2.85,
+    "mdd": -64.9,
+    "sharpe": -0.36
+   },
+   "is": {
+    "cagr": -3.76,
+    "mdd": -61.3,
+    "sharpe": -0.46
+   },
+   "oos": {
+    "cagr": 1.14,
+    "mdd": -15.4,
+    "sharpe": 0.22
+   },
+   "var95_1d": 0.73,
+   "worst_month": -8.4,
+   "avg_gross": 129.4,
+   "avg_net": -1.4,
+   "excess_ret_on_gross": -3.42,
+   "turnover_per_year": 22.85,
+   "trade_days_per_year": 11.3,
+   "cost_per_year": 2.45,
+   "dd_stops": 15,
+   "cagr_cost2x": -4.85,
+   "corr": {
+    "SPY": -0.04
+   },
+   "limits": {
+    "entries": 138,
+    "z_stops": 1,
+    "time_stops": 24
+   }
+  },
+  "窗60_進場2.0": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -1.14,
+    "mdd": -49.1,
+    "sharpe": -0.13
+   },
+   "is": {
+    "cagr": -1.98,
+    "mdd": -46.0,
+    "sharpe": -0.25
+   },
+   "oos": {
+    "cagr": 2.5,
+    "mdd": -12.5,
+    "sharpe": 0.47
+   },
+   "var95_1d": 0.62,
+   "worst_month": -6.9,
+   "avg_gross": 102.8,
+   "avg_net": -2.1,
+   "excess_ret_on_gross": -2.65,
+   "turnover_per_year": 16.54,
+   "trade_days_per_year": 8.2,
+   "cost_per_year": 1.78,
+   "dd_stops": 11,
+   "cagr_cost2x": -3.23,
+   "corr": {
+    "SPY": -0.02
+   },
+   "limits": {
+    "entries": 101,
+    "z_stops": 1,
+    "time_stops": 20
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 6.92,
+     "mdd": -22.6,
+     "sharpe": 0.61
+    },
+    "is": {
+     "cagr": 6.32,
+     "mdd": -22.6,
+     "sharpe": 0.56
+    },
+    "oos": {
+     "cagr": 9.53,
+     "mdd": -17.1,
+     "sharpe": 0.79
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    }
+   },
+   "realized_beta_vs_SPY": -0.006
+  },
+  "窗60_進場2.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -0.22,
+    "mdd": -36.0,
+    "sharpe": -0.01
+   },
+   "is": {
+    "cagr": -1.29,
+    "mdd": -32.5,
+    "sharpe": -0.21
+   },
+   "oos": {
+    "cagr": 4.42,
+    "mdd": -8.7,
+    "sharpe": 0.94
+   },
+   "var95_1d": 0.51,
+   "worst_month": -6.5,
+   "avg_gross": 69.9,
+   "avg_net": -1.6,
+   "excess_ret_on_gross": -2.7,
+   "turnover_per_year": 10.48,
+   "trade_days_per_year": 5.2,
+   "cost_per_year": 1.14,
+   "dd_stops": 6,
+   "cagr_cost2x": -1.1,
+   "corr": {
+    "SPY": -0.02
+   },
+   "limits": {
+    "entries": 65,
+    "z_stops": 1,
+    "time_stops": 13
+   }
+  },
+  "窗120_進場1.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -1.53,
+    "mdd": -51.2,
+    "sharpe": -0.17
+   },
+   "is": {
+    "cagr": -2.39,
+    "mdd": -44.3,
+    "sharpe": -0.26
+   },
+   "oos": {
+    "cagr": 2.19,
+    "mdd": -12.7,
+    "sharpe": 0.45
+   },
+   "var95_1d": 0.71,
+   "worst_month": -5.6,
+   "avg_gross": 122.6,
+   "avg_net": -1.7,
+   "excess_ret_on_gross": -2.5,
+   "turnover_per_year": 14.32,
+   "trade_days_per_year": 7.1,
+   "cost_per_year": 1.59,
+   "dd_stops": 10,
+   "cagr_cost2x": -3.42,
+   "corr": {
+    "SPY": -0.07
+   },
+   "limits": {
+    "entries": 85,
+    "z_stops": 1,
+    "time_stops": 45
+   }
+  },
+  "窗120_進場2.0": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -0.09,
+    "mdd": -32.7,
+    "sharpe": 0.02
+   },
+   "is": {
+    "cagr": -1.11,
+    "mdd": -32.0,
+    "sharpe": -0.13
+   },
+   "oos": {
+    "cagr": 4.36,
+    "mdd": -8.4,
+    "sharpe": 0.97
+   },
+   "var95_1d": 0.59,
+   "worst_month": -5.5,
+   "avg_gross": 89.9,
+   "avg_net": -1.5,
+   "excess_ret_on_gross": -1.88,
+   "turnover_per_year": 10.37,
+   "trade_days_per_year": 5.2,
+   "cost_per_year": 1.15,
+   "dd_stops": 9,
+   "cagr_cost2x": -1.34,
+   "corr": {
+    "SPY": -0.04
+   },
+   "limits": {
+    "entries": 63,
+    "z_stops": 1,
+    "time_stops": 30
+   }
+  },
+  "窗120_進場2.5": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.68,
+    "mdd": -25.4,
+    "sharpe": 0.14
+   },
+   "is": {
+    "cagr": -0.1,
+    "mdd": -24.1,
+    "sharpe": 0.01
+   },
+   "oos": {
+    "cagr": 4.02,
+    "mdd": -7.3,
+    "sharpe": 0.94
+   },
+   "var95_1d": 0.46,
+   "worst_month": -6.8,
+   "avg_gross": 57.1,
+   "avg_net": -1.8,
+   "excess_ret_on_gross": -1.69,
+   "turnover_per_year": 6.88,
+   "trade_days_per_year": 3.4,
+   "cost_per_year": 0.76,
+   "dd_stops": 6,
+   "cagr_cost2x": 0.16,
+   "corr": {
+    "SPY": -0.01
+   },
+   "limits": {
+    "entries": 41,
+    "z_stops": 1,
+    "time_stops": 21
+   }
+  }
+ },
+ "Q05 美股類股動能多空": {
+  "12-1": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -2.55,
+    "mdd": -53.6,
+    "sharpe": -0.14
+   },
+   "is": {
+    "cagr": -3.51,
+    "mdd": -53.5,
+    "sharpe": -0.22
+   },
+   "oos": {
+    "cagr": 1.62,
+    "mdd": -14.5,
+    "sharpe": 0.19
+   },
+   "var95_1d": 1.26,
+   "worst_month": -11.7,
+   "avg_gross": 206.1,
+   "avg_net": -2.2,
+   "excess_ret_on_gross": -1.74,
+   "turnover_per_year": 17.5,
+   "trade_days_per_year": 13.3,
+   "cost_per_year": 2.01,
+   "dd_stops": 32,
+   "cagr_cost2x": -4.5,
+   "corr": {
+    "SPY": 0.02
+   },
+   "limits": {
+    "hedge_cap": 68,
+    "beta_band_breach": 40
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 6.66,
+     "mdd": -22.5,
+     "sharpe": 0.57
+    },
+    "is": {
+     "cagr": 6.04,
+     "mdd": -22.5,
+     "sharpe": 0.52
+    },
+    "oos": {
+     "cagr": 9.35,
+     "mdd": -15.2,
+     "sharpe": 0.73
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    }
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": -0.58,
+      "mdd": -34.9,
+      "sharpe": 0.02
+     },
+     "is": {
+      "cagr": -1.58,
+      "mdd": -34.9,
+      "sharpe": -0.06
+     },
+     "oos": {
+      "cagr": 3.8,
+      "mdd": -13.9,
+      "sharpe": 0.37
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": -1.14,
+      "mdd": -37.0,
+      "sharpe": -0.03
+     },
+     "is": {
+      "cagr": -2.08,
+      "mdd": -37.0,
+      "sharpe": -0.1
+     },
+     "oos": {
+      "cagr": 2.94,
+      "mdd": -14.1,
+      "sharpe": 0.3
+     }
+    }
+   }
+  },
+  "6-1": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -4.18,
+    "mdd": -68.6,
+    "sharpe": -0.29
+   },
+   "is": {
+    "cagr": -2.66,
+    "mdd": -47.0,
+    "sharpe": -0.16
+   },
+   "oos": {
+    "cagr": -10.34,
+    "mdd": -47.9,
+    "sharpe": -0.84
+   },
+   "var95_1d": 1.27,
+   "worst_month": -12.6,
+   "avg_gross": 206.8,
+   "avg_net": 0.4,
+   "excess_ret_on_gross": -2.57,
+   "turnover_per_year": 21.69,
+   "trade_days_per_year": 13.2,
+   "cost_per_year": 2.43,
+   "dd_stops": 30,
+   "cagr_cost2x": -7.0,
+   "corr": {
+    "SPY": -0.01
+   },
+   "limits": {
+    "hedge_cap": 68,
+    "beta_band_breach": 36
+   }
+  }
+ },
+ "Q06 散戶版 類股反轉多方腳": {
+  "加SPY200日線": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 0.58,
+    "mdd": -33.1,
+    "sharpe": 0.11
+   },
+   "is": {
+    "cagr": 0.88,
+    "mdd": -33.1,
+    "sharpe": 0.13
+   },
+   "oos": {
+    "cagr": -0.69,
+    "mdd": -21.2,
+    "sharpe": 0.0
+   },
+   "var95_1d": 1.35,
+   "worst_month": -13.4,
+   "avg_gross": 74.6,
+   "avg_net": 74.6,
+   "excess_ret_on_gross": -0.62,
+   "turnover_per_year": 56.11,
+   "trade_days_per_year": 43.4,
+   "cost_per_year": 5.61,
+   "dd_stops": 0,
+   "cagr_cost2x": -4.92,
+   "corr": {
+    "SPY": 0.51
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": 6.38,
+      "mdd": -25.0,
+      "sharpe": 0.56
+     },
+     "is": {
+      "cagr": 6.64,
+      "mdd": -25.0,
+      "sharpe": 0.58
+     },
+     "oos": {
+      "cagr": 5.29,
+      "mdd": -16.3,
+      "sharpe": 0.48
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": 4.61,
+      "mdd": -25.5,
+      "sharpe": 0.43
+     },
+     "is": {
+      "cagr": 4.88,
+      "mdd": -25.5,
+      "sharpe": 0.45
+     },
+     "oos": {
+      "cagr": 3.46,
+      "mdd": -17.3,
+      "sharpe": 0.34
+     }
+    }
+   }
+  },
+  "不加濾網": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": 2.04,
+    "mdd": -60.6,
+    "sharpe": 0.2
+   },
+   "is": {
+    "cagr": 2.57,
+    "mdd": -60.6,
+    "sharpe": 0.23
+   },
+   "oos": {
+    "cagr": -0.18,
+    "mdd": -25.9,
+    "sharpe": 0.08
+   },
+   "var95_1d": 2.02,
+   "worst_month": -18.2,
+   "avg_gross": 100.1,
+   "avg_net": 100.1,
+   "excess_ret_on_gross": 2.42,
+   "turnover_per_year": 68.73,
+   "trade_days_per_year": 50.9,
+   "cost_per_year": 6.87,
+   "dd_stops": 0,
+   "cagr_cost2x": -4.75,
+   "corr": {
+    "SPY": 0.9
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": 9.3,
+      "mdd": -57.1,
+      "sharpe": 0.53
+     },
+     "is": {
+      "cagr": 9.85,
+      "mdd": -57.1,
+      "sharpe": 0.54
+     },
+     "oos": {
+      "cagr": 6.98,
+      "mdd": -20.0,
+      "sharpe": 0.47
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": 7.07,
+      "mdd": -58.2,
+      "sharpe": 0.43
+     },
+     "is": {
+      "cagr": 7.62,
+      "mdd": -58.2,
+      "sharpe": 0.45
+     },
+     "oos": {
+      "cagr": 4.78,
+      "mdd": -21.2,
+      "sharpe": 0.35
+     }
+    }
+   }
+  }
+ },
+ "Q07 S&P500 成份股類股殘差反轉（存活者偏差）": {
+  "回看5日": {
+   "start": "2001-01-02",
+   "all": {
+    "cagr": -8.16,
+    "mdd": -91.3,
+    "sharpe": -0.81
+   },
+   "is": {
+    "cagr": -8.0,
+    "mdd": -84.8,
+    "sharpe": -0.84
+   },
+   "oos": {
+    "cagr": -8.8,
+    "mdd": -45.3,
+    "sharpe": -0.73
+   },
+   "var95_1d": 0.99,
+   "worst_month": -10.4,
+   "avg_gross": 170.1,
+   "avg_net": -1.9,
+   "excess_ret_on_gross": -5.78,
+   "turnover_per_year": 155.77,
+   "trade_days_per_year": 49.1,
+   "cost_per_year": 15.8,
+   "dd_stops": 32,
+   "cagr_cost2x": -20.1,
+   "corr": {
+    "SPY": 0.12
+   },
+   "limits": {
+    "hedge_cap": 9,
+    "beta_band_breach": 4,
+    "name_cap_hits": 1382,
+    "avg_names_long": 43.9,
+    "weeks": 1382
+   },
+   "blend_80_qqq200_20_this": {
+    "all": {
+     "cagr": 5.39,
+     "mdd": -25.7,
+     "sharpe": 0.48
+    },
+    "is": {
+     "cagr": 4.99,
+     "mdd": -25.7,
+     "sharpe": 0.46
+    },
+    "oos": {
+     "cagr": 7.08,
+     "mdd": -18.6,
+     "sharpe": 0.59
+    },
+    "qqq200_alone_same_window": {
+     "cagr": 8.71,
+     "mdd": -27.0,
+     "sharpe": 0.62
+    }
+   },
+   "delay_1day": {
+    "all": {
+     "cagr": -9.26,
+     "mdd": -93.5,
+     "sharpe": -0.94
+    },
+    "is": {
+     "cagr": -8.7,
+     "mdd": -86.8,
+     "sharpe": -0.91
+    },
+    "oos": {
+     "cagr": -11.59,
+     "mdd": -51.2,
+     "sharpe": -1.04
+    }
+   },
+   "no_stop": {
+    "all": {
+     "cagr": -5.49,
+     "mdd": -81.7,
+     "sharpe": -0.43
+    },
+    "is": {
+     "cagr": -4.88,
+     "mdd": -78.4,
+     "sharpe": -0.38
+    },
+    "oos": {
+     "cagr": -8.03,
+     "mdd": -43.0,
+     "sharpe": -0.6
+    },
+    "cagr_cost2x": -20.54
+   },
+   "cost_sensitivity": {
+    "零成本毛報酬": {
+     "all": {
+      "cagr": 9.6,
+      "mdd": -18.0,
+      "sharpe": 0.95
+     },
+     "is": {
+      "cagr": 9.33,
+      "mdd": -18.0,
+      "sharpe": 0.97
+     },
+     "oos": {
+      "cagr": 10.78,
+      "mdd": -17.7,
+      "sharpe": 0.9
+     }
+    },
+    "每邊3bp_借券0.25%": {
+     "all": {
+      "cagr": 3.59,
+      "mdd": -28.3,
+      "sharpe": 0.4
+     },
+     "is": {
+      "cagr": 3.49,
+      "mdd": -24.9,
+      "sharpe": 0.4
+     },
+     "oos": {
+      "cagr": 4.04,
+      "mdd": -18.3,
+      "sharpe": 0.39
+     }
+    }
+   },
+   "bias": "存活者偏差：只有現在還在或有價的成份股，沒有成份股歷史 → 結果是上限"
+  }
+ }
+}

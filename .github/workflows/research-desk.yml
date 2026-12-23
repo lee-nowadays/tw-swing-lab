@@ -1,0 +1,72 @@
+name: 法人交易台策略回測（研究分支用）
+
+# 只在推到 research/desk-strategies、改到 research_desk/ 時跑。不呼叫 FinMind（不佔額度）。
+# 每個交易台一個 job：下載加密研究資料庫 Artifact（run id 在 research_desk/research_run_id.txt），
+# 解密後跑 research_desk/<desk>/actions_<desk>.py，只把彙總數字 results_actions.json 存回分支。
+# 結果檔已存在就略過；要重跑就刪掉結果檔再推。
+on:
+  push:
+    branches: [research/desk-strategies]
+    paths: [research_desk/**, .github/workflows/research-desk.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: research-desk
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/research/desk-strategies'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        desk: [prop, fund, quant, mm, fx]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 檢查是否已有結果
+        id: chk
+        run: |
+          if [ -f "research_desk/${{ matrix.desk }}/results_actions.json" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "已有結果，略過"; fi
+      - name: 安裝
+        if: steps.chk.outputs.skip != '1'
+        run: pip install pandas numpy scipy statsmodels
+      - name: 下載並解密研究資料庫
+        if: steps.chk.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          RUN_ID=$(tr -d '[:space:]' < research_desk/research_run_id.txt)
+          case "$RUN_ID" in ''|*[!0-9]*) echo "run id 不是數字"; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/rdb"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D "$RUNNER_TEMP/rdb"
+          bash scripts/open_db_artifact.sh "$RUNNER_TEMP/rdb"
+      - name: 跑 ${{ matrix.desk }}
+        if: steps.chk.outputs.skip != '1'
+        shell: bash
+        run: |
+          python -I research_desk/${{ matrix.desk }}/actions_${{ matrix.desk }}.py "$RUNNER_TEMP/rdb/twswing.sqlite" "$GITHUB_WORKSPACE" research_desk/${{ matrix.desk }}/results_actions.json 2>&1 | tail -200 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 存回分支（只有彙總數字）
+        if: always() && steps.chk.outputs.skip != '1'
+        run: |
+          rm -rf "$RUNNER_TEMP/rdb"
+          f=research_desk/${{ matrix.desk }}/results_actions.json
+          [ -f "$f" ] || { echo "沒有結果"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "研究結果：交易台 ${{ matrix.desk }}（Actions）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin research/desk-strategies && git push origin HEAD:research/desk-strategies && exit 0
+            sleep $((i*7))
+          done
+          exit 1
