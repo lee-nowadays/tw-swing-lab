@@ -135,8 +135,11 @@ def worst_windows(s: pd.Series, months=(3, 6, 12)) -> dict:
 
     out = {}
     idx = s.index
+    monthly = len(idx) > 2 and (idx[1:] - idx[:-1]).median().days > 20
     for n in months:
         starts = idx - pd.DateOffset(months=n)
+        if monthly:  # 月底序列：往回 N 個月要對到那個月的月底，不然會多退一個月（審查 12/23）
+            starts = starts + pd.offsets.MonthEnd(0)
         pos = np.searchsorted(idx.values, starts.values, side="right") - 1
         ok = pos >= 0
         if not ok.any():

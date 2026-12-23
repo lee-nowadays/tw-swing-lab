@@ -1,6 +1,6 @@
 name: 測試
 
-# 推到 main 以外的分支、或開 PR 時跑 pytest。只用 secret FINMIND_TOKEN 解開加密的行情檔（data/market），不碰正式資料庫（測試都用暫存的 SQLite）。
+# 推到 main 以外的分支、或開 PR 時跑 pytest。只用 secret DB_ZIP_PASSWORD 解開加密的行情檔（data/market），不碰正式資料庫（測試都用暫存的 SQLite）。
 
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
 
       - name: 解開行情檔（data/market，加密存放）
         env:
-          MARKET_KEY: ${{ secrets.FINMIND_TOKEN }}
+          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
         run: bash scripts/market_data.sh open
 
       - name: 測試

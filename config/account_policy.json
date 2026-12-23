@@ -3,7 +3,7 @@
   "spec": "review r4 adv3-spec-v4（定案；交易員 adv3-trader4 同意，實作照 W1～W3：ETF 型碰 D 照 2.3(b) 只有 ETF 策略的投入_i 變 0050、差額照 2.2；量化的 0050 要去長期時直接轉、只賣 00631L）＋adv3-amend1（年度轉帳執行細則）",
   "state": "草稿，還沒登記。任何真錢變動前，要把這份連同 account_policy_answers.json 單獨 commit 登記、兩位同意",
   "plan": null,
-  "plan_note": "方案等使用者 1 月選（問卷第 5 題）；null＝比例還沒選，真錢照現況不動（今天全部 0050），新策略只進模擬",
+  "plan_note": "方案等使用者 1 月選（問卷第 5 題）；null＝比例還沒選，真錢不動，新策略只進模擬",
   "plan_options": {
     "A": {"long": 1.0, "quant": 0.0},
     "B": {"long": 0.7, "quant": 0.3},

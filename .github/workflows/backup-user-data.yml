@@ -1,0 +1,40 @@
+name: 備份你輸入的資料
+
+# 每天把持倉、明細、賣出紀錄、網站設定從 Neon 匯出一份，用 7z 加密（密碼是 repo secret DB_ZIP_PASSWORD）後存成 Artifact，留 90 天。
+# repo 是公開的，所以檔案一定加密；執行紀錄只印筆數，不印內容。還原見 src/twswing/web/backup.py。
+
+on:
+  schedule:
+    - cron: "50 15 * * *"   # 台灣時間每天 23:50
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[web]"
+      - name: 匯出、加密
+        run: |
+          if [ -z "$DB_ZIP_PASSWORD" ]; then echo "沒有 DB_ZIP_PASSWORD，不備份（repo 是公開的，不能不加密）"; exit 1; fi
+          python -m twswing.web.backup export /tmp/user-data.json | tee -a "$GITHUB_STEP_SUMMARY"
+          command -v 7z >/dev/null || sudo apt-get install -y -qq p7zip-full
+          7z a -t7z -mhe=on "-p$DB_ZIP_PASSWORD" user-data.7z /tmp/user-data.json > /dev/null
+          7z t "-p$DB_ZIP_PASSWORD" user-data.7z > /dev/null
+          rm /tmp/user-data.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: user-data-${{ github.run_id }}
+          path: user-data.7z
+          retention-days: 90
+          compression-level: 0
