@@ -29,7 +29,7 @@ function readCookie(request, name) {
 // 登入後回到原本要去的頁面（12/23 審查：以前一律回首頁）。只收站內路徑，擋掉 //example.com 這種跳到別站的
 export function safeNext(v) {
   const s = String(v || "");
-  return /^\/(?!\/)[\w\-./?=&%#]*$/.test(s) && !s.startsWith("/login") && !s.startsWith("/logout") ? s : "/";
+  return /^\/(?!\/)[\w\-./?=&%#+,:]*$/.test(s) && !s.startsWith("/login") && !s.startsWith("/logout") ? s : "/";
 }
 
 function page(message, status = 200, next = "/") {
@@ -41,7 +41,7 @@ form{background:#262a33;padding:28px;border-radius:12px;box-shadow:0 2px 12px rg
 h1{font-size:18px;margin:0 0 16px}input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #3a3f4a;border-radius:8px;background:#30343e;color:#eef0f3}
 button{margin-top:12px;width:100%;padding:10px;font-size:16px;border:0;border-radius:8px;background:#7aa7ff;color:#1a1d23;font-weight:600}
 p{color:#ff7b72;font-size:14px;margin:10px 0 0}
-</style></head><body><form method="post" action="/login"><input type="hidden" name="next" value="${safeNext(next).replace(/"/g, "&quot;")}">
+</style></head><body><form method="post" action="/login"><input type="hidden" name="next" value="${safeNext(next).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">
 <h1>台股每日買點</h1><input type="password" name="password" placeholder="密碼" autocomplete="current-password" autofocus required>
 <button type="submit">進入</button>${message ? `<p>${message}</p>` : ""}</form></body></html>`;
   return new Response(html, {

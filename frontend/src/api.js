@@ -32,6 +32,8 @@ const KEY = (p) => `api:${p}`;
 const resets = [];
 export const onFresh = (fn) => resets.push(fn);
 export function resetCaches() { resets.forEach((fn) => { try { fn(); } catch { /* 略過 */ } }); }
+// 從背景回來很久：後端多半又睡了，讓主要頁面再先給上次的數字（審查 12/23）
+export function markAsleep() { awake = false; }
 let awake = false;
 let waitingFresh = 0;
 let anyFresh = false;

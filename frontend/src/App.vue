@@ -35,7 +35,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { live, resetCaches } from "./api.js";
+import { live, markAsleep, resetCaches } from "./api.js";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
@@ -73,6 +73,7 @@ onMounted(() => document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < 10 * 60 * 1000) return;
   hiddenAt = 0;
+  markAsleep();
   resetCaches();
   window.dispatchEvent(new Event("api-fresh"));
 }));
