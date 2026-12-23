@@ -1,7 +1,7 @@
 """第七輪網站第二批：前瞻檢查（佔位／讀檔）、模擬實驗期限（B1 12 個月）、持股只顯示規則狀態（不出買賣提醒）、
 美股區（QQQ 待你確認、QLD 說明、U1／S4 研究中）、清掉已移除型態舊單、帳本切換日。
 
-全部是純函式（twswing.forwardsite、twswing.paper_cleanup、twswing.siteinfo），不用 fastapi／sqlalchemy；
+全部是純函式（twswing.forwardsite、twswing.siteinfo），不用 fastapi／sqlalchemy；
 web 層本機 import 不了的，核對原始碼。
 """
 
@@ -13,7 +13,6 @@ import subprocess
 import pytest
 
 from twswing import forwardsite as fw
-from twswing import paper_cleanup as pc
 from twswing import siteinfo
 from twswing.sim.paper import ledger_state
 from twswing.status import EXPERIMENT_MONTHS, EXPERIMENTS, REMOVED_PATTERNS, add_months
@@ -327,57 +326,8 @@ P1218 = {
 }
 
 
-def test_removed_buys_only_drops_buys_of_removed_patterns():
-    keep, drop = pc.removed_buys(P1218["sleeves"][1]["pending"])
-    assert [o["sid"] for o in keep] == ["6416", "2395", "3029", "1234"]  # 順序不變；賣單留著
-    assert [x["order"]["sid"] for x in drop] == ["7765", "6245"]
-    assert all("上升趨勢拉回" in x["reason"] and "清掉不買" in x["reason"] for x in drop)
-    assert pc.removed_buys(P1218["sleeves"][0]["pending"]) == (P1218["sleeves"][0]["pending"], [])
-    assert pc.removed_buys(None) == ([], [])
-    # 每一個移除的型態都會被清；還在跑的（新高突破）不會
-    for tag in REMOVED_PATTERNS:
-        assert pc.removed_buys([_order("1", "buy", tag)])[1]
-    assert not pc.removed_buys([_order("1", "buy", "breakout")])[1]
-    assert not pc.removed_buys([_order("1", "sell", "pullback")])[1]
 
 
-def test_purge_account_state_is_pure_and_records_history():
-    before = copy.deepcopy(P1218)
-    r = pc.purge_account_state(P1218, "2027-01-05")
-    assert P1218 == before  # 不改傳進來的
-    assert [d["stock_id"] for d in r["dropped"]] == ["7765", "6245"] and {d["sleeve"] for d in r["dropped"]} == {1}
-    assert [o["sid"] for o in r["state"]["sleeves"][1]["pending"]] == ["6416", "2395", "3029", "1234"]
-    assert r["state"]["sleeves"][0] == P1218["sleeves"][0]
-    e = r["history_entry"]
-    assert e["event"] == "purge_removed_pending" and e["from"] == "2027-01-05" and e["hash"] is None
-    assert [x["stock_id"] for x in e["dropped"]] == ["7765", "6245"]
-    assert r["state"]["config_history"] == [e]
-    # 沒有要刪的：原樣、不記空的一筆
-    clean = pc.purge_account_state(r["state"], "2027-01-06")
-    assert clean["dropped"] == [] and clean["history_entry"] is None and clean["state"] == r["state"]
-
-
-def test_purge_then_next_step_and_site_text():
-    """清完之後，下一次每天更新（sim.paper.ledger_state）照常記換指紋；網站的帳本說明把清單和換算法分開寫。"""
-    r = pc.purge_account_state(P1218, "2027-01-05")
-    nxt = ledger_state(r["state"], [], "fp_fixed", "2027-01-05")
-    hist = nxt["config_history"]
-    assert [h.get("event") for h in hist] == ["purge_removed_pending", None] and hist[-1]["hash"] == "fp_fixed"
-    t = siteinfo.ledger_switch(hist, "2026-12-18")
-    assert t["switch_on"] == "2027-01-05" and t["changes"] == [] and t["purged"] == [{"on": "2027-01-05", "n": 2}]
-    assert "1/5 起換成修正後的算法和成本" in t["text"] and "清掉 2 張已移除型態的舊買單" in t["text"]
-    # 帳戶已經有指紋時：清單那筆用同一個 hash，下一次更新不會多記一次「換設定」
-    with_fp = {**P1218, "config_hash": "fp_fixed", "config_history": [{"from": "2026-12-18", "hash": "fp_fixed"}]}
-    r2 = pc.purge_account_state(with_fp, "2027-01-05")
-    assert ledger_state(r2["state"], [], "fp_fixed", "2027-01-06")["config_history"] == r2["state"]["config_history"]
-
-
-def test_purge_is_not_wired_anywhere():
-    """只寫純函式，不接到每天更新、API 或任何會執行的地方（要等使用者選 (a) 或 (b)）。"""
-    for p in (siteinfo.ROOT / "src" / "twswing").rglob("*.py"):
-        if p.name != "paper_cleanup.py":
-            assert not re.search(r"import\s+[^\n]*paper_cleanup|twswing\.paper_cleanup", p.read_text(encoding="utf-8")), p
-    assert not list((siteinfo.ROOT / ".github").rglob("*paper_cleanup*"))
 
 
 # ---------- 帳本切換日（第 15 項） ----------

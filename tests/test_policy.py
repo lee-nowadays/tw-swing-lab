@@ -50,9 +50,8 @@ def test_policy_config_matches_frozen_r4_risk():
     pol = load_policy()
     assert pol["plan"] is None
     src = pol["source"]
-    risk_path = ROOT / src["file"]
-    if not risk_path.exists():
-        pytest.skip("沒有 results/r4_risk.json")
+    risk_path = ROOT / "archive" / "research-2026-12" / src["file"]  # 12/23 封存（設定檔裡記的是封存前的路徑）
+    assert risk_path.exists()
     raw = risk_path.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == src["sha256"]
     risk = json.loads(raw)
