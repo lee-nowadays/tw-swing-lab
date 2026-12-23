@@ -25,7 +25,7 @@ def test_removed_patterns_not_computed():
     assert active_patterns() == ["breakout"]
     ids = [d.id for d in portfolio_defs()]
     assert ids == ["etf", "core_satellite", "breakout", "hold_0050", "old_d6"]
-    assert "seventy" not in plans() and set(plans()) == {"stocks", "half", "all", "hold0050"}
+    assert "seventy" not in plans() and set(plans()) == {"stocks", "half", "all", "early", "hold0050"}
 
 
 def test_old_statuses_are_mapped():

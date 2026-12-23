@@ -195,3 +195,28 @@ def test_fingerprint_changes_with_rules_not_meta():
     a = cfg.fingerprint()
     assert len(a) == 12 and a == dataclasses.replace(cfg, meta={"backtest_at": "x"}).fingerprint()
     assert a != dataclasses.replace(cfg, kept=["revenue"]).fingerprint()
+
+
+def test_early_flags_follow_research_t3():
+    """跌深收復（研究 T3，12/23 加進模擬帳戶）：跌超過 20% 準備、站回 50 日線提早持有、跌破 50 日線退、規則翻多交給規則。"""
+    from types import SimpleNamespace
+    import numpy as np
+    from twswing.analysis.etf import EtfRule
+    n = 400
+    dates = pd.date_range("2020-01-01", periods=n, freq="B").strftime("%Y-%m-%d")
+    # 先漲到 150，再跌到 100（-33%），再慢慢回升
+    up = np.linspace(100, 150, 200)
+    down = np.linspace(150, 100, 60)
+    rec = np.linspace(100, 140, n - 260)
+    m = pd.Series(np.concatenate([up, down, rec]), index=dates)
+    rule = EtfRule("ma", n=200, band=0.02, on="00631L", off="0050")
+    site = pd.Series(np.where(m > m.rolling(200).mean() * 1.02, "00631L", "0050"), index=dates)
+    ctx = SimpleNamespace(panel=SimpleNamespace(market=m), etf_targets=site, cfg=SimpleNamespace(etf_rule=rule))
+    f = paper.early_flags(ctx)
+    m50 = m.rolling(50).mean()
+    first = f[f].index[0]
+    assert m[first] > m50[first]  # 站回 50 日線那天才開始
+    assert m[:first].min() <= m.rolling(250, min_periods=120).max()[:first].max() * 0.8  # 之前跌超過 20%
+    assert not (f & (site == "00631L")).any()  # 規則自己翻多就交給規則
+    t = paper.early_targets(ctx)
+    assert (t[f] == "00631L").all() and (t[~f] == site[~f]).all()
