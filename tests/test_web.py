@@ -386,8 +386,8 @@ def test_paper_restart_and_main(client, engine):
     assert acc["half"]["started_on"] == "2026-12-16" and acc["half"]["equity"] == 500_000
     assert d["detail"]["half"]["orders"]  # 第一天收盤排好明天開盤的單
     assert not d["config"]["restart_pending"]
-    # 舊的一輪留在資料庫（四個帳戶：七成跟規則、三成 0050 已拿掉）
-    assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 4
+    # 舊的一輪留在資料庫（五個帳戶：七成跟規則、三成 0050 已拿掉；12/23 加跌深收復提早拿正二）
+    assert len(db.read_df(engine, select(db.portfolios).where(db.portfolios.c.id.like("paper1_%")))) == 5
     paper.set_config(engine, main="stocks")
 
 

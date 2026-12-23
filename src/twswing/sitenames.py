@@ -21,6 +21,7 @@ DISPLAY_NAMES = {
     # 模擬帳戶的配法（sim/paper.py 的 plans）
     "half": "一半照 ETF 換檔規則、一半一直拿 0050",
     "all": "全部照 ETF 換檔規則",
+    "early": "跌深收復提早拿正二",
     "stocks": "核心加衛星（七成 ETF 換檔規則＋三成個股）",
     "hold0050": "一直拿 0050",
     "seventy": "七成照 ETF 換檔規則、三成一直拿 0050",
@@ -42,7 +43,7 @@ DISPLAY_NAMES = {
 }
 
 # 模擬帳戶配法 → 它的長期／量化（核心加衛星、全部照規則＝量化；一直拿 0050＝長期；一半一半兩邊都有）
-PLAN_BUCKET = {"stocks": "quant", "all": "quant", "hold0050": "long", "seventy": "quant"}
+PLAN_BUCKET = {"stocks": "quant", "all": "quant", "early": "quant", "hold0050": "long", "seventy": "quant"}
 
 
 def display_name(key: str, fallback: str | None = None) -> str:

@@ -7,6 +7,8 @@
 - stocks：七成跟 ETF 規則、三成個股（設定檔 kept 的型態，最多 5 檔）；模擬實驗「核心加衛星」
 - half：一半跟規則、一半一直拿 0050，每年 1 月第一個交易日調回一半一半
 - all：全部跟規則
+- early：全部跟規則，另外加權從一年高點跌超過 20%、之後收盤站回 50 日線，就提早拿 00631L（規則翻多接手、
+  或跌破 50 日線就退回規則）。研究見 research/new-ideas-1222 分支 research_new/README.md 的 T3（12/23 使用者同意加進模擬帳戶）
 - hold0050：第一天全部買 0050 一直抱（比較基準）
 第三輪拿掉了「七成跟規則、三成 0050」（seventy）：資料庫裡的舊帳戶不刪，網站和每天更新都略過；
 它的回測數字留在 frontend/src/plans.json，當「七成跟規則＋個股」旁邊的對照線。
@@ -38,7 +40,9 @@ DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
 SKIPPED_KEEP = 30  # 帳戶狀態裡留最近幾筆沒成交的單
 BENCHMARK = "hold0050"
 
-SLEEVE_NAMES = {"rule": "跟規則", "0050": "固定 0050", "stocks": "個股", "cash": "現金"}
+SLEEVE_NAMES = {"rule": "跟規則", "early": "跟規則＋跌深收復", "0050": "固定 0050", "stocks": "個股", "cash": "現金"}
+# 跌深收復（研究 T3）：從一年（250 個交易日）高點跌超過 EARLY_DD 之後，收盤站回 EARLY_MA 日線就先拿 00631L
+EARLY_DD, EARLY_MA, EARLY_HIGH_DAYS = 0.20, 50, 250
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,9 @@ def plans(core_weight: float = 0.7) -> dict[str, Plan]:
         Plan("half", "一半跟規則、一半 0050", "一半跟 ETF 規則，一半一直拿 0050，每年 1 月調回一半一半",
              (("rule", 0.5), ("0050", 0.5)), "annual"),
         Plan("all", "全部跟規則", "全部跟 ETF 規則，在 0050 和 00631L 之間換", (("rule", 1.0),)),
+        Plan("early", "跌深收復提早拿正二",
+             f"全部跟 ETF 規則；另外加權從一年高點跌超過 {EARLY_DD:.0%}、之後收盤站回 {EARLY_MA} 日線，就提早拿 00631L"
+             f"（規則翻多就交給規則，跌破 {EARLY_MA} 日線就退回規則）", (("early", 1.0),)),
         Plan(BENCHMARK, "一直拿 0050", "第一天全部買 0050，之後都不動（比較基準）", (("0050", 1.0),)),
     ]
     return {p.id: p for p in out}
@@ -91,6 +98,33 @@ class ExplainedEtf(EtfStrategy):
         return orders
 
 
+def early_flags(ctx: Context) -> pd.Series:
+    """每天收盤後「跌深收復」是否在提早持有（True/False），和研究 research_new/bt_tw2.py 的 T3 同一個寫法：
+    跌超過 EARLY_DD 就準備；規則本身翻多時交給規則（準備和提早都取消）；提早持有中跌破 EARLY_MA 日線就退；
+    準備中收盤站上 EARLY_MA 日線就開始提早持有。"""
+    m = ctx.panel.market
+    hi = m.rolling(EARLY_HIGH_DAYS, min_periods=120).max()
+    m50 = m.rolling(EARLY_MA).mean()
+    site = ctx.etf_targets.reindex(m.index) == ctx.cfg.etf_rule.on
+    out, armed, on_ = [], False, False
+    for v, h, ma, s_ in zip(m.to_numpy(), hi.to_numpy(), m50.to_numpy(), site.to_numpy()):
+        if pd.notna(h) and pd.notna(v) and v <= h * (1 - EARLY_DD):
+            armed = True
+        if s_:
+            armed, on_ = False, False
+        elif on_ and pd.notna(ma) and v < ma:
+            on_ = False
+        elif armed and pd.notna(ma) and v > ma:
+            on_, armed = True, False
+        out.append(on_)
+    return pd.Series(out, index=m.index)
+
+
+def early_targets(ctx: Context) -> pd.Series:
+    flags = early_flags(ctx)
+    return ctx.etf_targets.where(~flags.reindex(ctx.etf_targets.index).fillna(False).astype(bool), ctx.cfg.etf_rule.on)
+
+
 def sleeve_strategy(kind: str, ctx: Context):
     if kind == "rule":
         on, off = ctx.cfg.etf_rule.on, ctx.cfg.etf_rule.off or "現金"
@@ -102,6 +136,19 @@ def sleeve_strategy(kind: str, ctx: Context):
                 f"跌破 {ctx.cfg.etf_rule.n} 日線 {band:.0%} 以上拿 {off}"
             return f"ETF 規則：{rule_reason(ctx, i)}，{side}"
         return ExplainedEtf(ctx.etf_targets, explain)
+    if kind == "early":
+        rule = sleeve_strategy("rule", ctx)
+        flags = early_flags(ctx).to_numpy()
+        on = ctx.cfg.etf_rule.on
+        m = ctx.panel.market
+
+        def explain_early(i: int, target: str) -> str:
+            if i < len(flags) and flags[i] and target == on:
+                ma = m.rolling(EARLY_MA).mean().iloc[i]
+                return (f"跌深收復：加權曾從一年高點跌超過 {EARLY_DD:.0%}，現在 {m.iloc[i]:,.0f} 站回 {EARLY_MA} 日線"
+                        f" {ma:,.0f}，先拿 {on}")
+            return rule.explain(i, target)
+        return ExplainedEtf(early_targets(ctx), explain_early)
     if kind == "0050":
         return ExplainedEtf(pd.Series("0050", index=ctx.panel.dates), lambda i, t: "這一份固定拿 0050")
     if kind == "stocks":

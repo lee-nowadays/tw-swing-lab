@@ -40,7 +40,7 @@ def _trades(eng, pid=None):
 def test_state_keeps_ledger_fields(setup):
     eng, ctx, days = setup
     rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
-    assert len(rows) == 4 and {r["updated_on"] for r in rows} == {days[-1]}  # 七成跟規則、三成 0050 已拿掉
+    assert len(rows) == 5 and {r["updated_on"] for r in rows} == {days[-1]}  # 七成跟規則、三成 0050 已拿掉；12/23 加跌深收復
     for r in rows:
         st = paper._state(r)
         assert st["config_hash"] == sim.ledger_fingerprint(ctx)
@@ -202,7 +202,7 @@ def test_dividend_booked_on_catch_up_and_switch_day_is_first_catch_up_day(div_se
     last = days[-1]
     paper.step(eng, ctx_for(last), last, ctx_for=ctx_for)
     rows = db.read_df(eng, select(db.portfolios)).to_dict("records")
-    assert len(rows) == 4 and {r["updated_on"] for r in rows} == {last}
+    assert len(rows) == 5 and {r["updated_on"] for r in rows} == {last}
     old_fp, new_fp = sim.ledger_fingerprint(ctx_for(days[1], LEGACY_FIXES)), sim.ledger_fingerprint(ctx_for(last))
     assert old_fp != new_fp
     for r in rows:
