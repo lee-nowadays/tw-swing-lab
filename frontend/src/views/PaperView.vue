@@ -234,7 +234,9 @@ const splitNote = computed(() => {
   const accs = d.value?.accounts || [];
   const twin = accs.find((a) => a.id === "half" && a.same_as && a.return != null);
   const other = twin && accs.find((a) => a.id === twin.same_as);
-  if (!other || other.return == null || Math.abs(other.return - twin.return) < 0.00005) return "";
+  // 只說明「少一點點」的情況（差不到 0.5 個百分點、而且是一半一半比較少）；差很多可能是過去持股不同，不硬套這個原因
+  const gap = other.return - twin.return;
+  if (!other || other.return == null || !(gap > 0.00005 && gap < 0.005)) return "";
   return `「${twin.name}」現在的持股和「${other.name}」一樣，賺賠卻差一點：它分成兩份各自下單，零股的部分每份都多算 0.2% 的成本、手續費也算兩次。`;
 });
 const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
