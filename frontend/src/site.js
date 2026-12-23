@@ -268,3 +268,16 @@ export function restartConfirm(capitalText, startedOn) {
 export function backtestTag(sources) {
   return sources?.backtest?.engine === "fixed" ? "（修正後的算法）" : "（修正前的算法）";
 }
+
+// 台股每天更新的提示（使用者 12/23：分不出是壞了還是還沒公布）。排程是交易日 18:30，19:30、21:30 各補跑一次，
+// 所以「最新應該是」那天的晚上 10 點以後還沒更新到，就是那晚的自動更新沒成功或沒有跑。
+// nowTaipei：台北時間的 "YYYY-MM-DDTHH:MM"（測試用；沒給就用現在）。
+export function twUpdateLine({ date, expected, failedAt = "", failedText = "", nowTaipei = null }) {
+  const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
+  const now = nowTaipei || new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 16);
+  const next = "下一次自動更新是交易日晚上 6 點半";
+  if (failedAt) return `台股自動更新沒成功（${failedText}）：現在看到的是 ${md(date)} 收盤的資料，最新應該是 ${md(expected)}。${next}。`;
+  const overdue = expected && (now.slice(0, 10) > expected || now >= `${expected}T22:00`);
+  if (overdue) return `台股 ${md(expected)} 晚上的自動更新沒有成功：現在看到的是 ${md(date)} 收盤的資料。${next}。`;
+  return `台股 ${md(expected)} 的收盤資料還在更新：現在看到的是 ${md(date)} 收盤，晚上 10 點前會更新到。`;
+}

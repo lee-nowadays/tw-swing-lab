@@ -1,7 +1,8 @@
 // 資料新鮮度（/api/freshness）：全站共用，載入一次。讀不到就當作沒有，不影響其他東西。
-import { api } from "./api.js";
+import { api, onFresh } from "./api.js";
 
 let p = null;
+onFresh(() => { p = null; });
 export function getFreshness(fresh = false) {
   if (fresh || !p) p = api.get("/freshness").catch((e) => { p = null; throw e; });
   return p;

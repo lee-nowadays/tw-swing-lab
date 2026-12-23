@@ -1,3 +1,4 @@
+import { reactive } from "vue";
 // 後端在 Render 免費方案，閒置 15 分鐘會睡著，第一次打開要等它醒來（約 30～60 秒）
 async function request(method, path, body) {
   const resp = await fetch(`/api${path}`, {
@@ -21,8 +22,51 @@ async function request(method, path, body) {
   return resp.json();
 }
 
+// 後端睡著時先給上次的數字（使用者 12/23：第一次打開很慢）：GET 先等一下下，太慢而且這台裝置存過，就先回存的那份，
+// 同時把 waking 設成 true（App 顯示一行「先顯示上次的數字」）；真的回來後存起來、通知大家重讀（App 重畫目前這頁）。
+export const live = reactive({ waking: false, savedAt: null });
+const WAIT_MS = 2500;
+const CACHE_MAX = 400_000; // 字元；太大的（例如整張選股表）不存，免得把 localStorage 塞爆
+const KEY = (p) => `api:${p}`;
+const resets = [];
+export const onFresh = (fn) => resets.push(fn);
+function save(p, data) {
+  try {
+    const text = JSON.stringify({ at: Date.now(), data });
+    if (text.length <= CACHE_MAX) localStorage.setItem(KEY(p), text);
+  } catch { /* 存不下就算了 */ }
+}
+function saved(p) {
+  try { return JSON.parse(localStorage.getItem(KEY(p)) || "null"); } catch { return null; }
+}
+let waitingFresh = 0;
+function getCached(p) {
+  const net = request("GET", p).then((d) => { save(p, d); return d; });
+  const old = saved(p);
+  if (!old) return net;
+  let gaveOld = false;
+  const timer = new Promise((resolve) => setTimeout(() => resolve("timeout"), WAIT_MS));
+  return Promise.race([net.catch(() => "error"), timer]).then((r) => {
+    if (r !== "timeout" && r !== "error") return r;
+    gaveOld = true;
+    live.waking = true;
+    live.savedAt = live.savedAt ? Math.min(live.savedAt, old.at) : old.at;
+    waitingFresh += 1;
+    net.then(() => {
+      waitingFresh -= 1;
+      if (waitingFresh <= 0 && gaveOld) {
+        live.waking = false;
+        live.savedAt = null;
+        resets.forEach((fn) => { try { fn(); } catch { /* 略過 */ } });
+        window.dispatchEvent(new Event("api-fresh"));
+      }
+    }).catch(() => { waitingFresh -= 1; });
+    return old.data;
+  });
+}
+
 export const api = {
-  get: (p) => request("GET", p),
+  get: (p) => getCached(p),
   post: (p, b) => request("POST", p, b),
   put: (p, b) => request("PUT", p, b),
   del: (p) => request("DELETE", p),
@@ -30,6 +74,7 @@ export const api = {
 
 // /today 一次載入給分頁列和今天頁共用；出錯就丟掉快取，下次重抓
 let todayPromise = null;
+onFresh(() => { todayPromise = null; });
 export function getToday(fresh = false) {
   if (fresh || !todayPromise) todayPromise = api.get("/today").catch((e) => { todayPromise = null; throw e; });
   return todayPromise;

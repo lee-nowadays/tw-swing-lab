@@ -221,8 +221,7 @@ import InvestBox from "../components/InvestBox.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
-  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard,
-} from "../site.js";
+  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard, twUpdateLine } from "../site.js";
 import { getForward } from "../todo.js";
 import PLAN_STATS from "../plans.json";
 
@@ -301,7 +300,8 @@ const banners = computed(() => {
   if (d?.notice?.text) {
     // 暫停公告由最上面那條（App.vue）顯示，每頁同一個位置
   } else if (d?.ready && (d.stale || twFailed.value)) {
-    out.push(`台股${twFailed.value ? `每天的更新沒跑完（${timeOf(twFailed.value)}）` : "每天的更新好像停了"}：現在看到的是 ${shortDate(d.date)} 收盤的資料，最新應該是 ${shortDate(d.expected)}。${cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""}`);
+    out.push(twUpdateLine({ date: d.date, expected: d.expected, failedAt: twFailed.value || "", failedText: twFailed.value ? timeOf(twFailed.value) : "" })
+      + (cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""));
   }
   if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），已經賣掉的合計先不算，過幾分鐘重新整理。`);
   const u = d?.us;

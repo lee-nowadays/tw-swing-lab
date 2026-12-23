@@ -82,6 +82,16 @@
               <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
           </div>
 
+          <!-- ETF 成分（估算，使用者 12/23） -->
+          <section v-if="etfHold.length" class="sec">
+            <h3>前 10 大成分（估算）</h3>
+            <p class="muted small">照上市市值前 50 大估算{{ D.id === "00631L" ? "，00631L 每 1 元約等於 2 元的這些股票" : "" }}；實際權重以發行商公布為準。</p>
+            <ol class="list">
+              <li v-for="h in etfHold.slice(0, 10)" :key="h.id"><RouterLink :to="`/stock/${h.id}`">{{ h.id }} {{ h.name }}</RouterLink>
+                <span class="muted num">　{{ N(h.w * 100, 1) }}%</span></li>
+            </ol>
+          </section>
+
           <section v-if="!isEtf && D.revenue.length" class="sec">
             <h3>月營收</h3>
             <p class="why">長條是每月營收（億元），下面是年增率。年增連續往上、營收創新高，是基本面在加速。</p>
@@ -257,6 +267,7 @@ const inverse = computed(() => isEtf.value && (/R$/i.test(D.value.id) || /反1|�
 // 折疊的標題照實際會出現的段落寫（驗收：標題寫融資券、打開卻沒有）
 const moreLabel = computed(() => {
   const d = D.value, x = ["波動"];
+  if (etfHold.value.length) x.unshift("成分");
   if (!isEtf.value && d.revenue.length) x.unshift("營收");
   if (d.flows.length) x.push("法人");
   if (!isEtf.value && d.credit?.length) x.push("融資券");
@@ -296,6 +307,11 @@ const chartSeries = computed(() => [
   ...(lines.value ? [{ n: "20 日線", c: "var(--c2)", v: col("ma20"), sw: 1.4 }, { n: "50 日線", c: "var(--c1)", v: col("ma50"), sw: 1.4 }] : []),
   { n: "200 日線", c: "var(--c5)", v: col("ma200"), sw: 1.6 },
 ]);
+const lt = ref(null);
+const etfHold = computed(() => lt.value?.etfs?.[D.value?.id]?.holdings || []);
+vwatch(() => D.value?.id, (sid) => {
+  if (sid === "0050" || sid === "00631L") api.get("/etf-lookthrough").then((r) => { lt.value = r; }).catch(() => {});
+});
 const revDates = computed(() => D.value.revenue.map((x) => x.ym));
 const revLatest = computed(() => D.value.revenue.at(-1));
 const ymShort = (s) => (s ? `${s.slice(2, 4)}/${+s.slice(5, 7)}` : "");

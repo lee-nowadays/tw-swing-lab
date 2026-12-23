@@ -120,7 +120,8 @@ def fetch_day(engine, day: str, source: str = "auto", prev_day: str | None = Non
             if source == "exchange":
                 raise
             print(f"交易所資料失敗，改用 FinMind：{exc}", flush=True)
-    client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
+    from twswing.data.finmind import BACKOFF_402_DAILY
+    client = FinMindClient(os.environ.get("FINMIND_TOKEN"), backoff_402=BACKOFF_402_DAILY)
     ids = liquid_ids(engine, day)
     return fetch_finmind(day, ids, client, inst_ids=ids[:150])
 
@@ -426,7 +427,12 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     errors: list[str] = []
     done: list[tuple[str, DayData, dict]] = []
     for d in days:
-        data = fetch(engine, d, source, prev_tw_day(d, holidays))
+        try:
+            data = fetch(engine, d, source, prev_tw_day(d, holidays))
+        except Exception:  # noqa: BLE001 抓不到這天：前面已經算好的天數照存，新鮮度也照寫（12/22 卡住一小時被取消、什麼都沒存）
+            print(f"{d} 抓資料失敗：{traceback.format_exc()}", flush=True)
+            errors.append(f"{d} 抓資料失敗：{_last_line()}")
+            break
         if data.empty:
             print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
             if data.source == "exchange" and d < today and d not in pending and seen_empty_before(engine, d, today):
@@ -460,6 +466,11 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     day, data, market = done[-1]
     dashboard_date = None
     if side_jobs:
+        try:  # ETF 成分透視用的已發行股數（證交所公開資料）；抓不到就用上次的，不影響燈號和買點
+            from twswing.web import etfthrough
+            print(etfthrough.update(engine, Http(pause=1.0)), flush=True)
+        except Exception:  # noqa: BLE001
+            print(f"已發行股數沒抓到：{traceback.format_exc()}", flush=True)
         try:  # 融資融券、借券晚上才公布，這裡先補前幾天的；當天的由 22:40 那次補上
             from twswing.web import chips
             for n in chips.update(engine, chips.trading_days(engine, max(5, len(done) + 1), day), Http(pause=2.0),

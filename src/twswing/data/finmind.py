@@ -18,6 +18,8 @@ API_URL = "https://api.finmindtrade.com/api/v4/data"
 # 402 的等待秒數：先短後長，總計約 2 小時，足以撐過額度重置。
 BACKOFF_402 = (10, 30, 60, 120, 300, 600) + (900,) * 6
 BACKOFF_TRANSIENT = (5, 15, 30, 60, 120)
+# 每天更新用：只是備援，等不起兩小時（12/22 有一次在 402 空等將近一小時被取消，新鮮度也沒存）。總共約 3 分半
+BACKOFF_402_DAILY = (10, 30, 60, 120)
 
 
 class FinMindError(RuntimeError):
@@ -36,8 +38,10 @@ class FinMindClient:
         session: requests.Session | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        backoff_402: tuple[float, ...] = BACKOFF_402,
     ):
         self.token = token
+        self.backoff_402 = tuple(backoff_402)
         self.max_per_hour = max_per_hour
         self.session = session or requests.Session()
         self.sleep = sleep
@@ -60,7 +64,7 @@ class FinMindClient:
             params["end_date"] = end_date
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
 
-        backoff_402 = iter(BACKOFF_402)
+        backoff_402 = iter(self.backoff_402)
         backoff_transient = iter(BACKOFF_TRANSIENT)
         while True:
             self._wait_for_quota()

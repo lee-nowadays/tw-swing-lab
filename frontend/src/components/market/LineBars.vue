@@ -8,7 +8,7 @@
       </g>
       <line v-for="r in refs" :key="'r' + r" :x1="m.l" :x2="W - m.r" :y1="y(r)" :y2="y(r)" class="ref" />
       <text v-for="(i, k) in xTicks" :key="'x' + i" :x="x(i)" :y="height - 6"
-        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ (xfmt || md)(dates[i]) }}</text>
+        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ xfmt ? xfmt(dates[i]) : tickText(k) }}</text>
       <template v-for="(s, si) in series" :key="si">
         <g v-if="s.type === 'bar'">
           <template v-for="(v, i) in s.v" :key="i">
@@ -90,6 +90,13 @@ const yTicks = computed(() => {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
   return out;
 });
+// 日期刻度：第一個和跨年的那一個加上年份（使用者 12/23：一年的圖頭尾都是 12/x，分不出哪一年）
+const tickText = (k) => {
+  const d = String(props.dates[xTicks.value[k]] || "");
+  if (d.length < 10) return md(d);
+  const prev = k > 0 ? String(props.dates[xTicks.value[k - 1]] || "") : "";
+  return k === 0 || prev.slice(0, 4) !== d.slice(0, 4) ? `${d.slice(2, 4)}/${md(d)}` : md(d);
+};
 const xTicks = computed(() => {
   const k = Math.min(6, n.value), out = [];
   for (let j = 0; j < k; j++) out.push(Math.round((j * (n.value - 1)) / Math.max(1, k - 1)));
