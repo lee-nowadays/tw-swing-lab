@@ -1,0 +1,69 @@
+name: 交易員公開策略回測（研究分支用）
+
+# 只在推到 research/trader-strategies、改到 research_traders/ 時跑。不呼叫 FinMind（不佔額度）。
+# 第 2 批：用 yfinance 抓額外 ETF 到 runner 暫存資料夾（不 commit 原始價格），跑多資產策略。
+# 第 3 批：下載加密研究資料庫 Artifact（run id 在 research_traders/research_run_id.txt），解密後跑台股個股策略。
+# 只把彙總數字（年化、跌幅、Sharpe、交易次數）存回分支。結果檔已存在的步驟會略過；要重跑就刪掉結果檔再推。
+on:
+  push:
+    branches: [research/trader-strategies]
+    paths: [research_traders/**, .github/workflows/research-traders.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: research-traders
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/research/trader-strategies'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝
+        run: pip install pandas numpy yfinance
+      - name: 美股 ETF 資料（research/us-data 分支）
+        run: |
+          git fetch --depth 1 origin research/us-data
+          git show FETCH_HEAD:etf.csv.gz > "$RUNNER_TEMP/etf.csv.gz"
+          git show FETCH_HEAD:rates.csv.gz > "$RUNNER_TEMP/rates.csv.gz"
+      - name: 第 2 批 多資產（yfinance）
+        shell: bash
+        run: |
+          [ -f research_traders/results_batch2.json ] && { echo "已有結果，略過"; exit 0; }
+          python research_traders/fetch_yf.py "$RUNNER_TEMP/extra.csv.gz" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -I research_traders/batch2.py "$RUNNER_TEMP/etf.csv.gz" "$RUNNER_TEMP/rates.csv.gz" "$RUNNER_TEMP/extra.csv.gz" research_traders/results_batch2.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 下載並解密研究資料庫
+        if: ${{ hashFiles('research_traders/results_batch3.json') == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          RUN_ID=$(tr -d '[:space:]' < research_traders/research_run_id.txt)
+          case "$RUN_ID" in ''|*[!0-9]*) echo "run id 不是數字"; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/rdb"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D "$RUNNER_TEMP/rdb"
+          bash scripts/open_db_artifact.sh "$RUNNER_TEMP/rdb"
+      - name: 第 3 批 台股個股
+        if: ${{ hashFiles('research_traders/results_batch3.json') == '' }}
+        shell: bash
+        run: |
+          python -I research_traders/batch3_tw_stocks.py "$RUNNER_TEMP/rdb/twswing.sqlite" . research_traders/results_batch3.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 存回分支（只有彙總數字）
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra.csv.gz"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in research_traders/results_batch2.json research_traders/results_batch3.json; do [ -f "$f" ] && git add "$f"; done
+          if git diff --cached --quiet; then echo "沒有新結果"; exit 0; fi
+          git commit -m "研究結果：交易員公開策略（Actions 跑的批次）"
+          git pull --rebase --autostash origin research/trader-strategies
+          git push origin HEAD:research/trader-strategies

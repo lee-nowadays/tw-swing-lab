@@ -182,3 +182,65 @@ def evaluate(w, px, start, buy=US_SIDE, sell=US_SIDE, exec_="open", rf=None):
 
 def single(flag, sym):
     return pd.DataFrame({sym: flag.astype(float)})
+
+
+def run_rebal(targets, px, start, cost=US_SIDE, rf=None, end=None):
+    """有漂移的投資組合：targets＝{決定日: Series(代號→權重)}，在決定日的下一個交易日開盤調到目標。
+    兩次調整之間各部位隨價格漂移；沒配到的比例是現金（賺國庫券）。回傳 (日報酬, 調整次數, 年換手)。"""
+    syms = sorted({s for w in targets.values() for s in w.index})
+    idx = None
+    for s in syms:
+        i = px[s].close.dropna().index
+        idx = i if idx is None else idx.union(i)
+    idx = idx[(idx >= pd.Timestamp(start) - pd.Timedelta(days=40))]
+    if end is not None:
+        idx = idx[idx <= end]
+    O = pd.DataFrame({s: px[s].open.reindex(idx) for s in syms}).ffill()
+    C = pd.DataFrame({s: px[s].close.reindex(idx) for s in syms}).ffill()
+    rfd = (rf.reindex(idx).ffill().fillna(0) / 100 / 252).values if rf is not None else np.zeros(len(idx))
+    dec = pd.Series(targets).sort_index()
+    pending = {}
+    pos = list(idx)
+    for d, w in dec.items():
+        j = idx.searchsorted(d, side="right")
+        if j < len(idx):
+            pending[idx[j]] = w
+    Ov, Cv = O.values, C.values
+    val = np.zeros(len(syms))  # 各部位市值
+    cash, out, nreb, turn = 1.0, [], 0, 0.0
+    started = False
+    for k, d in enumerate(idx):
+        tot0 = val.sum() + cash
+        if k > 0:
+            on = np.nan_to_num(Ov[k] / Cv[k - 1], nan=1.0)
+            val = val * on
+        if d in pending:
+            w = pending[d].reindex(syms).fillna(0.0).values
+            w = np.where(np.isnan(Ov[k]), 0.0, w)
+            tot = val.sum() + cash
+            tgt = w * tot
+            tv = np.abs(tgt - val).sum()
+            val, cash = tgt, tot - tgt.sum() - tv * cost
+            if tv / tot > 0.02:
+                nreb += 1
+            turn += tv / tot
+            started = True
+        val = val * np.nan_to_num(Cv[k] / Ov[k], nan=1.0)
+        cash *= 1 + rfd[k]
+        tot1 = val.sum() + cash
+        out.append(tot1 / tot0 - 1 if (k > 0 and started) else 0.0)
+    r = pd.Series(out, index=idx)
+    r = r[r.index >= start]
+    yrs = len(r) / 252
+    return r, nreb, round(turn / yrs, 2) if yrs else None
+
+
+def eval_returns(r, nreb=None, turn=None, r_cost2x=None):
+    return {"start": str(r.index[0].date()), "all": stats(r), "is": stats(r[r.index < OOS]),
+            "oos": stats(r[r.index >= OOS]), "rebalances": nreb, "turnover_per_year": turn,
+            "cagr_cost2x": stats(r_cost2x)["cagr"] if r_cost2x is not None else None}
+
+
+def month_ends(idx):
+    me = month_end(idx)
+    return list(idx[me.values])
