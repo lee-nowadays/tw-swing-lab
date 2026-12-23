@@ -466,6 +466,11 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     day, data, market = done[-1]
     dashboard_date = None
     if side_jobs:
+        try:  # ETF 成分透視用的已發行股數（證交所公開資料）；抓不到就用上次的，不影響燈號和買點
+            from twswing.web import etfthrough
+            print(etfthrough.update(engine, Http(pause=1.0)), flush=True)
+        except Exception:  # noqa: BLE001
+            print(f"已發行股數沒抓到：{traceback.format_exc()}", flush=True)
         try:  # 融資融券、借券晚上才公布，這裡先補前幾天的；當天的由 22:40 那次補上
             from twswing.web import chips
             for n in chips.update(engine, chips.trading_days(engine, max(5, len(done) + 1), day), Http(pause=2.0),

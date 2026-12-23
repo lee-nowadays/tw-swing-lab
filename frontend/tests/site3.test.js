@@ -107,3 +107,16 @@ test("台股更新提示分得出還在更新、沒成功（12/23）", async () 
   assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-23T09:00" }), /沒有成功.*下一次自動更新/);
   assert.match(twUpdateLine({ ...base, failedAt: "x", failedText: "12/22 19:40" }), /^台股自動更新沒成功（12\/22 19:40）/);
 });
+
+test("ETF 成分透視：0050 照權重、00631L 算兩倍、讀不到成分的 ETF 另外列（12/23）", async () => {
+  const { lookThrough } = await import("../src/holdings.js");
+  const lt = { etfs: { "0050": { leverage: 1, holdings: [{ id: "2330", name: "台積電", w: 0.6 }, { id: "2317", name: "鴻海", w: 0.4 }] },
+    "00631L": { leverage: 2, holdings: [{ id: "2330", name: "台積電", w: 0.6 }, { id: "2317", name: "鴻海", w: 0.4 }] } } };
+  const r = lookThrough([{ id: "0050", value: 100 }, { id: "00631L", value: 50 }, { id: "2330", name: "台積電", value: 10 },
+    { id: "00981A", name: "主動", value: 40 }], lt);
+  assert.equal(r.total, 200);
+  assert.equal(r.items[0].id, "2330");
+  assert.equal(Math.round(r.items[0].value), 60 + 60 + 10);
+  assert.deepEqual(r.items[0].via, ["0050", "00631L", "自己買的"]);
+  assert.deepEqual(r.unknown.map((x) => x.id), ["00981A"]);
+});

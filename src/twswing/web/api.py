@@ -974,6 +974,25 @@ def screener():
     return data
 
 
+@app.get("/api/etf-lookthrough", dependencies=[Depends(check_key)])
+def etf_lookthrough():
+    """ETF 成分透視（估算）：0050 用上市市值前 50 大，00631L 是兩倍的 0050。"""
+    from twswing.web import etfthrough
+    e = engine()
+    saved = db.get_kv(e, etfthrough.KV, None)
+    shares = (saved or {}).get("shares") or {}
+    ids = [s for s in shares if etfthrough.is_common(s)]
+    day = db.read_df(e, select(func.max(db.prices.c.date))).iloc[0, 0]
+    if not ids or day is None:
+        return {"at": None, "etfs": {}}
+    px = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close).where(db.prices.c.date == day))
+    closes = {r.stock_id: float(r.close) for r in px.itertuples(index=False) if r.close}
+    top = [x["id"] for x in etfthrough.estimate_0050(closes, shares)]
+    nm = db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.name).where(db.stocks.c.stock_id.in_(top))) if top else None
+    names = dict(zip(nm["stock_id"], nm["name"])) if nm is not None and len(nm) else {}
+    return {**etfthrough.view(closes, saved, names), "date": str(day)}
+
+
 @app.get("/api/stock/{sid}", dependencies=[Depends(check_key)])
 def stock_page(sid: str):
     """個股頁：近一年日K（還原）、均線、相對大盤、法人、月營收、同業。"""

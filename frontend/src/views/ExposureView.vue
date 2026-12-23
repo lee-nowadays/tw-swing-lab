@@ -28,6 +28,22 @@
           <div class="d">照市值算，有多少部位還在上升趨勢</div></div>
       </div>
 
+      <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
+      <div v-if="through.items.length" class="card thru">
+        <h3>拆開 ETF 之後，錢實際押在哪幾檔</h3>
+        <p class="muted small">0050 照上市市值前 50 大估算，00631L 算兩倍的 0050；實際權重以發行商公布為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤。</template></p>
+        <div v-for="x in through.items.slice(0, thruAll ? 30 : 8)" :key="x.id" class="bar thrubar">
+          <RouterLink :to="`/stock/${x.id}`" class="lbl">{{ x.name || x.id }}</RouterLink>
+          <span class="track"><i :style="{ width: `${Math.min(100, (x.value / through.items[0].value) * 100)}%` }" /></span>
+          <span class="val num">{{ N(x.value / 1e4, x.value >= 1e5 ? 0 : 1) }} 萬</span>
+          <span class="via muted">{{ x.via.join("、") }}・{{ N(x.share * 100, 0) }}%</span>
+        </div>
+        <NButton v-if="through.items.length > 8" text type="primary" @click="thruAll = !thruAll">{{ thruAll ? "只看前 8 檔" : `看前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
+        <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${N(u.value / 1e4, 0)} 萬）`).join("、") }}。主動式 ETF 的持股由發行商每天公布，網站還讀不到。</p>
+        <p class="muted small">右邊的百分比是占台股市值的比例；00631L 是兩倍，所以加起來會超過 100%。</p>
+      </div>
+      <p v-else-if="ltLoaded && hasEtf" class="card muted small">ETF 成分透視要等今晚收盤更新抓到上市公司股數後才有。</p>
+
       <div class="grid2">
         <div class="card">
           <h3>錢分在哪些產業（產業曝險）</h3>
@@ -74,7 +90,7 @@ import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
-import { amounts, marketExposure } from "../holdings.js";
+import { amounts, lookThrough, marketExposure } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 
@@ -84,7 +100,10 @@ const holdings = ref([]);
 const scr = ref(null);
 async function load() {
   loading.value = true; error.value = "";
-  try { [holdings.value, scr.value] = await Promise.all([api.get("/holdings"), getScreener()]); }
+  try {
+    [holdings.value, scr.value] = await Promise.all([api.get("/holdings"), getScreener()]);
+    api.get("/etf-lookthrough").then((r) => { lt.value = r; }).catch(() => {}).finally(() => { ltLoaded.value = true; });
+  }
   catch (e) { error.value = `讀不到資料：${e.message}`; }
   finally { loading.value = false; }
 }
@@ -119,6 +138,11 @@ const us = computed(() => merge(holdings.value.filter((h) => h.market === "us"))
   return { ...x, value: (x.close || 0) * x.shares, cost, pnlPct: cost && x.close != null ? (x.close / cost - 1) * 100 : null };
 }));
 
+const lt = ref(null);
+const ltLoaded = ref(false);
+const thruAll = ref(false);
+const through = computed(() => lookThrough(tw.value.filter((x) => x.close != null), lt.value));
+const hasEtf = computed(() => tw.value.some((x) => /^0/.test(String(x.id))));
 const total = computed(() => tw.value.reduce((s, x) => s + x.value, 0));
 const wsum = (k) => tw.value.reduce((s, x) => s + (x[k] ?? 0) * x.w, 0) / 100;
 const vol = computed(() => wsum("vol"));
@@ -187,4 +211,9 @@ const usCols = [
 .track { height: 10px; background: var(--card-2); border-radius: 5px; overflow: hidden; }
 .track i { display: block; height: 100%; background: var(--accent); border-radius: 0 5px 5px 0; }
 .val { text-align: right; font-variant-numeric: tabular-nums; }
+.thru .thrubar { grid-template-columns: 6.5em 1fr 4.5em 9em; }
+.thru .via { font-size: var(--fs-micro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thru .lbl { color: var(--text); }
+@media (max-width: 600px) { .thru .thrubar { grid-template-columns: 5.5em 1fr 4em; } .thru .via { grid-column: 2 / -1; margin-top: -4px; } }
+.small { font-size: var(--fs-small); }
 </style>

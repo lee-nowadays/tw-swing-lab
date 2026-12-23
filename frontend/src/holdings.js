@@ -88,3 +88,36 @@ export const parseMoney = (s) => {
   const x = Number(String(s || "").replace(/[,\s，元]/g, ""));
   return s === "" || Number.isNaN(x) ? null : x;
 };
+
+// ETF 成分透視（估算，後端 /api/etf-lookthrough）：rows＝[{ id, name, value }]（台股，市值），
+// lt.etfs＝{ "0050": { leverage, holdings: [{ id, name, w }] }, ... }。個股直接算自己；有成分的 ETF 照權重 × 槓桿拆開；
+// 讀不到成分的 ETF（例如主動式）列在 unknown。回傳金額由大到小，share＝占台股市值的比例（槓桿會讓加總超過 1）。
+export function lookThrough(rows, lt) {
+  const etfs = lt?.etfs || {};
+  const m = new Map();
+  const unknown = [];
+  let total = 0;
+  for (const r of rows) {
+    const v = r.value || 0;
+    total += v;
+    const e = etfs[r.id];
+    if (e?.holdings?.length) {
+      for (const h of e.holdings) {
+        const x = m.get(h.id) || { id: h.id, name: h.name, value: 0, via: new Set() };
+        x.value += v * h.w * (e.leverage || 1);
+        x.via.add(r.id);
+        m.set(h.id, x);
+      }
+    } else if (/^0/.test(String(r.id))) {
+      unknown.push({ id: r.id, name: r.name, value: v });
+    } else {
+      const x = m.get(r.id) || { id: r.id, name: r.name, value: 0, via: new Set() };
+      x.value += v;
+      x.via.add("自己買的");
+      m.set(r.id, x);
+    }
+  }
+  const items = [...m.values()].sort((a, b) => b.value - a.value)
+    .map((x) => ({ ...x, via: [...x.via], share: total ? x.value / total : null }));
+  return { items, unknown, total };
+}
