@@ -65,3 +65,20 @@ def test_notify_once_per_key_and_skips_without_subs(eng):
     assert push.notify(eng, "tw:2026-12-23", ["x", "y"], "t", sender=sender)["sent"] == 1
     assert push.notify(eng, "tw:2026-12-23", ["x"], "t", sender=sender) is None  # 同一天不重推
     assert calls == [{"title": "t", "body": "x\ny", "url": "/"}]
+
+
+def test_real_sender_turns_errors_into_failures(eng, monkeypatch):
+    """真的 pywebpush：PEM 金鑰要能轉成 Vapid；連線錯誤算失敗、不中斷（審查 12/23）。"""
+    pytest.importorskip("pywebpush")
+    import pywebpush
+
+    seen = {}
+
+    def fake(info, data, vapid_private_key=None, vapid_claims=None, ttl=0, timeout=None):
+        seen["key"] = vapid_private_key
+        raise ConnectionError("網路斷了")
+    monkeypatch.setattr(pywebpush, "webpush", fake)
+    v = push.vapid(eng)
+    assert push._send_one(SUB, {"title": "t"}, v) == 0
+    from py_vapid import Vapid01
+    assert isinstance(seen["key"], Vapid01)
