@@ -100,3 +100,11 @@ def test_guard_checks_database_not_run_status(eng, monkeypatch):
     assert r["need"] and r["push"]["sent"] == 1 and "12/28" in sent[0]["body"]
     guard.check(eng, "2026-12-28", final=True, sender=lambda s, p, v: sent.append(p) or 201)
     assert len(sent) == 1  # 同一天只推一次
+
+
+def test_us_notes_hide_private_tickers():
+    """公開的執行紀錄不出現你持股的美股代號（12/23 審查）。"""
+    from twswing.web import us_daily
+
+    notes = us_daily.mask_private(["yfinance 失敗：['QQQ', 'NVDA'] timed out", "NVDAX 不是 NVDA"], ["QQQ", "SPY", "NVDA"])
+    assert notes == ["yfinance 失敗：['QQQ', '（你的持股）'] timed out", "NVDAX 不是 （你的持股）"]

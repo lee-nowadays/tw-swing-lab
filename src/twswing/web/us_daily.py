@@ -14,6 +14,9 @@ TQQQ 的日K照樣抓，持倉有 TQQQ 時賣出提醒和搜尋要用。
 
 from __future__ import annotations
 
+import logging
+import re
+
 import argparse
 import sys
 import traceback
@@ -115,6 +118,7 @@ def fetch_start(engine, tickers: list[str], session: str) -> str:
 def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[str]]:
     tickers = tickers_to_track(engine)
     start = fetch_start(engine, tickers, session)
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)  # yfinance 失敗時會把代號印到公開的執行紀錄
     notes = []
     fetchers = fetchers or (("yfinance", fetch_yfinance), ("FinMind", fetch_finmind))
     best = (pd.DataFrame(), "")
@@ -130,7 +134,18 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
         notes.append(f"{name} 還沒有 {session} 的 QQQ")
         if best[0].empty and not df.empty:
             best = (df, name)
-    return best[0], best[1], notes
+    return best[0], best[1], mask_private(notes, tickers)
+
+
+def mask_private(notes: list[str], tickers: list[str]) -> list[str]:
+    """執行紀錄是公開的（repo 公開）：錯誤訊息裡如果出現你持股的美股代號（基本追蹤的 QQQ、SPY 等以外），換成「你的持股」。"""
+    private = [t for t in tickers if t not in BASE]
+    out = []
+    for n in notes:
+        for t in sorted(private, key=len, reverse=True):
+            n = re.sub(rf"(?<![A-Z]){re.escape(t)}(?![A-Z])", "（你的持股）", n)
+        out.append(n)
+    return out
 
 
 def store(engine, df: pd.DataFrame, session: str) -> None:

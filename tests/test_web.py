@@ -227,7 +227,7 @@ def test_today_carries_site_texts_and_q1(client):
         assert t["notice"]["data_paused"] is True and t["q1_mode"] == "wait"
     dec = t["decisions"]
     assert dec["short"] == "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。"
-    assert "（不含美股，如果有）" in dec["money"]
+    assert "不對你的真錢做任何買賣" in dec["money"] and "00631L" not in dec["money"]  # 12/23：不在公開 repo 寫你的配置
     assert {x["key"] for x in dec["items"]} >= {"a1", "a3", "b1", "b6", "money"}
     assert client.get("/api/portfolios", headers=h).json()["decisions"]["short"] == dec["short"]
 

@@ -27,10 +27,10 @@ test("內建的頁首、第 1 題、真錢三句和 config/site_notice.json 一�
   assert.equal(HEADER_SHORT, "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。");
 });
 
-test("你的真錢：照定稿的 money 句，含「不含美股，如果有」和「不做任何買賣或比例建議」", () => {
+test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），只寫「不做任何買賣或比例建議」", () => {
   for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
     assert.equal(line, FALLBACK_MONEY);
-    assert.match(line, /（不含美股，如果有）/);
+    assert.doesNotMatch(line, /00631L|你說過/);
     assert.match(line, /不對你的真錢做任何買賣或比例建議/);
     assert.doesNotMatch(line, /建議維持|建議改/);
   }

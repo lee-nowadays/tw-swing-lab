@@ -14,7 +14,7 @@
 export const HEADER_SHORT = "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。";
 // 以下三句和 config/site_notice.json 的 decisions 一字不差（site.test.js 核對）
 export const FALLBACK_HEADER = "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。";
-export const FALLBACK_MONEY = "你說過：一半 00631L、一半 0050（不含美股，如果有）。網站不會動你的錢，也不對你的真錢做任何買賣或比例建議；模擬裡的停損線，你的真錢都沒有設。";
+export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣或比例建議；模擬裡的停損線，你的真錢都沒有設。";
 export const FALLBACK_A3 = "這題管的是你的真錢，我們沒有替你答，等你回來。";
 
 // API 帶的 decisions（siteinfo.site_texts）→ 畫面用的；讀不到（舊後端、設定檔壞掉）就用內建的頁首、第 1 題、真錢三句

@@ -2,7 +2,7 @@
 # data/market 的行情檔（加權、0050、00631L、美股日K；有一部分來自 FinMind，不能公開散布）在 repo 裡只放加密版 *.csv.enc。
 #   bash scripts/market_data.sh open   # 解開成 data/market/*.csv（GitHub 上跑測試、回測、每日更新前用）
 #   bash scripts/market_data.sh seal   # 把 data/market/*.csv 加密成 *.csv.enc（更新完行情檔、要存回 repo 前用）
-# 金鑰：環境變數 MARKET_KEY（workflow 裡是 repo secret FINMIND_TOKEN）。解開的 *.csv 在 .gitignore，不會被 commit。
+# 金鑰：環境變數 MARKET_KEY（workflow 裡是 repo secret DB_ZIP_PASSWORD；12/23 起不再用 FinMind token，換 token 也解得開）。解開的 *.csv 在 .gitignore，不會被 commit。
 # 解開後內容和加密前一字不差，所以已登記研究裡核對的檔案 sha256 不受影響。
 set -euo pipefail
 cd "$(dirname "$0")/../data/market"

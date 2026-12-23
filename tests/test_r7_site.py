@@ -181,7 +181,7 @@ def test_site_texts_match_v3_final_json_word_for_word():
     assert all(x["text"] == dec[x["key"]] for x in t["items"])
     assert t["short"] == "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。"
     assert t["header"] == dec["header"] and "這些都不是買賣建議" in t["header"]
-    assert t["money"] == dec["money"] and "（不含美股，如果有）" in t["money"]
+    assert t["money"] == dec["money"] and "00631L" not in t["money"]
     assert "不對你的真錢做任何買賣或比例建議" in t["money"]
     labels = {x["key"]: x["label"] for x in t["items"]}
     assert labels["a3"] == "沒有代定" and labels["money"] == "不是代定，是你說的"
