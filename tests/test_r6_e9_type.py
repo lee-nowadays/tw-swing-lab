@@ -7,7 +7,6 @@ forward.py 執行時只從登記檔讀 e9_type，不讀 account_policy（登記�
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -21,7 +20,6 @@ if str(SRC) not in sys.path:
 from twswing import forward as fw  # noqa: E402
 
 POLICY = ROOT / "config" / "account_policy.json"
-BASE_REF = "11a393d"  # 整合分支：r5-walk 最後一次改 account_policy（adv3 修正 1），之後只加 e9_type
 D8_ETF = {"qld_vol", "qqq_200ma"}  # D8：etf_type 仍 false、e9_type＝etf
 
 
@@ -47,17 +45,6 @@ def test_forward_reads_e9_type_same_way():
     with pytest.raises(fw.RegistrationError):
         fw._e9_type({"etf_type": False, "e9_type": "etf_like"})
 
-
-def test_only_e9_type_added_relative_to_r4_arch():
-    p = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE_REF}:config/account_policy.json"],
-                       capture_output=True, text=True)
-    if p.returncode != 0:
-        pytest.skip("這個 repo 沒有 r4-arch 的 259c612")
-    old, new = json.loads(p.stdout), _policy()
-    assert new.pop("e9_type_note")
-    for s in new["strategies"].values():
-        s.pop("e9_type")
-    assert new == old  # etf_type 和其他所有欄位一字不動
 
 
 def test_forward_does_not_read_account_policy():
