@@ -54,7 +54,8 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
   assert.deepEqual(LATER_KEYS, ["a1", "a2", "c", "alert"]);
   for (const k of LATER_KEYS) assert.equal(laterNote(k), LATER_TEXT);
   for (const k of ["a3", "b1", "b6", "money", "header"]) assert.equal(laterNote(k), "");
-  assert.match(read("views/DetailsView.vue"), /laterNote\(x\.key\)/);
+  // 12/24 小字太多：1 月才上線的那幾項不再列在策略回測頁，全文存在 docs/decided-settings.md
+  assert.match(read("views/DetailsView.vue"), /const HIDDEN = \[\.\.\.TODAY_KEYS, \.\.\.LATER_KEYS, "b2", "b6"\]/);
 });
 
 test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
