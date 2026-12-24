@@ -35,48 +35,56 @@ def market(p):
     out = {}
     body = chips(p)
     p.route("**/api/dashboard", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
-    for t in TABS:
+    for t in (TABS if p.size == "phone" else ["ov", "sec", "mv"]):
         w.go(p, "/" if t == "ov" else f"/?tab={t}", 0.5)
         w.shot(p, f"mk-{t}")
         out[t] = {"tab": p.evaluate(TABINFO), "head": p.evaluate(HEAD), "tables": p.evaluate(TABLES), "outside": [x for x in w.outside(p) if "TD" not in x and "TH" not in x and "n-tabs" not in x][:4]}
-    out["about"]["text"] = [x for x in w.text(p).split("\n") if "算好時間" in x]
+    if p.size == "phone":
+        out["about"]["text"] = [x for x in w.text(p).split("\n") if "算好時間" in x]
     p.unroute("**/api/dashboard")
     return out
 
 
+def swipe(p, cdp, x, y, dx, dy):
+    """真的手指：按下、移動、放開"""
+    y0 = p.evaluate("scrollY")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, 13):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / 12, "y": y + dy * i / 12}]}); p.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}); p.wait_for_timeout(700)
+    return {"捲之前": y0, "之後": p.evaluate("scrollY"), "數字框": p.locator(".tip").count()}
+
+
 def tap(p):
     out = {}
+    cdp = p.context.new_cdp_session(p)
     w.go(p, "/stock/2330")
+    p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
     c = p.locator(".lb svg").first
-    c.scroll_into_view_if_needed()
     b = c.bounding_box()
-    p.touchscreen.tap(b["x"] + b["width"] * 0.6, b["y"] + b["height"] / 2); time.sleep(0.3)
+    out["圖的位置"] = b
+    out["對照：從文字往上滑"] = swipe(p, cdp, 200, 200, 0, -120)
+    p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
+    x, y = b["x"] + b["width"] * 0.6, b["y"] + b["height"] / 2
+    out["股價圖往上滑"] = swipe(p, cdp, x, y, 0, -200)
+    p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
+    out["股價圖往下滑"] = swipe(p, cdp, x, y, 0, 150)
+    p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
+    out["股價圖橫著拖"] = [swipe(p, cdp, x, y, -120, 0), p.locator(".lb .tip").all_inner_texts()]
+    p.touchscreen.tap(x, y); p.wait_for_timeout(300)
     out["點股價圖"] = p.locator(".lb .tip").all_inner_texts()
     w.shot(p, "tap-chart", False)
-    p.touchscreen.tap(b["x"] + 40, b["y"] - 60); time.sleep(0.3)
+    p.touchscreen.tap(x, b["y"] - 30); p.wait_for_timeout(300)
     out["點別的地方"] = p.locator(".lb .tip").count()
-    # 手指按在圖上往上滑：頁面要跟著捲、不留數字框
-    cdp = p.context.new_cdp_session(p)
-    p.evaluate("scrollTo(0, 0)"); time.sleep(0.2)
-    b = c.bounding_box()
-    y0 = p.evaluate("scrollY")
-    cdp.send("Input.synthesizeScrollGesture", {"x": b["x"] + 150, "y": b["y"] + 100, "yDistance": -300, "gestureSourceType": "touch"}); time.sleep(0.4)
-    out["股價圖上下滑"] = [y0, p.evaluate("scrollY"), p.locator(".lb .tip").count()]
-    # 橫著拖：看每一天
-    p.evaluate("scrollTo(0, 0)"); time.sleep(0.2)
-    cdp.send("Input.synthesizeScrollGesture", {"x": b["x"] + 100, "y": b["y"] + 100, "xDistance": 120, "gestureSourceType": "touch"}); time.sleep(0.4)
-    out["股價圖橫著拖"] = p.locator(".lb .tip").all_inner_texts()
     w.go(p, "/")
     h = p.locator(".hm td.c").nth(40)
-    h.scroll_into_view_if_needed()
+    h.scroll_into_view_if_needed(); p.evaluate("scrollBy(0, 200)"); p.wait_for_timeout(300)
     b = h.bounding_box()
-    p.touchscreen.tap(b["x"] + 2, b["y"] + 8); time.sleep(0.3)
+    out["熱圖往下滑"] = swipe(p, cdp, b["x"] + 30, b["y"], 0, 200)
+    b = h.bounding_box()
+    p.touchscreen.tap(b["x"] + 2, b["y"] + 8); p.wait_for_timeout(300)
     out["點熱圖"] = p.locator(".hm .tip").all_inner_texts()
     w.shot(p, "tap-heat", False)
-    y0 = p.evaluate("scrollY")
-    cdp.send("Input.synthesizeScrollGesture", {"x": b["x"] + 30, "y": b["y"], "yDistance": 250, "gestureSourceType": "touch"}); time.sleep(0.4)
-    out["熱圖上下滑"] = [y0, p.evaluate("scrollY")]
-    out["日期刻度"] = p.evaluate("""() => { const t = [...document.querySelectorAll('.lb')][0].querySelectorAll('svg text'); return [...t].map((e) => [e.textContent, Math.round(e.getBoundingClientRect().left), Math.round(e.getBoundingClientRect().right)]).filter((x) => x[0].includes('/')); }""")
     return out
 
 
@@ -130,9 +138,9 @@ def screen(p):
         p.locator(".more").last.scroll_into_view_if_needed(); p.locator(".n-button.more").click(); time.sleep(0.4)
     a = p.locator(".st tbody tr td a").nth(230); a.scroll_into_view_if_needed(); time.sleep(0.3)
     y0, name = p.evaluate("scrollY"), a.inner_text()
-    a.click(); time.sleep(1.5)
-    at = p.url.replace(w.base, "")
-    p.go_back(); time.sleep(1.5)
+    a.click(); p.wait_for_timeout(1500)
+    at = p.url.replace(w.base, "") + " " + w.text(p)[:40]
+    p.go_back(); p.wait_for_timeout(1500)
     out["再顯示後返回"] = {"原本": y0, "去了": at, "回來": p.evaluate("scrollY"), "列數": p.locator(".st tbody tr").count(), "股票": name}
     w.go(p, "/screen?p=sbl"); w.shot(p, "screen-credit")
     return out
