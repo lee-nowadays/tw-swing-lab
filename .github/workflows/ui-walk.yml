@@ -27,7 +27,11 @@ jobs:
           P=$(printf '%s' "$MSG" | grep -oP '\[p:\K[a-z0-9-]+' | head -1); R=$(printf '%s' "$MSG" | grep -oP '\[ref:\K[A-Za-z0-9._/-]+' | head -1)
           echo "p=$P" >> "$GITHUB_OUTPUT"; echo "ref=${R:-main}" >> "$GITHUB_OUTPUT"
           git worktree add -q ../site "origin/${R:-main}"
-          echo "src=$(git -C ../site rev-parse HEAD:src HEAD:config HEAD:results | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          # 還沒推上去的修改：<角色>/site.patch 套在 ref 上面
+          PF="$PWD/scripts/uitest/p/$P/site.patch"
+          if [ -s "$PF" ]; then (cd ../site && git apply --index --binary "$PF"); echo "patched=1" >> "$GITHUB_OUTPUT"; fi
+          T=$(git -C ../site write-tree)
+          echo "src=$(git -C ../site rev-parse $T:src $T:config $T:results | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           echo "sha=$(git -C ../site rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
@@ -73,6 +77,8 @@ jobs:
       - name: 前端 build
         run: cd ../site/frontend && (npm ci --silent || npm install --silent) && npx vite build --logLevel warn
       - name: 起網站、走查
+        env:
+          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
         run: |
           D="scripts/uitest/p/${{ steps.arg.outputs.p }}"; O="$PWD/out"; mkdir -p "$O"
           [ -f "$D/env" ] && { set -a; . "$D/env"; set +a; }
@@ -81,8 +87,14 @@ jobs:
           if [ -n "$FAKE_NOW" ]; then export FAKETIME_DONT_FAKE_MONOTONIC=1; (cd ../site && TZ=Asia/Taipei faketime -f "@$FAKE_NOW" "${RUN[@]}") > server.log 2>&1 &
           else (cd ../site && "${RUN[@]}") > server.log 2>&1 & fi
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8000/api/health >/dev/null && break; sleep 1; done
-          echo "版本 ${{ steps.arg.outputs.ref }} ${{ steps.arg.outputs.sha }}" > "$O/console.txt"
+          echo "版本 ${{ steps.arg.outputs.ref }} ${{ steps.arg.outputs.sha }} patch=${{ steps.arg.outputs.patched }}" > "$O/console.txt"
+          # 有修改的話，順便跑全部自動測試（和走查同時跑）
+          if [ -n "${{ steps.arg.outputs.patched }}" ]; then
+            (cd ../site && git -c user.name=t -c user.email=t@t commit -qm wip; bash scripts/market_data.sh open >/dev/null 2>&1; DATABASE_URL= timeout 800 python -m pytest -q --no-header 2>&1 | tail -60 > "$O/pytest.txt"; cd frontend && npm test 2>&1 | grep -vE "duration_ms|^  (---|\.\.\.|type)" | grep -E -A12 "^not ok|^# (tests|pass|fail)" > "$O/npmtest.txt") &
+            TP=$!
+          fi
           timeout 900 python "$D/run.py" http://127.0.0.1:8000 "$O" 2>&1 | tee -a "$O/console.txt" || true
+          [ -n "$TP" ] && wait $TP || true
           tail -60 server.log > "$O/server.log"
       - name: 存結果到暫用分支（只留一個提交）
         if: always()
