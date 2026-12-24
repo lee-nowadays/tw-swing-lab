@@ -22,4 +22,4 @@ if os.environ.get("SET") == "old":
         e.stop()
     subprocess.call([sys.executable, str(HERE / "new2.py"), sys.argv[1], str(out / "n")], env={**os.environ, "RC_PORT": "8500"})
     os._exit(0)
-sys.exit(subprocess.call([sys.executable, str(HERE / "new.py"), *sys.argv[1:]]))
+sys.exit(subprocess.call([sys.executable, str(HERE / f"{os.environ.get('SET', 'new')}.py"), *sys.argv[1:]]))
