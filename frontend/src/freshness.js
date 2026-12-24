@@ -30,7 +30,7 @@ export function staleText(f) {
 export function incompleteText(f) {
   const days = f?.incomplete_days || [];
   if (!days.length) return "";
-  return `${days.map(md).join("、")} 的資料還沒收齊，燈號照算，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
+  return `${days.map(md).join("、")} 的資料還沒收齊，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
 }
 
 // 月營收收了幾家：{ month: "2026-11", reported, prev_reported, expected, deadline, status, complete }

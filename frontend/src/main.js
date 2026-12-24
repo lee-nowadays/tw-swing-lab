@@ -12,7 +12,7 @@ const router = createRouter({
     { path: "/", component: () => import("./views/MarketView.vue") },
     { path: "/screen", component: () => import("./views/ScreenView.vue") },
     { path: "/stock/:id?", component: () => import("./views/StockView.vue") },
-    // 「我的」：今天要做的事（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
+    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
     { path: "/today", component: () => import("./views/TodayView.vue") },
     { path: "/paper", component: () => import("./views/PaperView.vue") },
     // 前瞻檢查併進模擬帳戶頁最下面（使用者 12/22：看不出前瞻有什麼用）；舊網址轉過去
@@ -20,6 +20,7 @@ const router = createRouter({
     { path: "/holdings", component: () => import("./views/HoldingsView.vue") },
     { path: "/exposure", component: () => import("./views/ExposureView.vue") },
     { path: "/details", component: () => import("./views/DetailsView.vue") },
+    { path: "/:other(.*)*", redirect: "/" }, // 打錯網址：以前是空白頁
   ],
   scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
 });

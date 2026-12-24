@@ -6,7 +6,10 @@
   <NDialogProvider><NMessageProvider>
   <main>
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
-    <p v-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
+    <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
+    <p v-else-if="live.failed" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
     <RouterView :key="freshKey" />
   </main>
@@ -19,7 +22,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>
       <span>選股</span>
     </RouterLink>
-    <RouterLink to="/stock" active-class="on">
+    <RouterLink to="/stock" :class="{ on: route.path.startsWith('/stock') }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
       <span>個股</span>
     </RouterLink>
@@ -34,8 +37,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
-import { live, markAsleep, resetCaches } from "./api.js";
+import { computed, onMounted, ref, watch } from "vue";
+import { forgetOld, live, markAsleep, resetCaches, retryOld } from "./api.js";
+import { editing } from "./fields.js";
+import { settings } from "./settings.js";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
@@ -54,18 +59,29 @@ const mine = computed(() => ME_TABS.some((t) => t[0] === route.path));
 // 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、舊配法說明、前瞻檢查碰到條件）。
 // 網站不對你的真錢出買賣提醒，所以不再算幾檔要賣。讀不到就不顯示，不影響其他頁。
 const todoCount = ref(0);
-onMounted(async () => {
-  try { todoCount.value = badgeCount(await loadTodo()); } catch { /* 略過 */ }
-});
+async function countTodo() {
+  try { const t = await loadTodo(); if (t) todoCount.value = badgeCount(t); } catch { /* 略過 */ }
+}
+onMounted(countTodo);
+onMounted(() => window.addEventListener("api-fresh", countTodo));
+// 按了「台股都登記完了」「知道了」紅點馬上跟著變（以前要重新整理）
+watch(() => [settings.holdings_done, settings.plan_note], countTodo);
 
 // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
 const freshKey = ref(0);
-// 最新的數字回來了：正在打字的話不要重畫（會清掉填到一半的表單），改成讓人自己按
+// 最新的數字回來了：正在打字、或有表單開著（fields.js editing；收起鍵盤、點月曆時游標不在欄位裡）就不要重畫
+// （會清掉填到一半的表單），改成讓人自己按
 onMounted(() => window.addEventListener("api-fresh", () => {
-  const el = document.activeElement;
-  if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) live.freshReady = true;
+  if (editing.n > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) live.freshReady = true;
   else freshKey.value += 1;
 }));
+// 換頁時新的那頁自己會抓最新的，這兩行就不用留著
+watch(() => route.path, () => { live.freshReady = false; forgetOld(); });
+const offline = ref(!navigator.onLine);
+onMounted(() => {
+  window.addEventListener("offline", () => { offline.value = true; });
+  window.addEventListener("online", () => { offline.value = false; retryOld(); });
+});
 function useFresh() { live.freshReady = false; freshKey.value += 1; }
 // 手機 App 從背景回來（12/23 審查：只有今天頁會重抓，其他頁停在舊的數字）：離開超過 10 分鐘就整頁重抓
 let hiddenAt = 0;
@@ -78,7 +94,7 @@ onMounted(() => document.addEventListener("visibilitychange", () => {
   window.dispatchEvent(new Event("api-fresh"));
 }));
 const savedText = computed(() => {
-  if (!live.savedAt) return "";
+  if (!(live.savedAt > 1e12)) return live.savedAt ? "上次" : ""; // 有存、但不知道哪時存的
   const d = new Date(live.savedAt);
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 });
@@ -108,4 +124,5 @@ const savedText = computed(() => {
 .linkbtn { border: 0; background: none; color: var(--accent); padding: 0 4px; font: inherit; cursor: pointer; }
 .waking { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-inner); background: var(--card-2); color: var(--muted);
   font-size: var(--fs-small); }
+.waking.warn { color: var(--warn); }
 </style>
