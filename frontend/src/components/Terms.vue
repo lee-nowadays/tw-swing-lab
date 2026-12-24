@@ -8,6 +8,7 @@
         <dd>{{ t.text }}</dd>
       </template>
     </dl>
+    <slot />
   </details>
 </template>
 

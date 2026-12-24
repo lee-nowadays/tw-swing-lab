@@ -196,7 +196,7 @@ import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -206,7 +206,7 @@ import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
 import { accountRows, ledgerNoteOf } from "../paper.js";
-import { editing } from "../fields.js";
+import { trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
 
@@ -290,8 +290,7 @@ async function choose(id) {
 
 const setupOpen = ref(false);
 // 設定填到一半時 App 不自動重畫
-watch(setupOpen, (v) => { editing.n += v ? 1 : -1; });
-onUnmounted(() => { if (setupOpen.value) editing.n -= 1; });
+trackEditing(setupOpen);
 const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);

@@ -5,7 +5,8 @@
     <Loading v-else />
   </div>
   <div v-else class="wg">
-    <NTabs :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
+    <!-- 組多的時候用可以左右滑的那種，不然手機右邊的組跑到畫面外 -->
+    <NTabs :key="many" :value="watch.cur" :type="many ? 'line' : 'segment'" size="small" animated @update:value="pickList">
       <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
     </NTabs>
     <div class="ops">
@@ -28,11 +29,12 @@
 </template>
 
 <script setup>
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
 import Loading from "./Loading.vue";
 import { addList, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
 
+const many = computed(() => watch.lists.length > 3 || watch.lists.reduce((n, l) => n + l.name.length, 0) > 12);
 const err = ref("");
 const editing = ref("");
 const name = ref("");

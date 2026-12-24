@@ -15,7 +15,7 @@
       <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
     </div>
     <div class="fields">
-      <NumField ref="sharesEl" v-model="add.shares" label="股數" unit="股" int :min="1" placeholder="例如 17280" />
+      <NumField ref="sharesEl" v-model="add.shares" label="股數" unit="股" int :min="1" placeholder="例如 12000" />
       <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" placeholder="可空白" />
       <DateField v-model="add.bought_on" label="買進日期" />
     </div>
@@ -177,11 +177,12 @@ const pnlAsk = computed(() => {
     ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
     : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "算進去" };
 });
-function takePnl(yes) {
+async function takePnl(yes) {
   const x = pnlDone.value;
-  if (yes && x) addPnl(x.market, x.undo ? -x.pnl : x.pnl);
-  msg.value = yes ? "本金改好了。" : "本金不變。";
   pnlDone.value = null;
+  if (!yes || !x) { msg.value = "本金不變。"; return; }
+  const ok = await addPnl(x.market, x.undo ? -x.pnl : x.pnl);
+  msg.value = ok ? "本金改好了。" : "本金改了，但還沒存到網站上，等一下會自動再存。";
 }
 async function onChanged() { msg.value = ""; await load(); }
 async function onSold(r) { pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; sayTop(r.text); await load(); }
@@ -295,6 +296,7 @@ function saveSame(how) {
 function prefill() {
   const q = route.query;
   if (!q.add) return;
+  if (q.add === "1") { if (!addOpen.value) openAdd(); router.replace({ query: {} }); return; } // 今天頁「照券商庫存登記」：直接打開表單
   const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
   openAdd({ stock_id: String(q.add), shares: num(q.shares), cost: num(q.cost) });
   msg.value = "先幫你填好了。股數、價格和日期改成實際成交的，再按「加入」。";

@@ -142,7 +142,7 @@ export function getToday(fresh = false) {
 export const pct = (x, digits = 1) => {
   if (x == null) return "—";
   const s = (x * 100).toFixed(digits);
-  return Number(s) === 0 ? `${(0).toFixed(digits)}%` : `${x > 0 ? "+" : ""}${s}%`;
+  return Number(s) === 0 ? `${(0).toFixed(digits)}%` : `${x > 0 ? "+" : ""}${s.replace("-", "−")}%`;
 };
 // 漲跌顏色：0 不上色
 export const sign = (x, digits = 1) => (x == null || Number((x * 100).toFixed(digits)) === 0 ? "zero" : x > 0 ? "pos" : "neg");

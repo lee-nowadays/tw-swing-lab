@@ -39,11 +39,12 @@
         :row-key="(r) => r.id" />
       <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
     </div>
-    <details class="card muted small howto"><summary>這些欄位怎麼算</summary><p>RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
+    <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']">
+      <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
-      信用欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p></details>
-      <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" />
+      信用欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
+    </Terms>
   </div>
 </template>
 
@@ -195,9 +196,7 @@ const sortCol = computed(() => {
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
 @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }
-.howto { line-height: 1.6; }
-.howto summary { cursor: pointer; }
-.howto p { margin: 8px 0 0; }
+.howto { line-height: 1.6; font-size: var(--fs-small); margin: 12px 0 0; }
 .small { font-size: var(--fs-micro); }
 .warn { color: var(--warn); }
 </style>

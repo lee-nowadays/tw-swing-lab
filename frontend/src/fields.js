@@ -1,6 +1,6 @@
 import { onBeforeUnmount, reactive, watch } from "vue";
 
-// 數字欄打的字先清乾淨：17,280、１７２８０、NT$36.88、1000 股（券商和網站都這樣寫，照著打或貼上很自然）。
+// 數字欄打的字先清乾淨：12,340、１２３４０、NT$45.67、1000 股（券商和網站都這樣寫，照著打或貼上很自然）。
 // 只拿掉不會改變大小的字；「5張」「3萬」不能拿掉，留著讓欄位說看不懂。
 export const cleanNumber = (s) => String(s ?? "").normalize("NFKC").replace(/NT\$|US\$|[$,\s元股]/gi, "");
 
@@ -25,7 +25,7 @@ function cleanInput(e) {
   el.setSelectionRange?.(at, at);
 }
 
-// 點進欄位就全選，直接打新的蓋掉舊的（不然 36.88 後面接著打 36.9 會變成 36.8836.9）。
+// 點進欄位就全選，直接打新的蓋掉舊的（不然 45.67 後面接著打 45.7 會變成 45.6745.7）。
 // 要等 click 才選：focus 的時候選，滑鼠放開時游標又會跑回去。已經在欄位裡再點一次就是要移游標，不選。
 // 也順便在元件看到之前把數字清乾淨（capture）；不是數字的欄位（日期）用 selectOnEnter(false)。
 export function selectOnEnter(number = true) {

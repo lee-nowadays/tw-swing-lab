@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { amounts, missingReason, sellCost, sharesText, signedMoney, totals } from "../src/holdings.js";
 
 test("持倉金額：股數照寫、市值、成本、扣掉賣出費用的賺賠", () => {
-  assert.equal(sharesText(17280), "17,280 股");
+  assert.equal(sharesText(12340), "12,340 股");
   const a = amounts({ stock_id: "0050", shares: 1000, cost: 100, close: 110 }, 1);
   assert.equal(a.value, 110000);
   assert.equal(a.costAmt, 100000);

@@ -25,7 +25,7 @@ globalThis.localStorage ||= { getItem: () => null, setItem() {} };
 const { failText, recordSale, sendOnce } = await import("../src/sell.js"); // 會讀 localStorage，要等上面那行
 
 test("數字欄：逗號、全形、空白、NT$、元、股先拿掉；5張、3萬留著讓欄位說看不懂", () => {
-  for (const [a, b] of [["17,280", "17280"], ["１７２８０", "17280"], ["1，234.5", "1234.5"], ["NT$36.88", "36.88"], ["1 234 股", "1234"], ["50,000元", "50000"], ["US$ 1.5", "1.5"], ["36.", "36."]]) assert.equal(cleanNumber(a), b, a);
+  for (const [a, b] of [["12,340", "12340"], ["１２３４０", "12340"], ["1，234.5", "1234.5"], ["NT$45.67", "45.67"], ["1 234 股", "1234"], ["50,000元", "50000"], ["US$ 1.5", "1.5"], ["36.", "36."]]) assert.equal(cleanNumber(a), b, a);
   assert.equal(cleanNumber("5張"), "5張");
   assert.equal(numberProblem("5張", { int: true }), "看不懂");
   assert.equal(numberProblem("1e5"), "看不懂");
@@ -34,15 +34,15 @@ test("數字欄：逗號、全形、空白、NT$、元、股先拿掉；5張、3
   assert.equal(numberProblem("1.5", { int: true, min: 1 }), "要整數");
   assert.equal(numberProblem("2000", { int: true, min: 1, max: 1000 }), "最多 1,000");
   assert.equal(numberProblem("-1"), "不能是負的");
-  for (const ok of ["", "36.", ".5", "17280"]) assert.equal(numberProblem(ok), "", ok);
+  for (const ok of ["", "36.", ".5", "12340"]) assert.equal(numberProblem(ok), "", ok);
 });
 
 test("onInputCapture：在元件看到之前就清好；中文輸入法選字中不動，選完才清；日期欄不清", () => {
   const el = (value) => ({ tagName: "INPUT", value, selectionStart: value.length, setSelectionRange(a) { this.at = a; } });
   const f = selectOnEnter();
-  const a = el("17,280");
+  const a = el("12,340");
   f.onInputCapture({ target: a });
-  assert.deepEqual([a.value, a.at], ["17280", 5]);
+  assert.deepEqual([a.value, a.at], ["12340", 5]);
   const b = el("100股");
   f.onInputCapture({ target: b, isComposing: true });
   assert.equal(b.value, "100股");

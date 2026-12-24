@@ -24,7 +24,7 @@
       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
       <p class="plan">{{ registerText(registerKind) }}</p>
       <div class="acts">
-        <NButton type="primary" @click="router.push('/holdings')">照券商庫存登記</NButton>
+        <NButton type="primary" @click="router.push('/holdings?add=1')">照券商庫存登記</NButton>
         <NButton @click="markRegistered">台股都登記完了</NButton>
       </div>
     </div>

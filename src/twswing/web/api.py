@@ -1010,7 +1010,7 @@ def push_unsubscribe(body: PushEndpoint):
 
 @app.post("/api/push/test", dependencies=[Depends(check_key)])
 def push_test(body: PushEndpoint):
-    r = push.send(engine(), "台股每日買點", "通知開好了：台股燈號、ETF 換檔規則或 QQQ 規則有變的那天，會傳一則到這裡。",
+    r = push.send(engine(), "台股每日買點", "通知開好了：台股大盤強弱、ETF 換檔規則或 QQQ 規則有變的那天，會傳一則到這裡。",
                   only=body.endpoint)
     if not r["sent"]:
         raise HTTPException(502, "這台裝置沒收到，請關掉通知再重開一次")
