@@ -1021,14 +1021,22 @@ def write_paper(body: PaperIn):
 
 @app.get("/api/chart/{sid}", dependencies=[Depends(check_key)])
 def chart(sid: str, days: int = 250):
+    """個股圖：開高低收和均線把分割、減資還原（和個股頁同一支 adjust_prices，不然 00631L 看起來從 500 跌到 22）。
+    除息不還原，K 線才是當天看得到的價格，沒分割的股票數字和原本一樣。箭頭只標日期、不帶價格，不受影響。"""
+    from twswing.data.adjust import PRICE_COLS, adjust_prices
+    sid = sid.upper()
     e = engine()
     since = (date.today() - timedelta(days=int(days * 1.5))).isoformat()
     if db.is_us(sid):
-        return us_chart(e, sid.upper(), since)
+        return us_chart(e, sid, since)
     p = db.read_df(e, select(db.prices).where(db.prices.c.stock_id == sid).where(db.prices.c.date >= since)
                    .order_by(db.prices.c.date))
     if p.empty:
         raise HTTPException(404, "找不到這檔股票的資料")
+    ca = db.corporate_actions.c
+    p = adjust_prices(p, db.read_df(e, select(db.corporate_actions).where(ca.stock_id == sid).where(ca.kind != "dividend")))
+    p[PRICE_COLS] = p[[f"adj_{k}" for k in PRICE_COLS]].to_numpy()
+    p = p.drop(columns=[f"adj_{k}" for k in PRICE_COLS])
     picks = db.read_df(e, select(db.picks.c.date, db.picks.c.reason, db.picks.c.stop, db.picks.c.pattern,
                                  db.picks.c.kind).where(db.picks.c.stock_id == sid))
     # 只畫還在算的型態：規則（live）、模擬實驗（模擬）、ETF 那列標規則；移除的和讀不到狀態的不畫（sitenames.chart_signals）
