@@ -503,6 +503,7 @@ def test_late_run_counts_as_the_night_before(engine, tmp_path, monkeypatch):
     monkeypatch.setattr(daily, "update_attention", lambda e, hol, http=None: seen.append(daily.last_market_day(e)))
     late = datetime(2026, 12, 19, 1, 28, tzinfo=timezone(timedelta(hours=8)))
     fetch = FakeFetch()
+    monkeypatch.setattr(daily, "_push", lambda *a: pytest.fail("半夜不推播"))
     monkeypatch.setattr(sources.Http, "json", lambda self, url: (_ for _ in ()).throw(RuntimeError("測試不連網")))
     assert daily.run(engine=eng, fetch=fetch, now=late) in (0, 1)  # 其他附帶步驟沒網路，會記成錯誤
     assert [c[0] for c in fetch.calls] == ["2026-12-17", "2026-12-18"]

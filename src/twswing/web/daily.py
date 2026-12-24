@@ -534,7 +534,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         return 1 if errors else 0
 
     day, data, market = done[-1]
-    if day == target and day not in pending:  # 只推今天、資料完整的那天（補跑舊日子、重算不推）
+    # 只推今天、資料完整的那天（補跑舊日子、重算不推；過了午夜才跑到的也不推，免得半夜響）
+    if day == target and (manual or day == today) and day not in pending:
         _push(engine, day, _prev_market(engine, day), market)
     dashboard_date = None
     if side_jobs:
