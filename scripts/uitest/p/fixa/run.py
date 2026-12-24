@@ -271,10 +271,11 @@ def g_lost(e):
             mode(p, "賣出")
             typ(p, "賣了幾股", "300", ".hl")
             typ(p, "成交價", "35.4", ".hl")
-            e.px.rules[:] = [dict(m="GET", p=r"/entries", status=502, body=b"bad", times=1)]
+            e.px.rules[:] = [dict(m="GET", p=r"/entries", status=502, body=b"bad")]
             btn(p, "記下賣出", ".hl").click()
             time.sleep(1.8)
             r = {"msg": msg(p), "hl": p.locator(".hl .error").all_inner_texts(), "db": holds(e), "shot": e.shot(p, "sell-lie", True)}
+            e.px.rules[:] = []
             btn(p, "再試一次", ".hl").click()
             time.sleep(0.8)
             r["再試之後"] = p.locator(".hl .erow").count()
