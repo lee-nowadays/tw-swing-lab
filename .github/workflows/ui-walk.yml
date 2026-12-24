@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   walk:
-    if: github.ref == 'refs/heads/r7-uitest'
+    if: github.ref == 'refs/heads/r7-uitest' && !contains(github.event.head_commit.message, '[holdings]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -64,4 +64,50 @@ jobs:
           git rm -rq --cached . || true
           git add -f uitest-out
           git commit -qm "試用角色操作結果（run ${{ github.run_id }}）"
+          git push -f origin HEAD:r7-uitest-out
+
+  # 只看持倉頁（提交訊息有 [holdings]）：虛構的 3 檔 ETF、全新暫存 sqlite，改版前（main）和改版後（r29-holdings）各走一遍
+  holdings:
+    if: github.ref == 'refs/heads/r7-uitest' && contains(github.event.head_commit.message, '[holdings]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 安裝
+        run: |
+          pip install -q -e ".[web,dev]" playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y -q fonts-noto-cjk
+      - name: 改版前、改版後各走一遍
+        run: |
+          mkdir -p uitest-out
+          T="$PWD/scripts/uitest"; O="$PWD/uitest-out"
+          run() { # 名稱 git-ref port
+            git worktree add -q "../$1" "$2"
+            (cd "../$1/frontend" && npm ci --silent && npx vite build --logLevel warn)
+            PYTHONPATH="$PWD/../$1/src" python "$T/holdings_server.py" "../$1/frontend/dist" "$3" > "$1.log" 2>&1 &
+            for i in $(seq 1 60); do curl -sf "http://127.0.0.1:$3/api/health" >/dev/null && break; sleep 1; done
+            tail -5 "$1.log"
+            python "$T/holdings_walk.py" "http://127.0.0.1:$3" "$O" "$1" | tee "$O/$1.txt" || true
+            tail -30 "$1.log" > "$O/$1-server.log"
+          }
+          run before origin/main 8001
+          if git rev-parse -q --verify origin/r29-holdings; then run after origin/r29-holdings 8002; fi
+      - name: 存結果到暫用分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan r7-uitest-out
+          git rm -rq --cached . || true
+          git add -f uitest-out
+          git commit -qm "持倉頁操作結果（run ${{ github.run_id }}）"
           git push -f origin HEAD:r7-uitest-out
