@@ -286,12 +286,13 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .head1 i { display: block; font-style: normal; font-size: var(--fs-micro); line-height: 16px; color: var(--muted); }
 .head1 b { font-weight: 500; font-size: var(--fs-body); white-space: nowrap; }
 .head1 .top, .head1 .facts { grid-column: 1; display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
-/* 幾檔的股數、均價、現價上下對齊；數字很長時才往右推 */
-.head1 .facts { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)) minmax(max-content, 2.2fr); gap: 8px; }
+/* 幾檔的股數、均價、現價上下對齊；賺賠的數字太長放不下時才折成兩行，不蓋到旁邊 */
+.head1 .facts { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)) fit-content(100%); gap: 8px; }
 .head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .head1 .val { text-align: right; }
 .head1 .val b, .head1 .pl b { font-weight: 600; }
-.head1 .pl { text-align: right; }
+.head1 .pl { text-align: right; min-width: 132px; }
+.head1 .pl b { white-space: normal; }
 .head1 .wide { display: none; }
 .head1 .chev { grid-column: 2; grid-row: 1 / span 2; }
 .head1 .miss { grid-column: 1 / -1; }
