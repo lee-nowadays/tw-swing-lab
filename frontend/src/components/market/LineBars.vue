@@ -1,6 +1,7 @@
 <template>
   <div ref="box" class="lb">
-    <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @pointerleave="leave">
+    <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @click="move"
+      @pointerleave="(e) => isTouch(e) || leave()" @pointercancel="leave">
       <rect v-if="shadeX" :x="m.l" :y="m.t" :width="shadeX - m.l" :height="ih" class="shade" />
       <g v-for="t in yTicks" :key="'y' + t">
         <line :x1="m.l" :x2="W - m.r" :y1="y(t)" :y2="y(t)" class="grid" :class="{ zero: t === 0 }" />
@@ -43,6 +44,7 @@
 // 一條座標軸的折線或長條圖，滑過去看每一天的數字。不用雙座標軸。
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { N, md } from "./fmt.js";
+import { isTouch, useTapAway } from "./tap.js";
 
 const props = defineProps({
   dates: { type: Array, required: true },
@@ -98,7 +100,7 @@ const tickText = (k) => {
   return k === 0 || prev.slice(0, 4) !== d.slice(0, 4) ? `${d.slice(2, 4)}/${md(d)}` : md(d);
 };
 const xTicks = computed(() => {
-  const k = Math.min(6, n.value), out = [];
+  const k = Math.min(W.value < 440 ? 4 : 6, n.value), out = []; // 手機放 6 個日期會疊在一起
   for (let j = 0; j < k; j++) out.push(Math.round((j * (n.value - 1)) / Math.max(1, k - 1)));
   return out;
 });
@@ -121,6 +123,7 @@ function move(e) {
   tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
 }
 const leave = () => (hover.value = null);
+useTapAway(box, leave);
 </script>
 
 <style scoped>

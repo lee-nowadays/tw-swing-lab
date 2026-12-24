@@ -1,6 +1,10 @@
 <!-- 自選股的組：點一組切換，☆ 加進、移出的是現在這一組；可以新增、改名、刪掉 -->
 <template>
-  <div class="wg">
+  <div v-if="!watch.loaded" class="wg">
+    <p v-if="watch.failed" class="error small">讀不到自選股。<NButton size="small" @click="loadWatch().catch(() => {})">再試一次</NButton></p>
+    <Loading v-else />
+  </div>
+  <div v-else class="wg">
     <NTabs :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
       <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
     </NTabs>
@@ -26,7 +30,8 @@
 <script setup>
 import { nextTick, ref } from "vue";
 import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
-import { addList, pickList, removeList, renameList, watch } from "./market/data.js";
+import Loading from "./Loading.vue";
+import { addList, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
 
 const err = ref("");
 const editing = ref("");
