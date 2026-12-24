@@ -1,0 +1,21 @@
+// tw-swing-lab 的 MCP 連接器（Cloudflare Worker）。說明在 docs/MCP.md。
+// 密鑰用 `npx wrangler secret put 名稱` 設，不寫在這裡：
+//   SITE_PASSWORD   網站同一組密碼（連接 Claude 時登入用）
+//   API_KEY         Render 後端的 API_KEY（和 Cloudflare Pages 的一樣）
+//   GITHUB_TOKEN    GitHub fine-grained token：只選這個 repo，權限只開 Actions「Read and write」
+{
+  "name": "tw-swing-lab-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-22",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    // 部署後的網址，要和實際的一樣（每個 token 都綁這個網址）
+    "MCP_RESOURCE": "https://tw-swing-lab-mcp.qwer7983646.workers.dev/mcp",
+    "API_ORIGIN": "https://tw-swing-lab-api.onrender.com",
+    "GITHUB_REPO": "lee-nowadays/tw-swing-lab"
+  },
+  "kv_namespaces": [
+    // 不填 id：第一次 wrangler deploy 會自動建好這個 KV（存登入授權和最近一次更新）
+    { "binding": "OAUTH_KV" }
+  ]
+}
