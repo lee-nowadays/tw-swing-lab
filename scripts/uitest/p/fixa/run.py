@@ -395,7 +395,7 @@ def g_ledger(e):
             time.sleep(0.4)
             p.locator(".n-dialog").get_by_role("button", name="刪掉").click()
             time.sleep(1.2)
-            a |= {"刪後": seen(p, ".msg"), "db": [h for h in holds(e) if h[0] == "0056"], "shot2": e.shot(p, "undone", True)}
+            a |= {"刪後": seen(p, ".msg"), "db": [h for h in holds(e) if h[0] == "0056"], "明細跟著變": p.locator(".hl .erow .n").all_inner_texts(), "shot2": e.shot(p, "undone", True)}
             return a
         e.do("賣出 → 加買 → 刪賣出紀錄", undo, p)
 
@@ -533,8 +533,9 @@ def g_slow(e):
             p.locator(".addcard .cal").click()
             time.sleep(0.3)
             r["shot2"] = e.shot(p, "cached-form")
-            time.sleep(9)
             e.px.rules[:] = []
+            p.locator(".waking").wait_for(state="detached", timeout=30000)
+            time.sleep(1.5)
             r["醒來後表單"] = p.locator(".addcard").count() and [f(p, x, ".addcard").input_value() for x in ("股數", "均價")]
             r["那一行"] = p.locator(".waking").all_inner_texts()
             r["shot3"] = e.shot(p, "cached-after")
