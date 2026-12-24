@@ -114,12 +114,10 @@ test("今天頁（.vue）沒有任何買賣卡的程式：沒有要買、要賣�
   // 規則狀態卡和代定清單有接上
   assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
   assert.doesNotMatch(v, /\{\{ rule\.note \}\}/);
-  assert.match(v, /todo\.subline/);
   assert.match(v, /realMoneyLine\(data\.decisions\)/);
-  // 頁首短句在「我的」每一頁（MeTabs）
-  // 試用回報（12/22）：每頁那句短句拿掉，代定清單的頁首句只在今天頁出現一次
+  // 試用回報（12/22）：每頁那句短句拿掉；12/24 起今天頁也不放代定清單（問了沒地方回答，內容在 config/site_notice.json）
   assert.doesNotMatch(read("frontend/src/components/MeTabs.vue"), /HEADER_SHORT/);
-  assert.match(read("frontend/src/views/TodayView.vue"), /decide\.header/);
+  assert.doesNotMatch(v, /decisionsView|TODAY_KEYS/);
 });
 
 test("紅點＝今天要你看的事有幾件（todayTodo），不再算「幾檔該賣」", () => {

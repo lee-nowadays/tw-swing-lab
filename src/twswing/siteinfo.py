@@ -156,7 +156,6 @@ RESEARCH = {
     "u1": {"market": "us", "text": "研究中，1 月跑：幾種美股 ETF 之間照過去一段時間的漲跌換著拿。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
     "s4": {"market": "tw", "text": "研究中，1 月跑：挑月營收成長一個月比一個月快的股票。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
 }
-US_CONFIRM_TEXT = "待你確認有沒有照做"
 QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績 1 月起用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
 
 
@@ -167,14 +166,14 @@ def research_rows(market: str) -> list[dict]:
 
 def us_strategy_status(sid: str, main: bool, removed_note: str | None, experiment: dict | None) -> dict:
     """美股回測表每一列的狀態（審查第 13 項）：
-    - QQQ 200 日線（main）：狀態照登記是規則，但你有沒有照做還不知道（B6）→ 標「待你確認有沒有照做」，不寫「實際下單」。
+    - QQQ 200 日線（main）：狀態照登記是規則，不寫「實際下單」。有沒有照做不問（使用者 12/22）。
     - QLD 波動度版：模擬實驗，但沒有網站模擬帳戶 → 寫清楚。
     - TQQQ 波動度版：已移除，只留對照。
     - *_bh：基準。"""
     if removed_note:
         return {"status": "removed", "removed_note": removed_note}
     if main:
-        return {"status": "live", "confirm": US_CONFIRM_TEXT}
+        return {"status": "live"}
     if experiment is not None:
         return {"status": "paper", "experiment": experiment, "note": QLD_NOTE if sid == "qld_vol" else ""}
     if sid.endswith("_bh"):
@@ -267,7 +266,7 @@ DECISION_LABELS = {
     "b3": "兩位代定，你回來可以改",
     "b4": "兩位代定，你回來可以改（不下載的話，6 月的判定會寫「無法判定」）",
     "b5": "兩位代定，你回來可以改",
-    "b6": "待你確認（先照較嚴的方式算是兩位代定，你回答後就照你的答案改）",
+    "b6": "兩位代定（先照較嚴的方式算），你回來可以改",
     "c": "兩位代定，你回來可以改",
     "alert": "兩位代定，跟著停損線走，你改停損線它就跟著改",
     "money": "不是代定，是你說的",

@@ -86,15 +86,15 @@ test("ForwardView.vue 只呼叫 forward.js、沒有自己算數字", () => {
 
 // ---------- 「我的」預設、MeTabs、今天卡、紅點（第 7 項） ----------
 
-test("「我的」預設到今天要做的事，MeTabs 第一個是今天要做的事，前瞻檢查也在裡面", () => {
+test("「我的」預設到今天，MeTabs 第一個是今天，前瞻檢查也在裡面", () => {
   assert.equal(ME_HOME, "/today");
   assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/exposure", "/details"]);
-  assert.equal(ME_TABS[0][1], "今天要做的事");
+  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機五個分頁才放得下
   const app = read("frontend/src/App.vue");
   assert.match(app, /<RouterLink :to="ME_HOME"/);
   assert.ok(!app.includes('to="/paper"'));
   assert.match(app, /ME_TABS\.some\(/);
-  assert.match(app, /badgeCount\(await loadTodo\(\)\)/);
+  assert.match(app, /const t = await loadTodo\(\); if \(t\) todoCount\.value = badgeCount\(t\)/);
   assert.ok(!app.includes("該賣"));
   assert.match(read("frontend/src/components/MeTabs.vue"), /const tabs = ME_TABS;/);
 });
@@ -109,10 +109,10 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
   assert.equal(all.count, 3);
   assert.equal(all.headline, "今天有 3 件事要你看");
   assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/paper#forward"]]);
-  assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，等你決定");
+  assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，點進去看");
   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
   for (const t of [none, all]) {
-    const s = JSON.stringify(t).replace("網站不對你的真錢做買賣建議", "");
+    const s = JSON.stringify(t);
     assert.ok(!/買|賣/.test(s), s);
   }
 });
@@ -127,8 +127,8 @@ test("市場首頁的今天卡、紅點、今天頁標題都用同一個 todayTo
   assert.match(t, /\{\{ todo\.headline \}\}/);
   const todo = read("frontend/src/todo.js");
   assert.match(todo, /return todayTodo\(\{/);
-  // 讀不到持倉時不算成「沒登記」
-  assert.match(todo, /h\.status === "fulfilled" \? registerState/);
+  // 讀不到持倉時不算成「沒登記」，也不說「今天沒有要你看的事」（回 null，今天卡不顯示、紅點不變）
+  assert.match(todo, /h\.status !== "fulfilled"[^\n]*return null/);
 });
 
 // ---------- 持股：規則現在的狀態（協調者裁定擴大） ----------
@@ -201,7 +201,7 @@ test("策略回測頁美股區：QQQ 標待你確認有沒有照做、QLD 說清
 
 test("模擬帳戶：帳本切換日、不寫第幾輪只寫哪天開始和本金（12/22）、回測數字拿掉、成本說明照修正版", () => {
   const v = read("frontend/src/views/PaperView.vue");
-  assert.match(v, /acc\.ledger\?\.text/);
+  assert.match(v, /ledgerNoteOf\(acc\.value\)/);
   assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
   assert.doesNotMatch(v, /config\.round/);
   assert.match(v, /\{\{ md\(started\) \}\} 開始・本金/);

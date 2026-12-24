@@ -59,10 +59,9 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
 
 test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
   const paper = read("views/PaperView.vue"), today = read("views/TodayView.vue");
-  assert.match(paper, /\["b3", "b5"\]/);
-  assert.match(today, /v-for="x in decide\.items\.filter\(\(i\) => TODAY_KEYS\.includes\(i\.key\)\)"/);
-  // 今天頁的「不是建議」只在副標講一次（試用回報：註記太多）
-  assert.match(read("site.js"), /subline: "網站不對你的真錢做買賣建議/);
+  // 12/24（使用者又說註記太多）：模擬帳戶、今天頁不再放代定項目，內容在 config/site_notice.json；「不是買進建議」留在投入試算
+  for (const v of [paper, today]) assert.doesNotMatch(v, /decisionItem|decide\.items/);
+  assert.match(read("invest.js"), /這不是買進建議/);
   assert.match(today.slice(today.indexOf("function markRegistered")), /ask\(dialog, registerDoneConfirm\(/);
 });
 
