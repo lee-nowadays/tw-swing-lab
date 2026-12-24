@@ -132,7 +132,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
   if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
-  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，等你決定` });
+  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，點進去看` });
   const n = items.length;
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;
@@ -140,13 +140,13 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   else if (paused) headline = "今天沒有要你看的事（資料更新暫停到 1 月）";
   else if (stale) headline = "資料沒有更新；今天沒有要你看的事";
   else headline = "今天沒有要你看的事";
-  return { count: n, items, headline, subline: "網站不對你的真錢做買賣建議；這裡只列要你看、要你決定的事。" };
+  return { count: n, items, headline };
 }
 
-// 「我的」底下的分頁：今天要做的事放第一個，「我的」預設也到這頁（審查 M1）
+// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）。名字短一點，390 寬五個剛好放得下
 export const ME_HOME = "/today";
 export const ME_TABS = [
-  ["/today", "今天要做的事"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
+  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
   ["/exposure", "部位分析"], ["/details", "策略回測"],
 ];
 
@@ -163,8 +163,8 @@ export function needsRegister(args) {
   return registerState(args) !== null;
 }
 export function registerText(state) {
-  if (state === "empty") return "網站還不知道你券商裡有什麼。照券商 App 裡的庫存，把每一檔台股（ETF 和個股）的股數和成本登記到持倉；都登記好了按「台股都登記完了」。登記完，持倉頁和這頁才寫得出你每一檔的規則狀態和風險數字（網站不會叫你買賣）。";
-  if (state === "partial") return "你已經登記了一部分台股。照券商 App 裡的庫存登記完，再按「台股都登記完了」；登記完，風險數字才算得準（網站不會叫你買賣）。";
+  if (state === "empty") return "照券商 App 的庫存，把每一檔台股（ETF 和個股）登記進來，都好了按「台股都登記完了」。";
+  if (state === "partial") return "你已經登記了一部分台股，剩下的也登記好，再按「台股都登記完了」。";
   return "";
 }
 // 按「台股都登記完了」時的確認框

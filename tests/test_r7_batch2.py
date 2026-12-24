@@ -1,5 +1,5 @@
 """第七輪網站第二批：前瞻檢查（佔位／讀檔）、模擬實驗期限（B1 12 個月）、持股只顯示規則狀態（不出買賣提醒）、
-美股區（QQQ 待你確認、QLD 說明、U1／S4 研究中）、清掉已移除型態舊單、帳本切換日。
+美股區（QQQ 不問有沒有照做、QLD 說明、U1／S4 研究中）、清掉已移除型態舊單、帳本切換日。
 
 全部是純函式（twswing.forwardsite、twswing.siteinfo），不用 fastapi／sqlalchemy；
 web 層本機 import 不了的，核對原始碼。
@@ -281,7 +281,7 @@ def test_us_daily_summary_uses_rule_state():
 
 def test_us_strategy_status():
     q = siteinfo.us_strategy_status("qqq_200ma", True, None, None)
-    assert q == {"status": "live", "confirm": "待你確認有沒有照做"}
+    assert q == {"status": "live"}  # 有沒有照做不問（使用者 12/22；網站上也沒有地方可以回答）
     exp = fw.experiment("qld_vol", CFG)
     qld = siteinfo.us_strategy_status("qld_vol", False, None, exp)
     assert qld["status"] == "paper" and qld["experiment"]["until"] == "2027-06-17"

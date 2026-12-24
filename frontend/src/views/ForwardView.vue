@@ -2,9 +2,7 @@
   <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
   <section id="forward">
   <header class="head">
-    <h2 class="fh">模擬實驗跑得怎樣（前瞻檢查）</h2>
     <p class="muted">新規則先用假錢跑幾個月，期滿看有沒有比一直拿 0050 好、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
-    <p v-if="page" class="muted">{{ page.intro }}</p>
   </header>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
@@ -22,8 +20,8 @@
         <div class="muted small">{{ x.period }}</div>
         <div v-if="x.progress" class="small">{{ x.progress }}</div>
         <div v-if="x.trades" class="small">{{ x.trades }}</div>
-        <p v-if="x.plain" class="plain">{{ x.plain }}</p>
-        <div v-if="x.basis" class="muted small">期限：{{ x.basis }}</div>
+        <!-- 還沒開始檢查時，這段只是把上面的日期和天數再寫一次 -->
+        <p v-if="x.plain && !page.placeholder" class="plain">{{ x.plain }}</p>
       </div>
     </div>
 
@@ -76,8 +74,7 @@ onMounted(() => load());
 </script>
 
 <style scoped>
-.head { padding: 8px 4px 0; }
-.head .fh { font-size: var(--fs-h1); margin: 24px 0 6px; display: block; }
+.head { padding: 0 4px; }
 .head p { margin: 0 0 12px; font-size: var(--fs-small); line-height: 1.55; }
 .list { padding: 0 16px; }
 .item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }

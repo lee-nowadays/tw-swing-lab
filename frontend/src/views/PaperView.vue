@@ -1,7 +1,7 @@
 <template>
   <MeTabs />
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
+  <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
       <h1>模擬帳戶</h1>
@@ -10,7 +10,6 @@
 
     <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
     <div class="card status">
-      <NButton v-if="!setupOpen" size="small" secondary class="setbtn top" @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
       <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
       <form v-if="setupOpen" class="setup" @submit.prevent="restart">
         <label>從哪天開始
@@ -28,25 +27,29 @@
       </form>
       <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
       <template v-if="!started">
-        <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
+        <div class="top">
+          <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
+          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
+        </div>
         <p>{{ d.config.start_on ? "交易日 18:30 收盤更新時，會從那天照規則補算到最新，之後這裡就有每個帳戶的賺賠。" : "交易日 18:30 收盤後第一次排單，下一個交易日開盤成交，之後這裡就有每個帳戶的賺賠。" }}</p>
       </template>
       <template v-else>
-        <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
+        <div class="top">
+          <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
+          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
+        </div>
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
             <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
               <td>{{ a.name }}<span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ md(a.started_on) }} 才開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
-              <td class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</td>
-              <td class="num" :class="sign(a.vs)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
+              <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
+              <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
             </tr>
           </tbody>
         </table>
       </template>
-      <!-- 驗收 12/23：「一半一半」持股和一直拿 0050 一樣卻少賺一點，原因是分兩份各自下單 -->
-      <p v-if="started && splitNote" class="muted small">{{ splitNote }}</p>
       <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
     </div>
 
@@ -65,23 +68,20 @@
 
     <!-- 還沒開始時上面的狀態卡已經說了 -->
     <template v-if="acc?.started_on">
-      <p v-if="acc.backfill" class="card muted twin-note">{{ md(acc.backfill.from) }}～{{ md(acc.backfill.to) }} 是開這一輪時一次補算的，用的是還原價（股利算在股價裡），所以這段的成交價和股數跟當時的實際報價會有差；之後每天照實際價格算。</p>
-      <p v-if="acc.ledger?.text" class="card muted twin-note"><strong>帳本切換日</strong>：{{ acc.ledger.text }}</p>
-      <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
       <div class="tiles">
         <div class="tile">
           <div class="k">現在淨值</div>
           <div class="v num">{{ wan(acc.equity, 1) }} 萬</div>
-          <div class="d"><span :class="sign(acc.return)">{{ pct(acc.return, 2) }}</span>・{{ md(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
+          <div class="d"><span :class="sign(acc.return, 2)">{{ pct(acc.return, 2) }}</span>・{{ md(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
         </div>
         <div class="tile">
           <div class="k">一直拿 0050</div>
-          <div class="v num" :class="sign(bench?.return)">{{ pct(bench?.return, 2) }}</div>
+          <div class="v num" :class="sign(bench?.return, 2)">{{ pct(bench?.return, 2) }}</div>
           <div class="d">同一天、同樣本金開始</div>
         </div>
         <div class="tile">
           <div class="k">比 0050</div>
-          <div class="v num" :class="sign(diff)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2)} 點` }}</div>
+          <div class="v num" :class="sign(diff, 2)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2)} 點` }}</div>
           <div class="d">{{ diff == null ? "" : diff > 0.0005 ? "目前贏" : diff < -0.0005 ? "目前輸" : "差不多" }}・資料到 {{ md(det?.date) }}</div>
         </div>
       </div>
@@ -170,18 +170,18 @@
     <details class="card how">
       <summary>模擬怎麼算、數字從哪來</summary>
       <p class="muted">{{ paperSource }}</p>
-      <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
+      <p v-if="ledgerNote" class="muted">{{ ledgerNote }}</p>
       <ul>
         <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價（實際成交價和想要的價格差一點點）。</li>
-        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。這是修正版的成本，換上之前的那段用的是舊的成本（看上面的帳本切換日）。</li>
+        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。</li>
         <li>開盤就漲停的不買、整天鎖跌停的賣不掉，留到下一天；開盤已經低於停損價的不買。</li>
         <li>個股收盤跌破停損價或出場均線，下一個交易日開盤賣。</li>
-        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。舊程式這一步沒做到（少算股利），修好的版本換上那天會寫在上面的帳本切換日。</li>
-        <li>這裡不會送出任何真的單。之後要接真的券商，下單的開關由你自己打開。</li>
+        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。</li>
+        <li>這裡不會送出任何真的單。</li>
       </ul>
     </details>
     <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" />
-    <details class="card fold">
+    <details class="card fold" :open="route.hash === '#forward'">
       <summary>模擬實驗跑得怎樣（前瞻檢查）</summary>
       <ForwardView />
     </details>
@@ -196,17 +196,21 @@ import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";
 import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
-import { decisionItem, restartConfirm } from "../site.js";
+import { restartConfirm } from "../site.js";
+import { accountRows, ledgerNoteOf } from "../paper.js";
+import { editing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
 
+const route = useRoute();
 const d = ref(null);
 const loading = ref(true);
 const error = ref("");
@@ -224,22 +228,7 @@ const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
 const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
-const statusRows = computed(() => {
-  const b = bench.value?.return;
-  // 每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
-  const accs = [...choices.value, ...(bench.value ? [bench.value] : [])];
-  return accs.map((a) => ({ ...a, pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
-    vs: a.benchmark || a.return == null || b == null ? null : a.return - b }));
-});
-const splitNote = computed(() => {
-  const accs = d.value?.accounts || [];
-  const twin = accs.find((a) => a.id === "half" && a.same_as && a.return != null);
-  const other = twin && accs.find((a) => a.id === twin.same_as);
-  // 只說明「少一點點」的情況（差不到 0.5 個百分點、而且是一半一半比較少）；差很多可能是過去持股不同，不硬套這個原因
-  const gap = other.return - twin.return;
-  if (!other || other.return == null || !(gap > 0.00005 && gap < 0.005)) return "";
-  return `「${twin.name}」現在的持股和「${other.name}」一樣，賺賠卻差一點：它分成兩份各自下單，零股的部分每份都多算 0.2% 的成本、手續費也算兩次。`;
-});
+const statusRows = computed(() => accountRows(d.value?.accounts));
 const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
 const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
 const series = computed(() => {
@@ -267,8 +256,7 @@ const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
 // 數字的來源（後端 siteinfo.number_sources）
 const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
-// 代定事項放在對應的位置：b3（股息修正版）、b5（不讀網站資料庫）都和模擬帳戶的數字有關
-const paperDecisions = computed(() => ["b3", "b5"].map((k) => decisionItem(d.value?.decisions, k)).filter(Boolean));
+const ledgerNote = computed(() => ledgerNoteOf(acc.value));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -301,6 +289,9 @@ async function choose(id) {
 }
 
 const setupOpen = ref(false);
+// 設定填到一半時 App 不自動重畫
+watch(setupOpen, (v) => { editing.n += v ? 1 : -1; });
+onUnmounted(() => { if (setupOpen.value) editing.n -= 1; });
 const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);
@@ -334,12 +325,11 @@ onMounted(() => {
 <style scoped>
 .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
 .head p { margin: 0 4px 12px; }
-.status { display: grid; gap: 8px; }
+.status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .fold > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); }
 .fold[open] > summary { margin-bottom: 12px; }
 .status p { margin: 0; line-height: 1.5; }
-.setbtn { justify-self: start; }
-.setbtn.top { justify-self: end; margin-bottom: -4px; }
 .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
@@ -352,9 +342,9 @@ onMounted(() => {
 .late { font-size: var(--fs-micro); white-space: nowrap; }
 .stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
-.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }
+.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }
 .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.plans .pn { font-size: var(--fs-small); white-space: nowrap; }
+.plans .pn { font-size: var(--fs-small); }
 .plans .num { font-size: var(--fs-small); }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
@@ -382,8 +372,7 @@ onMounted(() => {
 .small { font-size: var(--fs-small); }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
-.twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
-.twin-note { font-size: var(--fs-small); }
+.twin { font-size: var(--fs-micro); color: var(--muted); }
 .day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
 .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
 </style>

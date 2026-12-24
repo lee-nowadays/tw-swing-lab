@@ -186,7 +186,7 @@ def test_site_texts_match_v3_final_json_word_for_word():
     assert "不對你的真錢做任何買賣或比例建議" in t["money"]
     labels = {x["key"]: x["label"] for x in t["items"]}
     assert labels["a3"] == "沒有代定" and labels["money"] == "不是代定，是你說的"
-    assert labels["b6"].startswith("待你確認")
+    assert "待你確認" not in labels["b6"]  # 問了沒地方回答，只寫是代定的
     assert all(labels[k].startswith("兩位代定") for k in ("a1", "a2", "b1", "b2", "b3", "b4", "b5", "c", "alert"))
 
 

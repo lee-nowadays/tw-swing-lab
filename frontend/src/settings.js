@@ -17,7 +17,11 @@ const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount: 
 export { FEE_RATE } from "./fees.js";
 import { FEE_RATE, fee as feeOf, sellTax } from "./fees.js";
 
-export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "" });
+// known：知道使用者的設定了（這台裝置存過，或從網站讀到）；unsaved：這台改了、還沒存上網站
+const UNSAVED = "settings_unsaved";
+export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "", known: hasLocal(), unsaved: false });
+
+function hasLocal() { try { return !!localStorage.getItem("settings"); } catch { return false; } }
 
 function readLocal() {
   const out = {};
@@ -42,8 +46,17 @@ export function normDiscount(v) {
 }
 
 // 上一次和網站一致的值：和它不一樣的欄位才算「這台改的」，存的時候只送這些
-let lastServer = {};
-const dirty = new Set();
+// 還沒讀到網站之前先跟這台原本存的比，不然改一欄會把每一欄都當成這台改的
+let lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(settings[k])]));
+// 上次開著時改了、沒存成功的也算（以前重新整理就被網站上的舊值蓋掉）
+const dirty = new Set(readUnsaved());
+function readUnsaved() {
+  try { return JSON.parse(localStorage.getItem(UNSAVED) || "[]").filter((k) => KEYS.includes(k)); } catch { return []; }
+}
+function keepUnsaved(keys = [...dirty]) {
+  settings.unsaved = dirty.size > 0;
+  try { if (keys.length) localStorage.setItem(UNSAVED, JSON.stringify(keys)); else localStorage.removeItem(UNSAVED); } catch { /* 存不下就算了 */ }
+}
 function apply(server, migrate) {
   const local = readLocal();
   const merged = { ...DEFAULTS };
@@ -63,47 +76,81 @@ function apply(server, migrate) {
   for (const k of dirty) merged[k] = k in localEdits ? localEdits[k] : merged[k];
   lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(k in server ? server[k] : merged[k])]));
   for (const k of dirty) lastServer[k] = undefined;
-  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, error: "" });
+  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, known: true, error: "" });
+  // 值和預設一樣時下面的 watch 不會動，這裡要自己存，下次打開才知道這台讀過（known）
+  try { localStorage.setItem("settings", JSON.stringify(pick())); } catch { /* 略過 */ }
+  keepUnsaved();
   if (dirty.size) schedule();
 }
-const localEdits = {};
+const localEdits = Object.fromEntries([...dirty].map((k) => [k, settings[k]]));
+settings.unsaved = dirty.size > 0;
 
 let loading = null;
 // fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）
 export function loadSettings(fresh = false) {
   if (fresh) loading = null;
-  loading ??= api.get("/settings").then((s) => apply(s, true))
+  loading ??= api.getNow("/settings").then((s) => apply(s, true))
     .catch((e) => { settings.error = e.message; loading = null; });
   return loading;
 }
 
-let timer;
-function schedule() {
-  clearTimeout(timer);
-  timer = setTimeout(save, 600);
+// 這台裝置存過就不用等網站（第一次打開很慢，標題和紅點不要被設定卡住）；沒存過才等
+export function settingsKnown() {
+  const p = loadSettings();
+  return settings.known ? Promise.resolve() : p;
 }
-async function save() {
-  if (!dirty.size) return;
+
+let timer;
+let tries = 0;
+const RETRY_MS = [5000, 20000, 60000]; // 存失敗後隔幾秒再試；都不行就等下次改或下次打開
+function schedule(ms = 600) {
+  clearTimeout(timer);
+  timer = setTimeout(save, ms);
+}
+let queue = Promise.resolve(true);
+function save() { return (queue = queue.then(saveOnce)); }
+async function saveOnce() {
+  clearTimeout(timer);
+  if (!settings.synced) { // 還沒讀到網站上的：先讀，才知道哪些是這台改的
+    await loadSettings();
+    if (!settings.synced) { again(); return false; }
+  }
+  if (!dirty.size) return true;
   const keys = [...dirty];
   try {
-    const server = await api.get("/settings");
+    const server = await api.getNow("/settings");
     const body = { ...DEFAULTS, ...Object.fromEntries(KEYS.filter((k) => k in server).map((k) => [k, server[k]])) };
     for (const k of keys) body[k] = settings[k];
     const saved = await api.put("/settings", body);
     keys.forEach((k) => { if (JSON.stringify(settings[k]) === JSON.stringify(body[k])) { dirty.delete(k); delete localEdits[k]; } });
+    tries = 0;
     apply({ ...body, ...saved }, false);
-  } catch (e) { settings.error = e.message; }
+    return true;
+  } catch (e) {
+    settings.error = e.message;
+    // 網站不收的值（4xx）不留到下次打開，不然之後每一次存都會被它卡住
+    if (e.status >= 400 && e.status < 500) keepUnsaved([]);
+    else again();
+    return false;
+  }
 }
+function again() { if (dirty.size && tries < RETRY_MS.length) schedule(RETRY_MS[tries++]); }
+// 現在就存，回傳有沒有存到網站上（按了按鈕要馬上說結果的地方用）
+export function saveNow() { mark(); tries = 0; return save(); }
 
-watch(() => JSON.stringify(pick()), (v) => {
-  try { localStorage.setItem("settings", v); } catch { /* 存不下也要繼續同步到伺服器 */ }
-  const a = JSON.parse(v);
+// 看哪幾欄和網站上的不一樣，記下來（重新整理也留著）
+function mark() {
+  const a = pick();
   let changed = false;
   for (const k of KEYS) {
-    const now = JSON.stringify(a[k]);
-    if (now !== lastServer[k]) { dirty.add(k); localEdits[k] = a[k]; changed = true; }
+    if (JSON.stringify(a[k]) !== lastServer[k]) { dirty.add(k); localEdits[k] = a[k]; changed = true; }
   }
-  if (changed && settings.synced) schedule();
+  if (changed) keepUnsaved();
+  return changed;
+}
+watch(() => JSON.stringify(pick()), (v) => {
+  try { localStorage.setItem("settings", v); } catch { /* 存不下也要繼續同步到伺服器 */ }
+  if (mark()) { tries = 0; schedule(); }
 });
 
 // 這筆錢扣掉手續費後能買幾股（零股也算）

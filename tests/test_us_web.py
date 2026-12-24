@@ -117,7 +117,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     # 期限照 config/forward_windows.json（QLD 照原登記：2027-06-18 美股休市，取 6/17）
     assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-17"
     assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
-    assert st["qqq_200ma"]["status"] == "live" and st["qqq_200ma"]["confirm"] == "待你確認有沒有照做"
+    assert st["qqq_200ma"]["status"] == "live" and "confirm" not in st["qqq_200ma"]
     assert st["spy_bh"]["status"] == "benchmark"
     assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("研究中，1 月跑")
     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]

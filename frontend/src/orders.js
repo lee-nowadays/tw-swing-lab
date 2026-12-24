@@ -37,7 +37,7 @@ const fmt = (x) => Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 
 export function buySteps({ id, shares, close, etf, day, same, stop, fixed }) {
   const lim = fmt(etf ? buyLimit(id, close) : stockLimit(id, close));
   const lots = Math.floor(shares / 1000), odd = shares % 1000;
-  const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算）。";
+  const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，單子會取消。";
   const out = [];
   if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價高於 ${lim}（收盤價加 4%；除權息那天改用參考價加 4%），或已經在停損價 ${fmt(stop)} 以下，就不買，今天到這裡就好。模擬帳戶也是照這條規則。`);
   if (lots) {

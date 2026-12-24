@@ -36,7 +36,7 @@ export function investPlans(budget, { px = {}, target = null, discount = 0.6, st
     const st = stats[p.key];
     const dd = st?.all?.max_drawdown;
     return {
-      key: p.key, name: p.name, lines, spent, left: budget - spent, missing: lines.some((l) => !(l.price > 0)),
+      key: p.key, name: p.name, lines, spent, left: Math.round(budget) - Math.round(spent), missing: lines.some((l) => !(l.price > 0)),
       cagr: st?.all?.cagr ?? null, dd: dd ?? null, ddMoney: dd != null ? Math.round(budget * Math.abs(dd)) : null,
       worstYear: st?.worst_year || null,
       worstWindows: st?.worst_windows || null,
