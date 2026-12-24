@@ -91,7 +91,7 @@
             <strong>{{ p.stock_id }}</strong><span class="name">{{ p.name }}</span>
           </RouterLink>
           <div class="reason">{{ p.reason }}</div>
-          <div v-if="p.attention" class="attn small">{{ p.attention }}</div>
+          <div v-if="p.attention" class="attn small" :class="{ unknown: p.attention_status === 'unknown' }">{{ p.attention }}</div>
         </div>
       </div>
     </template>
@@ -508,4 +508,5 @@ h2.inline { margin: 0 0 6px; }
 .notes ul { margin: 8px 0 0; padding-left: 1.2em; font-size: var(--fs-small); }
 .stale { margin: -6px 4px 10px; font-size: var(--fs-small); line-height: 1.45; }
 .attn { margin: 4px 0 0; color: var(--warn, #d29922); }
+.attn.unknown { color: var(--muted, #8b949e); }
 </style>

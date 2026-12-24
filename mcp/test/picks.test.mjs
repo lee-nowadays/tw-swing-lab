@@ -22,9 +22,22 @@ test("12/28 早上：12/25 休市，用 12/24 收盤，就算網站的休市表�
   assert.equal(r.for_date, "2026-12-28");
   assert.equal(r.data_date, "2026-12-24");
   assert.deepEqual(r.picks.map((p) => p.code), ["1101", "1102"]);
-  assert.deepEqual(Object.keys(r.picks[0]), ["rank", "code", "name", "reason", "close", "stop", "warning"]);
+  assert.deepEqual(Object.keys(r.picks[0]), ["rank", "code", "name", "reason", "close", "stop", "warning", "warning_status"]);
   assert.equal(r.rules[0].state, "模擬實驗");
   assert.ok(!JSON.stringify(r).includes("9999")); // 持股不外流
+});
+
+test("沒有警示和不知道分得開", () => {
+  const picks = [
+    pick(1, "1101", { attention_status: "listed", attention: "注意股：…" }),
+    pick(2, "1102", { attention_status: "clear", attention: null }),
+    pick(3, "1103", { attention_status: "unknown", attention: null }),
+    pick(4, "1104"), // 後端還是舊版，沒有這一欄
+  ];
+  const r = buildPicks(today({ picks }), fresh, at("2026-12-28T07:24:00")).picks;
+  assert.deepEqual(r.map((p) => p.warning_status), ["listed", "clear", "unknown", "unknown"]);
+  assert.equal(r[1].warning, null);
+  for (const i of [0, 2, 3]) assert.ok(r[i].warning);
 });
 
 test("12/24 的更新沒跑：12/28 不列 12/23 的舊名單", () => {

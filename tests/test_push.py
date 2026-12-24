@@ -102,6 +102,32 @@ def test_guard_checks_database_not_run_status(eng, monkeypatch):
     assert len(sent) == 1  # 同一天只推一次
 
 
+def test_late_guard_looks_at_the_night_before(eng, monkeypatch, capsys):
+    """12/24 04:52 那次：12/23 已經更新好，卻去看還沒開盤的 12/24，差點推「資料還沒進來」。"""
+    from datetime import datetime, timedelta, timezone
+
+    from twswing.web import guard
+    from twswing.web.trading_calendar import session_day
+
+    tp = timezone(timedelta(hours=8))
+    now = {"t": datetime(2026, 12, 24, 4, 52, tzinfo=tp)}
+    monkeypatch.setattr(guard, "session_day", lambda: session_day(now["t"]))
+    monkeypatch.setattr(guard.db, "get_engine", lambda url=None: eng)
+    monkeypatch.setattr(guard, "update_attention", lambda e, h: print("看名單"))
+    monkeypatch.setattr(push, "_send_one", lambda *a: pytest.fail("不該推播"))
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    push.subscribe(eng, SUB)
+    db.set_kv(eng, "tw_holidays", {"days": ["2027-01-01"]})  # 沒有 12/25
+    db.set_kv(eng, "last_run", {"date": "2026-12-23", "complete": True})
+    guard.main(["--final"])
+    out = capsys.readouterr().out
+    assert "2026-12-23：已完整更新" in out and "看名單" in out
+    for t in (datetime(2026, 12, 25, 23, 40, tzinfo=tp), datetime(2026, 12, 26, 4, 50, tzinfo=tp)):
+        now["t"] = t
+        guard.main(["--final"])
+        assert "2026-12-25：休市" in capsys.readouterr().out
+
+
 def test_us_notes_hide_private_tickers():
     """公開的執行紀錄不出現你持股的美股代號（12/23 審查）。"""
     from twswing.web import us_daily
