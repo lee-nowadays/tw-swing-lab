@@ -1,133 +1,194 @@
-"""設計走查：每頁、每個分頁、每個展開的區塊；沒持股和有持股；量對比、點的大小、重疊、切掉、行寬、小字。只用虛構持股。"""
+"""第三輪：針對第一輪看到的疑點，一個一個重現；用攔截 /api 的回應做出正式站會有、測試庫沒有的畫面。只用虛構數字。"""
 import json
-import os
-import subprocess
+import math
 import sys
 import time
 from pathlib import Path
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from lib import Walk
 
 w = Walk()
-AUDIT = (HERE / "audit.js").read_text(encoding="utf-8")
-SZ = os.environ.get("RUN_SIZES", "phone desktop").split()
-audits = {}
 
 
-def snap(p, name, view=False, full=True):
-    if view:
-        w.shot(p, name + "-v", False)
-    if full:
-        w.shot(p, name)
-    audits[f"{p.size}-{name}"] = p.evaluate(AUDIT)
-    (w.out / "audit.json").write_text(json.dumps(audits, ensure_ascii=False, indent=1), encoding="utf-8")
-    return True
+def J(p, path):
+    return p.request.get(w.base + "/api" + path).json()
 
 
-def at(p, name, path, view=False, full=True, before=None, wait=0.35):
-    def f():
-        w.go(p, path, wait)
-        if before:
-            before()
-            time.sleep(0.5)
-        return snap(p, name, view, full)
-    w.attempt(p, name, f)
+def mock(p, path, body):
+    p.route(lambda u, path=path: u.split("?")[0].endswith("/api" + path), lambda r, body=body: r.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False)))
 
 
-def open_all(p):
-    p.evaluate("() => document.querySelectorAll('main details').forEach(d => { d.open = true; })")
+def seed(p):
+    if w.api(p, "GET", "/holdings"):
+        return
+    for sid, n, c, d in (("0050", 3500, 58.2, "2026-03-05"), ("00631L", 1200, 25.4, "2026-05-12"), ("2330", 60, 1480, "2026-06-01")):
+        w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": c, "bought_on": d})
 
 
-TABS = ["ov", "br", "sec", "fl", "ch", "mv", "rev", "us", "about"]
+def paper_body(p, twin=True):
+    d = J(p, "/paper")
+    if not twin:
+        for a in d["accounts"]:
+            a["same_as"] = None
+    return d
 
 
-def empty(p):
-    at(p, "e-market", "/", True)
-    at(p, "e-today", "/today", True)
-    at(p, "e-holdings", "/holdings")
-    at(p, "e-exposure", "/exposure")
-    at(p, "e-paper-notstarted", "/paper")
-    at(p, "e-stock-list", "/stock")
-    at(p, "e-screen-watch", "/screen?p=watch")
-    at(p, "e-stock-0050", "/stock/0050")
+CLIP = """() => [...document.querySelectorAll('.status *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).map(e => e.tagName + ' ' + (e.innerText || e.getAttribute('aria-label') || '').slice(0, 20) + ' 右緣' + Math.round(e.getBoundingClientRect().right)).slice(0, 12)"""
+VIS = """(sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { text: e.innerText.trim(), left: Math.round(r.left), right: Math.round(r.right), width: innerWidth, visible: r.left >= 0 && r.right <= innerWidth }; }"""
 
 
-def filled(p):
-    phone = p.size == "phone"
-    for t in TABS:
-        at(p, f"mk-{t}", f"/?tab={t}", view=t in ("ov", "fl"))
-    at(p, "today", "/today", True)
-    at(p, "today-open", "/today", before=lambda: (open_all(p), p.get_by_label("今天要投入多少錢").fill("50000"), [b.click() for b in p.locator(".mrow").all()[:1]]))
-    at(p, "holdings", "/holdings", True)
-
-    def expand(mode=None):
-        def f():
-            p.locator(".list .head1").first.click()
-            time.sleep(0.6)
-            if mode:
-                p.locator(".hl .n-tabs-tab", has_text=mode).click()
-        return f
-    at(p, "holdings-match", "/holdings", before=expand())
-    for k, m in (("buy", "加買"), ("sell", "賣出"), ("other", "其他")):
-        at(p, f"holdings-{k}", "/holdings", full=False, view=True, before=expand(m))
-
-    def add():
-        p.get_by_role("button", name="加入一檔").click()
-        p.locator(".addcard .picker input").fill("0050")
-        time.sleep(0.9)
-        p.locator(".n-base-select-option", has_text="0050").first.click()
-        p.locator(".addcard").get_by_label("股數").fill("1200")
-        p.locator(".addcard").get_by_label("均價").fill("60")
-        p.locator(".addcard strong").first.click()
-    at(p, "holdings-add", "/holdings", full=False, view=True, before=add)
-    at(p, "exposure", "/exposure", True)
-    at(p, "paper", "/paper", True)
-    at(p, "paper-open", "/paper", before=lambda: (p.get_by_role("button", name="改開始日期或本金").click(), open_all(p)))
-    at(p, "details", "/details", True)
-    at(p, "details-open", "/details?stock=0050", before=lambda: (time.sleep(0.8), open_all(p)))
-    at(p, "screen", "/screen", True, full=False)
-    if phone:
-        at(p, "screen-allcols", "/screen", True, full=False, before=lambda: p.locator(".allcols").click())
-        at(p, "screen-scrolled", "/screen", True, full=False, before=lambda: (p.locator(".allcols").click(), p.evaluate("() => { document.querySelector('.st').scrollLeft = 260; }")))
-    for v in ("flow", "cr", "rev"):
-        at(p, f"screen-{v}", f"/screen?v={v}", True, full=False)
-    at(p, "screen-watch", "/screen?p=watch", True)
-    at(p, "stock-list", "/stock", True)
-    for s in ("2330", "0050", "00631L"):
-        at(p, f"stock-{s}", f"/stock/{s}", True)
-    at(p, "stock-2330-open", "/stock/2330", before=lambda: (open_all(p), p.get_by_role("button", name="20、50 日線").click()))
-    at(p, "stock-0050-open", "/stock/0050", before=lambda: open_all(p))
-    at(p, "stock-us", "/stock/QQQ")
-    at(p, "stock-none", "/stock/9999")
-    at(p, "nopage", "/nopage")
-    # 看更多數字和說明
-    p.evaluate("() => localStorage.setItem('show_why', '1')")
-    for t in TABS[:-1]:
-        at(p, f"why-{t}", f"/?tab={t}", before=lambda: open_all(p))
-    at(p, "why-exposure", "/exposure", before=lambda: open_all(p))
+def paper_setup(p, tag):
+    w.go(p, "/paper", 0.4)
+    p.get_by_role("button", name="改開始日期或本金").click()
+    time.sleep(0.4)
+    w.shot(p, f"paper-setup-{tag}", False)
+    a = p.evaluate(CLIP)
+    p.add_style_tag(content=".status { grid-template-columns: minmax(0, 1fr) !important; }")
+    time.sleep(0.3)
+    w.shot(p, f"paper-setup-{tag}-fix", False)
+    return {"切掉": a, "加一行 CSS 後": p.evaluate(CLIP)}
 
 
-for s in SZ:
-    with w.page(s) as p:
-        empty(p)
+for sz in ("phone", "small", "tablet", (430, 932)):
+    with w.page(sz) as p:
+        seed(p)
+        w.attempt(p, "模擬帳戶按改開始日期", lambda: paper_setup(p, "a"))
 
-# 虛構持股：三檔 ETF、一檔個股、一檔美股，一筆加買、一筆賣出、自選股兩組
-with w.page("desktop") as p:
-    for sid, n, c, d in (("0050", 3500, 58.2, "2026-03-05"), ("00631L", 1200, 25.4, "2026-05-12"), ("00981A", 6400, 14.35, "2026-08-20"), ("2330", 60, 1480, "2026-06-01"), ("QQQ", 5, 560, "2026-04-02")):
-        w.rec("存", r=str(w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": c, "bought_on": d}))[:200])
-    h = w.api(p, "GET", "/holdings")
-    w.rec("持股", h=str(h)[:900])
-    w.rec("加買", r=str(w.api(p, "POST", f"/holdings/{h[0]['id']}/entries", {"kind": "buy", "date": "2026-10-08", "shares": 500, "price": 71.5}))[:200])
-    w.rec("賣", r=str(w.api(p, "POST", f"/holdings/{h[2]['id']}/sell", {"shares": 400, "price": 15.9, "sold_on": "2026-12-10"}))[:200])
-    w.rec("自選", r=str(w.api(p, "PUT", "/watchlists", {"lists": [{"name": "我的自選", "ids": ["2330", "2317", "2454", "0050", "2881"]}, {"name": "觀察中", "ids": ["3008"]}]}))[:200])
-    w.rec("模擬設定", r=str(w.api(p, "PUT", "/paper", {"capital": 1000000, "start_on": "2026-09-01"}))[:300])
-t0 = time.time()
-r = subprocess.run([sys.executable, "-c", "from twswing.web import daily, db\ne=[]\ndaily.compute_and_store(db.get_engine(), '2026-12-16', errors=e)\nprint(e)"],
-                   cwd=str(Path.cwd().parent / "site"), env={**os.environ, "DATABASE_URL": "sqlite:////tmp/web.sqlite"}, capture_output=True, text=True, timeout=240)
-w.rec("模擬帳戶補算", sec=round(time.time() - t0), code=r.returncode, out=r.stdout[-1200:], err=r.stderr[-1200:])
-with w.page("desktop") as p:
-    (w.out / "paper.json").write_text(json.dumps(w.api(p, "GET", "/paper"), ensure_ascii=False), encoding="utf-8")
-for s in SZ:
-    with w.page(s) as p:
-        filled(p)
+
+def paper_twin(p, twin):
+    mock(p, "/paper", paper_body(p, twin))
+    p.errs.clear()
+    w.go(p, "/paper", 0.8)
+    w.shot(p, f"paper-twin-{twin}", False)
+    return {"twin": twin, "主畫面字數": len(w.text(p)), "文字": w.text(p)[:160], "錯誤": [e for e in p.errs if "TypeError" in e or "PAGEERROR" in e][:3]}
+
+
+for tw in (True, False):
+    with w.page("phone") as p:
+        w.attempt(p, f"模擬帳戶 same_as={'有' if tw else '沒有'}", lambda: paper_twin(p, tw))
+        # 從別的頁點過去
+        if not tw:
+            w.attempt(p, "從今天頁點模擬帳戶", lambda: (w.go(p, "/today"), p.locator(".metabs a", has_text="模擬帳戶").click(), time.sleep(1.2), w.shot(p, "paper-twin-False-nav", False), {"字": w.text(p)[:120], "錯": p.errs[-3:]})[-1])
+
+with w.page("phone") as p:
+    def tabs():
+        out = []
+        for path, sel in (("/?tab=us", ".ntabs .n-tabs-tab--active"), ("/?tab=mv", ".ntabs .n-tabs-tab--active"), ("/screen?p=spike", ".ntabs .n-tabs-tab--active"), ("/screen?p=trust", ".ntabs .n-tabs-tab--active"), ("/details", ".metabs a.on"), ("/exposure", ".metabs a.on")):
+            w.go(p, path, 0.6)
+            out.append({path: p.evaluate(VIS, sel)})
+        w.shot(p, "tabs-details", False)
+        w.go(p, "/", 0.5)
+        p.locator(".ntabs .n-tabs-tab", has_text="籌碼").click()
+        time.sleep(0.8)
+        out.append({"點籌碼後": p.evaluate(VIS, ".ntabs .n-tabs-tab--active"), "下一個分頁": p.evaluate("() => { const t = [...document.querySelectorAll('.ntabs .n-tabs-tab')]; return t.map(x => x.innerText + ' ' + Math.round(x.getBoundingClientRect().left) + '-' + Math.round(x.getBoundingClientRect().right)); }")})
+        return out
+    w.attempt(p, "分頁列看不看得到選中的那個", tabs)
+
+    def fixtab():
+        w.go(p, "/today", 0.4)
+        p.evaluate("() => { document.querySelector('.metabs a').textContent = '今天'; }")
+        w.shot(p, "tabs-today-short", False)
+        return p.evaluate("() => { const n = document.querySelector('.metabs'); return [n.scrollWidth, n.clientWidth]; }")
+    w.attempt(p, "第一個分頁改叫「今天」放不放得下", fixtab)
+
+    def nav():
+        out = {}
+        for path in ("/stock", "/stock/2330", "/stock/0050"):
+            w.go(p, path, 0.4)
+            out[path] = p.evaluate("() => [...document.querySelectorAll('nav.tabs a')].map(a => a.innerText.trim() + (a.classList.contains('on') ? '●' : ''))")
+        return out
+    w.attempt(p, "個股頁下面導覽有沒有亮", nav)
+
+    def inner():
+        out = []
+        for t in ("sec", "fl", "mv", "rev"):
+            w.go(p, f"/?tab={t}", 0.4)
+            out += p.evaluate("""(t) => [...document.querySelectorAll('.st')].map(e => ({ tab: t, 標題: e.closest('.card')?.querySelector('h3')?.innerText.slice(0, 18), 高: [e.clientHeight, e.scrollHeight], 寬: [e.clientWidth, e.scrollWidth], 列數: e.querySelectorAll('tbody tr').length, 排序欄: (() => { const th = e.querySelector('th.on'); return th ? th.innerText + ' 右緣' + Math.round(th.getBoundingClientRect().right - e.getBoundingClientRect().left) + '/' + e.clientWidth : null; })() }))""", t)
+        return out
+    w.attempt(p, "手機上的表格：寬、高、排序欄看不看得到", inner)
+
+    def scrolled(path, i, name):
+        w.go(p, path, 0.5)
+        e = p.locator(".st").nth(i)
+        e.scroll_into_view_if_needed()
+        e.evaluate("(x) => { x.scrollLeft = 9999; }")
+        time.sleep(0.3)
+        w.shot(p, name, False)
+    w.attempt(p, "部位分析每一檔 捲到右邊", lambda: scrolled("/exposure", 0, "scrolled-exposure"))
+    w.attempt(p, "漲幅前十 捲到右邊", lambda: scrolled("/?tab=mv", 2, "scrolled-up"))
+    w.attempt(p, "選股 捲到最右邊", lambda: scrolled("/screen", 0, "scrolled-screen"))
+
+    def dialog():
+        w.go(p, "/holdings", 0.4)
+        p.locator(".list .head1").first.click()
+        time.sleep(0.6)
+        p.locator(".hl .n-tabs-tab", has_text="其他").click()
+        p.get_by_text("移出這檔").click()
+        time.sleep(0.6)
+        w.shot(p, "dialog-remove", False)
+    w.attempt(p, "移出的對話框", dialog)
+
+    def cal():
+        w.go(p, "/paper", 0.4)
+        p.get_by_role("button", name="改開始日期或本金").click()
+        p.locator(".setup .n-date-picker").click()
+        time.sleep(0.6)
+        w.shot(p, "paper-calendar", False)
+    w.attempt(p, "模擬帳戶的月曆", cal)
+
+    def ticks():
+        w.go(p, "/stock/0050", 0.5)
+        return p.evaluate("() => [...document.querySelectorAll('.lb svg')].slice(0, 1).map(s => [...s.querySelectorAll('text')].slice(-6).map(t => { const r = t.getBoundingClientRect(); return t.textContent + ' ' + Math.round(r.left) + '-' + Math.round(r.right); }))")
+    w.attempt(p, "圖表日期刻度的位置", ticks)
+
+    def touch():
+        w.go(p, "/stock/2330", 0.6)
+        b = p.locator(".lb svg").first.bounding_box()
+        p.touchscreen.tap(b["x"] + b["width"] * 0.6, b["y"] + 90)
+        time.sleep(0.4)
+        w.shot(p, "chart-tap", False)
+        return {"點一下後有沒有數字框": p.locator(".lb .tip").count()}
+    w.attempt(p, "手機點一下圖", touch)
+
+
+# 正式站會有的畫面：ETF 成分、籌碼、正二狀態、資料過期、登記完
+def lt_body(p):
+    names = [("2330", "台積電", .58), ("2454", "聯發科", .05), ("2308", "台達電", .045), ("2317", "鴻海", .035), ("3711", "日月光投控", .02), ("2383", "台光電", .018), ("2345", "智邦", .015), ("2382", "廣達", .014), ("2881", "富邦金", .013), ("2412", "中華電", .012), ("2882", "國泰金", .011), ("3017", "奇鋐", .01)]
+    h = [{"id": a, "name": b, "w": c} for a, b, c in names]
+    return {"at": "2026-12-16", "date": "2026-12-16", "etfs": {"0050": {"leverage": 1, "holdings": h}, "00631L": {"leverage": 2, "holdings": h}}}
+
+
+def chips(p):
+    d = J(p, "/dashboard")
+    dates = d["dates"][-60:]
+    n = len(dates)
+    f = lambda a, b, k=5: [round(a + b * math.sin(i / k), 2) for i in range(n)]
+    row = lambda i: {"id": str(2300 + i), "name": ["台積電", "智邦", "日月光投控", "電子零組件測試"][i % 4], "ind": ["半導體業", "電腦及週邊設備業"][i % 2], "v": 12.3 - i, "ld5": 5210 - i * 300, "lb": 82100 - i * 2000, "md5": 3100 - i * 200, "mp5": 6.2 - i}
+    rows = [row(i) for i in range(10)]
+    d["chips"] = {"dates": dates, "credit_date": dates[-2], "credit_run": 40, "taiex": d["taiex"]["close"][-60:], "fut_f": f(-32000, 9000), "fut_f_amt": f(-1200, 300), "fut_t": f(21000, 3000), "fut_d": f(-900, 700),
+                  "opt_f_call": f(12, 6), "opt_f_put": f(-8, 5), "pcr_oi": f(105, 15), "pcr_vol": f(92, 9), "margin_amt": f(3350, 80), "sbl_total": {"dates": dates, "v": f(210, 12)},
+                  "sbl_up": rows, "sbl_down": rows, "margin_up": rows, "margin_down": rows}
+    return d
+
+
+for sz in ("phone", "desktop"):
+    with w.page(sz) as p:
+        mock(p, "/etf-lookthrough", lt_body(p))
+        w.attempt(p, "ETF 透視", lambda: (w.go(p, "/exposure", 0.8), w.shot(p, "thru"), w.go(p, "/stock/00631L", 0.6), p.evaluate("() => document.querySelectorAll('main details').forEach(d => { d.open = true; })"), w.shot(p, "thru-stock"))[-1])
+        mock(p, "/dashboard", chips(p))
+        w.attempt(p, "籌碼", lambda: (w.go(p, "/?tab=ch", 0.8), w.shot(p, "chips"))[-1])
+        t = J(p, "/today")
+        w.rec("today 的 core", core=str(t.get("core"))[:300], keys=list(t)[:40])
+        t2 = json.loads(json.dumps(t))
+        (t2.get("core") or {}).update(target="00631L")
+        (t2.get("detail") or {}).update(etf_target="00631L")
+        mock(p, "/today", t2)
+        w.attempt(p, "正二狀態的投入試算", lambda: (w.go(p, "/today", 0.6), p.get_by_label("今天要投入多少錢").fill("100000"), time.sleep(0.5), p.locator(".how summary").first.click(), p.locator(".bt summary").click(), time.sleep(0.4), w.shot(p, "invest-631"))[-1])
+        t3 = json.loads(json.dumps(t))
+        t3.update(stale=True, expected="2026-12-18")
+        p.unroute_all()
+        mock(p, "/today", t3)
+        w.api(p, "PUT", "/settings", {**w.api(p, "GET", "/settings"), "holdings_done": True})
+        w.attempt(p, "資料過期＋登記完", lambda: (w.go(p, "/today", 0.6), w.shot(p, "today-stale", False), p.locator(".stalebox summary").click(), time.sleep(0.3), w.shot(p, "today-stale-open", False))[-1])
+        p.unroute_all()
+        w.attempt(p, "登記完的今天頁", lambda: (w.go(p, "/today", 0.6), w.shot(p, "today-done", False))[-1])
