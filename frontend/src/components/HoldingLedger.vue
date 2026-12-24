@@ -53,7 +53,7 @@
       </form>
       <!-- 停損價：自己設，網站只寫有沒有碰到，不叫你賣（12/23 審查） -->
       <form v-if="!isUs(holding.stock_id)" class="box line" @submit.prevent="saveStop">
-        <div class="fields"><NumField v-model="stopDraft" label="停損價（碰到會寫在「今天」頁）" unit="元" placeholder="可空白" /></div>
+        <div class="fields"><NumField v-model="stopDraft" label="停損價（只提醒）" unit="元" placeholder="可空白" /></div>
         <div class="go"><NButton attr-type="submit" secondary :loading="saving" :disabled="stopDraft === (holding.stop ?? null)">存停損價</NButton></div>
       </form>
       <div class="line"><NButton text class="rm" @click="remove">移出這檔（登記錯時用）</NButton></div>

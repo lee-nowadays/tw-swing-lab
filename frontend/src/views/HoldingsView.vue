@@ -286,6 +286,8 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .head1 i { display: block; font-style: normal; font-size: var(--fs-micro); line-height: 16px; color: var(--muted); }
 .head1 b { font-weight: 500; font-size: var(--fs-body); white-space: nowrap; }
 .head1 .top, .head1 .facts { grid-column: 1; display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+/* 幾檔的股數、均價、現價上下對齊；數字很長時才往右推 */
+.head1 .facts { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)) minmax(max-content, 2.2fr); gap: 8px; }
 .head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .head1 .val { text-align: right; }
 .head1 .val b, .head1 .pl b { font-weight: 600; }
