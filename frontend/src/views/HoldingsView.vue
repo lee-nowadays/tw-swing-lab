@@ -24,7 +24,7 @@
     <template v-if="same">
       <p class="hint strong">{{ same.stock_id }} 已經登記 {{ sharesText(same.shares) }}，這次是：</p>
       <div class="actions">
-        <NButton type="primary" :loading="saving" @click="saveSame('buy')">加買{{ add.shares > 0 ? `，變 ${sharesText(same.shares + add.shares)}` : "" }}</NButton>
+        <NButton type="primary" secondary :loading="saving" @click="saveSame('buy')">加買{{ add.shares > 0 ? `，變 ${sharesText(same.shares + add.shares)}` : "" }}</NButton>
         <NButton type="primary" secondary :loading="saving" @click="saveSame('match')">改成{{ add.shares > 0 ? ` ${sharesText(add.shares)}` : "這個股數" }}</NButton>
         <NButton @click="addOpen = false">取消</NButton>
       </div>
