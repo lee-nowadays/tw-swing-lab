@@ -5,6 +5,7 @@
 | 工具 | 做什麼 |
 |---|---|
 | `get_today` | 今天的燈號、建議投入、可以買的名單（唯讀） |
+| `get_todays_picks` | 網站照規則算的今日個股候選，最多 5 檔：代號、名稱、理由、收盤、停損價、資料日期（唯讀，不含持倉） |
 | `get_data_freshness` | 資料更新到哪天（唯讀） |
 | `list_holdings` | 持倉和該賣的提醒（唯讀） |
 | `run_daily_update` | 按 GitHub Actions 的「每日更新」；今天的資料已經完整時不重跑（除非 `force`），同時只會有一個在跑 |
@@ -12,6 +13,23 @@
 
 登入：連接時會開一個頁面，輸入網站同一組密碼。讀資料走 Render 後端（帶 API_KEY），和網站一樣。
 每日更新本身還是在 GitHub Actions 跑（公開 repo 免費、有本機資料快取），連接器只負責按下去和看結果。
+
+## 今日候選（`get_todays_picks`）
+
+給盤前信用。名單是每晚存的個股候選（現在只有「新高突破」，還在模擬實驗），不是買進建議。
+只有 `status` 是 `ok` 時 `picks` 才有股票，其他情況一律是空的，舊名單不會被當成今天的：
+
+| `status` | 意思 |
+|---|---|
+| `ok` | `picks` 是 `for_date` 那天的候選，用 `data_date` 的收盤算的 |
+| `no_picks` | 資料是新的，但沒有股票符合規則 |
+| `closed` | 今天台股休市 |
+| `stale` | 網站資料過期（每日更新沒跑或失敗） |
+| `incomplete` | 那天的資料沒收齊 |
+| `unavailable` | 後端還在醒來或讀不到，等 30 秒再叫一次 |
+
+`picks` 每檔有 `rank`、`code`、`name`、`reason`、`close`、`stop`、`warning`（注意股、處置股才有）。
+只用這個工具時不需要 `GITHUB_TOKEN`，那把只有 `run_daily_update` 和 `get_update_status` 會用。
 
 ## 設定步驟
 

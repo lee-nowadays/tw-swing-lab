@@ -8,6 +8,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env as workerEnv } from "cloudflare:workers";
 import { z } from "zod";
+import { buildPicks, unavailable } from "./picks.js";
 
 const SCOPE = "tsl";
 const JOB_KEY = "tsl:last-job";
@@ -34,8 +35,9 @@ async function passwordOk(given, expected) {
 }
 
 // 讀網站後端（和 Cloudflare Pages 的 /api 轉送一樣帶 API_KEY）。Render 免費版睡著時要等約一分鐘。
-async function backend(env, path) {
-  const resp = await fetch(env.API_ORIGIN.replace(/\/$/, "") + path, { headers: { "X-Api-Key": env.API_KEY } });
+async function backend(env, path, timeoutMs) {
+  const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  const resp = await fetch(env.API_ORIGIN.replace(/\/$/, "") + path, { headers: { "X-Api-Key": env.API_KEY }, signal });
   const body = await resp.text();
   if (!resp.ok) throw new Error(`後端回 ${resp.status}：${body.slice(0, 300)}`);
   return JSON.parse(body);
@@ -99,6 +101,25 @@ function createServer() {
     { description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/today")); } catch (e) { return fail(String(e.message ?? e)); }
+    },
+  );
+
+  server.registerTool(
+    "get_todays_picks",
+    {
+      description:
+        "網站自己照規則算的今日個股候選（最多 5 檔），給盤前信用。唯讀，不含持倉。" +
+        "只有 status 是 ok 時 picks 才有股票；no_picks＝沒有符合的，closed＝今天休市，stale＝資料過期，" +
+        "incomplete＝資料沒收齊，unavailable＝後端還在醒來或讀不到（等 30 秒再叫一次，最多 3 次）。" +
+        "for_date 是名單要用的交易日，data_date 是用哪天的收盤算的。",
+    },
+    async () => {
+      try {
+        const [today, freshness] = await Promise.all([backend(env, "/api/today", 45000), backend(env, "/api/freshness", 45000)]);
+        return text(buildPicks(today, freshness));
+      } catch (e) {
+        return text(unavailable(`讀不到網站後端：${String(e.message ?? e)}`));
+      }
     },
   );
 
