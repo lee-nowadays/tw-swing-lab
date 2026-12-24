@@ -3,16 +3,20 @@ import time
 
 
 def pick_calendar(h, page, box, d):
-    """不打字、用月曆按到那一天。"""
-    from datetime import date
+    """不打字、用月曆按到那一天（月曆從欄位現在的日期開始）。"""
+    from datetime import datetime
+    t = datetime.strptime(box.get_by_label("買進日期", exact=True).input_value(), "%Y/%m/%d").date()
     h.tap(box.locator(".cal").first)
     panel = page.locator(".n-date-panel").last
-    t = date.today()
     for _ in range(t.year - d.year):
         h.tap(panel.locator(".n-date-panel-month__fast-prev"))
     for _ in range(max(0, t.month - d.month)):
         h.tap(panel.locator(".n-date-panel-month__prev"))
     h.tap(panel.locator(".n-date-panel-date:not(.n-date-panel-date--excluded)").nth(d.day - 1))
+
+
+OUTSIDE = """() => [...document.querySelectorAll('.addcard *, .list *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth - 16 || r.left < 16); })
+  .map(e => e.tagName + '.' + String(e.className?.baseVal ?? e.className).slice(0, 40)).slice(0, 5)"""
 
 
 def row(page, i=0):
@@ -33,7 +37,7 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
             if i == 0:
                 shot(page, size, "2-add-form", False)
                 di = card.get_by_label("買進日期", exact=True)
-                rec(size, "日期欄", readonly=di.get_attribute("readonly") is not None, box=box(di), font=di.evaluate("e => getComputedStyle(e).fontSize"))
+                rec(size, "日期欄", readonly=di.get_attribute("readonly") is not None, box=box(di), outside=page.evaluate(OUTSIDE), font=di.evaluate("e => getComputedStyle(e).fontSize"))
                 card.locator(".cal").first.click()
                 time.sleep(0.4)
                 shot(page, size, "3-date-panel", False)
@@ -67,7 +71,7 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
     shot(page, size, "6-expanded")
     rec(size, "展開後", page_height=[h0, page.evaluate("document.documentElement.scrollHeight")], ledger=box(page.locator(".hl")),
         controls=page.locator(".hl button:visible, .hl input:visible").count(), text=len(page.locator(".hl").inner_text()),
-        overflow=page.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        outside=page.evaluate(OUTSIDE))
     hl = page.locator(".hl")
 
     def match(h):
@@ -84,7 +88,7 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
         page.keyboard.type("36.9")
         page.keyboard.press("Enter")
         time.sleep(1)
-        return {"line": row(page)}
+        return {"line": row(page), "cost": ctx.request.get(f"{base}/api/holdings").json()[0]["cost"]}
     attempt(size, "點進均價直接打、按 Enter 存", enter, page)
 
     def buy(h):
@@ -127,13 +131,14 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
         h.tap(hl.get_by_text("其他", exact=True).first)
         time.sleep(0.3)
         shot(page, size, "11-other")
+        out = page.evaluate(OUTSIDE)
         h.type(hl.get_by_label("配息金額"), 1200)
         h.tap(hl.get_by_role("button", name="加一筆", exact=True))
         time.sleep(1)
         h.type(hl.get_by_label("停損價（碰到會寫在「今天」頁）"), 30)
         h.tap(hl.get_by_role("button", name="存停損價", exact=True))
         time.sleep(1)
-        return {"msg": hl.locator("[role=status]").inner_text(), "stop": ctx.request.get(f"{base}/api/holdings").json()[0]["stop"]}
+        return {"msg": hl.locator("[role=status]").inner_text(), "outside": out, "stop": ctx.request.get(f"{base}/api/holdings").json()[0]["stop"]}
     attempt(size, "記配息、存停損價", other, page)
 
     def sell(h):
