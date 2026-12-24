@@ -72,7 +72,7 @@ def add_holding(page, sid, shares, cost):
     page.get_by_role("button", name="＋ 加入").click()
     page.get_by_label("股票代號").fill(sid)
     page.get_by_label("股數").fill(str(shares))
-    page.get_by_label("每股成本").fill(str(cost))
+    page.get_by_label("均價").fill(str(cost))
     page.get_by_role("button", name="加入", exact=True).click()
     time.sleep(1)
 
@@ -82,14 +82,12 @@ def add_one(page, sid, shares, cost):
     page.locator(".addcard .picker input").fill(sid)
     time.sleep(0.8)
     page.locator(".addcard").get_by_label("股數").fill(str(shares))
-    page.locator(".addcard").get_by_label("每股成本").fill(str(cost))
+    page.locator(".addcard").get_by_label("均價").fill(str(cost))
     page.keyboard.press("Tab")
-    page.locator(".addcard").get_by_role("button", name="加入", exact=True).click()
-    time.sleep(0.8)
-    # 已經有這一檔：會先問要不要記成一筆買進
-    again = page.get_by_role("button", name="記成買進")
-    if again.count():
-        again.first.click()
+    time.sleep(0.3)
+    # 已經有這一檔：按鈕會變成「加買」和「改成」
+    again = page.locator(".addcard").get_by_role("button", name=re.compile("^加買"))
+    (again if again.count() else page.locator(".addcard").get_by_role("button", name="加入", exact=True)).first.click()
     time.sleep(1.2)
 
 
@@ -128,22 +126,21 @@ def holder(p, size):
     try_(persona, size, "打 11", p, lambda: (p.locator(".addcard .picker input").fill("11"), time.sleep(1.5)))
     step(persona, size, "代號選單", p, shot="picker-menu")
     try_(persona, size, "選第一個", p, lambda: (p.locator(".n-base-select-option").first.click(), time.sleep(0.5)))
-    try_(persona, size, "填股數成本", p, lambda: (p.locator(".addcard").get_by_label("股數").fill("1280"), p.locator(".addcard").get_by_label("每股成本").fill("45.6"), p.keyboard.press("Tab")))
+    try_(persona, size, "填股數成本", p, lambda: (p.locator(".addcard").get_by_label("股數").fill("1280"), p.locator(".addcard").get_by_label("均價").fill("45.6"), p.keyboard.press("Tab")))
     step(persona, size, "加入表單填好", p, shot="add-form-filled")
     try_(persona, size, "取消", p, lambda: p.locator(".addcard").get_by_role("button", name="取消").click())
-    # 點第一檔：往下展開明細；加一筆轉入、一筆調整成本；改開帳那筆
+    # 點第一檔：往下展開；轉入一筆、改成券商的均價、改原本登記那筆（12/24 新版持倉頁；細的操作在 holdings_after.py）
+    hl = p.locator(".hl")
     try_(persona, size, "點第一檔", p, lambda: (p.locator(".list .item .head1").first.click(), time.sleep(1.5)))
     step(persona, size, "展開明細", p, shot="holdings-expand")
-    try_(persona, size, "明細選轉入", p, lambda: (p.locator(".hl .kindsel").click(), time.sleep(0.4),
+    try_(persona, size, "明細選轉入", p, lambda: (hl.get_by_text("其他", exact=True).first.click(), time.sleep(0.3), hl.locator(".kindsel").click(), time.sleep(0.4),
                                                p.locator(".n-base-select-option", has_text="轉入").first.click()))
-    try_(persona, size, "填轉入股數", p, lambda: p.locator(".hl .add").get_by_label("股數").fill("500"))
-    try_(persona, size, "加轉入", p, lambda: (p.locator(".hl").get_by_role("button", name="加一筆").click(), time.sleep(2)))
-    try_(persona, size, "明細選調整成本", p, lambda: (p.locator(".hl .kindsel").click(), time.sleep(0.4),
-                                                 p.locator(".n-base-select-option", has_text="調整成本").first.click()))
-    try_(persona, size, "填調整後成本", p, lambda: p.locator(".hl .add").get_by_label("價格").fill("812.5"))
-    try_(persona, size, "加調整成本", p, lambda: (p.locator(".hl").get_by_role("button", name="加一筆").click(), time.sleep(2)))
-    step(persona, size, "調整成本之後", p, shot="ledger-after-adjust")
-    try_(persona, size, "改開帳", p, lambda: (p.locator(".hl .erow").first.get_by_role("button", name="改").click(), time.sleep(0.5)))
+    try_(persona, size, "填轉入股數", p, lambda: hl.get_by_label("轉入幾股").fill("500"))
+    try_(persona, size, "加轉入", p, lambda: (hl.get_by_role("button", name="加一筆").click(), time.sleep(2)))
+    try_(persona, size, "改均價", p, lambda: (hl.get_by_text("改股數均價", exact=True).click(), time.sleep(0.3), hl.get_by_label("均價").fill("812.5"),
+                                            hl.get_by_role("button", name="存", exact=True).click(), time.sleep(2)))
+    step(persona, size, "改均價之後", p, shot="ledger-after-adjust")
+    try_(persona, size, "改原本登記", p, lambda: (hl.locator(".erow .eb").first.click(), time.sleep(0.5)))
     step(persona, size, "改一筆明細", p, shot="ledger-edit-row")
     go(p, "/today")
     try_(persona, size, "填今天要投入 50000", p, lambda: (p.get_by_placeholder("例如 50000").fill("50000"), time.sleep(2)))
