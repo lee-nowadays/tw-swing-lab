@@ -158,7 +158,7 @@ index 0000000..8410ab2
 +  return hit ? { stock_id: hit.stock_id, name: hit.name } : null;
 +}
 diff --git a/frontend/src/style.css b/frontend/src/style.css
-index fa361f2..36dab4e 100644
+index fa361f2..5bba371 100644
 --- a/frontend/src/style.css
 +++ b/frontend/src/style.css
 @@ -102,7 +102,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
@@ -191,7 +191,7 @@ index fa361f2..36dab4e 100644
 +.card[open] > summary::after { bottom: 0; }
 +@media (pointer: coarse) {
 +  summary::after, .n-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)) 0; }
-+  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab { min-height: 36px; position: relative; overflow: visible; }
++  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab { min-height: 36px; position: relative; overflow: clip visible; }
 +  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab::after { content: ""; position: absolute; inset: -3px 0; }
 +}
 diff --git a/frontend/src/views/DetailsView.vue b/frontend/src/views/DetailsView.vue
