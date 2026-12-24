@@ -118,7 +118,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .mebar ~ :is(.head.head, .verdict.verdict) h1, .mebar ~ :is(.mk, .paper) > .head.head h1 { margin: 0 0 4px; line-height: 28px; }
 .mebar ~ .paper > .head.head p { margin-inline: 0; }
 .mebar ~ .head.head { margin-bottom: 8px; }
-.mebar ~ .head .headbtns { margin-top: -8px; }
+.mebar ~ .head .headbtns { margin-top: -3px; }
 dd { margin-left: 0; }
 
 /* 按得到的範圍放大，版面不變：看不見的 ::after 蓋在字外面。
