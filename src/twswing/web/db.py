@@ -229,8 +229,9 @@ us_daily = Table(  # 每天的美股燈號：QQQ 對 200 日線
 
 
 def is_us(stock_id: str) -> bool:
-    """美股代號以英文字母開頭（QQQ、BRK-B），台股代號一律以數字開頭（2330、00631L）。"""
-    return bool(stock_id) and stock_id[0].isalpha()
+    """美股代號以英文字母開頭（QQQ、BRK-B），台股代號一律以數字開頭（2330、00631L）。
+    只認 ASCII：isalpha() 對中文也是 True，「台積電」會變成美股。"""
+    return bool(stock_id) and stock_id[0].isascii() and stock_id[0].isalpha()
 
 
 DATA_TABLES = {"prices": prices, "corporate_actions": corporate_actions, "institutional": institutional,

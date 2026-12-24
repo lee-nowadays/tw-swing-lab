@@ -138,7 +138,8 @@ def today():
         "score": m["score"],
         "exposure": m["exposure"],
         "summary": (m["detail"] or {}).get("summary", ""),
-        "detail": m["detail"],
+        # detail 裡每晚存的 light_text 還是「今天不要買」那組字，沒有人用，不送出去
+        "detail": {k: v for k, v in (m["detail"] or {}).items() if k != "light_text"},
         "picks": with_attention(e, records(p if m["light"] != "red" else p[p["kind"] == "stock"]), day),
         "alerts": holding_alerts(e, m, q1["mode"]),
         # 第七輪第二批：你登記的持股（個股、美股、QQQ／QLD／TQQQ）只顯示規則現在的狀態，不出買賣提醒
@@ -276,9 +277,7 @@ class HoldingIn(BaseModel):
 
     def normalized(self) -> dict:
         d = self.model_dump()
-        d["stock_id"] = d["stock_id"].strip()
-        if db.is_us(d["stock_id"]):
-            d["stock_id"] = d["stock_id"].upper()
+        d["stock_id"] = d["stock_id"].strip().upper()  # 台股也要：00631l 會變成另一檔、沒有價格
         return d
 
 
@@ -360,7 +359,8 @@ def adj_ratio(c: pd.Series, raw: pd.Series, day) -> float:
     if ratio.empty:
         return 1.0
     if isinstance(day, str) and day:
-        before = ratio[ratio.index <= pd.Timestamp(day)]
+        # 資料庫的日期是文字（Text），和 Timestamp 比會丟 TypeError，整份台股的規則狀態就變空的
+        before = ratio[ratio.index.astype(str).str[:10] <= day[:10]]
         if not before.empty:
             return float(before.iloc[-1])
     return float(ratio.iloc[0])
@@ -548,28 +548,52 @@ def list_trades():
     return out
 
 
+def sold_from(conn, t) -> dict | None:
+    """這筆賣出原本是從哪一列持倉賣的；認不出來回 None（刪紀錄時就另外放一列，不亂併）。
+    有明細的看賣出那筆的 trade_id。沒有明細的：代號、買進日、均價都一樣；均價之後改過的，
+    要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。"""
+    e = conn.execute(select(db.holding_entries.c.holding_id).where(db.holding_entries.c.trade_id == t["id"])).first()
+    if e is not None:
+        return conn.execute(select(db.holdings).where(db.holdings.c.id == e.holding_id).with_for_update()).mappings().first()
+    rows = conn.execute(select(db.holdings).where(db.holdings.c.stock_id == t["stock_id"])
+                        .where(db.holdings.c.bought_on == t["bought_on"])
+                        .order_by(db.holdings.c.id).with_for_update()).mappings().all()
+    exact = [h for h in rows if h["cost"] == t["cost"]]
+    if exact:
+        return exact[0]
+    older = [h for h in rows if h["created_at"] and t["created_at"] and h["created_at"] <= t["created_at"]]
+    return older[0] if len(older) == 1 else None
+
+
 @app.delete("/api/trades/{tid}", dependencies=[Depends(check_key)])
 def delete_trade(tid: int):
-    """記錯了要刪：賣掉的股數放回持倉（同一筆買進就加回去），回傳當時的賺賠，讓前端問要不要把本金改回來。"""
-    with engine().begin() as conn:
-        t = conn.execute(select(db.trades).where(db.trades.c.id == tid).with_for_update()).mappings().first()
-        if t is None:
-            raise HTTPException(404, "找不到這筆賣出紀錄")
-        same = conn.execute(select(db.holdings).where(db.holdings.c.stock_id == t["stock_id"])
-                            .where(db.holdings.c.bought_on == t["bought_on"])
-                            .where(db.holdings.c.cost == t["cost"]).with_for_update()).mappings().first()
-        if same is not None:
-            conn.execute(update(db.holdings).where(db.holdings.c.id == same["id"])
-                         .values(shares=same["shares"] + t["shares"]))
-        else:
-            conn.execute(db.holdings.insert().values(
-                stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
-                stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
-        conn.execute(delete(db.trades).where(db.trades.c.id == tid))
-        if same is not None and conn.execute(select(db.holding_entries.c.id).where(db.holding_entries.c.trade_id == tid)).first():
-            conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid))
-            apply_entries(conn, same["id"])
-    return {"ok": True, "pnl": t["pnl"], "market": "us" if db.is_us(t["stock_id"]) else "tw"}
+    """記錯了要刪：賣掉的股數放回原本那一列，回傳當時的賺賠，讓前端問要不要把本金改回來。
+    restored：實際放回幾股（賣出之後又對過帳的，股數以對帳為準，會是 0）。"""
+    try:
+        with engine().begin() as conn:
+            t = conn.execute(select(db.trades).where(db.trades.c.id == tid).with_for_update()).mappings().first()
+            if t is None:
+                raise HTTPException(404, "找不到這筆賣出紀錄")
+            h = sold_from(conn, t)
+            restored = t["shares"]
+            if h is None:
+                conn.execute(db.holdings.insert().values(
+                    stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
+                    stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
+            elif has_entries(conn, h["id"]):
+                gone = conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid)).rowcount
+                if not gone:
+                    # 賣的時候還沒有明細，之後才加：開帳記的是賣完剩下的股數，把賣掉的加回開帳
+                    en = db.holding_entries
+                    conn.execute(update(en).where(en.c.holding_id == h["id"]).where(en.c.kind == "open")
+                                 .values(shares=en.c.shares + t["shares"]))
+                restored = apply_entries(conn, h["id"])["shares"] - h["shares"]
+            else:
+                conn.execute(update(db.holdings).where(db.holdings.c.id == h["id"]).values(shares=h["shares"] + t["shares"]))
+            conn.execute(delete(db.trades).where(db.trades.c.id == tid))
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return {"ok": True, "pnl": t["pnl"], "market": "us" if db.is_us(t["stock_id"]) else "tw", "restored": restored}
 
 
 # ---------- 持倉明細（ledger.py）：買進、轉入、調整成本、配股、分割、配息 ----------
@@ -808,13 +832,14 @@ def delete_holding(hid: int):
 @app.get("/api/stocks", dependencies=[Depends(check_key)])
 def search_stocks(q: str = ""):
     s = db.stocks
+    q = q.strip().upper()  # 不分大小寫：00631l、元大s&p500
     stmt = select(s.c.stock_id, s.c.name)
     if q:
-        stmt = stmt.where(s.c.stock_id.startswith(q) | s.c.name.contains(q))
+        stmt = stmt.where(s.c.stock_id.startswith(q) | func.upper(s.c.name).contains(q))
     if q and db.is_us(q):
         u = db.us_symbols
         found = records(db.read_df(engine(), select(u.c.stock_id, u.c.name)
-                                   .where(u.c.stock_id.startswith(q.upper())).order_by(u.c.stock_id).limit(20)))
+                                   .where(u.c.stock_id.startswith(q)).order_by(u.c.stock_id).limit(20)))
         if found:
             return with_close(engine(), found, db.us_prices)
     return with_close(engine(), records(db.read_df(engine(), stmt.order_by(s.c.stock_id).limit(20))), db.prices)
