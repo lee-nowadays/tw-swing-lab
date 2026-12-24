@@ -40,7 +40,8 @@ from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
 from twswing.web.trading_calendar import (
-    TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, upcoming, us_holidays_around,
+    TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
+    us_holidays_around,
 )
 from twswing.web.us_daily import QQQ_FAMILY
 
@@ -191,6 +192,13 @@ def freshness():
     out["expected"] = expected_tw_day(tw_holidays(e))
     prices = out["datasets"]["prices"]
     out["stale"] = prices is None or prices["date"] < out["expected"]
+    # complete 是上次更新時算的：之後整天沒跑，它還會是 True（12/24：缺一天卻顯示完整）。這裡照現在時間重看。
+    # missing_days＝整天都沒進來的交易日；incomplete_days＝有進來但沒收齊的，意思不同，分開放。
+    out["missing_days"] = tw_days_between(prices["date"], out["expected"], tw_holidays(e)) if prices else []
+    if out["stale"]:
+        out["complete"] = False
+        if out["missing_days"]:
+            out["notes"] = [f"{'、'.join(out['missing_days'])} 的資料還沒進來", *(out.get("notes") or [])]
     out["notice"], _ = site_state(prices["date"] if prices else None, out["expected"])
     return out
 
