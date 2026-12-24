@@ -219,17 +219,23 @@ def details(p):
     return out
 
 
+BAR = """() => { const r = (q) => { const b = document.querySelector('.tabbar ' + q).getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right)]; }; return { bar: r('.n-tabs-bar'), text: r('.n-tabs-tab--active') }; }"""
+
+
+def last(p):
+    out = {}
+    body = json.dumps({**J(p, "/screener"), "credit_date": "2026-12-15"})
+    p.route("**/api/screener", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+    for q in ("sbl", "strong", "weak", "watch"):
+        w.go(p, f"/screen?p={q}"); out[q] = p.evaluate(BAR)
+    w.go(p, "/screen?v=cr"); w.shot(p, "last-credit", False)
+    out["信用日期"] = [x for x in w.text(p).split("\n") if "信用資料" in x]
+    w.go(p, "/?tab=rev"); out["rev"] = p.evaluate(BAR)
+    w.go(p, "/?tab=sec"); w.shot(p, "last-sec", False)
+    return out
+
+
 for size in ("phone", "tablet", "desktop"):
     with w.page(size) as p:
-        if not w.api(p, "GET", "/holdings"):
-            for sid, n, c in (("0050", 3500, 58.2), ("00631L", 1200, 25.4), ("2330", 60, 1480), ("2454", 100, 1200)):
-                w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": c, "bought_on": "2026-06-01"})
-        w.api(p, "PUT", "/watchlists", {"lists": [{"name": "我的自選", "ids": ["2330", "2317", "0050", "00631L", "2412"]}]})
-        w.attempt(p, "市場", lambda: market(p))
-        w.attempt(p, "選股", lambda: screen(p))
-        w.attempt(p, "個股", lambda: stock(p))
-        if size == "phone":
-            w.attempt(p, "點圖", lambda: tap(p))
-        w.attempt(p, "自選", lambda: watchlist(p))
-        w.attempt(p, "策略回測圖", lambda: details(p))
-        w.attempt(p, "部位分析", lambda: (w.go(p, "/exposure"), w.shot(p, "exposure"), p.evaluate(TABLES))[-1])
+        w.api(p, "PUT", "/watchlists", {"lists": [{"name": "我的自選", "ids": ["2330", "2317", "0050"]}]})
+        w.attempt(p, "最後看一次", lambda: last(p))

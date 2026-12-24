@@ -304,13 +304,13 @@ index afd4dfc..1cfc505 100644
  </style>
 diff --git a/frontend/src/components/market/TabBar.vue b/frontend/src/components/market/TabBar.vue
 new file mode 100644
-index 0000000..05d5d55
+index 0000000..311d00e
 --- /dev/null
 +++ b/frontend/src/components/market/TabBar.vue
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,45 @@
 +<template>
 +  <div ref="el" class="tabbar" :class="{ fade }">
-+    <NTabs :value="value" type="line" @update:value="(v) => $emit('update:value', v)">
++    <NTabs ref="inst" :value="value" type="line" @update:value="(v) => $emit('update:value', v)">
 +      <NTab v-for="t in tabs" :key="t[0]" :name="t[0]">{{ t[1] }}<span v-if="t[2] != null" class="cnt">{{ t[2] }}</span></NTab>
 +    </NTabs>
 +  </div>
@@ -324,6 +324,7 @@ index 0000000..05d5d55
 +const props = defineProps({ value: { type: String, required: true }, tabs: { type: Array, required: true } }); // tabs：[[名字, 顯示文字, 數量?], ...]
 +defineEmits(["update:value"]);
 +const el = ref(null);
++const inst = ref(null);
 +const fade = ref(false);
 +let box, ro;
 +function measure() { fade.value = box.scrollLeft + box.clientWidth < box.scrollWidth - 2; }
@@ -342,6 +343,8 @@ index 0000000..05d5d55
 +  reveal("auto");
 +});
 +onUnmounted(() => ro && ro.disconnect());
++// 數量晚一點才讀到，後面的分頁會往右移，底線要跟著量一次
++watch(() => props.tabs.map((t) => t[2]).join(), () => nextTick(() => inst.value?.syncBarPosition()));
 +watch(() => props.value, () => nextTick(() => box && reveal("smooth")));
 +</script>
 +
@@ -710,7 +713,7 @@ index b38d4ff..86cfa3b 100644
    { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "股價 20 日 %", g: (x) => x.ret20, f: yo, c: cls },
  ];
 diff --git a/frontend/src/views/ScreenView.vue b/frontend/src/views/ScreenView.vue
-index 700d8bc..af504a5 100644
+index 700d8bc..f9c76b2 100644
 --- a/frontend/src/views/ScreenView.vue
 +++ b/frontend/src/views/ScreenView.vue
 @@ -8,11 +8,9 @@
@@ -750,7 +753,7 @@ index 700d8bc..af504a5 100644
 +      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
 +      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
          :row-key="(r) => r.id" />
-+      <p v-if="view === 'cr'" class="muted small">信用資料是 {{ S0.credit_date || "—" }} 的。</p>
++      <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
      </div>
 -    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
 +    <details class="card muted small howto"><summary>這些欄位怎麼算</summary><p>RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
