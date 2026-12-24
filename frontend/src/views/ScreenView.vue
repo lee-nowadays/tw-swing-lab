@@ -8,11 +8,9 @@
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
-    <NTabs :value="preset" type="line" class="ntabs" aria-label="篩選" @update:value="(k) => setQ({ p: k })">
-      <NTab v-for="p in presets" :key="p.k" :name="p.k">{{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></NTab>
-    </NTabs>
+    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? watch.ids.length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
     <WatchGroups v-if="preset === 'watch'" />
-    <p class="why">{{ current.why }}</p>
+    <p v-if="current.why" class="why">{{ current.why }}</p>
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
 
     <div class="filters">
@@ -21,8 +19,10 @@
         class="fq" aria-label="代號或名稱" />
       <NSelect v-model:value="inds" :options="indOptions" multiple filterable clearable max-tag-count="responsive" placeholder="全部產業（可多選）"
         class="fsel" aria-label="產業" />
-      <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
-      <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
+      <template v-if="!current.any">
+        <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
+        <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
+      </template>
     </div>
 
     <div class="card">
@@ -33,14 +33,16 @@
         <span class="count muted">{{ N(rows.length, 0) }} 檔
           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
-      <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
-      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" sticky :compact="phone && !allCols"
+      <p v-if="preset === 'watch' && !watch.loaded" />
+      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
+      <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
     </div>
-    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
+    <details class="card muted small howto"><summary>這些欄位怎麼算</summary><p>RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
-      信用欄是 {{ S0.credit_date || "—" }} 的融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
+      信用欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p></details>
       <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" />
   </div>
 </template>
@@ -54,6 +56,7 @@ import Loading from "../components/Loading.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
+import TabBar from "../components/market/TabBar.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, revenueText } from "../freshness.js";
@@ -72,8 +75,8 @@ async function load() {
 onMounted(load);
 
 const presets = [
-  { k: "all", n: "全部", why: "所有上市櫃普通股，可以點欄位名稱排序。", f: () => true, sort: "to" },
-  { k: "watch", n: "★ 自選", why: "你加的自選股，上面可以切換不同組。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
+  { k: "all", n: "全部", f: () => true, sort: "to" },
+  { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
@@ -84,7 +87,7 @@ const presets = [
   { k: "squeeze", n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
   { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
   { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
-  { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20" },
+  { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20", asc: true },
 ];
 const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
 const current = computed(() => presets.find((p) => p.k === preset.value));
@@ -104,6 +107,7 @@ const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.q
 function setQ(x) {
   const next = { ...route.query, ...x };
   if (x.p) delete next.v; // 換篩選時改用那個篩選預設的欄位
+  history.replaceState({ ...history.state, table: null }, ""); // 換表就從頭看，不沿用上一張展開幾列
   router.replace({ query: next });
 }
 
@@ -112,7 +116,8 @@ const inds = ref(route.query.ind ? [String(route.query.ind)] : []);
 const liquidOnly = ref(true);
 // 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
 const withEtf = ref(!!route.query.etf);
-vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
+// 指定的股票只在那個篩選有效：帶到別的篩選，會被當成符合那邊的條件
+vwatch(preset, () => { picks.value = []; });
 
 const indOptions = computed(() => industries.value.map((g) => ({ label: g, value: g })));
 const industries = computed(() => [...new Set(S0.value.rows.filter((r) => withEtf.value || !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
@@ -139,7 +144,7 @@ const colsBy = {
     { ...pc("r60", "60 日 %"), more: true }, { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
     { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-    { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
+    { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
     { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
     { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
@@ -147,7 +152,7 @@ const colsBy = {
   flow: [
     pc("f5", "外資 5 日", 2), { ...pc("f20", "外資 20 日", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
     pc("t5", "投信 5 日", 2), { ...pc("t20", "投信 20 日", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
-    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
+    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
     { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),
@@ -190,7 +195,9 @@ const sortCol = computed(() => {
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
 @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }
-.cnt { margin-left: 4px; font-size: var(--fs-micro); color: var(--muted); }
+.howto { line-height: 1.6; }
+.howto summary { cursor: pointer; }
+.howto p { margin: 8px 0 0; }
 .small { font-size: var(--fs-micro); }
 .warn { color: var(--warn); }
 </style>

@@ -21,21 +21,33 @@ export function getScreener() {
 // 自選股：存在網站上，換手機、電腦都看得到；可以分好幾組（使用者 12/22）
 // watch.ids＝現在選的那一組（☆ 加進、移出的也是這一組）；選哪一組記在這台裝置
 export const watch = reactive({
-  lists: [], cur: 0, loaded: false,
+  lists: [], cur: 0, loaded: false, failed: false, // failed＝讀不到（跟「還沒有自選股」分開說）
   get ids() { return this.lists[this.cur]?.ids || []; },
   get name() { return this.lists[this.cur]?.name || ""; },
 });
 let watchPromise = null;
+onFresh(() => { watchPromise = null; });
 const CUR_KEY = "watch_cur";
+let server = []; // 最後一次從網站讀到的
 function setLists(lists) {
-  watch.lists = lists;
+  const same = watch.name ? lists.findIndex((l) => l.name === watch.name) : -1; // 別台裝置加減組之後，還是停在同一組
   const saved = Number(localStorage.getItem(CUR_KEY) || 0);
-  watch.cur = Math.min(Math.max(0, watch.cur || saved), lists.length - 1);
+  watch.lists = lists;
+  watch.cur = same >= 0 ? same : Math.min(Math.max(0, watch.cur || saved), lists.length - 1);
+}
+// 讀和存都排隊一個一個來：慢回來的舊清單才不會蓋掉剛存好的
+let queue = Promise.resolve();
+let waiting = 0; // 還沒存完的有幾個；存完之前畫面照改好的樣子顯示
+const enqueue = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+async function read() {
+  server = (await api.get("/watchlists")).lists;
+  if (!watch.loaded || !waiting) setLists(server);
+  watch.loaded = true;
+  watch.failed = false;
 }
 export function loadWatch() {
   if (!watchPromise) {
-    watchPromise = api.get("/watchlists").then((w) => { setLists(w.lists); watch.loaded = true; })
-      .catch((e) => { watchPromise = null; throw e; });
+    watchPromise = enqueue(read).catch((e) => { watchPromise = null; watch.failed = true; throw e; });
   }
   return watchPromise;
 }
@@ -43,34 +55,54 @@ export function pickList(i) {
   watch.cur = i;
   try { localStorage.setItem(CUR_KEY, String(i)); } catch { /* 略過 */ }
 }
-async function save(next) {
-  const before = watch.lists;
-  watch.lists = next;
-  try { setLists((await api.put("/watchlists", { lists: next })).lists); }
-  catch (e) { watch.lists = before; throw e; }
+// 存之前先重讀，再把「這次的改動」套上去：畫面上的清單可能是舊的，整包蓋回去會把別台裝置加的弄丟。
+// change(清單) → 新清單
+function save(change) {
+  if (watch.loaded) watch.lists = change(watch.lists);
+  waiting += 1;
+  return enqueue(async () => {
+    try {
+      await read();
+      server = (await api.put("/watchlists", { lists: change(server) })).lists;
+    } finally {
+      waiting -= 1;
+      if (!waiting && watch.loaded) setLists(server);
+    }
+  });
 }
+// 改某一組：用組名找，不用第幾個（別台裝置可能加減過組）
+const edit = (name, fn) => (lists) => {
+  if (name && !lists.some((l) => l.name === name)) throw new Error(`「${name}」這組已經在別台裝置改名或刪掉了`);
+  return lists.flatMap((l, i) => ((name ? l.name === name : i === watch.cur) ? fn(l) : [l]));
+};
 export function toggleWatch(id) {
-  const next = watch.lists.map((l, i) => (i !== watch.cur ? l
-    : { ...l, ids: l.ids.includes(id) ? l.ids.filter((x) => x !== id) : [...l.ids, id] }));
-  return save(next);
+  const add = !watch.ids.includes(id); // 照使用者看到的 ☆／★ 決定加還是拿掉
+  return save(edit(watch.name, (l) => [{ ...l, ids: [...l.ids.filter((x) => x !== id), ...(add ? [id] : [])] }]));
 }
 // 這檔在哪幾組
 export const groupsOf = (id) => watch.lists.filter((l) => l.ids.includes(id)).map((l) => l.name);
 export async function addList(name) {
   const n = String(name || "").trim();
   if (!n) return;
-  if (watch.lists.some((l) => l.name === n)) throw new Error("已經有這個組名");
-  await save([...watch.lists, { name: n, ids: [] }]);
-  pickList(watch.lists.length - 1);
+  await save((lists) => {
+    if (lists.some((l) => l.name === n)) throw new Error("已經有這個組名");
+    return [...lists, { name: n, ids: [] }];
+  });
+  pickList(watch.lists.findIndex((l) => l.name === n));
 }
 export async function renameList(i, name) {
-  const n = String(name || "").trim();
-  if (!n || watch.lists.some((l, k) => k !== i && l.name === n)) throw new Error("組名不能空白或重複");
-  await save(watch.lists.map((l, k) => (k === i ? { ...l, name: n } : l)));
+  const n = String(name || "").trim(), old = watch.lists[i].name;
+  await save((lists) => {
+    if (!n || lists.some((l) => l.name !== old && l.name === n)) throw new Error("組名不能空白或重複");
+    return edit(old, (l) => [{ ...l, name: n }])(lists);
+  });
 }
 export async function removeList(i) {
-  if (watch.lists.length <= 1) throw new Error("至少要留一組");
-  await save(watch.lists.filter((_, k) => k !== i));
+  const old = watch.lists[i].name;
+  await save((lists) => {
+    if (lists.length <= 1) throw new Error("至少要留一組");
+    return edit(old, () => [])(lists);
+  });
   pickList(Math.max(0, Math.min(watch.cur, watch.lists.length - 1)));
 }
 

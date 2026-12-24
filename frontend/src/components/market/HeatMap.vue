@@ -1,12 +1,12 @@
 <template>
-  <div class="hm">
+  <div ref="box" class="hm">
     <table>
       <colgroup><col class="n"><col v-for="(d, i) in dates" :key="i"><col class="v"></colgroup>
       <tbody>
         <tr v-for="name in names" :key="name">
           <td class="n">{{ name }}</td>
           <td v-for="(v, i) in rows[name]" :key="i" class="c" :style="{ background: fill(v) }"
-            @pointermove="show($event, name, i, v)" @pointerleave="tip = null" />
+            @pointermove="(e) => isTouch(e) || show(e, name, i, v)" @click="show($event, name, i, v)" @pointerleave="(e) => isTouch(e) || (tip = null)" />
           <!-- 最新一天的比例寫成數字：分不清紅綠的人也看得懂（獨立審查 c-14） -->
           <td class="v num">{{ lastOf(name) }}</td>
         </tr>
@@ -21,6 +21,7 @@
 // 類股 × 日期的熱圖：每格是類股裡站上 50 日線的比例。紅綠兩色加中間灰（50%）。
 import { computed, ref } from "vue";
 import { N, md } from "./fmt.js";
+import { isTouch, useTapAway } from "./tap.js";
 
 const props = defineProps({
   dates: { type: Array, required: true },
@@ -40,7 +41,9 @@ function fill(v) {
   const c = t >= 0 ? "var(--up)" : "var(--down)";
   return `color-mix(in srgb, ${c} ${Math.round(10 + 75 * Math.abs(t))}%, var(--card-2))`;
 }
+const box = ref(null);
 const tip = ref(null);
+useTapAway(box, () => (tip.value = null));
 const lastOf = (name) => {
   const v = [...(props.rows[name] || [])].reverse().find((x) => x != null);
   return v == null ? "—" : `${Math.round(v)}%`;

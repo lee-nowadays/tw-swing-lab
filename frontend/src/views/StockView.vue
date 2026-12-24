@@ -1,7 +1,7 @@
 <template>
   <div class="mk stockpage" :class="{ 'show-why': more }">
     <form class="find" role="search" @submit.prevent="jump()">
-      <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
+      <StockPicker v-model="q" clear-after label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
       <NButton type="primary" attr-type="submit" aria-label="看這檔" class="gobtn"><Icon name="search" /></NButton>
     </form>
 
@@ -10,11 +10,11 @@
       <div class="card">
         <h3>自選股</h3>
         <WatchGroups />
-        <p class="why">在選股表或個股頁點 ☆ 加進現在這一組。數字是最近一個交易日收盤。</p>
-        <Loading v-if="!scr && !scrErr" />
+        <template v-if="!watch.loaded" />
+        <Loading v-else-if="!scr && !scrErr" />
         <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
         <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
-        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" :row-key="(r) => r.id" />
+        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
       </div>
     </template>
 
@@ -38,16 +38,16 @@
         <p v-if="D.attention" class="attn small" :class="{ unknown: D.attention_status === 'unknown' }">{{ D.attention }}</p>
 
         <div class="summary">
-          <!-- 你持有這檔：市值和賺賠大字，股數和成本小字（使用者 12/22：個股頁先看到自己的） -->
+          <!-- 你持有這檔：市值和賺賠大字，股數和均價小字（使用者 12/22：個股頁先看到自己的） -->
           <RouterLink v-if="mine" to="/holdings" class="card mine">
             <span class="muted small">你持有</span>
             <div class="mline"><strong class="num">NT${{ Math.round(mine.value).toLocaleString("zh-TW") }}</strong>
               <span v-if="mine.pnl != null" class="pill num" :class="mine.pnl > 0 ? 'pos' : mine.pnl < 0 ? 'neg' : 'zero'">{{ signedMoney(mine.pnl) }}（{{ S(mine.ret * 100, 1) }}%）</span></div>
-            <span class="muted small num">{{ sharesText(mine.shares) }}・成本 {{ N(mine.cost, 2) }}</span>
+            <span class="muted small num">{{ sharesText(mine.shares) }}・均價 {{ N(mine.cost, 2) }}</span>
           </RouterLink>
 
           <div class="card state">
-            <p class="sline"><strong>{{ trend.word }}</strong><span v-for="x in trend.bits" :key="x" class="bit">・{{ x }}</span></p>
+            <p class="sline"><strong>{{ trend.word }}</strong><span v-if="trend.bits.length">・</span><span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
             <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成追蹤指數的兩倍，漲跌大約是指數的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於指數的兩倍。</p>
             <p v-else-if="inverse" class="muted small">這是反向 ETF：每天重設成追蹤指數的反方向，指數跌它漲；每天重設會耗損，比較適合短期避險，不適合長期拿著。</p>
             <div class="rets" role="list" aria-label="報酬">
@@ -136,8 +136,8 @@
 
           <section v-if="!isEtf && D.peers?.length" class="sec">
             <h3>同產業比較：{{ D.ind }}</h3>
-            <p class="why">同產業成交值最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></p>
-            <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
+            <p class="why">同產業日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></p>
+            <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" :limit="peerLimit" />
           </section>
           <p v-else-if="isEtf" class="small"><RouterLink :to="{ path: '/screen', query: { ind: 'ETF', etf: 1 } }">在選股表看其他 ETF</RouterLink></p>
 
@@ -175,6 +175,7 @@ import WatchGroups from "../components/WatchGroups.vue";
 import StockPicker from "../components/StockPicker.vue";
 import { amounts, sharesText, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
+import { codeLike, resolveStock } from "../stocks.js";
 
 const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
 // 「看更多」是這一頁自己的開關（不跟市場頁共用），打開時說明小字也一起出來
@@ -183,13 +184,19 @@ const lines = ref(false);
 const chartH = ref(typeof window !== "undefined" && window.innerWidth < 600 ? 200 : 260);
 const route = useRoute();
 const router = useRouter();
-const id = computed(() => route.params.id || "");
+const id = computed(() => String(route.params.id || "").toUpperCase());
 
 const q = ref("");
-function jump(hit) {
-  const sid = hit?.stock_id || q.value;
-  if (!sid) return;
-  router.push(`/stock/${String(sid).toUpperCase()}`);
+let jumps = 0;
+async function jump(hit) {
+  const text = hit ? "" : q.value.trim(), my = ++jumps;
+  if (!hit && !text) return;
+  const s = hit || await resolveStock(text).catch(() => null);
+  if (my !== jumps) return;
+  // 找不到的代號照樣去那一頁（那裡會說找不到）；找不到的名字留在框裡讓人改
+  const sid = s?.stock_id || codeLike(text);
+  if (!sid) { message.warning(`找不到「${text}」，從清單點一檔，或打代號`); return; }
+  router.push(`/stock/${sid}`);
   q.value = "";
 }
 // 你登記的這檔（同代號幾筆合起來）
@@ -212,11 +219,14 @@ const D = ref(null);
 // 美股代號（英文開頭）：不打 /api/stock（後端只有台股），直接說去哪裡看
 const usId = computed(() => /^[A-Za-z]/.test(id.value || ""));
 async function load() {
-  if (!id.value || usId.value) { D.value = null; error.value = ""; return; }
-  loading.value = true; error.value = ""; D.value = null;
-  try { D.value = await api.get(`/stock/${encodeURIComponent(id.value)}`); }
-  catch (e) { error.value = `讀不到 ${id.value}：${e.message}`; }
-  finally { loading.value = false; }
+  const sid = id.value;
+  D.value = null; error.value = ""; loading.value = !!sid && !usId.value;
+  if (!loading.value) return;
+  // 換下一檔之後才回來的，整個不要：不然上一檔的股價會配到這一檔的持股
+  let r = null, err = "";
+  try { r = await api.get(`/stock/${encodeURIComponent(sid)}`); } catch (e) { err = `讀不到 ${sid}：${e.message}`; }
+  if (sid !== id.value) return;
+  D.value = r; error.value = err; loading.value = false;
 }
 vwatch(id, load);
 
@@ -341,7 +351,7 @@ const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` },
   { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) },
   { h: "20 日 %", g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
-  { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+  { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
@@ -349,11 +359,17 @@ const peerCols = [
   { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
 ];
 
+// 先列 12 檔；這一檔排在後面就多列到看得見它
+const peerLimit = computed(() => {
+  const mine = D.value.peers.find((r) => r.id === D.value.id);
+  return mine ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (mine.to ?? 0)).length) : 12;
+});
+
 const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
 const watchCols = [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
-  ...peerCols.slice(0, 1),
+  { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" },
   { h: "今天 %", g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
   ...peerCols.slice(1),
 ];
@@ -393,7 +409,8 @@ const watchCols = [
 .morebox > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); min-height: 28px; }
 .morebox[open] > summary { margin-bottom: 12px; }
 .sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.morebox :deep(.terms) { margin: 14px 0 0; }
 .sec h3 { margin: 0 0 6px; }
-.attn { margin: 4px 0 0; color: var(--warn, #d29922); }
+.attn { margin: 4px 0 10px; color: var(--warn, #d29922); }
 .attn.unknown { color: var(--muted, #8b949e); }
 </style>

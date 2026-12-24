@@ -2,23 +2,23 @@
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
+    <!-- 分頁列放最上面（跟「我的」一樣）：只有總覽有大標題那句話和今天卡，換分頁時這一排才不會跳 -->
+    <TabBar :value="tab" :tabs="tabs" aria-label="儀表板分頁" @update:value="go" />
     <header class="head">
-      <h1>{{ headline }}</h1>
+      <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
       <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
     <StaleNote :date="D.date" what="市場資料" />
     <!-- 今天卡（審查 M1）：今天有沒有要你看的事，點了到「今天要做的事」。網站不對你的真錢出買賣建議，這裡不會有買賣。 -->
-    <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
-      <strong>{{ todo.headline }}</strong>
-      <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
-      <span class="muted">看今天要做的事 →</span>
-    </RouterLink>
-
-    <NTabs :value="tab" type="line" size="medium" class="ntabs" aria-label="儀表板分頁" @update:value="go">
-      <NTab v-for="t in tabs" :key="t[0]" :name="t[0]">{{ t[1] }}</NTab>
-    </NTabs>
+    <template v-if="tab === 'ov'">
+      <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
+        <strong>{{ todo.headline }}</strong>
+        <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
+        <span class="muted">看今天要做的事 →</span>
+      </RouterLink>
+    </template>
 
     <!-- 總覽 -->
     <section v-if="tab === 'ov'">
@@ -44,7 +44,7 @@
             <NTab v-for="o in evOpts" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab>
           </NTabs>
           <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
-          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)']]" />
+          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)', true]]" />
           <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
             :series="[{ n: '加權指數', c: 'var(--c1)', v: EV.taiex }, { n: '一般股票（中位數）', c: 'var(--c2)', v: EV.median }, { n: '等權平均', c: 'var(--c5)', v: EV.mean, sw: 1.5, dash: '4 3' }]" />
           <p class="muted small">{{ evOpts.find((o) => o[0] === evDays)[1] }}：加權 <span :class="cls(last(EV.taiex) - 100)">{{ S(last(EV.taiex) - 100, 1) }}%</span>、一般股票 <span :class="cls(last(EV.median) - 100)">{{ S(last(EV.median) - 100, 1) }}%</span>、等權平均 <span :class="cls(last(EV.mean) - 100)">{{ S(last(EV.mean) - 100, 1) }}%</span></p>
@@ -90,7 +90,7 @@
           <LineBars :dates="D.dates" :yfmt="pctAxis" :tfmt="pct0"
             :series="[{ n: '加權指數', c: 'var(--c1)', v: D.vol.taiex_20d }, { n: '個股中位數', c: 'var(--c2)', v: D.vol.median_stock_20d }]" /></div>
       </div>
-      <div class="card"><h3>燈號的四個分項</h3><p class="why">「我的操作」頁燈號背後的計算，拆開來看比綜合分數有用。</p>
+      <div class="card"><h3>大盤強弱的四個分項</h3>
         <Legend :items="[['趨勢', 'var(--c1)'], ['寬度', 'var(--c2)'], ['強勢股比例', 'var(--c3)'], ['寬度動能', 'var(--c5)']]" />
         <LineBars :dates="D.dates" :lo="0" :hi="100" :extra="(i) => `綜合分數 ${N(D.regime.score[i], 1)}`"
           :series="[{ n: '趨勢', c: 'var(--c1)', v: D.regime.trend }, { n: '寬度', c: 'var(--c2)', v: D.regime.breadth }, { n: '強勢股比例', c: 'var(--c3)', v: D.regime.uptrend }, { n: '寬度動能', c: 'var(--c5)', v: D.regime.breadth_momentum, sw: 1.5 }]" /></div>
@@ -100,10 +100,10 @@
     <section v-if="tab === 'sec'">
       <div v-if="D.indices && D.indices.length" class="card"><h3>證交所類股指數</h3>
         <p class="why">官方類股指數（上市）。5 日、20 日要等資料存滿才有。</p>
-        <SortTable :cols="idxCols" :rows="D.indices" :sort="2" max-height="360px" /></div>
+        <SortTable :cols="idxCols" :rows="D.indices" :sort="2" :limit="12" unit="類" /></div>
       <div class="card"><h3>類股表</h3>
         <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「vs 20 日」大於 1 是資金正在流進來。點欄位名稱排序。</p>
-        <SortTable :cols="secCols" :rows="D.sectors" :sort="8" max-height="560px" /></div>
+        <SortTable :cols="secCols" :rows="D.sectors" :sort="1" :limit="12" unit="類" /></div>
       <div class="card"><h3>全部類股熱圖</h3>
         <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
@@ -132,7 +132,7 @@
           <SortTable :cols="streakCols" :rows="F.trust_streaks" :sort="2" /></div>
         <div class="card"><h3>投信近 5 日買超前 10（億元）</h3><SortTable :cols="flowCols" :rows="F.top_trust_buy_5d" /></div>
       </div>
-      <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" max-height="480px" /></div>
+      <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" :limit="12" unit="類" /></div>
     </section>
 
     <!-- 籌碼：期貨、選擇權、融資、借券 -->
@@ -232,7 +232,7 @@
       </div>
       <div class="card"><h3>強勢股：近半年漲最多、成交量夠的股票</h3>
         <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還站在 50 日線上。產業分布：{{ leaderMix }}。強勢股集中的產業就是這一輪的主流。</p>
-        <SortTable :cols="[...mvBase, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="D.leaders.top" :sort="4" max-height="480px" /></div>
+        <SortTable :cols="[...mvBase, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="D.leaders.top" :sort="4" :limit="12" /></div>
     </section>
 
     <!-- 月營收 -->
@@ -249,12 +249,12 @@
         </div>
         <div class="grid2">
           <div class="card"><h3>各產業營收年增</h3><p class="why">年增為正的公司比例，看得出景氣是全面還是只有少數公司。</p>
-            <SortTable :cols="revIndCols" :rows="R.by_ind" :sort="2" max-height="480px" /></div>
+            <SortTable :cols="revIndCols" :rows="R.by_ind" :sort="2" :limit="12" unit="類" /></div>
           <div class="card"><h3>營收創 12 個月新高</h3><p class="why">右欄是股價近 20 日表現，看市場反應了沒。已排除去年同月營收太小的公司。</p>
-            <SortTable :cols="revCols" :rows="R.highs" :sort="3" max-height="480px" /></div>
+            <SortTable :cols="revCols" :rows="R.highs" :sort="3" :limit="12" /></div>
         </div>
         <div class="card"><h3>營收加速最多</h3><p class="why">近一個月年增減掉前三個月平均年增。已排除去年同月營收太小、年增動輒幾千 % 的公司。</p>
-          <SortTable :cols="revAccCols" :rows="R.accel_top" :sort="5" max-height="480px" /></div>
+          <SortTable :cols="revAccCols" :rows="R.accel_top" :sort="5" :limit="12" /></div>
       </template>
       <p v-else class="card muted">還沒有月營收資料。</p>
     </section>
@@ -297,16 +297,8 @@
           <li>成交值、寬度、新高新低都只算普通股（不含 ETF）。52 週新高＝上市滿 250 個交易日、收盤（還原）創近 250 天新高，和選股表「距 52 週高」同一個算法。</li>
           <li>「加權指數 vs 一般股票」：基期那天已上市、之前 20 天日均成交值 2,000 萬以上的普通股，每檔各自抱到今天的報酬取中位數；之後才上市的不算，中途下市的停在最後一天。</li>
           <li>三大法人從 2026-12-17 起才是全市場；月營收每月 10 日前後陸續公布，網站每天補抓，收到的家數不到上個月的 95% 會標「還沒收齊」。</li>
-          <li>這頁的數字算好時間：{{ D.computed_at ? D.computed_at.replace("T", " ").slice(0, 16) + " UTC" : "—" }}。</li>
+          <li>這頁的數字算好時間：{{ twTime(D.computed_at) }}。</li>
         </ul></div>
-      <div class="card"><h3>還沒有、之後可以加的資料</h3>
-        <ol class="list">
-          <li>費城半導體指數、台積電 ADR 溢價、VIX、美元兌台幣、美國 10 年債殖利率</li>
-          <li>券商分點進出（FinMind 要付費等級、證交所網站有驗證碼，目前抓不到）</li>
-          <li>本益比、股價淨值比、殖利率（可以算各產業評價的歷史位置）</li>
-          <li>外資持股比例</li>
-          <li>季報 EPS、毛利率</li>
-        </ol></div>
     </section>
       <Terms :keys="['年化', '年化波動', '融資', '融券', '借券', '騰落線', 'McClellan', '200 日線']" />
   </div>
@@ -322,6 +314,7 @@ import { loadTodo } from "../todo.js";
 import Loading from "../components/Loading.vue";
 import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
+import TabBar from "../components/market/TabBar.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
@@ -409,6 +402,8 @@ const headline = computed(() => {
 });
 const leaderMix = computed(() => Object.entries(D.value.leaders.mix).slice(0, 5).map(([k, v]) => `${k} ${v}`).join("、"));
 const flInd = computed(() => Object.entries(D.value.flows_by_ind).map(([ind, v]) => ({ ind, ...v })));
+// 算好的時間存的是 UTC，畫面寫台灣時間
+const twTime = (s) => (s ? new Date(s).toLocaleString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 16) : "—");
 const ym = (m) => `${String(m).slice(0, 4)} 年 ${+String(m).slice(4)} 月`;
 
 const flow = ref("foreign");
@@ -431,15 +426,15 @@ const absAxis = (v) => N(Math.abs(v), 0);
 const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], [S(x[k][1], 1), cls(x[k][1])]];
 const secCols = [
   { h: "類股", l: 1, g: (x) => x.ind },
-  { h: "檔數", g: (x) => x.n },
+  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
+  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
   { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") },
   { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") },
   { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
   { h: "60 日 %", g: (x) => x.r60[0], f: two("r60") },
   { h: "站上 50 日 %", g: (x) => x.above50, f: (v) => N(v, 0) },
   { h: "新高 / 新低", g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` },
-  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
-  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
+  { h: "檔數", g: (x) => x.n },
 ];
 const idxCols = [
   { h: "類股指數", l: 1, g: (x) => x.name },
@@ -449,19 +444,19 @@ const idxCols = [
   { h: "20 日 %", g: (x) => x.r20, f: (v) => S(v, 1), c: cls },
 ];
 const flowCols = [{ h: "股票", l: 1, g: stock }, { h: "億元", g: (x) => x.v, f: (v) => S(v, 1), c: cls }];
-const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "連買天數", g: (x) => x.days }, { h: "近 5 日（億）", g: (x) => x.v5, f: (v) => N(v, 1) }];
 const flIndCols = [{ h: "類股", l: 1, g: (x) => x.ind },
   ...[["外資 1 日", "f1"], ["投信 1 日", "t1"], ["外資 5 日", "f5"], ["投信 5 日", "t5"]].map(([h2, k]) => ({ h: h2, g: (x) => x[k], f: (v) => S(v, 1), c: cls }))];
 const mvBase = [
-  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "收盤", g: (x) => x.close, f: (v) => N(v, v < 100 ? 2 : 1) },
   { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
 ];
-const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.ld5, f: (v) => S(v, 0) },
   { h: "餘額（張）", g: (x) => x.lb, f: (v) => N(v, 0) }];
-const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
+const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.md5, f: (v) => S(v, 0) },
   { h: "5 日 %", g: (x) => x.mp5, f: (v) => S(v, 1) }];
 const toCol = { h: "成交值（億）", g: (x) => x.to, f: (v) => N(v, 1) };
@@ -472,7 +467,7 @@ const revIndCols = [
   { h: "年增為正 %", g: (x) => x.pos_pct, f: (v) => N(v, 0) }, { h: "創高家數", g: (x) => x.high12 },
 ];
 const revCols = [
-  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, g: (x) => x.ind },
+  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, xs: 1, g: (x) => x.ind },
   { h: "營收（億）", g: (x) => x.rev, f: (v) => N(v, 1) }, { h: "年增 %", g: (x) => x.yoy, f: yo, c: cls },
   { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "股價 20 日 %", g: (x) => x.ret20, f: yo, c: cls },
 ];
