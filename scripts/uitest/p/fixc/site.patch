@@ -1,0 +1,1102 @@
+diff --git a/frontend/src/components/StockPicker.vue b/frontend/src/components/StockPicker.vue
+index 88d6711..50307f0 100644
+--- a/frontend/src/components/StockPicker.vue
++++ b/frontend/src/components/StockPicker.vue
+@@ -1,6 +1,7 @@
+ <!-- 找股票的輸入框：打代號或名稱，下面列出「代號 名稱 最近收盤」，點一個就選好（使用者 12/22：輸入框沒有方便好看的工具） -->
+ <template>
+   <NAutoComplete :value="modelValue" :options="options" :render-label="renderLabel" :placeholder="placeholder"
++    :clear-after-select="clearAfter"
+     :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select
+     :get-show="(v) => !!v" class="picker" @update:value="onInput" @select="onSelect" @keyup.enter="enter" />
+ </template>
+@@ -15,6 +16,7 @@ const props = defineProps({
+   placeholder: { type: String, default: "代號或名稱，例如 2330、台積電、QQQ" },
+   label: { type: String, default: "股票代號" },
+   required: { type: Boolean, default: false },
++  clearAfter: Boolean, // 選完清空（個股頁：下一檔可以直接打）
+ });
+ const emit = defineEmits(["update:modelValue", "pick", "enter"]);
+ const items = ref([]);
+diff --git a/frontend/src/components/WatchGroups.vue b/frontend/src/components/WatchGroups.vue
+index a0b58f2..dfc6a58 100644
+--- a/frontend/src/components/WatchGroups.vue
++++ b/frontend/src/components/WatchGroups.vue
+@@ -1,6 +1,10 @@
+ <!-- 自選股的組：點一組切換，☆ 加進、移出的是現在這一組；可以新增、改名、刪掉 -->
+ <template>
+-  <div class="wg">
++  <div v-if="!watch.loaded" class="wg">
++    <p v-if="watch.failed" class="error small">讀不到自選股。<NButton size="small" @click="loadWatch().catch(() => {})">再試一次</NButton></p>
++    <Loading v-else />
++  </div>
++  <div v-else class="wg">
+     <NTabs :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
+       <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
+     </NTabs>
+@@ -26,7 +30,8 @@
+ <script setup>
+ import { nextTick, ref } from "vue";
+ import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
+-import { addList, pickList, removeList, renameList, watch } from "./market/data.js";
++import Loading from "./Loading.vue";
++import { addList, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
+ 
+ const err = ref("");
+ const editing = ref("");
+diff --git a/frontend/src/components/market/HeatMap.vue b/frontend/src/components/market/HeatMap.vue
+index a8ad526..ee4fee2 100644
+--- a/frontend/src/components/market/HeatMap.vue
++++ b/frontend/src/components/market/HeatMap.vue
+@@ -1,12 +1,12 @@
+ <template>
+-  <div class="hm">
++  <div ref="box" class="hm">
+     <table>
+       <colgroup><col class="n"><col v-for="(d, i) in dates" :key="i"><col class="v"></colgroup>
+       <tbody>
+         <tr v-for="name in names" :key="name">
+           <td class="n">{{ name }}</td>
+           <td v-for="(v, i) in rows[name]" :key="i" class="c" :style="{ background: fill(v) }"
+-            @pointermove="show($event, name, i, v)" @pointerleave="tip = null" />
++            @pointermove="(e) => isTouch(e) || show(e, name, i, v)" @click="show($event, name, i, v)" @pointerleave="(e) => isTouch(e) || (tip = null)" />
+           <!-- 最新一天的比例寫成數字：分不清紅綠的人也看得懂（獨立審查 c-14） -->
+           <td class="v num">{{ lastOf(name) }}</td>
+         </tr>
+@@ -21,6 +21,7 @@
+ // 類股 × 日期的熱圖：每格是類股裡站上 50 日線的比例。紅綠兩色加中間灰（50%）。
+ import { computed, ref } from "vue";
+ import { N, md } from "./fmt.js";
++import { isTouch, useTapAway } from "./tap.js";
+ 
+ const props = defineProps({
+   dates: { type: Array, required: true },
+@@ -40,7 +41,9 @@ function fill(v) {
+   const c = t >= 0 ? "var(--up)" : "var(--down)";
+   return `color-mix(in srgb, ${c} ${Math.round(10 + 75 * Math.abs(t))}%, var(--card-2))`;
+ }
++const box = ref(null);
+ const tip = ref(null);
++useTapAway(box, () => (tip.value = null));
+ const lastOf = (name) => {
+   const v = [...(props.rows[name] || [])].reverse().find((x) => x != null);
+   return v == null ? "—" : `${Math.round(v)}%`;
+diff --git a/frontend/src/components/market/Legend.js b/frontend/src/components/market/Legend.js
+index fca2e8b..445e183 100644
+--- a/frontend/src/components/market/Legend.js
++++ b/frontend/src/components/market/Legend.js
+@@ -1,7 +1,8 @@
+ import { h } from "vue";
+ 
+-// 圖例：[[名稱, 顏色], ...]
++// 圖例：[[名稱, 顏色, 虛線], ...]
++const swatch = (c, dash) => ({ background: dash ? `repeating-linear-gradient(90deg, ${c} 0 4px, transparent 4px 7px)` : c });
+ const Legend = (props) => h("div", { class: "legend" },
+-  props.items.map(([t, c]) => h("span", [h("i", { style: { background: c } }), t])));
++  props.items.map(([t, c, dash]) => h("span", [h("i", { style: swatch(c, dash) }), t])));
+ Legend.props = ["items"];
+ export default Legend;
+diff --git a/frontend/src/components/market/LineBars.vue b/frontend/src/components/market/LineBars.vue
+index 4b89632..626e769 100644
+--- a/frontend/src/components/market/LineBars.vue
++++ b/frontend/src/components/market/LineBars.vue
+@@ -1,6 +1,7 @@
+ <template>
+   <div ref="box" class="lb">
+-    <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @pointerleave="leave">
++    <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @click="move"
++      @pointerleave="(e) => isTouch(e) || leave()" @pointercancel="leave">
+       <rect v-if="shadeX" :x="m.l" :y="m.t" :width="shadeX - m.l" :height="ih" class="shade" />
+       <g v-for="t in yTicks" :key="'y' + t">
+         <line :x1="m.l" :x2="W - m.r" :y1="y(t)" :y2="y(t)" class="grid" :class="{ zero: t === 0 }" />
+@@ -43,6 +44,7 @@
+ // 一條座標軸的折線或長條圖，滑過去看每一天的數字。不用雙座標軸。
+ import { computed, onMounted, onUnmounted, ref } from "vue";
+ import { N, md } from "./fmt.js";
++import { isTouch, useTapAway } from "./tap.js";
+ 
+ const props = defineProps({
+   dates: { type: Array, required: true },
+@@ -98,7 +100,7 @@ const tickText = (k) => {
+   return k === 0 || prev.slice(0, 4) !== d.slice(0, 4) ? `${d.slice(2, 4)}/${md(d)}` : md(d);
+ };
+ const xTicks = computed(() => {
+-  const k = Math.min(6, n.value), out = [];
++  const k = Math.min(W.value < 440 ? 4 : 6, n.value), out = []; // 手機放 6 個日期會疊在一起
+   for (let j = 0; j < k; j++) out.push(Math.round((j * (n.value - 1)) / Math.max(1, k - 1)));
+   return out;
+ });
+@@ -121,6 +123,7 @@ function move(e) {
+   tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
+ }
+ const leave = () => (hover.value = null);
++useTapAway(box, leave);
+ </script>
+ 
+ <style scoped>
+diff --git a/frontend/src/components/market/SortTable.vue b/frontend/src/components/market/SortTable.vue
+index afd4dfc..9f65b91 100644
+--- a/frontend/src/components/market/SortTable.vue
++++ b/frontend/src/components/market/SortTable.vue
+@@ -1,16 +1,16 @@
+ <template>
+-  <div class="st" :class="{ stick: sticky }" :style="{ maxHeight: maxHeight }">
++  <div ref="box" class="st" :class="{ two: sticky, wide, end: atEnd }" @scroll.passive="measure">
+     <table class="num">
+       <thead>
+         <tr>
+-          <th v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s, on: key === cols.indexOf(c) }" @click="sortBy(i)">
++          <th v-for="(c, i) in shownCols" :key="i" :class="{ l: c.l, sortable: !c.l || c.s, on: key === cols.indexOf(c), xs: c.xs }" @click="sortBy(i)">
+             {{ c.h }}<span v-if="key === cols.indexOf(c)" class="arrow">{{ dir < 0 ? " ↓" : " ↑" }}</span>
+           </th>
+         </tr>
+       </thead>
+       <tbody>
+         <tr v-for="(r, ri) in shown" :key="rowKey ? rowKey(r) : ri" :class="rowClass && rowClass(r)">
+-          <td v-for="(c, i) in shownCols" :key="i" :class="[{ l: c.l }, c.td]">
++          <td v-for="(c, i) in shownCols" :key="i" :class="[{ l: c.l, xs: c.xs }, c.td]">
+             <button v-if="c.click" class="cellbtn" :class="c.c && c.c(c.g(r), r)" :aria-label="c.aria && c.aria(r)"
+               @click.stop="c.click(r)">{{ c.f ? c.f(c.g(r), r) : c.g(r) }}</button>
+             <RouterLink v-else-if="c.to" :to="c.to(r)">
+@@ -21,44 +21,43 @@
+         </tr>
+       </tbody>
+     </table>
+-    <NButton v-if="limit && sorted.length > shown.length" block secondary class="more" @click="n += limit">
+-      再顯示 {{ Math.min(limit, sorted.length - shown.length) }} 檔（共 {{ sorted.length }} 檔）</NButton>
+   </div>
++  <NButton v-if="limit && sorted.length > shown.length" block secondary class="more" @click="n += limit">
++    再顯示 {{ Math.min(limit, sorted.length - shown.length) }} {{ unit }}（共 {{ sorted.length }} {{ unit }}）</NButton>
+ </template>
+ 
+ <script setup>
+ // 點欄位名稱排序的表。欄位：{ h 標題, g(row) 排序用的值, f(v,row) 顯示文字或 [[文字, class], ...], c(v,row) class, l 靠左不排序,
+ //   to(row) 點了去哪一頁, click(row) 點了做什麼（例如加自選）, s 靠左但可以排序 }
++//   xs 手機不顯示這一欄（類股、產業）
+ // limit：一次只畫幾列（選股表兩千多檔，全部畫出來手機會卡）
+-import { computed, ref, watch } from "vue";
++import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+ import { NButton } from "naive-ui";
++import { sortRows } from "./sort.js";
+ 
+ const props = defineProps({
+   cols: { type: Array, required: true },
+   rows: { type: Array, required: true },
+   sort: { type: Number, default: null },
+   asc: Boolean, // 一開始由小排到大
+-  maxHeight: { type: String, default: "none" },
+   limit: { type: Number, default: 0 },
++  unit: { type: String, default: "檔" }, // 「再顯示 12 檔」的單位
++  remember: String, // 展開幾列、照哪欄排記在這一筆瀏覽紀錄，按返回才回得到原位；不同的表用不同的名字
+   rowKey: Function,
+   rowClass: Function,
+-  sticky: Boolean, // 前兩欄（☆、股票）橫向捲動時固定在左邊
++  sticky: Boolean, // 第一欄是 ☆：橫向捲動時前兩欄都固定（其他的表只固定第一欄）
+   compact: Boolean, // 手機：標 more 的欄位先不畫
+ });
+ const shownCols = computed(() => (props.compact ? props.cols.filter((c) => !c.more) : props.cols));
+-const n = ref(props.limit);
++const saved = props.remember && history.state?.table?.id === props.remember ? history.state.table : null;
++const n = ref(saved?.n || props.limit);
+ watch(() => props.rows, () => { n.value = props.limit; });
+-const key = ref(props.sort);
+-const dir = ref(props.asc ? 1 : -1);
+-const sorted = computed(() => {
+-  const rows = props.rows.slice();
+-  if (key.value == null) return rows;
+-  const g = props.cols[key.value].g;
+-  const v = (r) => { const x = g(r); return typeof x === "boolean" ? +x : x; };
+-  if (props.cols[key.value].s) rows.sort((a, b) => String(v(a) ?? "").localeCompare(String(v(b) ?? ""), "zh-TW"));
+-  else rows.sort((a, b) => (v(a) ?? -1e12) - (v(b) ?? -1e12));
+-  return dir.value < 0 ? rows.reverse() : rows;
+-});
++const key = ref(saved ? saved.key : props.sort);
++const dir = ref(saved ? saved.dir : props.asc ? 1 : -1);
++if (props.remember) {
++  watch([n, key, dir], () => history.replaceState({ ...history.state, table: { id: props.remember, n: n.value, key: key.value, dir: dir.value } }, ""));
++}
++const sorted = computed(() => (key.value == null ? props.rows : sortRows(props.rows, props.cols[key.value], dir.value)));
+ const shown = computed(() => (props.limit ? sorted.value.slice(0, n.value) : sorted.value));
+ function sortBy(shownIdx) {
+   const i = props.cols.indexOf(shownCols.value[shownIdx]);
+@@ -66,6 +65,19 @@ function sortBy(shownIdx) {
+   if (key.value === i) dir.value = -dir.value;
+   else { key.value = i; dir.value = -1; }
+ }
++// 右邊還有欄位（wide 而且還沒捲到底）才淡出
++const box = ref(null);
++const wide = ref(false);
++const atEnd = ref(true);
++function measure() {
++  const e = box.value;
++  if (!e) return;
++  wide.value = e.scrollWidth > e.clientWidth + 1;
++  atEnd.value = e.scrollLeft + e.clientWidth >= e.scrollWidth - 2;
++}
++let ro;
++onMounted(() => { ro = new ResizeObserver(measure); ro.observe(box.value); ro.observe(box.value.firstElementChild); });
++onUnmounted(() => ro && ro.disconnect());
+ function parts(c, r) {
+   const v = c.g(r);
+   const out = c.f ? c.f(v, r) : v;
+@@ -74,10 +86,9 @@ function parts(c, r) {
+ </script>
+ 
+ <style scoped>
+-.st { overflow: auto; }
++.st { overflow-x: auto; }
+ table { font-size: var(--fs-small); }
+ th, td { padding: 6px 6px; }
+-th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+ th.sortable { cursor: pointer; user-select: none; }
+ th.l, td.l { text-align: left; }
+ .sep { color: var(--muted); white-space: pre; }
+@@ -88,15 +99,21 @@ td.stack .sid { font-size: var(--fs-micro); color: var(--muted); }
+ th.on { color: var(--text); }
+ td a { color: inherit; text-decoration: none; }
+ td a:hover { text-decoration: underline; }
+-.cellbtn { border: 0; background: none; padding: 0; min-width: 36px; min-height: 36px; margin: -8px 0; font: inherit; font-size: 1.1em; color: var(--muted); cursor: pointer; }
++.cellbtn { border: 0; background: none; padding: 0; min-width: 40px; min-height: 36px; margin: -8px 0; font: inherit; font-size: 1.1em; color: var(--muted); cursor: pointer; }
+ .cellbtn.on { color: var(--warn); }
+ tr.me td { background: var(--card-2); }
+-/* 右邊淡出：提示還可以往右滑（驗收 5） */
+-.stick { mask-image: linear-gradient(90deg, #000 92%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); }
+-.stick th:nth-child(1), .stick td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--card); width: 2em; min-width: 2em; }
+-.stick th:nth-child(2), .stick td:nth-child(2) { position: sticky; left: 2em; z-index: 2; background: var(--card);
+-  box-shadow: 1px 0 0 var(--line); min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
+-.stick th:nth-child(1), .stick th:nth-child(2) { z-index: 3; }
++/* 右邊還有欄位才淡出，捲到底就沒有 */
++.wide:not(.end) { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
++/* 橫向捲動時看得出是哪一檔：第一欄固定；第一欄是 ☆ 的表連股票一起固定。☆ 欄寬寫死，股票那欄才剛好接在它右邊 */
++th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; background: var(--card); }
++.two th:first-child, .two td:first-child { width: 40px; min-width: 40px; max-width: 40px; padding-left: 0; padding-right: 0; }
++.two th:nth-child(2), .two td:nth-child(2) { position: sticky; left: 40px; z-index: 2; background: var(--card);
++  min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
++.wide:not(.two) td:first-child, .wide:not(.two) th:first-child, .wide.two td:nth-child(2), .wide.two th:nth-child(2) { box-shadow: 1px 0 0 var(--line); }
+ tr.me td.l { background: var(--card-2); }
++@media (max-width: 600px) {
++  .xs { display: none; }
++  .st:not(.two) td:first-child { max-width: 9.5em; white-space: normal; word-break: keep-all; }
++}
+ .more { margin-top: 8px; }
+ </style>
+diff --git a/frontend/src/components/market/TabBar.vue b/frontend/src/components/market/TabBar.vue
+new file mode 100644
+index 0000000..05d5d55
+--- /dev/null
++++ b/frontend/src/components/market/TabBar.vue
+@@ -0,0 +1,42 @@
++<template>
++  <div ref="el" class="tabbar" :class="{ fade }">
++    <NTabs :value="value" type="line" @update:value="(v) => $emit('update:value', v)">
++      <NTab v-for="t in tabs" :key="t[0]" :name="t[0]">{{ t[1] }}<span v-if="t[2] != null" class="cnt">{{ t[2] }}</span></NTab>
++    </NTabs>
++  </div>
++</template>
++
++<script setup>
++// 頁面層的分頁列（市場、選股）：手機放不下就左右滑，選中的那個捲進畫面，右邊還有才淡出
++import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
++import { NTab, NTabs } from "naive-ui";
++
++const props = defineProps({ value: { type: String, required: true }, tabs: { type: Array, required: true } }); // tabs：[[名字, 顯示文字, 數量?], ...]
++defineEmits(["update:value"]);
++const el = ref(null);
++const fade = ref(false);
++let box, ro;
++function measure() { fade.value = box.scrollLeft + box.clientWidth < box.scrollWidth - 2; }
++function reveal(behavior) {
++  const on = el.value?.querySelector(".n-tabs-tab--active");
++  if (!on) return;
++  const a = on.getBoundingClientRect(), b = box.getBoundingClientRect();
++  box.scrollBy({ left: a.left - b.left - (b.width - a.width) / 2, behavior });
++}
++onMounted(() => {
++  box = el.value.querySelector(".v-x-scroll");
++  if (!box) return;
++  box.addEventListener("scroll", measure, { passive: true });
++  ro = new ResizeObserver(measure);
++  ro.observe(box);
++  reveal("auto");
++});
++onUnmounted(() => ro && ro.disconnect());
++watch(() => props.value, () => nextTick(() => box && reveal("smooth")));
++</script>
++
++<style scoped>
++.tabbar { margin-bottom: 12px; }
++.fade { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
++.cnt { margin-left: 4px; font-size: var(--fs-micro); color: var(--muted); }
++</style>
+diff --git a/frontend/src/components/market/data.js b/frontend/src/components/market/data.js
+index 9e0c42a..c2da096 100644
+--- a/frontend/src/components/market/data.js
++++ b/frontend/src/components/market/data.js
+@@ -21,21 +21,33 @@ export function getScreener() {
+ // 自選股：存在網站上，換手機、電腦都看得到；可以分好幾組（使用者 12/22）
+ // watch.ids＝現在選的那一組（☆ 加進、移出的也是這一組）；選哪一組記在這台裝置
+ export const watch = reactive({
+-  lists: [], cur: 0, loaded: false,
++  lists: [], cur: 0, loaded: false, failed: false, // failed＝讀不到（跟「還沒有自選股」分開說）
+   get ids() { return this.lists[this.cur]?.ids || []; },
+   get name() { return this.lists[this.cur]?.name || ""; },
+ });
+ let watchPromise = null;
++onFresh(() => { watchPromise = null; });
+ const CUR_KEY = "watch_cur";
++let server = []; // 最後一次從網站讀到的
+ function setLists(lists) {
+-  watch.lists = lists;
++  const same = watch.name ? lists.findIndex((l) => l.name === watch.name) : -1; // 別台裝置加減組之後，還是停在同一組
+   const saved = Number(localStorage.getItem(CUR_KEY) || 0);
+-  watch.cur = Math.min(Math.max(0, watch.cur || saved), lists.length - 1);
++  watch.lists = lists;
++  watch.cur = same >= 0 ? same : Math.min(Math.max(0, watch.cur || saved), lists.length - 1);
++}
++// 讀和存都排隊一個一個來：慢回來的舊清單才不會蓋掉剛存好的
++let queue = Promise.resolve();
++let waiting = 0; // 還沒存完的有幾個；存完之前畫面照改好的樣子顯示
++const enqueue = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
++async function read() {
++  server = (await api.get("/watchlists")).lists;
++  if (!watch.loaded || !waiting) setLists(server);
++  watch.loaded = true;
++  watch.failed = false;
+ }
+ export function loadWatch() {
+   if (!watchPromise) {
+-    watchPromise = api.get("/watchlists").then((w) => { setLists(w.lists); watch.loaded = true; })
+-      .catch((e) => { watchPromise = null; throw e; });
++    watchPromise = enqueue(read).catch((e) => { watchPromise = null; watch.failed = true; throw e; });
+   }
+   return watchPromise;
+ }
+@@ -43,34 +55,54 @@ export function pickList(i) {
+   watch.cur = i;
+   try { localStorage.setItem(CUR_KEY, String(i)); } catch { /* 略過 */ }
+ }
+-async function save(next) {
+-  const before = watch.lists;
+-  watch.lists = next;
+-  try { setLists((await api.put("/watchlists", { lists: next })).lists); }
+-  catch (e) { watch.lists = before; throw e; }
++// 存之前先重讀，再把「這次的改動」套上去：畫面上的清單可能是舊的，整包蓋回去會把別台裝置加的弄丟。
++// change(清單) → 新清單
++function save(change) {
++  if (watch.loaded) watch.lists = change(watch.lists);
++  waiting += 1;
++  return enqueue(async () => {
++    try {
++      await read();
++      server = (await api.put("/watchlists", { lists: change(server) })).lists;
++    } finally {
++      waiting -= 1;
++      if (!waiting && watch.loaded) setLists(server);
++    }
++  });
+ }
++// 改某一組：用組名找，不用第幾個（別台裝置可能加減過組）
++const edit = (name, fn) => (lists) => {
++  if (name && !lists.some((l) => l.name === name)) throw new Error(`「${name}」這組已經在別台裝置改名或刪掉了`);
++  return lists.flatMap((l, i) => ((name ? l.name === name : i === watch.cur) ? fn(l) : [l]));
++};
+ export function toggleWatch(id) {
+-  const next = watch.lists.map((l, i) => (i !== watch.cur ? l
+-    : { ...l, ids: l.ids.includes(id) ? l.ids.filter((x) => x !== id) : [...l.ids, id] }));
+-  return save(next);
++  const add = !watch.ids.includes(id); // 照使用者看到的 ☆／★ 決定加還是拿掉
++  return save(edit(watch.name, (l) => [{ ...l, ids: [...l.ids.filter((x) => x !== id), ...(add ? [id] : [])] }]));
+ }
+ // 這檔在哪幾組
+ export const groupsOf = (id) => watch.lists.filter((l) => l.ids.includes(id)).map((l) => l.name);
+ export async function addList(name) {
+   const n = String(name || "").trim();
+   if (!n) return;
+-  if (watch.lists.some((l) => l.name === n)) throw new Error("已經有這個組名");
+-  await save([...watch.lists, { name: n, ids: [] }]);
+-  pickList(watch.lists.length - 1);
++  await save((lists) => {
++    if (lists.some((l) => l.name === n)) throw new Error("已經有這個組名");
++    return [...lists, { name: n, ids: [] }];
++  });
++  pickList(watch.lists.findIndex((l) => l.name === n));
+ }
+ export async function renameList(i, name) {
+-  const n = String(name || "").trim();
+-  if (!n || watch.lists.some((l, k) => k !== i && l.name === n)) throw new Error("組名不能空白或重複");
+-  await save(watch.lists.map((l, k) => (k === i ? { ...l, name: n } : l)));
++  const n = String(name || "").trim(), old = watch.lists[i].name;
++  await save((lists) => {
++    if (!n || lists.some((l) => l.name !== old && l.name === n)) throw new Error("組名不能空白或重複");
++    return edit(old, (l) => [{ ...l, name: n }])(lists);
++  });
+ }
+ export async function removeList(i) {
+-  if (watch.lists.length <= 1) throw new Error("至少要留一組");
+-  await save(watch.lists.filter((_, k) => k !== i));
++  const old = watch.lists[i].name;
++  await save((lists) => {
++    if (lists.length <= 1) throw new Error("至少要留一組");
++    return edit(old, () => [])(lists);
++  });
+   pickList(Math.max(0, Math.min(watch.cur, watch.lists.length - 1)));
+ }
+ 
+diff --git a/frontend/src/components/market/sort.js b/frontend/src/components/market/sort.js
+new file mode 100644
+index 0000000..b38e1e5
+--- /dev/null
++++ b/frontend/src/components/market/sort.js
+@@ -0,0 +1,7 @@
++// 表格排序（SortTable 用）：dir 1 由小到大、-1 由大到小；沒資料的不管哪個方向都放最後
++const empty = (x) => x == null || x === "" || Number.isNaN(x);
++export function sortRows(rows, col, dir) {
++  const v = (r) => { const x = col.g(r); return typeof x === "boolean" ? +x : x; };
++  const cmp = col.s ? (a, b) => String(a).localeCompare(String(b), "zh-TW") : (a, b) => a - b;
++  return rows.map((r) => [v(r), r]).sort(([a], [b]) => (empty(a) || empty(b) ? empty(a) - empty(b) : dir * cmp(a, b))).map((x) => x[1]);
++}
+diff --git a/frontend/src/components/market/tap.js b/frontend/src/components/market/tap.js
+new file mode 100644
+index 0000000..8c8b6ca
+--- /dev/null
++++ b/frontend/src/components/market/tap.js
+@@ -0,0 +1,10 @@
++// 圖上的數字框：手機點一下就出現，點別的地方才收（手指放開不收）；滑鼠照舊，移開就收。
++// 點用 click 不用 pointerdown：手指按著圖往下捲頁面時才不會閃一下數字框。
++import { onMounted, onUnmounted } from "vue";
++
++export const isTouch = (e) => e.pointerType === "touch";
++export function useTapAway(box, close) {
++  const away = (e) => { if (!box.value?.contains(e.target)) close(); };
++  onMounted(() => document.addEventListener("pointerdown", away));
++  onUnmounted(() => document.removeEventListener("pointerdown", away));
++}
+diff --git a/frontend/src/stocks.js b/frontend/src/stocks.js
+new file mode 100644
+index 0000000..5d9dae0
+--- /dev/null
++++ b/frontend/src/stocks.js
+@@ -0,0 +1,10 @@
++// 打的字 → 哪一檔（合併時以 a 的 stocks.js 為準，這份只是最小版）
++import { api } from "./api.js";
++
++export async function resolveStock(text) {
++  const t = String(text || "").normalize("NFKC").trim();
++  if (!t) return null;
++  const found = await api.get(`/stocks?q=${encodeURIComponent(t.toUpperCase())}`);
++  const hit = found.find((s) => s.stock_id.toUpperCase() === t.toUpperCase() || s.name === t) || (found.length === 1 ? found[0] : null);
++  return hit ? { stock_id: hit.stock_id, name: hit.name || "" } : null;
++}
+diff --git a/frontend/src/views/MarketView.vue b/frontend/src/views/MarketView.vue
+index b38d4ff..86cfa3b 100644
+--- a/frontend/src/views/MarketView.vue
++++ b/frontend/src/views/MarketView.vue
+@@ -2,23 +2,23 @@
+   <Loading v-if="loading" />
+   <div v-else-if="error" class="card error">讀不到市場資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
+   <div v-else class="mk" :class="{ 'show-why': explain.on }">
++    <!-- 分頁列放最上面（跟「我的」一樣）：只有總覽有大標題那句話和今天卡，換分頁時這一排才不會跳 -->
++    <TabBar :value="tab" :tabs="tabs" aria-label="儀表板分頁" @update:value="go" />
+     <header class="head">
+-      <h1>{{ headline }}</h1>
++      <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
+       <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
+       <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
+         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
+     </header>
+     <StaleNote :date="D.date" what="市場資料" />
+     <!-- 今天卡（審查 M1）：今天有沒有要你看的事，點了到「今天要做的事」。網站不對你的真錢出買賣建議，這裡不會有買賣。 -->
+-    <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
+-      <strong>{{ todo.headline }}</strong>
+-      <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
+-      <span class="muted">看今天要做的事 →</span>
+-    </RouterLink>
+-
+-    <NTabs :value="tab" type="line" size="medium" class="ntabs" aria-label="儀表板分頁" @update:value="go">
+-      <NTab v-for="t in tabs" :key="t[0]" :name="t[0]">{{ t[1] }}</NTab>
+-    </NTabs>
++    <template v-if="tab === 'ov'">
++      <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
++        <strong>{{ todo.headline }}</strong>
++        <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
++        <span class="muted">看今天要做的事 →</span>
++      </RouterLink>
++    </template>
+ 
+     <!-- 總覽 -->
+     <section v-if="tab === 'ov'">
+@@ -44,7 +44,7 @@
+             <NTab v-for="o in evOpts" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab>
+           </NTabs>
+           <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
+-          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)']]" />
++          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)', true]]" />
+           <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
+             :series="[{ n: '加權指數', c: 'var(--c1)', v: EV.taiex }, { n: '一般股票（中位數）', c: 'var(--c2)', v: EV.median }, { n: '等權平均', c: 'var(--c5)', v: EV.mean, sw: 1.5, dash: '4 3' }]" />
+           <p class="muted small">{{ evOpts.find((o) => o[0] === evDays)[1] }}：加權 <span :class="cls(last(EV.taiex) - 100)">{{ S(last(EV.taiex) - 100, 1) }}%</span>、一般股票 <span :class="cls(last(EV.median) - 100)">{{ S(last(EV.median) - 100, 1) }}%</span>、等權平均 <span :class="cls(last(EV.mean) - 100)">{{ S(last(EV.mean) - 100, 1) }}%</span></p>
+@@ -90,7 +90,7 @@
+           <LineBars :dates="D.dates" :yfmt="pctAxis" :tfmt="pct0"
+             :series="[{ n: '加權指數', c: 'var(--c1)', v: D.vol.taiex_20d }, { n: '個股中位數', c: 'var(--c2)', v: D.vol.median_stock_20d }]" /></div>
+       </div>
+-      <div class="card"><h3>燈號的四個分項</h3><p class="why">「我的操作」頁燈號背後的計算，拆開來看比綜合分數有用。</p>
++      <div class="card"><h3>大盤強弱的四個分項</h3>
+         <Legend :items="[['趨勢', 'var(--c1)'], ['寬度', 'var(--c2)'], ['強勢股比例', 'var(--c3)'], ['寬度動能', 'var(--c5)']]" />
+         <LineBars :dates="D.dates" :lo="0" :hi="100" :extra="(i) => `綜合分數 ${N(D.regime.score[i], 1)}`"
+           :series="[{ n: '趨勢', c: 'var(--c1)', v: D.regime.trend }, { n: '寬度', c: 'var(--c2)', v: D.regime.breadth }, { n: '強勢股比例', c: 'var(--c3)', v: D.regime.uptrend }, { n: '寬度動能', c: 'var(--c5)', v: D.regime.breadth_momentum, sw: 1.5 }]" /></div>
+@@ -100,10 +100,10 @@
+     <section v-if="tab === 'sec'">
+       <div v-if="D.indices && D.indices.length" class="card"><h3>證交所類股指數</h3>
+         <p class="why">官方類股指數（上市）。5 日、20 日要等資料存滿才有。</p>
+-        <SortTable :cols="idxCols" :rows="D.indices" :sort="2" max-height="360px" /></div>
++        <SortTable :cols="idxCols" :rows="D.indices" :sort="2" :limit="12" unit="類" /></div>
+       <div class="card"><h3>類股表</h3>
+         <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「vs 20 日」大於 1 是資金正在流進來。點欄位名稱排序。</p>
+-        <SortTable :cols="secCols" :rows="D.sectors" :sort="8" max-height="560px" /></div>
++        <SortTable :cols="secCols" :rows="D.sectors" :sort="1" :limit="12" unit="類" /></div>
+       <div class="card"><h3>全部類股熱圖</h3>
+         <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
+     </section>
+@@ -132,7 +132,7 @@
+           <SortTable :cols="streakCols" :rows="F.trust_streaks" :sort="2" /></div>
+         <div class="card"><h3>投信近 5 日買超前 10（億元）</h3><SortTable :cols="flowCols" :rows="F.top_trust_buy_5d" /></div>
+       </div>
+-      <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" max-height="480px" /></div>
++      <div class="card"><h3>法人買賣超依類股（億元）</h3><SortTable :cols="flIndCols" :rows="flInd" :sort="1" :limit="12" unit="類" /></div>
+     </section>
+ 
+     <!-- 籌碼：期貨、選擇權、融資、借券 -->
+@@ -232,7 +232,7 @@
+       </div>
+       <div class="card"><h3>強勢股：近半年漲最多、成交量夠的股票</h3>
+         <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還站在 50 日線上。產業分布：{{ leaderMix }}。強勢股集中的產業就是這一輪的主流。</p>
+-        <SortTable :cols="[...mvBase, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="D.leaders.top" :sort="4" max-height="480px" /></div>
++        <SortTable :cols="[...mvBase, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="D.leaders.top" :sort="4" :limit="12" /></div>
+     </section>
+ 
+     <!-- 月營收 -->
+@@ -249,12 +249,12 @@
+         </div>
+         <div class="grid2">
+           <div class="card"><h3>各產業營收年增</h3><p class="why">年增為正的公司比例，看得出景氣是全面還是只有少數公司。</p>
+-            <SortTable :cols="revIndCols" :rows="R.by_ind" :sort="2" max-height="480px" /></div>
++            <SortTable :cols="revIndCols" :rows="R.by_ind" :sort="2" :limit="12" unit="類" /></div>
+           <div class="card"><h3>營收創 12 個月新高</h3><p class="why">右欄是股價近 20 日表現，看市場反應了沒。已排除去年同月營收太小的公司。</p>
+-            <SortTable :cols="revCols" :rows="R.highs" :sort="3" max-height="480px" /></div>
++            <SortTable :cols="revCols" :rows="R.highs" :sort="3" :limit="12" /></div>
+         </div>
+         <div class="card"><h3>營收加速最多</h3><p class="why">近一個月年增減掉前三個月平均年增。已排除去年同月營收太小、年增動輒幾千 % 的公司。</p>
+-          <SortTable :cols="revAccCols" :rows="R.accel_top" :sort="5" max-height="480px" /></div>
++          <SortTable :cols="revAccCols" :rows="R.accel_top" :sort="5" :limit="12" /></div>
+       </template>
+       <p v-else class="card muted">還沒有月營收資料。</p>
+     </section>
+@@ -297,16 +297,8 @@
+           <li>成交值、寬度、新高新低都只算普通股（不含 ETF）。52 週新高＝上市滿 250 個交易日、收盤（還原）創近 250 天新高，和選股表「距 52 週高」同一個算法。</li>
+           <li>「加權指數 vs 一般股票」：基期那天已上市、之前 20 天日均成交值 2,000 萬以上的普通股，每檔各自抱到今天的報酬取中位數；之後才上市的不算，中途下市的停在最後一天。</li>
+           <li>三大法人從 2026-12-17 起才是全市場；月營收每月 10 日前後陸續公布，網站每天補抓，收到的家數不到上個月的 95% 會標「還沒收齊」。</li>
+-          <li>這頁的數字算好時間：{{ D.computed_at ? D.computed_at.replace("T", " ").slice(0, 16) + " UTC" : "—" }}。</li>
++          <li>這頁的數字算好時間：{{ twTime(D.computed_at) }}。</li>
+         </ul></div>
+-      <div class="card"><h3>還沒有、之後可以加的資料</h3>
+-        <ol class="list">
+-          <li>費城半導體指數、台積電 ADR 溢價、VIX、美元兌台幣、美國 10 年債殖利率</li>
+-          <li>券商分點進出（FinMind 要付費等級、證交所網站有驗證碼，目前抓不到）</li>
+-          <li>本益比、股價淨值比、殖利率（可以算各產業評價的歷史位置）</li>
+-          <li>外資持股比例</li>
+-          <li>季報 EPS、毛利率</li>
+-        </ol></div>
+     </section>
+       <Terms :keys="['年化', '年化波動', '融資', '融券', '借券', '騰落線', 'McClellan', '200 日線']" />
+   </div>
+@@ -322,6 +314,7 @@ import { loadTodo } from "../todo.js";
+ import Loading from "../components/Loading.vue";
+ import LineBars from "../components/market/LineBars.vue";
+ import SortTable from "../components/market/SortTable.vue";
++import TabBar from "../components/market/TabBar.vue";
+ import HeatMap from "../components/market/HeatMap.vue";
+ import Scatter from "../components/market/Scatter.vue";
+ import Few from "../components/market/Few.vue";
+@@ -409,6 +402,8 @@ const headline = computed(() => {
+ });
+ const leaderMix = computed(() => Object.entries(D.value.leaders.mix).slice(0, 5).map(([k, v]) => `${k} ${v}`).join("、"));
+ const flInd = computed(() => Object.entries(D.value.flows_by_ind).map(([ind, v]) => ({ ind, ...v })));
++// 算好的時間存的是 UTC，畫面寫台灣時間
++const twTime = (s) => (s ? new Date(s).toLocaleString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 16) : "—");
+ const ym = (m) => `${String(m).slice(0, 4)} 年 ${+String(m).slice(4)} 月`;
+ 
+ const flow = ref("foreign");
+@@ -431,15 +426,15 @@ const absAxis = (v) => N(Math.abs(v), 0);
+ const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], [S(x[k][1], 1), cls(x[k][1])]];
+ const secCols = [
+   { h: "類股", l: 1, g: (x) => x.ind },
+-  { h: "檔數", g: (x) => x.n },
++  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
++  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
+   { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") },
+   { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") },
+   { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
+   { h: "60 日 %", g: (x) => x.r60[0], f: two("r60") },
+   { h: "站上 50 日 %", g: (x) => x.above50, f: (v) => N(v, 0) },
+   { h: "新高 / 新低", g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` },
+-  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
+-  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
++  { h: "檔數", g: (x) => x.n },
+ ];
+ const idxCols = [
+   { h: "類股指數", l: 1, g: (x) => x.name },
+@@ -449,19 +444,19 @@ const idxCols = [
+   { h: "20 日 %", g: (x) => x.r20, f: (v) => S(v, 1), c: cls },
+ ];
+ const flowCols = [{ h: "股票", l: 1, g: stock }, { h: "億元", g: (x) => x.v, f: (v) => S(v, 1), c: cls }];
+-const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
++const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+   { h: "連買天數", g: (x) => x.days }, { h: "近 5 日（億）", g: (x) => x.v5, f: (v) => N(v, 1) }];
+ const flIndCols = [{ h: "類股", l: 1, g: (x) => x.ind },
+   ...[["外資 1 日", "f1"], ["投信 1 日", "t1"], ["外資 5 日", "f5"], ["投信 5 日", "t5"]].map(([h2, k]) => ({ h: h2, g: (x) => x[k], f: (v) => S(v, 1), c: cls }))];
+ const mvBase = [
+-  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
++  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+   { h: "收盤", g: (x) => x.close, f: (v) => N(v, v < 100 ? 2 : 1) },
+   { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
+ ];
+-const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
++const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.ld5, f: (v) => S(v, 0) },
+   { h: "餘額（張）", g: (x) => x.lb, f: (v) => N(v, 0) }];
+-const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, g: (x) => x.ind },
++const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.md5, f: (v) => S(v, 0) },
+   { h: "5 日 %", g: (x) => x.mp5, f: (v) => S(v, 1) }];
+ const toCol = { h: "成交值（億）", g: (x) => x.to, f: (v) => N(v, 1) };
+@@ -472,7 +467,7 @@ const revIndCols = [
+   { h: "年增為正 %", g: (x) => x.pos_pct, f: (v) => N(v, 0) }, { h: "創高家數", g: (x) => x.high12 },
+ ];
+ const revCols = [
+-  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, g: (x) => x.ind },
++  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, xs: 1, g: (x) => x.ind },
+   { h: "營收（億）", g: (x) => x.rev, f: (v) => N(v, 1) }, { h: "年增 %", g: (x) => x.yoy, f: yo, c: cls },
+   { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "股價 20 日 %", g: (x) => x.ret20, f: yo, c: cls },
+ ];
+diff --git a/frontend/src/views/ScreenView.vue b/frontend/src/views/ScreenView.vue
+index 700d8bc..af504a5 100644
+--- a/frontend/src/views/ScreenView.vue
++++ b/frontend/src/views/ScreenView.vue
+@@ -8,11 +8,9 @@
+     </header>
+     <StaleNote :date="S0.date" what="選股表" />
+ 
+-    <NTabs :value="preset" type="line" class="ntabs" aria-label="篩選" @update:value="(k) => setQ({ p: k })">
+-      <NTab v-for="p in presets" :key="p.k" :name="p.k">{{ p.n }}<span v-if="p.k === 'watch'" class="cnt">{{ watch.ids.length }}</span></NTab>
+-    </NTabs>
++    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? watch.ids.length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
+     <WatchGroups v-if="preset === 'watch'" />
+-    <p class="why">{{ current.why }}</p>
++    <p v-if="current.why" class="why">{{ current.why }}</p>
+     <p v-if="caveat" class="why warn">{{ caveat }}</p>
+ 
+     <div class="filters">
+@@ -21,8 +19,10 @@
+         class="fq" aria-label="代號或名稱" />
+       <NSelect v-model:value="inds" :options="indOptions" multiple filterable clearable max-tag-count="responsive" placeholder="全部產業（可多選）"
+         class="fsel" aria-label="產業" />
+-      <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
+-      <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
++      <template v-if="!current.any">
++        <NCheckbox v-model:checked="liquidOnly">只看日均成交 5,000 萬以上</NCheckbox>
++        <NCheckbox v-model:checked="withEtf">含 ETF</NCheckbox>
++      </template>
+     </div>
+ 
+     <div class="card">
+@@ -33,14 +33,16 @@
+         <span class="count muted">{{ N(rows.length, 0) }} 檔
+           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
+       </nav>
+-      <p v-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+-      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" sticky :compact="phone && !allCols"
++      <p v-if="preset === 'watch' && !watch.loaded" />
++      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
++      <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
+         :row-key="(r) => r.id" />
++      <p v-if="view === 'cr'" class="muted small">信用資料是 {{ S0.credit_date || "—" }} 的。</p>
+     </div>
+-    <p class="muted small">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
++    <details class="card muted small howto"><summary>這些欄位怎麼算</summary><p>RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距 52 週高、均線都用還原權值的價格；距 52 週高只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
+       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
+       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
+-      信用欄是 {{ S0.credit_date || "—" }} 的融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
++      信用欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p></details>
+       <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" />
+   </div>
+ </template>
+@@ -54,6 +56,7 @@ import Loading from "../components/Loading.vue";
+ import StaleNote from "../components/StaleNote.vue";
+ import WatchGroups from "../components/WatchGroups.vue";
+ import SortTable from "../components/market/SortTable.vue";
++import TabBar from "../components/market/TabBar.vue";
+ import { N, S, cls } from "../components/market/fmt.js";
+ import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
+ import { accumText, revenueText } from "../freshness.js";
+@@ -72,8 +75,8 @@ async function load() {
+ onMounted(load);
+ 
+ const presets = [
+-  { k: "all", n: "全部", why: "所有上市櫃普通股，可以點欄位名稱排序。", f: () => true, sort: "to" },
+-  { k: "watch", n: "★ 自選", why: "你加的自選股，上面可以切換不同組。", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
++  { k: "all", n: "全部", f: () => true, sort: "to" },
++  { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
+   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
+   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
+   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
+@@ -84,7 +87,7 @@ const presets = [
+   { k: "squeeze", n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
+   { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
+   { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
+-  { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20" },
++  { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20", asc: true },
+ ];
+ const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
+ const current = computed(() => presets.find((p) => p.k === preset.value));
+@@ -104,6 +107,7 @@ const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.q
+ function setQ(x) {
+   const next = { ...route.query, ...x };
+   if (x.p) delete next.v; // 換篩選時改用那個篩選預設的欄位
++  history.replaceState({ ...history.state, table: null }, ""); // 換表就從頭看，不沿用上一張展開幾列
+   router.replace({ query: next });
+ }
+ 
+@@ -112,7 +116,8 @@ const inds = ref(route.query.ind ? [String(route.query.ind)] : []);
+ const liquidOnly = ref(true);
+ // 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
+ const withEtf = ref(!!route.query.etf);
+-vwatch(preset, (p) => { if (p === "watch") liquidOnly.value = false; });
++// 指定的股票只在那個篩選有效：帶到別的篩選，會被當成符合那邊的條件
++vwatch(preset, () => { picks.value = []; });
+ 
+ const indOptions = computed(() => industries.value.map((g) => ({ label: g, value: g })));
+ const industries = computed(() => [...new Set(S0.value.rows.filter((r) => withEtf.value || !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
+@@ -139,7 +144,7 @@ const colsBy = {
+     { ...pc("r60", "60 日 %"), more: true }, { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
+     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
+     { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
+-    { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
++    { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
+     { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
+     { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
+@@ -147,7 +152,7 @@ const colsBy = {
+   flow: [
+     pc("f5", "外資 5 日", 2), { ...pc("f20", "外資 20 日", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
+     pc("t5", "投信 5 日", 2), { ...pc("t20", "投信 20 日", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
+-    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
++    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
+   ],
+   cr: [
+     { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),
+@@ -190,7 +195,9 @@ const sortCol = computed(() => {
+ .count { margin-left: auto; align-self: center; padding-right: 4px; }
+ .allcols { margin-left: 8px; font-size: var(--fs-small); }
+ @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }
+-.cnt { margin-left: 4px; font-size: var(--fs-micro); color: var(--muted); }
++.howto { line-height: 1.6; }
++.howto summary { cursor: pointer; }
++.howto p { margin: 8px 0 0; }
+ .small { font-size: var(--fs-micro); }
+ .warn { color: var(--warn); }
+ </style>
+diff --git a/frontend/src/views/StockView.vue b/frontend/src/views/StockView.vue
+index f9962fb..6cd51f6 100644
+--- a/frontend/src/views/StockView.vue
++++ b/frontend/src/views/StockView.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <div class="mk stockpage" :class="{ 'show-why': more }">
+     <form class="find" role="search" @submit.prevent="jump()">
+-      <StockPicker v-model="q" label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
++      <StockPicker v-model="q" clear-after label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
+       <NButton type="primary" attr-type="submit" aria-label="看這檔" class="gobtn"><Icon name="search" /></NButton>
+     </form>
+ 
+@@ -10,11 +10,11 @@
+       <div class="card">
+         <h3>自選股</h3>
+         <WatchGroups />
+-        <p class="why">在選股表或個股頁點 ☆ 加進現在這一組。數字是最近一個交易日收盤。</p>
+-        <Loading v-if="!scr && !scrErr" />
++        <template v-if="!watch.loaded" />
++        <Loading v-else-if="!scr && !scrErr" />
+         <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
+         <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+-        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" :row-key="(r) => r.id" />
++        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
+       </div>
+     </template>
+ 
+@@ -38,16 +38,16 @@
+         <p v-if="D.attention" class="attn small" :class="{ unknown: D.attention_status === 'unknown' }">{{ D.attention }}</p>
+ 
+         <div class="summary">
+-          <!-- 你持有這檔：市值和賺賠大字，股數和成本小字（使用者 12/22：個股頁先看到自己的） -->
++          <!-- 你持有這檔：市值和賺賠大字，股數和均價小字（使用者 12/22：個股頁先看到自己的） -->
+           <RouterLink v-if="mine" to="/holdings" class="card mine">
+             <span class="muted small">你持有</span>
+             <div class="mline"><strong class="num">NT${{ Math.round(mine.value).toLocaleString("zh-TW") }}</strong>
+               <span v-if="mine.pnl != null" class="pill num" :class="mine.pnl > 0 ? 'pos' : mine.pnl < 0 ? 'neg' : 'zero'">{{ signedMoney(mine.pnl) }}（{{ S(mine.ret * 100, 1) }}%）</span></div>
+-            <span class="muted small num">{{ sharesText(mine.shares) }}・成本 {{ N(mine.cost, 2) }}</span>
++            <span class="muted small num">{{ sharesText(mine.shares) }}・均價 {{ N(mine.cost, 2) }}</span>
+           </RouterLink>
+ 
+           <div class="card state">
+-            <p class="sline"><strong>{{ trend.word }}</strong><span v-for="x in trend.bits" :key="x" class="bit">・{{ x }}</span></p>
++            <p class="sline"><strong>{{ trend.word }}</strong><span v-if="trend.bits.length">・</span><span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
+             <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成追蹤指數的兩倍，漲跌大約是指數的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於指數的兩倍。</p>
+             <p v-else-if="inverse" class="muted small">這是反向 ETF：每天重設成追蹤指數的反方向，指數跌它漲；每天重設會耗損，比較適合短期避險，不適合長期拿著。</p>
+             <div class="rets" role="list" aria-label="報酬">
+@@ -136,8 +136,8 @@
+ 
+           <section v-if="!isEtf && D.peers?.length" class="sec">
+             <h3>同產業比較：{{ D.ind }}</h3>
+-            <p class="why">同產業成交值最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></p>
+-            <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" max-height="60vh" />
++            <p class="why">同產業日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/screen', query: { ind: D.ind } }">在選股表看同產業</RouterLink></p>
++            <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" :limit="peerLimit" />
+           </section>
+           <p v-else-if="isEtf" class="small"><RouterLink :to="{ path: '/screen', query: { ind: 'ETF', etf: 1 } }">在選股表看其他 ETF</RouterLink></p>
+ 
+@@ -175,6 +175,7 @@ import WatchGroups from "../components/WatchGroups.vue";
+ import StockPicker from "../components/StockPicker.vue";
+ import { amounts, sharesText, signedMoney } from "../holdings.js";
+ import { loadSettings, settings } from "../settings.js";
++import { resolveStock } from "../stocks.js";
+ 
+ const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
+ // 「看更多」是這一頁自己的開關（不跟市場頁共用），打開時說明小字也一起出來
+@@ -183,13 +184,18 @@ const lines = ref(false);
+ const chartH = ref(typeof window !== "undefined" && window.innerWidth < 600 ? 200 : 260);
+ const route = useRoute();
+ const router = useRouter();
+-const id = computed(() => route.params.id || "");
++const id = computed(() => String(route.params.id || "").toUpperCase());
+ 
+ const q = ref("");
+-function jump(hit) {
+-  const sid = hit?.stock_id || q.value;
+-  if (!sid) return;
+-  router.push(`/stock/${String(sid).toUpperCase()}`);
++let jumps = 0;
++async function jump(hit) {
++  const text = hit ? "" : q.value.trim(), my = ++jumps;
++  if (!hit && !text) return;
++  const s = hit || await resolveStock(text).catch(() => null);
++  if (my !== jumps) return;
++  // 找不到的代號照樣去那一頁（那裡會說找不到）；找不到的名字留在框裡讓人改
++  if (!s && !/^[0-9A-Za-z.-]+$/.test(text)) { message.warning(`找不到「${text}」，點下面列出來的那一檔`); return; }
++  router.push(`/stock/${(s?.stock_id || text).toUpperCase()}`);
+   q.value = "";
+ }
+ // 你登記的這檔（同代號幾筆合起來）
+@@ -212,11 +218,14 @@ const D = ref(null);
+ // 美股代號（英文開頭）：不打 /api/stock（後端只有台股），直接說去哪裡看
+ const usId = computed(() => /^[A-Za-z]/.test(id.value || ""));
+ async function load() {
+-  if (!id.value || usId.value) { D.value = null; error.value = ""; return; }
+-  loading.value = true; error.value = ""; D.value = null;
+-  try { D.value = await api.get(`/stock/${encodeURIComponent(id.value)}`); }
+-  catch (e) { error.value = `讀不到 ${id.value}：${e.message}`; }
+-  finally { loading.value = false; }
++  const sid = id.value;
++  D.value = null; error.value = ""; loading.value = !!sid && !usId.value;
++  if (!loading.value) return;
++  // 換下一檔之後才回來的，整個不要：不然上一檔的股價會配到這一檔的持股
++  let r = null, err = "";
++  try { r = await api.get(`/stock/${encodeURIComponent(sid)}`); } catch (e) { err = `讀不到 ${sid}：${e.message}`; }
++  if (sid !== id.value) return;
++  D.value = r; error.value = err; loading.value = false;
+ }
+ vwatch(id, load);
+ 
+@@ -341,7 +350,7 @@ const peerCols = [
+   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` },
+   { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) },
+   { h: "20 日 %", g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
+-  { h: "成交值（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
++  { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
+   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
+   { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+@@ -349,6 +358,12 @@ const peerCols = [
+   { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
+ ];
+ 
++// 先列 12 檔；這一檔排在後面就多列到看得見它
++const peerLimit = computed(() => {
++  const mine = D.value.peers.find((r) => r.id === D.value.id);
++  return mine ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (mine.to ?? 0)).length) : 12;
++});
++
+ const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
+ const watchCols = [
+   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
+@@ -394,6 +409,6 @@ const watchCols = [
+ .morebox[open] > summary { margin-bottom: 12px; }
+ .sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+ .sec h3 { margin: 0 0 6px; }
+-.attn { margin: 4px 0 0; color: var(--warn, #d29922); }
++.attn { margin: 4px 0 10px; color: var(--warn, #d29922); }
+ .attn.unknown { color: var(--muted, #8b949e); }
+ </style>
+diff --git a/frontend/tests/night-c.test.js b/frontend/tests/night-c.test.js
+new file mode 100644
+index 0000000..f389a89
+--- /dev/null
++++ b/frontend/tests/night-c.test.js
+@@ -0,0 +1,61 @@
++// 12/24 走查後的修正：選股、個股、市場、圖表、表格
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { sortRows } from "../src/components/market/sort.js";
++
++const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
++
++test("表格排序：沒資料的不管升降都在最後", () => {
++  const rows = [{ v: 1 }, { v: null }, { v: -5 }, { v: NaN }, { v: 3 }, { v: undefined }];
++  const col = { g: (r) => r.v };
++  assert.deepEqual(sortRows(rows, col, 1).slice(0, 3).map((r) => r.v), [-5, 1, 3]);
++  assert.deepEqual(sortRows(rows, col, -1).slice(0, 3).map((r) => r.v), [3, 1, -5]);
++  assert.deepEqual(sortRows([{ v: "b" }, { v: "" }, { v: "a" }], { ...col, s: true }, 1).map((r) => r.v), ["a", "b", ""]);
++  assert.deepEqual(sortRows([{ v: false }, { v: true }], col, -1).map((r) => r.v), [true, false]);
++});
++
++test("自選股：存之前先重讀，別台裝置加的不會被蓋掉；讀不到就不送；連點幾下都存得到", async () => {
++  let server = [{ name: "我的自選", ids: ["2330"] }], down = false;
++  const puts = [];
++  globalThis.window ??= { location: {}, dispatchEvent() {} };
++  globalThis.localStorage ??= { getItem: () => null, setItem() {} };
++  globalThis.fetch = async (url, o = {}) => {
++    if (down) return new Response("{}", { status: 502 });
++    if (o.method === "PUT") { server = JSON.parse(o.body).lists; puts.push(server); }
++    return new Response(JSON.stringify({ lists: server }), { headers: { "content-type": "application/json" } });
++  };
++  const { loadWatch, removeList, toggleWatch, watch } = await import("../src/components/market/data.js");
++  down = true;
++  await assert.rejects(loadWatch());
++  assert.ok(watch.failed && !watch.loaded);
++  await assert.rejects(toggleWatch("0050"));
++  assert.equal(puts.length, 0); // 沒載入時不會送空的
++  down = false;
++  await loadWatch();
++  assert.ok(watch.loaded && !watch.failed);
++  // 電腦在這之間加了 0050 和一組新的
++  server = [{ name: "電腦新增的組", ids: ["2412"] }, { name: "我的自選", ids: ["2330", "0050"] }];
++  await Promise.all([toggleWatch("2317"), toggleWatch("2454"), toggleWatch("2330")]);
++  assert.deepEqual(server, [{ name: "電腦新增的組", ids: ["2412"] }, { name: "我的自選", ids: ["0050", "2317", "2454"] }]);
++  assert.equal(watch.name, "我的自選");
++  assert.deepEqual([...watch.ids], ["0050", "2317", "2454"]);
++  // 這一組在別台裝置被刪了：說清楚，不要存回去
++  server = [{ name: "電腦新增的組", ids: ["2412"] }];
++  await assert.rejects(toggleWatch("1101"), /已經在別台裝置改名或刪掉/);
++  assert.equal(server.length, 1);
++  assert.equal(watch.name, "電腦新增的組");
++  await assert.rejects(removeList(0), /至少要留一組/);
++});
++
++test("這一批的接線和用字", () => {
++  const screen = read("views/ScreenView.vue"), stock = read("views/StockView.vue"), market = read("views/MarketView.vue");
++  assert.match(screen, /k: "weak".*asc: true/);
++  assert.match(screen, /vwatch\(preset, \(\) => \{ picks\.value = \[\]; \}\)/);
++  assert.doesNotMatch(screen, /liquidOnly\.value = false/);
++  assert.doesNotMatch(screen + stock, /h: "成交值（億）"/); // 這兩頁的是 20 日平均
++  assert.match(stock, /if \(sid !== id\.value\) return;/);
++  assert.match(stock, /・均價 \{\{/);
++  assert.match(stock, /clear-after/);
++  assert.doesNotMatch(market, /我的操作|燈號的四個|還沒有、之後可以加|" UTC"|max-height/);
++});
+diff --git a/src/twswing/web/api.py b/src/twswing/web/api.py
+index 28f0271..1acfc44 100644
+--- a/src/twswing/web/api.py
++++ b/src/twswing/web/api.py
+@@ -1021,14 +1021,22 @@ def write_paper(body: PaperIn):
+ 
+ @app.get("/api/chart/{sid}", dependencies=[Depends(check_key)])
+ def chart(sid: str, days: int = 250):
++    """個股圖：開高低收和均線把分割、減資還原（和個股頁同一支 adjust_prices，不然 00631L 看起來從 500 跌到 22）。
++    除息不還原，K 線才是當天看得到的價格，沒分割的股票數字和原本一樣。箭頭只標日期、不帶價格，不受影響。"""
++    from twswing.data.adjust import PRICE_COLS, adjust_prices
++    sid = sid.upper()
+     e = engine()
+     since = (date.today() - timedelta(days=int(days * 1.5))).isoformat()
+     if db.is_us(sid):
+-        return us_chart(e, sid.upper(), since)
++        return us_chart(e, sid, since)
+     p = db.read_df(e, select(db.prices).where(db.prices.c.stock_id == sid).where(db.prices.c.date >= since)
+                    .order_by(db.prices.c.date))
+     if p.empty:
+         raise HTTPException(404, "找不到這檔股票的資料")
++    ca = db.corporate_actions.c
++    p = adjust_prices(p, db.read_df(e, select(db.corporate_actions).where(ca.stock_id == sid).where(ca.kind != "dividend")))
++    p[PRICE_COLS] = p[[f"adj_{k}" for k in PRICE_COLS]].to_numpy()
++    p = p.drop(columns=[f"adj_{k}" for k in PRICE_COLS])
+     picks = db.read_df(e, select(db.picks.c.date, db.picks.c.reason, db.picks.c.stop, db.picks.c.pattern,
+                                  db.picks.c.kind).where(db.picks.c.stock_id == sid))
+     # 只畫還在算的型態：規則（live）、模擬實驗（模擬）、ETF 那列標規則；移除的和讀不到狀態的不畫（sitenames.chart_signals）
+diff --git a/tests/test_night_c.py b/tests/test_night_c.py
+new file mode 100644
+index 0000000..3bb5a72
+--- /dev/null
++++ b/tests/test_night_c.py
+@@ -0,0 +1,54 @@
++"""12/24 走查：策略回測頁的個股圖要還原分割（00631L 以前看起來從 500 跌到 22）。"""
++from datetime import date, timedelta
++
++import pandas as pd
++import pytest
++from fastapi.testclient import TestClient
++
++from twswing.web import api, db
++
++
++@pytest.fixture()
++def client(tmp_path, monkeypatch):
++    eng = db.get_engine(f"sqlite:///{tmp_path / 'c.sqlite'}")
++    db.metadata.create_all(eng)
++    days = [(date.today() - timedelta(days=100 - i)).isoformat() for i in range(100)]
++    rows, acts = [], []
++    for sid, before in (("00631L", 440.0), ("2330", 20.0), ("1101", 20.0)):
++        for i, d in enumerate(days):
++            c = (before if i < 50 else 20.0) + (i % 5) * 0.1
++            rows.append({"stock_id": sid, "date": d, "open": c, "high": c + 0.5, "low": c - 0.5, "close": c,
++                         "volume": 1000, "turnover": 20000})
++    acts = [{"stock_id": "00631L", "date": days[50], "kind": "split", "before_price": 440.0, "after_price": 20.0},
++            {"stock_id": "2330", "date": days[50], "kind": "dividend", "before_price": 20.0, "after_price": 19.0}]
++    with eng.begin() as conn:
++        conn.execute(db.prices.insert(), rows)
++        conn.execute(db.corporate_actions.insert(), acts)
++        conn.execute(db.picks.insert(), [{"stock_id": "00631L", "date": days[40], "kind": "etf", "pattern": "etf",
++                                          "rank": 0, "close": 440.0}])
++    monkeypatch.setattr(api, "engine", lambda: eng)
++    monkeypatch.delenv("API_KEY", raising=False)
++    return TestClient(api.app), days
++
++
++def test_chart_adjusts_split(client):
++    c, days = client
++    got = c.get("/api/chart/00631l").json()  # 小寫也能開
++    b = pd.DataFrame(got["bars"])
++    assert len(b) == 100 and got["stock_id"] == "00631L"
++    assert b[["open", "high", "low", "close"]].max().max() < 22  # 沒有 440
++    assert b["ma20"].dropna().between(19, 21).all() and b["ma60"].dropna().between(19, 21).all()
++    assert b["close"].iloc[-1] == 20.4  # 最新價格就是現在的價格
++    assert not [k for k in b.columns if k.startswith("adj_")]
++    # 圖上的「規則」只標日期，還原之後那一天還在
++    assert [(s["date"], s["status"]) for s in got["signals"]] == [(days[40], "rule")]
++
++
++def test_chart_without_split_unchanged(client):
++    c, _ = client
++    a = c.get("/api/chart/2330").json()["bars"]  # 有除息、沒分割：價格是當天看得到的那個
++    b = c.get("/api/chart/1101").json()["bars"]
++    assert a == b
++    close = pd.Series([20.0 + (i % 5) * 0.1 for i in range(100)])
++    assert [x["close"] for x in a] == close.tolist()
++    assert a[-1]["ma20"] == pytest.approx(close.rolling(20).mean().iloc[-1])
