@@ -15,7 +15,8 @@
     "GITHUB_REPO": "lee-nowadays/tw-swing-lab"
   },
   "kv_namespaces": [
-    // 不填 id：第一次 wrangler deploy 會自動建好這個 KV（存登入授權和最近一次更新）
-    { "binding": "OAUTH_KV" }
+    // 存登入授權和最近一次更新。第一次部署自動建好的 tw-swing-lab-mcp-oauth-kv；不填 id 的話再部署會想重建一個而失敗。
+    // 這個 id 只是編號，不是密碼。換 Cloudflare 帳號時要拿掉或換成新的。
+    { "binding": "OAUTH_KV", "id": "33312bd109df42dc940e62a1ee199523" }
   ]
 }

@@ -51,13 +51,18 @@ npx wrangler login
 npx wrangler secret put SITE_PASSWORD     # 網站密碼
 npx wrangler secret put API_KEY           # 和 Cloudflare Pages 的 API_KEY 一樣
 npx wrangler secret put GITHUB_TOKEN      # 上面 GitHub 的 token
-npx wrangler deploy                       # 第一次會自動建好 KV
+npx wrangler deploy                       # KV 的 id 已寫在 wrangler.jsonc
 ```
 （`secret put` 在 Worker 還不存在時會先建一個空的 Worker，沒關係。）
 
 **只用瀏覽器：** Workers & Pages → Create → Import a repository → 選 `tw-swing-lab`，
-根目錄填 `mcp`，部署指令 `npx wrangler deploy`。建好後到這個 Worker 的 Settings → Variables and Secrets，
-加三個 Secret：`SITE_PASSWORD`、`API_KEY`、`GITHUB_TOKEN`，再重新部署一次。
+根目錄填 `mcp`，部署指令 `npx wrangler deploy`。**先等第一次建置成功**（打開 Worker 網址會看到「tw-swing-lab MCP：連接網址是 /mcp」），
+再到這個 Worker 的 Settings → Variables and Secrets，類型選 **Secret**，加 `SITE_PASSWORD`、`API_KEY`
+（要用 `run_daily_update` 才再加 `GITHUB_TOKEN`），按 Deploy。
+建置還沒完成就在網頁上改設定，可能會把範例的 Hello World 蓋回正式版；遇到時到 Deployments／Builds 重跑最新一次建置。
+
+KV（`OAUTH_KV`）用 `wrangler.jsonc` 裡的 id。換 Cloudflare 帳號時把 id 拿掉，第一次部署會自動建一個，
+再把新的 id 填回去；不填的話下一次部署會因為同名的 KV 已經存在而失敗。
 
 ### 3. Claude
 claude.ai → Customize → Connectors → Add custom connector，網址填 `MCP_RESOURCE` 那個網址，
