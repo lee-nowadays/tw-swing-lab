@@ -84,6 +84,7 @@ with w.page("phone") as p:
         return p.evaluate(TAP)
     for t in ("加買", "賣出", "其他"):
         w.attempt(p, "可點高度 持倉 " + t, lambda t=t: led(t))
+    w.attempt(p, "小分頁樣式", lambda: (w.go(p, "/?tab=ov"), p.evaluate("() => { let e = document.querySelector('.n-tabs-rail .n-tabs-tab:not(:empty)'); e = [...document.querySelectorAll('.n-tabs-rail .n-tabs-tab')].find((x) => x.innerText.trim()); const out = []; for (let i = 0; i < 5 && e; i++, e = e.parentElement) { const s = getComputedStyle(e); out.push([e.className, s.overflow, s.position, s.zIndex, Math.round(e.getBoundingClientRect().height)]); } return out; }"))[-1])
     w.attempt(p, "可點高度 今天更多", lambda: (w.go(p, "/today"), p.locator(".more > summary").click(), time.sleep(0.3), w.shot(p, "today-more"), p.evaluate(TAP))[-1])
     w.attempt(p, "可點高度 自選", lambda: (w.go(p, "/screen?p=watch"), w.shot(p, "watch", False), p.evaluate(TAP))[-1])
 

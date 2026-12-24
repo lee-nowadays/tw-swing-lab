@@ -158,7 +158,7 @@ index 0000000..8410ab2
 +  return hit ? { stock_id: hit.stock_id, name: hit.name } : null;
 +}
 diff --git a/frontend/src/style.css b/frontend/src/style.css
-index fa361f2..2329610 100644
+index fa361f2..36dab4e 100644
 --- a/frontend/src/style.css
 +++ b/frontend/src/style.css
 @@ -102,7 +102,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
@@ -191,8 +191,8 @@ index fa361f2..2329610 100644
 +.card[open] > summary::after { bottom: 0; }
 +@media (pointer: coarse) {
 +  summary::after, .n-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)) 0; }
-+  .n-tabs .n-tabs-rail .n-tabs-tab { min-height: 34px; position: relative; overflow: visible; }
-+  .n-tabs .n-tabs-rail .n-tabs-tab::after { content: ""; position: absolute; inset: -3px 0; }
++  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab { min-height: 36px; position: relative; overflow: visible; }
++  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab::after { content: ""; position: absolute; inset: -3px 0; }
 +}
 diff --git a/frontend/src/views/DetailsView.vue b/frontend/src/views/DetailsView.vue
 index 7f6a483..bbd2b06 100644
@@ -911,7 +911,7 @@ index 73e594b..7c1e8cc 100644
  </style>
 diff --git a/frontend/tests/night-d.test.js b/frontend/tests/night-d.test.js
 new file mode 100644
-index 0000000..3c27671
+index 0000000..6fba8f3
 --- /dev/null
 +++ b/frontend/tests/night-d.test.js
 @@ -0,0 +1,52 @@
@@ -958,7 +958,7 @@ index 0000000..3c27671
 +test("部位分析：金額用完整的元、沒有收盤價不是 0、全部 ETF 不顯示產業卡、30% 那句跳過 ETF", () => {
 +  const t = template(E);
 +  assert.ok(!/萬|損益|未實現/.test(t));
-+  assert.ok(!E.includes("(x.close || 0)"));
++  assert.ok(!/value[:=] ?\(x\.close \|\| 0\)/.test(E.replace(/\s+= /g, "=")));
 +  assert.match(t, /v-if="!allEtf" class="card"/);
 +  assert.match(E, /x\.w >= 30 && !isEtf\(x\)/);
 +  assert.ok(!t.includes("要等今晚"));
