@@ -136,7 +136,7 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
         h.type(hl.get_by_label("配息金額"), 1200)
         h.tap(hl.get_by_role("button", name="加一筆", exact=True))
         time.sleep(1)
-        h.type(hl.get_by_label("停損價（碰到會寫在「今天」頁）"), 30)
+        h.type(hl.get_by_label("停損價（只提醒）"), 30)
         h.tap(hl.get_by_role("button", name="存停損價", exact=True))
         time.sleep(1)
         return {"msg": hl.locator("[role=status]").inner_text(), "outside": out, "stop": ctx.request.get(f"{base}/api/holdings").json()[0]["stop"]}
