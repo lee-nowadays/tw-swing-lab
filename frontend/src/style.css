@@ -102,7 +102,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .n-date-picker .n-base-clear__placeholder .n-base-icon { color: var(--accent) !important; font-size: 18px; }
 
 /* 大螢幕整體放大一點（使用者 12/22：桌機左右空太多、字太小） */
-@media (min-width: 1600px) { html { font-size: 17px; } }
+@media (min-width: 1600px) { :root { font-size: 17px; } }
 
 /* 表單：每一欄上面有標題；手機兩欄，電腦照欄位多寡排，不拉滿整個畫面。
    觸控裝置字至少 16px，iPhone 點進欄位才不會自動放大畫面（使用者 12/24：操作卡手） */
@@ -111,4 +111,24 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .f > span { font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
 @media (pointer: coarse) {
   .f .n-input .n-input__input-el, .f .n-input .n-input__placeholder, .f .n-base-selection { font-size: 16px; }
+}
+
+/* 「我的」五頁的標題放同一個位置（左邊跟第一個分頁的字對齊），切頁時不會上下左右跳 */
+.mebar ~ :is(.head.head, .verdict.verdict), .mebar ~ :is(.mk, .paper) > .head.head { padding: 0 4px; align-items: flex-start; }
+.mebar ~ :is(.head.head, .verdict.verdict) h1, .mebar ~ :is(.mk, .paper) > .head.head h1 { margin: 0 0 4px; line-height: 28px; }
+.mebar ~ .paper > .head.head p { margin-inline: 0; }
+.mebar ~ .head.head { margin-bottom: 8px; }
+.mebar ~ .head .headbtns { margin-top: -8px; }
+dd { margin-left: 0; }
+
+/* 按得到的範圍放大，版面不變：看不見的 ::after 蓋在字外面。
+   展開的卡片整條標題列都能點；觸控裝置的按鈕、展開標題、小分頁至少 40px 高 */
+summary { position: relative; cursor: pointer; }
+.card > summary::after { content: ""; position: absolute; inset: -16px; }
+@media (min-width: 900px) { .card > summary::after { inset: -20px; } }
+.card[open] > summary::after { bottom: 0; }
+@media (pointer: coarse) {
+  summary::after, .n-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)) 0; }
+  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab { min-height: 36px; position: relative; overflow: clip visible; }
+  .n-tabs.n-tabs .n-tabs-rail .n-tabs-tab-wrapper .n-tabs-tab::after { content: ""; position: absolute; inset: -3px 0; }
 }
