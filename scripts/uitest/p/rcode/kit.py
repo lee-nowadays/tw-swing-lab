@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 REPO = HERE.parents[3]
 SITE = REPO.parent / "site"
-PORT = iter(range(8100, 8999))
+PORT = iter(range(int(os.environ.get("RC_PORT", 8100)), 8999))
 LOGIN = b"<!doctype html><html><head><meta charset=utf-8></head><body><form>FAKE-LOGIN</form></body></html>"
 
 
@@ -105,7 +105,7 @@ class Env:
     def __init__(self, w, name, now=None, dist=None):
         self.w, self.name, self.now = w, name, now
         port = next(PORT)
-        self.db = f"/tmp/fixb-{name}.sqlite"
+        self.db = f"/tmp/{os.environ.get("RC_PORT", "x")}-{name}.sqlite"
         shutil.copy("/tmp/web-seed.sqlite", self.db)
         cmd = [sys.executable, str(REPO / "scripts/uitest/server.py"), "-", str(dist or SITE / "frontend/dist"), str(port), self.db]
         env = {**os.environ, "TZ": "Asia/Taipei", "FAKETIME_DONT_FAKE_MONOTONIC": "1"}

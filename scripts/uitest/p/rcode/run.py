@@ -10,7 +10,7 @@ if os.environ.get("SET") == "old":
     from kit import Env
     from lib import Walk
     w = Walk()
-    ps = [subprocess.Popen([sys.executable, str(HERE / "old_b.py"), "http://x", str(out / "b")], stdout=subprocess.DEVNULL)]
+    ps = [subprocess.Popen([sys.executable, str(HERE / "old_b.py"), "http://x", str(out / "b")], stdout=subprocess.DEVNULL, env={**os.environ, "RC_PORT": "8300"})]
     es = []
     for k in ("c", "d"):
         e = Env(w, k, "2026-12-16 21:30:00")
@@ -20,5 +20,6 @@ if os.environ.get("SET") == "old":
         p.wait()
     for e in es:
         e.stop()
+    subprocess.call([sys.executable, str(HERE / "new2.py"), sys.argv[1], str(out / "n")], env={**os.environ, "RC_PORT": "8500"})
     os._exit(0)
 sys.exit(subprocess.call([sys.executable, str(HERE / "new.py"), *sys.argv[1:]]))
