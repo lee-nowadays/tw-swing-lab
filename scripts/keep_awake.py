@@ -24,6 +24,8 @@ TAIPEI = timezone(timedelta(hours=8))
 HEALTH_URL = "https://tw-swing-lab-api.onrender.com/api/health"
 TICK = 600
 RECHECK = timedelta(minutes=25)  # 按下去之後隔多久再確認有沒有真的跑（排隊時被擠掉就再按）
+MAX_PRESS = 2
+TIMED_OUT = timedelta(minutes=50)  # 每日更新的上限是 60 分鐘
 MAX_RUN = timedelta(hours=5, minutes=30)
 OPEN, PING_UNTIL, CLOSE = timedelta(hours=8), timedelta(hours=23), timedelta(hours=24, minutes=30)  # 從那天 00:00 算
 
@@ -80,12 +82,13 @@ class GitHub:
         return self._call(f"{workflow}/runs?branch=main&per_page=20&{query}").get("workflow_runs") or []
 
     def ran_since(self, workflow: str, at: datetime) -> bool:
-        """at 以後有沒有在 main 上開始過（排隊中、跑完、失敗都算；被取消的不算）。
+        """at 以後有沒有在 main 上跑過（排隊中、跑完、失敗都算；沒跑就被取消的不算）。
 
+        跑到 60 分鐘上限被停掉的，GitHub 也寫 cancelled（12/22 有兩次）：跑很久才停的算跑過，不要一直重按。
         保險流程只算用按的：晚到的排程可能是前面那幾次檢查，不能當成最後一次（會推播的那次）。"""
-        since = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         event = "&event=workflow_dispatch" if workflow == GUARD else ""
-        return any(r.get("conclusion") != "cancelled" for r in self._runs(workflow, f"created=%3E%3D{since}{event}"))
+        q = f"created=%3E%3D{at.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}{event}"
+        return any(r.get("conclusion") != "cancelled" or lasted(r) >= TIMED_OUT for r in self._runs(workflow, q))
 
     def active(self, workflow: str) -> bool:
         """現在有沒有在跑或排隊。"""
@@ -95,23 +98,38 @@ class GitHub:
         self._call(f"{workflow}/dispatches", {"ref": "main", "inputs": inputs})
 
 
-def tick(gh, now: datetime, pressed: dict) -> list[str]:
-    """看一次：該按的按下去，回傳按了哪些。pressed：{(時間, workflow): 按下去的時間}，剛按的等 RECHECK 再確認有沒有真的跑。
+def lasted(run: dict) -> timedelta:
+    try:
+        a, b = (datetime.fromisoformat(run[x].replace("Z", "+00:00")) for x in ("run_started_at", "updated_at"))
+        return b - a
+    except (KeyError, AttributeError, ValueError):
+        return timedelta(0)
 
-    每日更新剛按、還在跑、或這輪沒按成時，保險流程先等著：不然它會看到「還沒更新」，最後那次還會推播。
-    任何錯誤只印出來、下一輪再試，不能讓整晚的鬧鐘停掉。"""
+
+def tick(gh, now: datetime, pressed: dict) -> list[str]:
+    """看一次：該按的按下去，回傳按了哪些。pressed：{(時間, workflow): [按下去的時間, …]}。
+
+    剛按的等 RECHECK 再確認有沒有真的跑，沒跑（排隊時被擠掉）再按，同一個時間最多按 MAX_PRESS 次。
+    保險流程排最後：每日更新還沒確定跑過、或還在跑時先等著，不然它會看到「還沒更新」，最後那次還會推播；
+    按了 MAX_PRESS 次都沒跑成就不等了，讓它去說。任何錯誤只印出來、下一輪再試，不能讓整晚的鬧鐘停掉。"""
     out, daily_open = [], False
     for at, wf, inputs in sorted(due(now), key=lambda x: x[1] == GUARD):
         if wf == GUARD and daily_open:
             continue
+        times = pressed.setdefault((at, wf), [])
         try:
-            if now - pressed.get((at, wf), now - 2 * RECHECK) >= RECHECK and not gh.ran_since(wf, at):
-                if wf == GUARD and gh.active(DAILY):
-                    continue
-                gh.dispatch(wf, inputs)
-                pressed[(at, wf)] = now
-                out.append(wf)
-                daily_open |= wf == DAILY
+            if gh.ran_since(wf, at):
+                continue
+            waiting = bool(times) and now - times[-1] < RECHECK
+            if waiting or len(times) >= MAX_PRESS:
+                daily_open |= wf == DAILY and waiting
+                continue
+            if wf == GUARD and gh.active(DAILY):
+                continue
+            daily_open |= wf == DAILY
+            gh.dispatch(wf, inputs)
+            times.append(now)
+            out.append(wf)
         except Exception as err:  # noqa: BLE001
             print(f"{wf}：{err}，下一輪再試", flush=True)
             daily_open |= wf == DAILY

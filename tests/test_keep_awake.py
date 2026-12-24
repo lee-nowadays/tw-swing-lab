@@ -17,7 +17,10 @@ def at(s):
 
 class FakeApi(k.GitHub):
     """假的 GitHub API：照真的網址查詢條件回答，按下去就多一筆執行。
-    takes＝每日更新要跑幾分鐘；fail＝前幾次呼叫出錯；drop＝前幾次按的每日更新被取消（排隊時被擠掉）。"""
+    takes＝每日更新要跑幾分鐘（60 以上＝到上限被停掉）；fail＝前幾次呼叫出錯；
+    drop＝前幾次按的每日更新還沒跑就被取消（排隊時被擠掉）；queued＝在跑的都顯示成排隊中。"""
+
+    queued = False
 
     def __init__(self, clock, runs=(), takes=4, fail=(), drop=0):
         super().__init__("o/r", "t")
@@ -47,9 +50,16 @@ class FakeApi(k.GitHub):
                 since = datetime.strptime(q["created"], "%%3E%%3D%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
                 if t < since:
                     continue
-            busy = conclusion is None and now - t < timedelta(minutes=self.takes)
-            out.append({"status": "in_progress" if busy else "completed",
-                        "conclusion": None if busy else conclusion or "success"})
+            if t == now:
+                continue  # 剛按下去的，清單上還看不到
+            takes = timedelta(minutes=min(self.takes, 60) if w == k.DAILY else 1)
+            busy = conclusion is None and now - t < takes
+            end = now if busy else t if conclusion == "cancelled" else t + takes
+            done = "cancelled" if w == k.DAILY and self.takes >= 60 else "success"
+            out.append({"status": ("queued" if self.queued else "in_progress") if busy else "completed",
+                        "conclusion": None if busy else conclusion or done,
+                        "run_started_at": f"{t.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+                        "updated_at": f"{end.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"})
         return {"workflow_runs": out}
 
 
@@ -104,6 +114,39 @@ def test_final_guard_waits_for_daily():
     assert [p[:2] for p in gh.pressed] == [("23:45", k.DASHBOARD), ("23:55", k.DAILY), ("00:05", k.GUARD)]
     gh, _, _ = simulate("2026-12-28T23:41:00", takes=25)
     assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.GUARD)]
+
+
+def test_final_guard_waits_while_daily_is_queued(monkeypatch):
+    monkeypatch.setattr(FakeApi, "queued", True)
+    gh, _, _ = simulate("2026-12-28T23:41:00", takes=25)
+    assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.GUARD)]
+
+
+def test_final_guard_waits_when_daily_was_dropped():
+    """每日更新剛按就被擠掉：不能先說「還沒進來」，要再按一次、跑完才看。"""
+    for start, again, last in (("23:15", "23:45", "23:55"), ("23:25", "23:55", "00:05")):
+        gh, _, _ = simulate(f"2026-12-28T{start}:00", drop=1)
+        daily = [p[0] for p in gh.pressed if p[1] == k.DAILY]
+        final = [p[0] for p in gh.pressed if p[1] == k.GUARD and p[2] == {"final": "true"}]
+        assert daily == [start, again] and final == [last]
+
+
+def test_guard_never_goes_out_with_a_fresh_daily():
+    """同一輪要按每日更新時，保險流程一定等下一輪（剛按的在清單上還看不到）。"""
+    gh, _, _ = simulate("2026-12-28T21:31:00")
+    assert [p[:2] for p in gh.pressed[:2]] == [("21:31", k.DAILY), ("21:41", k.GUARD)]
+
+
+def test_hanging_daily_does_not_silence_the_guard():
+    """每日更新每次都跑到 60 分鐘上限（12/22 有兩次）：不一直重按，保險流程照樣會說。"""
+    gh, _, _ = simulate("2026-12-28T19:00:00", takes=60)
+    assert len([p for p in gh.pressed if p[1] == k.DAILY]) <= 3
+    assert gh.pressed[-1][1:] in ((k.SELF, {}), (k.GUARD, {"final": "true"}))
+    assert ("23:40", k.GUARD, {"final": "true"}) in gh.pressed
+    # 一直排不上（每次都被取消）：按兩次就不等了
+    gh, _, _ = simulate("2026-12-28T21:30:00", drop=99)
+    assert len([p for p in gh.pressed if p[1] == k.DAILY]) == k.MAX_PRESS
+    assert ("23:40", k.GUARD, {"final": "true"}) in gh.pressed
 
 
 def test_does_not_press_twice():
