@@ -145,7 +145,7 @@ onMounted(async () => {
 async function run(day, fn) {
   if (saving.value) return;
   clear();
-  if (day === "") { err.value = "日期看不懂，沒有存"; return; }
+  if (day === "") { err.value = "日期看不懂或在今天之後，沒有存。打 20251224 這樣就好"; return; }
   saving.value = true;
   try { await fn(); } catch (e) { err.value = `沒存成功：${e.message}`; }
   saving.value = false;
@@ -244,13 +244,13 @@ async function remove() {
 </script>
 
 <style scoped>
-.hl { display: grid; gap: 14px; padding: 12px 0 4px; cursor: default; max-width: 660px; }
+.hl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px 0 4px; cursor: default; max-width: 660px; }
 .modes :deep(.n-tabs-tab) { min-height: 36px; }
-.box { display: grid; gap: 12px; }
+.box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .go { display: flex; gap: 10px; align-items: center; }
 .go :deep(.n-button) { min-width: 88px; }
 .line { border-top: 1px solid var(--line); padding-top: 12px; }
-.rows { display: grid; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .erow { display: grid; grid-template-columns: 5.6em 4.2em 1fr auto 40px; gap: 8px; align-items: center; min-height: 44px; padding: 2px 4px 2px 12px;
   border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
 .erow:last-child { border-bottom: 0; }

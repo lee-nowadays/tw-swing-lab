@@ -2,10 +2,11 @@
      值是 yyyy-MM-dd；空白是 null；看不懂或在今天之後是 ""，用的地方看到 "" 就不要存。 -->
 <template>
   <div class="f">
-    <span>{{ label }}</span>
+    <!-- 錯誤寫在標題那一行：不多一行字，按「存」的時候按鈕才不會往下跑、按不到 -->
+    <span :class="{ bad }">{{ label }}{{ bad ? "：看不懂" : "" }}</span>
     <NInput :value="text" placeholder="例如 20251224" :status="bad ? 'error' : undefined"
       :input-props="{ inputmode: 'numeric', 'aria-label': label, autocomplete: 'off', enterkeyhint: 'done' }"
-      @update:value="typed" @focus="$event.target?.select?.()" @blur="leave" @keyup.enter="leave">
+      @update:value="typed" @focus="selectAll" @blur="leave" @keyup.enter="leave">
       <template #suffix>
         <NPopover v-model:show="open" trigger="click" placement="bottom-end" raw :show-arrow="false">
           <template #trigger>
@@ -17,7 +18,6 @@
         </NPopover>
       </template>
     </NInput>
-    <small v-if="bad" class="bad">{{ badText }}</small>
   </div>
 </template>
 
@@ -27,6 +27,7 @@ import { NDatePicker, NInput, NPopover } from "naive-ui";
 import Icon from "./Icon.vue";
 import { parseDay, ymdLocal } from "../dates.js";
 import { todayTaipei } from "../when.js";
+import { selectAll } from "../fields.js";
 
 const props = defineProps({ modelValue: { type: String, default: null }, label: { type: String, default: "日期" } });
 const emit = defineEmits(["update:modelValue"]);
@@ -35,7 +36,6 @@ const text = ref(show(props.modelValue));
 const open = ref(false);
 const left = ref(true); // 離開欄位才說看不懂，打到一半不要跳錯誤
 const bad = computed(() => left.value && props.modelValue === "");
-const badText = "看不懂，或在今天之後。打 20251224 這樣";
 const future = (ts) => ymdLocal(ts) > todayTaipei();
 // 外面換了值（例如存好後重設）才改字；自己打字造成的不動
 watch(() => props.modelValue, (v) => { if (v !== "" && v !== (parseDay(text.value, todayTaipei()) ?? null)) text.value = show(v); });
@@ -61,5 +61,5 @@ function pick(v) {
 
 <style scoped>
 .cal { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -10px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 18px; }
-.bad { color: var(--warn); font-size: var(--fs-small); }
+.f > .bad { color: var(--warn); white-space: nowrap; }
 </style>

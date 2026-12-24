@@ -4,7 +4,7 @@
     <span>{{ label }}</span>
     <NInputNumber ref="el" :value="modelValue" :show-button="false" :min="min" :max="max" :precision="int ? 0 : undefined" :placeholder="placeholder"
       :input-props="{ inputmode: int ? 'numeric' : 'decimal', 'aria-label': label, enterkeyhint: 'done' }"
-      @update:value="emit('update:modelValue', $event)" @focus="$event.target?.select?.()">
+      @update:value="emit('update:modelValue', $event)" @focus="selectAll">
       <template v-if="unit || $slots.suffix" #suffix><slot name="suffix">{{ unit }}</slot></template>
     </NInputNumber>
   </label>
@@ -13,6 +13,7 @@
 <script setup>
 import { ref } from "vue";
 import { NInputNumber } from "naive-ui";
+import { selectAll } from "../fields.js";
 
 defineProps({
   modelValue: { type: Number, default: null }, label: { type: String, required: true }, unit: { type: String, default: "" },

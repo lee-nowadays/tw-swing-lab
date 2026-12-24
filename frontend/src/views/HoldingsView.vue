@@ -97,7 +97,7 @@
           </div>
           <div class="muted small">
             <template v-if="t.fees">手續費和稅約 {{ money(t.fees) }}</template>
-            <NButton text size="small" @click="removeTrade(t)">刪掉這筆紀錄</NButton>
+            <NButton text size="small" class="del" @click="removeTrade(t)">刪掉這筆紀錄</NButton>
           </div>
         </div>
       </div>
@@ -215,7 +215,7 @@ const addSum = computed(() => {
 });
 function addProblem() {
   if (!add.value.stock_id || !(add.value.shares > 0)) return "代號和股數要填";
-  return add.value.bought_on === "" ? "買進日期看不懂，沒有存" : "";
+  return add.value.bought_on === "" ? "買進日期看不懂或在今天之後，沒有存。打 20251224 這樣就好" : "";
 }
 async function save(fn, again = false) {
   if (saving.value) return;
@@ -270,8 +270,8 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .msg { margin: 0 4px 12px; }
 .ask p { margin: 0 0 10px; line-height: 1.5; }
-.addcard { display: grid; gap: 12px; }
-.pickrow { display: grid; gap: 6px; max-width: 660px; }
+.addcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pickrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 660px; }
 .hint { margin: 0; font-size: var(--fs-small); color: var(--muted); }
 .hint.strong { color: var(--text); }
 .total { display: grid; gap: 6px; }
@@ -306,6 +306,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 .line1 strong { font-size: var(--fs-title); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .trade { cursor: default; }
+.trade .del { margin-left: 12px; }
 .small { font-size: var(--fs-small); margin-top: 4px; }
 h2 { font-size: var(--fs-title); margin: 20px 4px 8px; }
 .tip { margin: 0 4px 12px; }
