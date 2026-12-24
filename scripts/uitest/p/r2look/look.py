@@ -300,4 +300,5 @@ if __name__ == "__main__":
     ONLY = os.environ.get("LOOK", "")
     G = [(rest(("phone", "small")), "r", OK), (rest(("tablet", "desktop")), "r2", OK), (rest(("wide",)), "r3", OK), (groups("phone"), "g", OK), (groups("small"), "gs", OK), (groups("desktop"), "gd", OK), (groups("tablet"), "gt", OK),
          (g15, "pair", OK), (etf, "etf", OK), (lines, "ln", OK), (waking, "wk", OK)]
+    if os.environ.get("ONLY15"): G = [(g15, "pair", OK), (groups("small"), "gs", OK), (rest(("small",)), "rs", OK)]
     run_all([g for g in G if not ONLY or g[1] in ONLY.split(",")])
