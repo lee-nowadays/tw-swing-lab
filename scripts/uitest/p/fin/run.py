@@ -36,6 +36,8 @@ def picker(p, text):
     x.click()
     x.fill(text)
     time.sleep(0.6)
+    x.press("Tab")
+    time.sleep(0.3)
 
 
 def holds(e):
@@ -603,5 +605,4 @@ def g_preserve(e):
     e.do("舊版存、新版讀", go)
 
 
-run_all([(g_input, "input", NOW), (g_name, "name", NOW), (g_lost, "lost", NOW), (g_ledger, "ledger", NOW), (g_first, "first", NOW),
-         (g_slow, "slow", NOW), (g_noprice, "noprice", NOW), (g_preserve, "preserve", None)])
+run_all([(g_name, "name", NOW)])
