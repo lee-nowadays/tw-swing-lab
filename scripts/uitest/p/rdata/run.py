@@ -423,9 +423,76 @@ def g_stop(e):
             e.do(f"{size} 停損：持倉和今天頁說的一樣嗎", go, p)
 
 
-print(json.dumps(setup(), ensure_ascii=False)[:3000], flush=True)
-N, O = SITE, OLD
-G = [(g_pg, "pg", None), (g_mix("newpg", N, N, pg_site, ["phone", "desktop"]), "newpg0", None),
-     (g_mix("oldfront", O, N, sq("m1"), ["phone"]), "oldfront0", None), (g_mix("oldback", N, O, sq("m2"), ["phone"]), "oldback0", None),
-     (g_judge, "judge", NOW), (g_input, "input", NOW), (g_stop, "stop", NOW)]
-run_all(G)
+# ---------- 第二輪：連按、同名、部署後的舊分頁、賣光再放回 ----------
+def dbl(e):
+    new = lambda **b: e.api("POST", "/holdings", {"cost": 200, "shares": 3000, "bought_on": "2025-12-01", **b})["id"]  # noqa: E731
+    for size in ("phone", "desktop"):
+        with e.page(size) as p:
+            def clean():
+                for _ in range(2):
+                    for h in e.api("GET", "/holdings"): e.api("DELETE", f"/holdings/{h['id']}")
+                    for t in e.api("GET", "/trades"): e.api("DELETE", f"/trades/{t['id']}")
+
+            def sell2(px):
+                clean(); new(stock_id="2317"); e.go(p, "/holdings"); expand(p, "2317")
+                mode(p, "賣出"); typ(p, "賣了幾股", 1000); typ(p, "成交價", px); btn(p, "記下賣出", ".hl").dblclick(); time.sleep(0.6)
+                n, k = p.locator(".n-dialog").count(), 0
+                e.shot(p, f"dbl-{px}")
+                while p.locator(".n-dialog").count() and k < 3:
+                    p.locator(".n-dialog").last.get_by_role("button", name="沒打錯，記下來").click(); time.sleep(1.2); k += 1
+                time.sleep(0.8)
+                return {"跳出幾個確認": n, "db": holds(e), "賣出紀錄": len(e.api("GET", "/trades")), "字": (msg(p), small(p))}
+            e.do(f"{size} 連點兩下「記下賣出」，價格差一成以上", lambda: sell2("100"), p)
+            e.do(f"{size} 連點兩下「記下賣出」，正常價格", lambda: sell2("212"), p)
+
+            def others():
+                clean(); new(stock_id="2317"); e.go(p, "/holdings"); expand(p, "2317")
+                mode(p, "加買"); typ(p, "買了幾股", 100); typ(p, "成交價", "212"); btn(p, "加買", ".hl").dblclick(); time.sleep(1.5); a = holds(e)
+                mode(p, "其他"); typ(p, "配息金額", "50"); btn(p, "加一筆", ".hl").dblclick(); time.sleep(1.5)
+                i = e.api("GET", "/holdings")[0]["id"]
+                return {"加買後": a, "明細": [x["kind"] for x in e.api("GET", f"/holdings/{i}/entries")["entries"]]}
+            e.do(f"{size} 連點兩下加買、配息", others, p)
+
+            def lose():
+                clean(); i = new(stock_id="2317"); e.api("POST", f"/holdings/{i}/entries", {"kind": "buy", "date": "2026-12-10", "shares": 100, "price": 210})
+                e.api("POST", f"/holdings/{i}/entries", {"kind": "cash_dividend", "date": "2026-12-11", "amount": 5000})
+                a = [x["kind"] for x in e.api("GET", f"/holdings/{i}/entries")["entries"]]
+                e.go(p, "/holdings"); expand(p, "2317"); mode(p, "賣出"); btn(p, "全部", ".hl").click(); btn(p, "收盤價", ".hl").click(); btn(p, "記下賣出", ".hl").click(); time.sleep(1.5)
+                p.get_by_role("button", name="刪掉這筆紀錄").first.click(); q = yes(p, "刪掉"); time.sleep(1.2)
+                h = e.api("GET", "/holdings")[0]
+                r = {"原本明細": a, "問": q, "字": msg(p), "放回後": (h["shares"], h["cost"]), "放回後明細": [x["kind"] for x in e.api("GET", f"/holdings/{h['id']}/entries")["entries"]]}
+                clean(); return r
+            e.do(f"{size} 賣光再刪紀錄，明細還在嗎", lose, p)
+
+            def chunk():
+                e.go(p, "/holdings")
+                e.px.rules[:] = [dict(p=r"/assets/ExposureView", status=200, ctype="text/html", body=b"<!doctype html><html></html>")]
+                p.get_by_role("link", name="部位分析").click(); time.sleep(2)
+                r = {"網址": p.evaluate("location.pathname"), "畫面": main_text(p, 80), "錯誤": p.errs[-2:]}
+                e.px.rules[:] = []; return r
+            e.do(f"{size} 部署後舊分頁點沒開過的頁（檔案已換掉）", chunk, p)
+
+
+def names(e):
+    with e.page("phone") as p:
+        def one(t):
+            e.go(p, "/holdings"); p.get_by_role("button", name="加入一檔").first.click(); picker(p, t, False)
+            lst = p.locator(".n-base-select-option").all_inner_texts()
+            typ(p, "股數", 10, ".addcard"); btn(p, "加入", ".addcard").click(); time.sleep(0.7); q = yes(p, "沒打錯"); time.sleep(0.8)
+            r = {"清單": [x.replace("\n", " ") for x in lst], "問": q, "msg": msg(p), "列": p.locator(".head1").all_inner_texts()}
+            e.shot(p, f"name-{t}")
+            for h in e.api("GET", "/holdings"): e.api("DELETE", f"/holdings/{h['id']}")
+            if p.locator(".addcard").count(): btn(p, "取消", ".addcard").click()
+            return r
+        for t in ("神達", "致伸", "研揚", "永信", "瑞昱", "強茂", "統一", "中信"):
+            e.do(f"打「{t}」不點清單", lambda t=t: one(t), p)
+
+
+def olddbl(e0):
+    e0.stop(); e = Mix(e0.w, "olddbl", OLD, OLD, sq("m9")())
+    try: dbl(e)
+    finally: e.stop()
+
+
+print(json.dumps(setup(), ensure_ascii=False)[:1500], flush=True)
+run_all([(dbl, "dbl", NOW), (olddbl, "olddbl0", None), (names, "names", NOW)])
