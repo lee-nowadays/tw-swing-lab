@@ -1,23 +1,33 @@
 diff --git a/frontend/src/components/StockPicker.vue b/frontend/src/components/StockPicker.vue
-index 88d6711..50307f0 100644
+index 88d6711..026c894 100644
 --- a/frontend/src/components/StockPicker.vue
 +++ b/frontend/src/components/StockPicker.vue
-@@ -1,6 +1,7 @@
+@@ -1,7 +1,7 @@
  <!-- 找股票的輸入框：打代號或名稱，下面列出「代號 名稱 最近收盤」，點一個就選好（使用者 12/22：輸入框沒有方便好看的工具） -->
  <template>
    <NAutoComplete :value="modelValue" :options="options" :render-label="renderLabel" :placeholder="placeholder"
-+    :clear-after-select="clearAfter"
-     :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select
+-    :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select
++    :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select :clear-after-select="clearAfter"
      :get-show="(v) => !!v" class="picker" @update:value="onInput" @select="onSelect" @keyup.enter="enter" />
  </template>
-@@ -15,6 +16,7 @@ const props = defineProps({
+ 
+@@ -15,6 +15,7 @@ const props = defineProps({
    placeholder: { type: String, default: "代號或名稱，例如 2330、台積電、QQQ" },
    label: { type: String, default: "股票代號" },
    required: { type: Boolean, default: false },
-+  clearAfter: Boolean, // 選完清空（個股頁：下一檔可以直接打）
++  clearAfter: { type: Boolean, default: false }, // 選完清空（個股頁：下一檔可以直接打）
  });
  const emit = defineEmits(["update:modelValue", "pick", "enter"]);
  const items = ref([]);
+@@ -34,7 +35,7 @@ function onInput(v) {
+   const my = ++seq;
+   timer = setTimeout(async () => {
+     try {
+-      const r = await api.get(`/stocks?q=${encodeURIComponent(t)}`);
++      const r = await api.get(`/stocks?q=${encodeURIComponent(t.normalize("NFKC"))}`);
+       if (my === seq) items.value = r.slice(0, 8);
+     } catch { /* 略過 */ }
+   }, 200);
 diff --git a/frontend/src/components/WatchGroups.vue b/frontend/src/components/WatchGroups.vue
 index a0b58f2..dfc6a58 100644
 --- a/frontend/src/components/WatchGroups.vue
@@ -135,7 +145,7 @@ index 4b89632..626e769 100644
  
  <style scoped>
 diff --git a/frontend/src/components/market/SortTable.vue b/frontend/src/components/market/SortTable.vue
-index afd4dfc..598b410 100644
+index afd4dfc..1cfc505 100644
 --- a/frontend/src/components/market/SortTable.vue
 +++ b/frontend/src/components/market/SortTable.vue
 @@ -1,64 +1,63 @@
@@ -245,7 +255,7 @@ index afd4dfc..598b410 100644
  function parts(c, r) {
    const v = c.g(r);
    const out = c.f ? c.f(v, r) : v;
-@@ -74,13 +88,12 @@ function parts(c, r) {
+@@ -74,13 +88,13 @@ function parts(c, r) {
  </script>
  
  <style scoped>
@@ -256,12 +266,12 @@ index afd4dfc..598b410 100644
 -th { position: sticky; top: 0; background: var(--card); z-index: 1; }
  th.sortable { cursor: pointer; user-select: none; }
  th.l, td.l { text-align: left; }
--.sep { color: var(--muted); white-space: pre; }
-+.sep { color: var(--muted); white-space: pre-wrap; }
+ .sep { color: var(--muted); white-space: pre; }
++a .sep { white-space: pre-wrap; } /* 手機：代號和名稱中間可以折行 */
  td.stack a { display: grid; gap: 0; line-height: 1.25; }
  td.stack .sep { display: none; }
  td.stack .nm { font-weight: 600; color: var(--text); }
-@@ -88,15 +101,22 @@ td.stack .sid { font-size: var(--fs-micro); color: var(--muted); }
+@@ -88,15 +102,23 @@ td.stack .sid { font-size: var(--fs-micro); color: var(--muted); }
  th.on { color: var(--text); }
  td a { color: inherit; text-decoration: none; }
  td a:hover { text-decoration: underline; }
@@ -282,8 +292,9 @@ index afd4dfc..598b410 100644
 +.two th:first-child, .two td:first-child { width: 40px; min-width: 40px; max-width: 40px; padding-left: 0; padding-right: 0; }
 +.two th:nth-child(2), .two td:nth-child(2) { position: sticky; left: 40px; z-index: 2; background: var(--card);
 +  min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
-+/* 捲過去之後，固定那欄右邊有一道陰影：被蓋住一半的數字看得出是被蓋住，不會把 -10.9 看成 10.9 */
-+.moved:not(.two) td:first-child, .moved:not(.two) th:first-child, .moved.two td:nth-child(2), .moved.two th:nth-child(2) { box-shadow: 8px 0 8px -2px rgba(0, 0, 0, 0.45); clip-path: inset(0 -16px 0 0); }
++/* 捲過去之後，固定那欄右邊也淡出：被蓋住一半的數字看得出是被蓋住，不會把 -10.9 看成 10.9 */
++.moved:not(.two) :is(td, th):first-child::after, .moved.two :is(td, th):nth-child(2)::after { content: ""; position: absolute; top: 0; bottom: 0; left: 100%;
++  width: 24px; background: linear-gradient(90deg, var(--card) 15%, transparent); pointer-events: none; }
  tr.me td.l { background: var(--card-2); }
 +@media (max-width: 600px) {
 +  .xs { display: none; }
@@ -484,19 +495,29 @@ index 0000000..8c8b6ca
 +}
 diff --git a/frontend/src/stocks.js b/frontend/src/stocks.js
 new file mode 100644
-index 0000000..5d9dae0
+index 0000000..b0464f9
 --- /dev/null
 +++ b/frontend/src/stocks.js
-@@ -0,0 +1,10 @@
-+// 打的字 → 哪一檔（合併時以 a 的 stocks.js 為準，這份只是最小版）
+@@ -0,0 +1,20 @@
++// 打的字 → 哪一檔股票。持倉、個股頁、策略回測共用。
 +import { api } from "./api.js";
 +
++const norm = (s) => String(s ?? "").normalize("NFKC").trim().toUpperCase();
++
++// 代號或名稱完全一樣就回那一檔（{ stock_id, name, close, close_date }），找不到回 null；連不上會丟錯。
++// 全形、大小寫沒關係。只像一半的不猜：「元大高」可能是好幾檔。
 +export async function resolveStock(text) {
-+  const t = String(text || "").normalize("NFKC").trim();
-+  if (!t) return null;
-+  const found = await api.get(`/stocks?q=${encodeURIComponent(t.toUpperCase())}`);
-+  const hit = found.find((s) => s.stock_id.toUpperCase() === t.toUpperCase() || s.name === t) || (found.length === 1 ? found[0] : null);
-+  return hit ? { stock_id: hit.stock_id, name: hit.name || "" } : null;
++  const q = norm(text);
++  if (!q) return null;
++  const list = await api.get(`/stocks?q=${encodeURIComponent(q)}`);
++  return list.find((s) => norm(s.stock_id) === q) || list.find((s) => norm(s.name) === q) || null;
++}
++
++// 資料庫沒有、但寫法像代號的（剛上市的 ETF、還沒追蹤的美股）：回整理好的代號，不像就回 ""。
++// 台股 4～6 個數字，後面可以有一個英文字母；美股 1～5 個英文字母，可以有 .B、-B
++export function codeLike(text) {
++  const q = norm(text);
++  return /^(\d{4,6}[A-Z]?|[A-Z]{1,5}([.-][A-Z]{1,2})?)$/.test(q) ? q : "";
 +}
 diff --git a/frontend/src/views/MarketView.vue b/frontend/src/views/MarketView.vue
 index b38d4ff..86cfa3b 100644
@@ -816,7 +837,7 @@ index 700d8bc..af504a5 100644
  .warn { color: var(--warn); }
  </style>
 diff --git a/frontend/src/views/StockView.vue b/frontend/src/views/StockView.vue
-index f9962fb..53cdf17 100644
+index f9962fb..6fcb359 100644
 --- a/frontend/src/views/StockView.vue
 +++ b/frontend/src/views/StockView.vue
 @@ -1,7 +1,7 @@
@@ -878,11 +899,11 @@ index f9962fb..53cdf17 100644
  import StockPicker from "../components/StockPicker.vue";
  import { amounts, sharesText, signedMoney } from "../holdings.js";
  import { loadSettings, settings } from "../settings.js";
-+import { resolveStock } from "../stocks.js";
++import { codeLike, resolveStock } from "../stocks.js";
  
  const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
  // 「看更多」是這一頁自己的開關（不跟市場頁共用），打開時說明小字也一起出來
-@@ -183,13 +184,18 @@ const lines = ref(false);
+@@ -183,13 +184,19 @@ const lines = ref(false);
  const chartH = ref(typeof window !== "undefined" && window.innerWidth < 600 ? 200 : 260);
  const route = useRoute();
  const router = useRouter();
@@ -901,12 +922,13 @@ index f9962fb..53cdf17 100644
 +  const s = hit || await resolveStock(text).catch(() => null);
 +  if (my !== jumps) return;
 +  // 找不到的代號照樣去那一頁（那裡會說找不到）；找不到的名字留在框裡讓人改
-+  if (!s && !/^[0-9A-Za-z.-]+$/.test(text)) { message.warning(`找不到「${text}」，從清單點一檔，或打代號`); return; }
-+  router.push(`/stock/${(s?.stock_id || text).toUpperCase()}`);
++  const sid = s?.stock_id || codeLike(text);
++  if (!sid) { message.warning(`找不到「${text}」，從清單點一檔，或打代號`); return; }
++  router.push(`/stock/${sid}`);
    q.value = "";
  }
  // 你登記的這檔（同代號幾筆合起來）
-@@ -212,11 +218,14 @@ const D = ref(null);
+@@ -212,11 +219,14 @@ const D = ref(null);
  // 美股代號（英文開頭）：不打 /api/stock（後端只有台股），直接說去哪裡看
  const usId = computed(() => /^[A-Za-z]/.test(id.value || ""));
  async function load() {
@@ -926,7 +948,7 @@ index f9962fb..53cdf17 100644
  }
  vwatch(id, load);
  
-@@ -341,7 +350,7 @@ const peerCols = [
+@@ -341,7 +351,7 @@ const peerCols = [
    { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` },
    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) },
    { h: "20 日 %", g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
@@ -935,7 +957,7 @@ index f9962fb..53cdf17 100644
    { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
    { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
    { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
-@@ -349,11 +358,17 @@ const peerCols = [
+@@ -349,11 +359,17 @@ const peerCols = [
    { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
  ];
  
@@ -954,7 +976,7 @@ index f9962fb..53cdf17 100644
    { h: "今天 %", g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
    ...peerCols.slice(1),
  ];
-@@ -393,7 +408,8 @@ const watchCols = [
+@@ -393,7 +409,8 @@ const watchCols = [
  .morebox > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); min-height: 28px; }
  .morebox[open] > summary { margin-bottom: 12px; }
  .sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }

@@ -64,9 +64,9 @@ def tap(p):
     b = c.bounding_box()
     out["圖的位置"] = b
     out["對照：從文字往上滑"] = swipe(p, cdp, 200, 200, 0, -120)
-    p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
     x, y = b["x"] + b["width"] * 0.6, b["y"] + b["height"] / 2
-    out["股價圖往上滑"] = swipe(p, cdp, x, y, 0, -200)
+    p.evaluate("scrollTo(0, 0)"); p.wait_for_timeout(300)
+    out["股價圖往上滑"] = swipe(p, cdp, x, y + 126, 0, -200)
     p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
     out["股價圖往下滑"] = swipe(p, cdp, x, y, 0, 150)
     p.evaluate("scrollTo(0, 250)"); p.wait_for_timeout(300)
@@ -158,7 +158,7 @@ def stock(p):
         out[sid] = w.text(p)[:260]
     box = p.locator(".find .picker input")
     w.go(p, "/stock/2330")
-    for q in ("鴻海", "台灣50", "００５０", "沒有這檔", "8888"):
+    for q in ("鴻海", "台灣50", "００５０", "沒有這檔", "8888", "2454聯"):
         box.fill(q); time.sleep(0.7)
         p.locator(".gobtn").click(); time.sleep(1.2)
         out[f"打{q}按放大鏡"] = [p.url.replace(w.base, ""), w.text(p)[:70], box.input_value(), p.locator(".n-message").all_inner_texts()]
