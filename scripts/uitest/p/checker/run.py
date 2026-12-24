@@ -1,23 +1,19 @@
-"""數字核對：登記虛構持股，把各頁文字和 API 原始數字一起記下來，本機再重算比對。只寫 runner 的暫存 sqlite。"""
+"""數字核對第二輪：從資料庫的原始價格重算、兩頁對不上的地方、規則轉積極時的畫面。只寫 runner 的暫存 sqlite。"""
 import json
 import os
-import re
+import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import pandas as pd
 from lib import Walk
 
 DB = "/tmp/web.sqlite"
 w = Walk()
-
-# 美股資料是真的今天抓的，會比假時間還晚：拿掉 12/16 以後的，看起來才像當天
-import sqlite3
-c = sqlite3.connect(DB)
-for t in ("us_daily", "us_prices"):
-    c.execute(f"DELETE FROM {t} WHERE date > '2026-12-16'")
-c.commit(); c.close()
+q = lambda s, *a: pd.read_sql_query(s, sqlite3.connect(DB), params=a)
+kv = lambda k: json.loads(q("SELECT * FROM kv WHERE key=?", k).iloc[0]["value"])
 
 
 def raw(name, x):
@@ -25,198 +21,176 @@ def raw(name, x):
     (w.out / "raw" / f"{name}.json").write_text(json.dumps(x, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
 
 
-def tail(x, n=6):
-    """長陣列只留最後幾個"""
-    if isinstance(x, dict):
-        return {k: tail(v, n) for k, v in x.items()}
-    if isinstance(x, list) and len(x) > 40:
-        return [f"…共 {len(x)}"] + [tail(v, n) for v in x[-n:]]
-    if isinstance(x, list):
-        return [tail(v, n) for v in x]
-    return x
+def safe(name, fn):
+    try:
+        w.rec(name, r=fn())
+    except Exception as e:  # noqa: BLE001
+        w.rec(name, error=repr(e)[:600])
 
 
-SORT_JS = """async () => {
-  const out = [];
-  for (const [ti, box] of [...document.querySelectorAll('.st')].entries()) {
-    const title = (box.closest('.card')?.querySelector('h3')?.innerText || '');
-    const heads = () => [...box.querySelectorAll('thead th')];
-    const col = (i) => [...box.querySelectorAll('tbody tr')].map(r => r.children[i]?.innerText.replace(/\\n/g, ' '));
-    const rec = { title, init: heads().map(h => h.innerText.trim()), first: [...box.querySelectorAll('tbody tr')].slice(0, 3).map(r => [...r.children].map(c => c.innerText.replace(/\\n/g, ' '))), cols: [] };
-    for (let i = 0; i < heads().length; i++) {
-      if (!heads()[i].classList.contains('sortable')) continue;
-      heads()[i].click(); await new Promise(r => setTimeout(r, 60));
-      const a = col(i), ha = heads()[i].innerText.trim();
-      heads()[i].click(); await new Promise(r => setTimeout(r, 60));
-      const b = col(i), hb = heads()[i].innerText.trim();
-      rec.cols.push({ h: ha, h2: hb, n: a.length, first: a.slice(0, 4), last: a.slice(-2), again: b.slice(0, 4), all1: a, all2: b });
-    }
-    out.push(rec);
-  }
-  return out;
-}"""
+# ---------- 從原始價格重算 ----------
+D = "2026-12-16"
+px = q("SELECT stock_id,date,close,volume,turnover FROM prices WHERE date>='2025-10-01'")
+C = px.pivot(index="date", columns="stock_id", values="close").sort_index()
+T = px.pivot(index="date", columns="stock_id", values="turnover").sort_index()
+acts = q("SELECT DISTINCT stock_id FROM corporate_actions WHERE date>='2025-10-01'")["stock_id"].tolist()
 
 
-def num(s):
-    m = re.match(r"[+−-]?[\d,]*\.?\d+", (s or "").replace("−", "-").strip())
-    return float(m.group().replace(",", "")) if m else None
+def turnover():
+    t = T.loc[D]
+    etf = t[[c for c in t.index if c.startswith("00")]].sum()
+    tx = t.get("TAIEX")
+    inst = q("SELECT i.stock_id,i.foreign_net,p.close FROM institutional i JOIN prices p ON p.stock_id=i.stock_id AND p.date=i.date WHERE i.date=?", D)
+    f = (inst.foreign_net * inst.close).sum()
+    rest = t.sum() - tx - etf
+    return {"TAIEX那列(億)": tx / 1e8, "ETF(億)": etf / 1e8, "個股(億)": rest / 1e8, "全部加起來(億)": t.sum() / 1e8, "外資(億)": f / 1e8,
+            "占比_含TAIEX列": f / t.sum() * 100, "占比_不含TAIEX列": f / (t.sum() - tx) * 100, "占比_只算個股": f / rest * 100}
 
 
-def sorts(p, name):
-    res = p.evaluate(SORT_JS)
-    for t in res:
-        for k in t["cols"]:
-            for key, sgn in (("all1", -1), ("all2", 1)):
-                v = [num(x) for x in k[key]]
-                vv = [x for x in v if x is not None]
-                k["ok_" + key] = all((b - a) * sgn >= 0 for a, b in zip(vv, vv[1:]))
-                k["blank_top_" + key] = next((i for i, x in enumerate(v) if x is not None), len(v))
-            if not k["ok_all1"] or not k["ok_all2"]:
-                k["sample"] = [k["all1"][:12], k["all2"][:12]]
-            del k["all1"], k["all2"]
-    raw("sort-" + name, res)
-    return [{"表": t["title"], "不順": [(k["h"], k.get("sample")) for k in t["cols"] if not (k["ok_all1"] and k["ok_all2"])],
-             "空白在上": [(k["h"], k["blank_top_all1"], k["h2"], k["blank_top_all2"]) for k in t["cols"] if k["blank_top_all1"] or k["blank_top_all2"]]} for t in res]
+def screener():
+    s = kv("screener")
+    R = pd.DataFrame(s["data"], columns=s["cols"]).set_index("id")
+    ids = [i for i in R.index if i in C.columns and i not in acts]
+    c = C[ids].ffill()
+    out = {"檔數": len(R), "沒有除權息可直接核對": len(ids)}
+    chk = {"c": c.iloc[-1], "r1": (c.iloc[-1] / c.iloc[-2] - 1) * 100, "r5": (c.iloc[-1] / c.iloc[-6] - 1) * 100, "r20": (c.iloc[-1] / c.iloc[-21] - 1) * 100,
+           "r60": (c.iloc[-1] / c.iloc[-61] - 1) * 100, "to": T[ids].iloc[-20:].mean() / 1e8, "vr": T[ids].iloc[-1] / T[ids].iloc[-21:-1].mean(),
+           "d50": (C[ids].iloc[-1] / C[ids].iloc[-50:].mean() - 1) * 100}
+    for k, v in chk.items():
+        a = pd.to_numeric(R.loc[ids, k], errors="coerce")
+        d = (a - v).abs()
+        bad = d[d > (0.11 if k in ("r5", "r20", "r60", "vr", "d50") else 0.011)]
+        out[k] = {"對不上": int(len(bad)), "例": {i: [float(a[i]), round(float(v[i]), 3)] for i in bad.index[:4]}}
+    liq = R[(R.to >= 0.5) & (R.etf == False)]  # noqa: E712
+    n = C.notna().iloc[-200:].sum()
+    nul = [i for i in liq.index if pd.isna(liq.loc[i, "d200"])]
+    out["日均5000萬以上"] = len(liq)
+    out["d200 空白"] = len(nul)
+    out["d200 空白但最近 200 天只缺幾天"] = {i: int(200 - n[i]) for i in nul if n[i] >= 180}
+    out["d50 空白"] = {i: int(50 - C[i].iloc[-50:].notna().sum()) for i in liq.index if pd.isna(liq.loc[i, "d50"])}
+    out["RS90以上、站上50日線、200日線空白（強勢股漏掉的）"] = [i for i in liq.index if pd.isna(liq.loc[i, "d200"]) and (liq.loc[i, "rs"] or 0) >= 90 and (liq.loc[i, "d50"] or 0) > 0]
+    out["00631L 最近200天"] = {"有價天數": int(n.get("00631L", 0)), "缺": [d for d in C.index[-200:] if pd.isna(C.at[d, "00631L"])]}
+    return out
 
 
-# ---------- 模擬帳戶：重開一輪，從 10/1 補算到 12/16，才有像樣的數字 ----------
+safe("外資占成交值", turnover)
+safe("選股表重算", screener)
+safe("停在比較早那天的股票", lambda: q("SELECT stock_id, MAX(date) d FROM prices GROUP BY stock_id HAVING d<'2026-12-16' AND d>='2026-11-01' LIMIT 8").to_dict("records"))
+
+# 假的已發行股數（只為了看透視那張卡的算法）
+top = T.loc[D].drop("TAIEX").sort_values(ascending=False)
+shares = {i: float(3_000_000_000 - 40_000_000 * k) for k, i in enumerate([i for i in top.index if len(i) == 4][:60])}
+c = sqlite3.connect(DB)
+cols = [r[1] for r in c.execute("PRAGMA table_info(kv)")]
+w.rec("kv 欄位", cols=cols)
+code = f"""
+import json,sys
+from twswing.web import db
+e=db.get_engine()
+db.set_kv(e,'shares_issued',{{'at':'2026-12-16T12:00:00+00:00','shares':json.loads(sys.argv[1])}})
+"""
+r = subprocess.run([sys.executable, "-c", code, json.dumps(shares)], env={**os.environ, "DATABASE_URL": f"sqlite:///{DB}"}, capture_output=True, text=True)
+w.rec("假股數", err=r.stderr[-300:])
+
 with w.page("desktop") as p:
-    raw("paper-before", tail(w.api(p, "GET", "/paper")))
-    w.rec("設定模擬帳戶", r=w.api(p, "PUT", "/paper", {"capital": 1_000_000, "start_on": "2026-10-01"}))
-t0 = time.time()
-r = subprocess.run([sys.executable, "-c", "from twswing.web import daily, db\ne=db.get_engine()\nerr=[]\ndaily.compute_and_store(e,'2026-12-16',errors=err)\nprint(err)"],
-                   env={**os.environ, "DATABASE_URL": f"sqlite:///{DB}"}, capture_output=True, text=True, timeout=400)
-w.rec("補算", sec=round(time.time() - t0), out=r.stdout[-1500:], err=r.stderr[-800:])
+    add = lambda sid, n, cost: w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": cost, "bought_on": "2026-11-05", "stop": None, "note": ""})["id"]
+    a, b, d = add("0050", 3456, 91.02), add("00631L", 17280, 19.14), add("2330", 57, 1434.2)
+    add("QQQ", 12, 594.21)
+    s = w.api(p, "GET", "/settings")
+    w.api(p, "PUT", "/settings", {**{k: v for k, v in s.items() if k != "_stored"}, "capital": 1_000_000, "holdings_done": True})
 
-with w.page("desktop") as p:
-    def close(sid):
-        x = next((s for s in w.api(p, "GET", f"/stocks?q={sid}") if s["stock_id"] == sid), {})
-        return x.get("close")
-
-    def seed():
-        px = {s: close(s) for s in ("0050", "00631L", "2330", "00878", "0056", "2317", "2412", "QQQ", "AAPL")}
-        w.rec("收盤價", px=px, etf=[x for q in ("005", "006", "008", "009") for x in w.api(p, "GET", f"/stocks?q={q}") if x.get("close")])
-        add = lambda sid, n, cost, day="2026-11-05": w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": cost, "bought_on": day, "stop": None, "note": ""})["id"]
-        add("0050", 3456, round(px["0050"] * 1.0523, 2))
-        a = add("00631L", 17380, round(px["00631L"] * 0.87, 2))
-        add("2330", 57, round(px["2330"] * 0.71, 2))
-        b = add("2454", 2500, 1001, "2026-09-10")
-        w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "buy", "date": "2026-10-20", "shares": 500, "price": 1102.5})
-        w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "cash_dividend", "date": "2026-11-20", "amount": 1234})
-        w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "stock_dividend", "date": "2026-11-21", "shares": 33})
-        add("2317", 1000, None)
-        add("2412", 1000, px["2412"])
-        q = add("QQQ", 14, round(px["QQQ"] * 0.93, 2))
-        add("AAPL", 3, 200)
-        w.api(p, "POST", f"/holdings/{a}/sell", {"shares": 100, "price": round(px["00631L"] * 1.01, 2), "sold_on": "2026-12-15"})
-        w.api(p, "POST", f"/holdings/{q}/sell", {"shares": 2, "price": round(px["QQQ"] * 1.01, 2), "sold_on": "2026-12-15"})
-        s = w.api(p, "GET", "/settings")
-        w.api(p, "PUT", "/settings", {**{k: v for k, v in s.items() if k != "_stored"}, "capital": 1_000_000, "holdings_done": True})
-        return px
-    w.attempt(p, "登記", seed)
-    for n in ("today", "holdings", "trades", "freshness", "settings", "forward"):
-        raw(n, w.api(p, "GET", "/" + n))
-    raw("entries", [w.api(p, "GET", f"/holdings/{h['id']}/entries") for h in w.api(p, "GET", "/holdings")])
-    raw("paper", tail(w.api(p, "GET", "/paper"), 12))
-    pf = w.api(p, "GET", "/portfolios"); raw("portfolios", pf)
-    us = w.api(p, "GET", "/us"); us["history"] = us["history"][-3:]; raw("us", us)
-    raw("dashboard", tail(w.api(p, "GET", "/dashboard"), 7))
+    def see(path, name, size=None):
+        w.go(p, path)
+        p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); time.sleep(0.4)
+        w.shot(p, name)
+        return w.text(p, "main")
+    w.attempt(p, "今天頁", lambda: see("/today", "r2-today")[:900])
+    w.attempt(p, "持倉頁", lambda: see("/holdings", "r2-holdings"))
+    w.attempt(p, "部位分析（有透視）", lambda: see("/exposure", "r2-exposure")[:2500])
     lt = w.api(p, "GET", "/etf-lookthrough")
-    raw("lookthrough", {**lt, "etfs": {k: {**v, "sum": sum(h["w"] for h in v["holdings"]), "n": len(v["holdings"]), "holdings": v["holdings"][:12]} for k, v in lt["etfs"].items()}})
-    s = w.api(p, "GET", "/screener")
-    rows = [dict(zip(s["cols"], v)) for v in s["data"]]
-    raw("screener", {**{k: v for k, v in s.items() if k != "data"}, "n": len(rows), "etf": sum(r["etf"] for r in rows),
-                     "sample": [r for r in rows if r["id"] in ("0050", "00631L", "2330", "2454", "2317", "2412")]})
-    for sid in ("0050", "00631L", "2330"):
-        d = w.api(p, "GET", f"/stock/{sid}")
-        raw("stock-" + sid, {**tail({k: v for k, v in d.items() if k != "peers"}, 7), "peers_n": len(d["peers"])})
+    raw("lookthrough", {k: {**v, "n": len(v["holdings"]), "sum": sum(h["w"] for h in v["holdings"]), "holdings": v["holdings"][:10]} for k, v in lt["etfs"].items()})
 
-    for n in ("today", "holdings", "exposure", "paper", "details", "", "screen"):
-        def see(n=n):
-            w.go(p, "/" + n)
-            p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
-            for t in ("看更多數字和說明",):
-                b = p.get_by_role("button", name=t)
-                if b.count():
-                    b.first.click()
-            time.sleep(0.5)
-            w.shot(p, "a-" + (n or "market"))
-            raw("text-" + (n or "market"), w.text(p, "body").split("\n"))
-        w.attempt(p, f"看 /{n}", see)
+    def us():
+        w.go(p, "/")
+        p.locator(".ntabs .n-tabs-tab", has_text="美股").first.click(); time.sleep(0.6)
+        w.shot(p, "r2-us")
+        t = w.api(p, "GET", "/today")["us"]
+        return {"今天頁": t["rule"]["line"], "date": t["date"], "detail": t["detail"], "市場頁": w.text(p, "main")[-900:]}
+    w.attempt(p, "QQQ 距 200 日線兩頁", us)
 
-    def rows_open():
+    def flows():
+        p.locator(".ntabs .n-tabs-tab", has_text="三大法人").first.click(); time.sleep(0.5)
+        w.shot(p, "r2-flows", False)
+        return p.locator(".tiles").first.inner_text()
+    w.attempt(p, "三大法人", flows)
+
+    # 照收盤價賣光 00631L：畫面上的賺賠和記下來的賺賠
+    def sell():
         w.go(p, "/holdings")
-        for i in range(p.locator(".list .head1").count()):
-            p.locator(".list .head1").nth(i).click(); time.sleep(0.4)
-            w.rec("展開", i=i, text=p.locator(".hl").first.inner_text())
-            if i == 3:
-                w.shot(p, "b-ledger")
-    w.attempt(p, "明細", rows_open)
+        row = " ".join(p.locator(".list .head1").nth(1).inner_text().split())
+        p.locator(".list .head1").nth(1).click(); time.sleep(0.4)
+        hl = p.locator(".hl")
+        hl.get_by_text("賣出", exact=True).first.click()
+        hl.get_by_role("button", name="全部").click()
+        hl.get_by_role("button", name="收盤價").click()
+        w.shot(p, "r2-sell-form", False)
+        hl.get_by_role("button", name="記下賣出").click(); time.sleep(1.2)
+        w.shot(p, "r2-sold", False)
+        return {"賣之前": row, "賣之後": p.locator(".msg").inner_text(), "trade": w.api(p, "GET", "/trades")[0]}
+    w.attempt(p, "照收盤價全賣", sell)
 
+    def weak():
+        w.go(p, "/screen?p=weak")
+        w.shot(p, "r2-weak", False)
+        t = p.locator(".st tbody tr")
+        return [" ".join(t.nth(i).inner_text().split()) for i in (0, 1, 2)]
+    w.attempt(p, "跌深的排序", weak)
+
+    def nulls():
+        w.go(p, "/screen")
+        h = p.locator(".st th", has_text="距 200 日線")
+        h.click(); h.click(); time.sleep(0.4)
+        w.shot(p, "r2-null-first", False)
+        t = p.locator(".st tbody tr")
+        return [" ".join(t.nth(i).inner_text().split()) for i in range(4)]
+    w.attempt(p, "由小到大時空白在最上面", nulls)
+
+    def watch():
+        w.go(p, "/screen?p=strong")
+        a = p.locator(".count").inner_text()
+        for t in ("自選", "強勢股"):
+            p.locator(".ntabs .n-tabs-tab", has_text=t).first.click(); time.sleep(0.5)
+        return {"一開始": a, "看過自選再回來": p.locator(".count").inner_text()}
+    w.attempt(p, "看過自選之後", watch)
+
+    # 積極狀態時的投入金額（只改 API 回來的 target）
     def invest():
-        out = {}
+        def h(route):
+            r = route.fetch(); j = r.json(); j["core"]["target"] = "00631L"; route.fulfill(response=r, json=j)
+        p.route("**/api/today", h)
         w.go(p, "/today")
-        for amt in (10000, 50000, 100000, 1234567):
+        out = {}
+        for amt in (50000, 300000):
             p.get_by_label("今天要投入多少錢").fill(str(amt)); time.sleep(0.4)
             p.evaluate("document.querySelectorAll('.invest details').forEach(d => d.open = true)")
-            out[amt] = p.locator(".invest").inner_text()
-        w.shot(p, "c-invest")
+            out[amt] = p.locator(".invest .cards").inner_text()
+        w.shot(p, "r2-invest-on")
+        p.unroute("**/api/today")
         return out
-    w.attempt(p, "投入金額", invest)
+    w.attempt(p, "積極時的投入金額", invest)
 
-    w.go(p, "/exposure")
-    w.attempt(p, "部位分析表格", lambda: sorts(p, "exposure"))
-    for sid in ("0050", "00631L", "2330", "2412"):
-        def st(sid=sid):
-            w.go(p, "/stock/" + sid)
-            p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); time.sleep(0.5)
-            w.shot(p, "d-stock-" + sid)
-            raw("text-stock-" + sid, w.text(p, "main").split("\n")[:160])
-        w.attempt(p, "個股 " + sid, st)
-    for sid in ("0050", "00631L"):
-        w.attempt(p, "回測頁看圖 " + sid, lambda sid=sid: (w.go(p, "/details?stock=" + sid, 1.5), w.shot(p, "e-chart-" + sid, False))[-1])
-
-    w.go(p, "/")
-    tabs = ["總覽", "市場寬度", "類股", "三大法人", "籌碼", "異常個股", "月營收", "美股", "這頁的資料", "說明"]
-    if p.get_by_role("button", name="看更多數字和說明").count():
-        p.get_by_role("button", name="看更多數字和說明").click()
-    for t in tabs:
-        def tab(t=t):
-            loc = p.locator(".ntabs .n-tabs-tab", has_text=t)
-            if not loc.count():
-                return "沒有這個分頁"
-            loc.first.click(); time.sleep(0.6)
-            w.shot(p, "f-" + t)
-            raw("text-market-" + t, w.text(p, "main").split("\n"))
-            return sorts(p, "market-" + t)
-        w.attempt(p, "市場 " + t, tab)
-
-    for k in ("all", "strong", "high", "revhigh", "trust", "foreign", "sbl", "cover", "squeeze", "mout", "spike", "weak"):
-        def scr(k=k):
-            w.go(p, "/screen?p=" + k, 0.4)
-            out = {"head": p.locator(".st thead").first.inner_text() if p.locator(".st").count() else None, "count": p.locator(".count").inner_text(),
-                   "warn": p.locator(".warn").all_inner_texts()}
-            if k in ("all", "weak", "trust", "squeeze", "revhigh"):
-                w.shot(p, "g-" + k, False)
-            if p.locator(".st").count():
-                out["sort"] = sorts(p, "screen-" + k)
-            return out
-        w.attempt(p, "選股 " + k, scr)
-
-with w.page("phone") as p:
-    for n in ("today", "holdings", "exposure", "paper", "", "stock/00631L", "screen"):
-        w.attempt(p, "手機 " + n, lambda n=n: (w.go(p, "/" + n), w.shot(p, "a-" + (n.replace("/", "_") or "market")))[-1])
-
-# 規則轉積極時：一半一半不再和一直拿 0050 一樣（只改 API 回來的 same_as，不動資料庫）
+# ---------- 真的跑一次「規則積極」的模擬帳戶：從 8/3 開始、只算到 9/30 ----------
 with w.page("desktop") as p:
-    def twin():
-        def h(route):
-            r = route.fetch(); d = r.json()
-            for a in d["accounts"]:
-                a["same_as"] = None
-            route.fulfill(response=r, json=d)
-        p.route("**/api/paper", h)
-        w.go(p, "/paper", 1.5)
-        w.shot(p, "h-paper-nosame")
-        return w.text(p, "body")[:800]
-    w.attempt(p, "模擬帳戶：same_as 都沒有", twin)
+    w.rec("重開", r=w.api(p, "PUT", "/paper", {"capital": 1_000_000, "start_on": "2026-08-03"}))
+r = subprocess.run([sys.executable, "-c", "from twswing.web import daily, db\ne=db.get_engine()\nerr=[]\ndaily.compute_and_store(e,'2026-09-30',errors=err)\nprint(err)"],
+                   env={**os.environ, "DATABASE_URL": f"sqlite:///{DB}"}, capture_output=True, text=True, timeout=400)
+w.rec("算到 9/30", out=r.stdout[-900:], err=r.stderr[-500:])
+for size in ("desktop", "phone"):
+    with w.page(size) as p:
+        def paper():
+            d = w.api(p, "GET", "/paper")
+            w.go(p, "/paper", 1.5)
+            w.shot(p, "r2-paper-on", False)
+            return {"accounts": [(a["id"], a["started_on"], a["updated_on"], a["return"], a["same_as"]) for a in d["accounts"]],
+                    "half": [(x["stock_id"], x["weight"]) for x in d["detail"]["half"]["positions"]], "ledger": d["accounts"][1]["ledger"]["text"], "body": w.text(p, "body")[:300]}
+        w.attempt(p, "規則積極時的模擬帳戶頁", paper)
