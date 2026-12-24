@@ -75,7 +75,7 @@ test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫
   assert.doesNotMatch(app, /"\/exposure"/);
   assert.match(read("components/MeTabs.vue"), /position: sticky; top: 0/);
   assert.doesNotMatch(hold, /1 張 = 1000/);
-  assert.match(hold, /股數，例如 17280/);
+  assert.match(hold, /placeholder="例如 17280"/);
   assert.match(hold, /sharesText\(h\.shares\)/); // 12/22 使用者：直接用股數就好
   assert.match(read("views/StockView.vue"), /usId/);
   const r = (n) => (today.match(new RegExp(n, "g")) || []).length;

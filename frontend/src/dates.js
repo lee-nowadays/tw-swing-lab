@@ -10,3 +10,33 @@ export function ymdLocal(ts) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+// 日期欄打字（使用者 12/24：日期卡手）：20251224、2025/12/24、2025-12-24、114/12/24、1141224、251224、12/24、1224 都認得。
+// 沒寫年份＝最近一個過去的那天。看不懂或在今天之後回 ""，空白回 null。
+export function parseDay(text, today) {
+  const s = String(text ?? "").trim().replace(/[年月.\-\s]+/g, "/").replace(/日$/, "").replace(/^\/+|\/+$/g, "");
+  if (!s) return null;
+  let y, m, d;
+  if (/^\d+$/.test(s)) {
+    if (![4, 6, 7, 8].includes(s.length)) return "";
+    d = s.slice(-2); m = s.slice(-4, -2); y = s.slice(0, -4);
+  } else {
+    const p = s.split("/");
+    if (p.length < 2 || p.length > 3 || !p.every((x) => /^\d+$/.test(x))) return "";
+    [y, m, d] = p.length === 3 ? p : ["", ...p];
+  }
+  if (m.length > 2 || d.length > 2 || y.length > 4 || y.length === 1) return "";
+  const pad = (n) => String(Number(n)).padStart(2, "0");
+  const iso = (yy) => `${yy}-${pad(m)}-${pad(d)}`;
+  let out;
+  if (!y) {
+    const ty = Number(today.slice(0, 4));
+    out = iso(iso(ty) > today ? ty - 1 : ty);
+  } else {
+    const n = Number(y);
+    out = iso(y.length === 4 ? n : y.length === 3 ? n + 1911 : 2000 + n);
+  }
+  const t = new Date(`${out}T00:00:00Z`);
+  if (Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== out || out < "1950" || out > today) return "";
+  return out;
+}

@@ -585,7 +585,7 @@ class EntryIn(BaseModel):
     @field_validator("kind")
     @classmethod
     def _kind(cls, v: str) -> str:
-        if v not in ledger.KINDS or v in ("open", "sell"):
+        if v not in ledger.KINDS or v in ("open", "sell", "match"):
             raise ValueError("種類只能是買進、轉入、調整成本、配股、分割、配息（賣出請用「記下賣出」）")
         return v
 
@@ -640,6 +640,53 @@ def add_entry(hid: int, body: EntryIn):
                     note="加明細之前登記的股數和成本", created_at=now))
             conn.execute(db.holding_entries.insert().values(holding_id=hid, **body.model_dump(), created_at=now))
             apply_entries(conn, hid)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    return list_entries(hid)
+
+
+class MatchIn(BaseModel):
+    shares: int = Field(gt=0)
+    cost: float | None = Field(default=None, ge=0)
+    bought_on: str | None = Field(default=None, max_length=10)  # 只有還沒有明細的那檔會用到
+
+
+@app.put("/api/holdings/{hid}/match", dependencies=[Depends(check_key)])
+def match_holding(hid: int, body: MatchIn):
+    """改成和券商一樣：填股數和均價就好，不用選種類（使用者 12/24：調整成本卡手）。
+    沒有明細：直接改登記的數字。有明細：前面的紀錄都不動，今天記一筆調整成本（股數也不同就記對帳）；
+    今天已經改過一次就改那一筆，不會越積越多。"""
+    now = datetime.now(timezone.utc)
+    try:
+        with engine().begin() as conn:
+            h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
+            if h is None:
+                raise HTTPException(404, "找不到這筆持倉")
+            rows = entry_rows(conn, hid)
+            if not rows:
+                values = {"shares": body.shares, "cost": body.cost}
+                if "bought_on" in body.model_fields_set:
+                    values["bought_on"] = body.bought_on
+                conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
+            else:
+                if body.cost is None:
+                    raise ValueError("這一檔有明細，均價要填")
+                r = ledger.derive(rows)
+                last = r["rows"][-1]
+                # 記在最後面，才不會被之後的明細蓋過去
+                day = max(datetime.now(TAIPEI).date().isoformat(), str(last["date"])[:10])
+                again = last["kind"] in ("cost_adjust", "match") and str(last["date"])[:10] == day
+                same_shares = body.shares == r["shares"]
+                if not (same_shares and r["cost_known"] and round(r["cost"], 4) == round(body.cost, 4)):
+                    if same_shares and not (again and last["kind"] == "match"):
+                        values = {"kind": "cost_adjust", "shares": None, "price": body.cost}
+                    else:
+                        values = {"kind": "match", "shares": body.shares, "price": body.cost}
+                    if again:
+                        conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == last["id"]).values(**values))
+                    else:
+                        conn.execute(db.holding_entries.insert().values(holding_id=hid, date=day, created_at=now, **values))
+                    apply_entries(conn, hid)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)

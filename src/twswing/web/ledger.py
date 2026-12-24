@@ -5,6 +5,8 @@
 - 轉入（transfer_in）可以不填價格；
 - 調整成本（cost_adjust）＝從這天起平均成本改成你填的每股成本（股數不變）。
 
+- 對帳（match，12/24）＝從這天起股數和平均成本都改成券商 App 上的數字；只有均價不同時仍記成 cost_adjust。
+
 第一次替一檔加明細時，先記一筆「開帳」＝當時登記的股數和成本，原本的數字不會不見（也是備份）。
 """
 from __future__ import annotations
@@ -14,6 +16,7 @@ KINDS = {
     "buy": "買進",
     "transfer_in": "轉入（從別家券商轉來）",
     "cost_adjust": "調整成本",
+    "match": "對帳（股數和均價改成和券商一樣）",
     "stock_dividend": "配股",
     "split": "分割（多出來的股數）",
     "cash_dividend": "配息（只記錄，不改成本）",
@@ -57,6 +60,10 @@ def derive(entries: list[dict]) -> dict:
             if shares <= 0:
                 raise ValueError("還沒有股數，不能調整成本")
             total, known = shares * float(price), True
+        elif kind == "match":
+            if n <= 0 or price is None or float(price) < 0:
+                raise ValueError("對帳要填股數和均價")
+            shares, total, known = n, n * float(price), True
         elif kind == "cash_dividend":
             divs += float(e.get("amount") or 0)
         else:
