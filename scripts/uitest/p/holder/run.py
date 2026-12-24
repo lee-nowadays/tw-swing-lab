@@ -109,203 +109,110 @@ def openrow(p, i=0):
     time.sleep(0.9)
 
 
+
+hl = None
 with w.page("phone") as p:
-    for tag, items, sids in (("A", A, ("0056", "006208")), ("B", B, ("0050", "00981A"))):
-        w.attempt(p, f"{tag} 重設", lambda: reset(p, items))
-        for r in ("/holdings", "/today", "/exposure", *[f"/stock/{s}" for s in sids]):
-            w.attempt(p, f"{tag} {r}", lambda r=r: (w.go(p, r, 1.5), w.shot(p, f"{tag}1" + r.replace("/", "-")), w.text(p, "main")[:2600])[-1])
-        w.attempt(p, f"{tag} 更多", lambda: (w.go(p, "/today"), tap(p, p.locator("details.more > summary")), w.shot(p, f"{tag}2-more"), w.text(p, "details.more")[:2200])[-1])
-
-    # 停損碰到
-    def stophit():
-        reset(p, A)
-        h = w.api(p, "GET", "/holdings")[0]
-        openrow(p, 0)
-        hl = p.locator(".hl")
-        tap(p, hl.get_by_text("其他", exact=True))
-        typ(p, hl.get_by_label("停損價（只提醒）"), 36)
-        tap(p, hl.get_by_role("button", name="存停損價", exact=True))
-        time.sleep(1)
-        w.shot(p, "C1-stop-saved", False)
-        out = {"ok": seen(p, hl.locator("[role=status]")), "close": h["close"], "stop": w.api(p, "GET", "/holdings")[0]["stop"]}
-        w.go(p, "/today"); w.shot(p, "C2-today-stop-hit")
-        out["today 上半部"] = p.locator(".verdict").inner_text()
-        tap(p, p.locator("details.more > summary")); time.sleep(0.4)
-        w.shot(p, "C3-more-stop-hit", False)
-        out["更多"] = w.text(p, "details.more")[:700]
-        w.go(p, "/holdings"); out["持倉"] = head(p, 0)
-        w.go(p, "/stock/0056"); out["個股頁有沒有停損"] = "停損" in w.text(p, "main")
-        w.go(p, "/exposure"); out["部位分析有沒有停損"] = "停損" in w.text(p, "main")
-        return out
-    w.attempt(p, "停損碰到", stophit)
-
     hl = p.locator(".hl")
 
-    def sell():
-        openrow(p, 0)
-        tap(p, hl.get_by_text("賣出", exact=True).first)
-        typ(p, hl.get_by_label("賣了幾股"), 1000)
-        tap(p, hl.get_by_role("button", name="收盤價"))
-        w.shot(p, "D1-sell-filled", False)
-        tap(p, hl.get_by_role("button", name="記下賣出"))
-        time.sleep(1.2)
-        w.shot(p, "D2-sold", False)
-        return {"msg": seen(p, p.locator(".msg")), "head": head(p)}
-    w.attempt(p, "第一檔賣 1000", sell)
-
-    def sell2():
-        openrow(p, 1)
-        tap(p, hl.get_by_text("賣出", exact=True).first)
-        typ(p, hl.get_by_label("賣了幾股"), 500)
-        tap(p, hl.get_by_role("button", name="收盤價"))
-        tap(p, hl.get_by_role("button", name="記下賣出"))
-        time.sleep(1.2)
-        w.shot(p, "D3-sold-second", False)
-        return {"msg": seen(p, p.locator(".msg")), "head": head(p, 1)}
-    w.attempt(p, "第二檔賣 500", sell2)
-
-    def undo():
-        w.go(p, "/holdings")
-        b = p.get_by_role("button", name="刪掉這筆紀錄").first
-        tap(p, b)
-        w.shot(p, "D4-undo-ask", False)
-        tap(p, p.locator(".n-dialog").get_by_role("button", name="刪掉"))
-        time.sleep(1.2)
-        w.shot(p, "D5-undone", False)
-        return {"msg": seen(p, p.locator(".msg")), "heads": p.locator(".list .head1").all_inner_texts()}
-    w.attempt(p, "刪第二檔賣出", undo)
-
-    def undo2():
-        openrow(p, 0)
-        typ(p, hl.get_by_label("均價"), 36.2)
-        tap(p, hl.get_by_role("button", name="存", exact=True))
-        time.sleep(1)
-        w.go(p, "/holdings")
-        tap(p, p.get_by_role("button", name="刪掉這筆紀錄").first)
-        tap(p, p.locator(".n-dialog").get_by_role("button", name="刪掉"))
-        time.sleep(1.2)
-        w.shot(p, "D6-undone-after-cost", False)
-        return {"msg": seen(p, p.locator(".msg")), "rows": [(r["stock_id"], r["shares"], r["cost"], r["bought_on"]) for r in w.api(p, "GET", "/holdings")]}
-    w.attempt(p, "賣了、調過均價、再刪賣出", undo2)
-
-    def undo3():
-        reset(p, A)
-        openrow(p, 0)
-        tap(p, hl.get_by_text("賣出", exact=True).first)
-        typ(p, hl.get_by_label("賣了幾股"), 1000); typ(p, hl.get_by_label("成交價"), 35.4)
-        tap(p, hl.get_by_role("button", name="記下賣出")); time.sleep(1)
-        tap(p, hl.get_by_text("加買", exact=True).first)
-        typ(p, hl.get_by_label("買了幾股"), 100); typ(p, hl.get_by_label("成交價"), 35)
-        tap(p, hl.get_by_role("button", name="加買", exact=True)); time.sleep(1)
-        top = {"msg還留著": seen(p, p.locator(".msg")), "ok": seen(p, hl.locator("[role=status]"))}
-        w.shot(p, "D7-buy-after-sell", False)
-        w.go(p, "/holdings")
-        tap(p, p.get_by_role("button", name="刪掉這筆紀錄").first)
-        tap(p, p.locator(".n-dialog").get_by_role("button", name="刪掉")); time.sleep(1.2)
-        w.shot(p, "D8-undone-after-buy", False)
-        return {**top, "rows": [(r["stock_id"], r["shares"], r["cost"], r["bought_on"]) for r in w.api(p, "GET", "/holdings")]}
-    w.attempt(p, "賣了、又加買、再刪賣出", undo3)
+    def stops():
+        reset(p, [("0056", 3000, 36.5, "2025-12-16"), ("2317", 1000, 200, "2026-06-01"), ("0050", 1000, 100, "2025-12-16")])
+        for h in w.api(p, "GET", "/holdings"):
+            w.api(p, "PUT", f"/holdings/{h['id']}", {**{k: h[k] for k in ("stock_id", "shares", "cost", "bought_on")}, "stop": round(h["close"] * 1.05, 2), "note": ""})
+        out = {"rules": w.api(p, "GET", "/today").get("holding_rules"), "hold": [(h["stock_id"], h["close"], h["stop"]) for h in w.api(p, "GET", "/holdings")]}
+        code = ("import traceback\nfrom twswing.web import db,api\nfrom sqlalchemy import select\ne=db.get_engine()\nh=db.read_df(e,select(db.holdings))\n"
+                "try:\n  print(api.tw_holding_rules(e,h))\nexcept Exception:\n  traceback.print_exc()\nh['stop']=None\n"
+                "for s in list(h.stock_id):\n  try: print(s, api.tw_holding_rules(e,h[h.stock_id==s]))\n  except Exception as x: print(s,'ERR',repr(x))")
+        r = subprocess.run([sys.executable, "-c", code], env={**os.environ, "DATABASE_URL": f"sqlite:///{DBF}"}, cwd=str(Path.cwd().parent / "site"), capture_output=True, text=True)
+        out["direct"] = (r.stdout + r.stderr)[-3000:]
+        w.go(p, "/today")
+        out["上半部"] = p.locator(".verdict").inner_text()
+        tap(p, p.locator("details.more > summary")); time.sleep(.4)
+        w.shot(p, "J1-stops-more", False)
+        out["更多"] = w.text(p, "details.more")[:900]
+        w.go(p, "/holdings"); w.shot(p, "J2-stops-holdings", False)
+        return out
+    w.attempt(p, "停損都碰到（ETF、個股、0050）", stops)
 
     def names():
         out = {}
         reset(p, [])
-        for t in ("元大高股息", "0056", "0O56"):
+        for t, n in (("元大高股息", "1000"), ("0056", "1000"), ("0O56", "1000"), ("00878", "1,000"), ("00878", "17,280")):
             w.go(p, "/holdings")
             tap(p, p.get_by_role("button", name="加入一檔"))
             c = p.locator(".addcard")
             typ(p, c.locator(".picker input"), t)
             time.sleep(0.8)
-            tap(p, c.get_by_label("股數"))
-            time.sleep(0.3)
-            p.keyboard.type("1,000")
-            time.sleep(0.2)
-            v = c.get_by_label("股數").input_value()
+            tap(p, c.get_by_label("股數")); time.sleep(0.3)
+            p.keyboard.type(n); time.sleep(0.2)
             typ(p, c.get_by_label("均價"), "36.5")
+            v = c.get_by_label("股數").input_value()
+            hint = c.locator(".hint").all_inner_texts()
             tap(p, c.get_by_role("button", name="加入", exact=True))
             time.sleep(1)
-            w.shot(p, f"E-{t}", False)
-            out[t] = {"股數欄": v, "msg": p.locator(".msg").all_inner_texts(), "form": c.count()}
-        out["rows"] = [(r["stock_id"], r["name"], r["shares"]) for r in w.api(p, "GET", "/holdings")]
+            w.shot(p, f"K-{t}-{n}", False)
+            out[t + " " + n] = {"股數欄": v, "hint": hint, "msg": p.locator(".msg").all_inner_texts(), "form": c.count(), "rows": [(r["stock_id"], r["name"], r["shares"]) for r in w.api(p, "GET", "/holdings")]}
+            reset(p, [])
         return out
-    w.attempt(p, "不選清單直接打名稱／代號", names)
+    w.attempt(p, "不選清單直接打", names)
 
-    def wake():
+    def div():
+        reset(p, A)
+        openrow(p, 0)
+        tap(p, hl.get_by_text("其他", exact=True))
+        for k in range(2):
+            typ(p, hl.get_by_label("配息金額"), 3210)
+            tap(p, hl.get_by_role("button", name="加一筆", exact=True)); time.sleep(1)
+        w.shot(p, "L1-div-twice")
+        tap(p, hl.get_by_text("改股數均價", exact=True))
+        e = w.api(p, "GET", f"/holdings/{w.api(p, 'GET', '/holdings')[0]['id']}/entries")
+        r = {"summary": e["summary"], "n": len(e["entries"]), "head": head(p, 0)}
+        w.go(p, "/holdings"); r["頁面有沒有配息"] = "配息" in w.text(p, "main")
+        w.go(p, "/today"); r["今天有沒有配息"] = "配息" in w.text(p, "main")
+        w.go(p, "/exposure"); r["部位有沒有配息"] = "配息" in w.text(p, "main")
+        return r
+    w.attempt(p, "配息按兩次", div)
+
+    def badge():
+        reset(p, A, done=False)
+        w.go(p, "/today")
+        out = [p.locator(".badge").all_inner_texts()]
+        tap(p, p.get_by_role("button", name="台股都登記完了"))
+        tap(p, p.locator(".n-dialog").get_by_role("button", name="都登記完了")); time.sleep(2)
+        for t in ("模擬帳戶", "持倉", "今天要做的事"):
+            tap(p, p.locator(".metabs a", has_text=t)); time.sleep(1.2)
+            out.append(p.locator(".badge").all_inner_texts())
+        w.shot(p, "M-badge", False)
+        return out
+    w.attempt(p, "紅點", badge)
+
+    def reg():
+        reset(p, A, done=False)
+        w.go(p, "/today")
+        tap(p, p.get_by_role("button", name="照券商庫存登記")); time.sleep(1.5)
+        return {"form": p.locator(".addcard").count()}
+    w.attempt(p, "按照券商庫存登記", reg)
+
+    def drop():
         reset(p, A)
         w.go(p, "/holdings")
-        t0 = time.time()
-
-        def slow(route):
-            if time.time() - t1[0] < 9:
-                time.sleep(max(0, 9 - (time.time() - t1[0])))
-            route.continue_()
-        t1 = [time.time()]
-        # 用瀏覽器裡的 fetch 延遲，不擋住這支程式
-        p.add_init_script("if (sessionStorage.slow) { const f = window.fetch, t = performance.now(); window.fetch = async (...a) => { const left = 9000 - (performance.now() - t); if (left > 0) await new Promise((r) => setTimeout(r, left)); return f(...a); }; }")
-        p.evaluate("sessionStorage.slow = '1'")
-        p.reload(wait_until="domcontentloaded")
-        time.sleep(3.5)
-        w.shot(p, "F1-waking", False)
-        a = p.locator(".waking").all_inner_texts()
         tap(p, p.get_by_role("button", name="加入一檔"))
+        pick(p, "00919")
         c = p.locator(".addcard")
         typ(p, c.get_by_label("股數"), 2000)
         typ(p, c.get_by_label("均價"), 22)
-        tap(p, c.locator(".cal").first)
-        w.shot(p, "F2-filled", False)
-        b = c.count()
-        time.sleep(7)
-        w.shot(p, "F3-after-wake", False)
-        n = c.count()
-        p.evaluate("delete sessionStorage.slow")
-        return {"waking": a, "醒來前表單": b, "醒來後表單": n, "active": p.evaluate(ACT)}
-    w.attempt(p, "後端睡醒時填到一半", wake)
+        tap(p, p.locator(".metabs a", has_text="部位分析")); time.sleep(1)
+        tap(p, p.locator(".metabs a", has_text="持倉")); time.sleep(1)
+        w.shot(p, "N-form-lost", False)
+        return {"切頁回來表單": c.count()}
+    w.attempt(p, "切分頁回來", drop)
 
-    def nav():
+    def sample():
+        # 名字對得上、但清單第一個不是我要的：打 0056 會不會列很多
         reset(p, A)
-        w.go(p, "/exposure")
-        l = p.locator("main a[href='/stock/0056']").last
-        tap(p, l); time.sleep(1.2)
-        u = p.url
-        m = p.locator(".mine").all_inner_texts()
-        w.shot(p, "G1-stock", False)
-        tap(p, p.locator(".mine").first); time.sleep(1)
-        u2 = p.url
-        w.shot(p, "G2-holdings", False)
-        p.go_back(); time.sleep(1)
-        return [u, m, u2, p.url]
-    w.attempt(p, "個股頁來回", nav)
-
-    def half():
-        openrow(p, 0)
-        tap(p, hl.get_by_text("加買", exact=True).first)
-        typ(p, hl.get_by_label("買了幾股"), 777)
-        tap(p, p.locator(".list .head1").nth(1)); time.sleep(0.6)
-        tap(p, p.locator(".list .head1").nth(0)); time.sleep(0.6)
-        return {"mode": hl.locator(".n-tabs-tab--active").all_inner_texts(), "inputs": hl.locator("input").evaluate_all("es => es.map(e => e.value)")}
-    w.attempt(p, "填到一半點別檔再回來", half)
-
-with w.page((390, 480)) as p:
-    hl = p.locator(".hl")
-
-    def s():
-        out = {}
-        openrow(p, 0)
-        for t, lab, b in (("加買", "買了幾股", "加買"), ("賣出", "賣了幾股", "記下賣出"), ("其他", "配息金額", "加一筆"), ("其他", "停損價（只提醒）", "存停損價")):
-            tap(p, hl.get_by_text(t, exact=True).first)
-            tap(p, hl.get_by_label(lab))
-            w.shot(p, f"H-{b}", False)
-            out[b] = seen(p, hl.get_by_role("button", name=b, exact=True))
-        typ(p, hl.get_by_label("配息金額"), 100)
-        p.keyboard.press("Enter"); time.sleep(1)
-        out["配息後 ok"] = seen(p, hl.locator("[role=status]"))
-        w.shot(p, "H-配息後", False)
+        w.go(p, "/stock/0056")
+        out = {"mine href": p.locator("a.mine").get_attribute("href")}
+        tap(p, p.locator("a.mine")); time.sleep(1.5)
+        out["h1"] = p.locator("main h1").all_inner_texts()
+        w.go(p, "/paper"); w.shot(p, "P-paper")
         return out
-    w.attempt(p, "矮視窗各表單", s)
-
-with w.page("desktop") as p:
-    w.attempt(p, "重設", lambda: reset(p, A))
-    for r in ("/today", "/holdings", "/exposure", "/stock/0056"):
-        w.attempt(p, f"電腦A {r}", lambda r=r: (w.go(p, r, 1.5), w.shot(p, "A" + r.replace("/", "-")), {"outside": w.outside(p)})[-1])
-    w.attempt(p, "重設B", lambda: reset(p, B))
-    for r in ("/today", "/holdings", "/exposure"):
-        w.attempt(p, f"電腦B {r}", lambda r=r: (w.go(p, r, 1.5), w.shot(p, "B" + r.replace("/", "-")), {"outside": w.outside(p)})[-1])
+    w.attempt(p, "個股頁到持倉", sample)
