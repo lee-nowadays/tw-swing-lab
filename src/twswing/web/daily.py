@@ -39,7 +39,9 @@ from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web import push
 from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage
-from twswing.web.trading_calendar import expected_tw_day, fetch_tw_holidays, plan_days, prev_tw_day
+from twswing.web.trading_calendar import (
+    expected_tw_day, fetch_tw_holidays, next_tw_day, plan_days, prev_tw_day, saved_holidays, session_day,
+)
 
 TZ = ZoneInfo("Asia/Taipei")
 KEEP_DAYS = 760  # 資料庫留多少天（日曆天）的日K：200 日均線 + 52 週高點都夠用
@@ -136,8 +138,7 @@ def get_incomplete(engine) -> dict[str, list[str]]:
 
 
 def tw_holidays(engine) -> set[str]:
-    saved = db.get_kv(engine, "tw_holidays", {}) or {}
-    return set(saved.get("days", [])) if isinstance(saved, dict) else set()
+    return saved_holidays(db.get_kv(engine, "tw_holidays", {}))
 
 
 def mark_closed(engine, day: str) -> None:
@@ -451,9 +452,24 @@ def record_error(key: str) -> None:
         pass
 
 
+def update_attention(engine, holidays: set[str], http=None) -> None:
+    """注意股、處置股名單（12/23）：抓資料庫最新那個交易日的。已經收齊就不重抓；抓不到不影響燈號和買點。
+
+    每次執行都會看（包括今天已經更新過、或這次沒有新資料的時候），名單晚公布或第一次沒抓到才補得到。"""
+    from twswing.web import attention
+    day = last_market_day(engine)
+    if not day:
+        return
+    try:
+        print(attention.refresh(engine, http or Http(pause=1.0), day, next_tw_day(day, holidays)), flush=True)
+    except Exception as err:  # noqa: BLE001
+        print(f"注意股、處置股沒更新：{err}", flush=True)
+
+
 def run(day: str | None = None, source: str = "auto", engine=None, force: bool = False, fetch=None,
         side_jobs: bool = True, now: datetime | None = None) -> int:
-    """day 沒給＝今天（排程）：今天已經完整跑過就直接結束。回傳 exit code：後段步驟有錯是 1（燈號等已存好）。
+    """day 沒給＝今天（排程；過了午夜才跑到的還是算前一天，見 session_day）：已經完整跑過就直接結束。
+    回傳 exit code：後段步驟有錯是 1（燈號等已存好）。
 
     fetch、side_jobs、now 給測試用：fetch 取代抓資料，side_jobs=False 不抓籌碼、不算儀表板。"""
     engine = engine or db.get_engine()
@@ -461,9 +477,11 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     fetch = fetch or fetch_day
     manual = day is not None
     today = (now.astimezone(TZ).date().isoformat() if now else today_taipei())
-    target = day or today
+    target = day or session_day(now)
     if not manual and not force and already_done(engine, target):
         print(f"{target} 已經完整更新過，這次不用再跑")
+        if side_jobs:
+            update_attention(engine, tw_holidays(engine))
         return 0
     update_holidays(engine, date.fromisoformat(target))
     holidays = tw_holidays(engine)
@@ -511,6 +529,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         else:
             print(f"{target} 不是交易日，資料到 {last_market_day(engine)}", flush=True)
         save_freshness(engine, holidays, pending, notes, errors, now)
+        if side_jobs:
+            update_attention(engine, holidays)
         return 1 if errors else 0
 
     day, data, market = done[-1]
@@ -518,11 +538,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         _push(engine, day, _prev_market(engine, day), market)
     dashboard_date = None
     if side_jobs:
-        try:  # 注意股、處置股名單（12/23）：抓不到就用上次的，不影響燈號和買點
-            from twswing.web import attention
-            print(attention.update(engine, Http(pause=1.0), day), flush=True)
-        except Exception as err:  # noqa: BLE001
-            print(f"注意股、處置股沒更新：{err}", flush=True)
+        update_attention(engine, holidays)
         try:  # ETF 成分透視用的已發行股數（證交所公開資料）；抓不到就用上次的，不影響燈號和買點
             from twswing.web import etfthrough
             print(etfthrough.update(engine, Http(pause=1.0)), flush=True)

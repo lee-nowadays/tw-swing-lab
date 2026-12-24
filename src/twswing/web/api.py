@@ -39,7 +39,9 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
-from twswing.web.trading_calendar import TAIPEI, expected_tw_day, expected_us_day, upcoming, us_holidays_around
+from twswing.web.trading_calendar import (
+    TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, upcoming, us_holidays_around,
+)
 from twswing.web.us_daily import QQQ_FAMILY
 
 CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "strategy.json"
@@ -194,8 +196,7 @@ def freshness():
 
 
 def tw_holidays(e) -> set[str]:
-    saved = db.get_kv(e, "tw_holidays", {}) or {}
-    return set(saved.get("days", [])) if isinstance(saved, dict) else set()
+    return saved_holidays(db.get_kv(e, "tw_holidays", {}))
 
 
 def calendar_info(holidays: set[str]) -> dict:
@@ -1048,19 +1049,28 @@ def stock_page(sid: str):
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
         raise HTTPException(404, "找不到這檔股票的資料")
-    out["attention"] = attention.label(attention.flags(e, out.get("date")).get(sid), out.get("date"))
+    with_attention(e, [out], out.get("date"), sid=sid)
     return out
 
 
-def with_attention(e, picks: list[dict], day: str) -> list[dict]:
-    """個股候選加上注意股、處置股的一句（12/23）；名單讀不到就不加。"""
+def with_attention(e, rows: list[dict], day: str | None, sid: str | None = None) -> list[dict]:
+    """加上注意股、處置股：attention（一句話）和 attention_status（listed＝有列入、clear＝查過沒有、unknown＝沒查到名單）。
+
+    「沒有」和「不知道」分開（12/24：名單沒抓到時看起來像沒有警示）。讀不到就是 unknown。ETF 那列不標。"""
     try:
-        f = attention.flags(e, day)
+        saved = attention.load(e)
+        nxt = next_tw_day(day, tw_holidays(e)) if day else None
+        ids = [sid] if sid else [p["stock_id"] for p in rows]
+        st = db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.market).where(db.stocks.c.stock_id.in_(ids)))
+        markets = dict(zip(st["stock_id"], st["market"]))
     except Exception:  # noqa: BLE001
-        return picks
-    for p in picks:
-        p["attention"] = attention.label(f.get(p["stock_id"]), day)
-    return picks
+        saved, nxt, markets = {}, None, {}
+    for p in rows:
+        if p.get("kind") == "etf":
+            continue
+        s = sid or p["stock_id"]
+        p["attention_status"], p["attention"] = attention.check(saved, s, markets.get(s), day, nxt)
+    return rows
 
 
 class WatchlistIn(BaseModel):

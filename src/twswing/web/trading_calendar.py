@@ -19,6 +19,9 @@ TWSE_HOLIDAY_URLS = (
     "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule",
     "https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&queryYear={roc}",
 )
+# 證交所公告過、但休市日表上抓不到的日子：表每年 12 月就換成明年的，網站 2026-12-18 第一次抓時已經沒有這天。
+# 2026-12-25 行憲紀念日（證交所公告）
+KNOWN_CLOSED = frozenset({"2026-12-25"})
 NOT_CLOSED = ("開始交易", "最後交易")  # 「春節前最後交易日」這類是有開市的日子
 MAX_CATCHUP_DAYS = 10  # 每日更新一次最多補幾個漏掉的交易日，其餘下次再補
 RETRY_TRADING_DAYS = 5  # 不完整的日子在最近 5 個交易日內會重抓；更早的就照現有資料往前算
@@ -75,6 +78,25 @@ def fetch_tw_holidays(http, today: date) -> tuple[set[str], list[str]]:
         except Exception as exc:  # noqa: BLE001
             notes.append(f"{y} 年休市日失敗：{exc}")
     return days, notes
+
+
+def saved_holidays(saved) -> set[str]:
+    """資料庫 kv "tw_holidays" 裡的休市日，加上表上抓不到的（KNOWN_CLOSED）。讀休市日一律走這裡。"""
+    days = saved.get("days") if isinstance(saved, dict) else None
+    return set(days or []) | KNOWN_CLOSED
+
+
+def next_tw_day(day: str, holidays: set[str]) -> str:
+    """day 的下一個台股交易日。"""
+    d = date.fromisoformat(day) + timedelta(days=1)
+    while not tw_open(d, holidays):
+        d += timedelta(days=1)
+    return d.isoformat()
+
+
+def session_day(now: datetime | None = None) -> str:
+    """晚上的排程在處理哪一天：GitHub 常常晚好幾個小時、過了午夜才跑，中午以前都還算前一天的。"""
+    return ((now or datetime.now(timezone.utc)).astimezone(TAIPEI) - timedelta(hours=12)).date().isoformat()
 
 
 def tw_open(day: date, holidays: set[str]) -> bool:

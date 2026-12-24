@@ -79,3 +79,28 @@ def test_plan_caps_catchup_and_retries_incomplete_days():
     days, dropped, notes = plan_days("2026-12-17", "2026-12-18", set(), ["2026-12-04", "2026-12-14", "2026-12-16"])
     assert days == ["2026-12-14", "2026-12-16", "2026-12-18"]
     assert dropped == ["2026-12-04"] and any("2026-12-04" in n for n in notes)
+
+
+def test_1225_closed_even_if_list_moved_to_next_year():
+    """12/24 發現：證交所的休市日表 12 月就換成 2027 年的，網站存的沒有 2026-12-25。"""
+    from twswing.web.trading_calendar import next_tw_day, saved_holidays
+    for saved in ({}, None, "x", {"days": ["2027-01-01"]}):
+        assert "2026-12-25" in saved_holidays(saved)
+    hol = saved_holidays({"days": ["2027-01-01"]})
+    assert "2027-01-01" in hol
+    tp = timezone(__import__("datetime").timedelta(hours=8))
+    # 12/25 晚上到 12/28 晚上 8 點前，都是「應該要有 12/24」，不會說資料過期
+    for d, h in ((25, 7), (25, 21), (26, 9), (27, 23), (28, 7), (28, 19)):
+        assert expected_tw_day(hol, datetime(2026, 12, d, h, tzinfo=tp)) == "2026-12-24"
+    assert expected_tw_day(hol, datetime(2026, 12, 28, 20, tzinfo=tp)) == "2026-12-28"
+    assert next_tw_day("2026-12-24", hol) == "2026-12-28"
+    assert next_tw_day("2026-12-31", hol) == "2027-01-04"
+
+
+def test_session_day_after_midnight():
+    from twswing.web.trading_calendar import session_day
+    tp = timezone(__import__("datetime").timedelta(hours=8))
+    assert session_day(datetime(2026, 12, 23, 18, 30, tzinfo=tp)) == "2026-12-23"
+    assert session_day(datetime(2026, 12, 23, 23, 40, tzinfo=tp)) == "2026-12-23"
+    assert session_day(datetime(2026, 12, 24, 4, 52, tzinfo=tp)) == "2026-12-23"  # 12/23 的排程晚到
+    assert session_day(datetime(2026, 12, 24, 12, 0, tzinfo=tp)) == "2026-12-24"
