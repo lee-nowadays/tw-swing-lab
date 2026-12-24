@@ -93,8 +93,9 @@ def mk(rows, sizes, only=None, done=True):
 
 
 CORE = ("home", "today", "todayopen", "holdings", "holdopen", "exposure", "expomore", "stocklist", "s2330", "paper", "details")
-run_all([
-    (mk(ETF3, ("phone", "small")), "etfa", OK), (mk(ETF3, ("desktop", "wide")), "etfb", OK), (mk(ETF3, ("tablet",)), "etfc", OK),
-    (mk(NOCOST, ("phone", "small", "tablet"), CORE), "ncm", OK), (mk(NOCOST, ("desktop", "wide"), CORE), "ncd", OK),
-    (mk([], ("small", "wide"), CORE), "none", "2026-12-17 08:00:00"),
-])
+if __name__ == "__main__":
+    run_all([
+        (mk(ETF3, ("phone", "small")), "etfa", OK), (mk(ETF3, ("desktop", "wide")), "etfb", OK), (mk(ETF3, ("tablet",)), "etfc", OK),
+        (mk(NOCOST, ("phone", "small", "tablet"), CORE), "ncm", OK), (mk(NOCOST, ("desktop", "wide"), CORE), "ncd", OK),
+        (mk([], ("small", "wide"), CORE), "none", "2026-12-17 08:00:00"),
+    ])
