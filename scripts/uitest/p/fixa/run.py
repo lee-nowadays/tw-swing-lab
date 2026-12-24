@@ -193,8 +193,19 @@ def g_name(e):
                 r |= {"msg": msg(p), "db": holds(e), "表單還在": p.locator(".addcard").count(), "選擇": p.locator(".addcard .strong").all_inner_texts()}
                 r["shot"] = e.shot(p, f"name-{t}")
                 return r
-            for t, d in (("元大高股息", None), ("0O56", None), ("９９９９", "回去改"), ("00999a", "沒打錯，加入"), ("nvda", "沒打錯，加入"), ("00631l", None), ("２３３０", None), ("0056", None)):
+            for t, d in (("元大高股息", None), ("0O56", None), ("９９９９", "回去改"), ("00999a", "沒打錯，加入"), ("nvda", "沒打錯，加入"), ("00631l", None), ("２３３０", None)):
                 e.do(f"{size} 打「{t}」不點清單", lambda t=t, d=d: one(t, d), p)
+
+            def again():
+                add_open(p)
+                picker(p, "元大高股息")
+                typ(p, "股數", "100", ".addcard")
+                btn(p, "加入", ".addcard").click()
+                time.sleep(0.9)
+                r = {"選擇": p.locator(".addcard .strong").all_inner_texts(), "db": len(holds(e)), "shot": e.shot(p, "same")}
+                btn(p, "取消", ".addcard").click()
+                return r
+            e.do(f"{size} 再打一次名稱（已登記的那檔）", again, p)
             e.do(f"{size} 總計", lambda: {"text": main_text(p, 600), "shot": e.shot(p, "name-list", True)}, p)
             for h in e.api("GET", "/holdings"):
                 e.api("DELETE", f"/holdings/{h['id']}")
@@ -343,7 +354,7 @@ def g_ledger(e):
             def link():
                 p.locator(".hl .goto").click()
                 time.sleep(1)
-                u = p.url
+                u = p.evaluate("location.pathname")
                 p.go_back()
                 time.sleep(1)
                 p.get_by_text("載入中").wait_for(state="detached")
@@ -351,6 +362,7 @@ def g_ledger(e):
                 return {"到": u, "回來展開的": p.locator(".item.open strong").first.inner_text(), "美股有連結": p.locator(".hl .goto").count()}
             e.do(f"{size} 持倉到個股頁", link, p)
 
+    e.api("PUT", "/settings", {"capital": 500000, "fee_discount": 0.6, "holdings_done": True})
     with e.page("phone") as p:
         def undo():
             e.go(p, "/holdings")
@@ -372,6 +384,13 @@ def g_ledger(e):
             btn(p, "加買", ".hl").click()
             time.sleep(1.2)
             a["加買後"] = {"上面": msg(p), "下面": p.locator(".hl p.small").all_inner_texts()}
+            p.locator(".hl .eb").last.click()
+            typ(p, "成交價", "abc", ".hl .erow.editing")
+            p.locator(".hl .erow.editing").get_by_role("button", name="存", exact=True).click()
+            time.sleep(0.3)
+            a["改明細打錯"] = p.locator(".hl .erow.editing p").all_inner_texts()
+            a["shot3"] = e.shot(p, "edit-bad")
+            p.locator(".hl .erow.editing").get_by_role("button", name="取消").click()
             p.get_by_role("button", name="刪掉這筆紀錄").first.click()
             time.sleep(0.4)
             p.locator(".n-dialog").get_by_role("button", name="刪掉").click()
@@ -505,9 +524,22 @@ def g_slow(e):
         e.do("賣出紀錄很慢", slow, p)
 
         def cached():
-            e.px.rules[:] = [dict(p=r"/api/(holdings|trades)", delay=9)]
+            e.px.rules[:] = [dict(p=r"/api/", delay=9)]
             e.go(p, "/holdings", idle=False, wait=4)
-            return {"4 秒": p.locator(".head1").count(), "text": main_text(p), "shot": e.shot(p, "cached")}
+            r = {"4 秒": p.locator(".head1").count(), "text": main_text(p), "shot": e.shot(p, "cached")}
+            add_open(p)
+            typ(p, "股數", "2000", ".addcard")
+            typ(p, "均價", "20", ".addcard")
+            p.locator(".addcard .cal").click()
+            time.sleep(0.3)
+            r["shot2"] = e.shot(p, "cached-form")
+            time.sleep(9)
+            e.px.rules[:] = []
+            r["醒來後表單"] = p.locator(".addcard").count() and [f(p, x, ".addcard").input_value() for x in ("股數", "均價")]
+            r["那一行"] = p.locator(".waking").all_inner_texts()
+            r["shot3"] = e.shot(p, "cached-after")
+            btn(p, "取消", ".addcard").click()
+            return r
         e.do("後端剛醒：先顯示上次的數字", cached, p)
     with e.page("phone") as p:
         def fail():

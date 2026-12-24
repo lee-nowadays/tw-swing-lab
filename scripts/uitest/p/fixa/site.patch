@@ -468,7 +468,7 @@ index caa40c5..9e7ee77 100644
 +  onBeforeUnmount(() => set(false));
 +}
 diff --git a/frontend/src/holdings.js b/frontend/src/holdings.js
-index 19ef033..61e9a85 100644
+index 19ef033..80fbf1e 100644
 --- a/frontend/src/holdings.js
 +++ b/frontend/src/holdings.js
 @@ -8,6 +8,7 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
@@ -491,7 +491,7 @@ index 19ef033..61e9a85 100644
  
  export function totals(list, discount = 0.6) {
    const out = {};
-@@ -51,6 +54,23 @@ export function totals(list, discount = 0.6) {
+@@ -51,6 +54,22 @@ export function totals(list, discount = 0.6) {
    return out;
  }
  
@@ -508,7 +508,6 @@ index 19ef033..61e9a85 100644
 +  const days = (us) => [...new Set(list.filter((h) => h.close_date && (h.market === "us" || isUs(h.stock_id)) === us).map((h) => String(h.close_date).slice(0, 10)))]
 +    .sort().map((d) => shortDay(d)).join("、");
 +  const tw = days(false), us = days(true);
-+  if (!tw && !us) return "最近一天";
 +  return tw && us && tw !== us ? `台股 ${tw}、美股 ${us}` : tw || us;
 +}
 +
@@ -599,7 +598,7 @@ index 0000000..b0464f9
 +  return /^(\d{4,6}[A-Z]?|[A-Z]{1,5}([.-][A-Z]{1,2})?)$/.test(q) ? q : "";
 +}
 diff --git a/frontend/src/views/HoldingsView.vue b/frontend/src/views/HoldingsView.vue
-index 64b6b9a..a646cf8 100644
+index 64b6b9a..4741d61 100644
 --- a/frontend/src/views/HoldingsView.vue
 +++ b/frontend/src/views/HoldingsView.vue
 @@ -11,7 +11,7 @@
@@ -611,7 +610,7 @@ index 64b6b9a..a646cf8 100644
        <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
      </div>
      <div class="fields">
-@@ -26,13 +26,13 @@
+@@ -26,17 +26,17 @@
        <div class="actions">
          <NButton type="primary" secondary :loading="saving" @click="saveSame('buy')">加買{{ add.shares > 0 ? `，變 ${sharesText(same.shares + add.shares)}` : "" }}</NButton>
          <NButton type="primary" secondary :loading="saving" @click="saveSame('match')">改成{{ add.shares > 0 ? ` ${sharesText(add.shares)}` : "這個股數" }}</NButton>
@@ -627,6 +626,11 @@ index 64b6b9a..a646cf8 100644
      </div>
    </form>
  
+-  <p v-if="msg" class="muted msg">{{ msg }}</p>
++  <p v-if="msg" ref="msgEl" class="muted msg">{{ msg }}</p>
+   <div v-if="pnlAsk" class="card ask">
+     <p>{{ pnlAsk.q }}</p>
+     <div class="actions">
 @@ -46,21 +46,21 @@
    </div>
  
@@ -644,7 +648,7 @@ index 64b6b9a..a646cf8 100644
 -          <div class="money-big"><span class="cur">{{ t.unit }}</span>{{ money(t.value) }}</div>
 -          <div><span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span></div>
 +          <div class="muted">{{ t.market === "us" ? "美股（美元）" : "台股" }}・{{ t.n }} 檔{{ gapsText(t) }}<template v-if="t.costAmt">・成本 {{ moneyIn(t.costAmt, t.unit) }}</template></div>
-+          <div class="money-big"><span class="cur">{{ t.unit }}</span>{{ t.priced ? money(t.value) : "—" }}</div>
++          <div v-if="t.priced" class="money-big"><span class="cur">{{ t.unit }}</span>{{ money(t.value) }}</div>
 +          <div v-if="t.ret != null"><span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span></div>
          </template>
          <div v-else class="second">
@@ -652,7 +656,7 @@ index 64b6b9a..a646cf8 100644
 -          <strong class="num">{{ moneyIn(t.value, t.unit) }}</strong>
 -          <span class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span>
 +          <span class="muted">{{ t.market === "us" ? "美股" : "台股" }}・{{ t.n }} 檔{{ gapsText(t) }}</span>
-+          <strong class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</strong>
++          <strong v-if="t.priced" class="num">{{ moneyIn(t.value, t.unit) }}</strong>
 +          <span v-if="t.ret != null" class="pill" :class="sign(t.ret)">{{ signedMoney(t.pnl, "") }} · {{ pct(t.ret) }}</span>
          </div>
        </template>
@@ -668,7 +672,7 @@ index 64b6b9a..a646cf8 100644
        </div>
      </div>
 -    <p v-if="rows.length" class="muted small tip">現價是 {{ closeDates }} 收盤；賺賠已扣賣出的手續費（{{ discountText }}）和稅。</p>
-+    <p v-if="rows.length" class="muted small tip">現價是 {{ closeDays(rows) }} 收盤；賺賠已扣賣出的手續費（{{ discountText }}）和稅。</p>
++    <p v-if="rows.length" class="muted small tip"><template v-if="closeDays(rows)">現價是 {{ closeDays(rows) }} 收盤；</template>賺賠已扣賣出的手續費（{{ discountText }}）和稅。</p>
  
 +    <p v-if="tradesErr" class="small tip error">賣出紀錄讀不到。<NButton text type="primary" size="small" @click="loadTrades">再試一次</NButton></p>
      <template v-if="trades.length">
@@ -687,7 +691,7 @@ index 64b6b9a..a646cf8 100644
  
  const route = useRoute();
  const router = useRouter();
-@@ -130,19 +134,25 @@ const dialog = useDialog();
+@@ -130,19 +134,33 @@ const dialog = useDialog();
  
  const rows = ref([]);
  const loading = ref(true);
@@ -696,6 +700,14 @@ index 64b6b9a..a646cf8 100644
  const saving = ref(false);
  const msg = ref("");
 -const openId = ref(null);
++const msgEl = ref(null);
++// 賣出、移出、刪紀錄是在下面按的，結果和「要不要算進本金」寫在最上面：看不到的話捲過去
++async function sayTop(text) {
++  msg.value = text;
++  await nextTick();
++  const r = msgEl.value?.getBoundingClientRect();
++  if (r && (r.top < 60 || r.bottom > window.innerHeight - 90)) msgEl.value.scrollIntoView({ block: "center" });
++}
  const trades = ref([]);
 +const tradesErr = ref(false);
  const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
@@ -717,15 +729,28 @@ index 64b6b9a..a646cf8 100644
  
  // 記完賣出（或刪掉記錯的）之後，問要不要把賺賠算進本金
  const pnlDone = ref(null);
-@@ -165,6 +175,7 @@ function takePnl(yes) {
+@@ -165,15 +183,16 @@ function takePnl(yes) {
    msg.value = yes ? "本金改好了。" : "本金不變。";
    pnlDone.value = null;
  }
+-async function onSold(r) { msg.value = r.text; pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; await load(); }
+-async function onRemoved() { openId.value = null; msg.value = "移出了。"; await load(); }
 +async function onChanged() { msg.value = ""; await load(); }
- async function onSold(r) { msg.value = r.text; pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; await load(); }
- async function onRemoved() { openId.value = null; msg.value = "移出了。"; await load(); }
++async function onSold(r) { pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; sayTop(r.text); await load(); }
++async function onRemoved() { openId.value = null; sayTop("移出了。"); await load(); }
  async function removeTrade(t) {
-@@ -184,12 +195,10 @@ const totalCards = computed(() => {
+   if (!(await ask(dialog, `刪掉 ${t.stock_id} ${shortDay(t.sold_on)} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`, { yes: "刪掉", danger: true }))) return;
+   try {
+     const r = await undoSale(t);
+-    msg.value = r.text;
+     pnlDone.value = { pnl: r.pnl, market: r.market, undo: true };
+-  } catch (e) { msg.value = `沒刪成功：${e.message}`; }
++    sayTop(r.text);
++  } catch (e) { sayTop(`沒刪成功：${e.message}`); }
+   await load();
+ }
+ 
+@@ -184,12 +203,10 @@ const totalCards = computed(() => {
    const t = totals(rows.value, settings.fee_discount);
    return ["tw", "us"].filter((m) => t[m]).map((m) => ({ ...t[m], unit: m === "us" ? "US$" : "NT$" }));
  });
@@ -740,15 +765,15 @@ index 64b6b9a..a646cf8 100644
  const addUs = computed(() => isUs(add.value.stock_id));
  const sharesEl = ref(null);
  // 已經登記過的那一檔
-@@ -215,6 +224,7 @@ const addSum = computed(() => {
+@@ -214,6 +231,7 @@ const addSum = computed(() => {
+   return `${sharesText(n)}${lots}${c > 0 ? `，成本共 ${moneyIn(n * c, unit)}` : ""}`;
  });
  function addProblem() {
++  if ([add.value.shares, add.value.cost].some(Number.isNaN)) return "數字不對，沒有存";
    if (!add.value.stock_id || !(add.value.shares > 0)) return "代號和股數要填";
-+  if (Number.isNaN(add.value.cost)) return "均價不對，沒有存";
    return add.value.bought_on === "" ? "買進日期看不懂或在今天之後，沒有存。打 20251224 這樣就好" : "";
  }
- async function save(fn, again = false) {
-@@ -224,26 +234,48 @@ async function save(fn, again = false) {
+@@ -224,26 +242,48 @@ async function save(fn, again = false) {
    saving.value = true;
    try {
      const text = await fn();
@@ -801,7 +826,7 @@ index 64b6b9a..a646cf8 100644
        return `${h.stock_id} 加買 ${sharesText(a.shares)}，記好了。`;
      }
      await api.put(`/holdings/${h.id}/match`, { shares: a.shares, cost: a.cost ?? h.cost ?? null });
-@@ -255,7 +287,7 @@ function saveSame(how) {
+@@ -255,7 +295,7 @@ function saveSame(how) {
  function prefill() {
    const q = route.query;
    if (!q.add) return;
@@ -810,7 +835,7 @@ index 64b6b9a..a646cf8 100644
    openAdd({ stock_id: String(q.add), shares: num(q.shares), cost: num(q.cost) });
    msg.value = "先幫你填好了。股數、價格和日期改成實際成交的，再按「加入」。";
    router.replace({ query: {} });
-@@ -263,6 +295,14 @@ function prefill() {
+@@ -263,6 +303,14 @@ function prefill() {
  onMounted(async () => { prefill(); loadSettings(); await load(); });
  </script>
  
@@ -825,7 +850,7 @@ index 64b6b9a..a646cf8 100644
  <style scoped>
  .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 12px; }
  .head h1 { font-size: var(--fs-h1); margin: 0; }
-@@ -311,6 +351,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
+@@ -311,6 +359,7 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
  .trade { cursor: default; }
  .trade .del { margin-left: 12px; }
  .small { font-size: var(--fs-small); margin-top: 4px; }
@@ -848,7 +873,7 @@ index 0b8327f..1007836 100644
    for (const t of (led + view).match(/<DateField [^>]*>/g)) assert.match(t, / label="[^"]+"/);
 diff --git a/frontend/tests/night-a.test.js b/frontend/tests/night-a.test.js
 new file mode 100644
-index 0000000..ff75887
+index 0000000..b0445f7
 --- /dev/null
 +++ b/frontend/tests/night-a.test.js
 @@ -0,0 +1,117 @@
@@ -951,7 +976,7 @@ index 0000000..ff75887
 +  const y = new Date().getFullYear() === 2026 ? "" : "2026/";
 +  assert.equal(closeDays(rows), `台股 ${y}12/16、美股 ${y}12/23`);
 +  assert.equal(closeDays(rows.slice(0, 3)), `${y}12/16`);
-+  assert.equal(closeDays([]), "最近一天");
++  assert.equal(closeDays([]), "");
 +  assert.equal(missingReason(rows[1]), "還沒有收盤價");
 +  assert.equal(stopHit({ close: 35.4, stop: 36 }), true);
 +  assert.equal(stopHit({ close: 36, stop: 36 }), true);
