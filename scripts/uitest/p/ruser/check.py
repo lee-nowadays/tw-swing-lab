@@ -936,5 +936,6 @@ def g_text(e):
         e.do("checker中1 賣出賺賠", lose, p)
 
 
-run_all([(g_screen, "scr", OK), (g_text, "text", OK), (g_real, "real", OK), (g_slow, "slow", OK), (g_input, "input", OK), (g_name, "name", OK), (g_ledger, "led", OK), (g_race, "race", OK),
+if __name__ == "__main__":
+    run_all([(g_screen, "scr", OK), (g_text, "text", OK), (g_real, "real", OK), (g_slow, "slow", OK), (g_input, "input", OK), (g_name, "name", OK), (g_ledger, "led", OK), (g_race, "race", OK),
          (g_set, "set", OK), (g_lost, "lost", OK), (g_paper, "paper", OK), (g_watch, "watch", OK)])
