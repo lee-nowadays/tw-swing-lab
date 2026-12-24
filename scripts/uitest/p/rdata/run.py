@@ -477,7 +477,7 @@ def names(e):
     with e.page("phone") as p:
         def one(t):
             e.go(p, "/holdings"); p.get_by_role("button", name="加入一檔").first.click(); picker(p, t, False)
-            lst = p.locator(".n-base-select-option").all_inner_texts()
+            lst = p.locator(".n-base-select-option").all_inner_texts(); e.shot(p, f"list-{t}"); p.keyboard.press("Tab"); time.sleep(0.4)
             typ(p, "股數", 10, ".addcard"); btn(p, "加入", ".addcard").click(); time.sleep(0.7); q = yes(p, "沒打錯"); time.sleep(0.8)
             r = {"清單": [x.replace("\n", " ") for x in lst], "問": q, "msg": msg(p), "列": p.locator(".head1").all_inner_texts()}
             e.shot(p, f"name-{t}")
@@ -494,5 +494,4 @@ def olddbl(e0):
     finally: e.stop()
 
 
-print(json.dumps(setup(), ensure_ascii=False)[:1500], flush=True)
-run_all([(dbl, "dbl", NOW), (olddbl, "olddbl0", None), (names, "names", NOW)])
+run_all([(names, "names", NOW)])
