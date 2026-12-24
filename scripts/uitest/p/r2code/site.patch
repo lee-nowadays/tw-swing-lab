@@ -1,0 +1,142 @@
+diff --git a/frontend/public/sw.js b/frontend/public/sw.js
+index 1e7c810..44c76cf 100644
+--- a/frontend/public/sw.js
++++ b/frontend/public/sw.js
+@@ -3,7 +3,7 @@
+ // - /assets/*（檔名含 hash）：存過就直接用。
+ // - /api 的 GET：先連網，成功就存一份；連不上就回上次存的，並加 x-offline: 1 讓頁面知道是舊資料。
+ // - 寫入（POST/PUT/DELETE）、/login、/logout 一律直接走網路，不存。登出時清掉所有存的資料。
+-const VERSION = "v3"; // v3：清掉可能存壞的頁面檔案
++const VERSION = "v2";
+ const PAGES = `tsl-pages-${VERSION}`;
+ const ASSETS = `tsl-assets-${VERSION}`;
+ const API = `tsl-api-${VERSION}`;
+@@ -15,6 +15,9 @@ self.addEventListener("activate", (event) => {
+   event.waitUntil((async () => {
+     const keep = [PAGES, ASSETS, API];
+     for (const k of await caches.keys()) if (!keep.includes(k)) await caches.delete(k);
++    // 以前可能把網頁當成程式存起來，那一頁就一直打不開：只清掉這種
++    const c = await caches.open(ASSETS);
++    for (const r of await c.keys()) if (((await c.match(r))?.headers.get("content-type") || "").includes("text/html")) await c.delete(r);
+     await self.clients.claim();
+   })());
+ });
+diff --git a/frontend/src/components/HoldingLedger.vue b/frontend/src/components/HoldingLedger.vue
+index 1ba5d6a..5d72c99 100644
+--- a/frontend/src/components/HoldingLedger.vue
++++ b/frontend/src/components/HoldingLedger.vue
+@@ -210,7 +210,7 @@ const saveMatch = () => run("", { ...m.value, date: entries.value.length ? null
+   }
+   const body = { shares: m.value.shares === old.shares ? now.shares : m.value.shares,
+     cost: (m.value.cost ?? null) === old.cost ? now.cost ?? null : m.value.cost ?? null };
+-  if (!entries.value.length) body.bought_on = m.value.bought_on;
++  if (!entries.value.length) body.bought_on = m.value.bought_on === old.bought_on ? now.bought_on || null : m.value.bought_on;
+   // 這個重按也不會變兩份，但要分得出其實有沒有存到
+   take(await sendOnce(() => api.put(`/holdings/${props.holding.id}/match`, body), async () => {
+     const h = (await readNow("/holdings")).find((x) => x.id === props.holding.id);
+diff --git a/frontend/src/main.js b/frontend/src/main.js
+index a54a7e0..adcd6b6 100644
+--- a/frontend/src/main.js
++++ b/frontend/src/main.js
+@@ -26,10 +26,14 @@ const router = createRouter({
+ });
+ 
+ // 換新版後，還開著的舊畫面點沒開過的頁：檔名已經變了，抓不到就整頁重新打開那一頁（一分鐘內只試一次，免得一直重來）
+-router.onError((e, to) => {
++router.onError(async (e, to) => {
+   if (!navigator.onLine || !/import|module|preload|MIME/i.test(e?.message || "")) return;
+   const last = Number(sessionStorage.getItem("reopened") || 0);
+   if (Date.now() - last < 60000) return;
++  // 先問網站現在是哪一版：連不上、或還是這一版（只是訊號斷一下），就留在原來的畫面；一開始就空白的才重開
++  const mine = document.querySelector("script[type=module][src]")?.getAttribute("src") || "";
++  const html = await fetch("/", { cache: "no-store" }).then((r) => (r.ok ? r.text() : null), () => null);
++  if (html == null || (html.includes(mine) && router.currentRoute.value.matched.length)) return;
+   sessionStorage.setItem("reopened", String(Date.now()));
+   location.assign(to.fullPath);
+ });
+diff --git a/frontend/src/views/ExposureView.vue b/frontend/src/views/ExposureView.vue
+index a509d12..821e67e 100644
+--- a/frontend/src/views/ExposureView.vue
++++ b/frontend/src/views/ExposureView.vue
+@@ -19,7 +19,7 @@
+         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
+           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
+         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
+-          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.stock_id) }) }}</div></div>
++          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
+         <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ expo.times == null ? "—" : `${N(expo.times, 2)} 倍` }}</div>
+           <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）</template></div></div>
+         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
+@@ -42,7 +42,7 @@
+         </div>
+         <NButton v-if="through.items.length > 8" text type="primary" @click="thruAll = !thruAll">{{ thruAll ? "只看前 8 檔" : `看前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
+         <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
+-        <p class="muted small">右邊的百分比是占台股市值的比例{{ tw.some((h) => h.stock_id === "00631L") ? "；00631L 是兩倍，所以加起來會超過 100%" : "" }}。</p>
++        <p class="muted small">右邊的百分比是占台股市值的比例{{ tw.some((h) => h.id === "00631L") ? "；00631L 是兩倍，所以加起來會超過 100%" : "" }}。</p>
+       </div>
+       <p v-else-if="ltFailed && hasEtf" class="card muted small">讀不到 ETF 裡面有哪些股票。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
+ 
+diff --git a/frontend/tests/night-a.test.js b/frontend/tests/night-a.test.js
+index c09fcbd..637a9af 100644
+--- a/frontend/tests/night-a.test.js
++++ b/frontend/tests/night-a.test.js
+@@ -85,7 +85,7 @@ test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到
+   await assert.rejects(sendOnce(async () => { throw Object.assign(new Error("最多只有 500 股"), { status: 422 }); }, () => assert.fail("不用重讀")), /最多只有 500 股/);
+   lost = false; // 這次真的沒存到
+   const e1 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
+-  assert.equal(failText(e1), "沒存成功：502");
++  assert.equal(failText(e1), "沒存成功：網站後端沒回應，等一下再試");
+   down = true;
+   const e2 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
+   assert.match(failText(e2), /不確定有沒有存到/);
+diff --git a/frontend/tests/night-e.test.js b/frontend/tests/night-e.test.js
+index 1981e4d..33395a7 100644
+--- a/frontend/tests/night-e.test.js
++++ b/frontend/tests/night-e.test.js
+@@ -18,7 +18,6 @@ test("負號全站同一種", () => {
+ test("service worker 不把網頁當成程式存起來；換新版後舊畫面點沒開過的頁會重新打開", () => {
+   const sw = read("public/sw.js");
+   assert.match(sw.slice(sw.indexOf("async function asset"), sw.indexOf("async function api")), /includes\("text\/html"\)/);
+-  assert.match(sw, /VERSION = "v3"/);
+   assert.match(read("src/main.js"), /router\.onError/);
+ });
+ 
+diff --git a/tests/test_r7_batch2.py b/tests/test_r7_batch2.py
+index ea384fd..683c173 100644
+--- a/tests/test_r7_batch2.py
++++ b/tests/test_r7_batch2.py
+@@ -297,7 +297,7 @@ def test_research_rows():
+     us, tw = siteinfo.research_rows("us"), siteinfo.research_rows("tw")
+     assert [r["id"] for r in us] == ["u1"] and [r["id"] for r in tw] == ["s4"]
+     for r in us + tw:
+-        assert r["status"] == "research" and r["text"].startswith("研究中，1 月跑") and r["name"]
++        assert r["status"] == "research" and r["text"].startswith("1 月跑") and r["name"]
+         assert "%" not in r["text"]
+     assert 'siteinfo.research_rows("tw")' in API[API.index("def list_portfolios("):API.index("def portfolio_detail(")]
+ 
+diff --git a/tests/test_r7_fix3.py b/tests/test_r7_fix3.py
+index 02d4077..f0a860d 100644
+--- a/tests/test_r7_fix3.py
++++ b/tests/test_r7_fix3.py
+@@ -45,7 +45,7 @@ def test_qqq_rule_never_needs_user_and_etf_says_what_to_decide():
+     assert q["needs_user"] is False and "只報告" in q["state_text"]
+     e = fw.rule_row("etf", {"needs_user": True})
+     assert e["needs_user"] is True and "不是叫你買賣" in e["text"]
+-    assert "先當作你有照做來算" in fw.RULE_TEXT["qqq_200ma"]
++    assert "不會變成正式事件" in fw.RULE_TEXT["qqq_200ma"]
+ 
+ 
+ def test_leveraged_holdings_not_told_rule_holds_them():
+diff --git a/tests/test_us_web.py b/tests/test_us_web.py
+index 2e68d03..d738490 100644
+--- a/tests/test_us_web.py
++++ b/tests/test_us_web.py
+@@ -119,7 +119,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
+     assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
+     assert st["qqq_200ma"]["status"] == "live" and "confirm" not in st["qqq_200ma"]
+     assert st["spy_bh"]["status"] == "benchmark"
+-    assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("研究中，1 月跑")
++    assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("1 月跑")
+     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]
+     ch = c.get("/api/chart/qqq", headers=h).json()
+     assert ch["stock_id"] == "QQQ" and "ma20" in ch["bars"][-1]
