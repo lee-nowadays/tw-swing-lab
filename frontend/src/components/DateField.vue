@@ -1,12 +1,12 @@
 <!-- 日期欄：可以直接打（20251224），也可以按月曆選（使用者 12/24：日期卡手；以前只能一個月一個月翻）。
      值是 yyyy-MM-dd；空白是 null；看不懂或在今天之後是 ""，用的地方看到 "" 就不要存。 -->
 <template>
-  <div class="f">
+  <div class="f" v-bind="enter">
     <!-- 錯誤寫在標題那一行：不多一行字，按「存」的時候按鈕才不會往下跑、按不到 -->
     <span :class="{ bad }">{{ label }}{{ bad ? "：看不懂" : "" }}</span>
     <NInput :value="text" placeholder="例如 20251224" :status="bad ? 'error' : undefined"
       :input-props="{ inputmode: 'numeric', 'aria-label': label, autocomplete: 'off', enterkeyhint: 'done' }"
-      @update:value="typed" @focus="selectAll" @blur="leave" @keyup.enter="leave">
+      @update:value="typed" @blur="leave" @keyup.enter="leave">
       <template #suffix>
         <NPopover v-model:show="open" trigger="click" placement="bottom-end" raw :show-arrow="false">
           <template #trigger>
@@ -27,13 +27,14 @@ import { NDatePicker, NInput, NPopover } from "naive-ui";
 import Icon from "./Icon.vue";
 import { parseDay, ymdLocal } from "../dates.js";
 import { todayTaipei } from "../when.js";
-import { selectAll } from "../fields.js";
+import { selectOnEnter } from "../fields.js";
 
 const props = defineProps({ modelValue: { type: String, default: null }, label: { type: String, default: "日期" } });
 const emit = defineEmits(["update:modelValue"]);
 const show = (v) => (v ? String(v).slice(0, 10).replaceAll("-", "/") : "");
 const text = ref(show(props.modelValue));
 const open = ref(false);
+const enter = selectOnEnter();
 const left = ref(true); // 離開欄位才說看不懂，打到一半不要跳錯誤
 const bad = computed(() => left.value && props.modelValue === "");
 const future = (ts) => ymdLocal(ts) > todayTaipei();

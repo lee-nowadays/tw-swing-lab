@@ -84,3 +84,15 @@ test("持倉頁（12/24）：改股數和均價不用選種類、日期欄都有
   for (const v of [led, view]) { assert.doesNotMatch(v, /input-readonly/); assert.doesNotMatch(v, /<NDatePicker/); }
   for (const t of (led + view).match(/<DateField [^>]*>/g)) assert.match(t, / label="[^"]+"/);
 });
+
+test("點進欄位就全選，已經在裡面再點一次不選（12/24）", async () => {
+  const { selectOnEnter } = await import("../src/fields.js");
+  let n = 0;
+  const input = { tagName: "INPUT", select: () => { n += 1; } };
+  const f = selectOnEnter();
+  f.onFocusin(); f.onClick({ target: input });
+  f.onClick({ target: input });
+  assert.equal(n, 1);
+  f.onFocusin(); f.onClick({ target: { tagName: "BUTTON" } });
+  assert.equal(n, 1);
+});
