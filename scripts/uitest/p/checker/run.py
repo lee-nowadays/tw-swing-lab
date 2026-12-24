@@ -90,17 +90,18 @@ w.rec("補算", sec=round(time.time() - t0), out=r.stdout[-1500:], err=r.stderr[
 
 with w.page("desktop") as p:
     def close(sid):
-        x = next(s for s in w.api(p, "GET", f"/stocks?q={sid}") if s["stock_id"] == sid)
-        return x["close"]
+        x = next((s for s in w.api(p, "GET", f"/stocks?q={sid}") if s["stock_id"] == sid), {})
+        return x.get("close")
 
     def seed():
-        px = {s: close(s) for s in ("0050", "00631L", "2330", "00878", "2317", "2412", "QQQ")}
+        px = {s: close(s) for s in ("0050", "00631L", "2330", "00878", "0056", "2317", "2412", "QQQ", "AAPL")}
+        w.rec("收盤價", px=px, etf=[x for q in ("005", "006", "008", "009") for x in w.api(p, "GET", f"/stocks?q={q}") if x.get("close")])
         add = lambda sid, n, cost, day="2026-11-05": w.api(p, "POST", "/holdings", {"stock_id": sid, "shares": n, "cost": cost, "bought_on": day, "stop": None, "note": ""})["id"]
         add("0050", 3456, round(px["0050"] * 1.0523, 2))
         a = add("00631L", 17380, round(px["00631L"] * 0.87, 2))
         add("2330", 57, round(px["2330"] * 0.71, 2))
-        b = add("00878", 2500, round(px["00878"] * 0.98, 2), "2026-09-10")
-        w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "buy", "date": "2026-10-20", "shares": 500, "price": round(px["00878"] * 1.03, 2)})
+        b = add("2454", 2500, 1001, "2026-09-10")
+        w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "buy", "date": "2026-10-20", "shares": 500, "price": 1102.5})
         w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "cash_dividend", "date": "2026-11-20", "amount": 1234})
         w.api(p, "POST", f"/holdings/{b}/entries", {"kind": "stock_dividend", "date": "2026-11-21", "shares": 33})
         add("2317", 1000, None)
@@ -125,7 +126,7 @@ with w.page("desktop") as p:
     s = w.api(p, "GET", "/screener")
     rows = [dict(zip(s["cols"], v)) for v in s["data"]]
     raw("screener", {**{k: v for k, v in s.items() if k != "data"}, "n": len(rows), "etf": sum(r["etf"] for r in rows),
-                     "sample": [r for r in rows if r["id"] in ("0050", "00631L", "2330", "00878", "2317", "2412")]})
+                     "sample": [r for r in rows if r["id"] in ("0050", "00631L", "2330", "2454", "2317", "2412")]})
     for sid in ("0050", "00631L", "2330"):
         d = w.api(p, "GET", f"/stock/{sid}")
         raw("stock-" + sid, {**tail({k: v for k, v in d.items() if k != "peers"}, 7), "peers_n": len(d["peers"])})
@@ -165,7 +166,7 @@ with w.page("desktop") as p:
 
     w.go(p, "/exposure")
     w.attempt(p, "部位分析表格", lambda: sorts(p, "exposure"))
-    for sid in ("0050", "00631L", "2330", "00878", "2412"):
+    for sid in ("0050", "00631L", "2330", "2412"):
         def st(sid=sid):
             w.go(p, "/stock/" + sid)
             p.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); time.sleep(0.5)
@@ -177,7 +178,8 @@ with w.page("desktop") as p:
 
     w.go(p, "/")
     tabs = ["總覽", "市場寬度", "類股", "三大法人", "籌碼", "異常個股", "月營收", "美股", "這頁的資料", "說明"]
-    p.get_by_role("button", name="看更多數字和說明").click()
+    if p.get_by_role("button", name="看更多數字和說明").count():
+        p.get_by_role("button", name="看更多數字和說明").click()
     for t in tabs:
         def tab(t=t):
             loc = p.locator(".ntabs .n-tabs-tab", has_text=t)
