@@ -9,12 +9,14 @@ export async function resolveStock(text) {
   const q = norm(text);
   if (!q) return null;
   const list = await api.get(`/stocks?q=${encodeURIComponent(q)}`);
-  return list.find((s) => norm(s.stock_id) === q) || list.find((s) => norm(s.name) === q) || null;
+  const same = list.filter((s) => norm(s.name) === q);
+  // 同名的有好幾檔時（神達 2315 已下市、3706 現在的），先挑有收盤價的
+  return list.find((s) => norm(s.stock_id) === q) || same.find((s) => s.close != null) || same[0] || null;
 }
 
 // 資料庫沒有、但寫法像代號的（剛上市的 ETF、還沒追蹤的美股）：回整理好的代號，不像就回 ""。
 // 台股 4～6 個數字，後面可以有一個英文字母；美股 1～5 個英文字母，可以有 .B、-B
 export function codeLike(text) {
   const q = norm(text);
-  return /^(\d{4,6}[A-Z]?|[A-Z]{1,5}([.-][A-Z]{1,2})?)$/.test(q) ? q : "";
+  return /^(\d{4,6}[A-Z]?|[A-Z]{1,5}([.-][A-Z]{1,2})?)$/.test(q) ? q.replace(".", "-") : ""; // 美股行情那邊寫 BRK-B
 }

@@ -25,5 +25,14 @@ const router = createRouter({
   scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
 });
 
+// 換新版後，還開著的舊畫面點沒開過的頁：檔名已經變了，抓不到就整頁重新打開那一頁（一分鐘內只試一次，免得一直重來）
+router.onError((e, to) => {
+  if (!navigator.onLine || !/import|module|preload|MIME/i.test(e?.message || "")) return;
+  const last = Number(sessionStorage.getItem("reopened") || 0);
+  if (Date.now() - last < 60000) return;
+  sessionStorage.setItem("reopened", String(Date.now()));
+  location.assign(to.fullPath);
+});
+
 createApp(App).use(router).mount("#app");
 setupPwa();

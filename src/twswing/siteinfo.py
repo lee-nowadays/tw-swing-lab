@@ -109,17 +109,13 @@ def us_rule_state(on: bool | None, dist: float | None, band: float = 0.01, chang
     return {"title": "QQQ 200 日線規則現在的狀態", "state": state, "line": line, "note": RULE_NOT_ADVICE}
 
 
-def stock_rule_lines(close: float, stop: float | None = None, stop_now: float | None = None,
+def stock_rule_lines(close: float, stop: float | None = None,
                      ma_n: int | None = None, ma: float | None = None) -> list[str]:
-    """個股（台股、美股）持股的規則狀態：停損價、出場均線各一句「規則目前是…」。只是狀態，不寫賣出。
-
-    stop_now：除息後相當於多少（台股停損價跟著除息往下調）；沒給就等於 stop。"""
+    """個股（台股、美股）持股的規則狀態：停損價、出場均線各一句「規則目前是…」。只是狀態，不寫賣出。"""
     out = []
     if stop is not None:
-        now = stop if stop_now is None else stop_now
-        adj = "" if abs(now - stop) < 0.005 else f"（除息後相當於 {now:,.2f}）"
-        hit = close <= now
-        out.append(f"你設的停損價 {stop:g}{adj}：規則目前是{'已碰到' if hit else '沒碰到'}"
+        hit = close <= stop
+        out.append(f"你設的停損價 {stop:g}：規則目前是{'已碰到' if hit else '沒碰到'}"
                    f"（收盤 {close:g} {'在停損價之下' if hit else '還在停損價之上'}）。")
     if ma_n and ma is not None:
         below = close < ma
@@ -153,8 +149,8 @@ def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: 
 
 # 研究中、1 月才跑的（還不是模擬實驗，沒有期限、沒有數字）
 RESEARCH = {
-    "u1": {"market": "us", "text": "研究中，1 月跑：幾種美股 ETF 之間照過去一段時間的漲跌換著拿。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
-    "s4": {"market": "tw", "text": "研究中，1 月跑：挑月營收成長一個月比一個月快的股票。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
+    "u1": {"market": "us", "text": "1 月跑：幾種美股 ETF 照過去一段時間的漲跌換著拿。"},
+    "s4": {"market": "tw", "text": "1 月跑：挑月營收成長一個月比一個月快的股票。"},
 }
 QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績 1 月起用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
 

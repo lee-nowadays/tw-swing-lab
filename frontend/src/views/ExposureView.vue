@@ -19,7 +19,7 @@
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
-          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template><template v-if="missing.length">{{ missing.join("、") }} 缺價未計</template></div></div>
+          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.stock_id) }) }}</div></div>
         <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ expo.times == null ? "—" : `${N(expo.times, 2)} 倍` }}</div>
           <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）</template></div></div>
         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
@@ -41,8 +41,8 @@
           <span class="via muted">{{ x.via.join("、") }}</span>
         </div>
         <NButton v-if="through.items.length > 8" text type="primary" @click="thruAll = !thruAll">{{ thruAll ? "只看前 8 檔" : `看前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
-        <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。主動式 ETF 的持股由發行商每天公布，網站還讀不到。</p>
-        <p class="muted small">右邊的百分比是占台股市值的比例；00631L 是兩倍，所以加起來會超過 100%。</p>
+        <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
+        <p class="muted small">右邊的百分比是占台股市值的比例{{ tw.some((h) => h.stock_id === "00631L") ? "；00631L 是兩倍，所以加起來會超過 100%" : "" }}。</p>
       </div>
       <p v-else-if="ltFailed && hasEtf" class="card muted small">讀不到 ETF 裡面有哪些股票。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
 
@@ -93,7 +93,7 @@ import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
-import { amounts, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
+import { amounts, gapsText, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 const P = (x) => (x == null ? "—" : `${N(x, 0)}%`);

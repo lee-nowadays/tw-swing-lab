@@ -159,7 +159,7 @@ async function readEntries() {
 }
 onMounted(readEntries);
 // 外面刪了賣出紀錄（或別台改過）：股數對不起來就重讀明細
-watch(() => props.holding.shares, (n) => { if (sum.value && sum.value.shares !== n) readEntries(); });
+watch(() => props.holding.shares, (n) => { if (sum.value && sum.value.shares !== n) { ok.value = ""; readEntries(); } });
 
 // 存的動作都走這裡：日期看不懂（""）、數字看不懂（NaN）就不存
 async function run(at, x, fn) {
@@ -200,12 +200,22 @@ onBeforeUnmount(() => { if (!dirty.value) delete drafts[props.holding.id]; });
 // 改成和券商一樣
 const saveMatch = () => run("", { ...m.value, date: entries.value.length ? null : m.value.bought_on }, async () => {
   need(m.value.shares > 0, "股數要大於 0");
-  const body = { shares: m.value.shares, cost: m.value.cost ?? null };
+  // 畫面可能是舊的（別台剛加買）：沒動的那格用最新的；兩邊都動過股數就停下來，不然會蓋掉
+  const now = (await readNow("/holdings")).find((x) => x.id === props.holding.id);
+  need(now, "這一檔已經不在持倉了");
+  const old = fromHolding();
+  if (now.shares !== old.shares && m.value.shares !== old.shares && m.value.shares !== now.shares) {
+    emit("changed");
+    throw new Error(`股數剛在別的地方改成 ${sharesText(now.shares)}，請看一下再存`);
+  }
+  const body = { shares: m.value.shares === old.shares ? now.shares : m.value.shares,
+    cost: (m.value.cost ?? null) === old.cost ? now.cost ?? null : m.value.cost ?? null };
   if (!entries.value.length) body.bought_on = m.value.bought_on;
   // 這個重按也不會變兩份，但要分得出其實有沒有存到
   take(await sendOnce(() => api.put(`/holdings/${props.holding.id}/match`, body), async () => {
     const h = (await readNow("/holdings")).find((x) => x.id === props.holding.id);
-    return h && h.shares === body.shares && Math.abs((h.cost ?? -1) - (body.cost ?? -1)) < 1e-4 && readNow(path);
+    const sameDay = !("bought_on" in body) || (h?.bought_on || null) === (body.bought_on || null);
+    return h && sameDay && h.shares === body.shares && Math.abs((h.cost ?? -1) - (body.cost ?? -1)) < 1e-4 && readNow(path);
   }));
   ok.value = `存好了：${nowText(body)}`;
   emit("changed");

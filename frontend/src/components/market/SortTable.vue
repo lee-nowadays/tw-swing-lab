@@ -109,6 +109,7 @@ tr.me td { background: var(--card-2); }
 .wide:not(.end) { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 /* 橫向捲動時看得出是哪一檔：第一欄固定；第一欄是 ☆ 的表連股票一起固定。☆ 欄寬寫死，股票那欄才剛好接在它右邊 */
 th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; background: var(--card); }
+.st :is(th, td) { background-clip: padding-box; } /* 固定欄的底色不要蓋掉列和列之間的線 */
 .two th:first-child, .two td:first-child { width: 40px; min-width: 40px; max-width: 40px; padding-left: 0; padding-right: 0; }
 .two th:nth-child(2), .two td:nth-child(2) { position: sticky; left: 40px; z-index: 2; background: var(--card);
   min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }

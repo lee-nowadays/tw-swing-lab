@@ -146,5 +146,5 @@ export const pct = (x, digits = 1) => {
 };
 // 漲跌顏色：0 不上色
 export const sign = (x, digits = 1) => (x == null || Number((x * 100).toFixed(digits)) === 0 ? "zero" : x > 0 ? "pos" : "neg");
-export const money = (x) => (x == null ? "—" : Math.round(x).toLocaleString("zh-TW"));
+export const money = (x) => (x == null ? "—" : Math.round(x).toLocaleString("zh-TW").replace("-", "−"));
 export const price = (x) => (x == null ? "—" : Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2 }));

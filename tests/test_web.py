@@ -360,17 +360,6 @@ def test_settings_round_trip(client):
     client.put("/api/settings", headers=h, json={})
 
 
-def test_stop_alert_follows_ex_dividend():
-    """停損價是買進那天的價格；除息後股價掉一截不算跌破。"""
-    from twswing.web.api import adj_ratio
-    c = pd.Series([95.0, 95.0, 96.0], index=pd.to_datetime(["2026-01-02", "2026-01-05", "2026-01-06"]))
-    raw = pd.Series([100.0, 100.0, 96.0], index=c.index)  # 1/6 除息 5 元：還原價 96、實際價 96
-    # 1/2 買在 100、停損 97：除息後相當於 97×0.95=92.15，收盤 96 沒有跌破
-    stop_now = 97 * adj_ratio(c, raw, "2026-01-02") / (96 / 96)
-    assert stop_now == pytest.approx(92.15)
-    assert adj_ratio(c, raw, None) == pytest.approx(0.95)
-
-
 # ---------- 模擬帳戶 ----------
 
 def test_paper_accounts_run_every_day(engine):

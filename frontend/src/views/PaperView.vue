@@ -45,7 +45,7 @@
               <td>{{ a.name }}<span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ md(a.started_on) }} 才開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
-              <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
+              <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2).replace("-", "−")} 點` }}</td>
             </tr>
           </tbody>
         </table>
@@ -81,7 +81,7 @@
         </div>
         <div class="tile">
           <div class="k">比 0050</div>
-          <div class="v num" :class="sign(diff, 2)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2)} 點` }}</div>
+          <div class="v num" :class="sign(diff, 2)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2).replace("-", "−")} 點` }}</div>
           <div class="d">{{ diff == null ? "" : diff > 0.0005 ? "目前贏" : diff < -0.0005 ? "目前輸" : "差不多" }}・資料到 {{ md(det?.date) }}</div>
         </div>
       </div>
@@ -115,7 +115,7 @@
             <span class="amt num">{{ money(p.value) }}</span>
           </div>
           <div class="meta">
-            <span>{{ money(p.shares) }} 股・成本 {{ price(p.cost) }}・現價 {{ price(p.close) }}</span>
+            <span>{{ money(p.shares) }} 股・均價 {{ price(p.cost) }}・現價 {{ price(p.close) }}</span>
             <span class="num" :class="sign(p.pnl_pct)">{{ signed(p.pnl) }}（{{ pct(p.pnl_pct) }}）</span>
           </div>
           <div class="meta muted">

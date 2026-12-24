@@ -63,7 +63,7 @@ EXTRA = {
 }
 RULE_TEXT = {
     "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多（第一次是 12/31，1 月資料恢復後才算得出來）。",
-    "qqq_200ma": "QQQ 200 日線：先當作你有照做來算；結果只標「如果你有照做」，不會變成正式事件。",
+    "qqq_200ma": "QQQ 200 日線：只報告，不會變成正式事件。",
 }
 ETF_DECIDE = "要決定的是網站模擬裡這條規則要不要改，不是叫你買賣你的 0050／00631L；你說好之前什麼都不改。"
 
@@ -215,7 +215,7 @@ def experiment_from_file(key: str, row: dict, win: dict | None) -> dict:
 
 def rule_row(key: str, row: dict | None) -> dict:
     """網站每天照算的兩條規則：只列狀態，不帶 plain（含對真錢的說法），也不帶任何數字。
-    QQQ 那條照 B6：只標「如果你有照做」，不產生正式事件（不算進要你決定的事）。"""
+    QQQ 那條照 B6：只報告，不產生正式事件（不算進要你決定的事）。"""
     if row is None:
         return {"id": key, "name": display_name(key), "state": "waiting", "state_text": START_TEXT,
                 "needs_user": False, "text": f"{RULE_TEXT[key]}{NOT_ADVICE}", "source": "placeholder"}
@@ -223,7 +223,7 @@ def rule_row(key: str, row: dict | None) -> dict:
     extra = ""
     if state == "needs_user":
         if key == "qqq_200ma":
-            state, text = "report_only", "如果你有照做：碰到條件（只報告）"
+            state, text = "report_only", "碰到條件（只報告）"
         else:
             text = "碰到條件，等你決定"
             extra = ETF_DECIDE

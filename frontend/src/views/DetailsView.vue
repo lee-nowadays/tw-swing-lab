@@ -48,7 +48,7 @@
         <!-- 「七成照規則、三成 0050」的模擬帳戶拿掉了，留成核心加衛星旁邊的對照線（個股那三成改放 0050） -->
         <div v-if="p.id === 'core_satellite' && refLine" class="prow static ref">
           <span class="pname muted">對照：{{ refLine.name }}<span class="muted live">上面那三成個股改放 0050，看個股有沒有加分</span></span>
-          <span class="num cagr muted">全期 {{ pct(refLine.all?.cagr) }}</span>
+          <span class="num cagr muted">2022 後 {{ pct(refLine.out_of_sample?.cagr) }}</span>
           <span class="num dd">{{ pct(refLine.all?.max_drawdown, 0) }}</span>
         </div>
         </template>
@@ -112,7 +112,7 @@
     <section class="pats">
       <h2>台股個股型態回測</h2>
       <div class="card list">
-        <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 後</span><span class="r">2022 後最慘</span></div>
+        <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 起重跑</span><span class="r">2022 後最慘</span></div>
         <div v-for="(p, k) in shownPatterns" :key="k" class="prow static">
           <span class="pname">{{ p.name }} <span class="kept" :class="'st-' + statusOf(p)">{{ STATUS[statusOf(p)] }}</span> <span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
             <span v-if="p.experiment" class="muted live">{{ deadlineText(p.experiment) }}</span></span>
@@ -278,10 +278,11 @@ async function find() {
   const t = stockInput.value.trim();
   if (!t) return;
   const my = ++chartSeq;
-  const s = await resolveStock(t).catch(() => null);
+  let down = false;
+  const s = await resolveStock(t).catch(() => { down = true; return null; });
   if (my !== chartSeq) return;
   if (s) stockInput.value = s.stock_id;
-  else if (!/^[\w.-]+$/.test(t)) { chart.value = null; chartError.value = `找不到「${t}」，從下面的清單點一檔。`; return; }
+  else if (!/^[\w.-]+$/.test(t)) { chart.value = null; chartError.value = down ? "連不上網站，等一下再試。" : `找不到「${t}」，從下面的清單點一檔。`; return; }
   loadChart(s ? s.stock_id : t, my);
 }
 async function loadUs() {

@@ -262,7 +262,9 @@ def stock_detail(engine, sid: str, screener: dict | None, store=None) -> dict | 
     name = info["name"].iloc[0] if not info.empty else ""
     industry = display_industry(info).iloc[0] if not info.empty else ""
     picks = db.read_df(engine, select(db.picks.c.date, db.picks.c.reason, db.picks.c.close, db.picks.c.stop)
-                       .where(db.picks.c.stock_id == sid).order_by(db.picks.c.date.desc()).limit(20))
+                       .where(db.picks.c.stock_id == sid)
+                       .where(db.picks.c.kind == "stock")  # ETF 換檔規則那列不是選股，不寫「策略選過」
+                       .order_by(db.picks.c.date.desc()).limit(20))
 
     rows = screener_rows(screener)
     me = next((x for x in rows if x["id"] == sid), None)

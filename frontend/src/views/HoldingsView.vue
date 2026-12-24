@@ -109,7 +109,7 @@
 
 <script setup>
 import Icon from "../components/Icon.vue";
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -177,12 +177,14 @@ const pnlAsk = computed(() => {
     ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
     : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "算進去" };
 });
+const LATE = "本金改了，但還沒存到網站上，等一下會自動再存。";
+watch(() => settings.unsaved, (u) => { if (!u && msg.value === LATE) msg.value = "本金改好了。"; });
 async function takePnl(yes) {
   const x = pnlDone.value;
   pnlDone.value = null;
   if (!yes || !x) { msg.value = "本金不變。"; return; }
   const ok = await addPnl(x.market, x.undo ? -x.pnl : x.pnl);
-  msg.value = ok ? "本金改好了。" : "本金改了，但還沒存到網站上，等一下會自動再存。";
+  msg.value = ok ? "本金改好了。" : LATE;
 }
 async function onChanged() { msg.value = ""; await load(); }
 async function onSold(r) { pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; sayTop(r.text); await load(); }

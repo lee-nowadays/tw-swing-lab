@@ -36,9 +36,9 @@ CAP = 500_000
 DROP_FROM = "2026-09-01"  # 今年秋天那一波大跌，單獨列出來
 
 PLANS = {
-    "half": {"name": "一半跟規則、一半 0050", "parts": [(0.5, "rule"), (0.5, "0050")], "rebalance": True},
-    "seventy": {"name": "七成跟規則、三成 0050", "parts": [(0.7, "rule"), (0.3, "0050")], "rebalance": True},
-    "all": {"name": "全部跟規則", "parts": [(1.0, "rule")], "rebalance": False},
+    "half": {"name": "一半 0050、一半照規則", "parts": [(0.5, "rule"), (0.5, "0050")], "rebalance": True},
+    "seventy": {"name": "七成照規則、三成 0050", "parts": [(0.7, "rule"), (0.3, "0050")], "rebalance": True},
+    "all": {"name": "全部照規則", "parts": [(1.0, "rule")], "rebalance": False},
     "hold0050": {"name": "一直拿 0050", "parts": [(1.0, "0050")], "rebalance": False},
 }
 
@@ -206,7 +206,7 @@ def main() -> None:
         plans[pid] = {"name": p["name"], **describe(plan_curve(panel, rule, p["parts"], p["rebalance"]))}
     sp = stocks_plan()
     if sp:
-        plans["stocks"] = {"name": "七成跟規則＋個股（實驗）", **sp}
+        plans["stocks"] = {"name": "七成照規則＋個股（實驗）", **sp}
     targets = target_assets(rule, panel.market)
     fills = {}
     for cap in (0.0, 0.01, 0.02):

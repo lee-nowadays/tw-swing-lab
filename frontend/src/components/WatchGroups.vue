@@ -6,7 +6,8 @@
   </div>
   <div v-else class="wg">
     <!-- 組多的時候用可以左右滑的那種，不然手機右邊的組跑到畫面外 -->
-    <NTabs :key="many" :value="watch.cur" :type="many ? 'line' : 'segment'" size="small" animated @update:value="pickList">
+    <TabBar v-if="many" :value="String(watch.cur)" :tabs="watch.lists.map((l, i) => [String(i), l.name, l.ids.length])" @update:value="(v) => pickList(Number(v))" />
+    <NTabs v-else :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
       <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
     </NTabs>
     <div class="ops">
@@ -32,6 +33,7 @@
 import { computed, nextTick, ref } from "vue";
 import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
 import Loading from "./Loading.vue";
+import TabBar from "./market/TabBar.vue";
 import { addList, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
 
 const many = computed(() => watch.lists.length > 3 || watch.lists.reduce((n, l) => n + l.name.length, 0) > 12);
@@ -56,7 +58,7 @@ async function saveEdit() {
 </script>
 
 <style scoped>
-.wg { display: grid; gap: 8px; margin-bottom: 8px; }
+.wg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 8px; }
 .cnt { margin-left: 6px; opacity: 0.7; font-size: var(--fs-small); }
 .ops { display: flex; gap: 14px; align-items: center; font-size: var(--fs-small); flex-wrap: wrap; }
 .edit { display: flex; gap: 8px; align-items: center; }

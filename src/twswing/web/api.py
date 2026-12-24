@@ -20,7 +20,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 
 from twswing.analysis.etf import rule_id
 from twswing.analysis.panel import build_panel
@@ -338,32 +338,17 @@ def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
         if c.empty:
             continue
         last, last_raw = float(c.iloc[-1]), float(raw.iloc[-1])
-        stop = stop_now = None
-        if r.stop is not None and not pd.isna(r.stop):
-            # 停損價是買進那天的價格；之後除息、除權，股價會掉一截但沒有真的跌，
-            # 所以用還原股價比：停損價也跟著除息往下調
-            stop, stop_now = float(r.stop), r.stop * adj_ratio(c, raw, r.bought_on) / (last / last_raw)
+        # 停損價照使用者填的數字比收盤，和持倉頁同一個算法。以前從買進日起扣除息，但停損價多半是買進之後才設的，
+        # 設定之前的除息也被扣掉，兩頁一個說到了、一個說沒到（12/25 審查）
+        stop = None if r.stop is None or pd.isna(r.stop) else float(r.stop)
         n = trails.get(int(r.id), 20)
         ma = c.rolling(n).mean().iloc[-1]
-        lines = siteinfo.stock_rule_lines(last_raw, stop, stop_now, n, None if pd.isna(ma) else ma * last_raw / last)
+        lines = siteinfo.stock_rule_lines(last_raw, stop, n, None if pd.isna(ma) else ma * last_raw / last)
         pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
         item = siteinfo.holding_rule_item(r.id, sid, names.get(sid, ""), "tw", lines, last_raw, pnl)
         if item:
             out.append(item)
     return out
-
-
-def adj_ratio(c: pd.Series, raw: pd.Series, day) -> float:
-    """還原價對實際價的比例，取買進那天（或之前最近一天）的；沒有日期就用最早那天。"""
-    ratio = (c / raw).dropna()
-    if ratio.empty:
-        return 1.0
-    if isinstance(day, str) and day:
-        # 資料庫的日期是文字（Text），和 Timestamp 比會丟 TypeError，整份台股的規則狀態就變空的
-        before = ratio[ratio.index.astype(str).str[:10] <= day[:10]]
-        if not before.empty:
-            return float(before.iloc[-1])
-    return float(ratio.iloc[0])
 
 
 def trail_days(e, h: pd.DataFrame) -> dict[int, int]:
@@ -423,7 +408,7 @@ def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
             adj = bars["adj_close"].astype(float)
             ma20 = adj.rolling(20).mean().iloc[-1]
             stop = None if r.stop is None or pd.isna(r.stop) else float(r.stop)
-            lines = siteinfo.stock_rule_lines(last_raw, stop, None, 20,
+            lines = siteinfo.stock_rule_lines(last_raw, stop, 20,
                                               None if pd.isna(ma20) else ma20 * last_raw / adj.iloc[-1])
         pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
         item = siteinfo.holding_rule_item(r.id, sid, names.get(sid, ""), "us", lines, last_raw, pnl)
@@ -842,7 +827,8 @@ def search_stocks(q: str = ""):
                                    .where(u.c.stock_id.startswith(q)).order_by(u.c.stock_id).limit(20)))
         if found:
             return with_close(engine(), found, db.us_prices)
-    return with_close(engine(), records(db.read_df(engine(), stmt.order_by(s.c.stock_id).limit(20))), db.prices)
+    # 名稱完全一樣的排最前面：打「統一」時 1216 不會被一堆 ETF 擠到 20 筆之外
+    return with_close(engine(), records(db.read_df(engine(), stmt.order_by(case((func.upper(s.c.name) == q, 0), else_=1), s.c.stock_id).limit(20))), db.prices)
 
 
 def with_close(e, found: list[dict], table) -> list[dict]:

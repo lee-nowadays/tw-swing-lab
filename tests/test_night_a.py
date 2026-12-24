@@ -164,6 +164,13 @@ def seed_market(eng, days=60):
     return ds
 
 
+def test_search_puts_exact_name_first(c, eng):
+    """打「統一」：名字有統一的 ETF 很多，1216 以前被擠到 20 筆之外。"""
+    db.upsert(eng, db.stocks, [{"stock_id": f"00{i:03d}", "name": f"統一ETF{i}"} for i in range(100, 130)] + [{"stock_id": "1216", "name": "統一"}])
+    got = c.get("/api/stocks", params={"q": "統一"}).json()
+    assert got[0]["stock_id"] == "1216" and len(got) == 20
+
+
 def test_stop_with_buy_date_through_api(c, eng):
     """holder 高-1：停損價加買進日期（加入表單預設就會填），日期是文字，以前整份台股的規則狀態變空的。"""
     ds = seed_market(eng)
@@ -173,10 +180,10 @@ def test_stop_with_buy_date_through_api(c, eng):
     assert set(rules) == {hit, miss}
     assert "已碰到" in rules[hit][0] and "沒碰到" in rules[miss][0]
     assert not any("賣" in x for v in rules.values() for x in v)
-    # 除息：買進之後除息 5%，停損價跟著往下調
+    # 買進之後除息過：照使用者填的數字比，和持倉頁說的一樣（12/25 審查：以前今天頁會說沒碰到）
     db.upsert(eng, db.corporate_actions, [{"stock_id": "0056", "date": ds[30], "kind": "dividend", "before_price": 100.0, "after_price": 95.0}])
     line = {r["holding_id"]: r["lines"] for r in api.holding_rules(eng)}[hit][0]
-    assert "除息後相當於 34.20" in line and "沒碰到" in line
+    assert line.startswith("你設的停損價 36：規則目前是已碰到")
     t = c.get("/api/today").json()  # 還沒算過燈號也讀得到
     assert {r["holding_id"] for r in t["holding_rules"]} == {hit, miss}
 

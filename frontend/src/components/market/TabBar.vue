@@ -33,8 +33,8 @@ onMounted(() => {
   reveal("auto");
 });
 onUnmounted(() => ro && ro.disconnect());
-// 數量晚一點才讀到，後面的分頁會往右移，底線要跟著量一次
-watch(() => props.tabs.map((t) => t[2]).join(), () => nextTick(() => { inst.value?.syncBarPosition(); if (box) reveal("auto"); }));
+// 數量晚一點才讀到、組改名，後面的分頁會往右移，底線要跟著量一次
+watch(() => props.tabs.map((t) => t.join()).join(), () => nextTick(() => { inst.value?.syncBarPosition(); if (box) reveal("auto"); }));
 watch(() => props.value, () => nextTick(() => box && reveal("smooth")));
 </script>
 

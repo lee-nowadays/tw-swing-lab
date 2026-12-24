@@ -7,7 +7,7 @@
   <main>
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
     <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
-    <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字{{ savedText ? `（${savedText}）` : "" }}，網站後端正在醒來，好了會自動更新。</p>
     <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
     <p v-else-if="live.failed" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
@@ -40,7 +40,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { forgetOld, live, markAsleep, resetCaches, retryOld } from "./api.js";
 import { editing } from "./fields.js";
-import { settings } from "./settings.js";
+import { saveNow, settings } from "./settings.js";
 import { useRoute } from "vue-router";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
@@ -73,20 +73,23 @@ const freshKey = ref(0);
 // （會清掉填到一半的表單），改成讓人自己按
 onMounted(() => window.addEventListener("api-fresh", () => {
   if (editing.n > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) live.freshReady = true;
-  else freshKey.value += 1;
+  else useFresh();
 }));
 // 換頁時新的那頁自己會抓最新的，這兩行就不用留著
 watch(() => route.path, () => { live.freshReady = false; forgetOld(); });
+// 離線時改的設定：連回來、或 App 從背景回來就補送
+const resend = () => { if (settings.unsaved) saveNow(); };
 const offline = ref(!navigator.onLine);
 onMounted(() => {
   window.addEventListener("offline", () => { offline.value = true; });
-  window.addEventListener("online", () => { offline.value = false; retryOld(); });
+  window.addEventListener("online", () => { offline.value = false; retryOld(); resend(); });
 });
 function useFresh() { live.freshReady = false; freshKey.value += 1; }
 // 手機 App 從背景回來（12/23 審查：只有今天頁會重抓，其他頁停在舊的數字）：離開超過 10 分鐘就整頁重抓
 let hiddenAt = 0;
 onMounted(() => document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+  resend();
   if (!hiddenAt || Date.now() - hiddenAt < 10 * 60 * 1000) return;
   hiddenAt = 0;
   markAsleep();

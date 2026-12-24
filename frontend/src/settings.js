@@ -128,8 +128,8 @@ async function saveOnce() {
     return true;
   } catch (e) {
     settings.error = e.message;
-    // 網站不收的值（4xx）不留到下次打開，不然之後每一次存都會被它卡住
-    if (e.status >= 400 && e.status < 500) keepUnsaved([]);
+    // 網站不收的值不留到下次打開，不然之後每一次存都會被它卡住（401 登入過期、429 太頻繁和值無關，要留著）
+    if (e.status === 400 || e.status === 422) keepUnsaved([]);
     else again();
     return false;
   }

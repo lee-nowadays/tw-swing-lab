@@ -57,8 +57,10 @@ test("resolveStock：代號不分大小寫和全形、名稱要完全一樣，�
   const all = [{ stock_id: "0056", name: "元大高股息" }, { stock_id: "00631L", name: "元大台灣50正2" }, { stock_id: "2330", name: "台積電" }, { stock_id: "QQQ", name: "Invesco QQQ" }];
   fakeApi((m, p) => { const q = decodeURIComponent(p.split("q=")[1]); return all.filter((s) => s.stock_id.startsWith(q) || s.name.toUpperCase().includes(q)); });
   for (const [t, id] of [["台積電", "2330"], ["２３３０", "2330"], [" 00631l ", "00631L"], ["元大高股息", "0056"], ["qqq", "QQQ"]]) assert.equal((await resolveStock(t))?.stock_id, id, t);
+  all.unshift({ stock_id: "2315", name: "神達" }, { stock_id: "3706", name: "神達", close: 60.8 }); // 同名的舊代號已下市
+  assert.equal((await resolveStock("神達")).stock_id, "3706");
   for (const t of ["元大高", "0O56", "", "NVDA", "233"]) assert.equal(await resolveStock(t), null, t);
-  assert.deepEqual(["00999a", "nvda", "BRK.B", "９９９９"].map(codeLike), ["00999A", "NVDA", "BRK.B", "9999"]);
+  assert.deepEqual(["00999a", "nvda", "BRK.B", "９９９９"].map(codeLike), ["00999A", "NVDA", "BRK-B", "9999"]);
   for (const t of ["0O56", "台積電", "元大高", "233", "12345678", "ABCDEF"]) assert.equal(codeLike(t), "", t);
 });
 
@@ -79,6 +81,8 @@ test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到�
   assert.equal(r.left, 700);
   assert.match(r.text, /^記好了：這筆賠 NT\$50（.*）。還剩 700 股$/);
   assert.equal(calls.filter((x) => x.startsWith("POST")).length, 1);
+  // 網站有回話（4xx）：照它說的講，不說連不上
+  await assert.rejects(sendOnce(async () => { throw Object.assign(new Error("最多只有 500 股"), { status: 422 }); }, () => assert.fail("不用重讀")), /最多只有 500 股/);
   lost = false; // 這次真的沒存到
   const e1 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
   assert.equal(failText(e1), "沒存成功：502");

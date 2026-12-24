@@ -17,7 +17,7 @@ def _live(d):
 def test_judged_on_out_of_sample_not_full_period():
     # 凍結的結果：ETF 新買點全期夏普 0.98 > 0050 的 0.94，但樣本外 0.90 < 0050 的 0.95 → 要人看
     text, ok = CMP["compare"](REAL, REAL)
-    assert not ok and "樣本外夏普" in text and "ETF 新買點" in text and "0050 一直抱" in text
+    assert not ok and "樣本外夏普" in text and all(p["name"] in text for p in REAL["portfolios"] if p["id"] in ("etf", "hold_0050"))
 
 
 def test_stands_when_out_of_sample_beats_0050_and_config_same():

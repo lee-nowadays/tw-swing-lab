@@ -16,7 +16,7 @@
       <RouterLink v-if="todo" to="/today" class="card todaycard" :class="{ has: todo.count }">
         <strong>{{ todo.headline }}</strong>
         <span v-for="x in todo.items" :key="x.key" class="todo-item">・{{ x.text }}</span>
-        <span class="muted">看今天要做的事 →</span>
+        <span class="muted">看今天 →</span>
       </RouterLink>
     </template>
 
@@ -471,7 +471,7 @@ const revCols = [
   { h: "營收（億）", g: (x) => x.rev, f: (v) => N(v, 1) }, { h: "年增 %", g: (x) => x.yoy, f: yo, c: cls },
   { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "股價 20 日 %", g: (x) => x.ret20, f: yo, c: cls },
 ];
-const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", g: (x) => x.yoy3, f: yo, c: cls },
+const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", xs: 1, g: (x) => x.yoy3, f: yo, c: cls },
   { h: "加速", g: (x) => x.accel, f: yo, c: cls }, revCols[5]];
 </script>
 

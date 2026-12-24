@@ -39,8 +39,8 @@ function setLists(lists) {
 let queue = Promise.resolve();
 let waiting = 0; // 還沒存完的有幾個；存完之前畫面照改好的樣子顯示
 const enqueue = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
-async function read() {
-  server = (await api.get("/watchlists")).lists;
+async function read(get = api.get) {
+  server = (await get("/watchlists")).lists;
   if (!watch.loaded || !waiting) setLists(server);
   watch.loaded = true;
   watch.failed = false;
@@ -62,7 +62,7 @@ function save(change) {
   waiting += 1;
   return enqueue(async () => {
     try {
-      await read();
+      await read(api.getNow); // 一定要網站上現在的：拿到這台存過的舊清單會蓋掉別台加的
       server = (await api.put("/watchlists", { lists: change(server) })).lists;
     } finally {
       waiting -= 1;

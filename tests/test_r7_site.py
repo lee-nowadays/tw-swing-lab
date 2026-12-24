@@ -112,7 +112,7 @@ def test_api_has_no_sell_alerts_at_all():
     assert "etf_switch_message" not in src and not hasattr(siteinfo, "etf_switch_message")
     # 持股的規則狀態都經過 siteinfo（0050／00631L 不在裡面）
     assert src.count("siteinfo.holding_rule_item(") == 2
-    assert "siteinfo.REAL_MONEY_ETFS" in src[src.index("def tw_holding_rules("):src.index("def adj_ratio(")]
+    assert "siteinfo.REAL_MONEY_ETFS" in src[src.index("def tw_holding_rules("):src.index("def trail_days(")]
 
 
 def test_etf_rule_state_is_information_only():

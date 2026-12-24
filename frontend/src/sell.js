@@ -8,6 +8,7 @@ import { todayTaipei } from "./when.js";
 const UNSURE = "連不上網站，不確定有沒有存到。等一下重新整理，看現在的股數再決定要不要再按。";
 export async function sendOnce(send, check) {
   try { return await send(); } catch (e) {
+    if (e.status >= 400 && e.status < 500) throw e; // 網站有回話（例如「最多只有 500 股」）：照它說的講
     let got;
     try {
       await new Promise((ok) => setTimeout(ok, 600)); // 讓後端把那一筆寫完

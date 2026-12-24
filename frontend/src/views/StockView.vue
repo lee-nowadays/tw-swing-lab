@@ -191,11 +191,12 @@ let jumps = 0;
 async function jump(hit) {
   const text = hit ? "" : q.value.trim(), my = ++jumps;
   if (!hit && !text) return;
-  const s = hit || await resolveStock(text).catch(() => null);
+  let down = false;
+  const s = hit || await resolveStock(text).catch(() => { down = true; return null; });
   if (my !== jumps) return;
   // 找不到的代號照樣去那一頁（那裡會說找不到）；找不到的名字留在框裡讓人改
   const sid = s?.stock_id || codeLike(text);
-  if (!sid) { message.warning(`找不到「${text}」，從清單點一檔，或打代號`); return; }
+  if (!sid) { message.warning(down ? "連不上網站，等一下再試" : `找不到「${text}」，從清單點一檔，或打代號`); return; }
   router.push(`/stock/${sid}`);
   q.value = "";
 }
@@ -354,7 +355,7 @@ const peerCols = [
   { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
-  { h: "距 52 週高", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+  { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
   { h: "營收年增 %", g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
   { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
 ];

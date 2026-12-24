@@ -246,14 +246,14 @@ def test_us_rule_state_is_information_only():
 
 def test_qqq_family_and_stock_rule_lines_have_no_orders():
     lines = [siteinfo.qqq_family_rule_line(s, on, d) for s in ("QQQ", "QLD", "TQQQ") for on, d in ((True, .02), (False, -.02))]
-    lines += siteinfo.stock_rule_lines(95, stop=97, stop_now=92.15, ma_n=20, ma=96.5)
+    lines += siteinfo.stock_rule_lines(98, stop=97, ma_n=20, ma=98.5)
     lines += siteinfo.stock_rule_lines(90, stop=97, ma_n=50, ma=80)
     for l in lines:
         for bad in ("買", "賣", "換成", "股數"):
             assert bad not in l, (bad, l)
         assert "規則" in l
     assert lines[1] == "QQQ 200 日線規則目前是放現金狀態（QQQ 在 200 日線下 2.0%），規則的做法是不拿 QQQ、放現金。"
-    assert "已碰到" in lines[-2] and "沒碰到" in lines[-4] and "（除息後相當於 92.15）" in lines[-4]
+    assert "已碰到" in lines[-2] and "沒碰到" in lines[-4]
 
 
 def test_holding_rule_item_skips_real_money_etfs_and_has_no_action():

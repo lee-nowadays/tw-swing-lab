@@ -87,7 +87,7 @@ function levShare(g) {
 }
 function levText(g) {
   const w = levShare(g);
-  const head = w > 0.95 ? "這個配法全部是 00631L（正二，兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（正二，兩倍槓桿）`;
+  const head = w > 0.95 ? "這個配法全部是 00631L（兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（兩倍槓桿）`;
   return `${head}：大盤一天跌 10%，它大約跌 20%；大盤上下震盪沒有方向時，它還會慢慢虧。${w > 0.95 ? "回測裡最慘從高點跌掉四成以上。" : ""}`;
 }
 const steps = (g) => g.lines.filter((l) => l.shares > 0 && l.price > 0)

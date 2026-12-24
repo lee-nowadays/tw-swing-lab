@@ -3,7 +3,7 @@
 // - /assets/*（檔名含 hash）：存過就直接用。
 // - /api 的 GET：先連網，成功就存一份；連不上就回上次存的，並加 x-offline: 1 讓頁面知道是舊資料。
 // - 寫入（POST/PUT/DELETE）、/login、/logout 一律直接走網路，不存。登出時清掉所有存的資料。
-const VERSION = "v2";
+const VERSION = "v3"; // v3：清掉可能存壞的頁面檔案
 const PAGES = `tsl-pages-${VERSION}`;
 const ASSETS = `tsl-assets-${VERSION}`;
 const API = `tsl-api-${VERSION}`;
@@ -56,7 +56,8 @@ async function asset(request) {
   const cached = await caches.match(request, { cacheName: ASSETS });
   if (cached) return cached;
   const resp = await fetch(request);
-  if (cacheable(resp)) {
+  // 登入過期、或換新版後舊檔名不見時，拿到的是網頁不是程式；存起來那一頁就一直打不開
+  if (cacheable(resp) && !(resp.headers.get("content-type") || "").includes("text/html")) {
     const cache = await caches.open(ASSETS);
     await cache.put(request, resp.clone());
     trim(ASSETS, MAX_ASSETS);

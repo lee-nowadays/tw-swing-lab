@@ -36,7 +36,7 @@
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
       <span><span class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
-        <span v-if="holdTotal.missing.length" class="muted small">{{ holdTotal.missing.join("、") }} 缺價</span></span>
+        <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
     <!-- 規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做）。QQQ 那行有登記美股才放；沒有的話在「更多」的市場狀態看得到 -->
     <div class="card rules">
@@ -205,7 +205,7 @@ import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
 import { loadSettings, normDiscount, settings } from "../settings.js";
-import { marketExposure, totals } from "../holdings.js";
+import { gapsText, marketExposure, totals } from "../holdings.js";
 import InvestBox from "../components/InvestBox.vue";
 import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
@@ -417,7 +417,7 @@ const markets = computed(() => {
 .todo1 { border-left: 3px solid var(--accent); }
 .verdict { padding: 8px 4px 4px; }
 .verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
-.dates { margin: 6px 0 4px; }
+.dates { margin: 6px 0 10px; }
 .row-card { display: block; color: var(--text); }
 .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
 .line1 strong { font-size: var(--fs-title); }
