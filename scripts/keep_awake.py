@@ -5,7 +5,7 @@ GitHub 的排程常常晚 5～9 小時才開始（2026-12-18～24 每一次都�
 
 - 08:00～23:00 每 10 分鐘叫一次後端 /api/health（Render 免費方案閒置 15 分鐘會睡）。
 - 平日 18:30 起照 SLOTS 按：那個時間以後已經有人（或排程）跑過就不按。晚開始也沒關係，會補按最近的一次。
-- GitHub 一個工作最多 6 小時：快到時間就自己接下一棒，不用等下一段排程。
+- GitHub 一個工作最多 6 小時：快到時間就自己接下一棒，不用等下一段排程。00:30 結束；半夜才開始的等到 08:00。
 
 只用標準函式庫；GH_TOKEN 是 workflow 自己的 github.token，不需要另外的密鑰。
 """
@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 TAIPEI = timezone(timedelta(hours=8))
 HEALTH_URL = "https://tw-swing-lab-api.onrender.com/api/health"
 TICK = 600
+RECHECK = timedelta(minutes=25)  # 按下去之後隔多久再確認有沒有真的跑（排隊時被擠掉就再按）
 MAX_RUN = timedelta(hours=5, minutes=30)
 OPEN, PING_UNTIL, CLOSE = timedelta(hours=8), timedelta(hours=23), timedelta(hours=24, minutes=30)  # 從那天 00:00 算
 
@@ -75,30 +76,45 @@ class GitHub:
             raw = r.read()
         return json.loads(raw) if raw else {}
 
+    def _runs(self, workflow: str, query: str) -> list[dict]:
+        return self._call(f"{workflow}/runs?branch=main&per_page=20&{query}").get("workflow_runs") or []
+
     def ran_since(self, workflow: str, at: datetime) -> bool:
-        """at 以後有沒有在 main 上開始過（排隊中、跑完都算；被取消的不算）。"""
+        """at 以後有沒有在 main 上開始過（排隊中、跑完、失敗都算；被取消的不算）。
+
+        保險流程只算用按的：晚到的排程可能是前面那幾次檢查，不能當成最後一次（會推播的那次）。"""
         since = at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        runs = self._call(f"{workflow}/runs?branch=main&created=%3E%3D{since}&per_page=20").get("workflow_runs") or []
-        return any(r.get("conclusion") != "cancelled" for r in runs)
+        event = "&event=workflow_dispatch" if workflow == GUARD else ""
+        return any(r.get("conclusion") != "cancelled" for r in self._runs(workflow, f"created=%3E%3D{since}{event}"))
+
+    def active(self, workflow: str) -> bool:
+        """現在有沒有在跑或排隊。"""
+        return any(r.get("status") != "completed" for r in self._runs(workflow, ""))
 
     def dispatch(self, workflow: str, inputs: dict) -> None:
         self._call(f"{workflow}/dispatches", {"ref": "main", "inputs": inputs})
 
 
-def tick(gh, now: datetime, pressed: set) -> list[str]:
-    """看一次：該按的按下去，回傳按了哪些。每日更新剛按下去時，保險流程等下一輪再說
-    （不然它會看到「還沒更新」，最後那次還會推播）。GitHub API 出錯只印出來，下一輪再試。"""
-    out = []
-    for at, wf, inputs in due(now):
-        if (at, wf) in pressed or (wf == GUARD and DAILY in out):
+def tick(gh, now: datetime, pressed: dict) -> list[str]:
+    """看一次：該按的按下去，回傳按了哪些。pressed：{(時間, workflow): 按下去的時間}，剛按的等 RECHECK 再確認有沒有真的跑。
+
+    每日更新剛按、還在跑、或這輪沒按成時，保險流程先等著：不然它會看到「還沒更新」，最後那次還會推播。
+    任何錯誤只印出來、下一輪再試，不能讓整晚的鬧鐘停掉。"""
+    out, daily_open = [], False
+    for at, wf, inputs in sorted(due(now), key=lambda x: x[1] == GUARD):
+        if wf == GUARD and daily_open:
             continue
         try:
-            if not gh.ran_since(wf, at):
+            if now - pressed.get((at, wf), now - 2 * RECHECK) >= RECHECK and not gh.ran_since(wf, at):
+                if wf == GUARD and gh.active(DAILY):
+                    continue
                 gh.dispatch(wf, inputs)
+                pressed[(at, wf)] = now
                 out.append(wf)
-            pressed.add((at, wf))
-        except (urllib.error.URLError, OSError, ValueError) as err:
+                daily_open |= wf == DAILY
+        except Exception as err:  # noqa: BLE001
             print(f"{wf}：{err}，下一輪再試", flush=True)
+            daily_open |= wf == DAILY
     return out
 
 
@@ -108,30 +124,37 @@ def ping() -> str:
             return str(r.status)
     except urllib.error.HTTPError as err:
         return str(err.code)
-    except (urllib.error.URLError, OSError) as err:
+    except Exception as err:  # noqa: BLE001
         return f"沒回應（{err}）"
 
 
 def main(gh=None, clock=lambda: datetime.now(timezone.utc), sleep=time.sleep, ping=ping) -> int:
     gh = gh or GitHub(os.environ["GITHUB_REPOSITORY"], os.environ["GH_TOKEN"])
-    began, pressed = clock(), set()
-    while working(clock()):
+    began, pressed, worked = clock(), {}, False
+    while True:
         now = clock()
+        on = working(now)
+        if worked and not on:
+            print("今天結束", flush=True)
+            return 0
         if now - began >= MAX_RUN:
             try:
                 gh.dispatch(SELF, {})  # 接下一棒；同一個 concurrency group，新的開始時會取消這個
                 print("快滿 6 小時，已交給下一棒", flush=True)
                 return 0
-            except (urllib.error.URLError, OSError, ValueError) as err:
+            except Exception as err:  # noqa: BLE001
                 print(f"交給下一棒沒成功：{err}，下一輪再試", flush=True)
         line = f"{now.astimezone(TAIPEI):%H:%M}"
-        if now - day_start(now) < PING_UNTIL:
-            line += f" 後端 {ping()}"
-        fired = tick(gh, now, pressed)
-        print(line + (f" 按了 {'、'.join(fired)}" if fired else ""), flush=True)
+        if not on:
+            line += " 等到 08:00"  # 排程晚到半夜才開始：不叫醒後端，等早上接著做，當天就不用靠下一段排程
+        else:
+            worked = True
+            if now - day_start(now) < PING_UNTIL:
+                line += f" 後端 {ping()}"
+            fired = tick(gh, now, pressed)
+            line += f" 按了 {'、'.join(fired)}" if fired else ""
+        print(line, flush=True)
         sleep(TICK)
-    print("不在 08:00～00:30，結束", flush=True)
-    return 0
 
 
 if __name__ == "__main__":

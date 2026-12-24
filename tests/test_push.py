@@ -102,6 +102,26 @@ def test_guard_checks_database_not_run_status(eng, monkeypatch):
     assert len(sent) == 1  # 同一天只推一次
 
 
+def test_final_guard_says_what_is_missing(eng):
+    """行情有進來、只是後面有一部分沒跑完：推播不說「還沒進來」。"""
+    from twswing.analysis.panel import MARKET_ID
+    from twswing.web import guard
+
+    push.subscribe(eng, SUB)
+    sent = []
+
+    def sender(s, p, v):
+        sent.append(p)
+        return 201
+    guard.check(eng, "2026-12-28", final=True, sender=sender)
+    db.upsert(eng, db.prices, [{"stock_id": MARKET_ID, "date": "2026-12-29", "open": 1.0, "high": 1.0, "low": 1.0,
+                                "close": 1.0, "volume": 1, "turnover": 1}])
+    db.set_kv(eng, "last_run", {"date": "2026-12-29", "complete": False})
+    r = guard.check(eng, "2026-12-29", final=True, sender=sender)
+    assert r["need"] and "還沒進來" in sent[0]["body"]
+    assert "已經進來" in sent[1]["body"] and "12/29" in sent[1]["body"]
+
+
 def test_late_guard_looks_at_the_night_before(eng, monkeypatch, capsys):
     """12/24 04:52 那次：12/23 已經更新好，卻去看還沒開盤的 12/24，差點推「資料還沒進來」。"""
     from datetime import datetime, timedelta, timezone

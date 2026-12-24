@@ -17,7 +17,7 @@ permissions:
   actions: write   # 按其他 workflow
 
 concurrency:
-  group: keep-awake
+  group: keep-awake-${{ github.ref }}   # 在別的分支按到，不會把 main 上這個取消掉
   cancel-in-progress: true
 
 jobs:
