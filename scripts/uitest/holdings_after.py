@@ -168,3 +168,20 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
         time.sleep(1)
         return {"line": row(page, 1), "msg": page.locator(".msg").inner_text(), "n": page.locator(".list .head1").count()}
     attempt(size, "已經有的那檔再登一次，選「改成」", again, page)
+
+    # 股數和賺賠都很長的時候：不跑出卡片、不蓋到箭頭
+    def long(h):
+        hs = ctx.request.get(f"{base}/api/holdings").json()
+        for r, n, c in ((hs[2], 17280, 20.35), (hs[1], 123456, 12.34)):
+            ctx.request.put(f"{base}/api/holdings/{r['id']}/match", data={"shares": n, "cost": c})
+        page.reload(wait_until="networkidle")
+        time.sleep(0.8)
+        shot(page, size, "15-long-numbers")
+        hit = page.evaluate("""() => [...document.querySelectorAll('.head1')].map(e => {
+            const r = s => e.querySelector(s).getBoundingClientRect();
+            const xs = ['.c1 b', '.c2 b', '.c3 b', '.pl b'].map(r);
+            return xs.slice(1).every((b, i) => b.left > xs[i].left + 20) && r('.pl b').right <= r('.chev').left + 1 && e.querySelector('.facts').scrollWidth <= e.querySelector('.facts').clientWidth + 1; })""")
+        out = page.evaluate(OUTSIDE)
+        assert not out, out
+        return {"rows": [row(page, i) for i in range(3)], "fits": hit}
+    attempt(size, "很長的數字", long, page)
