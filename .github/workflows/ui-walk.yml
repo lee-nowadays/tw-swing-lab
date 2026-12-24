@@ -100,7 +100,18 @@ jobs:
             tail -30 "$1.log" > "$O/$1-server.log"
           }
           run before origin/main 8001
-          if git rev-parse -q --verify origin/r29-holdings; then run after origin/r29-holdings 8002; fi
+          if git rev-parse -q --verify origin/r29-holdings; then
+            run after origin/r29-holdings 8002
+            (cd ../after/frontend && npm test 2>&1 | grep -E "^not ok|^# (tests|pass|fail)") | tee "$O/frontend-tests.txt"
+            # 已登記的資料改版前後一樣嗎
+            P() { PYTHONPATH="$PWD/../$1/src" python scripts/uitest/holdings_preserve.py "$2" "$3" "$4"; }
+            P before seed /tmp/a.sqlite /tmp/seed.json; P after read /tmp/a.sqlite /tmp/read.json
+            P before replay /tmp/b.sqlite /tmp/r1.json; P after replay /tmp/c.sqlite /tmp/r2.json
+            { cmp /tmp/seed.json /tmp/read.json && echo "同一個資料庫，改版前後讀到的完全一樣"
+              cmp /tmp/r1.json /tmp/r2.json && echo "同一串舊操作，每一步結果完全一樣"
+              python -c "import json;d=json.load(open('/tmp/r1.json'));s=d['snapshot'];print('步數',len(d['steps']),'持倉',len(s['holdings']),'明細',len(s['raw']['holding_entries']),'賣出',len(s['trades']), '狀態碼',sorted({x[3] for x in d['steps']}))"
+            } 2>&1 | tee "$O/preserve.txt"
+          fi
       - name: 存結果到暫用分支
         if: always()
         run: |
