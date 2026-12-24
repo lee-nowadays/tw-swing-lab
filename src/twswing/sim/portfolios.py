@@ -142,17 +142,17 @@ def with_drawdown(description: str, stats: dict | None) -> str:
 
 
 def portfolio_defs(follow_light: bool = False) -> list[PortfolioDef]:
-    """模擬組合：ETF 新買點、核心加衛星、還在算的單一型態（第三輪移除的五種不列）、兩個比較基準。"""
+    """模擬組合：ETF 換檔規則、核心加衛星、還在算的單一型態（第三輪移除的五種不列）、兩個比較基準。"""
     defs = [
-        PortfolioDef("etf", "ETF 新買點", "照 ETF 新買點在 00631L 和 0050（或現金）之間切換"),
-        PortfolioDef("core_satellite", "核心加衛星", "ETF 新買點七成、個股三成（只用設定檔 kept 的型態）", True),
+        PortfolioDef("etf", "ETF 換檔規則", "照 ETF 換檔規則在 00631L（兩倍槓桿）和 0050（或現金）之間切換"),
+        PortfolioDef("core_satellite", "核心加衛星", "ETF 換檔規則七成、個股三成（只用模擬實驗中的型態）", True),
     ]
     for key in active_patterns():
         name = PATTERNS[key][1]
         defs.append(PortfolioDef(key, name, pattern_description(name, follow_light), True))
     defs += [
-        PortfolioDef("hold_0050", "0050 一直抱", "第一天全部買 0050 一直抱（比較基準）"),
-        PortfolioDef("old_d6", "舊正二滿倉", "加權站上 40 日線全買 00631L、跌破全賣（舊策略，比較基準）"),
+        PortfolioDef("hold_0050", "一直拿 0050", "第一天全部買 0050 就一直拿著（比較基準）"),
+        PortfolioDef("old_d6", "舊規則：全拿 00631L", "加權站上 40 日線全買 00631L、跌破全賣（舊策略，比較基準）"),
     ]
     return defs
 

@@ -186,15 +186,16 @@ test("持倉頁不再標「該賣」「換檔中」，改寫規則的狀態；�
 
 // ---------- 美股區（第 13 項） ----------
 
-test("策略回測頁美股區：QQQ 標待你確認有沒有照做、QLD 說清楚沒有模擬帳戶、U1／S4 研究中", () => {
+// 使用者 12/22 說過不要問有沒有照做，網站上也沒有地方可以回答，所以標籤和「待你確認」都不顯示（全文在 docs/decided-settings.md）；
+// QLD 沒有模擬帳戶的說明（後端 s.note）收進「這些美股規則怎麼做」
+test("策略回測頁美股區：不問 QQQ 有沒有照做、QLD 說清楚沒有模擬帳戶、U1／S4 研究中", () => {
   const v = read("frontend/src/views/DetailsView.vue");
-  assert.match(v, /<span v-if="s\.confirm" class="kept st-paper">\{\{ s\.confirm \}\}<\/span>/);
-  assert.match(v, /<span v-if="s\.note" class="muted live">\{\{ s\.note \}\}<\/span>/);
+  assert.match(v, /次。\{\{ s\.note \}\}<\/p>/);
   assert.match(v, /v-for="r in usResearch"/);
   assert.match(v, /v-for="r in research"/);
   assert.ok(!v.includes("建議部位") && !v.includes("模擬帳戶每天照跑」") && !v.includes("今天 {{ Math.round"));
-  assert.match(v, /沒有含成本的模擬帳戶/);
-  assert.match(v, /待你確認有沒有照做/);
+  assert.match(read("src/twswing/siteinfo.py"), /沒有含成本的模擬帳戶/);
+  assert.ok(!/s\.confirm|待你確認|你說有照做/.test(template(v)));
 });
 
 // ---------- 模擬帳戶（第 5、15 項） ----------

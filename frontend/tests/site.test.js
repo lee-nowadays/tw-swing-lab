@@ -257,12 +257,12 @@ test("資料暫停公告取代「晚上 8 點以後再看」", () => {
   assert.doesNotMatch(NOTICE.text, /那一題|00631L/);
 });
 
-test("策略回測頁：沒有「實際下單＝用真錢照做」，狀態 live 顯示「規則」，b1／b6 放在對應位置（中-5）", () => {
+test("策略回測頁：沒有「實際下單＝用真錢照做」，狀態 live 顯示「規則」，b1 列在代定設定、b6 不列（中-5；使用者 12/22：不要問有沒有照做）", () => {
   const v = read("frontend/src/views/DetailsView.vue");
   assert.ok(!v.includes("用真錢照做"));
   assert.ok(!v.includes("實際下單只有 QQQ"));
   assert.match(v, /const STATUS = \{ live: "規則",/);
-  assert.match(v, /decisionItem\(d\.value\?\.decisions, "b1"\)/);
-  assert.match(v, /decisionItem\(d\.value\?\.decisions, "b6"\)/);
+  const hidden = v.match(/const HIDDEN = \[(.*)\];/)[1];
+  assert.ok(!hidden.includes('"b1"') && hidden.includes('"b6"'));
   assert.ok(!v.includes("從登記日起 6 個月"));  // 輕-8：期限照每一列的登記日和到期日
 });
