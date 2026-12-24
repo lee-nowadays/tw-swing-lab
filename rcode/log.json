@@ -1,0 +1,284 @@
+[
+ {
+  "what": "misc｜賣出算進本金、存很慢又失敗",
+  "ok": true,
+  "result": {
+   "問": "今天\n模擬帳戶\n持倉\n部位分析\n策略回測\n持倉\n 加入一檔\n\n記好了：這筆賺 NT$2,579（已扣手續費和證交稅）。還剩 2,900 股\n\n這筆賺 NT$2,579。要算進台股本金嗎？本金從 NT$500,000 變成 NT$502,579。\n\n算進去\n不要\n台股・3 檔・成本 NT$244,500\nNT$373,850\n+128,455 · +52.5%\n0050 元大台灣50\nNT$250,850\n股數\n2,900\n均價\n60\n現價\n86.5\n賺賠\n+76,386 · +43.9%\n▴\n改股數均價\n加買\n賣出",
+   "按了 1.5 秒": [
+    "記好了：這筆賺 NT$2,579（已扣手續費和證交稅）。還剩 2,900 股"
+   ],
+   "問題還在": 0,
+   "失敗後": [
+    "本金改了，但還沒存到網站上，等一下會自動再存。"
+   ],
+   "db": 502579.0,
+   "最後說": [
+    "本金改了，但還沒存到網站上，等一下會自動再存。"
+   ]
+  },
+  "errs": [
+   "Failed to load resource: the server responded with a status of 502 (Bad Gateway)"
+  ]
+ },
+ {
+  "what": "misc｜打完整名字",
+  "ok": true,
+  "result": {
+   "統一": {
+    "清單": [
+     "00403A 主動統一升級50",
+     "00411A 主動統一前沿科技",
+     "00757 統一FANG+",
+     "00853B 統一美債10年Aa-A",
+     "00931B 統一美債20年",
+     "00939 統一台灣高息動能",
+     "00966B 統一ESG投等債15+",
+     "009811 統一美國50"
+    ],
+    "說": [
+     "找不到這檔，請從清單點一個"
+    ],
+    "db": [],
+    "個股頁": [
+     "/stock",
+     [
+      "找不到「統一」，從清單點一檔，或打代號"
+     ],
+     "自選股 / 我的自選 / 0 / ☆ 會加到「我的自選」 / ＋ 新的一組 / 改名 /  / 還沒有自選股。可以從選股"
+    ]
+   },
+   "神達": {
+    "清單": [
+     "2315 神達",
+     "3706 神達 60.8"
+    ],
+    "說": [
+     "存好了：2315 10 股。"
+    ],
+    "db": [
+     [
+      "2315",
+      "神達",
+      null
+     ]
+    ],
+    "個股頁": [
+     "/stock/2315",
+     [],
+     "輸入代號或名稱，例如 2330、台積電 / 讀不到 2315：找不到這檔股票的資料  / 再試一次"
+    ]
+   },
+   "好樂迪": {
+    "清單": [
+     "5705 好樂迪",
+     "9943 好樂迪 44"
+    ],
+    "說": [
+     "存好了：5705 10 股。"
+    ],
+    "db": [
+     [
+      "2315",
+      "神達",
+      null
+     ],
+     [
+      "5705",
+      "好樂迪",
+      null
+     ]
+    ],
+    "個股頁": [
+     "/stock/5705",
+     [],
+     "輸入代號或名稱，例如 2330、台積電 / 讀不到 5705：找不到這檔股票的資料  / 再試一次"
+    ]
+   }
+  },
+  "errs": [
+   "Failed to load resource: the server responded with a status of 404 (Not Found)",
+   "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+ },
+ {
+  "what": "misc｜取消表單後畫面有重畫、提示還在嗎",
+  "ok": true,
+  "result": {
+   "表單開著": [
+    [
+     "最新的數字到了。更新畫面"
+    ],
+    0
+   ],
+   "取消後再更新": [
+    [
+     "最新的數字到了。更新畫面"
+    ],
+    1
+   ]
+  },
+  "errs": []
+ },
+ {
+  "what": "online｜離線開頁再連線",
+  "ok": true,
+  "result": {
+   "八次": [
+    [
+     "/today",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/today",
+      "/api/forward",
+      "/api/holdings",
+      "/api/today",
+      "/api/holdings",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/holdings",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/holdings",
+      "/api/trades",
+      "/api/today",
+      "/api/holdings",
+      "/api/forward",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/today",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/today",
+      "/api/holdings",
+      "/api/forward",
+      "/api/today",
+      "/api/holdings",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/holdings",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/holdings",
+      "/api/trades",
+      "/api/today",
+      "/api/forward",
+      "/api/holdings",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/today",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/forward",
+      "/api/holdings",
+      "/api/today",
+      "/api/today",
+      "/api/holdings",
+      "/api/forward"
+     ]
+    ],
+    [
+     "/holdings",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/trades",
+      "/api/holdings",
+      "/api/today",
+      "/api/holdings",
+      "/api/forward",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/today",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/today",
+      "/api/holdings",
+      "/api/forward",
+      "/api/today",
+      "/api/holdings",
+      "/api/settings"
+     ]
+    ],
+    [
+     "/holdings",
+     [
+      "離線中，現在看到的是 12/25 02:58 的數字，不能改持倉。"
+     ],
+     [],
+     [
+      "/api/holdings",
+      "/api/trades",
+      "/api/today",
+      "/api/holdings",
+      "/api/forward",
+      "/api/settings"
+     ]
+    ]
+   ]
+  },
+  "errs": [
+   "Failed to load resource: net::ERR_FAILED",
+   "Failed to load resource: net::ERR_FAILED",
+   "Failed to load resource: net::ERR_FAILED",
+   "Error: Unable to preload CSS for /assets/TodayView-BgHHX2Gj.css\n    at HTMLLinkElement.<anonymous> (http://127.0.0.1:8103/assets/index-D2X5B6Mb.js:2:2063)",
+   "Failed to load resource: net::ERR_FAILED",
+   "Failed to load resource: net::ERR_FAILED"
+  ]
+ },
+ {
+  "what": "online｜花了",
+  "sec": 54
+ },
+ {
+  "what": "misc｜離線時打開沒存過的頁，再連線",
+  "ok": true,
+  "result": {
+   "離線點選股": [
+    "離線中，不能改持倉。 /  / 輸入代號或名稱，例如 2330、台積電 / 自選股 / 我的自選 / 0 / ☆ 會加到「我的自選」 / ＋ 新的一組 / 改名"
+   ],
+   "連回來 4 秒": "輸入代號或名稱，例如 2330、台積電 / 自選股 / 我的自選 / 0 / ☆ 會加到「我的自選」 / ＋ 新的一組 / 改名 /  / 還沒有自選股。可以從"
+  },
+  "errs": [
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+   "Error: Unable to preload CSS for /assets/TabBar-BzxC437o.css\n    at HTMLLinkElement.<anonymous> (http://127.0.0.1:8102/assets/index-D2X5B6Mb.js:2:2063)"
+  ]
+ },
+ {
+  "what": "misc｜花了",
+  "sec": 56
+ }
+]

@@ -1,0 +1,21 @@
+版本 main 46b6c7f patch=1
+{"what": "看 /", "size": "phone", "ok": true, "result": {"outside": ["DIV.n-tabs-nav-scroll-content 總覽\n市場寬度\n類股\n三大法人\n籌碼\n異常個股\n月營收\n美股", "DIV.n-tabs-wrapper 總覽\n市場寬度\n類股\n三大法人\n籌碼\n異常個股\n月營收\n美股", "DIV.n-tabs-tab-wrapper 異常個股", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 異常個股", "SPAN.n-tabs-tab__label 異常個股", "DIV.n-tabs-tab-wrapper 月營收", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 月營收", "SPAN.n-tabs-tab__label 月營收", "DIV.n-tabs-tab-wrapper 美股", "DIV.n-tabs-tab-pad "], "chars": 1307}}
+{"what": "看 /screen", "size": "phone", "ok": true, "result": {"outside": ["DIV.n-tabs-nav-scroll-content 全部\n★ 自選\n0\n強勢股\n接近新高\n營收創新高\n投信連買\n", "DIV.n-tabs-wrapper 全部\n★ 自選\n0\n強勢股\n接近新高\n營收創新高\n投信連買\n", "DIV.n-tabs-tab-wrapper 營收創新高", "DIV.n-tabs-tab 營收創新高", "SPAN.n-tabs-tab__label 營收創新高", "DIV.n-tabs-tab-wrapper 投信連買", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 投信連買", "SPAN.n-tabs-tab__label 投信連買", "DIV.n-tabs-tab-wrapper 外資大買", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 外資大買"], "chars": 4749}}
+{"what": "看 /stock/2330", "size": "phone", "ok": true, "result": {"outside": ["TABLE.num ", "THEAD. ", "TR. ", "TH.sortable ", "TH.sortable ", "TH.sortable ", "TH.sortable ", "TH.sortable ", "TBODY. ", "TR.me ", "TD. ", "TD. "], "chars": 332}}
+{"what": "看 /today", "size": "phone", "ok": true, "result": {"outside": [], "chars": 338}}
+{"what": "看 /holdings", "size": "phone", "ok": true, "result": {"outside": [], "chars": 66}}
+{"what": "看 /paper", "size": "phone", "ok": true, "result": {"outside": ["BUTTON.on ", "SPAN.pn ", "BUTTON. ", "SPAN.pn ", "SPAN.num pos ", "SPAN.twin ", "BUTTON. ", "SPAN.pn ", "SPAN.num pos ", "SPAN.twin "], "chars": 387}}
+{"what": "看 /exposure", "size": "phone", "ok": true, "result": {"outside": [], "chars": 71}}
+{"what": "看 /details", "size": "phone", "ok": true, "result": {"outside": [], "chars": 1281}}
+{"what": "看 /login", "size": "phone", "ok": true, "result": {"outside": ["DIV.n-tabs-nav-scroll-content 總覽\n市場寬度\n類股\n三大法人\n籌碼\n異常個股\n月營收\n美股", "DIV.n-tabs-wrapper 總覽\n市場寬度\n類股\n三大法人\n籌碼\n異常個股\n月營收\n美股", "DIV.n-tabs-tab-wrapper 異常個股", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 異常個股", "SPAN.n-tabs-tab__label 異常個股", "DIV.n-tabs-tab-wrapper 月營收", "DIV.n-tabs-tab-pad ", "DIV.n-tabs-tab 月營收", "SPAN.n-tabs-tab__label 月營收", "DIV.n-tabs-tab-wrapper 美股", "DIV.n-tabs-tab-pad "], "chars": 1307}}
+{"what": "errors", "size": "phone", "errors": []}
+{"what": "看 /", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 1327}}
+{"what": "看 /screen", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 9512}}
+{"what": "看 /stock/2330", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 342}}
+{"what": "看 /today", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 338}}
+{"what": "看 /holdings", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 66}}
+{"what": "看 /paper", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 387}}
+{"what": "看 /exposure", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 71}}
+{"what": "看 /details", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 1281}}
+{"what": "看 /login", "size": "desktop", "ok": true, "result": {"outside": [], "chars": 1327}}
+{"what": "errors", "size": "desktop", "errors": []}

@@ -1,0 +1,21 @@
+版本 main 46b6c7f
+{"what": "errors", "size": "phone", "errors": []}
+{"what": "模擬帳戶 same_as=有", "size": "phone", "ok": true, "result": {"twin": true, "主畫面字數": 442, "文字": "今天要做的事\n模擬帳戶\n持倉\n部位分析\n策略回測\n模擬帳戶\n\n網站每天收盤後照規則自己下單，扣手續費和稅，不動真錢。\n\n 改開始日期或本金\n12/14 開始・本金 100 萬\n帳戶\t賺賠\t報酬\t比 0050\n核心加衛星（七成 ETF 換檔規則＋三成個股）\t+6,036\t+0.60%\t+0.28 點\n一半照 ETF 換檔", "錯誤": []}}
+{"what": "errors", "size": "phone", "errors": []}
+{"what": "模擬帳戶 same_as=沒有", "size": "phone", "ok": true, "result": {"twin": false, "主畫面字數": 0, "文字": "", "錯誤": ["TypeError: Cannot read properties of undefined (reading 'return')\n    at lc.fn (http://127.0.0.1:8000/assets/PaperView-L1VLSgn2.js:1:5624)\n    at Sl (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:3550)\n    at get value (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:15733)\n    at Proxy.<anonymous> "]}}
+{"what": "從今天頁點模擬帳戶", "size": "phone", "ok": true, "result": {"字": "", "錯": ["TypeError: Cannot read properties of undefined (reading 'return')\n    at lc.fn (http://127.0.0.1:8000/assets/PaperView-L1VLSgn2.js:1:5624)\n    at Sl (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:3550)\n    at get value (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:15733)\n    at Proxy.<anonymous> ", "TypeError: Cannot read properties of undefined (reading 'return')\n    at lc.fn (http://127.0.0.1:8000/assets/PaperView-L1VLSgn2.js:1:5624)\n    at Sl (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:3550)\n    at get value (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:15733)\n    at Proxy.<anonymous> "]}}
+{"what": "errors", "size": "phone", "errors": ["TypeError: Cannot read properties of undefined (reading 'return')\n    at lc.fn (http://127.0.0.1:8000/assets/PaperView-L1VLSgn2.js:1:5624)\n    at Sl (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:3550)\n    at get value (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:15733)\n    at Proxy.<anonymous> ", "TypeError: Cannot read properties of undefined (reading 'return')\n    at lc.fn (http://127.0.0.1:8000/assets/PaperView-L1VLSgn2.js:1:5624)\n    at Sl (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:3550)\n    at get value (http://127.0.0.1:8000/assets/vue-DF3sxGTp.js:9:15733)\n    at Proxy.<anonymous> "]}
+{"what": "ETF 透視", "size": "phone", "ok": true, "result": "phone-thru-stock.png"}
+{"what": "籌碼", "size": "phone", "ok": true, "result": "phone-chips.png"}
+{"what": "today 的 core", "core": "{'target': '0050', 'prices': {'0050': 86.5, '00631L': 22.0}, 'switches_30d': [], 'rule': {'kind': 'ma', 'n': 200, 'fast': 0, 'band': 0.02, 'threshold': 60, 'on': '00631L', 'off': '0050'}, 'rule_id': '43dd47e0'}", "keys": ["ready", "date", "light", "light_text", "score", "exposure", "summary", "detail", "picks", "alerts", "holding_rules", "updated_at", "expected", "stale", "health", "core", "calendar", "us", "patterns", "notice", "q1", "q1_mode", "sources", "plan_names", "decisions", "etf_rule"]}
+{"what": "正二狀態的投入試算", "size": "phone", "ok": true, "result": "phone-invest-631.png"}
+{"what": "資料過期＋登記完", "size": "phone", "ok": true, "result": "phone-today-stale-open.png"}
+{"what": "登記前的今天頁", "size": "phone", "ok": true, "result": "phone-today-done.png"}
+{"what": "errors", "size": "phone", "errors": []}
+{"what": "ETF 透視", "size": "desktop", "ok": true, "result": "desktop-thru-stock.png"}
+{"what": "籌碼", "size": "desktop", "ok": true, "result": "desktop-chips.png"}
+{"what": "today 的 core", "core": "{'target': '0050', 'prices': {'0050': 86.5, '00631L': 22.0}, 'switches_30d': [], 'rule': {'kind': 'ma', 'n': 200, 'fast': 0, 'band': 0.02, 'threshold': 60, 'on': '00631L', 'off': '0050'}, 'rule_id': '43dd47e0'}", "keys": ["ready", "date", "light", "light_text", "score", "exposure", "summary", "detail", "picks", "alerts", "holding_rules", "updated_at", "expected", "stale", "health", "core", "calendar", "us", "patterns", "notice", "q1", "q1_mode", "sources", "plan_names", "decisions", "etf_rule"]}
+{"what": "正二狀態的投入試算", "size": "desktop", "ok": true, "result": "desktop-invest-631.png"}
+{"what": "資料過期＋登記完", "size": "desktop", "ok": true, "result": "desktop-today-stale-open.png"}
+{"what": "登記前的今天頁", "size": "desktop", "ok": true, "result": "desktop-today-done.png"}
+{"what": "errors", "size": "desktop", "errors": []}

@@ -1,0 +1,7 @@
+版本 main 46b6c7f patch=1
+{"what": "最後看一次", "size": "phone", "ok": true, "result": {"sbl": {"bar": [167, 223], "text": [167, 223]}, "strong": {"bar": [173, 215], "text": [173, 215]}, "weak": {"bar": [346, 374], "text": [346, 374]}, "watch": {"bar": [80, 137], "text": [80, 137]}, "信用日期": ["信用資料是 2026-12-15 的。"], "rev": {"bar": [204, 246], "text": [204, 246]}}}
+{"what": "errors", "size": "phone", "errors": []}
+{"what": "最後看一次", "size": "tablet", "ok": true, "result": {"sbl": {"bar": [382, 438], "text": [382, 438]}, "strong": {"bar": [173, 215], "text": [173, 215]}, "weak": {"bar": [776, 804], "text": [776, 804]}, "watch": {"bar": [80, 137], "text": [80, 137]}, "信用日期": ["信用資料是 2026-12-15 的。"], "rev": {"bar": [484, 526], "text": [484, 526]}}}
+{"what": "errors", "size": "tablet", "errors": []}
+{"what": "最後看一次", "size": "desktop", "ok": true, "result": {"sbl": {"bar": [713, 769], "text": [713, 769]}, "strong": {"bar": [253, 295], "text": [253, 295]}, "weak": {"bar": [1145, 1173], "text": [1145, 1173]}, "watch": {"bar": [160, 217], "text": [160, 217]}, "信用日期": ["信用資料是 2026-12-15 的。"], "rev": {"bar": [564, 606], "text": [564, 606]}}}
+{"what": "errors", "size": "desktop", "errors": []}

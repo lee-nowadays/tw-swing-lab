@@ -1,0 +1,7 @@
+版本 main 46b6c7f
+{"what": "last｜點一組看走勢，那一個請求失敗", "ok": true, "result": "今天要做的事 / 模擬帳戶 / 持倉 / 部位分析 / 策略回測 / 策略回測 / 502", "errs": ["Failed to load resource: the server responded with a status of 502 (Bad Gateway)"]}
+{"what": "last｜打開策略回測時第一組的走勢失敗", "ok": true, "result": "今天要做的事 / 模擬帳戶 / 持倉 / 部位分析 / 策略回測 / 策略回測 / 502", "errs": ["Failed to load resource: the server responded with a status of 502 (Bad Gateway)"]}
+{"what": "last｜試修：.status 加 grid-template-columns: minmax(0, 1fr)", "ok": true, "result": {"x": 33, "y": 321.59375, "width": 163, "height": 44}, "errs": []}
+{"what": "last｜試修：輸入時先拿掉逗號和全形（17,280、1,234.5）", "ok": true, "result": [["0050", 17280, 1234.5], ["2330", 50, 1000.0]], "errs": []}
+{"what": "last｜試修：輸入時先拿掉逗號和全形（１７２８０、1,234.5）", "ok": true, "result": [["0050", 17280, 1234.5], ["2330", 50, 1000.0]], "errs": []}
+{"what": "last｜花了", "sec": 17}

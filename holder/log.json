@@ -1,0 +1,191 @@
+[
+ {
+  "what": "塞價格",
+  "r": {
+   "days": [
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16"
+   ],
+   "n": 1926,
+   "rc": 0,
+   "out": "選股表：1956 檔，388 KB\n市場儀表板：2026-12-16，159 KB\n"
+  }
+ },
+ {
+  "what": "停損都碰到（ETF、個股、0050）",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "rules": [],
+   "hold": [
+    [
+     "0056",
+     35.4,
+     37.17
+    ],
+    [
+     "2317",
+     212.0,
+     222.6
+    ],
+    [
+     "0050",
+     86.5,
+     90.83
+    ]
+   ],
+   "direct": "0056 []\n2317 [{'holding_id': 2, 'stock_id': '2317', 'name': '鴻海', 'market': 'tw', 'kind': 'rule_state', 'lines': ['20 日線（216.32）：規則目前是收盤跌破這條線。'], 'close': 212.0, 'pnl': 0.06000000000000005, 'note': '這是規則的狀態，不是對你真錢的建議。'}]\n0050 []\nTraceback (most recent call last):\n  File \"<string>\", line 7, in <module>\n  File \"/home/runner/work/tw-swing-lab/site/src/twswing/web/api.py\", line 346, in tw_holding_rules\n    stop, stop_now = float(r.stop), r.stop * adj_ratio(c, raw, r.bought_on) / (last / last_raw)\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/tw-swing-lab/site/src/twswing/web/api.py\", line 363, in adj_ratio\n    before = ratio[ratio.index <= pd.Timestamp(day)]\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/ops/common.py\", line 140, in new_method\n    return method(self, other)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py\", line 57, in __le__\n    return self._cmp_method(other, operator.le)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/indexes/base.py\", line 7782, in _cmp_method\n    result = ops.comparison_op(self._values, other, op)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/ops/array_ops.py\", line 344, in comparison_op\n    res_values = op(lvalues, rvalues)\n                 ^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/ops/common.py\", line 140, in new_method\n    return method(self, other)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arraylike.py\", line 57, in __le__\n    return self._cmp_method(other, operator.le)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/arrays/string_.py\", line 1310, in _cmp_method\n    result[valid] = op(self._ndarray[valid], other)\n                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"pandas/_libs/tslibs/timestamps.pyx\", line 621, in pandas._libs.tslibs.timestamps._Timestamp.__richcmp__\nTypeError: '>=' not supported between instances of 'Timestamp' and 'str'\n",
+   "上半部": "今天沒有要你看的事\n\n網站不對你的真錢做買賣建議；這裡只列要你看、要你決定的事。\n\n台股 12/16 收盤 ・美股 12/23 收盤",
+   "更多": "更多：本金和風險、個股候選、市場狀態、名詞解析\n\n模擬帳戶今天另外照跑了 5 檔模擬實驗的訊號，在模擬帳戶看。\n\n我的錢\n台股本金\nNT$\n空白＝持倉成本 409,500\n網站算數字用的配法\n\n網站算數字用的配法：一半照 ETF 換檔規則、一半一直拿 0050。\n\n長期\n50%：一直拿 0050，不看訊號\n量化\n50%：ETF 換檔規則（規則在 0050 和 00631L 之間換）\n\n這只是網站算數字用的假設，不是給你真錢的比例建議；比例 1 月由你選。\n\n回測每年平均 +25%；最慘從高點跌 38%，連續 3 個月最多跌 32%、連續 6 個月最多跌 30%、連續 12 個月最多跌 26%，最久 23 個月沒回到高點（資料到 2026-12-16）。回測數字是用修正前的算法算的，1 月重新驗證後更新。\n\n你的真錢\n你說的\n\n網站不會動你的錢，也不對你的真錢做任何買賣或比例建議；模擬裡的停損線，你的真錢都沒有設。\n\n網站算數字時：5 成照 ETF 換檔規則、5 成一直拿 0050（模擬裡每年 1 月調回）。本金存在網站上，換手機也一樣。\n\n手續費折扣\n折\n券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）\n風險總覽（台股，照你登記的持股算）\n\n手上市值約 NT$404,700，等於押了 NT$404,700 的大盤（槓桿 ETF 像 00631L 算兩倍），是本金的 99%。\n\n加權指數如果再跌 10%，帳面大約少 NT$40,470；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT$129,504。00631L 是每天兩倍，連續大跌時會少得比這更多。\n\n還沒賣的 賠 NT$5,972；已經賣掉的合計 賺 NT$0（已扣費用）。\n\n網站假設的配法，回測最慘跌多少（不是你手上的持股）\n你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。\n市場狀態\nETF 換檔規則\n保守（規則拿 0050）\n-12.5%\n▾\nQQQ 200 日線\n放現金（規則）\n-1.6%\n▾\n\n藍色＝規則"
+  }
+ },
+ {
+  "what": "不選清單直接打",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "元大高股息 1000": {
+    "股數欄": "1000",
+    "hint": [
+     "1,000 股（1 張），成本共 NT$36,500"
+    ],
+    "msg": [
+     "存好了：元大高股息 1,000 股。"
+    ],
+    "form": 0,
+    "rows": [
+     [
+      "元大高股息",
+      "",
+      1000
+     ]
+    ]
+   },
+   "0056 1000": {
+    "股數欄": "1000",
+    "hint": [
+     "1,000 股（1 張），成本共 NT$36,500"
+    ],
+    "msg": [
+     "存好了：0056 1,000 股。"
+    ],
+    "form": 0,
+    "rows": [
+     [
+      "0056",
+      "元大高股息",
+      1000
+     ]
+    ]
+   },
+   "0O56 1000": {
+    "股數欄": "1000",
+    "hint": [
+     "1,000 股（1 張），成本共 NT$36,500"
+    ],
+    "msg": [
+     "存好了：0O56 1,000 股。"
+    ],
+    "form": 0,
+    "rows": [
+     [
+      "0O56",
+      null,
+      1000
+     ]
+    ]
+   },
+   "00878 1,000": {
+    "股數欄": "",
+    "hint": [],
+    "msg": [
+     "代號和股數要填"
+    ],
+    "form": 1,
+    "rows": []
+   },
+   "00878 17,280": {
+    "股數欄": "",
+    "hint": [],
+    "msg": [
+     "代號和股數要填"
+    ],
+    "form": 1,
+    "rows": []
+   }
+  }
+ },
+ {
+  "what": "配息按兩次",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "summary": {
+    "shares": 3000,
+    "cost": 36.5,
+    "cost_known": true,
+    "dividends": 6420.0
+   },
+   "n": 3,
+   "head": "0056 元大高股息 NT$106,200 股數 3,000 均價 36.5 現價 35.4 賺賠 −3,496 · -3.2% ▴",
+   "頁面有沒有配息": false,
+   "今天有沒有配息": false,
+   "部位有沒有配息": false
+  }
+ },
+ {
+  "what": "紅點",
+  "size": "phone",
+  "ok": true,
+  "result": [
+   [
+    "1"
+   ],
+   [
+    "1"
+   ],
+   [
+    "1"
+   ],
+   [
+    "1"
+   ]
+  ]
+ },
+ {
+  "what": "按照券商庫存登記",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "form": 0
+  }
+ },
+ {
+  "what": "切分頁回來",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "切頁回來表單": 0
+  }
+ },
+ {
+  "what": "個股頁到持倉",
+  "size": "phone",
+  "ok": true,
+  "result": {
+   "mine href": "/holdings",
+   "h1": [
+    "持倉"
+   ]
+  }
+ },
+ {
+  "what": "errors",
+  "size": "phone",
+  "errors": []
+ }
+]
