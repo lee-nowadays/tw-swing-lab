@@ -7,24 +7,34 @@
     </div>
   </header>
 
-  <!-- 加入一檔：代號、日期、股數、每股成本就好（使用者 12/22：不要那麼大的表單） -->
-  <div v-if="addOpen" class="card addcard">
+  <!-- 加入一檔：代號、股數、均價、日期就好（使用者 12/22：不要那麼大的表單）；要連續登記就按「存好再登一檔」 -->
+  <form v-if="addOpen" class="card addcard" @submit.prevent="saveAdd(false)">
     <strong>加入一檔</strong>
-    <StockPicker v-model="add.stock_id" required @pick="picked = $event" />
-    <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
-    <div class="addgrid">
-      <NDatePicker v-model:formatted-value="add.bought_on" value-format="yyyy-MM-dd" type="date" :is-date-disabled="future" :input-readonly="true" />
-      <NInputNumber v-model:value="add.shares" :show-button="false" :min="1" :precision="0" placeholder="股數，例如 17280"
-        :input-props="{ inputmode: 'numeric', 'aria-label': '股數' }"><template #suffix>股</template></NInputNumber>
-      <NInputNumber v-model:value="add.cost" :show-button="false" :min="0" placeholder="每股成本（可空白）"
-        :input-props="{ inputmode: 'decimal', 'aria-label': '每股成本' }"><template #suffix>{{ addUs ? "美元" : "元" }}</template></NInputNumber>
+    <div class="pickrow">
+      <StockPicker v-model="add.stock_id" required @pick="onPick" />
+      <span v-if="pickedLine" class="hint">{{ pickedLine }}</span>
     </div>
-    <p v-if="addSum" class="sum">{{ addSum }}</p>
-    <div class="actions">
-      <NButton type="primary" :loading="saving" @click="saveAdd">加入</NButton>
+    <div class="fields">
+      <NumField ref="sharesEl" v-model="add.shares" label="股數" unit="股" int :min="1" placeholder="例如 17280" />
+      <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" placeholder="可空白" />
+      <DateField v-model="add.bought_on" label="買進日期" />
+    </div>
+    <p v-if="addSum" class="hint">{{ addSum }}</p>
+    <!-- 已經有這一檔：先選是加買還是改成這個數字（以前一律當加買，照券商庫存重登會變兩倍） -->
+    <template v-if="same">
+      <p class="hint strong">{{ same.stock_id }} 已經登記 {{ sharesText(same.shares) }}，這次是：</p>
+      <div class="actions">
+        <NButton type="primary" secondary :loading="saving" @click="saveSame('buy')">加買{{ add.shares > 0 ? `，變 ${sharesText(same.shares + add.shares)}` : "" }}</NButton>
+        <NButton type="primary" secondary :loading="saving" @click="saveSame('match')">改成{{ add.shares > 0 ? ` ${sharesText(add.shares)}` : "這個股數" }}</NButton>
+        <NButton @click="addOpen = false">取消</NButton>
+      </div>
+    </template>
+    <div v-else class="actions">
+      <NButton type="primary" attr-type="submit" :loading="saving">加入</NButton>
+      <NButton secondary :loading="saving" @click="saveAdd(true)">存好再登一檔</NButton>
       <NButton @click="addOpen = false">取消</NButton>
     </div>
-  </div>
+  </form>
 
   <p v-if="msg" class="muted msg">{{ msg }}</p>
   <div v-if="pnlAsk" class="card ask">
@@ -57,14 +67,16 @@
     <!-- 每一檔：點一下往下展開明細 -->
     <div v-if="rows.length" class="card list">
       <div v-for="h in rows" :key="h.id" class="item" :class="{ open: openId === h.id }">
-        <button class="head1" :aria-expanded="openId === h.id" @click="openId = openId === h.id ? null : h.id">
-          <span class="l">
+        <button class="head1" :aria-expanded="openId === h.id" @click="toggle(h.id)">
+          <span class="top">
             <span class="id"><strong>{{ h.stock_id }}</strong> <span class="name">{{ h.name }}</span></span>
-            <span class="muted sub num"><span class="nw">{{ sharesText(h.shares) }}</span> · <span class="nw">均價 {{ price(h.cost) }}</span> · <span class="nw">現價 {{ price(h.close) }}</span></span>
+            <span class="val"><i class="wide">市值</i><b class="num">{{ amt(h).value == null ? "—" : moneyIn(amt(h).value, unitOf(h)) }}</b></span>
           </span>
-          <span class="r">
-            <strong class="num val">{{ amt(h).value == null ? "—" : moneyIn(amt(h).value, unitOf(h)) }}</strong>
-            <span v-if="amt(h).pnl != null" class="num pl" :class="sign(amt(h).ret)">{{ signedMoney(amt(h).pnl, "") }} · {{ pct(amt(h).ret) }}</span>
+          <span class="facts">
+            <span class="c1"><i>股數</i><b class="num">{{ sharesText(h.shares).replace(" 股", "") }}</b></span>
+            <span class="c2"><i>均價</i><b class="num">{{ price(h.cost) }}</b></span>
+            <span class="c3"><i>現價</i><b class="num">{{ price(h.close) }}</b></span>
+            <span class="pl"><i>賺賠</i><b class="num" :class="sign(amt(h).ret)">{{ amt(h).pnl == null ? "—" : `${signedMoney(amt(h).pnl, "")} · ${pct(amt(h).ret)}` }}</b></span>
           </span>
           <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
           <span v-if="missingReason(h)" class="muted small miss">{{ missingReason(h) }}</span>
@@ -72,7 +84,7 @@
         <HoldingLedger v-if="openId === h.id" :holding="h" @changed="load" @sold="onSold" @removed="onRemoved" />
       </div>
     </div>
-    <p v-if="rows.length" class="muted small tip">點一檔看明細、改成本、記下賣出。現價是 {{ closeDates }} 收盤；賺賠已扣掉賣出的手續費（{{ discountText }}）和證交稅的估計。</p>
+    <p v-if="rows.length" class="muted small tip">現價是 {{ closeDates }} 收盤；賺賠已扣賣出的手續費（{{ discountText }}）和稅。</p>
 
     <template v-if="trades.length">
       <h2>賣出紀錄 <span class="muted small">合計 <span :class="sign(realized)">{{ realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(realized)) }}</span>（台股，已扣費用）</span></h2>
@@ -85,7 +97,7 @@
           </div>
           <div class="muted small">
             <template v-if="t.fees">手續費和稅約 {{ money(t.fees) }}</template>
-            <NButton text size="small" @click="removeTrade(t)">刪掉這筆紀錄</NButton>
+            <NButton text size="small" class="del" @click="removeTrade(t)">刪掉這筆紀錄</NButton>
           </div>
         </div>
       </div>
@@ -95,17 +107,19 @@
 
 <script setup>
 import Icon from "../components/Icon.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import HoldingLedger from "../components/HoldingLedger.vue";
+import DateField from "../components/DateField.vue";
+import NumField from "../components/NumField.vue";
 import StockPicker from "../components/StockPicker.vue";
-import { NButton, NDatePicker, NInputNumber, useDialog } from "naive-ui";
+import { NButton, useDialog } from "naive-ui";
 import { ask } from "../ask.js";
 import { api, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
-import { shortDay, ymdLocal } from "../dates.js";
+import { shortDay } from "../dates.js";
 import { loadSettings, settings } from "../settings.js";
 import { addPnl, undoSale } from "../sell.js";
 import { amounts, isUs, missingReason, moneyIn, sharesText, signedMoney, totals } from "../holdings.js";
@@ -122,7 +136,7 @@ const msg = ref("");
 const openId = ref(null);
 const trades = ref([]);
 const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
-const future = (ts) => ymdLocal(ts) > todayTaipei();
+const toggle = (id) => { openId.value = openId.value === id ? null : id; msg.value = ""; };
 
 async function load() {
   try { rows.value = await api.get("/holdings"); error.value = ""; } catch (e) { error.value = e.message; }
@@ -177,6 +191,10 @@ const addOpen = ref(false);
 const picked = ref(null);
 const add = ref({ stock_id: "", bought_on: todayTaipei(), shares: null, cost: null });
 const addUs = computed(() => isUs(add.value.stock_id));
+const sharesEl = ref(null);
+// 已經登記過的那一檔
+const same = computed(() => rows.value.find((h) => String(h.stock_id).toUpperCase() === String(add.value.stock_id || "").trim().toUpperCase()) || null);
+function onPick(s) { picked.value = s; nextTick(() => sharesEl.value?.focus()); }
 function openAdd(prefill = {}) {
   add.value = { stock_id: "", bought_on: todayTaipei(), shares: null, cost: null, ...prefill };
   picked.value = null;
@@ -195,28 +213,42 @@ const addSum = computed(() => {
   const lots = !addUs.value && n >= 1000 ? `（${Math.floor(n / 1000)} 張${n % 1000 ? `又 ${n % 1000} 股` : ""}）` : "";
   return `${sharesText(n)}${lots}${c > 0 ? `，成本共 ${moneyIn(n * c, unit)}` : ""}`;
 });
-async function saveAdd() {
-  if (!add.value.stock_id || !(add.value.shares > 0)) { msg.value = "代號和股數要填"; return; }
+function addProblem() {
+  if (!add.value.stock_id || !(add.value.shares > 0)) return "代號和股數要填";
+  return add.value.bought_on === "" ? "買進日期看不懂或在今天之後，沒有存。打 20251224 這樣就好" : "";
+}
+async function save(fn, again = false) {
+  if (saving.value) return;
+  msg.value = addProblem();
+  if (msg.value) return;
   saving.value = true;
   try {
-    // 已經有這一檔：記成那一檔明細裡的一筆買進，不另外開一列（設計審查 r12：同一檔出現兩列）
-    const sid = String(add.value.stock_id).toUpperCase();
-    const same = rows.value.find((h) => String(h.stock_id).toUpperCase() === sid);
-    if (same) {
-      // 驗收：照券商庫存重登一次會變成加碼，先講清楚
-      if (!(await ask(dialog, `你已經登記 ${sid} ${sharesText(same.shares)}。這筆會記成一筆買進，加上去變 ${sharesText(same.shares + add.value.shares)}。\n\n如果是要改成券商上現在的總股數，請取消，點開 ${sid} 在明細裡改。`, { yes: "記成買進" }))) { saving.value = false; return; }
-      await api.post(`/holdings/${same.id}/entries`, { kind: "buy", date: add.value.bought_on || todayTaipei(),
-        shares: add.value.shares, price: add.value.cost ?? null });
-      msg.value = `${sid} 本來就有，記成一筆買進：${sharesText(add.value.shares)}。`;
-    } else {
-      await api.post("/holdings", { stock_id: add.value.stock_id, shares: add.value.shares, cost: add.value.cost ?? null,
-        bought_on: add.value.bought_on || null, stop: null, note: "" });
-      msg.value = `存好了：${add.value.stock_id} ${sharesText(add.value.shares)}。`;
-    }
-    addOpen.value = false;
+    const text = await fn();
+    // 連續登記：表單留著，日期也留著（同一天買的不用再打）
+    if (again) openAdd({ bought_on: add.value.bought_on }); else addOpen.value = false;
+    msg.value = text;
     await load();
   } catch (e) { msg.value = `沒存成功：${e.message}`; }
   saving.value = false;
+}
+function saveAdd(again) {
+  if (same.value) return; // 已經有這一檔：要先選加買還是改成
+  save(async () => {
+    const a = add.value;
+    await api.post("/holdings", { stock_id: a.stock_id, shares: a.shares, cost: a.cost ?? null, bought_on: a.bought_on || null, stop: null, note: "" });
+    return `存好了：${a.stock_id} ${sharesText(a.shares)}。`;
+  }, again);
+}
+function saveSame(how) {
+  save(async () => {
+    const a = add.value, h = same.value;
+    if (how === "buy") {
+      await api.post(`/holdings/${h.id}/entries`, { kind: "buy", date: a.bought_on || todayTaipei(), shares: a.shares, price: a.cost ?? null });
+      return `${h.stock_id} 加買 ${sharesText(a.shares)}，記好了。`;
+    }
+    await api.put(`/holdings/${h.id}/match`, { shares: a.shares, cost: a.cost ?? h.cost ?? null });
+    return `${h.stock_id} 改成 ${sharesText(a.shares)}，存好了。`;
+  });
 }
 
 // 從別的頁面帶代號過來（?add=0050&shares=…&cost=…）：先填好加入一檔
@@ -234,60 +266,50 @@ onMounted(async () => { prefill(); loadSettings(); await load(); });
 <style scoped>
 .head { display: flex; align-items: center; justify-content: space-between; padding: 8px 4px 12px; }
 .head h1 { font-size: var(--fs-h1); margin: 0; }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
-.full { grid-column: 1 / -1; }
-.actions { display: flex; gap: 10px; align-items: center; }
-.danger { margin-left: auto; color: var(--up); }
-.help { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
+.headbtns { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .msg { margin: 0 4px 12px; }
-.back { margin-left: 10px; }
-.list { padding: 0 16px; }
+.ask p { margin: 0 0 10px; line-height: 1.5; }
+.addcard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pickrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 660px; }
+.hint { margin: 0; font-size: var(--fs-small); color: var(--muted); }
+.hint.strong { color: var(--text); }
+.total { display: grid; gap: 6px; }
+.total .second { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+.list { padding: 0 16px; overflow: hidden; }
 .item { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--text); }
-.head1 { display: grid; grid-template-columns: 1fr auto 14px; gap: 2px 10px; align-items: center; width: 100%; min-height: 52px; text-align: left;
-  border: 0; border-radius: 0; background: none; padding: 0; color: var(--text); }
-.head1 .l, .head1 .r { display: grid; gap: 2px; min-width: 0; }
-.head1 .r { text-align: right; }
-.head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); }
-.head1 .sub { font-size: var(--fs-micro); }
-.head1 .sub .nw { white-space: nowrap; }
-.head1 .val { font-size: var(--fs-body); }
-.head1 .pl { font-size: var(--fs-small); font-weight: 600; }
-.head1 .miss { grid-column: 1 / -1; }
-.item.open { background: color-mix(in srgb, var(--card-2) 60%, transparent); margin: 0 -16px; padding: 12px 16px; }
-.chev { color: var(--muted); font-size: var(--fs-small); }
-.addcard { display: grid; gap: 10px; }
-.addgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .item:last-child { border-bottom: 0; }
+.item.open { background: color-mix(in srgb, var(--card-2) 60%, transparent); margin: 0 -16px; padding: 12px 16px; }
+/* 一列：手機兩行（名稱＋市值；股數、均價、現價、賺賠各有小標題），電腦排成一行對齊的欄 */
+.head1 { display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 6px 10px; align-items: center; width: 100%; text-align: left;
+  border: 0; border-radius: 0; background: none; padding: 0; color: var(--text); }
+.head1 i { display: block; font-style: normal; font-size: var(--fs-micro); line-height: 16px; color: var(--muted); }
+.head1 b { font-weight: 500; font-size: var(--fs-body); white-space: nowrap; }
+.head1 .top, .head1 .facts { grid-column: 1; display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
+/* 幾檔的股數、均價、現價上下對齊；數字很長時才往右推 */
+.head1 .facts { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)) minmax(max-content, 2.2fr); gap: 8px; }
+.head1 .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.head1 .val { text-align: right; }
+.head1 .val b, .head1 .pl b { font-weight: 600; }
+.head1 .pl { text-align: right; }
+.head1 .wide { display: none; }
+.head1 .chev { grid-column: 2; grid-row: 1 / span 2; }
+.head1 .miss { grid-column: 1 / -1; }
+.chev { color: var(--muted); font-size: var(--fs-small); }
+@media (min-width: 760px) {
+  .head1 { grid-template-columns: minmax(180px, 2fr) 1fr 1fr 1fr 1.3fr 1.6fr 14px; gap: 2px 16px; min-height: 44px; }
+  .head1 .top, .head1 .facts { display: contents; }
+  .head1 .wide { display: block; }
+  .head1 .c1, .head1 .c2, .head1 .c3 { text-align: right; }
+  .head1 .id { order: 1; } .head1 .c1 { order: 2; } .head1 .c2 { order: 3; } .head1 .c3 { order: 4; }
+  .head1 .val { order: 5; } .head1 .pl { order: 6; } .head1 .chev { order: 7; grid-column: auto; grid-row: auto; } .head1 .miss { order: 8; }
+}
 .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .line1 strong { font-size: var(--fs-title); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
-.nums { display: flex; gap: 12px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; font-size: var(--fs-body); }
-.small { font-size: var(--fs-small); margin-top: 4px; }
-.ledger { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
-.ltbl { font-size: var(--fs-small); }
-.ltbl td, .ltbl th { padding: 6px 4px; }
-.ltbl .kind, .ltbl th:nth-child(2) { text-align: left; white-space: normal; }
-.entryform { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.warn { color: var(--warn); margin: 0; }
-.sellbox { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
-.sellrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.sellrow label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
 .trade { cursor: default; }
-.check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); }
-.check input { width: auto; }
-.ask p { margin: 0 0 10px; line-height: 1.5; }
-.link { border: 0; background: none; padding: 0; margin-left: 8px; color: var(--muted); text-decoration: underline; font-size: var(--fs-small); }
+.trade .del { margin-left: 12px; }
+.small { font-size: var(--fs-small); margin-top: 4px; }
 h2 { font-size: var(--fs-title); margin: 20px 4px 8px; }
-.headbtns { display: flex; gap: 8px; }
-.total { display: grid; gap: 6px; }
-.total .second { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
-.line1 .val { margin-left: auto; font-size: var(--fs-title); }
-.nums .pl { margin-left: auto; font-weight: 600; }
-.hint { font-size: var(--fs-small); color: var(--muted); }
-.sum { margin: 0; font-size: var(--fs-body); color: var(--text); background: var(--card-2); border-radius: 8px; padding: 8px 10px; }
-.sellquick { display: flex; flex-wrap: wrap; gap: 8px; }
-.sellquick button { font-size: var(--fs-small); padding: 6px 10px; }
 .tip { margin: 0 4px 12px; }
-@media (max-width: 480px) { .grid { grid-template-columns: 1fr; } .sellrow { grid-template-columns: 1fr; } }
 </style>

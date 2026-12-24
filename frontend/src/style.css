@@ -103,3 +103,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 
 /* 大螢幕整體放大一點（使用者 12/22：桌機左右空太多、字太小） */
 @media (min-width: 1600px) { html { font-size: 17px; } }
+
+/* 表單：每一欄上面有標題；手機兩欄，電腦照欄位多寡排，不拉滿整個畫面。
+   觸控裝置字至少 16px，iPhone 點進欄位才不會自動放大畫面（使用者 12/24：操作卡手） */
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; max-width: 660px; }
+.f { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.f > span { font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+@media (pointer: coarse) {
+  .f .n-input .n-input__input-el, .f .n-input .n-input__placeholder, .f .n-base-selection { font-size: 16px; }
+}

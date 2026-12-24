@@ -305,6 +305,42 @@ def test_holding_entries_transfer_and_adjust(client):
     assert client.get(f"/api/holdings/{hid}/entries", headers=h).status_code == 404
 
 
+def test_match_holding_to_broker(client):
+    """改成和券商一樣（12/24）：沒有明細直接改登記的數字；有明細就在最後記一筆，前面的不動，同一天再改不會多一筆。"""
+    h = {"X-Api-Key": "secret"}
+    hid = client.post("/api/holdings", headers=h, json={"stock_id": "2330", "shares": 1000, "cost": 100, "bought_on": "2025-01-02"}).json()["id"]
+    row = lambda: next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)  # noqa: E731
+    put = lambda **b: client.put(f"/api/holdings/{hid}/match", headers=h, json=b)  # noqa: E731
+    kinds = lambda: [(e["kind"], e["shares"], e["price"]) for e in client.get(f"/api/holdings/{hid}/entries", headers=h).json()["entries"]]  # noqa: E731
+    assert put(shares=1050, cost=98.76, bought_on="2024-03-05").json()["entries"] == []
+    assert (row()["shares"], row()["cost"], row()["bought_on"]) == (1050, 98.76, "2024-03-05")
+    assert put(shares=1050, cost=98.76).status_code == 200 and row()["bought_on"] == "2024-03-05"  # 沒帶日期就不動日期
+    assert put(shares=0, cost=1).status_code == 422
+    client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "buy", "date": "2025-06-01", "shares": 950, "price": 110})
+    before = kinds()
+    # 數字沒變：不多記
+    put(shares=2000, cost=row()["cost"])
+    assert kinds() == before
+    # 只有均價不同：調整成本；同一天再改，改同一筆；股數也不同變成對帳；再只改均價，股數留著
+    put(shares=2000, cost=105.5)
+    assert kinds() == before + [("cost_adjust", None, 105.5)]
+    put(shares=2000, cost=105.6)
+    assert kinds() == before + [("cost_adjust", None, 105.6)]
+    put(shares=1900, cost=105.6)
+    assert kinds() == before + [("match", 1900, 105.6)]
+    put(shares=1900, cost=104)
+    assert kinds() == before + [("match", 1900, 104.0)]
+    assert (row()["shares"], row()["cost"]) == (1900, 104)
+    # 有明細時均價要填；對帳不能從「加一筆」進來
+    assert put(shares=1900).status_code == 422
+    assert client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "match", "date": "2026-01-01", "shares": 1, "price": 1}).status_code == 422
+    # 刪掉那筆：回到明細算的
+    last = client.get(f"/api/holdings/{hid}/entries", headers=h).json()["entries"][-1]["id"]
+    assert client.delete(f"/api/holdings/{hid}/entries/{last}", headers=h).json()["summary"]["shares"] == 2000
+    client.delete(f"/api/holdings/{hid}", headers=h)
+    assert put(shares=1, cost=1).status_code == 404
+
+
 def test_settings_round_trip(client):
     h = {"X-Api-Key": "secret"}
     assert client.get("/api/settings", headers=h).json()["fee_discount"] == 0.6

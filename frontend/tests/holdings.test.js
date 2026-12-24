@@ -60,3 +60,39 @@ test("每一頁的資料日過期都會提醒", async () => {
   assert.equal(staleLine("2026-12-21", "2026-12-21"), "");
   assert.equal(staleLine("", "2026-12-21"), "");
 });
+
+test("日期欄打字：各種寫法都認得，看不懂或未來的不收（12/24）", async () => {
+  const { parseDay } = await import("../src/dates.js");
+  const p = (s) => parseDay(s, "2026-12-24");
+  for (const s of ["20251224", "2025/12/24", "2025-12-24", "2025.12.24", "2025年12月24日", "114/12/24", "1141224", "251224", "25/12/24", " 2025 12 24 "]) assert.equal(p(s), "2025-12-24", s);
+  assert.equal(p("2025/3/7"), "2025-03-07");
+  // 沒寫年份：最近一個過去的那天
+  assert.equal(p("12/24"), "2026-12-24");
+  assert.equal(p("1225"), "2025-12-25");
+  assert.equal(p("3/7"), "2026-03-07");
+  assert.equal(p(""), null);
+  assert.equal(p(null), null);
+  for (const s of ["20261225", "20250230", "2025/13/1", "abc", "12", "2025", "202512", "1/2/3/4", "00000000"]) assert.equal(p(s), "", s);
+});
+
+test("持倉頁（12/24）：改股數和均價不用選種類、日期欄都有標題能打字、沒有唯讀的日期欄", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
+  const led = read("components/HoldingLedger.vue"), view = read("views/HoldingsView.vue");
+  assert.match(led, /mode = ref\("match"\)/);
+  assert.match(led, /\/match`/);
+  for (const v of [led, view]) { assert.doesNotMatch(v, /input-readonly/); assert.doesNotMatch(v, /<NDatePicker/); }
+  for (const t of (led + view).match(/<DateField [^>]*>/g)) assert.match(t, / label="[^"]+"/);
+});
+
+test("點進欄位就全選，已經在裡面再點一次不選（12/24）", async () => {
+  const { selectOnEnter } = await import("../src/fields.js");
+  let n = 0;
+  const input = { tagName: "INPUT", select: () => { n += 1; } };
+  const f = selectOnEnter();
+  f.onFocusin(); f.onClick({ target: input });
+  f.onClick({ target: input });
+  assert.equal(n, 1);
+  f.onFocusin(); f.onClick({ target: { tagName: "BUTTON" } });
+  assert.equal(n, 1);
+});
