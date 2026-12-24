@@ -15,7 +15,11 @@ def J(p, path):
 
 
 def mock(p, path, body):
-    p.route(lambda u, path=path: u.split("?")[0].endswith("/api" + path), lambda r, body=body: r.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False)))
+    text = json.dumps(body, ensure_ascii=False)
+
+    def handle(route):
+        route.fulfill(status=200, content_type="application/json", body=text)
+    p.route("**/api" + path, handle)
 
 
 def seed(p):
@@ -49,10 +53,8 @@ def paper_setup(p, tag):
     return {"切掉": a, "加一行 CSS 後": p.evaluate(CLIP)}
 
 
-for sz in ("phone", "small", "tablet", (430, 932)):
-    with w.page(sz) as p:
-        seed(p)
-        w.attempt(p, "模擬帳戶按改開始日期", lambda: paper_setup(p, "a"))
+with w.page("phone") as p:
+    seed(p)
 
 
 def paper_twin(p, twin):
@@ -69,87 +71,6 @@ for tw in (True, False):
         # 從別的頁點過去
         if not tw:
             w.attempt(p, "從今天頁點模擬帳戶", lambda: (w.go(p, "/today"), p.locator(".metabs a", has_text="模擬帳戶").click(), time.sleep(1.2), w.shot(p, "paper-twin-False-nav", False), {"字": w.text(p)[:120], "錯": p.errs[-3:]})[-1])
-
-with w.page("phone") as p:
-    def tabs():
-        out = []
-        for path, sel in (("/?tab=us", ".ntabs .n-tabs-tab--active"), ("/?tab=mv", ".ntabs .n-tabs-tab--active"), ("/screen?p=spike", ".ntabs .n-tabs-tab--active"), ("/screen?p=trust", ".ntabs .n-tabs-tab--active"), ("/details", ".metabs a.on"), ("/exposure", ".metabs a.on")):
-            w.go(p, path, 0.6)
-            out.append({path: p.evaluate(VIS, sel)})
-        w.shot(p, "tabs-details", False)
-        w.go(p, "/", 0.5)
-        p.locator(".ntabs .n-tabs-tab", has_text="籌碼").click()
-        time.sleep(0.8)
-        out.append({"點籌碼後": p.evaluate(VIS, ".ntabs .n-tabs-tab--active"), "下一個分頁": p.evaluate("() => { const t = [...document.querySelectorAll('.ntabs .n-tabs-tab')]; return t.map(x => x.innerText + ' ' + Math.round(x.getBoundingClientRect().left) + '-' + Math.round(x.getBoundingClientRect().right)); }")})
-        return out
-    w.attempt(p, "分頁列看不看得到選中的那個", tabs)
-
-    def fixtab():
-        w.go(p, "/today", 0.4)
-        p.evaluate("() => { document.querySelector('.metabs a').textContent = '今天'; }")
-        w.shot(p, "tabs-today-short", False)
-        return p.evaluate("() => { const n = document.querySelector('.metabs'); return [n.scrollWidth, n.clientWidth]; }")
-    w.attempt(p, "第一個分頁改叫「今天」放不放得下", fixtab)
-
-    def nav():
-        out = {}
-        for path in ("/stock", "/stock/2330", "/stock/0050"):
-            w.go(p, path, 0.4)
-            out[path] = p.evaluate("() => [...document.querySelectorAll('nav.tabs a')].map(a => a.innerText.trim() + (a.classList.contains('on') ? '●' : ''))")
-        return out
-    w.attempt(p, "個股頁下面導覽有沒有亮", nav)
-
-    def inner():
-        out = []
-        for t in ("sec", "fl", "mv", "rev"):
-            w.go(p, f"/?tab={t}", 0.4)
-            out += p.evaluate("""(t) => [...document.querySelectorAll('.st')].map(e => ({ tab: t, 標題: e.closest('.card')?.querySelector('h3')?.innerText.slice(0, 18), 高: [e.clientHeight, e.scrollHeight], 寬: [e.clientWidth, e.scrollWidth], 列數: e.querySelectorAll('tbody tr').length, 排序欄: (() => { const th = e.querySelector('th.on'); return th ? th.innerText + ' 右緣' + Math.round(th.getBoundingClientRect().right - e.getBoundingClientRect().left) + '/' + e.clientWidth : null; })() }))""", t)
-        return out
-    w.attempt(p, "手機上的表格：寬、高、排序欄看不看得到", inner)
-
-    def scrolled(path, i, name):
-        w.go(p, path, 0.5)
-        e = p.locator(".st").nth(i)
-        e.scroll_into_view_if_needed()
-        e.evaluate("(x) => { x.scrollLeft = 9999; }")
-        time.sleep(0.3)
-        w.shot(p, name, False)
-    w.attempt(p, "部位分析每一檔 捲到右邊", lambda: scrolled("/exposure", 0, "scrolled-exposure"))
-    w.attempt(p, "漲幅前十 捲到右邊", lambda: scrolled("/?tab=mv", 2, "scrolled-up"))
-    w.attempt(p, "選股 捲到最右邊", lambda: scrolled("/screen", 0, "scrolled-screen"))
-
-    def dialog():
-        w.go(p, "/holdings", 0.4)
-        p.locator(".list .head1").first.click()
-        time.sleep(0.6)
-        p.locator(".hl .n-tabs-tab", has_text="其他").click()
-        p.get_by_text("移出這檔").click()
-        time.sleep(0.6)
-        w.shot(p, "dialog-remove", False)
-    w.attempt(p, "移出的對話框", dialog)
-
-    def cal():
-        w.go(p, "/paper", 0.4)
-        p.get_by_role("button", name="改開始日期或本金").click()
-        p.locator(".setup .n-date-picker").click()
-        time.sleep(0.6)
-        w.shot(p, "paper-calendar", False)
-    w.attempt(p, "模擬帳戶的月曆", cal)
-
-    def ticks():
-        w.go(p, "/stock/0050", 0.5)
-        return p.evaluate("() => [...document.querySelectorAll('.lb svg')].slice(0, 1).map(s => [...s.querySelectorAll('text')].slice(-6).map(t => { const r = t.getBoundingClientRect(); return t.textContent + ' ' + Math.round(r.left) + '-' + Math.round(r.right); }))")
-    w.attempt(p, "圖表日期刻度的位置", ticks)
-
-    def touch():
-        w.go(p, "/stock/2330", 0.6)
-        b = p.locator(".lb svg").first.bounding_box()
-        p.touchscreen.tap(b["x"] + b["width"] * 0.6, b["y"] + 90)
-        time.sleep(0.4)
-        w.shot(p, "chart-tap", False)
-        return {"點一下後有沒有數字框": p.locator(".lb .tip").count()}
-    w.attempt(p, "手機點一下圖", touch)
-
 
 # 正式站會有的畫面：ETF 成分、籌碼、正二狀態、資料過期、登記完
 def lt_body(p):
@@ -191,4 +112,5 @@ for sz in ("phone", "desktop"):
         w.api(p, "PUT", "/settings", {**w.api(p, "GET", "/settings"), "holdings_done": True})
         w.attempt(p, "資料過期＋登記完", lambda: (w.go(p, "/today", 0.6), w.shot(p, "today-stale", False), p.locator(".stalebox summary").click(), time.sleep(0.3), w.shot(p, "today-stale-open", False))[-1])
         p.unroute_all()
-        w.attempt(p, "登記完的今天頁", lambda: (w.go(p, "/today", 0.6), w.shot(p, "today-done", False))[-1])
+        w.api(p, "PUT", "/settings", {**w.api(p, "GET", "/settings"), "holdings_done": False})
+        w.attempt(p, "登記前的今天頁", lambda: (w.go(p, "/today", 0.6), w.shot(p, "today-done", False))[-1])
