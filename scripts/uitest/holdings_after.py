@@ -88,6 +88,7 @@ def walk(page, size, ctx, base, etfs, dates, attempt, rec, shot, box):
         page.keyboard.type("36.9")
         page.keyboard.press("Enter")
         time.sleep(1)
+        assert abs(ctx.request.get(f"{base}/api/holdings").json()[0]["cost"] - 36.9) < 1e-6, "沒有蓋掉舊的數字"
         return {"line": row(page), "cost": ctx.request.get(f"{base}/api/holdings").json()[0]["cost"]}
     attempt(size, "點進均價直接打、按 Enter 存", enter, page)
 
