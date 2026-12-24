@@ -14,7 +14,7 @@ export function ymdLocal(ts) {
 // 日期欄打字（使用者 12/24：日期卡手）：20251224、2025/12/24、2025-12-24、114/12/24、1141224、251224、12/24、1224 都認得。
 // 沒寫年份＝最近一個過去的那天。看不懂或在今天之後回 ""，空白回 null。
 export function parseDay(text, today) {
-  const s = String(text ?? "").trim().replace(/[年月.\-\s]+/g, "/").replace(/日$/, "").replace(/^\/+|\/+$/g, "");
+  const s = String(text ?? "").normalize("NFKC").trim().replace(/[年月.\-\s]+/g, "/").replace(/日$/, "").replace(/^\/+|\/+$/g, "");
   if (!s) return null;
   let y, m, d;
   if (/^\d+$/.test(s)) {

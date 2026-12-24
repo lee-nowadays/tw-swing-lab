@@ -1,7 +1,7 @@
 <!-- 找股票的輸入框：打代號或名稱，下面列出「代號 名稱 最近收盤」，點一個就選好（使用者 12/22：輸入框沒有方便好看的工具） -->
 <template>
   <NAutoComplete :value="modelValue" :options="options" :render-label="renderLabel" :placeholder="placeholder"
-    :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select
+    :input-props="{ 'aria-label': label, autocomplete: 'off', spellcheck: false, required }" clearable blur-after-select :clear-after-select="clearAfter"
     :get-show="(v) => !!v" class="picker" @update:value="onInput" @select="onSelect" @keyup.enter="enter" />
 </template>
 
@@ -15,6 +15,7 @@ const props = defineProps({
   placeholder: { type: String, default: "代號或名稱，例如 2330、台積電、QQQ" },
   label: { type: String, default: "股票代號" },
   required: { type: Boolean, default: false },
+  clearAfter: { type: Boolean, default: false }, // 選完清空（個股頁：下一檔可以直接打）
 });
 const emit = defineEmits(["update:modelValue", "pick", "enter"]);
 const items = ref([]);
@@ -34,7 +35,7 @@ function onInput(v) {
   const my = ++seq;
   timer = setTimeout(async () => {
     try {
-      const r = await api.get(`/stocks?q=${encodeURIComponent(t)}`);
+      const r = await api.get(`/stocks?q=${encodeURIComponent(t.normalize("NFKC"))}`);
       if (my === seq) items.value = r.slice(0, 8);
     } catch { /* 略過 */ }
   }, 200);

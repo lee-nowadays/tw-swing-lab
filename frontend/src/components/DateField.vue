@@ -34,7 +34,7 @@ const emit = defineEmits(["update:modelValue"]);
 const show = (v) => (v ? String(v).slice(0, 10).replaceAll("-", "/") : "");
 const text = ref(show(props.modelValue));
 const open = ref(false);
-const enter = selectOnEnter();
+const enter = selectOnEnter(false);
 const left = ref(true); // 離開欄位才說看不懂，打到一半不要跳錯誤
 const bad = computed(() => left.value && props.modelValue === "");
 const future = (ts) => ymdLocal(ts) > todayTaipei();

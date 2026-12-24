@@ -79,7 +79,7 @@ test("持倉頁（12/24）：改股數和均價不用選種類、日期欄都有
   const { readFileSync } = await import("node:fs");
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
   const led = read("components/HoldingLedger.vue"), view = read("views/HoldingsView.vue");
-  assert.match(led, /mode = ref\("match"\)/);
+  assert.match(led, /mode: "match"/); // 12/25：草稿搬到元件外面，預設還是先開「改股數均價」
   assert.match(led, /\/match`/);
   for (const v of [led, view]) { assert.doesNotMatch(v, /input-readonly/); assert.doesNotMatch(v, /<NDatePicker/); }
   for (const t of (led + view).match(/<DateField [^>]*>/g)) assert.match(t, / label="[^"]+"/);

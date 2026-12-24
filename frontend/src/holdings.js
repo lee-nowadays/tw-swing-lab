@@ -8,6 +8,7 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
 // 券商 App 的「未實現損益」多半是扣掉這些估出來的，網站跟著扣，數字才對得起來（獨立審查 e-6）
 export { FEE_RATE } from "./fees.js";
 import { fee as feeOf, sellTax } from "./fees.js";
+import { shortDay } from "./dates.js";
 export function sellCost(stockId, shares, px, discount = 0.6) {
   if (isUs(stockId) || !(shares > 0) || !(px > 0)) return 0;
   const gross = shares * px;
@@ -30,8 +31,10 @@ export function missingReason(h) {
   if (h.close != null) return "";
   return isUs(h.stock_id) || h.market === "us"
     ? "還沒有收盤價：新加的美股要等下一次美股更新才有"
-    : "還沒有收盤價：資料庫找不到這個代號的價格，請確認代號";
+    : h.name ? "還沒有收盤價" : "還沒有收盤價：資料庫找不到這個代號的價格，請確認代號";
 }
+// 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）
+export const stopHit = (h) => h.close != null && h.stop > 0 && Number(h.close) <= Number(h.stop);
 
 export function totals(list, discount = 0.6) {
   const out = {};
@@ -49,6 +52,22 @@ export function totals(list, discount = 0.6) {
   }
   for (const t of Object.values(out)) t.ret = t.costAmt ? t.pnl / t.costAmt : null;
   return out;
+}
+
+// 總額卡上，哪幾檔沒算進去、為什麼（checker 中-3：沒填均價的只算進市值，三個數字會湊不起來）
+export function gapsText(t) {
+  const out = [];
+  if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
+  if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
+  return out.length ? `（${out.join("；")}）` : "";
+}
+
+// 現價是哪一天的收盤：台股、美股日期不同時分開寫
+export function closeDays(list) {
+  const days = (us) => [...new Set(list.filter((h) => h.close_date && (h.market === "us" || isUs(h.stock_id)) === us).map((h) => String(h.close_date).slice(0, 10)))]
+    .sort().map((d) => shortDay(d)).join("、");
+  const tw = days(false), us = days(true);
+  return tw && us && tw !== us ? `台股 ${tw}、美股 ${us}` : tw || us;
 }
 
 // NT$／US$ 金額：+12,345 這種寫法

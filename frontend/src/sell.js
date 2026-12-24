@@ -3,14 +3,39 @@ import { api, money } from "./api.js";
 import { settings } from "./settings.js";
 import { todayTaipei } from "./when.js";
 
+// 存檔送出去之後失敗（502、斷線）：後端可能已經存好，只是回應丟掉，照著再按一次就變兩份。
+// 所以先重讀一次再說話。check 回有值＝其實存好了；回空的＝真的沒存到；重讀也失敗就說不確定。
+const UNSURE = "連不上網站，不確定有沒有存到。等一下重新整理，看現在的股數再決定要不要再按。";
+export async function sendOnce(send, check) {
+  try { return await send(); } catch (e) {
+    let got;
+    try {
+      await new Promise((ok) => setTimeout(ok, 600)); // 讓後端把那一筆寫完
+      got = await check();
+    } catch { throw Object.assign(new Error(UNSURE), { unsure: true }); }
+    if (!got) throw e;
+    return got;
+  }
+}
+export const failText = (e) => (e.unsure ? e.message : `沒存成功：${e.message}`);
+// 一定要最新的：網址每次不同，api.js 和 service worker 才不會拿上次存的那份來回
+export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
+
 // 第七輪起網站不對 0050／00631L 出換檔、調回的單，賣出只記賺賠（不讀 settings.core_swap）
-// 回傳 { text, pnl, market, left }
-export async function recordSale({ holdingId, stockId, shares, price, soldOn }) {
-  const r = await api.post(`/holdings/${holdingId}/sell`, { shares: Number(shares), price: Number(price), sold_on: soldOn || todayTaipei() });
+// held：賣之前有幾股。回傳 { text, pnl, market, left }
+export async function recordSale({ holdingId, stockId, shares, price, soldOn, held }) {
+  const day = soldOn || todayTaipei();
+  const r = await sendOnce(() => api.post(`/holdings/${holdingId}/sell`, { shares: Number(shares), price: Number(price), sold_on: day }), async () => {
+    const left = (await readNow("/holdings")).find((h) => h.id === holdingId)?.shares ?? 0;
+    if (left === held) return null;
+    if (left !== held - shares) throw new Error(); // 別台也改過，說不準
+    const t = (await readNow("/trades")).find((x) => x.stock_id === stockId && x.shares === shares && x.price === price && x.sold_on === day);
+    return t && { left, pnl: t.pnl, market: t.market };
+  });
   const us = r.market === "us";
   const unit = us ? "US$" : "NT$";
   let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(r.pnl))}${us ? "" : "（已扣手續費和證交稅）"}`;
-  if (r.left) text += `。這一筆還剩 ${money(r.left)} 股`;
+  if (r.left) text += `。還剩 ${money(r.left)} 股`;
   return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
 }
 
@@ -25,6 +50,7 @@ export function addPnl(market, pnl) {
 export async function undoSale(t) {
   const r = await api.del(`/trades/${t.id}`);
   const restored = "pnl" in r; // 舊版網站只回 {ok}，不會放回持倉
-  const text = restored ? `刪好了，${money(t.shares)} 股放回持倉。` : `刪好了。持倉沒有自動加回去，要的話自己在上面「＋ 加入」補回 ${money(t.shares)} 股。`;
+  const back = r.restored ?? t.shares; // 賣出之後又對過帳的，股數以對帳為準
+  const text = restored ? (back ? `刪好了，${money(back)} 股放回持倉。` : "刪好了。之後改過股數，持倉不變。") : `刪好了。持倉沒有自動加回去，要的話自己在上面「＋ 加入」補回 ${money(t.shares)} 股。`;
   return { text, pnl: t.pnl, market: t.market === "us" ? "us" : "tw" };
 }
