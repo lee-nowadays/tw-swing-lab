@@ -1,0 +1,1572 @@
+diff --git a/frontend/src/App.vue b/frontend/src/App.vue
+index 132c7d8..98f1615 100644
+--- a/frontend/src/App.vue
++++ b/frontend/src/App.vue
+@@ -6,7 +6,10 @@
+   <NDialogProvider><NMessageProvider>
+   <main>
+     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
+-    <p v-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
++    <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
++    <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
++    <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
++    <p v-else-if="live.failed" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
+     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
+     <RouterView :key="freshKey" />
+   </main>
+@@ -19,7 +22,7 @@
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>
+       <span>選股</span>
+     </RouterLink>
+-    <RouterLink to="/stock" active-class="on">
++    <RouterLink to="/stock" :class="{ on: route.path.startsWith('/stock') }">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
+       <span>個股</span>
+     </RouterLink>
+@@ -34,8 +37,10 @@
+ </template>
+ 
+ <script setup>
+-import { computed, onMounted, ref } from "vue";
+-import { live, markAsleep, resetCaches } from "./api.js";
++import { computed, onMounted, ref, watch } from "vue";
++import { forgetOld, live, markAsleep, resetCaches, retryOld } from "./api.js";
++import { editing } from "./fields.js";
++import { settings } from "./settings.js";
+ import { useRoute } from "vue-router";
+ import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
+ import { loadTodo } from "./todo.js";
+@@ -54,18 +59,29 @@ const mine = computed(() => ME_TABS.some((t) => t[0] === route.path));
+ // 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、舊配法說明、前瞻檢查碰到條件）。
+ // 網站不對你的真錢出買賣提醒，所以不再算幾檔要賣。讀不到就不顯示，不影響其他頁。
+ const todoCount = ref(0);
+-onMounted(async () => {
+-  try { todoCount.value = badgeCount(await loadTodo()); } catch { /* 略過 */ }
+-});
++async function countTodo() {
++  try { const t = await loadTodo(); if (t) todoCount.value = badgeCount(t); } catch { /* 略過 */ }
++}
++onMounted(countTodo);
++onMounted(() => window.addEventListener("api-fresh", countTodo));
++// 按了「台股都登記完了」「知道了」紅點馬上跟著變（以前要重新整理）
++watch(() => [settings.holdings_done, settings.plan_note], countTodo);
+ 
+ // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
+ const freshKey = ref(0);
+-// 最新的數字回來了：正在打字的話不要重畫（會清掉填到一半的表單），改成讓人自己按
++// 最新的數字回來了：正在打字、或有表單開著（fields.js editing；收起鍵盤、點月曆時游標不在欄位裡）就不要重畫
++// （會清掉填到一半的表單），改成讓人自己按
+ onMounted(() => window.addEventListener("api-fresh", () => {
+-  const el = document.activeElement;
+-  if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) live.freshReady = true;
++  if (editing.n > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) live.freshReady = true;
+   else freshKey.value += 1;
+ }));
++// 換頁時新的那頁自己會抓最新的，這兩行就不用留著
++watch(() => route.path, () => { live.freshReady = false; forgetOld(); });
++const offline = ref(!navigator.onLine);
++onMounted(() => {
++  window.addEventListener("offline", () => { offline.value = true; });
++  window.addEventListener("online", () => { offline.value = false; retryOld(); });
++});
+ function useFresh() { live.freshReady = false; freshKey.value += 1; }
+ // 手機 App 從背景回來（12/23 審查：只有今天頁會重抓，其他頁停在舊的數字）：離開超過 10 分鐘就整頁重抓
+ let hiddenAt = 0;
+@@ -78,7 +94,7 @@ onMounted(() => document.addEventListener("visibilitychange", () => {
+   window.dispatchEvent(new Event("api-fresh"));
+ }));
+ const savedText = computed(() => {
+-  if (!live.savedAt) return "";
++  if (!(live.savedAt > 1e12)) return live.savedAt ? "上次" : ""; // 有存、但不知道哪時存的
+   const d = new Date(live.savedAt);
+   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+ });
+@@ -108,4 +124,5 @@ const savedText = computed(() => {
+ .linkbtn { border: 0; background: none; color: var(--accent); padding: 0 4px; font: inherit; cursor: pointer; }
+ .waking { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-inner); background: var(--card-2); color: var(--muted);
+   font-size: var(--fs-small); }
++.waking.warn { color: var(--warn); }
+ </style>
+diff --git a/frontend/src/api.js b/frontend/src/api.js
+index c8b3170..2217c2a 100644
+--- a/frontend/src/api.js
++++ b/frontend/src/api.js
+@@ -1,33 +1,49 @@
+ import { reactive } from "vue";
+ // 後端在 Render 免費方案，閒置 15 分鐘會睡著，第一次打開要等它醒來（約 30～60 秒）
++
++// 說人話的錯誤：status＝HTTP 狀態（完全連不上是 0）；down＝整個後端連不上，不是這一個請求自己的問題
++function fail(text, status, down = false) { return Object.assign(new Error(text), { status, down }); }
++const NO_NET = "連不上網站";
++const NO_BACKEND = "網站後端沒回應，等一下再試";
++
++// 回傳 { data, at }：at 有值＝service worker 連不上、拿上次存的來頂（x-offline），at 是那份的時間
+ async function request(method, path, body) {
+-  const resp = await fetch(`/api${path}`, {
+-    method,
+-    headers: body ? { "content-type": "application/json" } : {},
+-    body: body ? JSON.stringify(body) : undefined,
+-  });
++  if (method !== "GET") touched[root(path)] = Date.now();
++  let resp;
++  try {
++    resp = await fetch(`/api${path}`, {
++      method,
++      headers: body ? { "content-type": "application/json" } : {},
++      body: body ? JSON.stringify(body) : undefined,
++    });
++  } catch { throw fail(NO_NET, 0, true); }
+   if (resp.status === 401 && (resp.headers.get("content-type") || "").includes("json")) {
+     const detail = await resp.clone().json().catch(() => ({}));
+     if (detail.detail === "需要登入") window.location.reload(); // 登入過期，回到密碼頁
+   }
+   if (!resp.ok) {
+-    let msg = `${resp.status}`;
++    let msg = "";
+     try {
+       const d = (await resp.json()).detail;
+       // 422 時 detail 是一串欄位錯誤，挑出看得懂的那句
+-      msg = Array.isArray(d) ? d.map((x) => `${(x.loc || []).at(-1) ?? ""} ${x.msg ?? ""}`.trim()).join("；") : d || msg;
++      msg = Array.isArray(d) ? d.map((x) => `${(x.loc || []).at(-1) ?? ""} ${x.msg ?? ""}`.trim()).join("；") : String(d || "");
+     } catch { /* 不是 JSON */ }
+-    throw new Error(msg);
++    if (resp.status < 500) throw fail(msg || `網站不收（${resp.status}）`, resp.status);
++    // 5xx：後端自己寫的中文說明才照用，其他（502、Internal Server Error）看不懂
++    throw fail(/[\u4e00-\u9fff]/.test(msg) ? msg : NO_BACKEND, resp.status, resp.status >= 502);
+   }
+-  return resp.json();
++  let data;
++  try { data = await resp.json(); } catch { throw fail(NO_BACKEND, resp.status, true); }
++  return { data, at: resp.headers.get("x-offline") ? Date.parse(resp.headers.get("date")) || 1 : 0 };
+ }
+ 
+-// 後端睡著時先給上次的數字（使用者 12/23：第一次打開很慢）：幾個主要頁面的 GET 先等一下下，太慢而且這台裝置存過，
+-// 就先回存的那份，同時把 waking 設成 true（App 顯示一行「先顯示上次的數字」）；真的回來後存起來、通知大家重讀。
+-// 只在「還沒有任何請求成功過」時才這樣做（醒了之後慢的請求照常等，不會一直重畫）；設定不走這條（免得舊的蓋掉新的）。
+-export const live = reactive({ waking: false, savedAt: null, freshReady: false });
++// 後端睡著時先給上次的數字（使用者 12/23：第一次打開很慢）：幾個主要頁面的 GET 先等一下下，太慢或連不上、而且這台裝置存過，
++// 就先回存的那份。waking＝還在等（App 顯示「先顯示上次的數字」），真的回來後存起來、通知大家重讀；
++// failed＝等完還是連不上，畫面上是 savedAt 那時的數字（App 留著那行，給「再試一次」）。
++// 太慢才先給舊的，只在「還沒有任何請求成功過」時這樣做（醒了之後慢的請求照常等，不會一直重畫）；設定不走這條（免得舊的蓋掉新的）。
++export const live = reactive({ waking: false, failed: false, savedAt: null, freshReady: false });
+ const WAIT_MS = 2500;
+-const CACHED = ["/today", "/holdings", "/freshness", "/forward", "/paper"];
++const CACHED = ["/today", "/holdings", "/trades", "/freshness", "/forward", "/paper"];
+ const KEY = (p) => `api:${p}`;
+ const resets = [];
+ export const onFresh = (fn) => resets.push(fn);
+@@ -35,47 +51,83 @@ export function resetCaches() { resets.forEach((fn) => { try { fn(); } catch { /
+ // 從背景回來很久：後端多半又睡了，讓主要頁面再先給上次的數字（審查 12/23）
+ export function markAsleep() { awake = false; }
+ let awake = false;
+-let waitingFresh = 0;
++let waiting = 0;
+ let anyFresh = false;
++const old = new Map(); // 畫面上現在是舊數字的那幾個 → 那份的時間
++
++// 這次開著的時候改過的東西，改之前存的那份就不能再拿來頂（賣出會同時改持倉和賣出紀錄）
++const touched = {};
++const root = (p) => p.split(/[/?]/)[1].replace("trades", "holdings");
++const stillGood = (p, at) => at > (touched[root(p)] || 0);
++
+ function save(p, data) {
+   if (!CACHED.includes(p)) return;
+   try { localStorage.setItem(KEY(p), JSON.stringify({ at: Date.now(), data })); } catch { /* 存不下就算了 */ }
+ }
+ function saved(p) {
+   if (!CACHED.includes(p)) return null;
+-  try { return JSON.parse(localStorage.getItem(KEY(p)) || "null"); } catch { return null; }
++  try {
++    const x = JSON.parse(localStorage.getItem(KEY(p)) || "null");
++    return x && stillGood(p, x.at) ? x : null;
++  } catch { return null; }
+ }
+-function settle(ok) {
+-  waitingFresh -= 1;
+-  if (ok) anyFresh = true;
+-  if (waitingFresh > 0) return;
+-  live.waking = false;
+-  live.savedAt = null;
++// 拿一份：新的（at＝0）、連不上時上次存的（at＝那時），或丟錯
++async function fetchOne(p) {
++  try {
++    const r = await request("GET", p);
++    if (r.at && !stillGood(p, r.at)) throw fail(NO_NET, 0, true);
++    if (!r.at) { awake = true; save(p, r.data); }
++    return r;
++  } catch (e) {
++    const x = e.down ? saved(p) : null;
++    if (!x) throw e;
++    return x;
++  }
++}
++function note(p, at) { if (at) old.set(p, at); else old.delete(p); sync(); }
++function sync() {
++  live.waking = waiting > 0;
++  live.failed = !waiting && old.size > 0;
++  live.savedAt = old.size ? Math.min(...old.values()) : null;
++  if (waiting) return;
++  if (old.size || anyFresh) resetCaches(); // 舊的不要留在共用的快取裡，下次打開要重抓
+   if (!anyFresh) return;
+   anyFresh = false;
+-  resets.forEach((fn) => { try { fn(); } catch { /* 略過 */ } });
+   window.dispatchEvent(new Event("api-fresh"));
+ }
++function later(p, net) {
++  waiting += 1;
++  net.then((r) => { waiting -= 1; if (!r.at) anyFresh = true; note(p, r.at); }, () => { waiting -= 1; sync(); });
++}
+ function getCached(p) {
+-  const net = request("GET", p).then((d) => { awake = true; save(p, d); return d; });
+-  const old = awake ? null : saved(p);
+-  if (!old) return net;
+-  const timer = new Promise((resolve) => setTimeout(() => resolve("timeout"), WAIT_MS));
++  const net = fetchOne(p);
++  const done = (r) => { note(p, r.at); return r.data; };
++  const x = awake ? null : saved(p);
++  if (!x) return net.then(done);
++  const timer = new Promise((resolve) => setTimeout(() => resolve(null), WAIT_MS));
+   return Promise.race([net, timer]).then((r) => {
+-    if (r !== "timeout") return r;
+-    live.waking = true;
+-    live.savedAt = live.savedAt ? Math.min(live.savedAt, old.at) : old.at;
+-    waitingFresh += 1;
+-    net.then(() => settle(true), () => settle(false));
+-    return old.data;
++    if (r) return done(r);
++    later(p, net);
++    note(p, x.at);
++    return x.data;
+   });
+ }
++// 「再試一次」：只重抓畫面上是舊的那幾個，抓到了走 api-fresh（有表單開著就不重畫）
++export function retryOld() {
++  if (waiting) return;
++  for (const p of [...old.keys()]) later(p, fetchOne(p));
++  sync();
++}
++// 換頁：前一頁沒抓到的不算這一頁的，這一頁自己會再抓
++export function forgetOld() { if (!waiting) { old.clear(); sync(); } }
+ 
+ export const api = {
+   get: (p) => getCached(p),
+-  post: (p, b) => request("POST", p, b),
+-  put: (p, b) => request("PUT", p, b),
+-  del: (p) => request("DELETE", p),
++  // 只要網站上現在的，不拿存過的頂（設定要先讀再存，讀到舊的會蓋掉別台改的）
++  getNow: (p) => request("GET", p).then((r) => { if (r.at) throw fail(NO_NET, 0, true); return r.data; }),
++  post: (p, b) => request("POST", p, b).then((r) => r.data),
++  put: (p, b) => request("PUT", p, b).then((r) => r.data),
++  del: (p) => request("DELETE", p).then((r) => r.data),
+ };
+ 
+ // /today 一次載入給分頁列和今天頁共用；出錯就丟掉快取，下次重抓
+diff --git a/frontend/src/components/InvestBox.vue b/frontend/src/components/InvestBox.vue
+index bb3a30e..957df7e 100644
+--- a/frontend/src/components/InvestBox.vue
++++ b/frontend/src/components/InvestBox.vue
+@@ -1,9 +1,8 @@
+ <!-- 今天要投入的錢，照規則會怎麼分（使用者 12/22）：只是規則算出來的分法，不是買進建議，網站不下單 -->
+ <template>
+   <div class="card invest" :class="{ dim: stale }">
+-    <label class="amt">
++    <label class="amt" v-bind="enter">
+       <span class="ttl">這筆錢照規則會買成什麼</span>
+-      <span class="muted small purpose">輸入今天要放進去的錢，看網站追蹤的三種配法各會買到哪一檔、大約幾股。</span>
+       <!-- 不設 format／parse：設了會要離開輸入框才更新，手機打完數字看不到結果（驗收） -->
+       <NInputNumber v-model:value="budget" :show-button="false" :min="0" clearable placeholder="例如 50000"
+         :input-props="{ inputmode: 'numeric', 'aria-label': '今天要投入多少錢' }"><template #prefix>NT$</template></NInputNumber>
+@@ -20,7 +19,7 @@
+             <span v-for="n in g.names" :key="n" class="chip">{{ n }}</span>
+           </div>
+           <div v-for="l in g.lines" :key="l.id" class="ln num"><b>{{ l.id }}</b>：{{ lotsText(l.shares) }}</div>
+-          <div class="muted small num">收盤 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・共 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ Math.round(g.left).toLocaleString("zh-TW") }} 元</div>
++          <div class="muted small num">收盤 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・共 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ g.left.toLocaleString("zh-TW") }} 元</div>
+           <!-- 12/23 審查：全部投入的選項是 100% 正二，兩倍槓桿的話要放在這裡，不是只在名詞解析 -->
+           <p v-if="levShare(g) > 0" class="lev small">{{ levText(g) }}</p>
+           <details v-if="g.lines.some((l) => l.shares > 0 && l.price > 0)" class="how small">
+@@ -42,22 +41,30 @@
+         <p class="muted small">「最慘一次會少」是回測期間從高點跌最深的那一次，換算成這筆錢會一度少掉多少。過去的報酬不代表以後。</p>
+       </details>
+     </template>
++    <p v-if="noPrice" class="muted small">還沒讀到收盤價，先不算。</p>
+     <p v-if="!target && budget > 0" class="muted small">讀不到 ETF 換檔規則現在的狀態，先只算一直拿 0050。</p>
+     <p class="muted small note">{{ stale ? "資料還沒更新到最新收盤，" : "" }}{{ INVEST_NOTE }}</p>
+   </div>
+ </template>
+ 
++<script>
++import { ref } from "vue";
++// 放在元件外面：畫面自動換成最新數字、切去別頁再回來，打好的金額還在
++const budget = ref(null);
++</script>
++
+ <script setup>
+ import { NButton, NInputNumber } from "naive-ui";
+-import { computed, onMounted, ref } from "vue";
++import { computed, onMounted } from "vue";
+ import { api } from "../api.js";
++import { selectOnEnter } from "../fields.js";
+ import { settings } from "../settings.js";
+ import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";
+ import { buySteps, lotsText } from "../orders.js";
+ import PLAN_STATS from "../plans.json";
+ 
+ const props = defineProps({ target: { type: String, default: null }, stale: Boolean });
+-const budget = ref(null);
++const enter = selectOnEnter();
+ const px = ref({});
+ onMounted(async () => {
+   for (const id of ["0050", "00631L"]) {
+@@ -69,7 +76,8 @@ onMounted(async () => {
+ });
+ const cards = computed(() => investPlans(Number(budget.value) || 0,
+   { px: px.value, target: props.target, discount: settings.fee_discount, stats: PLAN_STATS.plans || {} }));
+-const groups = computed(() => groupSame(cards.value));
++const noPrice = computed(() => cards.value.some((c) => c.missing));
++const groups = computed(() => (noPrice.value ? [] : groupSame(cards.value)));
+ // 正二佔這一組花的錢多少（0～1）
+ function levShare(g) {
+   const lev = g.lines.filter((l) => l.id === "00631L").reduce((a, l) => a + l.shares * (l.price || 0), 0);
+@@ -94,14 +102,13 @@ const sameText = computed(() => {
+ 
+ <style scoped>
+ .invest { display: grid; gap: 10px; }
+-.amt { display: grid; gap: 6px; font-weight: 600; }
++.amt { display: grid; gap: 6px; font-weight: 600; max-width: 360px; }
+ .quick { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 400; }
+ .cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
+ @media (min-width: 720px) { .cards:not(.one) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+ .ttl { font-size: var(--fs-title); }
+ .lev { margin: 4px 0 0; color: var(--warn, #d29922); }
+ .how ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+-.purpose { font-weight: 400; }
+ .same { margin: 0; }
+ .names { display: flex; flex-wrap: wrap; gap: 4px; }
+ .bt > summary { cursor: pointer; font-size: var(--fs-small); color: var(--muted); }
+@@ -109,7 +116,7 @@ const sameText = computed(() => {
+ .bttbl th, .bttbl td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+ .bttbl th:first-child, .bttbl td:first-child { text-align: left; }
+ .bttbl th { color: var(--muted); font-weight: 500; }
+-.opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; background: var(--card-2); }
++.opt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 4px; align-content: start; background: var(--card-2); }
+ .ln { font-size: var(--fs-body); }
+ .small { font-size: var(--fs-small); line-height: 1.5; }
+ .stalenote { margin: 0; }
+diff --git a/frontend/src/components/MeTabs.vue b/frontend/src/components/MeTabs.vue
+index d8b08c4..54cc400 100644
+--- a/frontend/src/components/MeTabs.vue
++++ b/frontend/src/components/MeTabs.vue
+@@ -1,25 +1,35 @@
+ <template>
+   <div class="mebar">
+-    <nav class="metabs" aria-label="我的">
++    <nav ref="bar" class="metabs" :class="{ more }" aria-label="我的" @scroll.passive="measure">
+       <RouterLink v-for="t in tabs" :key="t[0]" :to="t[0]" active-class="on">{{ t[1] }}</RouterLink>
+     </nav>
+   </div>
+ </template>
+ 
+ <script setup>
++import { onMounted, onUnmounted, ref } from "vue";
+ import { ME_TABS } from "../site.js";
+-// 「我的」底下的分頁（site.js ME_TABS）：今天要做的事放第一個，接著模擬帳戶、前瞻檢查、持倉、部位分析、策略回測
++// 「我的」底下的分頁（site.js ME_TABS）：今天放第一個，接著模擬帳戶、持倉、部位分析、策略回測
+ const tabs = ME_TABS;
+-
+-
++// 放不下時：選中的那個捲進畫面；右邊還有才淡出（以前固定淡出，最後一個選中也看不清楚）
++const bar = ref(null);
++const more = ref(false);
++function measure() { const b = bar.value; if (b) more.value = b.scrollLeft + b.clientWidth < b.scrollWidth - 2; }
++onMounted(() => {
++  const b = bar.value, on = b.querySelector(".on");
++  if (on) b.scrollLeft = on.offsetLeft - (b.clientWidth - on.offsetWidth) / 2;
++  measure();
++  window.addEventListener("resize", measure);
++});
++onUnmounted(() => window.removeEventListener("resize", measure));
+ </script>
+ 
+ <style scoped>
+ /* 黏在上面、每頁同一個高度；手機放不下就左右滑，右邊淡出提示還有（設計審查 5、6：頁面層用底線分頁） */
+ .mebar { position: sticky; top: 0; z-index: 5; display: flex; align-items: stretch; margin: 0 -16px 12px; background: var(--bg);
+   border-bottom: 1px solid var(--line); }
+-.metabs { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: none;
+-  mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
++.metabs { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
++.metabs.more { mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }
+ .metabs::-webkit-scrollbar { display: none; }
+ .metabs a { display: flex; align-items: center; height: 44px; padding: 0 10px; white-space: nowrap; color: var(--muted);
+   font-size: var(--fs-body); text-decoration: none; border-bottom: 2px solid transparent; transition: color 150ms var(--ease); }
+diff --git a/frontend/src/components/PushCard.vue b/frontend/src/components/PushCard.vue
+index caec0b4..f34f223 100644
+--- a/frontend/src/components/PushCard.vue
++++ b/frontend/src/components/PushCard.vue
+@@ -5,7 +5,7 @@
+       <div>
+         <strong>手機通知</strong>
+         <span v-if="placement === 'bottom' && on" class="muted">：這台裝置已開啟</span>
+-        <p v-if="placement === 'top' || !on" class="muted">台股燈號、ETF 換檔規則或 QQQ 規則有變的那天，傳一則通知給你；沒變就不吵你。</p>
++        <p v-if="placement === 'top' || !on" class="muted">台股大盤強弱、ETF 換檔規則或 QQQ 規則有變的那天，傳一則通知給你；沒變就不吵你。</p>
+       </div>
+       <span class="btns">
+         <n-button v-if="can.ok && !on" type="primary" size="small" :loading="busy" @click="turnOn">開啟</n-button>
+diff --git a/frontend/src/fields.js b/frontend/src/fields.js
+index caa40c5..7859783 100644
+--- a/frontend/src/fields.js
++++ b/frontend/src/fields.js
+@@ -1,3 +1,7 @@
++import { reactive } from "vue";
++// 正在填的表單有幾張（打開 +1、關掉 -1）：不是 0 的時候 App 不自動重畫，免得清掉填到一半的
++export const editing = reactive({ n: 0 });
++
+ // 點進欄位就全選，直接打新的蓋掉舊的（不然 36.88 後面接著打 36.9 會變成 36.8836.9）。
+ // 要等 click 才選：focus 的時候選，滑鼠放開時游標又會跑回去。已經在欄位裡再點一次就是要移游標，不選。
+ export function selectOnEnter() {
+diff --git a/frontend/src/freshness.js b/frontend/src/freshness.js
+index e6b1642..0076458 100644
+--- a/frontend/src/freshness.js
++++ b/frontend/src/freshness.js
+@@ -30,7 +30,7 @@ export function staleText(f) {
+ export function incompleteText(f) {
+   const days = f?.incomplete_days || [];
+   if (!days.length) return "";
+-  return `${days.map(md).join("、")} 的資料還沒收齊，燈號照算，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
++  return `${days.map(md).join("、")} 的資料還沒收齊，模擬帳戶和組合先停在前一天，補齊後會自動補上。`;
+ }
+ 
+ // 月營收收了幾家：{ month: "2026-11", reported, prev_reported, expected, deadline, status, complete }
+diff --git a/frontend/src/invest.js b/frontend/src/invest.js
+index f769bdf..6cf061c 100644
+--- a/frontend/src/invest.js
++++ b/frontend/src/invest.js
+@@ -36,7 +36,7 @@ export function investPlans(budget, { px = {}, target = null, discount = 0.6, st
+     const st = stats[p.key];
+     const dd = st?.all?.max_drawdown;
+     return {
+-      key: p.key, name: p.name, lines, spent, left: budget - spent, missing: lines.some((l) => !(l.price > 0)),
++      key: p.key, name: p.name, lines, spent, left: Math.round(budget) - Math.round(spent), missing: lines.some((l) => !(l.price > 0)),
+       cagr: st?.all?.cagr ?? null, dd: dd ?? null, ddMoney: dd != null ? Math.round(budget * Math.abs(dd)) : null,
+       worstYear: st?.worst_year || null,
+       worstWindows: st?.worst_windows || null,
+diff --git a/frontend/src/main.js b/frontend/src/main.js
+index fac12e3..d8cda30 100644
+--- a/frontend/src/main.js
++++ b/frontend/src/main.js
+@@ -12,7 +12,7 @@ const router = createRouter({
+     { path: "/", component: () => import("./views/MarketView.vue") },
+     { path: "/screen", component: () => import("./views/ScreenView.vue") },
+     { path: "/stock/:id?", component: () => import("./views/StockView.vue") },
+-    // 「我的」：今天要做的事（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
++    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
+     { path: "/today", component: () => import("./views/TodayView.vue") },
+     { path: "/paper", component: () => import("./views/PaperView.vue") },
+     // 前瞻檢查併進模擬帳戶頁最下面（使用者 12/22：看不出前瞻有什麼用）；舊網址轉過去
+@@ -20,6 +20,7 @@ const router = createRouter({
+     { path: "/holdings", component: () => import("./views/HoldingsView.vue") },
+     { path: "/exposure", component: () => import("./views/ExposureView.vue") },
+     { path: "/details", component: () => import("./views/DetailsView.vue") },
++    { path: "/:other(.*)*", redirect: "/" }, // 打錯網址：以前是空白頁
+   ],
+   scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
+ });
+diff --git a/frontend/src/orders.js b/frontend/src/orders.js
+index 2d9f3a0..509e26d 100644
+--- a/frontend/src/orders.js
++++ b/frontend/src/orders.js
+@@ -37,7 +37,7 @@ const fmt = (x) => Number(x).toLocaleString("zh-TW", { maximumFractionDigits: 2
+ export function buySteps({ id, shares, close, etf, day, same, stop, fixed }) {
+   const lim = fmt(etf ? buyLimit(id, close) : stockLimit(id, close));
+   const lots = Math.floor(shares / 1000), odd = shares % 1000;
+-  const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，隔天照網站新的卡片再下單（會用新的收盤價重算）。";
++  const again = fixed ? "當天沒買到，隔天照這張卡片同樣的數量和價格再下一次。" : "當天沒買到，單子會取消。";
+   const out = [];
+   if (!etf) out.push(`${day} 9:00 開盤後先看：開盤價高於 ${lim}（收盤價加 4%；除權息那天改用參考價加 4%），或已經在停損價 ${fmt(stop)} 以下，就不買，今天到這裡就好。模擬帳戶也是照這條規則。`);
+   if (lots) {
+diff --git a/frontend/src/paper.js b/frontend/src/paper.js
+new file mode 100644
+index 0000000..2cac031
+--- /dev/null
++++ b/frontend/src/paper.js
+@@ -0,0 +1,21 @@
++// 模擬帳戶頁的畫面資料（純函式，node --test 測）
++
++// 狀態卡的表：每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
++export function accountRows(accounts) {
++  const all = accounts || [];
++  const bench = all.find((a) => a.benchmark);
++  return [...all.filter((a) => !a.benchmark), ...(bench ? [bench] : [])].map((a) => ({ ...a,
++    pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
++    vs: a.benchmark || a.return == null || bench?.return == null ? null : a.return - bench.return }));
++}
++
++const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
++// 這個帳戶過去那段是怎麼算的，只說一種：一次補算的那段用還原價（股利算在股價裡），
++// 後端那句「舊程式算的，少算股利」講的是另一種情況，不能一起顯示
++export function ledgerNoteOf(acc) {
++  const b = acc?.backfill;
++  if (!b) return acc?.ledger?.text || "";
++  const ch = acc.ledger?.changes || [];
++  return `${md(b.from)}～${md(b.to)} 是一次補算的，用還原價（股利算在股價裡），成交價和股數跟當時的報價會有差；之後每天照實際價格算。`
++    + (ch.length ? `${ch.map(md).join("、")} 換過設定，數字從那天起照新的算。` : "");
++}
+diff --git a/frontend/src/push.js b/frontend/src/push.js
+index 434f7d0..f532838 100644
+--- a/frontend/src/push.js
++++ b/frontend/src/push.js
+@@ -1,4 +1,4 @@
+-// 手機推播（使用者 12/23）：台股燈號、ETF 換檔規則、QQQ 規則有變的那天推一則通知。
++// 手機推播（使用者 12/23）：台股大盤強弱、ETF 換檔規則、QQQ 規則有變的那天推一則通知。
+ // iPhone 要 iOS 16.4 以上，而且要先「加入主畫面」、從主畫面的圖示打開才能開通知。
+ import { reactive } from "vue";
+ import { api } from "./api.js";
+diff --git a/frontend/src/pwa.js b/frontend/src/pwa.js
+index 9958512..5191aa8 100644
+--- a/frontend/src/pwa.js
++++ b/frontend/src/pwa.js
+@@ -1,22 +1,7 @@
+-// 加到主畫面用：註冊 service worker（public/sw.js），沒網路時在畫面上方提示「顯示的是上次的資料」。
+-// 只用 DOM，不動各頁元件，網站其他部分改版也不受影響。
++// 加到主畫面用：註冊 service worker（public/sw.js）。離線、連不上時的提示在 App.vue 最上面那一行（以前是固定在最上面的橫條，會蓋住分頁）。
+ export function setupPwa() {
+   if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
+   window.addEventListener("load", () => {
+     navigator.serviceWorker.register("/sw.js").catch(() => {});
+   });
+-
+-  const bar = document.createElement("div");
+-  bar.textContent = "離線中，顯示的是上次的資料，不能改持倉";
+-  bar.setAttribute("role", "status");
+-  bar.style.cssText = [
+-    "position:fixed", "left:0", "right:0", "top:0", "z-index:1000", "display:none",
+-    "padding:calc(env(safe-area-inset-top) + 6px) 12px 6px", "text-align:center", "font-size:13px",
+-    "background:#b45309", "color:#fff",
+-  ].join(";");
+-  const show = () => { bar.style.display = navigator.onLine ? "none" : "block"; };
+-  window.addEventListener("online", show);
+-  window.addEventListener("offline", show);
+-  document.body.appendChild(bar); // main.js 是 module，跑到這裡時 body 已經在了
+-  show();
+ }
+diff --git a/frontend/src/settings.js b/frontend/src/settings.js
+index d9888fe..f76b572 100644
+--- a/frontend/src/settings.js
++++ b/frontend/src/settings.js
+@@ -17,7 +17,11 @@ const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount:
+ export { FEE_RATE } from "./fees.js";
+ import { FEE_RATE, fee as feeOf, sellTax } from "./fees.js";
+ 
+-export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "" });
++// known：知道使用者的設定了（這台裝置存過，或從網站讀到）；unsaved：這台改了、還沒存上網站
++const UNSAVED = "settings_unsaved";
++export const settings = reactive({ ...DEFAULTS, ...readLocal(), synced: false, error: "", known: hasLocal(), unsaved: false });
++
++function hasLocal() { try { return !!localStorage.getItem("settings"); } catch { return false; } }
+ 
+ function readLocal() {
+   const out = {};
+@@ -42,8 +46,17 @@ export function normDiscount(v) {
+ }
+ 
+ // 上一次和網站一致的值：和它不一樣的欄位才算「這台改的」，存的時候只送這些
+-let lastServer = {};
+-const dirty = new Set();
++// 還沒讀到網站之前先跟這台原本存的比，不然改一欄會把每一欄都當成這台改的
++let lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(settings[k])]));
++// 上次開著時改了、沒存成功的也算（以前重新整理就被網站上的舊值蓋掉）
++const dirty = new Set(readUnsaved());
++function readUnsaved() {
++  try { return JSON.parse(localStorage.getItem(UNSAVED) || "[]").filter((k) => KEYS.includes(k)); } catch { return []; }
++}
++function keepUnsaved(keys = [...dirty]) {
++  settings.unsaved = dirty.size > 0;
++  try { if (keys.length) localStorage.setItem(UNSAVED, JSON.stringify(keys)); else localStorage.removeItem(UNSAVED); } catch { /* 存不下就算了 */ }
++}
+ function apply(server, migrate) {
+   const local = readLocal();
+   const merged = { ...DEFAULTS };
+@@ -63,47 +76,79 @@ function apply(server, migrate) {
+   for (const k of dirty) merged[k] = k in localEdits ? localEdits[k] : merged[k];
+   lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(k in server ? server[k] : merged[k])]));
+   for (const k of dirty) lastServer[k] = undefined;
+-  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, error: "" });
++  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, known: true, error: "" });
++  keepUnsaved();
+   if (dirty.size) schedule();
+ }
+-const localEdits = {};
++const localEdits = Object.fromEntries([...dirty].map((k) => [k, settings[k]]));
++settings.unsaved = dirty.size > 0;
+ 
+ let loading = null;
+ // fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）
+ export function loadSettings(fresh = false) {
+   if (fresh) loading = null;
+-  loading ??= api.get("/settings").then((s) => apply(s, true))
++  loading ??= api.getNow("/settings").then((s) => apply(s, true))
+     .catch((e) => { settings.error = e.message; loading = null; });
+   return loading;
+ }
+ 
++// 這台裝置存過就不用等網站（第一次打開很慢，標題和紅點不要被設定卡住）；沒存過才等
++export function settingsKnown() {
++  const p = loadSettings();
++  return settings.known ? Promise.resolve() : p;
++}
++
+ let timer;
+-function schedule() {
++let tries = 0;
++const RETRY_MS = [5000, 20000, 60000]; // 存失敗後隔幾秒再試；都不行就等下次改或下次打開
++function schedule(ms = 600) {
+   clearTimeout(timer);
+-  timer = setTimeout(save, 600);
++  timer = setTimeout(save, ms);
+ }
+-async function save() {
+-  if (!dirty.size) return;
++let queue = Promise.resolve(true);
++function save() { return (queue = queue.then(saveOnce)); }
++async function saveOnce() {
++  clearTimeout(timer);
++  if (!settings.synced) { // 還沒讀到網站上的：先讀，才知道哪些是這台改的
++    await loadSettings();
++    if (!settings.synced) { again(); return false; }
++  }
++  if (!dirty.size) return true;
+   const keys = [...dirty];
+   try {
+-    const server = await api.get("/settings");
++    const server = await api.getNow("/settings");
+     const body = { ...DEFAULTS, ...Object.fromEntries(KEYS.filter((k) => k in server).map((k) => [k, server[k]])) };
+     for (const k of keys) body[k] = settings[k];
+     const saved = await api.put("/settings", body);
+     keys.forEach((k) => { if (JSON.stringify(settings[k]) === JSON.stringify(body[k])) { dirty.delete(k); delete localEdits[k]; } });
++    tries = 0;
+     apply({ ...body, ...saved }, false);
+-  } catch (e) { settings.error = e.message; }
++    return true;
++  } catch (e) {
++    settings.error = e.message;
++    // 網站不收的值（4xx）不留到下次打開，不然之後每一次存都會被它卡住
++    if (e.status >= 400 && e.status < 500) keepUnsaved([]);
++    else again();
++    return false;
++  }
+ }
++function again() { if (dirty.size && tries < RETRY_MS.length) schedule(RETRY_MS[tries++]); }
++// 現在就存，回傳有沒有存到網站上（按了按鈕要馬上說結果的地方用）
++export function saveNow() { mark(); tries = 0; return save(); }
+ 
+-watch(() => JSON.stringify(pick()), (v) => {
+-  try { localStorage.setItem("settings", v); } catch { /* 存不下也要繼續同步到伺服器 */ }
+-  const a = JSON.parse(v);
++// 看哪幾欄和網站上的不一樣，記下來（重新整理也留著）
++function mark() {
++  const a = pick();
+   let changed = false;
+   for (const k of KEYS) {
+-    const now = JSON.stringify(a[k]);
+-    if (now !== lastServer[k]) { dirty.add(k); localEdits[k] = a[k]; changed = true; }
++    if (JSON.stringify(a[k]) !== lastServer[k]) { dirty.add(k); localEdits[k] = a[k]; changed = true; }
+   }
+-  if (changed && settings.synced) schedule();
++  if (changed) keepUnsaved();
++  return changed;
++}
++watch(() => JSON.stringify(pick()), (v) => {
++  try { localStorage.setItem("settings", v); } catch { /* 存不下也要繼續同步到伺服器 */ }
++  if (mark()) { tries = 0; schedule(); }
+ });
+ 
+ // 這筆錢扣掉手續費後能買幾股（零股也算）
+diff --git a/frontend/src/site.js b/frontend/src/site.js
+index f2cefcd..663fa4d 100644
+--- a/frontend/src/site.js
++++ b/frontend/src/site.js
+@@ -132,7 +132,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "",
+   if (registerKind) items.push({ key: "register", to: "/holdings",
+     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
+   if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
+-  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，等你決定` });
++  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，點進去看` });
+   const n = items.length;
+   let headline;
+   if (n) headline = `今天有 ${n} 件事要你看`;
+@@ -140,13 +140,13 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "",
+   else if (paused) headline = "今天沒有要你看的事（資料更新暫停到 1 月）";
+   else if (stale) headline = "資料沒有更新；今天沒有要你看的事";
+   else headline = "今天沒有要你看的事";
+-  return { count: n, items, headline, subline: "網站不對你的真錢做買賣建議；這裡只列要你看、要你決定的事。" };
++  return { count: n, items, headline };
+ }
+ 
+-// 「我的」底下的分頁：今天要做的事放第一個，「我的」預設也到這頁（審查 M1）
++// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）。名字短一點，390 寬五個剛好放得下
+ export const ME_HOME = "/today";
+ export const ME_TABS = [
+-  ["/today", "今天要做的事"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
++  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
+   ["/exposure", "部位分析"], ["/details", "策略回測"],
+ ];
+ 
+@@ -163,8 +163,8 @@ export function needsRegister(args) {
+   return registerState(args) !== null;
+ }
+ export function registerText(state) {
+-  if (state === "empty") return "網站還不知道你券商裡有什麼。照券商 App 裡的庫存，把每一檔台股（ETF 和個股）的股數和成本登記到持倉；都登記好了按「台股都登記完了」。登記完，持倉頁和這頁才寫得出你每一檔的規則狀態和風險數字（網站不會叫你買賣）。";
+-  if (state === "partial") return "你已經登記了一部分台股。照券商 App 裡的庫存登記完，再按「台股都登記完了」；登記完，風險數字才算得準（網站不會叫你買賣）。";
++  if (state === "empty") return "照券商 App 的庫存，把每一檔台股（ETF 和個股）登記進來，都好了按「台股都登記完了」。";
++  if (state === "partial") return "你已經登記了一部分台股，剩下的也登記好，再按「台股都登記完了」。";
+   return "";
+ }
+ // 按「台股都登記完了」時的確認框
+diff --git a/frontend/src/todo.js b/frontend/src/todo.js
+index f922dba..75ea13a 100644
+--- a/frontend/src/todo.js
++++ b/frontend/src/todo.js
+@@ -1,7 +1,7 @@
+ // 「今天要做的事」的件數，市場首頁的今天卡和「我的」紅點共用（今天頁自己有資料，直接呼叫 site.js todayTodo）。
+ // 會打 API，判斷都在 site.js todayTodo（純函式，有測試）。讀不到的那一項就當沒有，不影響其他頁。
+ import { api, getToday, onFresh } from "./api.js";
+-import { loadSettings, settings } from "./settings.js";
++import { settingsKnown, settings } from "./settings.js";
+ import { planInfo, registerState, todayTodo } from "./site.js";
+ 
+ let forwardPromise = null;
+@@ -11,10 +11,11 @@ export function getForward(fresh = false) {
+   return forwardPromise;
+ }
+ 
++// 不知道持倉登記了沒（讀不到）就回傳 null，不說「今天沒有要你看的事」
+ export async function loadTodo() {
+-  const [t, h, f] = await Promise.allSettled([getToday(), api.get("/holdings"), getForward(), loadSettings()]);
++  const [t, h, f] = await Promise.allSettled([getToday(), api.get("/holdings"), getForward(), settingsKnown()]);
++  if (settings.holdings_done !== true && (h.status !== "fulfilled" || !settings.known)) return null;
+   const d = t.status === "fulfilled" ? t.value : null;
+-  // 讀不到持倉時不能當成「沒登記」，那一項先不算
+   const registerKind = h.status === "fulfilled" ? registerState({ holdings: h.value, done: settings.holdings_done === true }) : null;
+   return todayTodo({
+     ready: !!(d?.ready || d?.us),
+diff --git a/frontend/src/views/ForwardView.vue b/frontend/src/views/ForwardView.vue
+index e6046d6..2a42cc3 100644
+--- a/frontend/src/views/ForwardView.vue
++++ b/frontend/src/views/ForwardView.vue
+@@ -2,9 +2,7 @@
+   <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
+   <section id="forward">
+   <header class="head">
+-    <h2 class="fh">模擬實驗跑得怎樣（前瞻檢查）</h2>
+     <p class="muted">新規則先用假錢跑幾個月，期滿看有沒有比一直拿 0050 好、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
+-    <p v-if="page" class="muted">{{ page.intro }}</p>
+   </header>
+   <Loading v-if="loading" />
+   <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
+@@ -22,8 +20,8 @@
+         <div class="muted small">{{ x.period }}</div>
+         <div v-if="x.progress" class="small">{{ x.progress }}</div>
+         <div v-if="x.trades" class="small">{{ x.trades }}</div>
+-        <p v-if="x.plain" class="plain">{{ x.plain }}</p>
+-        <div v-if="x.basis" class="muted small">期限：{{ x.basis }}</div>
++        <!-- 還沒開始檢查時，這段只是把上面的日期和天數再寫一次 -->
++        <p v-if="x.plain && !page.placeholder" class="plain">{{ x.plain }}</p>
+       </div>
+     </div>
+ 
+@@ -76,8 +74,7 @@ onMounted(() => load());
+ </script>
+ 
+ <style scoped>
+-.head { padding: 8px 4px 0; }
+-.head .fh { font-size: var(--fs-h1); margin: 24px 0 6px; display: block; }
++.head { padding: 0 4px; }
+ .head p { margin: 0 0 12px; font-size: var(--fs-small); line-height: 1.55; }
+ .list { padding: 0 16px; }
+ .item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+diff --git a/frontend/src/views/PaperView.vue b/frontend/src/views/PaperView.vue
+index 6c2d292..1d007e1 100644
+--- a/frontend/src/views/PaperView.vue
++++ b/frontend/src/views/PaperView.vue
+@@ -10,7 +10,6 @@
+ 
+     <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
+     <div class="card status">
+-      <NButton v-if="!setupOpen" size="small" secondary class="setbtn top" @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
+       <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
+       <form v-if="setupOpen" class="setup" @submit.prevent="restart">
+         <label>從哪天開始
+@@ -28,25 +27,29 @@
+       </form>
+       <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
+       <template v-if="!started">
+-        <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
++        <div class="top">
++          <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
++          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
++        </div>
+         <p>{{ d.config.start_on ? "交易日 18:30 收盤更新時，會從那天照規則補算到最新，之後這裡就有每個帳戶的賺賠。" : "交易日 18:30 收盤後第一次排單，下一個交易日開盤成交，之後這裡就有每個帳戶的賺賠。" }}</p>
+       </template>
+       <template v-else>
+-        <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
++        <div class="top">
++          <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
++          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
++        </div>
+         <table class="stbl">
+           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
+           <tbody>
+             <tr v-for="a in statusRows" :key="a.id" :class="{ sel: a.id === main }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
+               <td>{{ a.name }}<span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ md(a.started_on) }} 才開始</span></td>
+               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
+-              <td class="num" :class="sign(a.return)">{{ pct(a.return, 2) }}</td>
+-              <td class="num" :class="sign(a.vs)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
++              <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
++              <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2)} 點` }}</td>
+             </tr>
+           </tbody>
+         </table>
+       </template>
+-      <!-- 驗收 12/23：「一半一半」持股和一直拿 0050 一樣卻少賺一點，原因是分兩份各自下單 -->
+-      <p v-if="started && splitNote" class="muted small">{{ splitNote }}</p>
+       <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
+     </div>
+ 
+@@ -65,23 +68,20 @@
+ 
+     <!-- 還沒開始時上面的狀態卡已經說了 -->
+     <template v-if="acc?.started_on">
+-      <p v-if="acc.backfill" class="card muted twin-note">{{ md(acc.backfill.from) }}～{{ md(acc.backfill.to) }} 是開這一輪時一次補算的，用的是還原價（股利算在股價裡），所以這段的成交價和股數跟當時的實際報價會有差；之後每天照實際價格算。</p>
+-      <p v-if="acc.ledger?.text" class="card muted twin-note"><strong>帳本切換日</strong>：{{ acc.ledger.text }}</p>
+-      <p v-if="acc.same_as" class="card muted twin-note">現在「{{ acc.name }}」的持股和現金比例跟「{{ nameOf(acc.same_as) }}」一樣（例如規則拿 0050 時，一半一半就等於全部拿 0050），接下來兩個帳戶的數字會一起動（過去的報酬可能不同）。</p>
+       <div class="tiles">
+         <div class="tile">
+           <div class="k">現在淨值</div>
+           <div class="v num">{{ wan(acc.equity, 1) }} 萬</div>
+-          <div class="d"><span :class="sign(acc.return)">{{ pct(acc.return, 2) }}</span>・{{ md(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
++          <div class="d"><span :class="sign(acc.return, 2)">{{ pct(acc.return, 2) }}</span>・{{ md(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
+         </div>
+         <div class="tile">
+           <div class="k">一直拿 0050</div>
+-          <div class="v num" :class="sign(bench?.return)">{{ pct(bench?.return, 2) }}</div>
++          <div class="v num" :class="sign(bench?.return, 2)">{{ pct(bench?.return, 2) }}</div>
+           <div class="d">同一天、同樣本金開始</div>
+         </div>
+         <div class="tile">
+           <div class="k">比 0050</div>
+-          <div class="v num" :class="sign(diff)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2)} 點` }}</div>
++          <div class="v num" :class="sign(diff, 2)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2)} 點` }}</div>
+           <div class="d">{{ diff == null ? "" : diff > 0.0005 ? "目前贏" : diff < -0.0005 ? "目前輸" : "差不多" }}・資料到 {{ md(det?.date) }}</div>
+         </div>
+       </div>
+@@ -170,18 +170,18 @@
+     <details class="card how">
+       <summary>模擬怎麼算、數字從哪來</summary>
+       <p class="muted">{{ paperSource }}</p>
+-      <p v-for="x in paperDecisions" :key="x.key" class="muted"><strong>{{ x.title }}</strong>（{{ x.label }}）：{{ x.text }}</p>
++      <p v-if="ledgerNote" class="muted">{{ ledgerNote }}</p>
+       <ul>
+         <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價（實際成交價和想要的價格差一點點）。</li>
+-        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。這是修正版的成本，換上之前的那段用的是舊的成本（看上面的帳本切換日）。</li>
++        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。</li>
+         <li>開盤就漲停的不買、整天鎖跌停的賣不掉，留到下一天；開盤已經低於停損價的不買。</li>
+         <li>個股收盤跌破停損價或出場均線，下一個交易日開盤賣。</li>
+-        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。舊程式這一步沒做到（少算股利），修好的版本換上那天會寫在上面的帳本切換日。</li>
+-        <li>這裡不會送出任何真的單。之後要接真的券商，下單的開關由你自己打開。</li>
++        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。</li>
++        <li>這裡不會送出任何真的單。</li>
+       </ul>
+     </details>
+     <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" />
+-    <details class="card fold">
++    <details class="card fold" :open="route.hash === '#forward'">
+       <summary>模擬實驗跑得怎樣（前瞻檢查）</summary>
+       <ForwardView />
+     </details>
+@@ -196,17 +196,21 @@ import { todayTaipei } from "../when.js";
+ import { fmtMoney, parseMoney } from "../holdings.js";
+ import { ask } from "../ask.js";
+ const dialog = useDialog();
+-import { computed, onMounted, ref } from "vue";
++import { computed, onMounted, onUnmounted, ref, watch } from "vue";
++import { useRoute } from "vue-router";
+ import Loading from "../components/Loading.vue";
+ import MeTabs from "../components/MeTabs.vue";
+ import LineChart from "../components/LineChart.vue";
+ import { api, money, pct, price, sign } from "../api.js";
+ import { getFreshness } from "../freshness.js";
+ import { twDay } from "../when.js";
+-import { decisionItem, restartConfirm } from "../site.js";
++import { restartConfirm } from "../site.js";
++import { accountRows, ledgerNoteOf } from "../paper.js";
++import { editing } from "../fields.js";
+ import Terms from "../components/Terms.vue";
+ import ForwardView from "./ForwardView.vue";
+ 
++const route = useRoute();
+ const d = ref(null);
+ const loading = ref(true);
+ const error = ref("");
+@@ -224,22 +228,7 @@ const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
+ const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
+ const det = computed(() => d.value?.detail?.[main.value]);
+ const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
+-const statusRows = computed(() => {
+-  const b = bench.value?.return;
+-  // 每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
+-  const accs = [...choices.value, ...(bench.value ? [bench.value] : [])];
+-  return accs.map((a) => ({ ...a, pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
+-    vs: a.benchmark || a.return == null || b == null ? null : a.return - b }));
+-});
+-const splitNote = computed(() => {
+-  const accs = d.value?.accounts || [];
+-  const twin = accs.find((a) => a.id === "half" && a.same_as && a.return != null);
+-  const other = twin && accs.find((a) => a.id === twin.same_as);
+-  // 只說明「少一點點」的情況（差不到 0.5 個百分點、而且是一半一半比較少）；差很多可能是過去持股不同，不硬套這個原因
+-  const gap = other.return - twin.return;
+-  if (!other || other.return == null || !(gap > 0.00005 && gap < 0.005)) return "";
+-  return `「${twin.name}」現在的持股和「${other.name}」一樣，賺賠卻差一點：它分成兩份各自下單，零股的部分每份都多算 0.2% 的成本、手續費也算兩次。`;
+-});
++const statusRows = computed(() => accountRows(d.value?.accounts));
+ const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
+ const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
+ const series = computed(() => {
+@@ -267,8 +256,7 @@ const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
+ const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
+ // 數字的來源（後端 siteinfo.number_sources）
+ const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
+-// 代定事項放在對應的位置：b3（股息修正版）、b5（不讀網站資料庫）都和模擬帳戶的數字有關
+-const paperDecisions = computed(() => ["b3", "b5"].map((k) => decisionItem(d.value?.decisions, k)).filter(Boolean));
++const ledgerNote = computed(() => ledgerNoteOf(acc.value));
+ 
+ const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
+ const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
+@@ -301,6 +289,9 @@ async function choose(id) {
+ }
+ 
+ const setupOpen = ref(false);
++// 設定填到一半時 App 不自動重畫
++watch(setupOpen, (v) => { editing.n += v ? 1 : -1; });
++onUnmounted(() => { if (setupOpen.value) editing.n -= 1; });
+ const foldOpen = ref(false);
+ const startOn = ref(null);
+ const capNum = ref(null);
+@@ -334,12 +325,11 @@ onMounted(() => {
+ <style scoped>
+ .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
+ .head p { margin: 0 4px 12px; }
+-.status { display: grid; gap: 8px; }
++.status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
++.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+ .fold > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); }
+ .fold[open] > summary { margin-bottom: 12px; }
+ .status p { margin: 0; line-height: 1.5; }
+-.setbtn { justify-self: start; }
+-.setbtn.top { justify-self: end; margin-bottom: -4px; }
+ .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+ .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+ .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
+@@ -352,7 +342,7 @@ onMounted(() => {
+ .late { font-size: var(--fs-micro); white-space: nowrap; }
+ .stbl tr.sel td { font-weight: 600; }
+ .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
+-.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }
++.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; text-align: left; }
+ .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+ .plans .pn { font-size: var(--fs-small); white-space: nowrap; }
+ .plans .num { font-size: var(--fs-small); }
+@@ -383,7 +373,6 @@ onMounted(() => {
+ .how summary { cursor: pointer; font-weight: 600; }
+ .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
+ .twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
+-.twin-note { font-size: var(--fs-small); }
+ .day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
+ .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
+ </style>
+diff --git a/frontend/src/views/TodayView.vue b/frontend/src/views/TodayView.vue
+index 08a765a..38c7913 100644
+--- a/frontend/src/views/TodayView.vue
++++ b/frontend/src/views/TodayView.vue
+@@ -6,7 +6,6 @@
+     <!-- 一句話：今天有沒有要你看的事（site.js todayTodo；市場首頁的今天卡、「我的」紅點同一套） -->
+     <header class="verdict">
+       <h1>{{ todo.headline }}</h1>
+-      <p class="sub">{{ todo.subline }}</p>
+       <p class="muted dates">
+         台股 {{ data.ready ? shortDate(data.date) : "—" }} 收盤
+         <template v-if="data.us">・美股 {{ shortDate(data.us.date) }} 收盤</template>
+@@ -20,6 +19,7 @@
+     <!-- 手機通知還沒開：放在上面問一次（12/23 審查：放在頁面最下面很難找到）；按「不用」就收起來，最下面還有開關 -->
+     <PushCard placement="top" />
+     <!-- 台股持倉沒登記完（只看台股 ETF＋個股）：先登記 -->
++    <p v-if="settings.unsaved && settings.error" class="stale-line">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
+     <div v-if="register" class="card todo1">
+       <h2 class="inline">{{ registerKind === "partial" ? "台股登記完了嗎？" : "先登記你券商裡現在有的股票" }}</h2>
+       <p class="plan">{{ registerText(registerKind) }}</p>
+@@ -38,11 +38,11 @@
+       <span><span class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
+         <span v-if="holdTotal.missing.length" class="muted small">{{ holdTotal.missing.join("、") }} 缺價</span></span>
+     </RouterLink>
+-    <!-- 兩條規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做） -->
++    <!-- 規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做）。QQQ 那行有登記美股才放；沒有的話在「更多」的市場狀態看得到 -->
+     <div class="card rules">
+       <strong>規則現在怎麼說</strong>
+       <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
+-      <p v-if="data.us" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
++      <p v-if="data.us && hasUs" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
+     </div>
+     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
+     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
+@@ -64,7 +64,7 @@
+       <summary>更多：本金和風險、個股候選、市場狀態、名詞解析</summary>
+     <!-- 你登記的持股：規則現在的狀態（只是資訊；第二批起個股、美股、QQQ／QLD／TQQQ 都不出賣出卡） -->
+     <template v-if="holdingRules.length">
+-      <h2>你登記的持股 <span class="count">規則現在的狀態</span></h2>
++      <h2>你登記的持股 <span class="count">規則現在的狀態，不是買賣建議</span></h2>
+       <div class="card list">
+         <div v-for="r in holdingRules" :key="r.key" class="item">
+           <div class="line1">
+@@ -73,8 +73,7 @@
+           </div>
+           <div v-for="l in r.lines" :key="l" class="reason">{{ l }}</div>
+           <div class="muted foot">
+-            <span>收盤 {{ price(r.close) }}<template v-if="r.pnl != null">・<span :class="sign(r.pnl)">{{ pct(r.pnl) }}</span></template></span>
+-            <span>{{ r.note }}</span>
++            <span>收盤 {{ price(r.close) }}</span>
+           </div>
+         </div>
+       </div>
+@@ -110,34 +109,30 @@
+           @update:value="(v) => (capital = v == null ? '' : v)"><template #prefix>NT$</template></NInputNumber>
+       </label>
+       <div class="plans">
+-        <strong class="legend">網站算數字用的配法</strong>
+-        <p class="plan">{{ planNow.current }}</p>
++        <strong class="legend">網站算數字用的配法（不是給你的比例建議）</strong>
+         <div v-for="x in planNow.parts" :key="x.text" class="planopt">
+           <span class="chip">{{ x.bucket }}</span>
+           <span>{{ Math.round(x.share * 100) }}%：{{ x.text }}</span>
+         </div>
+-        <p class="muted stat">{{ planNow.later }}</p>
+-        <p v-if="planStat" class="muted stat">{{ planStat }}</p>
+         <p v-if="plan === 'stocks' && stocksNote" class="muted stat">{{ stocksNote }}</p>
+       </div>
+       <div class="realmoney">
+         <strong>你的真錢</strong> <span class="chip">你說的</span>
+         <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
+       </div>
+-      <p class="muted plan">{{ planText }}本金存在網站上，換手機也一樣。</p>
+       <label class="capital">
+         <span>手續費折扣</span>
+-        <NInputNumber :value="feeDiscount === '' ? null : Math.round(Number(feeDiscount) * 100) / 10" :show-button="false" :min="1" :max="10"
++        <NInputNumber :value="feeDiscount === '' ? null : Math.round(Number(feeDiscount) * 100) / 10" :show-button="false" :update-value-on-input="false"
+           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
+           @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
+         <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
+       </label>
+-      <p v-if="settings.error" class="muted plan">本金暫時存不到網站上（{{ settings.error }}），先存在這台裝置。</p>
++      <p v-if="settings.unsaved && settings.error" class="error plan">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
+       <div v-if="exposure" class="riskbox">
+         <strong>風險總覽（台股，照你登記的持股算）</strong>
+         <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
+         <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍，連續大跌時會少得比這更多。</p>
+-        <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span>；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span>（已扣費用）。</p>
++        <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span><template v-if="trades">；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
+       </div>
+       <!-- 回測配法的跌幅：是網站假設的配法，不是你手上的持股（獨立審查 b/e-1：以前和上面那段放在一起，看起來互相矛盾） -->
+       <details class="caution plan">
+@@ -146,19 +141,8 @@
+       </details>
+     </div>
+ 
+-    <!-- 你不在的時候兩位代定的事（T-decisions-v3 定稿文字，config/site_notice.json） -->
+-    <details class="card decide">
+-      <summary><strong>{{ decide.header }}</strong></summary>
+-      <dl>
+-        <template v-for="x in decide.items.filter((i) => TODAY_KEYS.includes(i.key))" :key="x.key">
+-          <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>
+-          <dd>{{ x.text }}</dd>
+-        </template>
+-      </dl>
+-      <p class="muted plan">其他代定的研究設定在「策略回測」頁最下面。</p>
+-    </details>
+     <!-- 市場狀態：點開看說明 -->
+-    <h2>市場狀態</h2>
++    <h2>市場狀態 <span class="count">規則現在的狀態，不是買賣建議</span></h2>
+     <div class="card list">
+       <div v-for="m in markets" :key="m.key" class="item">
+         <button class="mrow" :aria-expanded="open === m.key" @click="open = open === m.key ? '' : m.key">
+@@ -188,9 +172,9 @@
+       <dl>
+         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
+         <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
+-        <dt>QQQ 200 日線</dt><dd>QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間不換。你有沒有照這條在做，還待你確認。</dd>
++        <dt>QQQ 200 日線</dt><dd>QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間不換。</dd>
+         <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
+-        <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議，比例 1 月由你選。</dd>
++        <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議。</dd>
+         <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
+         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
+         <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿前瞻檢查過了才會開始談要不要用真錢。</dd>
+@@ -226,7 +210,7 @@ import InvestBox from "../components/InvestBox.vue";
+ import PushCard from "../components/PushCard.vue";
+ import { splitStockPicks, stocksPlanNote } from "../picks.js";
+ import {
+-  LEGACY_SEEN, PLAN_W, TODAY_KEYS, decisionsView, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
++  LEGACY_SEEN, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
+   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard, twUpdateLine, worstText } from "../site.js";
+ import { getForward } from "../todo.js";
+ import PLAN_STATS from "../plans.json";
+@@ -241,7 +225,7 @@ const holdings = ref([]);
+ const loading = ref(true);
+ const error = ref("");
+ const open = ref("");
+-const trades = ref([]);
++const trades = ref(null); // 還沒讀到是 null
+ const tradesFailed = ref("");
+ const forwardNeeds = ref(0);
+ 
+@@ -251,33 +235,21 @@ const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v)
+ // 配法唯讀：網站上不能再選（比例 1 月由使用者選，問卷第 5 題）
+ const plan = computed(() => planKey(settings.plan));
+ const planNow = computed(() => planInfo(settings.plan, data.value?.plan_names || {}, settings.plan_note));
+-const W = computed(() => PLAN_W[plan.value]);
+ const months = (days) => Math.round(days / 30.4);
+-const planText = computed(() => {
+-  const w = W.value;
+-  if (plan.value === "stocks") return "網站算數字時：七成照 ETF 換檔規則；個股每檔約 6%，最多 5 檔。";
+-  if (!w.base) return "網站算數字時：全部照 ETF 換檔規則。";
+-  return `網站算數字時：${Math.round(w.rule * 10)} 成照 ETF 換檔規則、${Math.round(w.base * 10)} 成一直拿 0050（模擬裡每年 1 月調回）。`;
+-});
+ // 現況配法的回測數字（plans.json）：標明是修正前的算法
+ const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
+-const planStat = computed(() => {
+-  const p = PLAN_STATS.plans[plan.value];
+-  if (!p) return "";
+-  return `回測每年平均 ${pct(p.all.cagr, 0)}；最慘從高點跌 ${(Math.abs(p.all.max_drawdown) * 100).toFixed(0)}%，${worstText(p)}，最久 ${months(p.longest_underwater_days)} 個月沒回到高點（資料到 ${p.data_through}）。${backtestSource.value}`;
+-});
+ const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
+ // 沒填本金就用持倉的成本合計（每天投錢，手填的本金很快就對不上；獨立審查 a/d-11）
+ const costSum = computed(() => totals(twHold.value).tw?.costAmt || 0);
+ const cap = computed(() => Number(capital.value) || costSum.value || 0);
+ 
+ async function load(fresh = false) {
+-  loading.value = true;
++  loading.value = !data.value;
+   error.value = "";
+-  const [t, h, tr] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), api.get("/trades"), loadSettings(fresh)]);
+-  trades.value = tr.status === "fulfilled" ? tr.value : [];
+-  // 讀不到賣出紀錄：已經賣掉的合計先不算
+-  tradesFailed.value = tr.status !== "fulfilled" ? tr.reason.message : "";
++  // 賣出紀錄和設定晚一點到就晚一點補，不擋住畫面；讀不到賣出紀錄：已經賣掉的合計先不算
++  api.get("/trades").then((x) => { trades.value = x; tradesFailed.value = ""; }).catch((e) => { tradesFailed.value = e.message; });
++  const st = loadSettings(fresh);
++  const [t, h] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), settings.known ? null : st]);
+   if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
+   // 讀不到持倉時不能當成空手（會被當成「還沒登記」）
+   if (h.status === "fulfilled") holdings.value = h.value;
+@@ -325,6 +297,7 @@ const notes = computed(() => [...(data.value?.health?.notes || []), ...(data.val
+ 
+ // ---------- 持倉 ----------
+ const twHold = computed(() => holdings.value.filter((h) => h.market !== "us"));
++const hasUs = computed(() => holdings.value.some((h) => h.market === "us"));
+ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+ 
+ // ---------- 規則的狀態（只是資訊） ----------
+@@ -336,8 +309,6 @@ const usRule = computed(() => {
+ });
+ // 你登記的持股（個股、美股、QQQ／QLD／TQQQ）：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
+ const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts));
+-// 代定事項（頁首、各項、真錢那句）：API 讀不到就用 site.js 內建的
+-const decide = computed(() => decisionsView(data.value?.decisions));
+ // 台股持倉沒登記完（只看台股 ETF＋個股；按「台股都登記完了」之前都算沒登記完）
+ const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
+ const register = computed(() => registerKind.value !== null);
+@@ -375,7 +346,7 @@ const exposure = computed(() => {
+   if (!rows.length) return null;
+   const { value, exposure: beta } = marketExposure(rows);
+   const unreal = totals(rows, settings.fee_discount).tw?.pnl ?? 0;
+-  const realized = sum(trades.value.filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
++  const realized = sum((trades.value || []).filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
+   return { value, beta, unreal, realized, ratio: cap.value > 0 ? beta / cap.value : null };
+ });
+ const dateText = (s) => (s.length === 7 ? `${s.slice(0, 4)} 年 ${Number(s.slice(5, 7))} 月` : `${s.slice(0, 4)}/${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`);
+@@ -405,10 +376,10 @@ const markets = computed(() => {
+     const target = d.core?.target ?? t.etf_target;
+     const on = target === "00631L";
+     const where = dist == null ? "" : `加權在 200 日線${dist >= 0 ? "上" : "下"} ${Math.abs(dist * 100).toFixed(1)}%，`;
+-    const ruleText = `規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L）、下 2% 以下是保守狀態（規則拿 0050），中間不換${d.core?.rule_id ? `（規則版本 ${d.core.rule_id}）` : ""}。`;
++    const ruleText = `規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L）、下 2% 以下是保守狀態（規則拿 0050），中間不換。`;
+     out.push({ key: "tw", label: "ETF 換檔規則", word: twRuleWord(target),
+       state: dist != null && Math.abs(dist) < 0.02 ? "warn" : on ? "on" : "off", dist, band: 0.02,
+-      summary: target ? `${where}${etfRuleCard(null, target).line}${ruleText}${etfRuleCard(null, target).note}` : d.summary,
++      summary: target ? `${where}${etfRuleCard(null, target).line}${ruleText}` : d.summary,
+       numbers: t.taiex ? `加權 ${money(t.taiex)}・200 日線 ${money(t.ma_long)}・上下 2% 的界線 ${money(t.ma_long * 1.02)}／${money(t.ma_long * 0.98)}・資料 ${d.date}` : "" });
+   } else {
+     out.push({ key: "tw", label: "台股 ETF", word: "沒有資料", state: "off", dist: null, summary: d.message });
+@@ -418,7 +389,7 @@ const markets = computed(() => {
+     const band = u.band ?? 0.01;
+     out.push({ key: "us", label: "QQQ 200 日線", word: d.us.on ? "持有（規則）" : "放現金（規則）",
+       state: u.dist != null && Math.abs(u.dist) < band ? "warn" : d.us.on ? "on" : "off", dist: u.dist ?? null, band,
+-      summary: `${usRule.value.line}${usRule.value.note}`,
++      summary: usRule.value.line,
+       numbers: `QQQ ${price(u.qqq)}・200 日線 ${price(u.ma200)}${u.since ? `・${u.since} 起${d.us.on ? "轉強" : "轉弱"}` : ""}・資料 ${d.us.date}（台灣時間隔天清晨更新）` });
+   } else {
+     out.push({ key: "us", label: "QQQ 200 日線", word: "還沒更新", state: "off", dist: null,
+@@ -446,7 +417,6 @@ const markets = computed(() => {
+ .todo1 { border-left: 3px solid var(--accent); }
+ .verdict { padding: 8px 4px 4px; }
+ .verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
+-.verdict .sub { margin: 4px 0 0; font-size: var(--fs-body); color: var(--muted); }
+ .dates { margin: 6px 0 4px; }
+ .row-card { display: block; color: var(--text); }
+ .line1 { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
+@@ -495,7 +465,7 @@ const markets = computed(() => {
+ .plans legend { font-size: var(--fs-body); margin-bottom: 4px; }
+ .planopt { display: flex; gap: 8px; align-items: flex-start; font-size: var(--fs-body); line-height: 1.4; }
+ .planopt input { width: auto; margin-top: 3px; }
+-.stat { display: block; font-size: var(--fs-small); line-height: 1.45; }
++.stat { display: block; margin: 0; font-size: var(--fs-small); line-height: 1.45; }
+ .plans .legend { font-size: var(--fs-body); }
+ .realmoney { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 4px; }
+ .realmoney .chip { justify-self: start; }
+diff --git a/frontend/tests/night-b.test.js b/frontend/tests/night-b.test.js
+new file mode 100644
+index 0000000..164f89a
+--- /dev/null
++++ b/frontend/tests/night-b.test.js
+@@ -0,0 +1,157 @@
++// 12/24 夜裡的修正（今天頁、模擬帳戶、網站外殼）
++import { test } from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++
++const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8");
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++
++// 假的瀏覽器環境：只有 api.js、settings.js 用到的那幾樣
++const store = new Map();
++globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
++globalThis.window = new EventTarget();
++globalThis.window.location = { reload() {} };
++let answer = () => { throw new TypeError("Failed to fetch"); };
++let calls = [];
++globalThis.fetch = async (url, o = {}) => { calls.push([o.method || "GET", url, o.body && JSON.parse(o.body)]); return answer(url.replace("/api", ""), o); };
++const json = (x, init) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json" }, ...init });
++const down = () => new Response("<html>bad gateway</html>", { status: 502 });
++
++test("模擬帳戶：same_as 全空（規則轉成 00631L 那天）每一列照樣算得出來", async () => {
++  const { accountRows, ledgerNoteOf } = await import("../src/paper.js");
++  const accs = ["half", "all", "early", "stocks"].map((id, i) => ({ id, capital: 100, equity: 101 + i, return: 0.01 + i / 100, same_as: null }));
++  const rows = accountRows([{ id: "hold0050", benchmark: true, capital: 100, equity: 100, return: 0, same_as: null }, ...accs]);
++  assert.deepEqual(rows.map((r) => r.id), ["half", "all", "early", "stocks", "hold0050"]);
++  assert.deepEqual([rows[0].pnl, rows[0].vs, rows[4].vs], [1, 0.01, null]);
++  assert.deepEqual(accountRows(undefined), []);
++  assert.equal(accountRows([{ id: "half" }])[0].vs, null);
++  // 一次補算的帳戶不顯示「舊程式算的，少算股利」（兩句互相打架）
++  const ledger = { text: "12/16 起換成修正後的算法和成本；10/1 到 12/16 前那段是舊程式算的，少算股利。", changes: [] };
++  const t = ledgerNoteOf({ backfill: { from: "2026-10-01", to: "2026-12-16" }, ledger });
++  assert.match(t, /^10\/1～12\/16 是一次補算的，用還原價（股利算在股價裡）/);
++  assert.doesNotMatch(t, /舊程式|少算股利/);
++  assert.match(ledgerNoteOf({ backfill: { from: "2026-10-01", to: "2026-12-16" }, ledger: { changes: ["2027-03-02"] } }), /3\/2 換過設定/);
++  assert.equal(ledgerNoteOf({ ledger }), ledger.text);
++  assert.equal(ledgerNoteOf(undefined), "");
++});
++
++test("投入金額：共＋剩＝投入的錢", async () => {
++  const { investPlans } = await import("../src/invest.js");
++  for (const b of [10000, 50000, 100000, 300000, 1234567]) {
++    for (const x of investPlans(b, { px: { "0050": 95.8, "00631L": 22.03 }, target: "00631L" })) assert.equal(Math.round(x.spent) + x.left, b);
++  }
++});
++
++test("下單步驟：沒有「照網站新的卡片再下單」", async () => {
++  const { buySteps } = await import("../src/orders.js");
++  const t = buySteps({ id: "0050", shares: 1500, close: 95.8, etf: true, day: "下一個交易日" }).join("");
++  assert.match(t, /當天沒買到，單子會取消/);
++  assert.doesNotMatch(t, /網站新的卡片|再下單/);
++});
++
++test("分頁、導覽、打錯網址", () => {
++  assert.match(read("App.vue"), /on: route\.path\.startsWith\('\/stock'\)/);
++  assert.match(read("main.js"), /\{ path: "\/:other\(\.\*\)\*", redirect: "\/" \}/);
++  assert.doesNotMatch(read("pwa.js"), /position:fixed/);
++  assert.doesNotMatch(read("components/PushCard.vue"), /燈號/);
++  assert.doesNotMatch(read("views/TodayView.vue"), /規則版本|待你確認|r\.pnl/);
++});
++
++test("連不上：說人話；4xx 的說明照伺服器的", async () => {
++  const { api } = await import("../src/api.js");
++  const say = (p = "/x") => api.get(p).then(() => "", (e) => `${e.message}|${e.status}`);
++  assert.equal(await say(), "連不上網站|0");
++  answer = down; assert.equal(await say(), "網站後端沒回應，等一下再試|502");
++  answer = () => new Response("Internal Server Error", { status: 500 }); assert.equal(await say(), "網站後端沒回應，等一下再試|500");
++  answer = () => json({ detail: "這台裝置沒收到" }, { status: 502 }); assert.equal(await say(), "這台裝置沒收到|502");
++  answer = () => json({ detail: "找不到這檔股票的資料" }, { status: 404 }); assert.equal(await say(), "找不到這檔股票的資料|404");
++  answer = () => json({ detail: [{ loc: ["body", "shares"], msg: "太多" }] }, { status: 422 }); assert.equal(await say(), "shares 太多|422");
++  answer = () => new Response("", { status: 200 }); assert.equal(await say(), "網站後端沒回應，等一下再試|200");
++});
++
++test("連不上時先給上次的數字，提示留著；再試一次抓到了才通知重畫", async () => {
++  const { api, forgetOld, live, retryOld } = await import("../src/api.js");
++  let fresh = 0;
++  window.addEventListener("api-fresh", () => { fresh += 1; });
++  answer = () => json({ n: 1 });
++  assert.deepEqual(await api.get("/paper"), { n: 1 });
++  assert.equal(live.failed, false);
++  answer = down;
++  assert.deepEqual(await api.get("/paper"), { n: 1 }); // 以前整頁換成 502
++  assert.equal(live.failed, true);
++  assert.ok(Date.now() - live.savedAt < 5000);
++  retryOld(); assert.equal(live.waking, true);
++  await sleep(20);
++  assert.deepEqual([live.waking, live.failed, fresh], [false, true, 0]);
++  answer = () => json({ n: 2 });
++  retryOld(); await sleep(20);
++  assert.deepEqual([live.waking, live.failed, live.savedAt, fresh], [false, false, null, 1]);
++  // 沒存過的照樣丟錯；500 是那個請求自己的問題，不拿舊的頂
++  answer = down; await assert.rejects(api.get("/exposure"));
++  answer = () => new Response("x", { status: 500 }); await assert.rejects(api.get("/paper"));
++  // service worker 拿存過的來頂（x-offline）：一樣留著提示，時間是那份的時間，也不當成新的存起來
++  const at = Date.parse("2026-12-16T13:30:00Z");
++  answer = () => json({ n: 0 }, { headers: { "content-type": "application/json", "x-offline": "1", date: new Date(at).toUTCString() } });
++  assert.deepEqual(await api.get("/paper"), { n: 0 });
++  assert.deepEqual([live.failed, live.savedAt], [true, at]);
++  assert.equal(JSON.parse(store.get("api:/paper")).data.n, 2);
++  forgetOld(); assert.equal(live.failed, false);
++});
++
++test("改過持倉之後，改之前存的那份不能再拿來頂（賣出紀錄也是）", async () => {
++  const { api, live } = await import("../src/api.js");
++  answer = () => json([{ id: 1, shares: 3000 }]);
++  await api.get("/holdings"); await api.get("/trades");
++  await sleep(5);
++  answer = () => json({ ok: true }); await api.put("/holdings/1", { shares: 10 });
++  answer = down;
++  await assert.rejects(api.get("/holdings")); await assert.rejects(api.get("/trades"));
++  assert.equal(live.failed, false);
++});
++
++test("設定存失敗：重新整理後補送、只送這台改的；saveNow 說得出有沒有存到", async () => {
++  const srv = { capital: 500000, fee_discount: 0.6, plan: "half", holdings_done: false, stage4: true };
++  const server = (path, o) => {
++    if (path !== "/settings") return json({});
++    if (o.method === "PUT") Object.assign(srv, JSON.parse(o.body));
++    return json({ ...srv, _stored: Object.keys(srv) });
++  };
++  store.clear();
++  answer = server;
++  const a = await import("../src/settings.js?a");
++  assert.equal(a.settings.known, false);
++  await a.loadSettings();
++  assert.deepEqual([a.settings.capital, a.settings.known], [500000, true]);
++  await sleep(1);
++  answer = (p, o) => (o.method === "PUT" ? down() : server(p, o));
++  a.settings.capital = 777000;
++  assert.equal(await a.saveNow(), false);
++  assert.deepEqual([a.settings.unsaved, a.settings.error], [true, "網站後端沒回應，等一下再試"]);
++  // 別台這時改了折扣；這台重新整理（重新載入 settings.js）
++  srv.fee_discount = 0.28;
++  answer = server; calls = [];
++  const b = await import("../src/settings.js?b");
++  assert.deepEqual([b.settings.capital, b.settings.unsaved, b.settings.known], [777000, true, true]);
++  await b.loadSettings();
++  assert.equal(b.settings.capital, 777000);
++  assert.equal(await b.saveNow(), true);
++  assert.deepEqual([srv.capital, srv.fee_discount, b.settings.unsaved, store.has("settings_unsaved")], [777000, 0.28, false, false]);
++  // 還沒讀到網站就改一欄：只算那一欄
++  answer = (p, o) => (o.method === "PUT" ? down() : server(p, o));
++  srv.capital = 1; srv.holdings_done = false;
++  const c = await import("../src/settings.js?c");
++  c.settings.holdings_done = true;
++  assert.equal(await c.saveNow(), false);
++  assert.deepEqual(JSON.parse(store.get("settings_unsaved")), ["holdings_done"]);
++  assert.equal(c.settings.capital, 1);
++  // 網站不收的值（4xx）不留到下次打開
++  answer = (p, o) => (o.method === "PUT" ? json({ detail: "不行" }, { status: 422 }) : server(p, o));
++  assert.equal(await c.saveNow(), false);
++  assert.equal(store.has("settings_unsaved"), false);
++  assert.deepEqual([a.normDiscount(0.6), a.normDiscount(60), a.normDiscount(6), a.normDiscount(2.8)], [0.6, 0.6, 0.6, 0.28]);
++});
++
++test("讀不到持倉：不說「今天沒有要你看的事」", async () => {
++  const src = read("todo.js");
++  assert.match(src, /settings\.holdings_done !== true && \(h\.status !== "fulfilled" \|\| !settings\.known\)\) return null/);
++});
+diff --git a/frontend/tests/site.test.js b/frontend/tests/site.test.js
+index 7d2dbb1..afeb2dc 100644
+--- a/frontend/tests/site.test.js
++++ b/frontend/tests/site.test.js
+@@ -114,12 +114,10 @@ test("今天頁（.vue）沒有任何買賣卡的程式：沒有要買、要賣
+   // 規則狀態卡和代定清單有接上
+   assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
+   assert.doesNotMatch(v, /\{\{ rule\.note \}\}/);
+-  assert.match(v, /todo\.subline/);
+   assert.match(v, /realMoneyLine\(data\.decisions\)/);
+-  // 頁首短句在「我的」每一頁（MeTabs）
+-  // 試用回報（12/22）：每頁那句短句拿掉，代定清單的頁首句只在今天頁出現一次
++  // 試用回報（12/22）：每頁那句短句拿掉；12/24 起今天頁也不放代定清單（問了沒地方回答，內容在 config/site_notice.json）
+   assert.doesNotMatch(read("frontend/src/components/MeTabs.vue"), /HEADER_SHORT/);
+-  assert.match(read("frontend/src/views/TodayView.vue"), /decide\.header/);
++  assert.doesNotMatch(v, /decisionsView|TODAY_KEYS/);
+ });
+ 
+ test("紅點＝今天要你看的事有幾件（todayTodo），不再算「幾檔該賣」", () => {
+diff --git a/frontend/tests/site2.test.js b/frontend/tests/site2.test.js
+index a4e94d0..a86da86 100644
+--- a/frontend/tests/site2.test.js
++++ b/frontend/tests/site2.test.js
+@@ -86,15 +86,15 @@ test("ForwardView.vue 只呼叫 forward.js、沒有自己算數字", () => {
+ 
+ // ---------- 「我的」預設、MeTabs、今天卡、紅點（第 7 項） ----------
+ 
+-test("「我的」預設到今天要做的事，MeTabs 第一個是今天要做的事，前瞻檢查也在裡面", () => {
++test("「我的」預設到今天，MeTabs 第一個是今天，前瞻檢查也在裡面", () => {
+   assert.equal(ME_HOME, "/today");
+   assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/exposure", "/details"]);
+-  assert.equal(ME_TABS[0][1], "今天要做的事");
++  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機五個分頁才放得下
+   const app = read("frontend/src/App.vue");
+   assert.match(app, /<RouterLink :to="ME_HOME"/);
+   assert.ok(!app.includes('to="/paper"'));
+   assert.match(app, /ME_TABS\.some\(/);
+-  assert.match(app, /badgeCount\(await loadTodo\(\)\)/);
++  assert.match(app, /const t = await loadTodo\(\); if \(t\) todoCount\.value = badgeCount\(t\)/);
+   assert.ok(!app.includes("該賣"));
+   assert.match(read("frontend/src/components/MeTabs.vue"), /const tabs = ME_TABS;/);
+ });
+@@ -109,10 +109,10 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
+   assert.equal(all.count, 3);
+   assert.equal(all.headline, "今天有 3 件事要你看");
+   assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/paper#forward"]]);
+-  assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，等你決定");
++  assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，點進去看");
+   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
+   for (const t of [none, all]) {
+-    const s = JSON.stringify(t).replace("網站不對你的真錢做買賣建議", "");
++    const s = JSON.stringify(t);
+     assert.ok(!/買|賣/.test(s), s);
+   }
+ });
+@@ -127,8 +127,8 @@ test("市場首頁的今天卡、紅點、今天頁標題都用同一個 todayTo
+   assert.match(t, /\{\{ todo\.headline \}\}/);
+   const todo = read("frontend/src/todo.js");
+   assert.match(todo, /return todayTodo\(\{/);
+-  // 讀不到持倉時不算成「沒登記」
+-  assert.match(todo, /h\.status === "fulfilled" \? registerState/);
++  // 讀不到持倉時不算成「沒登記」，也不說「今天沒有要你看的事」（回 null，今天卡不顯示、紅點不變）
++  assert.match(todo, /h\.status !== "fulfilled"[^\n]*return null/);
+ });
+ 
+ // ---------- 持股：規則現在的狀態（協調者裁定擴大） ----------
+@@ -201,7 +201,7 @@ test("策略回測頁美股區：QQQ 標待你確認有沒有照做、QLD 說清
+ 
+ test("模擬帳戶：帳本切換日、不寫第幾輪只寫哪天開始和本金（12/22）、回測數字拿掉、成本說明照修正版", () => {
+   const v = read("frontend/src/views/PaperView.vue");
+-  assert.match(v, /acc\.ledger\?\.text/);
++  assert.match(v, /ledgerNoteOf\(acc\.value\)/);
+   assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
+   assert.doesNotMatch(v, /config\.round/);
+   assert.match(v, /\{\{ md\(started\) \}\} 開始・本金/);
+diff --git a/frontend/tests/site3.test.js b/frontend/tests/site3.test.js
+index 630894a..d956e8e 100644
+--- a/frontend/tests/site3.test.js
++++ b/frontend/tests/site3.test.js
+@@ -59,10 +59,9 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
+ 
+ test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
+   const paper = read("views/PaperView.vue"), today = read("views/TodayView.vue");
+-  assert.match(paper, /\["b3", "b5"\]/);
+-  assert.match(today, /v-for="x in decide\.items\.filter\(\(i\) => TODAY_KEYS\.includes\(i\.key\)\)"/);
+-  // 今天頁的「不是建議」只在副標講一次（試用回報：註記太多）
+-  assert.match(read("site.js"), /subline: "網站不對你的真錢做買賣建議/);
++  // 12/24（使用者又說註記太多）：模擬帳戶、今天頁不再放代定項目，內容在 config/site_notice.json；「不是買進建議」留在投入試算
++  for (const v of [paper, today]) assert.doesNotMatch(v, /decisionItem|decide\.items/);
++  assert.match(read("invest.js"), /這不是買進建議/);
+   assert.match(today.slice(today.indexOf("function markRegistered")), /ask\(dialog, registerDoneConfirm\(/);
+ });
+ 
+diff --git a/src/twswing/siteinfo.py b/src/twswing/siteinfo.py
+index 15371fb..0ccdce2 100644
+--- a/src/twswing/siteinfo.py
++++ b/src/twswing/siteinfo.py
+@@ -156,7 +156,6 @@ RESEARCH = {
+     "u1": {"market": "us", "text": "研究中，1 月跑：幾種美股 ETF 之間照過去一段時間的漲跌換著拿。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
+     "s4": {"market": "tw", "text": "研究中，1 月跑：挑月營收成長一個月比一個月快的股票。跑完、兩位審過，才決定要不要登記成模擬實驗。"},
+ }
+-US_CONFIRM_TEXT = "待你確認有沒有照做"
+ QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績 1 月起用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
+ 
+ 
+@@ -167,14 +166,14 @@ def research_rows(market: str) -> list[dict]:
+ 
+ def us_strategy_status(sid: str, main: bool, removed_note: str | None, experiment: dict | None) -> dict:
+     """美股回測表每一列的狀態（審查第 13 項）：
+-    - QQQ 200 日線（main）：狀態照登記是規則，但你有沒有照做還不知道（B6）→ 標「待你確認有沒有照做」，不寫「實際下單」。
++    - QQQ 200 日線（main）：狀態照登記是規則，不寫「實際下單」。有沒有照做不問（使用者 12/22）。
+     - QLD 波動度版：模擬實驗，但沒有網站模擬帳戶 → 寫清楚。
+     - TQQQ 波動度版：已移除，只留對照。
+     - *_bh：基準。"""
+     if removed_note:
+         return {"status": "removed", "removed_note": removed_note}
+     if main:
+-        return {"status": "live", "confirm": US_CONFIRM_TEXT}
++        return {"status": "live"}
+     if experiment is not None:
+         return {"status": "paper", "experiment": experiment, "note": QLD_NOTE if sid == "qld_vol" else ""}
+     if sid.endswith("_bh"):
+@@ -267,7 +266,7 @@ DECISION_LABELS = {
+     "b3": "兩位代定，你回來可以改",
+     "b4": "兩位代定，你回來可以改（不下載的話，6 月的判定會寫「無法判定」）",
+     "b5": "兩位代定，你回來可以改",
+-    "b6": "待你確認（先照較嚴的方式算是兩位代定，你回答後就照你的答案改）",
++    "b6": "兩位代定（先照較嚴的方式算），你回來可以改",
+     "c": "兩位代定，你回來可以改",
+     "alert": "兩位代定，跟著停損線走，你改停損線它就跟著改",
+     "money": "不是代定，是你說的",
+diff --git a/tests/test_r7_batch2.py b/tests/test_r7_batch2.py
+index 4808721..2ac8212 100644
+--- a/tests/test_r7_batch2.py
++++ b/tests/test_r7_batch2.py
+@@ -1,5 +1,5 @@
+ """第七輪網站第二批：前瞻檢查（佔位／讀檔）、模擬實驗期限（B1 12 個月）、持股只顯示規則狀態（不出買賣提醒）、
+-美股區（QQQ 待你確認、QLD 說明、U1／S4 研究中）、清掉已移除型態舊單、帳本切換日。
++美股區（QQQ 不問有沒有照做、QLD 說明、U1／S4 研究中）、清掉已移除型態舊單、帳本切換日。
+ 
+ 全部是純函式（twswing.forwardsite、twswing.siteinfo），不用 fastapi／sqlalchemy；
+ web 層本機 import 不了的，核對原始碼。
+@@ -281,7 +281,7 @@ def test_us_daily_summary_uses_rule_state():
+ 
+ def test_us_strategy_status():
+     q = siteinfo.us_strategy_status("qqq_200ma", True, None, None)
+-    assert q == {"status": "live", "confirm": "待你確認有沒有照做"}
++    assert q == {"status": "live"}  # 有沒有照做不問（使用者 12/22；網站上也沒有地方可以回答）
+     exp = fw.experiment("qld_vol", CFG)
+     qld = siteinfo.us_strategy_status("qld_vol", False, None, exp)
+     assert qld["status"] == "paper" and qld["experiment"]["until"] == "2027-06-17"
+diff --git a/tests/test_r7_site.py b/tests/test_r7_site.py
+index 53f1334..e99ffe4 100644
+--- a/tests/test_r7_site.py
++++ b/tests/test_r7_site.py
+@@ -186,7 +186,7 @@ def test_site_texts_match_v3_final_json_word_for_word():
+     assert "不對你的真錢做任何買賣或比例建議" in t["money"]
+     labels = {x["key"]: x["label"] for x in t["items"]}
+     assert labels["a3"] == "沒有代定" and labels["money"] == "不是代定，是你說的"
+-    assert labels["b6"].startswith("待你確認")
++    assert "待你確認" not in labels["b6"]  # 問了沒地方回答，只寫是代定的
+     assert all(labels[k].startswith("兩位代定") for k in ("a1", "a2", "b1", "b2", "b3", "b4", "b5", "c", "alert"))
+ 
+ 
+diff --git a/tests/test_us_web.py b/tests/test_us_web.py
+index d72fa6d..2e68d03 100644
+--- a/tests/test_us_web.py
++++ b/tests/test_us_web.py
+@@ -117,7 +117,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
+     # 期限照 config/forward_windows.json（QLD 照原登記：2027-06-18 美股休市，取 6/17）
+     assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-17"
+     assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
+-    assert st["qqq_200ma"]["status"] == "live" and st["qqq_200ma"]["confirm"] == "待你確認有沒有照做"
++    assert st["qqq_200ma"]["status"] == "live" and "confirm" not in st["qqq_200ma"]
+     assert st["spy_bh"]["status"] == "benchmark"
+     assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("研究中，1 月跑")
+     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]
