@@ -258,6 +258,9 @@ async function findStock() {
   const a = add.value;
   if (picked.value?.stock_id === a.stock_id) return a.stock_id;
   const s = await resolveStock(a.stock_id);
+  // 用名稱找到、但沒有收盤價：多半是同名的舊代號（已下市），問一次再存
+  const old = s && s.close == null && s.stock_id !== codeLike(a.stock_id);
+  if (old && !(await ask(dialog, `找到的是 ${s.stock_id} ${s.name}，網站沒有它的收盤價，可能已經下市。`, { yes: "就是這檔，加入", no: "回去改" }))) return "";
   if (s) { picked.value = s; return s.stock_id; }
   const code = codeLike(a.stock_id);
   if (!code) { msg.value = "找不到這檔，請從清單點一個"; return ""; }

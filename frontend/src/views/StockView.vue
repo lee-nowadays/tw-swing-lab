@@ -401,7 +401,7 @@ const watchCols = [
 .sline .bit { display: inline-block; }
 .summary > * { min-width: 0; }
 .rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 10px; min-width: 0; }
+.ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 7px; min-width: 0; }
 .ret .muted { font-size: var(--fs-micro); }
 .ret b { font-size: var(--fs-title); white-space: nowrap; }
 .chead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }

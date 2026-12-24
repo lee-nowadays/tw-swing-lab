@@ -36,3 +36,8 @@ test("只改均價時股數用最新的，不蓋掉別台剛加買的", () => {
   assert.match(save, /m\.value\.shares === old\.shares \? now\.shares/);
   assert.match(save, /sameDay/);
 });
+
+test("部位分析：合併過的列代號欄叫 id，不能用 stock_id（會印成空的）", () => {
+  const v = read("src/views/ExposureView.vue");
+  assert.doesNotMatch(v.slice(0, v.indexOf("<script setup>")), /\btw\.(some|filter|map)\([^\n]*h\.stock_id/);
+});

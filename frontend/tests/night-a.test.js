@@ -85,7 +85,7 @@ test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到�
   await assert.rejects(sendOnce(async () => { throw Object.assign(new Error("最多只有 500 股"), { status: 422 }); }, () => assert.fail("不用重讀")), /最多只有 500 股/);
   lost = false; // 這次真的沒存到
   const e1 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
-  assert.equal(failText(e1), "沒存成功：502");
+  assert.equal(failText(e1), "沒存成功：網站後端沒回應，等一下再試");
   down = true;
   const e2 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
   assert.match(failText(e2), /不確定有沒有存到/);

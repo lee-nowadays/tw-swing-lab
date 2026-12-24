@@ -297,7 +297,7 @@ def test_research_rows():
     us, tw = siteinfo.research_rows("us"), siteinfo.research_rows("tw")
     assert [r["id"] for r in us] == ["u1"] and [r["id"] for r in tw] == ["s4"]
     for r in us + tw:
-        assert r["status"] == "research" and r["text"].startswith("研究中，1 月跑") and r["name"]
+        assert r["status"] == "research" and r["text"].startswith("1 月跑") and r["name"]
         assert "%" not in r["text"]
     assert 'siteinfo.research_rows("tw")' in API[API.index("def list_portfolios("):API.index("def portfolio_detail(")]
 

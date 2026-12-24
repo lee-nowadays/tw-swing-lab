@@ -210,7 +210,7 @@ const saveMatch = () => run("", { ...m.value, date: entries.value.length ? null 
   }
   const body = { shares: m.value.shares === old.shares ? now.shares : m.value.shares,
     cost: (m.value.cost ?? null) === old.cost ? now.cost ?? null : m.value.cost ?? null };
-  if (!entries.value.length) body.bought_on = m.value.bought_on;
+  if (!entries.value.length) body.bought_on = m.value.bought_on === old.bought_on ? now.bought_on || null : m.value.bought_on;
   // 這個重按也不會變兩份，但要分得出其實有沒有存到
   take(await sendOnce(() => api.put(`/holdings/${props.holding.id}/match`, body), async () => {
     const h = (await readNow("/holdings")).find((x) => x.id === props.holding.id);

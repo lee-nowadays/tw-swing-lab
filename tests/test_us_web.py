@@ -119,7 +119,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
     assert st["qqq_200ma"]["status"] == "live" and "confirm" not in st["qqq_200ma"]
     assert st["spy_bh"]["status"] == "benchmark"
-    assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("研究中，1 月跑")
+    assert [r["id"] for r in d["research"]] == ["u1"] and d["research"][0]["text"].startswith("1 月跑")
     assert d["history"][-1]["ma200"] > d["history"][-1]["qqq"]
     ch = c.get("/api/chart/qqq", headers=h).json()
     assert ch["stock_id"] == "QQQ" and "ma20" in ch["bars"][-1]

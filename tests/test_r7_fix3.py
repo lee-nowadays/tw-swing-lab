@@ -45,7 +45,7 @@ def test_qqq_rule_never_needs_user_and_etf_says_what_to_decide():
     assert q["needs_user"] is False and "只報告" in q["state_text"]
     e = fw.rule_row("etf", {"needs_user": True})
     assert e["needs_user"] is True and "不是叫你買賣" in e["text"]
-    assert "先當作你有照做來算" in fw.RULE_TEXT["qqq_200ma"]
+    assert "不會變成正式事件" in fw.RULE_TEXT["qqq_200ma"]
 
 
 def test_leveraged_holdings_not_told_rule_holds_them():

@@ -26,10 +26,14 @@ const router = createRouter({
 });
 
 // 換新版後，還開著的舊畫面點沒開過的頁：檔名已經變了，抓不到就整頁重新打開那一頁（一分鐘內只試一次，免得一直重來）
-router.onError((e, to) => {
+router.onError(async (e, to) => {
   if (!navigator.onLine || !/import|module|preload|MIME/i.test(e?.message || "")) return;
   const last = Number(sessionStorage.getItem("reopened") || 0);
   if (Date.now() - last < 60000) return;
+  // 先問網站現在是哪一版：連不上、或還是這一版（只是訊號斷一下），就留在原來的畫面；一開始就空白的才重開
+  const mine = document.querySelector("script[type=module][src]")?.getAttribute("src") || "";
+  const html = await fetch("/", { cache: "no-store" }).then((r) => (r.ok ? r.text() : null), () => null);
+  if (html == null || (html.includes(mine) && router.currentRoute.value.matched.length)) return;
   sessionStorage.setItem("reopened", String(Date.now()));
   location.assign(to.fullPath);
 });
