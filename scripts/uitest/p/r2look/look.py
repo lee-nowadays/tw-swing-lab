@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import BAD, ETF3, OK, body, seed  # noqa: E402
 from kit import main_text, run_all  # noqa: E402
-from walk import NOCOST  # noqa: E402
+from sheet5 import NOCOST  # noqa: E402
 
 N4 = ("我的自選", "電腦新增的長名字組", "高股息觀察名單", "半導體設備")
 SETS = {1: ("我的自選",), 3: ("我的自選", "觀察中", "ETF"), 4: N4, 6: N4 + ("美股", "等跌深再看的幾檔")}

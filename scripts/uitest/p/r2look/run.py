@@ -23,4 +23,4 @@ if S == "old":
         e.stop()
     os._exit(0)
 for s in S.split("+"):
-    subprocess.call([sys.executable, str(HERE / {"walk": "walk.py", "pairs": "check.py", "look": "look.py", "last": "last.py"}[s]), sys.argv[1], str(out if "+" not in S else out / s)])
+    subprocess.call([sys.executable, str(HERE / {"walk": "sheet5.py", "pairs": "check.py", "look": "look.py", "last": "last.py"}[s]), sys.argv[1], str(out if "+" not in S else out / s)])
