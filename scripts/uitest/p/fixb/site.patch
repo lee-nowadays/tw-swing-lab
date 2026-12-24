@@ -88,7 +88,7 @@ index 132c7d8..98f1615 100644
 +.waking.warn { color: var(--warn); }
  </style>
 diff --git a/frontend/src/api.js b/frontend/src/api.js
-index c8b3170..2217c2a 100644
+index c8b3170..34e9027 100644
 --- a/frontend/src/api.js
 +++ b/frontend/src/api.js
 @@ -1,33 +1,49 @@
@@ -155,7 +155,7 @@ index c8b3170..2217c2a 100644
  const KEY = (p) => `api:${p}`;
  const resets = [];
  export const onFresh = (fn) => resets.push(fn);
-@@ -35,47 +51,83 @@ export function resetCaches() { resets.forEach((fn) => { try { fn(); } catch { /
+@@ -35,47 +51,84 @@ export function resetCaches() { resets.forEach((fn) => { try { fn(); } catch { /
  // 從背景回來很久：後端多半又睡了，讓主要頁面再先給上次的數字（審查 12/23）
  export function markAsleep() { awake = false; }
  let awake = false;
@@ -225,7 +225,8 @@ index c8b3170..2217c2a 100644
 +  const done = (r) => { note(p, r.at); return r.data; };
 +  const x = awake ? null : saved(p);
 +  if (!x) return net.then(done);
-+  const timer = new Promise((resolve) => setTimeout(() => resolve(null), WAIT_MS));
++  // 已經知道後端在睡就不用每個都再等一次
++  const timer = new Promise((resolve) => setTimeout(() => resolve(null), live.waking ? 0 : WAIT_MS));
    return Promise.race([net, timer]).then((r) => {
 -    if (r !== "timeout") return r;
 -    live.waking = true;
@@ -550,7 +551,7 @@ index 9958512..5191aa8 100644
 -  show();
  }
 diff --git a/frontend/src/settings.js b/frontend/src/settings.js
-index d9888fe..f76b572 100644
+index d9888fe..d0ef549 100644
 --- a/frontend/src/settings.js
 +++ b/frontend/src/settings.js
 @@ -17,7 +17,11 @@ const DEFAULTS = { capital: null, capital_us: null, stage4: true, fee_discount:
@@ -586,12 +587,14 @@ index d9888fe..f76b572 100644
  function apply(server, migrate) {
    const local = readLocal();
    const merged = { ...DEFAULTS };
-@@ -63,47 +76,79 @@ function apply(server, migrate) {
+@@ -63,47 +76,81 @@ function apply(server, migrate) {
    for (const k of dirty) merged[k] = k in localEdits ? localEdits[k] : merged[k];
    lastServer = Object.fromEntries(KEYS.map((k) => [k, JSON.stringify(k in server ? server[k] : merged[k])]));
    for (const k of dirty) lastServer[k] = undefined;
 -  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, error: "" });
 +  Object.assign(settings, Object.fromEntries(KEYS.map((k) => [k, merged[k]])), { synced: true, known: true, error: "" });
++  // 值和預設一樣時下面的 watch 不會動，這裡要自己存，下次打開才知道這台讀過（known）
++  try { localStorage.setItem("settings", JSON.stringify(pick())); } catch { /* 略過 */ }
 +  keepUnsaved();
    if (dirty.size) schedule();
  }
@@ -785,9 +788,18 @@ index e6046d6..2a42cc3 100644
  .list { padding: 0 16px; }
  .item { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
 diff --git a/frontend/src/views/PaperView.vue b/frontend/src/views/PaperView.vue
-index 6c2d292..1d007e1 100644
+index 6c2d292..705bc7e 100644
 --- a/frontend/src/views/PaperView.vue
 +++ b/frontend/src/views/PaperView.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <MeTabs />
+   <Loading v-if="loading" />
+-  <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
++  <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
+   <div v-else class="paper">
+     <header class="head">
+       <h1>模擬帳戶</h1>
 @@ -10,7 +10,6 @@
  
      <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
@@ -966,28 +978,39 @@ index 6c2d292..1d007e1 100644
  .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
  .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
  .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
-@@ -352,7 +342,7 @@ onMounted(() => {
+@@ -352,9 +342,9 @@ onMounted(() => {
  .late { font-size: var(--fs-micro); white-space: nowrap; }
  .stbl tr.sel td { font-weight: 600; }
  .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 -.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; min-width: 120px; text-align: left; }
-+.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; text-align: left; }
++.plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }
  .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
- .plans .pn { font-size: var(--fs-small); white-space: nowrap; }
+-.plans .pn { font-size: var(--fs-small); white-space: nowrap; }
++.plans .pn { font-size: var(--fs-small); }
  .plans .num { font-size: var(--fs-small); }
-@@ -383,7 +373,6 @@ onMounted(() => {
+ .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+ .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+@@ -382,8 +372,7 @@ onMounted(() => {
+ .small { font-size: var(--fs-small); }
  .how summary { cursor: pointer; font-weight: 600; }
  .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
- .twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
+-.twin { font-size: var(--fs-micro); color: var(--muted); white-space: nowrap; }
 -.twin-note { font-size: var(--fs-small); }
++.twin { font-size: var(--fs-micro); color: var(--muted); }
  .day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
  .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
  </style>
 diff --git a/frontend/src/views/TodayView.vue b/frontend/src/views/TodayView.vue
-index 08a765a..38c7913 100644
+index 08a765a..8913a69 100644
 --- a/frontend/src/views/TodayView.vue
 +++ b/frontend/src/views/TodayView.vue
-@@ -6,7 +6,6 @@
+@@ -1,12 +1,11 @@
+ <template>
+   <MeTabs />
+   <Loading v-if="loading" />
+-  <div v-else-if="error" class="card error">讀不到資料：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
++  <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
+   <template v-else>
      <!-- 一句話：今天有沒有要你看的事（site.js todayTodo；市場首頁的今天卡、「我的」紅點同一套） -->
      <header class="verdict">
        <h1>{{ todo.headline }}</h1>
@@ -1126,7 +1149,7 @@ index 08a765a..38c7913 100644
  const tradesFailed = ref("");
  const forwardNeeds = ref(0);
  
-@@ -251,33 +235,21 @@ const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v)
+@@ -251,34 +235,22 @@ const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v)
  // 配法唯讀：網站上不能再選（比例 1 月由使用者選，問卷第 5 題）
  const plan = computed(() => planKey(settings.plan));
  const planNow = computed(() => planInfo(settings.plan, data.value?.plan_names || {}, settings.plan_note));
@@ -1158,13 +1181,15 @@ index 08a765a..38c7913 100644
 -  trades.value = tr.status === "fulfilled" ? tr.value : [];
 -  // 讀不到賣出紀錄：已經賣掉的合計先不算
 -  tradesFailed.value = tr.status !== "fulfilled" ? tr.reason.message : "";
+-  if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
 +  // 賣出紀錄和設定晚一點到就晚一點補，不擋住畫面；讀不到賣出紀錄：已經賣掉的合計先不算
 +  api.get("/trades").then((x) => { trades.value = x; tradesFailed.value = ""; }).catch((e) => { tradesFailed.value = e.message; });
 +  const st = loadSettings(fresh);
 +  const [t, h] = await Promise.allSettled([getToday(fresh), api.get("/holdings"), settings.known ? null : st]);
-   if (t.status === "fulfilled") data.value = t.value; else error.value = t.reason.message;
++  if (t.status === "fulfilled") data.value = t.value; else error.value = `讀不到資料：${t.reason.message}`;
    // 讀不到持倉時不能當成空手（會被當成「還沒登記」）
    if (h.status === "fulfilled") holdings.value = h.value;
+   else if (!error.value) error.value = `讀不到你的持倉（${h.reason.message}）`;
 @@ -325,6 +297,7 @@ const notes = computed(() => [...(data.value?.health?.notes || []), ...(data.val
  
  // ---------- 持倉 ----------
