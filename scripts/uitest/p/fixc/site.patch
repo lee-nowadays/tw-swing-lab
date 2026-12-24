@@ -304,7 +304,7 @@ index afd4dfc..1cfc505 100644
  </style>
 diff --git a/frontend/src/components/market/TabBar.vue b/frontend/src/components/market/TabBar.vue
 new file mode 100644
-index 0000000..311d00e
+index 0000000..65f04fe
 --- /dev/null
 +++ b/frontend/src/components/market/TabBar.vue
 @@ -0,0 +1,45 @@
@@ -344,7 +344,7 @@ index 0000000..311d00e
 +});
 +onUnmounted(() => ro && ro.disconnect());
 +// 數量晚一點才讀到，後面的分頁會往右移，底線要跟著量一次
-+watch(() => props.tabs.map((t) => t[2]).join(), () => nextTick(() => inst.value?.syncBarPosition()));
++watch(() => props.tabs.map((t) => t[2]).join(), () => nextTick(() => { inst.value?.syncBarPosition(); if (box) reveal("auto"); }));
 +watch(() => props.value, () => nextTick(() => box && reveal("smooth")));
 +</script>
 +
