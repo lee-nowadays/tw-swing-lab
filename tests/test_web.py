@@ -531,6 +531,55 @@ def test_run_fills_missed_days_then_skips(engine, tmp_path):
     assert [c[0] for c in again.calls] == ["2026-12-18"]
 
 
+def test_late_run_counts_as_the_night_before(engine, tmp_path, monkeypatch):
+    """GitHub 過了午夜才跑（12/19 01:28）：補的是 12/18，算完整；注意股名單每次執行都會看。"""
+    from datetime import datetime, timedelta, timezone
+    eng = copy_engine(engine, tmp_path)
+    seen = []
+    monkeypatch.setattr(daily, "update_attention", lambda e, hol, http=None: seen.append(daily.last_market_day(e)))
+    late = datetime(2026, 12, 19, 1, 28, tzinfo=timezone(timedelta(hours=8)))
+    fetch = FakeFetch()
+    monkeypatch.setattr(daily, "_push", lambda *a: pytest.fail("半夜不推播"))
+    monkeypatch.setattr(sources.Http, "json", lambda self, url: (_ for _ in ()).throw(RuntimeError("測試不連網")))
+    assert daily.run(engine=eng, fetch=fetch, now=late) in (0, 1)  # 其他附帶步驟沒網路，會記成錯誤
+    assert [c[0] for c in fetch.calls] == ["2026-12-17", "2026-12-18"]
+    assert db.get_kv(eng, "last_run")["date"] == "2026-12-18"
+    assert seen == ["2026-12-18"]
+    db.set_kv(eng, "last_run", {**db.get_kv(eng, "last_run"), "complete": True})
+    again = FakeFetch()
+    assert daily.run(engine=eng, fetch=again, now=late) == 0
+    assert again.calls == [] and seen == ["2026-12-18"] * 2  # 已完整更新：不重跑，名單還是看一次
+
+
+def test_attention_status_on_picks_and_stock_page(engine, tmp_path, monkeypatch):
+    from twswing.web import attention
+    eng = copy_engine(engine, tmp_path)
+    ids = list(db.read_df(eng, select(db.stocks.c.stock_id).where(db.stocks.c.is_common)
+                          .order_by(db.stocks.c.stock_id))["stock_id"][:2])
+    with eng.begin() as conn:
+        conn.execute(db.picks.delete().where(db.picks.c.date == "2026-12-16"))
+    base = {"date": "2026-12-16", "kind": "stock", "pattern": "breakout", "close": 10.0, "stop": 9.0, "reason": "x"}
+    db.upsert(eng, db.picks, [{**base, "stock_id": s, "rank": k} for k, s in enumerate(ids, 1)])
+    monkeypatch.setattr(api, "_engine", eng)
+    monkeypatch.setenv("API_KEY", "secret")
+    c, h = TestClient(api.app), {"X-Api-Key": "secret"}
+
+    def got():
+        t = {p["stock_id"]: p for p in c.get("/api/today", headers=h).json()["picks"] if p["kind"] == "stock"}
+        out = [(t[s]["attention_status"], t[s]["attention"]) for s in ids]
+        page = c.get(f"/api/stock/{ids[0]}", headers=h)
+        if page.status_code == 200:
+            assert (page.json()["attention_status"], page.json()["attention"]) == out[0]
+        return out
+    assert got() == [("unknown", attention.UNKNOWN_TEXT)] * 2  # 沒抓過名單：不知道，不是沒有
+    lists = {n: {} for n in attention.LISTS}
+    lists["twse_notice"] = {ids[0]: {"kind": "notice", "until": None, "text": "x"}}
+    at = "2026-12-16T22:00:00+08:00"
+    db.set_kv(eng, attention.KV_KEY, {"date": "2026-12-16", "lists": lists, "got": {n: at for n in lists}})
+    a, b = got()
+    assert a[0] == "listed" and a[1].startswith("注意股") and b == ("clear", None)
+
+
 def test_incomplete_day_holds_accounts_until_filled(engine, tmp_path):
     eng = copy_engine(engine, tmp_path)
     before = accounts(eng)

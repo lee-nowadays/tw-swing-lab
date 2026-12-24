@@ -35,7 +35,7 @@
         </header>
 
         <StaleNote :date="D.date" what="這檔的資料" />
-        <p v-if="D.attention" class="attn small">{{ D.attention }}</p>
+        <p v-if="D.attention" class="attn small" :class="{ unknown: D.attention_status === 'unknown' }">{{ D.attention }}</p>
 
         <div class="summary">
           <!-- 你持有這檔：市值和賺賠大字，股數和成本小字（使用者 12/22：個股頁先看到自己的） -->
@@ -395,4 +395,5 @@ const watchCols = [
 .sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
 .sec h3 { margin: 0 0 6px; }
 .attn { margin: 4px 0 0; color: var(--warn, #d29922); }
+.attn.unknown { color: var(--muted, #8b949e); }
 </style>

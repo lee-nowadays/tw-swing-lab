@@ -15,6 +15,7 @@ export const TW_CLOSED = [
 
 const READY_HOUR = 20; // 和後端 trading_calendar.TW_READY 一樣：台北 20:00 以後應該要有當天的資料
 const STATUS_TEXT = { live: "實際下單", paper: "模擬實驗" };
+const WARNING_UNKNOWN = "注意股、處置股名單還沒收齊，不確定這檔有沒有被列入";
 const NOTE = "這是網站照規則算出的候選，不是買進建議。停損價是規則用的，收盤跌破才算。";
 
 const shift = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -68,7 +69,9 @@ export function buildPicks(today, freshness, now = new Date()) {
   }));
   out.picks = known.map((p) => ({
     rank: p.rank, code: p.stock_id, name: p.name ?? "", reason: p.reason, close: p.close ?? null, stop: p.stop ?? null,
-    warning: p.attention ?? null,
+    // listed＝被列入注意股或處置股；clear＝查過沒有；unknown＝名單沒收齊，不能當成沒有
+    warning: p.attention ?? (p.attention_status === "clear" ? null : WARNING_UNKNOWN),
+    warning_status: p.attention_status ?? (p.attention ? "listed" : "unknown"),
   }));
   if (!out.picks.length) return stop("no_picks", `照 ${md(dataDate)} 收盤算，沒有符合規則的股票。`);
   out.message = `照 ${md(dataDate)} 收盤算，${md(out.for_date)} 有 ${out.picks.length} 檔候選。`;

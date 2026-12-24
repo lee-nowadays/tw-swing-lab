@@ -28,7 +28,8 @@
 | `incomplete` | 那天的資料沒收齊 |
 | `unavailable` | 後端還在醒來或讀不到，等 30 秒再叫一次 |
 
-`picks` 每檔有 `rank`、`code`、`name`、`reason`、`close`、`stop`、`warning`（注意股、處置股才有）。
+`picks` 每檔有 `rank`、`code`、`name`、`reason`、`close`、`stop`、`warning`、`warning_status`。
+`warning_status`：`listed`＝被列入注意股或處置股、`clear`＝查過沒有、`unknown`＝交易所名單沒收齊，不能當成沒有。
 只用這個工具時不需要 `GITHUB_TOKEN`，那把只有 `run_daily_update` 和 `get_update_status` 會用。
 
 ## 設定步驟
