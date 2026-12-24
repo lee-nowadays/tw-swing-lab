@@ -99,9 +99,9 @@ jobs:
             python "$T/holdings_walk.py" "http://127.0.0.1:$3" "$O" "$1" | tee "$O/$1.txt" || true
             tail -30 "$1.log" > "$O/$1-server.log"
           }
-          run before origin/main 8001
+          run before origin/main 8001 &
           if git rev-parse -q --verify origin/r29-holdings; then
-            run after origin/r29-holdings 8002
+            sleep 5; run after origin/r29-holdings 8002; wait %1 || true
             (cd ../after/frontend && npm test 2>&1 | grep -E "^not ok|^# (tests|pass|fail)") | tee "$O/frontend-tests.txt"
             # 已登記的資料改版前後一樣嗎
             P() { PYTHONPATH="$PWD/../$1/src" python scripts/uitest/holdings_preserve.py "$2" "$3" "$4"; }
