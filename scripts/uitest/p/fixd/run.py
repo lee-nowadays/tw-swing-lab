@@ -73,6 +73,20 @@ for sz in ALL:
         w.attempt(p, "點第三組", lambda: (p.locator(".ports button.prow").nth(2).click(), time.sleep(1), w.shot(p, "details-pick3", False), p.evaluate("() => { const r = document.querySelector('.detail').getBoundingClientRect(); return [Math.round(r.top), innerHeight]; }"))[-1])
         w.attempt(p, "全部展開", lambda: (p.evaluate("() => document.querySelectorAll('main details').forEach((d) => { d.open = true; })"), time.sleep(0.3), w.shot(p, "details-open"), w.text(p))[-1])
 
+with w.page("phone") as p:
+    def led(tab):
+        w.go(p, "/holdings")
+        p.locator(".head1").first.click()
+        time.sleep(0.8)
+        p.locator(".modes .n-tabs-tab", has_text=tab).click()
+        time.sleep(0.4)
+        w.shot(p, "ledger-" + tab)
+        return p.evaluate(TAP)
+    for t in ("加買", "賣出", "其他"):
+        w.attempt(p, "可點高度 持倉 " + t, lambda t=t: led(t))
+    w.attempt(p, "可點高度 今天更多", lambda: (w.go(p, "/today"), p.locator(".more > summary").click(), time.sleep(0.3), w.shot(p, "today-more"), p.evaluate(TAP))[-1])
+    w.attempt(p, "可點高度 自選", lambda: (w.go(p, "/screen?p=watch"), w.shot(p, "watch", False), p.evaluate(TAP))[-1])
+
 # 失敗與快速切換
 for sz in ("phone", "desktop"):
     with w.page(sz) as p:
