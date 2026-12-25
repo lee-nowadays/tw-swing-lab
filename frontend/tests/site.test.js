@@ -108,9 +108,12 @@ test("今天頁（.vue）沒有任何買賣卡的程式：沒有要買、要賣�
   }
   // 持股只顯示規則的狀態（後端 holding_rules；舊後端的 alerts 也轉成狀態）
   assert.match(script, /holdingRuleCards\(data\.value\?\.holding_rules, data\.value\?\.alerts\)/);
-  assert.match(script, /usRuleCard\(/);
-  // 試用回報（12/22）：「不是建議」只在今天頁副標講一次，規則卡不再各寫一句
-  assert.doesNotMatch(v, /\{\{ usRule\.note \}\}/);
+  // QQQ 規則和美股持股在美股那一邊（UsToday），一樣只寫狀態
+  const u = read("frontend/src/components/UsToday.vue");
+  assert.match(v, /<UsToday v-if="market\.us" \/>/);
+  assert.match(u, /usRuleCard\(/);
+  assert.match(u, /holdingRuleCards\(T\.value\.holding_rules, T\.value\.alerts\)/);
+  assert.doesNotMatch(u, /我買了|我賣了|要買|要賣|該賣|chip sell|chip buy/);
   // 規則狀態卡和代定清單有接上
   assert.match(script, /etfRuleCard\(data\.value\?\.etf_rule/);
   assert.doesNotMatch(v, /\{\{ rule\.note \}\}/);

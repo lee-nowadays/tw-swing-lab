@@ -7,7 +7,7 @@
       <div class="d">{{ rows.length }} 檔<template v-if="total">・最大一檔占 {{ N(rows[0].w, 0) }}%</template></div></div>
     <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(t?.pnl)">{{ t?.ret == null ? "—" : signedMoney(t.pnl, "US$") }}</div>
       <div class="d"><span v-if="t?.ret != null" :class="cls(t.ret)">{{ S(t.ret * 100, 1) }}%</span>{{ t ? gapsText(t) : "" }}（沒算匯率）</div></div>
-    <div class="tile"><div class="k">標普 500 跌 10%</div><div class="v">{{ beta.v == null ? "—" : `約 ${beta.v >= 0 ? "−" : "+"}${moneyIn(Math.abs(beta.v) * covered * 0.1, "US$")}` }}</div>
+    <div class="tile"><div class="k">標普 500 跌 10%，大約</div><div class="v">{{ beta.v == null ? "—" : signedMoney(-beta.v * covered * 0.1, "US$") }}</div>
       <div class="d">照各檔 Beta 估，合起來 {{ N(beta.v, 2) }}{{ lacking(beta) }}</div></div>
     <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ vol.v == null ? "—" : `${N(vol.v, 0)}%` }}</div>
       <div class="d">各檔波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(vol) }}</div></div>

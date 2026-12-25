@@ -13,7 +13,7 @@ export function usHeadline(ret, above50) {
   const up = ret >= 0, flat = Math.abs(ret) < 0.05, few = above50 < 50;
   const move = flat ? "標普 500 幾乎沒動" : `標普 500 ${up ? "漲" : "跌"} ${N(Math.abs(ret), 1)}%`;
   const turn = !flat && up === few ? "但" : ""; // 漲了但多數還弱、跌了但多數還強
-  return `${move}，${turn}${few ? "只有 " : ""}${N(above50, 0)}% 的成分股站上 50 日線`;
+  return `${move}，${turn}${few ? "只有 " : turn ? " " : ""}${N(above50, 0)}% 的成分股站上 50 日線`;
 }
 
 // 10 年減 2 年公債殖利率（百分點）；其中一個沒有就空著

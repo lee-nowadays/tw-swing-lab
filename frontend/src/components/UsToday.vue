@@ -75,7 +75,7 @@ const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_hol
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
 const mine = computed(() => holdingRuleCards(T.value.holding_rules, T.value.alerts).filter((r) => r.market === "us"));
 const last = (v) => v?.at(-1);
-const B = computed(() => { const d = board.value; return d ? `${usHeadline(d.lines?.["^GSPC"]?.ret1, last(d.breadth?.above50))}（${md(d.date)}）。` : ""; });
+const B = computed(() => { const d = board.value; return d ? `${usHeadline(d.indexes?.["^GSPC"]?.ret1 ?? d.lines?.SPY?.ret1, last(d.breadth?.above50))}（${md(d.date)}）。` : ""; });
 </script>
 
 <style scoped>
