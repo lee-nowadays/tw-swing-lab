@@ -64,3 +64,11 @@ test("面板：明細不會被壓扁；上一件事的回報不蓋在下一個�
   assert.match(read("components/holdings/EntryEdit.vue"), /book\.logs\[h\.id\]\?\.entries \|\| was/);
   assert.match(read("components/DateField.vue"), /if \(open\.value\) cal\.value\?\.focus\(/);
 });
+
+test("照券商改＋賣掉了：均價那格沒動時，試算用賣掉之後的均價，和存進去的一樣", async () => {
+  const { readFileSync } = await import("node:fs");
+  const form = readFileSync(new URL("../src/components/holdings/RecordForm.vue", import.meta.url), "utf8");
+  assert.match(form, /n\.price === h\.value\.cost && sold\.h \? \{ price: sold\.h\.cost \}/);
+  const card = readFileSync(new URL("../src/components/holdings/SaleCard.vue", import.meta.url), "utf8");
+  assert.match(card, /await undoSale\(t\);\s+await book\.reload\(book\.held\(/);
+});

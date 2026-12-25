@@ -38,7 +38,7 @@ async function del() {
   err.value = "";
   try {
     const r = await undoSale(t);
-    await book.reload();
+    await book.reload(book.held({ stock_id: t.stock_id })?.id); // 明細也要重讀，下一筆的試算才會對
     const h = book.held({ stock_id: t.stock_id });
     say(`${r.text}${h ? `${label(h)} ${nowText(book.snap(h))}` : ""}`);
     emit("close");

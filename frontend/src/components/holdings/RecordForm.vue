@@ -99,7 +99,9 @@ function guess(n) {
     return book.tryIt(was, { kind: props.kind, ...n, shares, ...(hasDate.value ? {} : { date: undefined }) });
   }
   const sold = book.tryIt(was, { kind: "sell", ...n.sold });
-  return { ...book.tryIt(sold, { kind: "match", ...n, ...(hasDate.value ? {} : { date: undefined }) }), sale: sold.sale };
+  // 均價那格沒動＝照賣掉之後的均價（補記以前的賣出時，均價會跟著變），和真的存進去的一樣
+  const same = n.price === h.value.cost && sold.h ? { price: sold.h.cost } : {};
+  return { ...book.tryIt(sold, { kind: "match", ...n, ...same, ...(hasDate.value ? {} : { date: undefined }) }), sale: sold.sale };
 }
 const asSnap = (r) => ({ shares: r.h?.shares || 0, cost: r.h?.cost ?? null, dividends: r.dividends });
 const preview = computed(() => {
