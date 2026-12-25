@@ -153,3 +153,26 @@ def test_signed_row_after_halt_still_uses_true_reference(mark, change, close):
     d = s.fetch_exchange(DAY, halted_prev(**{"2722": 20.0}), Http([row]), PREV)
     assert dict(zip(d.actions["stock_id"], d.actions["after_price"])) == {"2722": 40.0}
     assert d.notes == []
+
+
+@pytest.mark.parametrize("url,bad,missing", [
+    ("t187ap05_L", {"stat": "系統維護中"}, []),
+    ("t187ap05_O", [{"公司代號": "1101", "資料年月": "115/11", "營業收入-當月營收": "1"}], []),
+    ("MI_5MINS_HIST", [], []),
+    ("afterTrading/otc", [], ["上櫃行情"]),
+    ("T86", [], ["上市法人"]),
+    ("insti/dailyTrade", [], ["上櫃法人"]),
+    ("TWT49U", [], ["上市除權息"]),
+    ("exDailyQ", [], ["上櫃除權息"]),
+])
+def test_wrong_shape_from_side_source_keeps_the_day(url, bad, missing):
+    """旁邊的來源改了格式：只少那一份，不能整天丟掉改用 FinMind。"""
+    d = s.fetch_exchange(DAY, {}, Http(over={url: bad}))
+    assert d.source == "exchange" and d.missing == missing and len(d.notes) == 1
+    p = d.prices.set_index("stock_id")
+    assert p.loc["0050", "close"] == 86.5 and p.loc["TAIEX", "close"] == 36866.52
+
+
+def test_wrong_shape_from_main_source_still_falls_back():
+    with pytest.raises(Exception):
+        s.fetch_exchange(DAY, {}, Http(over={"MI_INDEX": []}))

@@ -398,6 +398,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     twse = parse_twse_quotes(mi_index, day)
     if twse.empty or "TAIEX" not in set(twse["stock_id"]):
         return DayData(day, pd.DataFrame(), source="exchange", notes=["上市行情沒有資料（休市或還沒公布）"])
+    # 下面每個來源各自抓、各自解析；格式變了（不只是連不上）也只少那一份，不能讓整天的好資料改用 FinMind
     notes, missing = [], []
     try:
         indices = parse_twse_indices(mi_index, day)
@@ -410,12 +411,12 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
         if ohlc and ohlc["close"]:
             twse.loc[twse["stock_id"] == "TAIEX", ["open", "high", "low", "close"]] = [
                 ohlc["open"], ohlc["high"], ohlc["low"], ohlc["close"]]
-    except RuntimeError as exc:
-        notes.append(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"加權指數開高低沒抓到：{exc}")
     try:
         tpex = parse_tpex_quotes(http.json(
             f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), day)
-    except RuntimeError as exc:
+    except Exception as exc:  # noqa: BLE001
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")
     if tpex.empty:
@@ -432,7 +433,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     ):
         try:
             part = parser(http.json(url), day)
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"法人資料失敗：{exc}")
             part = pd.DataFrame()
         if part.empty:
@@ -444,7 +445,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     for url in REVENUE_URLS:
         try:
             rev.append(parse_revenue(http.json(url)))
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"月營收失敗：{exc}")
     rev = [r for r in rev if not r.empty]
     revenue = pd.concat(rev, ignore_index=True) if rev else pd.DataFrame()
@@ -457,7 +458,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     ):
         try:
             exright.append(parse_exright(http.json(url), day))
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"除權息資料失敗：{exc}")
             missing.append(label)  # 參考價推的代替不了這張表（除息當天常常不比價），標成不完整、之後重抓
     actions = pd.concat(exright, ignore_index=True) if exright else pd.DataFrame()
