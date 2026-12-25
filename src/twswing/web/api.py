@@ -436,6 +436,21 @@ def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     return out
 
 
+def cost_partial(e) -> set[int]:
+    """有轉入（或買進）沒填均價的持倉：登記的均價還是舊的，不是全部股數的。只給網頁提醒用，數字不動。"""
+    en = db.holding_entries
+    blank = select(en.c.holding_id).where(en.c.price.is_(None)).where(en.c.kind.in_(("open", "buy", "transfer_in")))
+    out = set()
+    with e.connect() as conn:
+        for hid in conn.execute(blank.distinct()).scalars().all():
+            try:
+                if not ledger.derive(entry_rows(conn, hid))["cost_known"]:
+                    out.add(hid)
+            except ValueError:  # 明細對不起來：點開那一檔會說
+                pass
+    return out
+
+
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
 def list_holdings():
     e = engine()
@@ -455,7 +470,9 @@ def list_holdings():
         last = pd.concat([last, ul.groupby("stock_id").last()])
         names_us = us_names(e)
     out = records(h.drop(columns=["created_at"], errors="ignore"))
+    partial = cost_partial(e)
     for row in out:
+        row["cost_known"] = row["cost"] is not None and row["id"] not in partial
         row["market"] = "us" if db.is_us(row["stock_id"]) else "tw"
         if row["market"] == "us":
             row["name"] = names_us.get(row["stock_id"], "")

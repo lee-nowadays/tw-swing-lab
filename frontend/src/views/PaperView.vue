@@ -15,9 +15,11 @@
         <label>從哪天開始
           <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
             :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
-        <label>本金
+        <label v-bind="capEnter">本金
           <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
-            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"><template #prefix>NT$</template></NInputNumber></label>
+            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"
+            @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
+          <span v-if="capBad" class="error">看不懂，沒有改</span></label>
         <div class="setbtns">
           <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
           <NButton @click="setupOpen = false">取消</NButton>
@@ -102,7 +104,7 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線：{{ acc.name }}　灰線：一直拿 0050</div>
+          <div class="muted small">藍線：{{ acc.name }}<template v-if="series.length > 1">　灰線：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ md(acc.started_on) }} 算起）</template></template></div>
           <LineChart :series="series" :height="200" money />
         </div>
       </template>
@@ -205,8 +207,8 @@ import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
-import { accountRows, benchReturn, ledgerNoteOf } from "../paper.js";
-import { trackEditing } from "../fields.js";
+import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
+import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
 
@@ -236,9 +238,9 @@ const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.
 const series = computed(() => {
   const a = acc.value?.curve || [];
   if (a.length < 2) return [];
-  const b = bench.value?.curve || [];
+  const b = benchCurve(acc.value, bench.value);
   return [
-    { name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) },
+    ...(b.length ? [{ name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) }] : []),
     { name: acc.value.name, color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
   ];
 });
@@ -276,7 +278,7 @@ async function load() {
     d.value = await api.get("/paper");
     main.value = d.value.config.main;
     capNum.value = d.value.config.capital;
-    startOn.value = d.value.config.start_on || null;
+    startOn.value = startPrefill(d.value.config);
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -296,6 +298,8 @@ trackEditing(setupOpen);
 const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);
+const capBad = ref(false); // 離開欄位時看不懂：數字放回原本的，要說一聲
+const capEnter = selectOnEnter(false);
 const badStart = (ts) => { const x = ymdLocal(ts); return x > todayTaipei() || x < (d.value?.config?.earliest_start || "2025-10-01"); };
 async function restart() {
   const cap = Number(capNum.value);

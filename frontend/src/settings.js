@@ -4,6 +4,7 @@
 import { reactive, watch } from "vue";
 import { api } from "./api.js";
 import { migratedPlan } from "./site.js";
+import { cleanNumber, numberProblem } from "./fields.js";
 
 // core_swap：換檔進行中（從哪一檔換到哪一檔、要賣幾股、賣了幾股、賣得多少錢）
 // sleeve：「跟規則的那份」最後一次換完是哪一檔；rebal：今年 1 月算好的調回單（算好就不變）
@@ -44,6 +45,11 @@ export function normDiscount(v) {
   if (x > 10) x /= 100; else if (x > 1) x /= 10;
   return Math.min(1, Math.max(0.1, Math.round(x * 1000) / 1000));
 }
+// 欄位打的字：2.8折、２．８ 都認得；空白是 null，看不懂的是 NaN（欄位會放回原本的數字，要說一聲）
+export const parseZhe = (s) => {
+  const t = cleanNumber(s).replace(/折$/, "");
+  return !t ? null : numberProblem(t) || !normDiscount(t) ? NaN : Number(t);
+};
 // 0.285 → 2.85：寫成幾折。存到小數第三位，寫兩位才不會看起來被改掉
 export const discountZhe = (x) => Math.round(Number(x) * 1000) / 100;
 

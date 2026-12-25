@@ -37,6 +37,7 @@
       <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
+      <p v-if="view === 'flow' && instLag(fresh, S0.date)" class="muted small">{{ instLag(fresh, S0.date) }}</p>
       <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
@@ -62,7 +63,7 @@ import TabBar from "../components/market/TabBar.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
-import { accumText, revenueNote } from "../freshness.js";
+import { accumText, getFreshness, instLag, revenueNote } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 
 const route = useRoute();
@@ -70,12 +71,13 @@ const router = useRouter();
 const loading = ref(true);
 const error = ref("");
 const S0 = ref(null);
+const fresh = ref(null);
 async function load() {
   loading.value = true; error.value = "";
   try { S0.value = await getScreener(); } catch (e) { error.value = e.message; } finally { loading.value = false; }
   loadWatch().catch(() => {});
 }
-onMounted(load);
+onMounted(() => { load(); getFreshness().then((f) => (fresh.value = f)).catch(() => {}); });
 
 const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },

@@ -110,7 +110,7 @@
 
     <!-- 三大法人 -->
     <section v-if="tab === 'fl'">
-      <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(last(F.coverage), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
+      <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(fullCoverage(F.coverage, fullIdx), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
       <p v-if="flowGapText(D.dates, F.foreign)" class="stale-line">{{ flowGapText(D.dates, F.foreign) }}</p>
       <div class="tiles">
         <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }} 億</div>
@@ -319,7 +319,7 @@ import TabBar from "../components/market/TabBar.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
-import { accumText, flowGapText, getFreshness, revenueNote, revenueText } from "../freshness.js";
+import { accumText, flowGapText, fullCoverage, getFreshness, revenueNote, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";

@@ -5,9 +5,10 @@
 //   網址有 t＝時間的（一定要最新的那種）不存：每次網址都不同，存了也用不到，只會越積越多。
 // - 存不下（手機空間滿了）不算連不上：剛抓到的照樣給。
 // - 寫入（POST/PUT/DELETE）、/login、/logout 一律直接走網路，不存。登出時清掉所有存的資料。
+// 網頁和程式存的規則沒變，名字就不要跟著換：一起清掉的話，換版後第一次離線會打不開
+const PAGES = "tsl-pages-v3";
+const ASSETS = "tsl-assets-v3";
 const VERSION = "v4"; // v4：清掉以前多存的、用不到的那些
-const PAGES = `tsl-pages-${VERSION}`;
-const ASSETS = `tsl-assets-${VERSION}`;
 const API = `tsl-api-${VERSION}`;
 const MAX_ASSETS = 60;
 
@@ -32,6 +33,7 @@ async function trim(name, max) {
 }
 
 async function store(name, key, resp) {
+  await resp.clone().arrayBuffer(); // 收到一半斷線：這裡會丟錯，照樣退回上次存的
   try { await (await caches.open(name)).put(key, resp); } catch { /* 存不下就算了 */ }
 }
 

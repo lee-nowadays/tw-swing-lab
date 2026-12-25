@@ -57,6 +57,19 @@ export function staleLine(date, expected, what = "這頁的資料") {
   return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
 }
 
+// 選股表「今天 %」那一欄的標題：股價已經有比它新的一天，就寫它是哪一天的
+export function pctHead(date, f) {
+  const now = [f?.expected, f?.datasets?.prices?.date].filter(Boolean).map((d) => String(d).slice(0, 10)).sort().at(-1);
+  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))} %` : "今天 %";
+}
+// 三大法人比這份資料（date）慢：外資、投信的 5 日和連買天數只算到比較早那天，要說；沒有慢回傳空字串
+export function instLag(f, date) {
+  const got = f?.datasets?.institutional?.date;
+  return got && date && got < date ? `法人的數字算到 ${md(got)}，${md(date)} 的還沒收到。` : "";
+}
+// 「從哪天起才是全市場」那句的檔數：用那天之後最多的一天，最新一天沒收齊時才不會寫成 0 檔
+export const fullCoverage = (coverage, from) => Math.max(...coverage.slice(from));
+
 // 月營收還沒收齊（公布中也算）的提醒：revenueText 那句話；收齊了回傳空字串
 export function revenueNote(rv) {
   return rv && (rv.complete === false || rv.status === "publishing") ? revenueText(rv) : "";

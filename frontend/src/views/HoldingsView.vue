@@ -40,8 +40,8 @@
   <div v-if="pnlAsk" class="card ask">
     <p>{{ pnlAsk.q }}</p>
     <div class="actions">
-      <NButton type="primary" @click="takePnl(true)">{{ pnlAsk.yes }}</NButton>
-      <NButton @click="takePnl(false)">不要</NButton>
+      <NButton type="primary" :loading="!!taking" @click="takePnl(true)">{{ pnlAsk.yes }}</NButton>
+      <NButton :disabled="!!taking" @click="takePnl(false)">不要</NButton>
     </div>
   </div>
 
@@ -80,6 +80,7 @@
           </span>
           <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
           <span v-if="missingReason(h)" class="muted small miss">{{ missingReason(h) }}</span>
+          <span v-if="oldCostNote(h)" class="muted small miss">{{ oldCostNote(h) }}</span>
           <span v-if="olds.has(h.id)" class="muted small miss">現價是 {{ shortDay(h.close_date) }} 的收盤，之後沒有新的</span>
           <span v-if="stopHit(h)" class="small miss stop">已到你設的停損價 {{ price(h.stop) }}</span>
         </button>
@@ -90,13 +91,13 @@
 
     <p v-if="tradesErr" class="small tip error">賣出紀錄讀不到。<NButton text type="primary" size="small" @click="loadTrades">再試一次</NButton></p>
     <template v-if="trades.length">
-      <h2>賣出紀錄 <span class="muted small">合計 <span :class="sign(realized)">{{ realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(realized)) }}</span>（台股，已扣費用）</span></h2>
+      <h2>賣出紀錄 <span class="muted small"><template v-if="realized">合計 <span :class="sign(realized.sum)">{{ realized.text }}</span>（{{ realized.note }}）</template></span></h2>
       <div class="card list">
         <div v-for="t in trades" :key="t.id" class="item trade">
           <div class="line1">
             <strong>{{ t.stock_id }}</strong>
             <span class="name muted">{{ shortDay(t.sold_on) }} 賣 {{ money(t.shares) }} 股，{{ price(t.cost) }} → {{ price(t.price) }}</span>
-            <strong class="num" :class="sign(t.pnl)">{{ t.pnl == null ? "—" : `${t.pnl >= 0 ? "+" : "−"}${money(Math.abs(t.pnl))}` }}</strong>
+            <strong class="num" :class="sign(t.pnl)">{{ tradePnl(t) }}</strong>
           </div>
           <div class="muted small">
             <template v-if="t.fees">手續費和稅約 {{ money(t.fees) }}</template>
@@ -126,7 +127,7 @@ import { shortDay } from "../dates.js";
 import { discountZhe, loadSettings, settings } from "../settings.js";
 import { trackEditing } from "../fields.js";
 import { addPnl, buyProblem, failText, matchShares, readNow, sendOnce, undoSale } from "../sell.js";
-import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, oldCloses, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, oldCloses, oldCostNote, realizedTotal, sharesText, signedMoney, stopHit, totals, tradePnl } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
 const route = useRoute();
@@ -149,7 +150,7 @@ async function sayTop(text) {
 }
 const trades = ref([]);
 const tradesErr = ref(false);
-const realized = computed(() => trades.value.filter((t) => t.market !== "us" && t.pnl != null).reduce((a, t) => a + t.pnl, 0));
+const realized = computed(() => realizedTotal(trades.value));
 const toggle = (id) => { openId.value = openId.value === id ? null : id; msg.value = ""; };
 
 // 持倉一到就先顯示，不等賣出紀錄（後端剛醒時 /trades 沒有上次存的可以先給）
@@ -165,26 +166,34 @@ const load = () => Promise.all([loadRows(), loadTrades()]);
 
 // 記完賣出（或刪掉記錯的）之後，問要不要把賺賠算進本金
 const pnlDone = ref(null);
+const taking = ref(null); // 正在存的那一題：存完之前照原樣留著，不要跟著本金變
 const pnlAsk = computed(() => {
+  if (taking.value) return taking.value;
   const x = pnlDone.value;
   if (!x || !x.pnl) return null;
   const key = x.market === "us" ? "capital_us" : "capital";
   const c = Number(settings[key]);
   if (!(c > 0)) return null;
   const d = x.undo ? -x.pnl : x.pnl;
+  if (Math.round(c + d) === Math.round(c)) return null; // 不到一塊錢：本金一樣，不用問
   const unit = x.market === "us" ? "US$" : "NT$";
   const label = x.market === "us" ? "美股本金" : "台股本金";
   return x.undo
     ? { q: `之前有把這筆的賺賠算進${label}的話，要改回來嗎？本金會從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "改回來" }
-    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(x.pnl))}。要算進${label}嗎？本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "算進去" };
+    : { q: `這筆${x.pnl >= 0 ? "賺" : "賠"} ${moneyIn(Math.abs(x.pnl), unit)}。要算進${label}嗎？本金從 ${unit}${money(c)} 變成 ${unit}${money(Math.round(c + d))}。`, yes: "算進去" };
 });
 const LATE = "本金改了，但還沒存到網站上，等一下會自動再存。";
 watch(() => settings.unsaved, (u) => { if (!u && msg.value === LATE) msg.value = "本金改好了。"; });
 async function takePnl(yes) {
+  if (taking.value) return;
   const x = pnlDone.value;
+  if (!yes || !x) { pnlDone.value = null; msg.value = "本金不變。"; return; }
+  // 要先讀網站上最新的本金才改：這時關掉就沒改到，所以問題留著、說一聲
+  taking.value = pnlAsk.value;
+  msg.value = "正在改本金，先不要關掉…";
   pnlDone.value = null;
-  if (!yes || !x) { msg.value = "本金不變。"; return; }
   const ok = await addPnl(x.market, x.undo ? -x.pnl : x.pnl);
+  taking.value = null;
   if (ok === null) { pnlDone.value ??= x; msg.value = `本金沒有改：${settings.error}`; return; } // 問題留著，可以再按一次
   msg.value = ok ? "本金改好了。" : LATE;
 }
@@ -368,6 +377,8 @@ const openId = ref(null);
 .head1 .chev { grid-column: 2; grid-row: 1 / span 2; }
 .head1 .miss { grid-column: 1 / -1; }
 .chev { color: var(--muted); font-size: var(--fs-small); }
+/* 一般的手機：不留最小寬度，股價破千、均價有小數時賺賠才會折成兩行，不壓到箭頭 */
+@media (max-width: 429px) { .head1 .pl { min-width: 0; } }
 /* 很窄的手機（或放大顯示）：賺賠自己一行，七位數才不會被切掉、壓到箭頭 */
 @media (max-width: 374px) {
   .head1 .facts { grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
