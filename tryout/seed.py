@@ -9,11 +9,16 @@ from fastapi.testclient import TestClient
 e = db.get_engine(os.environ["DATABASE_URL"]); db.init_db(e)
 c = TestClient(api.app)
 us_day = c.get("/api/us/dashboard").json()["date"]
+real_tw = {r.stock_id: r.close for r in db.read_df(e, db.prices.select()).itertuples()}
+with e.begin() as x: x.execute(db.prices.delete())
 dates = [d.strftime("%Y-%m-%d") for d in pd.bdate_range(end="2026-12-25", periods=430)]
 rng = np.random.default_rng(3)
 fs = fake_stocks(dates, n=90)
 ids = list(fs.stock_id.unique()); ren = {ids[0]: "2330", ids[1]: "2317", ids[2]: "2454"}
 fs["stock_id"] = fs.stock_id.replace(ren)
+if "2330" in real_tw:  # 走勢是假的，最後一天接到真的收盤，才不會和 ADR 那張表差太多
+    q = fs.stock_id == "2330"; k = real_tw["2330"] / fs[q].close.iloc[-1]
+    for col in ("open", "high", "low", "close"): fs.loc[q, col] = (fs.loc[q, col] * k).round(1)
 base = {"TAIEX": 28000, "0050": 62, "00631L": 28}
 tr = rng.normal(0.0004, 0.01, len(dates)); extra = []
 for k, b in base.items():
