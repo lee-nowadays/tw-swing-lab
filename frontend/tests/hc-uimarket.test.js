@@ -1,0 +1,22 @@
+// 找股票的清單、自選股、選股表的篩選、圖的刻度
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
+const ids = (a) => a.map((s) => s.stock_id);
+const S = (stock_id, name) => ({ stock_id, name });
+
+test("找股票：字改了，清單只留還符合的（打完整代號馬上按 Enter 不會選到上一批的第一檔）", async () => {
+  const { keepMatching } = await import("../src/stocks.js");
+  const zero = [S("0050", "元大台灣50"), S("00631L", "元大台灣50正2"), S("3008", "大立光00")];
+  assert.deepEqual(ids(keepMatching(zero, "00631L")), ["00631L"]);
+  assert.deepEqual(ids(keepMatching([S("2233", "甲"), S("2303", "乙")], "2317")), []);
+  // 和後端同一個規則：代號開頭或名稱裡有；大小寫、全形都算
+  assert.deepEqual(ids(keepMatching(zero, "００６３１l")), ["00631L"]);
+  assert.deepEqual(ids(keepMatching(zero, "台灣50")), ["0050", "00631L"]);
+  assert.deepEqual(ids(keepMatching(zero, "00")), ["0050", "00631L", "3008"]);
+  assert.deepEqual(ids(keepMatching([S("00646", "元大S&P500")], "元大s&p")), ["00646"]);
+  assert.deepEqual(ids(keepMatching([S("631", null)], "50")), []);
+  assert.match(read("components/StockPicker.vue"), /items\.value = keepMatching\(items\.value, t\)/);
+});
