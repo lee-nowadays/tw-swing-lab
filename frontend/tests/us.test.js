@@ -126,8 +126,8 @@ test("本益比：有數字才寫，沒有就寫原因；和同類股中位數�
 
 test("美股模擬帳戶的一句話", () => {
   const a = (r, n = 5) => ({ return: r, curve: Array(n) });
-  assert.equal(usPaperLine(a(0.1), a(0.052)), "到現在，照規則比一直抱 QQQ 多賺 4.8 個百分點。");
-  assert.equal(usPaperLine(a(-0.02), a(0.05)), "到現在，照規則比一直抱 QQQ 少賺 7.0 個百分點。");
+  assert.equal(usPaperLine(a(0.1), a(0.052)), "到現在，照規則的報酬比一直抱 QQQ 多 4.8 個百分點。");
+  assert.equal(usPaperLine(a(-0.02), a(0.05)), "到現在，照規則的報酬比一直抱 QQQ 少 7.0 個百分點。");
   assert.equal(usPaperLine(a(0.05), a(0.0501)), "到現在兩邊差不多。");
   assert.match(usPaperLine(a(0, 1), a(0, 1)), /剛開始/);
 });
