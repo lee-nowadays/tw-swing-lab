@@ -30,6 +30,11 @@ def _rows(d: dict) -> dict[str, dict]:
     return {p["id"]: p for p in d.get("portfolios", [])}
 
 
+def _engine(d: dict) -> str:
+    fx = d.get("engine_fixes") or {"": False}  # 12 月凍結的那份還沒有這一欄，是修正前
+    return "修正後" if all(fx.values()) else "修正前"
+
+
 def compare(old: dict, new: dict) -> tuple[str, bool]:
     lines = [f"### 回測重新驗證：資料 {old.get('data_through')} → {new.get('data_through')}", ""]
     o, n = _rows(old), _rows(new)
@@ -43,6 +48,9 @@ def compare(old: dict, new: dict) -> tuple[str, bool]:
             cells = [f"{_fmt(a.get(m), k)} → {_fmt(b.get(m), k)}" for m, _, k in METRICS]
             lines.append(f"| {p.get('name', pid)} | {plabel} | " + " | ".join(cells) + " |")
     changed = [k for k in CONFIG_KEYS if (old.get("config") or {}).get(k) != (new.get("config") or {}).get(k)]
+    a, b = _engine(old), _engine(new)
+    lines += ["", f"算法：{a} → {b}" + ("。個股的組合新舊差別有一部分是換算法造成的，不全是新資料；ETF 換檔規則和 0050 不該跟著算法變，變了要查"
+                                       if a != b else "")]
     lines += ["", "設定有變：" + ("、".join(changed) if changed else "沒有")]
     bench = ((n.get("hold_0050") or {}).get("out_of_sample") or {}).get("sharpe")
     problems = list(f"設定 {k} 變了" for k in changed)

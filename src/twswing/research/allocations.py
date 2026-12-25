@@ -30,7 +30,7 @@ from twswing.analysis.panel import Panel, build_panel
 from twswing.research.backtest import (
     IS_END, IS_START, OOS_START, check_etf_days, load_market_csv, load_market_only,
 )
-from twswing.sim.engine import Book, Costs, Engine, State
+from twswing.sim.engine import R5_FIXES, Book, Costs, Engine, Fixes, State
 from twswing.sim.portfolios import CONFIG_PATH, _run_rebalanced
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -75,11 +75,13 @@ def load_rule() -> EtfRule:
     return EtfRule(**json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["etf_rule"])
 
 
-def plan_curve(panel: Panel, rule: EtfRule, parts, rebalance: bool, start: str = IS_START) -> pd.Series:
+def plan_curve(panel: Panel, rule: EtfRule, parts, rebalance: bool, start: str = IS_START,
+               fixes: Fixes | None = None) -> pd.Series:
     book = Book(panel)
     tg = target_assets(rule, panel.market)
     strats = {"rule": lambda: EtfStrategy(tg), "0050": lambda: EtfStrategy(pd.Series("0050", index=panel.dates))}
-    engs = [Engine(book, strats[k](), hold_buy_when_sell_blocked=True) for _, k in parts]  # 跟模擬帳戶一樣，見 Engine
+    engs = [Engine(book, strats[k](), fixes=fixes, hold_buy_when_sell_blocked=True)
+            for _, k in parts]  # 跟模擬帳戶一樣，見 Engine
     ws = [w for w, _ in parts]
     states = [State(cash=CAP * w, equity=CAP * w) for w in ws]
     if rebalance and len(engs) > 1:
@@ -229,12 +231,14 @@ def stocks_plan() -> dict | None:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="配法比較")
     ap.add_argument("--db", help="完整資料庫 data/twswing.sqlite：CSV 之後的日子從這裡接上（不給就只用 CSV）")
+    ap.add_argument("--corrected", action="store_true", help="用修正後的算法，和 backtest --corrected 一起用（1 月重新驗證）")
     args = ap.parse_args(argv)
+    fixes = R5_FIXES if args.corrected else None
     panel = load_market_with(args.db) if args.db else load_market_only()
     rule = load_rule()
     plans = {}
     for pid, p in PLANS.items():
-        plans[pid] = {"name": p["name"], **describe(plan_curve(panel, rule, p["parts"], p["rebalance"]))}
+        plans[pid] = {"name": p["name"], **describe(plan_curve(panel, rule, p["parts"], p["rebalance"], IS_START, fixes))}
     sp = stocks_plan()
     if sp:
         plans["stocks"] = {"name": "七成照規則＋個股（實驗）", **sp}

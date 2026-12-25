@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 240
     env:
       HAS_DB: ${{ secrets.DATABASE_URL != '' }}  # 只放「有沒有設定」，連線字串只在「更新網站資料」那一步
+      # 1 月重新驗證（分支名稱是 revalidate- 開頭）用修正後的算法；main 和其他分支照舊。見 docs/revalidate-2027-01.md
+      CORRECTED: ${{ startsWith(github.ref_name, 'revalidate-') && '--corrected' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,12 +85,12 @@ jobs:
       - name: 回測
         if: ${{ steps.have.outputs.ok == 'true' }}
         shell: bash  # 有 pipefail：程式失敗時這一步要變紅，不會被 tee 蓋掉
-        run: python -m twswing.research.backtest --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -m twswing.research.backtest --db data/twswing.sqlite $CORRECTED | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 配法比較（網站「我的錢」選配法時看的數字）
         if: ${{ steps.have.outputs.ok == 'true' }}
         shell: bash
-        run: python -m twswing.research.allocations --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -m twswing.research.allocations --db data/twswing.sqlite $CORRECTED | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 和 main 凍結的結果比較（1 月重新驗證，見 docs/revalidate-2027-01.md）
         if: ${{ steps.have.outputs.ok == 'true' && github.ref != 'refs/heads/main' }}
