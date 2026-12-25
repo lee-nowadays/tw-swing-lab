@@ -79,7 +79,7 @@ def plan_curve(panel: Panel, rule: EtfRule, parts, rebalance: bool, start: str =
     book = Book(panel)
     tg = target_assets(rule, panel.market)
     strats = {"rule": lambda: EtfStrategy(tg), "0050": lambda: EtfStrategy(pd.Series("0050", index=panel.dates))}
-    engs = [Engine(book, strats[k]()) for _, k in parts]
+    engs = [Engine(book, strats[k](), hold_buy_when_sell_blocked=True) for _, k in parts]  # 跟模擬帳戶一樣，見 Engine
     ws = [w for w, _ in parts]
     states = [State(cash=CAP * w, equity=CAP * w) for w in ws]
     if rebalance and len(engs) > 1:

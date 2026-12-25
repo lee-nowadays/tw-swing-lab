@@ -160,7 +160,9 @@ def search_etf(panel: Panel, regime: pd.DataFrame) -> tuple[EtfRule, list[dict]]
 
     def run(rule):
         def go(start, end):
-            eng = Engine(book, EtfStrategy(target_assets(rule, panel.market, regime["score"])))
+            # 換檔那天舊的停牌就等它賣掉再換，不然賣掉的錢會一直擺在現金（見 Engine）
+            eng = Engine(book, EtfStrategy(target_assets(rule, panel.market, regime["score"])),
+                         hold_buy_when_sell_blocked=True)
             curve, trades = eng.run(State(cash=INITIAL_CAPITAL), start, end)
             return summarize(curve, trades)
         return both_periods(go)

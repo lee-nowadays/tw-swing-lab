@@ -285,7 +285,8 @@ class Engine:
 
         hold_buy_when_sell_blocked：有賣單停牌或鎖跌停沒賣掉的那天，不做「用掉所有現金」的買單。不然會先用零頭買到
         幾股，之後就算「已經持有」，晚幾天賣掉的錢沒有人去買、一直擺在現金。ETF 規則每天收盤會再排一次，賣掉後照常換。
-        只有模擬帳戶打開（sim/paper.run_account）；回測和模擬組合預設關，公布的數字不變。
+        模擬帳戶（sim/paper.run_account）、回測的 ETF 規則搜尋和配法比較打開；回測的組合表和網站的模擬組合預設關，
+        公布的那幾組沒碰過停牌，開不開都一樣（tests/test_hc_halt_search.py）。
         """
         if stop_mode not in STOP_MODES:
             raise ValueError(stop_mode)
