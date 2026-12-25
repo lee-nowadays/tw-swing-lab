@@ -1,10 +1,10 @@
 """試抓證管會的季報數字：看連不連得上、要多久、幾家抓得到。公開資料，不碰資料庫。"""
 import json, time, collections, pathlib, requests
 from twswing.data import us_fin as f, us_universe as u
-S = requests.Session(); S.headers.update({"User-Agent": "Mozilla/5.0 (compatible; daily-market-page)", "Accept-Encoding": "gzip"})
+S = requests.Session(); S.headers.update({"User-Agent": "daily-market-page/1.0", "Accept-Encoding": "gzip"})
 def get(url):
     r = S.get(url, timeout=60); return r.status_code, r.text
-c, t = get(f.TICKERS); print("tickers", c, len(t), t[:200].replace("\n", " "))
+c, t = get(f.TICKERS); print("tickers", c, len(t), __import__("re").sub(r"<[^>]+>|\s+", " ", t)[:1200] if c != 200 else "")
 if c != 200: raise SystemExit(0)
 ids = f.ciks(t); uni = u.read_csv(); want = {x["id"]: ids.get(x["id"]) for x in uni}; print("沒有編號", [k for k, v in want.items() if not v])
 who = set(want.values()); out = {}; t0 = time.time(); n = collections.Counter(); size = 0
