@@ -1,0 +1,4373 @@
+{
+ "family": "G",
+ "generated": "2026-12-25",
+ "G1": {
+  "R1": {
+   "years": [
+    {
+     "year": 2015,
+     "ret": 0.0447,
+     "bench": -0.0489,
+     "mdd": -0.036,
+     "sharpe": 0.51,
+     "bench_sharpe": -0.37,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2016,
+     "ret": 0.2567,
+     "bench": 0.1964,
+     "mdd": -0.158,
+     "sharpe": 1.32,
+     "bench_sharpe": 1.73,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2017,
+     "ret": 0.6646,
+     "bench": 0.1814,
+     "mdd": -0.097,
+     "sharpe": 1.61,
+     "bench_sharpe": 1.99,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2018,
+     "ret": -0.371,
+     "bench": -0.0494,
+     "mdd": -0.401,
+     "sharpe": -0.99,
+     "bench_sharpe": -0.26,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2019,
+     "ret": 0.8593,
+     "bench": 0.3352,
+     "mdd": -0.092,
+     "sharpe": 2.63,
+     "bench_sharpe": 2.68,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2020,
+     "ret": 1.3696,
+     "bench": 0.3114,
+     "mdd": -0.287,
+     "sharpe": 1.3,
+     "bench_sharpe": 1.08,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2021,
+     "ret": 0.1782,
+     "bench": 0.2192,
+     "mdd": -0.468,
+     "sharpe": 0.55,
+     "bench_sharpe": 1.86,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2022,
+     "ret": -0.254,
+     "bench": -0.2137,
+     "mdd": -0.357,
+     "sharpe": -0.55,
+     "bench_sharpe": -0.78,
+     "F1_return": true,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2023,
+     "ret": 0.6812,
+     "bench": 0.2751,
+     "mdd": -0.108,
+     "sharpe": 2.25,
+     "bench_sharpe": 1.67,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2024,
+     "ret": 0.3565,
+     "bench": 0.4864,
+     "mdd": -0.223,
+     "sharpe": 1.18,
+     "bench_sharpe": 2.58,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2025,
+     "ret": 0.6606,
+     "bench": 0.3686,
+     "mdd": -0.197,
+     "sharpe": 1.36,
+     "bench_sharpe": 1.47,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2026,
+     "ret": -0.0293,
+     "bench": 0.3453,
+     "mdd": -0.531,
+     "sharpe": 0.31,
+     "bench_sharpe": 0.92,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   ],
+   "years_grade": {
+    "F1_return": {
+     "fail": 5,
+     "n": 12,
+     "share": 0.417,
+     "grade": "失效"
+    },
+    "F2_sharpe": {
+     "fail": 8,
+     "n": 12,
+     "share": 0.667,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 5,
+     "n": 12,
+     "share": 0.417,
+     "grade": "失效"
+    }
+   },
+   "years_grade_from2016": {
+    "F1_return": {
+     "fail": 5,
+     "n": 11,
+     "share": 0.455,
+     "grade": "失效"
+    },
+    "F2_sharpe": {
+     "fail": 8,
+     "n": 11,
+     "share": 0.727,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 5,
+     "n": 11,
+     "share": 0.455,
+     "grade": "失效"
+    }
+   },
+   "roll12_grade": {
+    "F1_return": {
+     "fail": 51,
+     "n": 133,
+     "share": 0.383,
+     "grade": "失效"
+    },
+    "F2_sharpe": {
+     "fail": 86,
+     "n": 133,
+     "share": 0.647,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 64,
+     "n": 133,
+     "share": 0.481,
+     "grade": "失效"
+    }
+   },
+   "roll12_grade_from201511": {
+    "F1_return": {
+     "fail": 50,
+     "n": 123,
+     "share": 0.407,
+     "grade": "失效"
+    },
+    "F2_sharpe": {
+     "fail": 83,
+     "n": 123,
+     "share": 0.675,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 62,
+     "n": 123,
+     "share": 0.504,
+     "grade": "失效"
+    }
+   },
+   "roll12": {
+    "n": 133,
+    "nonoverlap": 12,
+    "median_excess": 0.075,
+    "worst_excess": -0.426,
+    "worst_excess_window": [
+     "2025-12",
+     "2026-11"
+    ],
+    "worst_cagr": -0.4445,
+    "worst_mdd": -0.5309
+   },
+   "roll36_grade": {
+    "F1_return": {
+     "fail": 24,
+     "n": 109,
+     "share": 0.22,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 75,
+     "n": 109,
+     "share": 0.688,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 85,
+     "n": 109,
+     "share": 0.78,
+     "grade": "失效"
+    }
+   },
+   "roll36_grade_from201511": {
+    "F1_return": {
+     "fail": 24,
+     "n": 99,
+     "share": 0.242,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 72,
+     "n": 99,
+     "share": 0.727,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 82,
+     "n": 99,
+     "share": 0.828,
+     "grade": "失效"
+    }
+   },
+   "roll36": {
+    "n": 109,
+    "nonoverlap": 4,
+    "median_excess": 0.1206,
+    "worst_excess": -0.1711,
+    "worst_excess_window": [
+     "2021-07",
+     "2024-06"
+    ],
+    "worst_cagr": -0.0308,
+    "worst_mdd": -0.6254
+   },
+   "periods_monthly": {
+    "全期": {
+     "cagr": 0.2812,
+     "mdd": -0.6254,
+     "sharpe": 0.7367,
+     "bench_cagr": 0.1826,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9316,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    "2015-21": {
+     "cagr": 0.3241,
+     "mdd": -0.4676,
+     "sharpe": 0.7895,
+     "bench_cagr": 0.1542,
+     "bench_mdd": -0.189,
+     "bench_sharpe": 1.021,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    "2022-26": {
+     "cagr": 0.2236,
+     "mdd": -0.5309,
+     "sharpe": 0.6534,
+     "bench_cagr": 0.2237,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9118,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   "periods_published": {
+    "all": {
+     "cagr": 0.2826,
+     "mdd": -0.6568,
+     "sharpe": 0.85,
+     "pf": 1.35,
+     "trades": 418,
+     "b_cagr": 0.1835,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.94,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    "in_sample": {
+     "cagr": 0.3249,
+     "mdd": -0.5101,
+     "sharpe": 0.97,
+     "pf": 1.6,
+     "trades": 211,
+     "b_cagr": 0.1545,
+     "b_mdd": -0.2821,
+     "b_sharpe": 0.98,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    "out_of_sample": {
+     "cagr": 0.2259,
+     "mdd": -0.5897,
+     "sharpe": 0.71,
+     "pf": 1.29,
+     "trades": 207,
+     "b_cagr": 0.2245,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.95,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   }
+  },
+  "R2": {
+   "years": [
+    {
+     "year": 2015,
+     "ret": -0.0208,
+     "bench": -0.0489,
+     "mdd": -0.092,
+     "sharpe": -0.22,
+     "bench_sharpe": -0.37,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2016,
+     "ret": 0.2509,
+     "bench": 0.1964,
+     "mdd": -0.089,
+     "sharpe": 1.7,
+     "bench_sharpe": 1.73,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2017,
+     "ret": 0.4846,
+     "bench": 0.1814,
+     "mdd": -0.052,
+     "sharpe": 2.18,
+     "bench_sharpe": 1.99,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2018,
+     "ret": -0.1541,
+     "bench": -0.0494,
+     "mdd": -0.235,
+     "sharpe": -0.55,
+     "bench_sharpe": -0.26,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2019,
+     "ret": 0.6216,
+     "bench": 0.3352,
+     "mdd": -0.095,
+     "sharpe": 2.57,
+     "bench_sharpe": 2.68,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2020,
+     "ret": 0.7843,
+     "bench": 0.3114,
+     "mdd": -0.28,
+     "sharpe": 1.48,
+     "bench_sharpe": 1.08,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2021,
+     "ret": 0.4406,
+     "bench": 0.2192,
+     "mdd": -0.253,
+     "sharpe": 1.12,
+     "bench_sharpe": 1.86,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    },
+    {
+     "year": 2022,
+     "ret": -0.2667,
+     "bench": -0.2137,
+     "mdd": -0.33,
+     "sharpe": -1.04,
+     "bench_sharpe": -0.78,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2023,
+     "ret": 0.5687,
+     "bench": 0.2751,
+     "mdd": -0.117,
+     "sharpe": 2.13,
+     "bench_sharpe": 1.67,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2024,
+     "ret": 0.5046,
+     "bench": 0.4864,
+     "mdd": -0.104,
+     "sharpe": 1.99,
+     "bench_sharpe": 2.58,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2025,
+     "ret": 0.5973,
+     "bench": 0.3686,
+     "mdd": -0.166,
+     "sharpe": 1.68,
+     "bench_sharpe": 1.47,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2026,
+     "ret": 0.271,
+     "bench": 0.3453,
+     "mdd": -0.414,
+     "sharpe": 0.63,
+     "bench_sharpe": 0.92,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   ],
+   "years_grade": {
+    "F1_return": {
+     "fail": 3,
+     "n": 12,
+     "share": 0.25,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 7,
+     "n": 12,
+     "share": 0.583,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 3,
+     "n": 12,
+     "share": 0.25,
+     "grade": "不穩"
+    }
+   },
+   "years_grade_from2016": {
+    "F1_return": {
+     "fail": 3,
+     "n": 11,
+     "share": 0.273,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 7,
+     "n": 11,
+     "share": 0.636,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 3,
+     "n": 11,
+     "share": 0.273,
+     "grade": "不穩"
+    }
+   },
+   "roll12_grade": {
+    "F1_return": {
+     "fail": 32,
+     "n": 133,
+     "share": 0.241,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 71,
+     "n": 133,
+     "share": 0.534,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 25,
+     "n": 133,
+     "share": 0.188,
+     "grade": "不穩"
+    }
+   },
+   "roll12_grade_from201511": {
+    "F1_return": {
+     "fail": 32,
+     "n": 123,
+     "share": 0.26,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 69,
+     "n": 123,
+     "share": 0.561,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 25,
+     "n": 123,
+     "share": 0.203,
+     "grade": "不穩"
+    }
+   },
+   "roll12": {
+    "n": 133,
+    "nonoverlap": 12,
+    "median_excess": 0.1188,
+    "worst_excess": -0.166,
+    "worst_excess_window": [
+     "2021-07",
+     "2022-06"
+    ],
+    "worst_cagr": -0.3121,
+    "worst_mdd": -0.4136
+   },
+   "roll36_grade": {
+    "F1_return": {
+     "fail": 1,
+     "n": 109,
+     "share": 0.009,
+     "grade": "站得住"
+    },
+    "F2_sharpe": {
+     "fail": 23,
+     "n": 109,
+     "share": 0.211,
+     "grade": "不穩"
+    },
+    "F3_crash": {
+     "fail": 44,
+     "n": 109,
+     "share": 0.404,
+     "grade": "失效"
+    }
+   },
+   "roll36_grade_from201511": {
+    "F1_return": {
+     "fail": 1,
+     "n": 99,
+     "share": 0.01,
+     "grade": "站得住"
+    },
+    "F2_sharpe": {
+     "fail": 22,
+     "n": 99,
+     "share": 0.222,
+     "grade": "不穩"
+    },
+    "F3_crash": {
+     "fail": 44,
+     "n": 99,
+     "share": 0.444,
+     "grade": "失效"
+    }
+   },
+   "roll36": {
+    "n": 109,
+    "nonoverlap": 4,
+    "median_excess": 0.1229,
+    "worst_excess": -0.0097,
+    "worst_excess_window": [
+     "2021-07",
+     "2024-06"
+    ],
+    "worst_cagr": 0.0843,
+    "worst_mdd": -0.4572
+   },
+   "periods_monthly": {
+    "全期": {
+     "cagr": 0.2964,
+     "mdd": -0.4572,
+     "sharpe": 0.9475,
+     "bench_cagr": 0.1826,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9316,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": true
+    },
+    "2015-21": {
+     "cagr": 0.304,
+     "mdd": -0.2803,
+     "sharpe": 1.0988,
+     "bench_cagr": 0.1542,
+     "bench_mdd": -0.189,
+     "bench_sharpe": 1.021,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    "2022-26": {
+     "cagr": 0.2857,
+     "mdd": -0.4136,
+     "sharpe": 0.8205,
+     "bench_cagr": 0.2237,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9118,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   "periods_published": {
+    "all": {
+     "cagr": 0.2978,
+     "mdd": -0.4888,
+     "sharpe": 1.03,
+     "pf": 2.33,
+     "trades": 432,
+     "b_cagr": 0.1835,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.94,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": true
+    },
+    "in_sample": {
+     "cagr": 0.3048,
+     "mdd": -0.3631,
+     "sharpe": 1.2,
+     "pf": 1.82,
+     "trades": 218,
+     "b_cagr": 0.1545,
+     "b_mdd": -0.2821,
+     "b_sharpe": 0.98,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    "out_of_sample": {
+     "cagr": 0.2882,
+     "mdd": -0.4588,
+     "sharpe": 0.9,
+     "pf": 2.44,
+     "trades": 214,
+     "b_cagr": 0.2245,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.95,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   }
+  },
+  "R0": {
+   "years": [
+    {
+     "year": 2015,
+     "ret": -0.0489,
+     "bench": -0.0489,
+     "mdd": -0.128,
+     "sharpe": -0.37,
+     "bench_sharpe": -0.37,
+     "F1_return": true,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2016,
+     "ret": 0.2487,
+     "bench": 0.1964,
+     "mdd": -0.094,
+     "sharpe": 1.3,
+     "bench_sharpe": 1.73,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2017,
+     "ret": 0.3982,
+     "bench": 0.1814,
+     "mdd": -0.054,
+     "sharpe": 2.29,
+     "bench_sharpe": 1.99,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2018,
+     "ret": -0.0322,
+     "bench": -0.0494,
+     "mdd": -0.172,
+     "sharpe": -0.03,
+     "bench_sharpe": -0.26,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2019,
+     "ret": 0.5343,
+     "bench": 0.3352,
+     "mdd": -0.096,
+     "sharpe": 2.25,
+     "bench_sharpe": 2.68,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2020,
+     "ret": 0.524,
+     "bench": 0.3114,
+     "mdd": -0.283,
+     "sharpe": 1.15,
+     "bench_sharpe": 1.08,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2021,
+     "ret": 0.6222,
+     "bench": 0.2192,
+     "mdd": -0.065,
+     "sharpe": 2.18,
+     "bench_sharpe": 1.86,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2022,
+     "ret": -0.2732,
+     "bench": -0.2137,
+     "mdd": -0.347,
+     "sharpe": -1.06,
+     "bench_sharpe": -0.78,
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2023,
+     "ret": 0.5109,
+     "bench": 0.2751,
+     "mdd": -0.129,
+     "sharpe": 1.75,
+     "bench_sharpe": 1.67,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2024,
+     "ret": 0.5895,
+     "bench": 0.4864,
+     "mdd": -0.094,
+     "sharpe": 1.87,
+     "bench_sharpe": 2.58,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": false
+    },
+    {
+     "year": 2025,
+     "ret": 0.5666,
+     "bench": 0.3686,
+     "mdd": -0.204,
+     "sharpe": 1.55,
+     "bench_sharpe": 1.47,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    {
+     "year": 2026,
+     "ret": 0.4266,
+     "bench": 0.3453,
+     "mdd": -0.397,
+     "sharpe": 0.8,
+     "bench_sharpe": 0.92,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   ],
+   "years_grade": {
+    "F1_return": {
+     "fail": 2,
+     "n": 12,
+     "share": 0.167,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 5,
+     "n": 12,
+     "share": 0.417,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 1,
+     "n": 12,
+     "share": 0.083,
+     "grade": "站得住"
+    }
+   },
+   "years_grade_from2016": {
+    "F1_return": {
+     "fail": 1,
+     "n": 11,
+     "share": 0.091,
+     "grade": "站得住"
+    },
+    "F2_sharpe": {
+     "fail": 5,
+     "n": 11,
+     "share": 0.455,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 1,
+     "n": 11,
+     "share": 0.091,
+     "grade": "站得住"
+    }
+   },
+   "roll12_grade": {
+    "F1_return": {
+     "fail": 30,
+     "n": 133,
+     "share": 0.226,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 66,
+     "n": 133,
+     "share": 0.496,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 10,
+     "n": 133,
+     "share": 0.075,
+     "grade": "站得住"
+    }
+   },
+   "roll12_grade_from201511": {
+    "F1_return": {
+     "fail": 23,
+     "n": 123,
+     "share": 0.187,
+     "grade": "不穩"
+    },
+    "F2_sharpe": {
+     "fail": 59,
+     "n": 123,
+     "share": 0.48,
+     "grade": "失效"
+    },
+    "F3_crash": {
+     "fail": 10,
+     "n": 123,
+     "share": 0.081,
+     "grade": "站得住"
+    }
+   },
+   "roll12": {
+    "n": 133,
+    "nonoverlap": 12,
+    "median_excess": 0.1194,
+    "worst_excess": -0.1437,
+    "worst_excess_window": [
+     "2024-07",
+     "2025-06"
+    ],
+    "worst_cagr": -0.2732,
+    "worst_mdd": -0.3965
+   },
+   "roll36_grade": {
+    "F1_return": {
+     "fail": 0,
+     "n": 109,
+     "share": 0.0,
+     "grade": "站得住"
+    },
+    "F2_sharpe": {
+     "fail": 18,
+     "n": 109,
+     "share": 0.165,
+     "grade": "不穩"
+    },
+    "F3_crash": {
+     "fail": 2,
+     "n": 109,
+     "share": 0.018,
+     "grade": "站得住"
+    }
+   },
+   "roll36_grade_from201511": {
+    "F1_return": {
+     "fail": 0,
+     "n": 99,
+     "share": 0.0,
+     "grade": "站得住"
+    },
+    "F2_sharpe": {
+     "fail": 16,
+     "n": 99,
+     "share": 0.162,
+     "grade": "不穩"
+    },
+    "F3_crash": {
+     "fail": 2,
+     "n": 99,
+     "share": 0.02,
+     "grade": "站得住"
+    }
+   },
+   "roll36": {
+    "n": 109,
+    "nonoverlap": 4,
+    "median_excess": 0.1277,
+    "worst_excess": 0.0339,
+    "worst_excess_window": [
+     "2017-07",
+     "2020-06"
+    ],
+    "worst_cagr": 0.1,
+    "worst_mdd": -0.3965
+   },
+   "periods_monthly": {
+    "全期": {
+     "cagr": 0.3022,
+     "mdd": -0.3965,
+     "sharpe": 0.9666,
+     "bench_cagr": 0.1826,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9316,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": true
+    },
+    "2015-21": {
+     "cagr": 0.2946,
+     "mdd": -0.2826,
+     "sharpe": 1.1812,
+     "bench_cagr": 0.1542,
+     "bench_mdd": -0.189,
+     "bench_sharpe": 1.021,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    "2022-26": {
+     "cagr": 0.3129,
+     "mdd": -0.3965,
+     "sharpe": 0.8478,
+     "bench_cagr": 0.2237,
+     "bench_mdd": -0.2933,
+     "bench_sharpe": 0.9118,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   "periods_published": {
+    "all": {
+     "cagr": 0.3037,
+     "mdd": -0.4516,
+     "sharpe": 0.98,
+     "pf": 8.21,
+     "trades": 14,
+     "b_cagr": 0.1835,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.94,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": true
+    },
+    "in_sample": {
+     "cagr": 0.2954,
+     "mdd": -0.3729,
+     "sharpe": 1.12,
+     "pf": 7.77,
+     "trades": 7,
+     "b_cagr": 0.1545,
+     "b_mdd": -0.2821,
+     "b_sharpe": 0.98,
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    },
+    "out_of_sample": {
+     "cagr": 0.3153,
+     "mdd": -0.4516,
+     "sharpe": 0.9,
+     "pf": 8.23,
+     "trades": 7,
+     "b_cagr": 0.2245,
+     "b_mdd": -0.3395,
+     "b_sharpe": 0.95,
+     "F1_return": false,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   }
+  },
+  "corr_monthly": {
+   "全期": {
+    "R0": {
+     "R0": 1.0,
+     "R1": 0.462,
+     "R2": 0.877,
+     "0050": 0.952
+    },
+    "R1": {
+     "R0": 0.462,
+     "R1": 1.0,
+     "R2": 0.827,
+     "0050": 0.395
+    },
+    "R2": {
+     "R0": 0.877,
+     "R1": 0.827,
+     "R2": 1.0,
+     "0050": 0.809
+    },
+    "0050": {
+     "R0": 0.952,
+     "R1": 0.395,
+     "R2": 0.809,
+     "0050": 1.0
+    }
+   },
+   "2015-11起": {
+    "R0": {
+     "R0": 1.0,
+     "R1": 0.461,
+     "R2": 0.876,
+     "0050": 0.953
+    },
+    "R1": {
+     "R0": 0.461,
+     "R1": 1.0,
+     "R2": 0.828,
+     "0050": 0.398
+    },
+    "R2": {
+     "R0": 0.876,
+     "R1": 0.828,
+     "R2": 1.0,
+     "0050": 0.809
+    },
+    "0050": {
+     "R0": 0.953,
+     "R1": 0.398,
+     "R2": 0.809,
+     "0050": 1.0
+    }
+   },
+   "2022起": {
+    "R0": {
+     "R0": 1.0,
+     "R1": 0.615,
+     "R2": 0.947,
+     "0050": 0.955
+    },
+    "R1": {
+     "R0": 0.615,
+     "R1": 1.0,
+     "R2": 0.834,
+     "0050": 0.537
+    },
+    "R2": {
+     "R0": 0.947,
+     "R1": 0.834,
+     "R2": 1.0,
+     "0050": 0.884
+    },
+    "0050": {
+     "R0": 0.955,
+     "R1": 0.537,
+     "R2": 0.884,
+     "0050": 1.0
+    }
+   }
+  },
+  "months_0050_down5": {
+   "n": 13,
+   "mean": {
+    "R0": -0.1269,
+    "R1": -0.0719,
+    "R2": -0.1096,
+    "0050": -0.0897
+   },
+   "R1_lost": 10
+  },
+  "satellite_vs_alternatives": {
+   "實際 R1": {
+    "全期": {
+     "cagr": 0.2963,
+     "mdd": -0.4571,
+     "sharpe": 0.9474
+    },
+    "2015-21": {
+     "cagr": 0.3039,
+     "mdd": -0.2803,
+     "sharpe": 1.0986
+    },
+    "2022-26": {
+     "cagr": 0.2858,
+     "mdd": -0.4135,
+     "sharpe": 0.8206
+    }
+   },
+   "0050": {
+    "全期": {
+     "cagr": 0.2775,
+     "mdd": -0.3805,
+     "sharpe": 0.9491
+    },
+    "2015-21": {
+     "cagr": 0.2616,
+     "mdd": -0.2612,
+     "sharpe": 1.164
+    },
+    "2022-26": {
+     "cagr": 0.3001,
+     "mdd": -0.3805,
+     "sharpe": 0.8481
+    }
+   },
+   "現金": {
+    "全期": {
+     "cagr": 0.266,
+     "mdd": -0.3923,
+     "sharpe": 0.9247
+    },
+    "2015-21": {
+     "cagr": 0.2423,
+     "mdd": -0.2407,
+     "sharpe": 1.1703
+    },
+    "2022-26": {
+     "cagr": 0.2998,
+     "mdd": -0.3923,
+     "sharpe": 0.8385
+    }
+   },
+   "R0 本身（＝不分衛星）": {
+    "全期": {
+     "cagr": 0.3022,
+     "mdd": -0.3965,
+     "sharpe": 0.9666
+    },
+    "2015-21": {
+     "cagr": 0.2946,
+     "mdd": -0.2826,
+     "sharpe": 1.1812
+    },
+    "2022-26": {
+     "cagr": 0.3129,
+     "mdd": -0.3965,
+     "sharpe": 0.8478
+    }
+   }
+  },
+  "R2_identity_max_rel_err": 0.00085,
+  "satellite_weight": {
+   "2014-12": 0.3,
+   "2015-12": 0.32,
+   "2016-12": 0.321,
+   "2017-12": 0.361,
+   "2018-12": 0.268,
+   "2019-12": 0.308,
+   "2020-12": 0.409,
+   "2021-12": 0.334,
+   "2022-12": 0.34,
+   "2023-12": 0.364,
+   "2024-12": 0.328,
+   "2025-12": 0.341,
+   "2026-12": 0.261,
+   "max": 0.508,
+   "max_month": "2021-06"
+  },
+  "R2_minus_R0_by_year": {
+   "2015": 0.0281,
+   "2016": 0.0022,
+   "2017": 0.0864,
+   "2018": -0.1219,
+   "2019": 0.0873,
+   "2020": 0.2603,
+   "2021": -0.1816,
+   "2022": 0.0065,
+   "2023": 0.0578,
+   "2024": -0.0849,
+   "2025": 0.0307,
+   "2026": -0.1556
+  },
+  "R2_minus_R0_roll12": {
+   "n": 133,
+   "share_worse_return": 0.534,
+   "median": -0.0062,
+   "worst": -0.4949,
+   "best": 0.7847,
+   "share_deeper_dd": 0.414,
+   "median_dd_change": 0.0023
+  },
+  "R2_minus_R0_roll36": {
+   "n": 109,
+   "share_worse_return": 0.505,
+   "median": -0.0004,
+   "worst": -0.1513,
+   "best": 0.1446,
+   "share_deeper_dd": 0.486,
+   "median_dd_change": 0.0023
+  },
+  "implied_satellite": {
+   "close_stop": {
+    "全期": {
+     "cagr": 0.2815,
+     "mdd": -0.6253,
+     "sharpe": 0.737,
+     "mult": 19.61
+    },
+    "2015-21": {
+     "cagr": 0.3244,
+     "mdd": -0.4675,
+     "sharpe": 0.7901,
+     "mult": 7.15
+    },
+    "2022-26": {
+     "cagr": 0.2236,
+     "mdd": -0.5309,
+     "sharpe": 0.6535,
+     "mult": 2.74
+    }
+   },
+   "intraday_stop": {
+    "全期": {
+     "cagr": 0.1224,
+     "mdd": -0.5988,
+     "sharpe": 0.4661,
+     "mult": 4.0
+    },
+    "2015-21": {
+     "cagr": 0.2485,
+     "mdd": -0.4225,
+     "sharpe": 0.7004,
+     "mult": 4.73
+    },
+    "2022-26": {
+     "cagr": -0.033,
+     "mdd": -0.5176,
+     "sharpe": 0.1336,
+     "mult": 0.85
+    }
+   },
+   "hindsight_universe": {
+    "全期": {
+     "cagr": 0.13,
+     "mdd": -0.7128,
+     "sharpe": 0.4819,
+     "mult": 4.33
+    },
+    "2015-21": {
+     "cagr": 0.2285,
+     "mdd": -0.5267,
+     "sharpe": 0.651,
+     "mult": 4.22
+    },
+    "2022-26": {
+     "cagr": 0.0051,
+     "mdd": -0.5974,
+     "sharpe": 0.2452,
+     "mult": 1.03
+    }
+   }
+  },
+  "skip_capped": {
+   "core_satellite|skip=False": {
+    "in_sample": {
+     "cagr": 0.3048,
+     "max_drawdown": -0.3631,
+     "sharpe": 1.2,
+     "trades": 218,
+     "profit_factor": 1.82
+    },
+    "out_of_sample": {
+     "cagr": 0.2882,
+     "max_drawdown": -0.4588,
+     "sharpe": 0.9,
+     "trades": 214,
+     "profit_factor": 2.44
+    },
+    "all": {
+     "cagr": 0.2978,
+     "max_drawdown": -0.4888,
+     "sharpe": 1.03,
+     "trades": 432,
+     "profit_factor": 2.33
+    }
+   },
+   "breakout|skip=False": {
+    "in_sample": {
+     "cagr": 0.3249,
+     "max_drawdown": -0.5101,
+     "sharpe": 0.97,
+     "trades": 211,
+     "profit_factor": 1.6
+    },
+    "out_of_sample": {
+     "cagr": 0.2259,
+     "max_drawdown": -0.5897,
+     "sharpe": 0.71,
+     "trades": 207,
+     "profit_factor": 1.29
+    },
+    "all": {
+     "cagr": 0.2826,
+     "max_drawdown": -0.6568,
+     "sharpe": 0.85,
+     "trades": 418,
+     "profit_factor": 1.35
+    }
+   },
+   "core_satellite|skip=True": {
+    "in_sample": {
+     "cagr": 0.2458,
+     "max_drawdown": -0.3571,
+     "sharpe": 1.06,
+     "trades": 204,
+     "profit_factor": 2.08
+    },
+    "out_of_sample": {
+     "cagr": 0.3057,
+     "max_drawdown": -0.4405,
+     "sharpe": 0.9,
+     "trades": 159,
+     "profit_factor": 7.09
+    },
+    "all": {
+     "cagr": 0.2702,
+     "max_drawdown": -0.4405,
+     "sharpe": 0.95,
+     "trades": 363,
+     "profit_factor": 6.12
+    }
+   },
+   "breakout|skip=True": {
+    "in_sample": {
+     "cagr": 0.0277,
+     "max_drawdown": -0.3264,
+     "sharpe": 0.24,
+     "trades": 196,
+     "profit_factor": 1.03
+    },
+    "out_of_sample": {
+     "cagr": 0.1646,
+     "max_drawdown": -0.3388,
+     "sharpe": 0.83,
+     "trades": 152,
+     "profit_factor": 1.76
+    },
+    "all": {
+     "cagr": 0.0804,
+     "max_drawdown": -0.371,
+     "sharpe": 0.49,
+     "trades": 348,
+     "profit_factor": 1.37
+    }
+   }
+  },
+  "tw_grid_is": [
+   {
+    "n": 60,
+    "trail": 50,
+    "cagr": 0.3249,
+    "mdd": -0.5101,
+    "sharpe": 0.97,
+    "pf": 1.6,
+    "F1_return": false,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 120,
+    "trail": 50,
+    "cagr": 0.2916,
+    "mdd": -0.5225,
+    "sharpe": 0.91,
+    "pf": 1.61,
+    "F1_return": false,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 250,
+    "trail": 50,
+    "cagr": 0.2075,
+    "mdd": -0.5228,
+    "sharpe": 0.73,
+    "pf": 1.45,
+    "F1_return": false,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 60,
+    "trail": 20,
+    "cagr": 0.1772,
+    "mdd": -0.5051,
+    "sharpe": 0.64,
+    "pf": 1.23,
+    "F1_return": false,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 120,
+    "trail": 20,
+    "cagr": 0.1405,
+    "mdd": -0.5881,
+    "sharpe": 0.55,
+    "pf": 1.16,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 250,
+    "trail": 20,
+    "cagr": 0.0807,
+    "mdd": -0.5132,
+    "sharpe": 0.4,
+    "pf": 1.11,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 120,
+    "trail": 10,
+    "cagr": -0.0183,
+    "mdd": -0.6131,
+    "sharpe": 0.14,
+    "pf": 0.99,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 60,
+    "trail": 10,
+    "cagr": -0.0695,
+    "mdd": -0.7494,
+    "sharpe": -0.01,
+    "pf": 0.94,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   {
+    "n": 250,
+    "trail": 10,
+    "cagr": -0.098,
+    "mdd": -0.6883,
+    "sharpe": -0.11,
+    "pf": 0.88,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   }
+  ],
+  "tw_grid_grade": {
+   "F1_return": {
+    "fail": 5,
+    "n": 9,
+    "share": 0.556,
+    "grade": "失效"
+   },
+   "F2_sharpe": {
+    "fail": 9,
+    "n": 9,
+    "share": 1.0,
+    "grade": "失效"
+   },
+   "F3_crash": {
+    "fail": 9,
+    "n": 9,
+    "share": 1.0,
+    "grade": "失效"
+   }
+  },
+  "cost_stress_is": {
+   "slippage": 0.003,
+   "cagr": 0.2969,
+   "mdd": -0.5189,
+   "sharpe": 0.91,
+   "pf": 1.55,
+   "F1_return": false,
+   "F2_sharpe": true,
+   "F3_crash": true
+  },
+  "halves_is": {
+   "first": {
+    "cagr": 0.0833,
+    "max_drawdown": -0.4572,
+    "sharpe": 0.42,
+    "profit_factor": 1.14,
+    "b_cagr": 0.0636,
+    "b_max_drawdown": -0.2096,
+    "b_sharpe": 0.5
+   },
+   "second": {
+    "cagr": 0.7349,
+    "max_drawdown": -0.5101,
+    "sharpe": 1.49,
+    "profit_factor": 1.73,
+    "b_cagr": 0.2968,
+    "b_max_drawdown": -0.2821,
+    "b_sharpe": 1.55
+   }
+  },
+  "follow_light_R1": {
+   "in_sample": {
+    "cagr": 0.1261,
+    "max_drawdown": -0.5735,
+    "sharpe": 0.53,
+    "profit_factor": 1.35
+   },
+   "out_of_sample": {
+    "cagr": 0.096,
+    "max_drawdown": -0.5249,
+    "sharpe": 0.46,
+    "profit_factor": 1.18
+   },
+   "all": {
+    "cagr": 0.1121,
+    "max_drawdown": -0.5735,
+    "sharpe": 0.49,
+    "profit_factor": 1.24
+   }
+  },
+  "oos_standalone_R1": {
+   "cagr": 0.2024,
+   "max_drawdown": -0.5904,
+   "sharpe": 0.66,
+   "trades": 205,
+   "profit_factor": 1.27,
+   "bench": {
+    "cagr": 0.2219,
+    "max_drawdown": -0.3395,
+    "sharpe": 0.94
+   },
+   "oos_would_pass": false
+  },
+  "R1_drop_best_months": {
+   "0": 0.2812,
+   "1": 0.2313,
+   "3": 0.1459,
+   "5": 0.0829,
+   "10": -0.0147
+  },
+  "0050_drop_best_months": {
+   "0": 0.1826,
+   "1": 0.1608,
+   "3": 0.1309,
+   "5": 0.106,
+   "10": 0.0561
+  },
+  "R1_peak_2026": {
+   "peak_month": "2026-04",
+   "dd_from_peak": -0.5309
+  }
+ },
+ "G2": {
+  "n_runs": 1296,
+  "81格(5檔,0.1%)": {
+   "全期": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 74,
+      "n": 81,
+      "share": 0.914,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 80,
+      "n": 81,
+      "share": 0.988,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 80,
+      "n": 81,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 80,
+      "n": 81,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.07,
+     0.0254,
+     0.1059
+    ],
+    "mdd_med": -0.74,
+    "mdd_worst": -0.952,
+    "mdd_best": -0.467
+   },
+   "2000-09": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 76,
+      "n": 81,
+      "share": 0.938,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 73,
+      "n": 81,
+      "share": 0.901,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 80,
+      "n": 81,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 80,
+      "n": 81,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.2112,
+     -0.0792,
+     0.015
+    ],
+    "mdd_med": -0.73,
+    "mdd_worst": -0.933,
+    "mdd_best": -0.467
+   },
+   "2010-19": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 47,
+      "n": 81,
+      "share": 0.58,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 81,
+      "n": 81,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 20,
+      "n": 81,
+      "share": 0.247,
+      "grade": "不穩"
+     }
+    },
+    "cagr_min_med_max": [
+     0.0065,
+     0.0577,
+     0.1333
+    ],
+    "mdd_med": -0.31,
+    "mdd_worst": -0.459,
+    "mdd_best": -0.22
+   },
+   "2020-26": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 40,
+      "n": 81,
+      "share": 0.494,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 73,
+      "n": 81,
+      "share": 0.901,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 47,
+      "n": 81,
+      "share": 0.58,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 60,
+      "n": 81,
+      "share": 0.741,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 76,
+      "n": 81,
+      "share": 0.938,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 45,
+      "n": 81,
+      "share": 0.556,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     0.011,
+     0.1373,
+     0.2791
+    ],
+    "mdd_med": -0.532,
+    "mdd_worst": -0.732,
+    "mdd_best": -0.283
+   },
+   "worst": {
+    "n": 60,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.1,
+    "pos": 5,
+    "cost": 0.001,
+    "trades": 3761,
+    "pf": 0.795,
+    "cagr": -0.07,
+    "mdd": -0.9486,
+    "sharpe": -0.1,
+    "年波動": 0.2956
+   }
+  },
+  "81格×4種檔數(0.1%)": {
+   "全期": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 310,
+      "n": 324,
+      "share": 0.957,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 313,
+      "n": 324,
+      "share": 0.966,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 273,
+      "n": 324,
+      "share": 0.843,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 273,
+      "n": 324,
+      "share": 0.843,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.1074,
+     0.0239,
+     0.1059
+    ],
+    "mdd_med": -0.705,
+    "mdd_worst": -0.975,
+    "mdd_best": -0.267
+   },
+   "2000-09": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 281,
+      "n": 324,
+      "share": 0.867,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 288,
+      "n": 324,
+      "share": 0.889,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 273,
+      "n": 324,
+      "share": 0.843,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 321,
+      "n": 324,
+      "share": 0.991,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 273,
+      "n": 324,
+      "share": 0.843,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.2369,
+     -0.0596,
+     0.057
+    ],
+    "mdd_med": -0.681,
+    "mdd_worst": -0.955,
+    "mdd_best": -0.257
+   },
+   "2010-19": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 322,
+      "n": 324,
+      "share": 0.994,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 135,
+      "n": 324,
+      "share": 0.417,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 85,
+      "n": 324,
+      "share": 0.262,
+      "grade": "不穩"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.0202,
+     0.0537,
+     0.1473
+    ],
+    "mdd_med": -0.268,
+    "mdd_worst": -0.497,
+    "mdd_best": -0.152
+   },
+   "2020-26": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 211,
+      "n": 324,
+      "share": 0.651,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 302,
+      "n": 324,
+      "share": 0.932,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 140,
+      "n": 324,
+      "share": 0.432,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 268,
+      "n": 324,
+      "share": 0.827,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 308,
+      "n": 324,
+      "share": 0.951,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 116,
+      "n": 324,
+      "share": 0.358,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.0656,
+     0.119,
+     0.3526
+    ],
+    "mdd_med": -0.398,
+    "mdd_worst": -0.827,
+    "mdd_best": -0.203
+   },
+   "worst": {
+    "n": 120,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.15,
+    "pos": 3,
+    "cost": 0.001,
+    "trades": 2262,
+    "pf": 0.688,
+    "cagr": -0.1074,
+    "mdd": -0.975,
+    "sharpe": -0.2758,
+    "年波動": 0.2732
+   }
+  },
+  "81格×4種成本(5檔)": {
+   "全期": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 304,
+      "n": 324,
+      "share": 0.938,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 321,
+      "n": 324,
+      "share": 0.991,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 320,
+      "n": 324,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 320,
+      "n": 324,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.1655,
+     0.0132,
+     0.1123
+    ],
+    "mdd_med": -0.761,
+    "mdd_worst": -0.994,
+    "mdd_best": -0.456
+   },
+   "2000-09": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 304,
+      "n": 324,
+      "share": 0.938,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 303,
+      "n": 324,
+      "share": 0.935,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 320,
+      "n": 324,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 320,
+      "n": 324,
+      "share": 0.988,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.2968,
+     -0.0861,
+     0.0208
+    ],
+    "mdd_med": -0.754,
+    "mdd_worst": -0.978,
+    "mdd_best": -0.456
+   },
+   "2010-19": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 323,
+      "n": 324,
+      "share": 0.997,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 226,
+      "n": 324,
+      "share": 0.698,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 324,
+      "n": 324,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 128,
+      "n": 324,
+      "share": 0.395,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.0887,
+     0.052,
+     0.1397
+    ],
+    "mdd_med": -0.321,
+    "mdd_worst": -0.678,
+    "mdd_best": -0.201
+   },
+   "2020-26": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 197,
+      "n": 324,
+      "share": 0.608,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 294,
+      "n": 324,
+      "share": 0.907,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 192,
+      "n": 324,
+      "share": 0.593,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 247,
+      "n": 324,
+      "share": 0.762,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 309,
+      "n": 324,
+      "share": 0.954,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 183,
+      "n": 324,
+      "share": 0.565,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.0642,
+     0.1145,
+     0.2862
+    ],
+    "mdd_med": -0.537,
+    "mdd_worst": -0.799,
+    "mdd_best": -0.279
+   },
+   "worst": {
+    "n": 60,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.1,
+    "pos": 5,
+    "cost": 0.003,
+    "trades": 3758,
+    "pf": 0.617,
+    "cagr": -0.1655,
+    "mdd": -0.9939,
+    "sharpe": -0.4664,
+    "年波動": 0.2946
+   }
+  },
+  "全部1296": {
+   "全期": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 1249,
+      "n": 1296,
+      "share": 0.964,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1261,
+      "n": 1296,
+      "share": 0.973,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 1134,
+      "n": 1296,
+      "share": 0.875,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 1296,
+      "n": 1296,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1296,
+      "n": 1296,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 1134,
+      "n": 1296,
+      "share": 0.875,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.1948,
+     0.0137,
+     0.1123
+    ],
+    "mdd_med": -0.731,
+    "mdd_worst": -0.998,
+    "mdd_best": -0.253
+   },
+   "2000-09": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 1157,
+      "n": 1296,
+      "share": 0.893,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1180,
+      "n": 1296,
+      "share": 0.91,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 1131,
+      "n": 1296,
+      "share": 0.873,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 1296,
+      "n": 1296,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1289,
+      "n": 1296,
+      "share": 0.995,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 1131,
+      "n": 1296,
+      "share": 0.873,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.3204,
+     -0.0751,
+     0.0609
+    ],
+    "mdd_med": -0.71,
+    "mdd_worst": -0.985,
+    "mdd_best": -0.201
+   },
+   "2010-19": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 1290,
+      "n": 1296,
+      "share": 0.995,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1296,
+      "n": 1296,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 654,
+      "n": 1296,
+      "share": 0.505,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 1295,
+      "n": 1296,
+      "share": 0.999,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1296,
+      "n": 1296,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 473,
+      "n": 1296,
+      "share": 0.365,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.1166,
+     0.0482,
+     0.1538
+    ],
+    "mdd_med": -0.295,
+    "mdd_worst": -0.767,
+    "mdd_best": -0.126
+   },
+   "2020-26": {
+    "對SPY": {
+     "F1_return": {
+      "fail": 941,
+      "n": 1296,
+      "share": 0.726,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1211,
+      "n": 1296,
+      "share": 0.934,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 595,
+      "n": 1296,
+      "share": 0.459,
+      "grade": "失效"
+     }
+    },
+    "對池等權": {
+     "F1_return": {
+      "fail": 1094,
+      "n": 1296,
+      "share": 0.844,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 1246,
+      "n": 1296,
+      "share": 0.961,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 498,
+      "n": 1296,
+      "share": 0.384,
+      "grade": "失效"
+     }
+    },
+    "cagr_min_med_max": [
+     -0.1322,
+     0.1008,
+     0.3609
+    ],
+    "mdd_med": -0.409,
+    "mdd_worst": -0.838,
+    "mdd_best": -0.197
+   },
+   "worst": {
+    "n": 120,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.15,
+    "pos": 3,
+    "cost": 0.003,
+    "trades": 2261,
+    "pf": 0.55,
+    "cagr": -0.1948,
+    "mdd": -0.9982,
+    "sharpe": -0.6664,
+    "年波動": 0.2686
+   }
+  },
+  "R1原參數": {
+   "n": 60,
+   "vol": 1.5,
+   "trail": 50,
+   "stop": 0.1,
+   "pos": 5,
+   "cost": 0.001,
+   "trades": 882,
+   "win": 0.364,
+   "pf": 1.32,
+   "per": {
+    "全期": {
+     "cagr": 0.05142392103144888,
+     "mdd": -0.7267915360072965,
+     "sharpe": 0.31306664829748265,
+     "vol": 0.29492022225287085
+    },
+    "2000-09": {
+     "cagr": -0.053864234435075375,
+     "mdd": -0.720275524377716,
+     "sharpe": -0.11021967324389795,
+     "vol": 0.23897384605560731
+    },
+    "2010-19": {
+     "cagr": 0.10094480764854019,
+     "mdd": -0.3198517780807405,
+     "sharpe": 0.6260120237365497,
+     "vol": 0.17804211901187475
+    },
+    "2020-26": {
+     "cagr": 0.14510648614512056,
+     "mdd": -0.7267915360072965,
+     "sharpe": 0.5143184997779229,
+     "vol": 0.4575136094806601
+    }
+   }
+  },
+  "R1在81格的百分位": {
+   "全期": {
+    "cagr": 0.815,
+    "sharpe": 0.815,
+    "mdd": 0.593
+   },
+   "2000-09": {
+    "cagr": 0.63,
+    "sharpe": 0.667,
+    "mdd": 0.568
+   },
+   "2010-19": {
+    "cagr": 0.889,
+    "sharpe": 0.889,
+    "mdd": 0.37
+   },
+   "2020-26": {
+    "cagr": 0.593,
+    "sharpe": 0.506,
+    "mdd": 0.012
+   }
+  },
+  "R1原參數_檔數x成本": [
+   {
+    "pos": 3,
+    "cost": 0.0005,
+    "trades": 548,
+    "pf": 1.218,
+    "全期": {
+     "cagr": 0.0449,
+     "mdd": -0.8076,
+     "sharpe": 0.2929,
+     "vol": 0.3562
+    },
+    "2000-09": {
+     "cagr": -0.0404,
+     "mdd": -0.7235,
+     "sharpe": -0.003,
+     "vol": 0.283
+    },
+    "2010-19": {
+     "cagr": 0.1141,
+     "mdd": -0.2785,
+     "sharpe": 0.6263,
+     "vol": 0.205
+    },
+    "2020-26": {
+     "cagr": 0.0767,
+     "mdd": -0.8076,
+     "sharpe": 0.3929,
+     "vol": 0.5624
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 3,
+    "cost": 0.001,
+    "trades": 548,
+    "pf": 1.183,
+    "全期": {
+     "cagr": 0.0383,
+     "mdd": -0.8105,
+     "sharpe": 0.2753,
+     "vol": 0.3562
+    },
+    "2000-09": {
+     "cagr": -0.047,
+     "mdd": -0.7307,
+     "sharpe": -0.0274,
+     "vol": 0.283
+    },
+    "2010-19": {
+     "cagr": 0.1079,
+     "mdd": -0.2841,
+     "sharpe": 0.5992,
+     "vol": 0.205
+    },
+    "2020-26": {
+     "cagr": 0.0697,
+     "mdd": -0.8105,
+     "sharpe": 0.3813,
+     "vol": 0.5623
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 3,
+    "cost": 0.002,
+    "trades": 548,
+    "pf": 1.117,
+    "全期": {
+     "cagr": 0.0252,
+     "mdd": -0.8159,
+     "sharpe": 0.24,
+     "vol": 0.3561
+    },
+    "2000-09": {
+     "cagr": -0.0601,
+     "mdd": -0.7493,
+     "sharpe": -0.076,
+     "vol": 0.283
+    },
+    "2010-19": {
+     "cagr": 0.0957,
+     "mdd": -0.3001,
+     "sharpe": 0.5452,
+     "vol": 0.2052
+    },
+    "2020-26": {
+     "cagr": 0.0557,
+     "mdd": -0.8159,
+     "sharpe": 0.358,
+     "vol": 0.562
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 3,
+    "cost": 0.003,
+    "trades": 548,
+    "pf": 1.055,
+    "全期": {
+     "cagr": 0.0123,
+     "mdd": -0.8214,
+     "sharpe": 0.2048,
+     "vol": 0.3561
+    },
+    "2000-09": {
+     "cagr": -0.0731,
+     "mdd": -0.7801,
+     "sharpe": -0.1244,
+     "vol": 0.2831
+    },
+    "2010-19": {
+     "cagr": 0.0836,
+     "mdd": -0.3161,
+     "sharpe": 0.4914,
+     "vol": 0.2054
+    },
+    "2020-26": {
+     "cagr": 0.0418,
+     "mdd": -0.8214,
+     "sharpe": 0.3346,
+     "vol": 0.5617
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 5,
+    "cost": 0.0005,
+    "trades": 882,
+    "pf": 1.364,
+    "全期": {
+     "cagr": 0.0579,
+     "mdd": -0.7223,
+     "sharpe": 0.3338,
+     "vol": 0.2946
+    },
+    "2000-09": {
+     "cagr": -0.0474,
+     "mdd": -0.7129,
+     "sharpe": -0.0819,
+     "vol": 0.239
+    },
+    "2010-19": {
+     "cagr": 0.107,
+     "mdd": -0.3119,
+     "sharpe": 0.6566,
+     "vol": 0.178
+    },
+    "2020-26": {
+     "cagr": 0.1522,
+     "mdd": -0.7223,
+     "sharpe": 0.5279,
+     "vol": 0.4567
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 5,
+    "cost": 0.001,
+    "trades": 882,
+    "pf": 1.32,
+    "全期": {
+     "cagr": 0.0514,
+     "mdd": -0.7268,
+     "sharpe": 0.3131,
+     "vol": 0.2949
+    },
+    "2000-09": {
+     "cagr": -0.0539,
+     "mdd": -0.7203,
+     "sharpe": -0.1102,
+     "vol": 0.239
+    },
+    "2010-19": {
+     "cagr": 0.1009,
+     "mdd": -0.3199,
+     "sharpe": 0.626,
+     "vol": 0.178
+    },
+    "2020-26": {
+     "cagr": 0.1451,
+     "mdd": -0.7268,
+     "sharpe": 0.5143,
+     "vol": 0.4575
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 5,
+    "cost": 0.002,
+    "trades": 882,
+    "pf": 1.235,
+    "全期": {
+     "cagr": 0.0385,
+     "mdd": -0.7351,
+     "sharpe": 0.2715,
+     "vol": 0.2954
+    },
+    "2000-09": {
+     "cagr": -0.0666,
+     "mdd": -0.7344,
+     "sharpe": -0.1667,
+     "vol": 0.239
+    },
+    "2010-19": {
+     "cagr": 0.089,
+     "mdd": -0.3355,
+     "sharpe": 0.565,
+     "vol": 0.1781
+    },
+    "2020-26": {
+     "cagr": 0.1309,
+     "mdd": -0.7351,
+     "sharpe": 0.4869,
+     "vol": 0.4586
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 5,
+    "cost": 0.003,
+    "trades": 882,
+    "pf": 1.154,
+    "全期": {
+     "cagr": 0.0259,
+     "mdd": -0.7477,
+     "sharpe": 0.2303,
+     "vol": 0.2959
+    },
+    "2000-09": {
+     "cagr": -0.0792,
+     "mdd": -0.7477,
+     "sharpe": -0.223,
+     "vol": 0.2391
+    },
+    "2010-19": {
+     "cagr": 0.0772,
+     "mdd": -0.3507,
+     "sharpe": 0.5041,
+     "vol": 0.1782
+    },
+    "2020-26": {
+     "cagr": 0.1169,
+     "mdd": -0.7433,
+     "sharpe": 0.4599,
+     "vol": 0.4599
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 10,
+    "cost": 0.0005,
+    "trades": 1709,
+    "pf": 1.369,
+    "全期": {
+     "cagr": 0.0588,
+     "mdd": -0.6271,
+     "sharpe": 0.3648,
+     "vol": 0.2247
+    },
+    "2000-09": {
+     "cagr": -0.03,
+     "mdd": -0.6271,
+     "sharpe": -0.0443,
+     "vol": 0.2054
+    },
+    "2010-19": {
+     "cagr": 0.0993,
+     "mdd": -0.2525,
+     "sharpe": 0.6923,
+     "vol": 0.1528
+    },
+    "2020-26": {
+     "cagr": 0.1377,
+     "mdd": -0.5062,
+     "sharpe": 0.5609,
+     "vol": 0.3184
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 10,
+    "cost": 0.001,
+    "trades": 1706,
+    "pf": 1.338,
+    "全期": {
+     "cagr": 0.0538,
+     "mdd": -0.636,
+     "sharpe": 0.3409,
+     "vol": 0.2305
+    },
+    "2000-09": {
+     "cagr": -0.0363,
+     "mdd": -0.636,
+     "sharpe": -0.0753,
+     "vol": 0.2054
+    },
+    "2010-19": {
+     "cagr": 0.0934,
+     "mdd": -0.2602,
+     "sharpe": 0.6572,
+     "vol": 0.1528
+    },
+    "2020-26": {
+     "cagr": 0.1364,
+     "mdd": -0.5211,
+     "sharpe": 0.5454,
+     "vol": 0.334
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 10,
+    "cost": 0.002,
+    "trades": 1710,
+    "pf": 1.25,
+    "全期": {
+     "cagr": 0.0405,
+     "mdd": -0.6531,
+     "sharpe": 0.2877,
+     "vol": 0.2246
+    },
+    "2000-09": {
+     "cagr": -0.0486,
+     "mdd": -0.6531,
+     "sharpe": -0.1374,
+     "vol": 0.2055
+    },
+    "2010-19": {
+     "cagr": 0.0816,
+     "mdd": -0.2755,
+     "sharpe": 0.587,
+     "vol": 0.1529
+    },
+    "2020-26": {
+     "cagr": 0.1189,
+     "mdd": -0.5237,
+     "sharpe": 0.509,
+     "vol": 0.3182
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 10,
+    "cost": 0.003,
+    "trades": 1707,
+    "pf": 1.169,
+    "全期": {
+     "cagr": 0.0279,
+     "mdd": -0.6693,
+     "sharpe": 0.2338,
+     "vol": 0.2245
+    },
+    "2000-09": {
+     "cagr": -0.0607,
+     "mdd": -0.6693,
+     "sharpe": -0.1993,
+     "vol": 0.2055
+    },
+    "2010-19": {
+     "cagr": 0.0701,
+     "mdd": -0.291,
+     "sharpe": 0.5168,
+     "vol": 0.1529
+    },
+    "2020-26": {
+     "cagr": 0.1041,
+     "mdd": -0.5353,
+     "sharpe": 0.4675,
+     "vol": 0.3178
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": true
+    }
+   },
+   {
+    "pos": 20,
+    "cost": 0.0005,
+    "trades": 3224,
+    "pf": 1.481,
+    "全期": {
+     "cagr": 0.0836,
+     "mdd": -0.4442,
+     "sharpe": 0.5256,
+     "vol": 0.1841
+    },
+    "2000-09": {
+     "cagr": 0.0243,
+     "mdd": -0.4442,
+     "sharpe": 0.2232,
+     "vol": 0.1798
+    },
+    "2010-19": {
+     "cagr": 0.0984,
+     "mdd": -0.2163,
+     "sharpe": 0.763,
+     "vol": 0.134
+    },
+    "2020-26": {
+     "cagr": 0.1519,
+     "mdd": -0.2805,
+     "sharpe": 0.7006,
+     "vol": 0.243
+    },
+    "F": {
+     "F1_return": false,
+     "F2_sharpe": false,
+     "F3_crash": false
+    }
+   },
+   {
+    "pos": 20,
+    "cost": 0.001,
+    "trades": 3223,
+    "pf": 1.431,
+    "全期": {
+     "cagr": 0.0757,
+     "mdd": -0.4554,
+     "sharpe": 0.4865,
+     "vol": 0.1841
+    },
+    "2000-09": {
+     "cagr": 0.0183,
+     "mdd": -0.4554,
+     "sharpe": 0.1909,
+     "vol": 0.1799
+    },
+    "2010-19": {
+     "cagr": 0.0904,
+     "mdd": -0.2203,
+     "sharpe": 0.7088,
+     "vol": 0.1341
+    },
+    "2020-26": {
+     "cagr": 0.1413,
+     "mdd": -0.3032,
+     "sharpe": 0.6631,
+     "vol": 0.2428
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": false
+    }
+   },
+   {
+    "pos": 20,
+    "cost": 0.002,
+    "trades": 3224,
+    "pf": 1.362,
+    "全期": {
+     "cagr": 0.064,
+     "mdd": -0.4778,
+     "sharpe": 0.4273,
+     "vol": 0.1843
+    },
+    "2000-09": {
+     "cagr": 0.0063,
+     "mdd": -0.4778,
+     "sharpe": 0.1251,
+     "vol": 0.1799
+    },
+    "2010-19": {
+     "cagr": 0.0799,
+     "mdd": -0.2283,
+     "sharpe": 0.6369,
+     "vol": 0.1341
+    },
+    "2020-26": {
+     "cagr": 0.1285,
+     "mdd": -0.3194,
+     "sharpe": 0.616,
+     "vol": 0.2434
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": false
+    }
+   },
+   {
+    "pos": 20,
+    "cost": 0.003,
+    "trades": 3227,
+    "pf": 1.279,
+    "全期": {
+     "cagr": 0.0503,
+     "mdd": -0.4994,
+     "sharpe": 0.3571,
+     "vol": 0.1846
+    },
+    "2000-09": {
+     "cagr": -0.0057,
+     "mdd": -0.4994,
+     "sharpe": 0.0589,
+     "vol": 0.1798
+    },
+    "2010-19": {
+     "cagr": 0.0688,
+     "mdd": -0.2362,
+     "sharpe": 0.5603,
+     "vol": 0.1341
+    },
+    "2020-26": {
+     "cagr": 0.1082,
+     "mdd": -0.3444,
+     "sharpe": 0.5407,
+     "vol": 0.2443
+    },
+    "F": {
+     "F1_return": true,
+     "F2_sharpe": true,
+     "F3_crash": false
+    }
+   }
+  ],
+  "各軸中位年化": {
+   "n": {
+    "60": 0.0153,
+    "120": 0.0272,
+    "250": 0.0321
+   },
+   "vol": {
+    "1.0": -0.006,
+    "1.5": 0.014,
+    "2.0": 0.0375
+   },
+   "trail": {
+    "10": -0.0027,
+    "20": 0.014,
+    "50": 0.0562
+   },
+   "stop": {
+    "0.08": 0.0195,
+    "0.1": 0.0278,
+    "0.15": 0.0272
+   },
+   "pos": {
+    "3": 0.0107,
+    "5": 0.0254,
+    "10": 0.0354,
+    "20": 0.0274
+   },
+   "cost": {
+    "0.0005": 0.0398,
+    "0.001": 0.0254,
+    "0.002": -0.0032,
+    "0.003": -0.0338
+   }
+  },
+  "扣h後還贏SPY的格數": {
+   "0": {
+    "81格": 7,
+    "1296": 47
+   },
+   "0.01": {
+    "81格": 1,
+    "1296": 13
+   },
+   "0.02": {
+    "81格": 1,
+    "1296": 5
+   },
+   "0.025": {
+    "81格": 1,
+    "1296": 4
+   },
+   "0.03": {
+    "81格": 0,
+    "1296": 1
+   },
+   "0.05": {
+    "81格": 0,
+    "1296": 0
+   }
+  },
+  "R1原參數_離SPY": {
+   "全期": -0.0286,
+   "2000-09": -0.046,
+   "2010-19": -0.0334,
+   "2020-26": 0.008
+  },
+  "R1原參數_離池等權": {
+   "全期": -0.0698,
+   "2000-09": -0.123,
+   "2010-19": -0.0467,
+   "2020-26": -0.016
+  }
+ },
+ "G2_benchmarks": {
+  "SPY": {
+   "全期": {
+    "cagr": 0.0801,
+    "mdd": -0.5519,
+    "sharpe": 0.4948,
+    "vol": 0.1919
+   },
+   "2000-09": {
+    "cagr": -0.0079,
+    "mdd": -0.5519,
+    "sharpe": 0.0761,
+    "vol": 0.2233
+   },
+   "2010-19": {
+    "cagr": 0.1344,
+    "mdd": -0.1935,
+    "sharpe": 0.9291,
+    "vol": 0.1464
+   },
+   "2020-26": {
+    "cagr": 0.1371,
+    "mdd": -0.3372,
+    "sharpe": 0.7376,
+    "vol": 0.2006
+   }
+  },
+  "池250等權": {
+   "全期": {
+    "cagr": 0.1212,
+    "mdd": -0.5928,
+    "sharpe": 0.653,
+    "vol": 0.2072
+   },
+   "2000-09": {
+    "cagr": 0.0691,
+    "mdd": -0.5928,
+    "sharpe": 0.3952,
+    "vol": 0.2425
+   },
+   "2010-19": {
+    "cagr": 0.1476,
+    "mdd": -0.2326,
+    "sharpe": 0.9369,
+    "vol": 0.1597
+   },
+   "2020-26": {
+    "cagr": 0.1611,
+    "mdd": -0.3771,
+    "sharpe": 0.8061,
+    "vol": 0.2125
+   }
+  },
+  "全池等權": {
+   "全期": {
+    "cagr": 0.1633,
+    "mdd": -0.5559,
+    "sharpe": 0.8366,
+    "vol": 0.2049
+   },
+   "2000-09": {
+    "cagr": 0.1507,
+    "mdd": -0.5559,
+    "sharpe": 0.7184,
+    "vol": 0.2315
+   },
+   "2010-19": {
+    "cagr": 0.1766,
+    "mdd": -0.2362,
+    "sharpe": 1.0873,
+    "vol": 0.1605
+   },
+   "2020-26": {
+    "cagr": 0.1626,
+    "mdd": -0.4,
+    "sharpe": 0.7898,
+    "vol": 0.2206
+   }
+  },
+  "對照RSP": {
+   "2003-2009": {
+    "RSP": 0.082,
+    "SPY": 0.0499,
+    "全池等權": 0.1641,
+    "池250等權": 0.0923
+   },
+   "2010-2019": {
+    "RSP": 0.1313,
+    "SPY": 0.1346,
+    "全池等權": 0.1769,
+    "池250等權": 0.1478
+   },
+   "2020-2026": {
+    "RSP": 0.1096,
+    "SPY": 0.1375,
+    "全池等權": 0.163,
+    "池250等權": 0.1616
+   },
+   "2003-2026": {
+    "RSP": 0.1108,
+    "SPY": 0.1108,
+    "全池等權": 0.1692,
+    "池250等權": 0.1359
+   }
+  },
+  "turnover_yr": {
+   "池250": 1.16,
+   "全池": 0.43
+  },
+  "pool_size": {
+   "2000": 442,
+   "2005": 491,
+   "2010": 545,
+   "2015": 599,
+   "2020": 638,
+   "2026": 699
+  }
+ },
+ "G3_top_trades": {
+  "base": {
+   "全期": {
+    "start": "2000-01-03",
+    "end": "2026-12-17",
+    "total": 2.8636994218403724,
+    "cagr": 0.05142392103144888,
+    "mdd": -0.7267915360072965,
+    "sharpe": 0.31306664829748265,
+    "vol": 0.29492022225287085,
+    "worst_12m": -0.6451032611432145,
+    "longest_underwater_days": 4495
+   },
+   "2000-09": {
+    "start": "2000-01-03",
+    "end": "2009-12-31",
+    "total": -0.42495849993334567,
+    "cagr": -0.053864234435075375,
+    "mdd": -0.720275524377716,
+    "sharpe": -0.11021967324389795,
+    "vol": 0.23897384605560731,
+    "worst_12m": -0.49479698448704756,
+    "longest_underwater_days": 2482
+   },
+   "2010-19": {
+    "start": "2009-12-31",
+    "end": "2019-12-31",
+    "total": 1.6157624531439048,
+    "cagr": 0.10094480764854019,
+    "mdd": -0.3198517780807405,
+    "sharpe": 0.6260120237365497,
+    "vol": 0.17804211901187475,
+    "worst_12m": -0.2802498536070642,
+    "longest_underwater_days": 844
+   },
+   "2020-26": {
+    "start": "2019-12-31",
+    "end": "2026-12-17",
+    "total": 1.5686553878593825,
+    "cagr": 0.14510648614512056,
+    "mdd": -0.7267915360072965,
+    "sharpe": 0.5143184997779229,
+    "vol": 0.4575136094806601,
+    "worst_12m": -0.6451032611432146,
+    "longest_underwater_days": 1311
+   },
+   "trades": 882,
+   "win": 0.364,
+   "pf": 1.32
+  },
+  "skipped": {
+   "buy_gap_up": 10,
+   "buy_open_below_stop": 3
+  },
+  "最大單日": [
+   [
+    "2021-02-02",
+    -0.353
+   ],
+   [
+    "2021-01-28",
+    -0.307
+   ],
+   [
+    "2021-02-01",
+    -0.209
+   ],
+   [
+    "2021-02-04",
+    -0.156
+   ],
+   [
+    "2000-03-14",
+    -0.122
+   ],
+   [
+    "2021-01-27",
+    0.598
+   ],
+   [
+    "2021-01-29",
+    0.362
+   ],
+   [
+    "2021-01-26",
+    0.255
+   ],
+   [
+    "2026-06-02",
+    0.11
+   ],
+   [
+    "2000-01-13",
+    0.102
+   ]
+  ],
+  "平均投入比例": 0.963,
+  "同投入比例的池等權加現金(現金0息)": {
+   "cagr": 0.1174,
+   "mdd": -0.577,
+   "sharpe": 0.653
+  },
+  "top10_contrib": [
+   {
+    "sid": "LITE",
+    "entry": "2025-09-08",
+    "days": 182,
+    "ret": 4.689,
+    "contrib": 0.561
+   },
+   {
+    "sid": "GME",
+    "entry": "2021-01-22",
+    "days": 13,
+    "ret": 0.19,
+    "contrib": 0.4005
+   },
+   {
+    "sid": "WDC",
+    "entry": "2025-07-31",
+    "days": 167,
+    "ret": 2.49,
+    "contrib": 0.3096
+   },
+   {
+    "sid": "MRVL",
+    "entry": "2026-04-01",
+    "days": 70,
+    "ret": 1.294,
+    "contrib": 0.2333
+   },
+   {
+    "sid": "AMD",
+    "entry": "2000-01-07",
+    "days": 96,
+    "ret": 1.332,
+    "contrib": 0.2218
+   },
+   {
+    "sid": "INCY",
+    "entry": "2000-01-04",
+    "days": 49,
+    "ret": 0.749,
+    "contrib": 0.1775
+   },
+   {
+    "sid": "CRWD",
+    "entry": "2023-10-09",
+    "days": 123,
+    "ret": 0.751,
+    "contrib": 0.1457
+   },
+   {
+    "sid": "UAL",
+    "entry": "2009-12-14",
+    "days": 97,
+    "ret": 0.721,
+    "contrib": 0.1437
+   },
+   {
+    "sid": "NVDA",
+    "entry": "2023-02-24",
+    "days": 115,
+    "ret": 0.812,
+    "contrib": 0.1403
+   },
+   {
+    "sid": "APH",
+    "entry": "2025-04-25",
+    "days": 161,
+    "ret": 0.734,
+    "contrib": 0.1395
+   }
+  ],
+  "拿掉最賺k筆_contrib": {
+   "0": {
+    "cagr": 0.0514,
+    "mdd": -0.7268,
+    "sharpe": 0.3131,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "1": {
+    "cagr": 0.0322,
+    "mdd": -0.7268,
+    "sharpe": 0.2499,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "3": {
+    "cagr": 0.021,
+    "mdd": -0.7203,
+    "sharpe": 0.2046,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "5": {
+    "cagr": 0.0058,
+    "mdd": -0.7566,
+    "sharpe": 0.1343,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "10": {
+    "cagr": -0.0192,
+    "mdd": -0.7071,
+    "sharpe": 0.0057,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "20": {
+    "cagr": -0.0547,
+    "mdd": -0.8005,
+    "sharpe": -0.194,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   }
+  },
+  "拿掉最賠k筆_contrib": {
+   "1": 0.0539,
+   "3": 0.0578,
+   "5": 0.0609,
+   "10": 0.0681
+  },
+  "top10_dollar": [
+   {
+    "sid": "LITE",
+    "entry": "2025-09-08",
+    "days": 182,
+    "ret": 4.689,
+    "contrib": 0.561
+   },
+   {
+    "sid": "MRVL",
+    "entry": "2026-04-01",
+    "days": 70,
+    "ret": 1.294,
+    "contrib": 0.2333
+   },
+   {
+    "sid": "WDC",
+    "entry": "2025-07-31",
+    "days": 167,
+    "ret": 2.49,
+    "contrib": 0.3096
+   },
+   {
+    "sid": "DELL",
+    "entry": "2026-03-25",
+    "days": 87,
+    "ret": 1.171,
+    "contrib": 0.0866
+   },
+   {
+    "sid": "CRWD",
+    "entry": "2023-10-09",
+    "days": 123,
+    "ret": 0.751,
+    "contrib": 0.1457
+   },
+   {
+    "sid": "AMD",
+    "entry": "2000-01-07",
+    "days": 96,
+    "ret": 1.332,
+    "contrib": 0.2218
+   },
+   {
+    "sid": "APH",
+    "entry": "2025-04-25",
+    "days": 161,
+    "ret": 0.734,
+    "contrib": 0.1395
+   },
+   {
+    "sid": "NVDA",
+    "entry": "2023-02-24",
+    "days": 115,
+    "ret": 0.812,
+    "contrib": 0.1403
+   },
+   {
+    "sid": "SE",
+    "entry": "2020-05-21",
+    "days": 121,
+    "ret": 1.294,
+    "contrib": 0.1176
+   },
+   {
+    "sid": "SMCI",
+    "entry": "2023-05-19",
+    "days": 56,
+    "ret": 0.582,
+    "contrib": 0.1065
+   }
+  ],
+  "拿掉最賺k筆_dollar": {
+   "0": {
+    "cagr": 0.0514,
+    "mdd": -0.7268,
+    "sharpe": 0.3131,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "1": {
+    "cagr": 0.0322,
+    "mdd": -0.7268,
+    "sharpe": 0.2499,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "3": {
+    "cagr": 0.0136,
+    "mdd": -0.7268,
+    "sharpe": 0.1844,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "5": {
+    "cagr": 0.0052,
+    "mdd": -0.7353,
+    "sharpe": 0.1545,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "10": {
+    "cagr": -0.0198,
+    "mdd": -0.8162,
+    "sharpe": 0.0598,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "20": {
+    "cagr": -0.0515,
+    "mdd": -0.8568,
+    "sharpe": -0.0726,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   }
+  },
+  "拿掉最賠k筆_dollar": {
+   "1": 0.0526,
+   "3": 0.0548,
+   "5": 0.0568,
+   "10": 0.0605
+  },
+  "不給買最賺k筆_重跑": {
+   "1": {
+    "cagr": 0.0413,
+    "mdd": -0.7268,
+    "sharpe": 0.2804,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "3": {
+    "cagr": 0.0218,
+    "mdd": -0.7203,
+    "sharpe": 0.2089,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "5": {
+    "cagr": 0.0078,
+    "mdd": -0.7731,
+    "sharpe": 0.1484,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   },
+   "10": {
+    "cagr": 0.0098,
+    "mdd": -0.7431,
+    "sharpe": 0.156,
+    "F1_return": true,
+    "F2_sharpe": true,
+    "F3_crash": true
+   }
+  },
+  "單筆報酬": {
+   "n": 884,
+   "mean": 0.0157,
+   "median": -0.0261,
+   "p5": -0.1369,
+   "p95": 0.2867,
+   "t": 1.95
+  },
+  "前10筆佔全部獲利貢獻": 0.259,
+  "淨貢獻_全部_前10筆": [
+   2.504,
+   2.473
+  ]
+ },
+ "G3_random_skip": {
+  "p=0.1": {
+   "全期": {
+    "cagr": {
+     "min": -0.0026,
+     "p5": 0.0173,
+     "p25": 0.0319,
+     "p50": 0.0431,
+     "p75": 0.0528,
+     "p95": 0.0663,
+     "max": 0.0955,
+     "sd": 0.0154
+    },
+    "mdd": {
+     "min": -0.8269,
+     "p5": -0.7885,
+     "p25": -0.7559,
+     "p50": -0.7313,
+     "p75": -0.7069,
+     "p95": -0.6657,
+     "max": -0.6154,
+     "sd": 0.0388
+    },
+    "sharpe": {
+     "min": 0.1042,
+     "p5": 0.1974,
+     "p25": 0.2498,
+     "p50": 0.2881,
+     "p75": 0.3189,
+     "p95": 0.3697,
+     "max": 0.4506,
+     "sd": 0.0542
+    },
+    "對SPY": {
+     "F1_return": {
+      "fail": 198,
+      "n": 200,
+      "share": 0.99,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 200,
+      "n": 200,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 200,
+      "n": 200,
+      "share": 1.0,
+      "grade": "失效"
+     }
+    },
+    "終值倍數_p5_p95比": 3.55
+   },
+   "2000-09": {
+    "cagr": {
+     "min": -0.1187,
+     "p5": -0.0937,
+     "p25": -0.072,
+     "p50": -0.0594,
+     "p75": -0.0397,
+     "p95": -0.0197,
+     "max": 0.0178,
+     "sd": 0.0237
+    },
+    "mdd": {
+     "min": -0.8197,
+     "p5": -0.7885,
+     "p25": -0.7528,
+     "p50": -0.7245,
+     "p75": -0.6919,
+     "p95": -0.6367,
+     "max": -0.5723,
+     "sd": 0.0469
+    },
+    "sharpe": {
+     "min": -0.4099,
+     "p5": -0.2975,
+     "p25": -0.1918,
+     "p50": -0.1333,
+     "p75": -0.0457,
+     "p95": 0.0417,
+     "max": 0.1961,
+     "sd": 0.106
+    },
+    "對SPY": {
+     "F1_return": {
+      "fail": 195,
+      "n": 200,
+      "share": 0.975,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 195,
+      "n": 200,
+      "share": 0.975,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 200,
+      "n": 200,
+      "share": 1.0,
+      "grade": "失效"
+     }
+    },
+    "終值倍數_p5_p95比": 2.19
+   },
+   "2010-19": {
+    "cagr": {
+     "min": 0.0366,
+     "p5": 0.0528,
+     "p25": 0.0725,
+     "p50": 0.0881,
+     "p75": 0.1012,
+     "p95": 0.119,
+     "max": 0.1369,
+     "sd": 0.0201
+    },
+    "mdd": {
+     "min": -0.4723,
+     "p5": -0.4163,
+     "p25": -0.3676,
+     "p50": -0.3334,
+     "p75": -0.3016,
+     "p95": -0.2653,
+     "max": -0.227,
+     "sd": 0.0467
+    },
+    "sharpe": {
+     "min": 0.2927,
+     "p5": 0.3807,
+     "p25": 0.4849,
+     "p50": 0.567,
+     "p75": 0.6327,
+     "p95": 0.7209,
+     "max": 0.805,
+     "sd": 0.1027
+    },
+    "對SPY": {
+     "F1_return": {
+      "fail": 199,
+      "n": 200,
+      "share": 0.995,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 200,
+      "n": 200,
+      "share": 1.0,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 161,
+      "n": 200,
+      "share": 0.805,
+      "grade": "失效"
+     }
+    },
+    "終值倍數_p5_p95比": 1.84
+   },
+   "2020-26": {
+    "cagr": {
+     "min": 0.0099,
+     "p5": 0.0706,
+     "p25": 0.1041,
+     "p50": 0.1288,
+     "p75": 0.1645,
+     "p95": 0.1944,
+     "max": 0.2402,
+     "sd": 0.0426
+    },
+    "mdd": {
+     "min": -0.7642,
+     "p5": -0.7363,
+     "p25": -0.7025,
+     "p50": -0.6565,
+     "p75": -0.4179,
+     "p95": -0.3587,
+     "max": -0.3154,
+     "sd": 0.1408
+    },
+    "sharpe": {
+     "min": 0.1841,
+     "p5": 0.3664,
+     "p25": 0.4499,
+     "p50": 0.5063,
+     "p75": 0.5675,
+     "p95": 0.6986,
+     "max": 0.8532,
+     "sd": 0.1036
+    },
+    "對SPY": {
+     "F1_return": {
+      "fail": 110,
+      "n": 200,
+      "share": 0.55,
+      "grade": "失效"
+     },
+     "F2_sharpe": {
+      "fail": 194,
+      "n": 200,
+      "share": 0.97,
+      "grade": "失效"
+     },
+     "F3_crash": {
+      "fail": 144,
+      "n": 200,
+      "share": 0.72,
+      "grade": "失效"
+     }
+    },
+    "終值倍數_p5_p95比": 2.14
+   },
+   "pf": {
+    "min": 0.986,
+    "p5": 1.09,
+    "p50": 1.25,
+    "p95": 1.417,
+    "max": 1.616
+   },
+   "corr_pf_cagr": 0.936,
+   "同一年報酬的標準差_中位": 0.0724,
+   "原本的百分位": 0.715
+  }
+ },
+ "outside_prereg": {
+  "盤中停損": {
+   "全期": {
+    "cagr": 0.0417,
+    "mdd": -0.6611,
+    "sharpe": 0.2942
+   },
+   "2000-09": {
+    "cagr": -0.0227,
+    "mdd": -0.6611,
+    "sharpe": 0.0064
+   },
+   "2010-19": {
+    "cagr": 0.0674,
+    "mdd": -0.3262,
+    "sharpe": 0.46
+   },
+   "2020-26": {
+    "cagr": 0.1022,
+    "mdd": -0.3479,
+    "sharpe": 0.4879
+   }
+  },
+  "停損太遠不買": {
+   "全期": {
+    "cagr": 0.0218,
+    "mdd": -0.5101,
+    "sharpe": 0.2165
+   },
+   "2000-09": {
+    "cagr": -0.0253,
+    "mdd": -0.5101,
+    "sharpe": -0.0789
+   },
+   "2010-19": {
+    "cagr": 0.0923,
+    "mdd": -0.2439,
+    "sharpe": 0.6793
+   },
+   "2020-26": {
+    "cagr": -0.0064,
+    "mdd": -0.3354,
+    "sharpe": 0.0387
+   }
+  },
+  "0成本": {
+   "全期": {
+    "cagr": 0.0644,
+    "mdd": -0.718,
+    "sharpe": 0.3547
+   },
+   "2000-09": {
+    "cagr": -0.0409,
+    "mdd": -0.7054,
+    "sharpe": -0.0536
+   },
+   "2010-19": {
+    "cagr": 0.113,
+    "mdd": -0.3039,
+    "sharpe": 0.687
+   },
+   "2020-26": {
+    "cagr": 0.1594,
+    "mdd": -0.718,
+    "sharpe": 0.5416
+   }
+  },
+  "每季起點11年窗": {
+   "n": 64,
+   "median_excess": -0.0427,
+   "best": 0.0222,
+   "worst": -0.0854,
+   "F1_return": {
+    "fail": 63,
+    "n": 64,
+    "share": 0.984,
+    "grade": "失效"
+   },
+   "F2_sharpe": {
+    "fail": 64,
+    "n": 64,
+    "share": 1.0,
+    "grade": "失效"
+   },
+   "F3_crash": {
+    "fail": 55,
+    "n": 64,
+    "share": 0.859,
+    "grade": "失效"
+   }
+  },
+  "R0式(SPY)": {
+   "全期": {
+    "cagr": 0.1075,
+    "mdd": -0.6262,
+    "sharpe": 0.5073
+   },
+   "2000-09": {
+    "cagr": -0.0112,
+    "mdd": -0.6262,
+    "sharpe": 0.1067
+   },
+   "2010-19": {
+    "cagr": 0.2065,
+    "mdd": -0.2748,
+    "sharpe": 0.8962
+   },
+   "2020-26": {
+    "cagr": 0.1524,
+    "mdd": -0.4993,
+    "sharpe": 0.6246
+   }
+  },
+  "七成R0式+三成R1美股": {
+   "全期": {
+    "cagr": 0.097,
+    "mdd": -0.6006,
+    "sharpe": 0.4945
+   },
+   "2000-09": {
+    "cagr": -0.0223,
+    "mdd": -0.6006,
+    "sharpe": 0.0345
+   },
+   "2010-19": {
+    "cagr": 0.1899,
+    "mdd": -0.2549,
+    "sharpe": 0.8907
+   },
+   "2020-26": {
+    "cagr": 0.1517,
+    "mdd": -0.469,
+    "sharpe": 0.6366
+   }
+  },
+  "七成R0式+三成SPY": {
+   "全期": {
+    "cagr": 0.101,
+    "mdd": -0.6021,
+    "sharpe": 0.5065
+   },
+   "2000-09": {
+    "cagr": -0.0102,
+    "mdd": -0.6021,
+    "sharpe": 0.0947
+   },
+   "2010-19": {
+    "cagr": 0.1883,
+    "mdd": -0.2539,
+    "sharpe": 0.9047
+   },
+   "2020-26": {
+    "cagr": 0.1495,
+    "mdd": -0.4691,
+    "sharpe": 0.6403
+   }
+  },
+  "七成R0式+三成現金": {
+   "全期": {
+    "cagr": 0.094,
+    "mdd": -0.4681,
+    "sharpe": 0.521
+   },
+   "2000-09": {
+    "cagr": -0.0077,
+    "mdd": -0.4632,
+    "sharpe": 0.0504
+   },
+   "2010-19": {
+    "cagr": 0.1684,
+    "mdd": -0.2477,
+    "sharpe": 0.8903
+   },
+   "2020-26": {
+    "cagr": 0.1452,
+    "mdd": -0.4681,
+    "sharpe": 0.6221
+   }
+  },
+  "舊引擎修正(LEGACY)": {
+   "全期": {
+    "cagr": 0.0571,
+    "mdd": -0.7267,
+    "sharpe": 0.3311
+   },
+   "2000-09": {
+    "cagr": -0.0401,
+    "mdd": -0.6863,
+    "sharpe": -0.0481
+   },
+   "2010-19": {
+    "cagr": 0.101,
+    "mdd": -0.3199,
+    "sharpe": 0.6303
+   },
+   "2020-26": {
+    "cagr": 0.145,
+    "mdd": -0.7267,
+    "sharpe": 0.5142
+   }
+  },
+  "月報酬相關_R1對SPY_R0式": [
+   0.297,
+   0.274
+  ],
+  "R1對池等權_日相關": 0.412
+ },
+ "engine_vs_independent": [
+  {
+   "cell": {
+    "n": 60,
+    "vol": 1.5,
+    "trail": 50,
+    "stop": 0.1,
+    "positions": 5,
+    "cost": 0.001
+   },
+   "engine_final": 3863699,
+   "indep_final": 3863699,
+   "trades": [
+    882,
+    882
+   ],
+   "max_rel_diff": 1.6653345369377348e-15
+  },
+  {
+   "cell": {
+    "n": 120,
+    "vol": 2.0,
+    "trail": 20,
+    "stop": 0.15,
+    "positions": 10,
+    "cost": 0.002
+   },
+   "engine_final": 1940542,
+   "indep_final": 1940542,
+   "trades": [
+    2859,
+    2859
+   ],
+   "max_rel_diff": 2.4424906541753444e-15
+  },
+  {
+   "cell": {
+    "n": 250,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.08,
+    "positions": 3,
+    "cost": 0.0005
+   },
+   "engine_final": 417775,
+   "indep_final": 417775,
+   "trades": [
+    2199,
+    2199
+   ],
+   "max_rel_diff": 1.7763568394002505e-15
+  },
+  {
+   "cell": {
+    "n": 60,
+    "vol": 1.0,
+    "trail": 10,
+    "stop": 0.15,
+    "positions": 20,
+    "cost": 0.003
+   },
+   "engine_final": 43961,
+   "indep_final": 44069,
+   "trades": [
+    12982,
+    12983
+   ],
+   "max_rel_diff": 0.005349784335443197
+  }
+ ],
+ "data_cleaning": {
+  "tickers_raw": 731,
+  "tickers_used": 722,
+  "dates": [
+   "1998-01-02",
+   "2026-12-17",
+   7285
+  ],
+  "spin_fixes": [
+   [
+    "2008-10-23",
+    "AIV",
+    -0.139,
+    -0.165
+   ],
+   [
+    "2020-11-03",
+    "AIV",
+    0.127,
+    0.089
+   ],
+   [
+    "2002-10-01",
+    "CNP",
+    0.178,
+    0.011
+   ],
+   [
+    "2001-03-13",
+    "CRH",
+    0.106,
+    -0.056
+   ],
+   [
+    "2016-07-05",
+    "DHR",
+    0.612,
+    0.038
+   ],
+   [
+    "2001-01-02",
+    "DLX",
+    0.291,
+    -0.033
+   ],
+   [
+    "2001-01-02",
+    "ETN",
+    0.229,
+    0.032
+   ],
+   [
+    "2011-12-21",
+    "EXPE",
+    -0.336,
+    0.019
+   ],
+   [
+    "2012-07-02",
+    "GNRC",
+    0.15,
+    0.123
+   ],
+   [
+    "1998-12-30",
+    "HST",
+    0.104,
+    0.058
+   ],
+   [
+    "2007-07-02",
+    "JCI",
+    -0.534,
+    0.008
+   ],
+   [
+    "2018-07-10",
+    "KDP",
+    0.115,
+    0.082
+   ],
+   [
+    "2007-11-27",
+    "RIG",
+    -0.106,
+    0.018
+   ],
+   [
+    "2021-09-23",
+    "SNT",
+    0.108,
+    0.002
+   ],
+   [
+    "2013-05-01",
+    "TMUS",
+    -0.158,
+    0.017
+   ],
+   [
+    "2017-01-03",
+    "XRX",
+    0.376,
+    0.055
+   ]
+  ],
+  "short_lt_300d": 35
+ },
+ "verify": {
+  "R0基準": {
+   "cagr": 0.3038,
+   "mdd": -0.4516,
+   "trades": 15
+  },
+  "美股R1_獨立模擬": {
+   "cagr": 0.0514,
+   "mdd": -0.7268,
+   "trades": 882
+  },
+  "SPY_直接": 0.0801,
+  "G1_R1_36月窗F1": [
+   24,
+   109
+  ],
+  "G1_R1_月底回撤": -0.6254,
+  "盤中停損衛星_終值倍數": 4.0,
+  "台股R1減0050_月超額t": 1.32,
+  "R2減R0_月超額t": -0.07,
+  "LITE_查核": {
+   "raw倍數": 6.4,
+   "還原倍數": 6.4,
+   "最大單日": 0.236,
+   "最小單日": -0.142
+  },
+  "存活者偏差": {
+   "R1離SPY": -0.0286,
+   "池250等權減RSP_2003起": 0.0251,
+   "全池等權減RSP": 0.0584,
+   "每年筆數": 32.7,
+   "缺的股票占比": 0.354,
+   "缺的那些每筆要多賺才追平SPY": 0.0123,
+   "現有每筆平均": 0.0157
+  }
+ }
+}

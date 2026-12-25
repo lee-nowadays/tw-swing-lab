@@ -1,0 +1,1588 @@
+{
+ "A": {
+  "SPY": {
+   "real": "SSO",
+   "start": "2006-06-21",
+   "end": "2026-12-17",
+   "synth": {
+    "cagr": 15.26,
+    "mdd": -84.25,
+    "sharpe": 0.559
+   },
+   "actual": {
+    "cagr": 14.63,
+    "mdd": -84.67,
+    "sharpe": 0.548
+   },
+   "diff_cagr_pp": 0.63,
+   "daily_corr": 0.9957,
+   "overnight_corr": 0.9907
+  },
+  "QQQ": {
+   "real": "QLD",
+   "start": "2006-06-21",
+   "end": "2026-12-17",
+   "synth": {
+    "cagr": 24.17,
+    "mdd": -82.42,
+    "sharpe": 0.708
+   },
+   "actual": {
+    "cagr": 23.48,
+    "mdd": -83.13,
+    "sharpe": 0.697
+   },
+   "diff_cagr_pp": 0.69,
+   "daily_corr": 0.9961,
+   "overnight_corr": 0.9892
+  }
+ },
+ "B": {
+  "SPY": {
+   "full": {
+    "start": "1993-01-29",
+    "partial": false,
+    "share2x": 0.727,
+    "rule": {
+     "cagr": 13.87,
+     "mdd": -63.13,
+     "sharpe": 0.605
+    },
+    "x1": {
+     "cagr": 10.53,
+     "mdd": -55.19,
+     "sharpe": 0.63
+    },
+    "x2": {
+     "cagr": 13.95,
+     "mdd": -87.89,
+     "sharpe": 0.536
+    },
+    "mix": {
+     "cagr": 13.26,
+     "mdd": -81.55,
+     "sharpe": 0.549
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.239,
+    "rule": {
+     "cagr": -28.37,
+     "mdd": -57.2,
+     "sharpe": -1.005
+    },
+    "x1": {
+     "cagr": -22.39,
+     "mdd": -47.52,
+     "sharpe": -0.959
+    },
+    "x2": {
+     "cagr": -45.6,
+     "mdd": -78.74,
+     "sharpe": -1.057
+    },
+    "mix": {
+     "cagr": -28.49,
+     "mdd": -57.38,
+     "sharpe": -1.011
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.079,
+    "rule": {
+     "cagr": -48.59,
+     "mdd": -61.01,
+     "sharpe": -1.496
+    },
+    "x1": {
+     "cagr": -43.28,
+     "mdd": -55.19,
+     "sharpe": -1.298
+    },
+    "x2": {
+     "cagr": -72.9,
+     "mdd": -84.25,
+     "sharpe": -1.331
+    },
+    "mix": {
+     "cagr": -46.31,
+     "mdd": -58.53,
+     "sharpe": -1.32
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.837,
+    "rule": {
+     "cagr": 19.8,
+     "mdd": -28.58,
+     "sharpe": 0.86
+    },
+    "x1": {
+     "cagr": 13.44,
+     "mdd": -19.35,
+     "sharpe": 0.929
+    },
+    "x2": {
+     "cagr": 23.95,
+     "mdd": -36.26,
+     "sharpe": 0.876
+    },
+    "mix": {
+     "cagr": 22.3,
+     "mdd": -33.58,
+     "sharpe": 0.88
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.79,
+    "rule": {
+     "cagr": 15.18,
+     "mdd": -50.34,
+     "sharpe": 0.621
+    },
+    "x1": {
+     "cagr": 13.71,
+     "mdd": -33.72,
+     "sharpe": 0.738
+    },
+    "x2": {
+     "cagr": 19.38,
+     "mdd": -58.83,
+     "sharpe": 0.641
+    },
+    "mix": {
+     "cagr": 18.46,
+     "mdd": -53.99,
+     "sharpe": 0.652
+    }
+   },
+   "switches": 60
+  },
+  "QQQ": {
+   "full": {
+    "start": "1999-03-10",
+    "partial": false,
+    "share2x": 0.708,
+    "rule": {
+     "cagr": 11.76,
+     "mdd": -92.23,
+     "sharpe": 0.478
+    },
+    "x1": {
+     "cagr": 10.34,
+     "mdd": -82.96,
+     "sharpe": 0.498
+    },
+    "x2": {
+     "cagr": 9.86,
+     "mdd": -98.79,
+     "sharpe": 0.442
+    },
+    "mix": {
+     "cagr": 10.66,
+     "mdd": -97.08,
+     "sharpe": 0.449
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.192,
+    "rule": {
+     "cagr": -63.33,
+     "mdd": -92.23,
+     "sharpe": -1.217
+    },
+    "x1": {
+     "cagr": -50.1,
+     "mdd": -82.96,
+     "sharpe": -1.07
+    },
+    "x2": {
+     "cagr": -81.9,
+     "mdd": -98.71,
+     "sharpe": -1.114
+    },
+    "mix": {
+     "cagr": -58.16,
+     "mdd": -89.12,
+     "sharpe": -1.102
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.29,
+    "rule": {
+     "cagr": -51.35,
+     "mdd": -66.15,
+     "sharpe": -1.438
+    },
+    "x1": {
+     "cagr": -40.07,
+     "mdd": -53.4,
+     "sharpe": -1.185
+    },
+    "x2": {
+     "cagr": -69.56,
+     "mdd": -82.42,
+     "sharpe": -1.219
+    },
+    "mix": {
+     "cagr": -50.17,
+     "mdd": -64.07,
+     "sharpe": -1.231
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.848,
+    "rule": {
+     "cagr": 22.23,
+     "mdd": -39.96,
+     "sharpe": 0.815
+    },
+    "x1": {
+     "cagr": 17.83,
+     "mdd": -22.8,
+     "sharpe": 1.035
+    },
+    "x2": {
+     "cagr": 32.66,
+     "mdd": -42.46,
+     "sharpe": 0.99
+    },
+    "mix": {
+     "cagr": 30.48,
+     "mdd": -39.64,
+     "sharpe": 0.993
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.792,
+    "rule": {
+     "cagr": 27.3,
+     "mdd": -46.85,
+     "sharpe": 0.801
+    },
+    "x1": {
+     "cagr": 18.42,
+     "mdd": -35.12,
+     "sharpe": 0.796
+    },
+    "x2": {
+     "cagr": 26.52,
+     "mdd": -63.35,
+     "sharpe": 0.719
+    },
+    "mix": {
+     "cagr": 25.24,
+     "mdd": -58.4,
+     "sharpe": 0.725
+    }
+   },
+   "switches": 64
+  },
+  "IWM": {
+   "full": {
+    "start": "2000-05-26",
+    "partial": false,
+    "share2x": 0.648,
+    "rule": {
+     "cagr": 7.26,
+     "mdd": -74.79,
+     "sharpe": 0.375
+    },
+    "x1": {
+     "cagr": 8.23,
+     "mdd": -58.64,
+     "sharpe": 0.451
+    },
+    "x2": {
+     "cagr": 7.47,
+     "mdd": -87.74,
+     "sharpe": 0.39
+    },
+    "mix": {
+     "cagr": 8.27,
+     "mdd": -80.69,
+     "sharpe": 0.399
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-05-26",
+    "partial": true,
+    "share2x": 0.291,
+    "rule": {
+     "cagr": -20.57,
+     "mdd": -51.55,
+     "sharpe": -0.57
+    },
+    "x1": {
+     "cagr": -12.27,
+     "mdd": -38.67,
+     "sharpe": -0.373
+    },
+    "x2": {
+     "cagr": -31.15,
+     "mdd": -70.62,
+     "sharpe": -0.458
+    },
+    "mix": {
+     "cagr": -17.79,
+     "mdd": -49.88,
+     "sharpe": -0.419
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.144,
+    "rule": {
+     "cagr": -59.0,
+     "mdd": -71.69,
+     "sharpe": -1.636
+    },
+    "x1": {
+     "cagr": -46.17,
+     "mdd": -58.39,
+     "sharpe": -1.232
+    },
+    "x2": {
+     "cagr": -76.62,
+     "mdd": -87.22,
+     "sharpe": -1.262
+    },
+    "mix": {
+     "cagr": -51.82,
+     "mdd": -64.43,
+     "sharpe": -1.266
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.755,
+    "rule": {
+     "cagr": 12.29,
+     "mdd": -45.55,
+     "sharpe": 0.527
+    },
+    "x1": {
+     "cagr": 11.83,
+     "mdd": -28.91,
+     "sharpe": 0.676
+    },
+    "x2": {
+     "cagr": 18.62,
+     "mdd": -52.6,
+     "sharpe": 0.635
+    },
+    "mix": {
+     "cagr": 17.22,
+     "mdd": -47.45,
+     "sharpe": 0.639
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.643,
+    "rule": {
+     "cagr": 9.14,
+     "mdd": -50.36,
+     "sharpe": 0.42
+    },
+    "x1": {
+     "cagr": 8.27,
+     "mdd": -41.07,
+     "sharpe": 0.437
+    },
+    "x2": {
+     "cagr": 5.37,
+     "mdd": -68.11,
+     "sharpe": 0.362
+    },
+    "mix": {
+     "cagr": 7.09,
+     "mdd": -59.2,
+     "sharpe": 0.374
+    }
+   },
+   "switches": 66
+  },
+  "DIA": {
+   "full": {
+    "start": "1998-01-20",
+    "partial": false,
+    "share2x": 0.698,
+    "rule": {
+     "cagr": 8.7,
+     "mdd": -66.59,
+     "sharpe": 0.447
+    },
+    "x1": {
+     "cagr": 8.79,
+     "mdd": -51.87,
+     "sharpe": 0.546
+    },
+    "x2": {
+     "cagr": 10.83,
+     "mdd": -81.37,
+     "sharpe": 0.462
+    },
+    "mix": {
+     "cagr": 10.48,
+     "mdd": -74.87,
+     "sharpe": 0.474
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.314,
+    "rule": {
+     "cagr": -29.31,
+     "mdd": -59.95,
+     "sharpe": -1.087
+    },
+    "x1": {
+     "cagr": -13.84,
+     "mdd": -33.95,
+     "sharpe": -0.548
+    },
+    "x2": {
+     "cagr": -32.65,
+     "mdd": -64.59,
+     "sharpe": -0.65
+    },
+    "mix": {
+     "cagr": -19.99,
+     "mdd": -44.61,
+     "sharpe": -0.608
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.13,
+    "rule": {
+     "cagr": -46.37,
+     "mdd": -58.6,
+     "sharpe": -1.471
+    },
+    "x1": {
+     "cagr": -40.35,
+     "mdd": -51.87,
+     "sharpe": -1.251
+    },
+    "x2": {
+     "cagr": -69.49,
+     "mdd": -81.37,
+     "sharpe": -1.286
+    },
+    "mix": {
+     "cagr": -45.07,
+     "mdd": -57.18,
+     "sharpe": -1.286
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.841,
+    "rule": {
+     "cagr": 17.12,
+     "mdd": -34.02,
+     "sharpe": 0.786
+    },
+    "x1": {
+     "cagr": 13.22,
+     "mdd": -18.14,
+     "sharpe": 0.954
+    },
+    "x2": {
+     "cagr": 23.72,
+     "mdd": -34.25,
+     "sharpe": 0.898
+    },
+    "mix": {
+     "cagr": 22.11,
+     "mdd": -31.76,
+     "sharpe": 0.903
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.759,
+    "rule": {
+     "cagr": 8.98,
+     "mdd": -46.83,
+     "sharpe": 0.448
+    },
+    "x1": {
+     "cagr": 9.96,
+     "mdd": -36.7,
+     "sharpe": 0.586
+    },
+    "x2": {
+     "cagr": 11.93,
+     "mdd": -62.97,
+     "sharpe": 0.486
+    },
+    "mix": {
+     "cagr": 11.76,
+     "mdd": -57.19,
+     "sharpe": 0.498
+    }
+   },
+   "switches": 68
+  },
+  "SMH": {
+   "full": {
+    "start": "2000-06-05",
+    "partial": false,
+    "share2x": 0.656,
+    "rule": {
+     "cagr": 11.51,
+     "mdd": -95.15,
+     "sharpe": 0.468
+    },
+    "x1": {
+     "cagr": 9.51,
+     "mdd": -85.92,
+     "sharpe": 0.432
+    },
+    "x2": {
+     "cagr": 2.8,
+     "mdd": -99.7,
+     "sharpe": 0.391
+    },
+    "mix": {
+     "cagr": 6.34,
+     "mdd": -98.63,
+     "sharpe": 0.395
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-06-05",
+    "partial": true,
+    "share2x": 0.141,
+    "rule": {
+     "cagr": -63.76,
+     "mdd": -91.34,
+     "sharpe": -1.142
+    },
+    "x1": {
+     "cagr": -51.79,
+     "mdd": -83.08,
+     "sharpe": -0.839
+    },
+    "x2": {
+     "cagr": -84.98,
+     "mdd": -98.96,
+     "sharpe": -0.874
+    },
+    "mix": {
+     "cagr": -58.13,
+     "mdd": -87.93,
+     "sharpe": -0.855
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.023,
+    "rule": {
+     "cagr": -49.64,
+     "mdd": -65.01,
+     "sharpe": -1.289
+    },
+    "x1": {
+     "cagr": -46.29,
+     "mdd": -61.67,
+     "sharpe": -1.166
+    },
+    "x2": {
+     "cagr": -77.06,
+     "mdd": -88.33,
+     "sharpe": -1.194
+    },
+    "mix": {
+     "cagr": -47.22,
+     "mdd": -62.57,
+     "sharpe": -1.171
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.79,
+    "rule": {
+     "cagr": 25.12,
+     "mdd": -44.19,
+     "sharpe": 0.773
+    },
+    "x1": {
+     "cagr": 19.11,
+     "mdd": -27.02,
+     "sharpe": 0.884
+    },
+    "x2": {
+     "cagr": 32.67,
+     "mdd": -51.07,
+     "sharpe": 0.85
+    },
+    "mix": {
+     "cagr": 30.11,
+     "mdd": -46.44,
+     "sharpe": 0.852
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.8,
+    "rule": {
+     "cagr": 48.81,
+     "mdd": -64.05,
+     "sharpe": 0.938
+    },
+    "x1": {
+     "cagr": 31.64,
+     "mdd": -45.3,
+     "sharpe": 0.901
+    },
+    "x2": {
+     "cagr": 43.21,
+     "mdd": -74.68,
+     "sharpe": 0.851
+    },
+    "mix": {
+     "cagr": 42.03,
+     "mdd": -70.08,
+     "sharpe": 0.852
+    }
+   },
+   "switches": 82
+  },
+  "^NDX": {
+   "full": {
+    "start": "1993-01-04",
+    "partial": false,
+    "share2x": 0.744,
+    "rule": {
+     "cagr": 17.63,
+     "mdd": -92.47,
+     "sharpe": 0.596
+    },
+    "x1": {
+     "cagr": 13.58,
+     "mdd": -82.9,
+     "sharpe": 0.606
+    },
+    "x2": {
+     "cagr": 15.92,
+     "mdd": -98.88,
+     "sharpe": 0.542
+    },
+    "mix": {
+     "cagr": 15.93,
+     "mdd": -97.37,
+     "sharpe": 0.548
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.188,
+    "rule": {
+     "cagr": -63.7,
+     "mdd": -92.47,
+     "sharpe": -1.188
+    },
+    "x1": {
+     "cagr": -49.93,
+     "mdd": -82.9,
+     "sharpe": -1.033
+    },
+    "x2": {
+     "cagr": -81.94,
+     "mdd": -98.73,
+     "sharpe": -1.076
+    },
+    "mix": {
+     "cagr": -57.93,
+     "mdd": -89.02,
+     "sharpe": -1.065
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.29,
+    "rule": {
+     "cagr": -51.73,
+     "mdd": -66.49,
+     "sharpe": -1.374
+    },
+    "x1": {
+     "cagr": -40.39,
+     "mdd": -53.71,
+     "sharpe": -1.116
+    },
+    "x2": {
+     "cagr": -70.38,
+     "mdd": -83.1,
+     "sharpe": -1.148
+    },
+    "mix": {
+     "cagr": -50.76,
+     "mdd": -64.68,
+     "sharpe": -1.165
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.848,
+    "rule": {
+     "cagr": 20.0,
+     "mdd": -41.46,
+     "sharpe": 0.752
+    },
+    "x1": {
+     "cagr": 16.73,
+     "mdd": -22.99,
+     "sharpe": 0.978
+    },
+    "x2": {
+     "cagr": 30.15,
+     "mdd": -42.72,
+     "sharpe": 0.932
+    },
+    "mix": {
+     "cagr": 28.19,
+     "mdd": -39.88,
+     "sharpe": 0.935
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.792,
+    "rule": {
+     "cagr": 25.83,
+     "mdd": -46.69,
+     "sharpe": 0.769
+    },
+    "x1": {
+     "cagr": 17.76,
+     "mdd": -35.56,
+     "sharpe": 0.767
+    },
+    "x2": {
+     "cagr": 24.93,
+     "mdd": -64.0,
+     "sharpe": 0.691
+    },
+    "mix": {
+     "cagr": 23.84,
+     "mdd": -59.06,
+     "sharpe": 0.697
+    }
+   },
+   "switches": 76
+  },
+  "^GSPC": {
+   "full": {
+    "start": "1993-01-04",
+    "partial": false,
+    "share2x": 0.728,
+    "rule": {
+     "cagr": 10.68,
+     "mdd": -69.93,
+     "sharpe": 0.508
+    },
+    "x1": {
+     "cagr": 8.59,
+     "mdd": -56.78,
+     "sharpe": 0.54
+    },
+    "x2": {
+     "cagr": 10.08,
+     "mdd": -91.0,
+     "sharpe": 0.445
+    },
+    "mix": {
+     "cagr": 9.91,
+     "mdd": -85.74,
+     "sharpe": 0.456
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.239,
+    "rule": {
+     "cagr": -29.56,
+     "mdd": -58.99,
+     "sharpe": -1.105
+    },
+    "x1": {
+     "cagr": -23.35,
+     "mdd": -49.15,
+     "sharpe": -1.047
+    },
+    "x2": {
+     "cagr": -46.77,
+     "mdd": -79.89,
+     "sharpe": -1.147
+    },
+    "mix": {
+     "cagr": -29.51,
+     "mdd": -58.91,
+     "sharpe": -1.099
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.079,
+    "rule": {
+     "cagr": -50.11,
+     "mdd": -62.63,
+     "sharpe": -1.577
+    },
+    "x1": {
+     "cagr": -44.71,
+     "mdd": -56.78,
+     "sharpe": -1.37
+    },
+    "x2": {
+     "cagr": -74.27,
+     "mdd": -85.36,
+     "sharpe": -1.403
+    },
+    "mix": {
+     "cagr": -47.77,
+     "mdd": -60.12,
+     "sharpe": -1.392
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.83,
+    "rule": {
+     "cagr": 16.27,
+     "mdd": -27.62,
+     "sharpe": 0.742
+    },
+    "x1": {
+     "cagr": 11.23,
+     "mdd": -19.78,
+     "sharpe": 0.792
+    },
+    "x2": {
+     "cagr": 19.14,
+     "mdd": -37.41,
+     "sharpe": 0.74
+    },
+    "mix": {
+     "cagr": 17.88,
+     "mdd": -34.6,
+     "sharpe": 0.743
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.782,
+    "rule": {
+     "cagr": 12.39,
+     "mdd": -48.18,
+     "sharpe": 0.541
+    },
+    "x1": {
+     "cagr": 12.13,
+     "mdd": -33.92,
+     "sharpe": 0.664
+    },
+    "x2": {
+     "cagr": 15.99,
+     "mdd": -59.29,
+     "sharpe": 0.569
+    },
+    "mix": {
+     "cagr": 15.44,
+     "mdd": -54.24,
+     "sharpe": 0.579
+    }
+   },
+   "switches": 62
+  },
+  "^IXIC": {
+   "full": {
+    "start": "1993-01-04",
+    "partial": false,
+    "share2x": 0.714,
+    "rule": {
+     "cagr": 14.72,
+     "mdd": -91.35,
+     "sharpe": 0.562
+    },
+    "x1": {
+     "cagr": 11.13,
+     "mdd": -77.93,
+     "sharpe": 0.562
+    },
+    "x2": {
+     "cagr": 12.71,
+     "mdd": -98.11,
+     "sharpe": 0.488
+    },
+    "mix": {
+     "cagr": 12.8,
+     "mdd": -95.72,
+     "sharpe": 0.499
+    }
+   },
+   "2000-03-24..2002-10-09": {
+    "start": "2000-03-24",
+    "partial": false,
+    "share2x": 0.179,
+    "rule": {
+     "cagr": -61.11,
+     "mdd": -90.95,
+     "sharpe": -1.487
+    },
+    "x1": {
+     "cagr": -44.42,
+     "mdd": -77.55,
+     "sharpe": -1.134
+    },
+    "x2": {
+     "cagr": -75.58,
+     "mdd": -97.23,
+     "sharpe": -1.187
+    },
+    "mix": {
+     "cagr": -51.38,
+     "mdd": -84.02,
+     "sharpe": -1.163
+    }
+   },
+   "2007-10-09..2009-03-09": {
+    "start": "2007-10-09",
+    "partial": false,
+    "share2x": 0.169,
+    "rule": {
+     "cagr": -48.21,
+     "mdd": -61.89,
+     "sharpe": -1.351
+    },
+    "x1": {
+     "cagr": -42.9,
+     "mdd": -55.63,
+     "sharpe": -1.263
+    },
+    "x2": {
+     "cagr": -72.65,
+     "mdd": -84.56,
+     "sharpe": -1.296
+    },
+    "mix": {
+     "cagr": -49.17,
+     "mdd": -62.46,
+     "sharpe": -1.298
+    }
+   },
+   "2010-2019": {
+    "start": "2009-12-31",
+    "partial": false,
+    "share2x": 0.82,
+    "rule": {
+     "cagr": 18.17,
+     "mdd": -41.13,
+     "sharpe": 0.721
+    },
+    "x1": {
+     "cagr": 14.74,
+     "mdd": -23.64,
+     "sharpe": 0.89
+    },
+    "x2": {
+     "cagr": 25.87,
+     "mdd": -43.49,
+     "sharpe": 0.844
+    },
+    "mix": {
+     "cagr": 23.98,
+     "mdd": -40.11,
+     "sharpe": 0.847
+    }
+   },
+   "2020-2026": {
+    "start": "2019-12-31",
+    "partial": false,
+    "share2x": 0.783,
+    "rule": {
+     "cagr": 24.06,
+     "mdd": -44.61,
+     "sharpe": 0.75
+    },
+    "x1": {
+     "cagr": 15.39,
+     "mdd": -36.4,
+     "sharpe": 0.698
+    },
+    "x2": {
+     "cagr": 20.31,
+     "mdd": -64.8,
+     "sharpe": 0.621
+    },
+    "mix": {
+     "cagr": 19.66,
+     "mdd": -59.69,
+     "sharpe": 0.627
+    }
+   },
+   "switches": 68
+  }
+ },
+ "C": {
+  "SPY": {
+   "all": {
+    "n": 96,
+    "lose": 0.1354,
+    "n_lose": 13,
+    "mdd50": 0.9271,
+    "n_mdd50": 89,
+    "median_excess": 3.18,
+    "worst": [
+     -3.89,
+     "1999-07-01"
+    ]
+   },
+   "warm_only": {
+    "n": 92,
+    "lose": 0.1413,
+    "n_lose": 13,
+    "mdd50": 0.9239,
+    "n_mdd50": 85,
+    "median_excess": 3.18,
+    "worst": [
+     -3.89,
+     "1999-07-01"
+    ]
+   }
+  },
+  "QQQ": {
+   "all": {
+    "n": 72,
+    "lose": 0.2083,
+    "n_lose": 15,
+    "mdd50": 0.5417,
+    "n_mdd50": 39,
+    "median_excess": 3.43,
+    "worst": [
+     -6.7,
+     "1999-07-01"
+    ]
+   },
+   "warm_only": {
+    "n": 68,
+    "lose": 0.1618,
+    "n_lose": 11,
+    "mdd50": 0.5147,
+    "n_mdd50": 35,
+    "median_excess": 4.05,
+    "worst": [
+     -5.14,
+     "2000-01-03"
+    ]
+   }
+  },
+  "IWM": {
+   "all": {
+    "n": 67,
+    "lose": 0.5821,
+    "n_lose": 39,
+    "mdd50": 0.9104,
+    "n_mdd50": 61,
+    "median_excess": -0.63,
+    "worst": [
+     -5.69,
+     "2000-10-02"
+    ]
+   },
+   "warm_only": {
+    "n": 63,
+    "lose": 0.5556,
+    "n_lose": 35,
+    "mdd50": 0.9048,
+    "n_mdd50": 57,
+    "median_excess": -0.51,
+    "worst": [
+     -4.92,
+     "2006-04-03"
+    ]
+   }
+  },
+  "DIA": {
+   "all": {
+    "n": 76,
+    "lose": 0.1711,
+    "n_lose": 13,
+    "mdd50": 0.5263,
+    "n_mdd50": 40,
+    "median_excess": 2.23,
+    "worst": [
+     -6.47,
+     "1999-07-01"
+    ]
+   },
+   "warm_only": {
+    "n": 72,
+    "lose": 0.125,
+    "n_lose": 9,
+    "mdd50": 0.5,
+    "n_mdd50": 36,
+    "median_excess": 2.29,
+    "worst": [
+     -6.47,
+     "1999-07-01"
+    ]
+   }
+  },
+  "SMH": {
+   "all": {
+    "n": 67,
+    "lose": 0.3881,
+    "n_lose": 26,
+    "mdd50": 0.9104,
+    "n_mdd50": 61,
+    "median_excess": 5.85,
+    "worst": [
+     -10.03,
+     "2000-10-02"
+    ]
+   },
+   "warm_only": {
+    "n": 63,
+    "lose": 0.3492,
+    "n_lose": 22,
+    "mdd50": 0.9048,
+    "n_mdd50": 57,
+    "median_excess": 6.25,
+    "worst": [
+     -9.92,
+     "2001-10-01"
+    ]
+   }
+  },
+  "^NDX": {
+   "all": {
+    "n": 96,
+    "lose": 0.2292,
+    "n_lose": 22,
+    "mdd50": 0.6562,
+    "n_mdd50": 63,
+    "median_excess": 2.9,
+    "worst": [
+     -5.51,
+     "2000-01-03"
+    ]
+   },
+   "warm_only": {
+    "n": 92,
+    "lose": 0.2391,
+    "n_lose": 22,
+    "mdd50": 0.6413,
+    "n_mdd50": 59,
+    "median_excess": 2.37,
+    "worst": [
+     -5.51,
+     "2000-01-03"
+    ]
+   }
+  },
+  "^GSPC": {
+   "all": {
+    "n": 96,
+    "lose": 0.1667,
+    "n_lose": 16,
+    "mdd50": 0.6458,
+    "n_mdd50": 62,
+    "median_excess": 2.3,
+    "worst": [
+     -4.37,
+     "1999-07-01"
+    ]
+   },
+   "warm_only": {
+    "n": 92,
+    "lose": 0.1739,
+    "n_lose": 16,
+    "mdd50": 0.6304,
+    "n_mdd50": 58,
+    "median_excess": 2.33,
+    "worst": [
+     -4.37,
+     "1999-07-01"
+    ]
+   }
+  },
+  "^IXIC": {
+   "all": {
+    "n": 96,
+    "lose": 0.1562,
+    "n_lose": 15,
+    "mdd50": 0.6458,
+    "n_mdd50": 62,
+    "median_excess": 3.04,
+    "worst": [
+     -4.61,
+     "2000-01-03"
+    ]
+   },
+   "warm_only": {
+    "n": 92,
+    "lose": 0.1522,
+    "n_lose": 14,
+    "mdd50": 0.6304,
+    "n_mdd50": 58,
+    "median_excess": 3.07,
+    "worst": [
+     -4.61,
+     "2000-01-03"
+    ]
+   }
+  },
+  "pooled": {
+   "all": {
+    "n": 666,
+    "lose": 0.2387,
+    "mdd50": 0.7162
+   },
+   "warm_only": {
+    "n": 634,
+    "lose": 0.224,
+    "mdd50": 0.7019
+   }
+  }
+ },
+ "D": {
+  "hold": {
+   "full": {
+    "cagr": 10.34,
+    "mdd": -82.96,
+    "sharpe": 0.498,
+    "invested": 1.0
+   },
+   "since_MA": {
+    "cagr": 8.4,
+    "mdd": -82.96,
+    "sharpe": 0.433,
+    "invested": 1.0
+   },
+   "2000-2009": {
+    "cagr": -6.42,
+    "mdd": -82.96,
+    "sharpe": -0.02,
+    "invested": 1.0
+   },
+   "2010-2019": {
+    "cagr": 17.83,
+    "mdd": -22.8,
+    "sharpe": 1.035,
+    "invested": 1.0
+   },
+   "2020-2026": {
+    "cagr": 18.42,
+    "mdd": -35.12,
+    "sharpe": 0.796,
+    "invested": 1.0
+   },
+   "trades": 0
+  },
+  "band0": {
+   "full": {
+    "cagr": 6.63,
+    "mdd": -56.77,
+    "sharpe": 0.465,
+    "invested": 0.71
+   },
+   "since_MA": {
+    "cagr": 6.82,
+    "mdd": -56.77,
+    "sharpe": 0.472,
+    "invested": 0.731
+   },
+   "2000-2009": {
+    "cagr": 0.17,
+    "mdd": -56.77,
+    "sharpe": 0.101,
+    "invested": 0.55
+   },
+   "2010-2019": {
+    "cagr": 7.37,
+    "mdd": -26.09,
+    "sharpe": 0.563,
+    "invested": 0.866
+   },
+   "2020-2026": {
+    "cagr": 15.97,
+    "mdd": -23.78,
+    "sharpe": 0.907,
+    "invested": 0.795
+   },
+   "trades": 176
+  },
+  "band1": {
+   "full": {
+    "cagr": 7.74,
+    "mdd": -53.25,
+    "sharpe": 0.524,
+    "invested": 0.707
+   },
+   "since_MA": {
+    "cagr": 7.97,
+    "mdd": -53.25,
+    "sharpe": 0.532,
+    "invested": 0.728
+   },
+   "2000-2009": {
+    "cagr": 1.18,
+    "mdd": -53.25,
+    "sharpe": 0.156,
+    "invested": 0.554
+   },
+   "2010-2019": {
+    "cagr": 8.83,
+    "mdd": -24.36,
+    "sharpe": 0.656,
+    "invested": 0.855
+   },
+   "2020-2026": {
+    "cagr": 16.86,
+    "mdd": -24.08,
+    "sharpe": 0.95,
+    "invested": 0.794
+   },
+   "trades": 90
+  },
+  "band2": {
+   "full": {
+    "cagr": 6.99,
+    "mdd": -50.39,
+    "sharpe": 0.483,
+    "invested": 0.708
+   },
+   "since_MA": {
+    "cagr": 7.2,
+    "mdd": -50.39,
+    "sharpe": 0.49,
+    "invested": 0.729
+   },
+   "2000-2009": {
+    "cagr": 1.14,
+    "mdd": -50.39,
+    "sharpe": 0.154,
+    "invested": 0.565
+   },
+   "2010-2019": {
+    "cagr": 7.94,
+    "mdd": -30.81,
+    "sharpe": 0.602,
+    "invested": 0.848
+   },
+   "2020-2026": {
+    "cagr": 15.09,
+    "mdd": -24.53,
+    "sharpe": 0.868,
+    "invested": 0.792
+   },
+   "trades": 64
+  },
+  "band3": {
+   "full": {
+    "cagr": 7.96,
+    "mdd": -46.08,
+    "sharpe": 0.533,
+    "invested": 0.703
+   },
+   "since_MA": {
+    "cagr": 8.2,
+    "mdd": -46.08,
+    "sharpe": 0.541,
+    "invested": 0.724
+   },
+   "2000-2009": {
+    "cagr": 2.53,
+    "mdd": -46.08,
+    "sharpe": 0.226,
+    "invested": 0.556
+   },
+   "2010-2019": {
+    "cagr": 9.06,
+    "mdd": -28.91,
+    "sharpe": 0.67,
+    "invested": 0.844
+   },
+   "2020-2026": {
+    "cagr": 15.24,
+    "mdd": -25.18,
+    "sharpe": 0.862,
+    "invested": 0.792
+   },
+   "trades": 48
+  }
+ },
+ "E": {
+  "as-is": {
+   "shift_daily_bp": 0.0,
+   "p_rule_le_0050": 0.1187,
+   "p_rule_mdd_lt_50": 0.5133,
+   "p_0050_mdd_lt_50": 0.0497,
+   "p_00631L_mdd_lt_50": 0.899,
+   "med_cagr_rule": 26.59,
+   "med_cagr_0050": 18.74,
+   "med_cagr_00631L": 30.49,
+   "med_mdd_rule": -50.3,
+   "med_mdd_0050": -34.6,
+   "share2x": 0.694,
+   "switches": 20.4,
+   "p_rule_negative": 0.0157
+  },
+  "10%": {
+   "shift_daily_bp": -3.06,
+   "p_rule_le_0050": 0.4153,
+   "p_rule_mdd_lt_50": 0.72,
+   "p_0050_mdd_lt_50": 0.2147,
+   "p_00631L_mdd_lt_50": 0.9653,
+   "med_cagr_rule": 10.83,
+   "med_cagr_0050": 10.0,
+   "med_cagr_00631L": 11.98,
+   "med_mdd_rule": -56.3,
+   "med_mdd_0050": -40.9,
+   "share2x": 0.568,
+   "switches": 22.5,
+   "p_rule_negative": 0.151
+  },
+  "5%": {
+   "shift_daily_bp": -4.921,
+   "p_rule_le_0050": 0.638,
+   "p_rule_mdd_lt_50": 0.8387,
+   "p_0050_mdd_lt_50": 0.3977,
+   "p_00631L_mdd_lt_50": 0.984,
+   "med_cagr_rule": 3.19,
+   "med_cagr_0050": 5.0,
+   "med_cagr_00631L": 2.03,
+   "med_mdd_rule": -61.9,
+   "med_mdd_0050": -46.6,
+   "share2x": 0.48,
+   "switches": 22.4,
+   "p_rule_negative": 0.369
+  },
+  "0%": {
+   "shift_daily_bp": -6.873,
+   "p_rule_le_0050": 0.7927,
+   "p_rule_mdd_lt_50": 0.9257,
+   "p_0050_mdd_lt_50": 0.619,
+   "p_00631L_mdd_lt_50": 0.9953,
+   "med_cagr_rule": -3.11,
+   "med_cagr_0050": -0.0,
+   "med_cagr_00631L": -7.46,
+   "med_mdd_rule": -69.1,
+   "med_mdd_0050": -54.5,
+   "share2x": 0.386,
+   "switches": 20.4,
+   "p_rule_negative": 0.6367
+  },
+  "-5%": {
+   "shift_daily_bp": -8.924,
+   "p_rule_le_0050": 0.8833,
+   "p_rule_mdd_lt_50": 0.9773,
+   "p_0050_mdd_lt_50": 0.822,
+   "p_00631L_mdd_lt_50": 0.9997,
+   "med_cagr_rule": -8.69,
+   "med_cagr_0050": -5.0,
+   "med_cagr_00631L": -16.49,
+   "med_mdd_rule": -77.0,
+   "med_mdd_0050": -64.7,
+   "share2x": 0.304,
+   "switches": 18.1,
+   "p_rule_negative": 0.8573
+  },
+  "seeds_other": {
+   "1_as-is": [
+    0.1167,
+    0.485
+   ],
+   "1_5%": [
+    0.6473,
+    0.847
+   ],
+   "1_0%": [
+    0.7893,
+    0.9307
+   ],
+   "2_as-is": [
+    0.1097,
+    0.4797
+   ],
+   "2_5%": [
+    0.6313,
+    0.8443
+   ],
+   "2_0%": [
+    0.7847,
+    0.9303
+   ]
+  }
+ },
+ "F": {
+  "rule": {
+   "cagr": 30.28,
+   "mdd": -45.16,
+   "sharpe": 0.982
+  },
+  "hold0050": {
+   "cagr": 18.26,
+   "mdd": -33.96,
+   "sharpe": 0.94
+  },
+  "hold00631L": {
+   "cagr": 29.89,
+   "mdd": -55.14,
+   "sharpe": 0.872
+  },
+  "mix": {
+   "cagr": 26.98,
+   "mdd": -48.33,
+   "sharpe": 0.885
+  },
+  "switches": 14,
+  "share2x": 0.729,
+  "rule_no_entry_cost": {
+   "cagr": 30.3,
+   "mdd": -45.16,
+   "sharpe": 0.982
+  }
+ },
+ "assumptions": "see report.md"
+}
