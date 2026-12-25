@@ -48,7 +48,7 @@ def rows(res):
 
 # ---------- 名單 ----------
 
-WIKI = """<table id="other"><tr><th>Symbol</th></tr></table><table class="wikitable" id="constituents"><tbody>
+WIKI = """<table id="other"><tr><th>Symbol</th></tr></table><table class="wikitable"><tbody>
 <tr><th>Symbol</th><th>Security</th><th>GICS Sector</th><th>GICS Sub-Industry</th></tr>
 <tr><td><a>BRK.B</a></td><td>Berkshire Hathaway<sup>[1]</sup></td><td>Financials</td><td>Multi-Sector</td></tr>
 <tr><td>NVDA</td><td>Nvidia</td><td>Technology</td><td>Semis</td></tr></tbody></table>"""

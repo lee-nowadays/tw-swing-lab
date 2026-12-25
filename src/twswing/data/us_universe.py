@@ -72,22 +72,23 @@ ZH = {
 }
 
 
-class _Table(HTMLParser):
-    """抓 id 是 constituents 的那張表，回傳每一列的文字（標題也算一列）。"""
+class _Tables(HTMLParser):
+    """網頁裡每一張最外層的表：每一列的文字（標題也算一列），註解的小字不要。"""
 
     def __init__(self):
         super().__init__()
-        self.depth, self.rows, self.cell, self.skip = 0, [], None, 0
+        self.depth, self.tables, self.cell, self.skip = 0, [], None, 0
 
     def handle_starttag(self, tag, attrs):
         if tag == "table":
-            if self.depth or dict(attrs).get("id") == "constituents":
-                self.depth += 1
-        if not self.depth:
+            self.depth += 1
+            if self.depth == 1:
+                self.tables.append([])
+        elif not self.depth:
             return
-        if tag == "tr":
-            self.rows.append([])
-        elif tag in ("td", "th") and self.rows:
+        elif tag == "tr":
+            self.tables[-1].append([])
+        elif tag in ("td", "th") and self.tables[-1]:
             self.cell = []
         elif tag in ("sup", "style"):
             self.skip += 1
@@ -96,7 +97,7 @@ class _Table(HTMLParser):
         if not self.depth:
             return
         if tag in ("td", "th") and self.cell is not None:
-            self.rows[-1].append(re.sub(r"\s+", " ", "".join(self.cell)).strip())
+            self.tables[-1][-1].append(re.sub(r"\s+", " ", "".join(self.cell)).strip())
             self.cell = None
         elif tag in ("sup", "style") and self.skip:
             self.skip -= 1
@@ -109,10 +110,14 @@ class _Table(HTMLParser):
 
 
 def parse_table(html: str) -> list[dict]:
-    """成分股表 → [{ id, en, ind }]。欄位用標題找，不看第幾欄（維基常常調順序）。"""
-    p = _Table()
+    """成分股表 → [{ id, en, ind }]。有代號、公司、產業三欄的表裡取最長的那張（同一頁還有歷年異動的表）；
+    欄位用標題找，不看第幾欄、也不看表的 id（維基常常改）。"""
+    p = _Tables()
     p.feed(html)
-    rows = [x for x in p.rows if x]
+    return max((_rows([x for x in t if x]) for t in p.tables), key=len, default=[])
+
+
+def _rows(rows: list[list[str]]) -> list[dict]:
     if not rows:
         return []
     head = [h.lower() for h in rows[0]]
@@ -123,14 +128,14 @@ def parse_table(html: str) -> list[dict]:
     sid, name, ind = col("ticker", "symbol"), col("company", "security"), col("gics sector", "sector", "industry")
     if None in (sid, name, ind):
         return []
-    out = []
+    out = {}
     for r in rows[1:]:
         if len(r) <= max(sid, name, ind):
             continue
         t = r[sid].upper().replace(".", "-")
         if re.fullmatch(r"[A-Z]{1,5}(-[A-Z])?", t):
-            out.append({"id": t, "en": r[name], "ind": SECTORS.get(r[ind]) or ICB.get(r[ind]) or "未分類"})
-    return out
+            out[t] = {"id": t, "en": r[name], "ind": SECTORS.get(r[ind]) or ICB.get(r[ind]) or "未分類"}
+    return list(out.values())
 
 
 def merge(sp: list[dict], nd: list[dict]) -> list[dict]:
