@@ -44,6 +44,8 @@
 .fin td { border-top: 1px solid var(--line); padding: 8px 8px 8px 0; white-space: nowrap; }
 .fin td:nth-child(2) { width: 60%; }
 .fin .r { text-align: right; padding-right: 0; }
-.fin .bar { display: inline-block; width: calc(100% - 64px); height: 8px; margin-right: 8px; }
+.fin .rev { display: flex; align-items: center; gap: 8px; }
+.fin .rev .num { flex: none; min-width: 52px; text-align: right; }
+.fin .bar { flex: 1; height: 8px; }
 .fin .bar i { display: block; height: 100%; background: var(--c1); border-radius: 4px; }
 .finnote { margin: 8px 0 0; line-height: 1.5; }

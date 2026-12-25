@@ -10,6 +10,7 @@ import contextlib
 import io
 import math
 import time
+from calendar import monthrange
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
@@ -64,6 +65,17 @@ def apart(a: str, b: str) -> int:
     return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
 
 
+def fill_gaps(q: list[dict]) -> list[dict]:
+    """Yahoo 中間漏掉的季補一列空的，畫面上才看得出少了哪一季。"""
+    out = q[:1]
+    for x in q[1:]:
+        for _ in range(round(apart(out[-1]["end"], x["end"]) / 91.3) - 1):
+            y, m = divmod(int(out[-1]["end"][:4]) * 12 + int(out[-1]["end"][5:7]) - 1 + 3, 12)
+            out.append({"end": f"{y}-{m + 1:02d}-{monthrange(y, m + 1)[1]}", "rev": None, "eps": None})
+        out.append(x)
+    return out
+
+
 def summarize(raw: dict) -> dict | None:
     """整理成網頁要的：{ ccy, q: [舊…新 { end, rev, eps }], yoy, eps_ly }。
 
@@ -82,7 +94,7 @@ def summarize(raw: dict) -> dict | None:
         if eps is not None and x["sh"] and x["ni"] is not None and abs(x["ni"] / x["sh"] - eps) > max(0.1, 0.25 * abs(eps)):
             eps = None
         out.append({"end": x["end"], "rev": x["rev"], "eps": None if eps is None else round(eps, 2)})
-    out = [x for x in out if x["rev"] is not None or x["eps"] is not None]
+    out = fill_gaps([x for x in out if x["rev"] is not None or x["eps"] is not None])[-KEEP:]
     if not out:
         return None
     new = out[-1]

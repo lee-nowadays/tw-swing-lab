@@ -30,9 +30,14 @@ def fins(e) -> dict[str, dict]:
     return (db.get_kv(e, "us_fin", None) or {}).get("by") or {}
 
 
+def old_quarter(fin: dict, day: str) -> bool:
+    """季底離現在超過 140 天：下一季多半公布了，Yahoo 還沒補上（有時晚好幾週），或是半年才報一次。"""
+    return (date.fromisoformat(day) - date.fromisoformat(fin["q"][-1]["end"])).days > 140
+
+
 def recent(fin: dict | None, day: str) -> dict:
-    """選股表、同類股用的最近一季。季底離現在超過 200 天的（半年報一次、或很久沒抓到）不拿來比。"""
-    if not fin or (date.fromisoformat(day) - date.fromisoformat(fin["q"][-1]["end"])).days > 200:
+    """選股表、同類股用的最近一季。太舊的不拿來比。"""
+    if not fin or old_quarter(fin, day):
         return {"ry": None, "eps": None, "qe": None}
     return {"ry": fin["yoy"], "eps": fin["q"][-1]["eps"], "qe": fin["q"][-1]["end"]}
 
@@ -73,7 +78,7 @@ def stock(e, sid: str) -> dict | None:
     adr = next((a for a in dash.get("adr") or [] if a["id"] == sid), None) if dash.get("date") == day else None
     return {"id": sid, "name": name, "en": "" if en == name else en, "ind": ind, "date": day, "bars": bars, "metrics": me, "peers": peers,
             "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "adr_like": sid in uni.ADRS, "held_back": sid in (dash.get("suspect") or []),
-            "fin": by.get(sid), "fresh": fresh(e, day)}
+            "fin": {**by[sid], "old": old_quarter(by[sid], day)} if sid in by else None, "fresh": fresh(e, day)}
 
 
 def last_closes(e, ids: list[str]) -> dict[str, dict]:

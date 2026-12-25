@@ -26,6 +26,15 @@ def test_52_week_year_still_matches_and_missing_quarter_does_not():
     assert len(s["q"]) == 4 and s["yoy"] is None and s["eps_ly"] is None
 
 
+def test_missing_middle_quarter_shows_as_an_empty_row():
+    r = raw()
+    del r["q"][1]  # 少了 2026-07-31
+    s = us_fin.summarize(r)
+    assert [x["end"] for x in s["q"]] == ENDS and s["q"][3] == {"end": "2026-07-31", "rev": None, "eps": None} and s["yoy"] == 50.0
+    late = raw(ends=["2025-08-31", "2025-11-30", "2026-02-28", "2026-05-31", "2026-09-30"])  # 改會計年度，隔四個月：不是漏掉
+    assert len(us_fin.summarize(late)["q"]) == 5
+
+
 def test_eps_before_a_split_is_left_blank():
     r = raw(eps=(10.0, 11.0, 12.0, 1.3, 1.5), sh=(10, 10, 10, 100, 100))
     s = us_fin.summarize(r)
@@ -80,7 +89,7 @@ def test_screener_gets_the_latest_quarter(tmp_path):
     db.init_db(e)
     db.set_kv(e, "us_screener", {"date": "2026-12-24", "cols": ["id", "c"], "data": [["AAA", 1.0], ["OLD", 2.0], ["ETF", 3.0]]})
     s = us_fin.summarize(raw())
-    old = us_fin.summarize(raw(ends=["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31"]))
+    old = us_fin.summarize(raw(ends=["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"]))
     assert us_pages.screener(e)["data"][0] == ["AAA", 1.0, None, None, None]  # 還沒抓過季報也打得開
     db.set_kv(e, "us_fin", {"at": "x", "by": {"AAA": s, "OLD": old}})
     r = us_pages.screener(e)
