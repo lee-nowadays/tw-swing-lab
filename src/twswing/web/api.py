@@ -40,6 +40,7 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
+from twswing.web import splits
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
     us_holidays_around,
@@ -344,6 +345,7 @@ def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     panel = build_panel(prices, actions)
     names = dict(db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.name)).values)
     trails = trail_days(e, h)
+    due = split_due(e)
     newest = str(prices.loc[prices["stock_id"] == "TAIEX", "date"].max())[:10]
     out = []
     for r in h.itertuples(index=False):
@@ -357,7 +359,8 @@ def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
         last, last_raw = float(c.iloc[-1]), float(raw.iloc[-1])
         # 停損價照使用者填的數字比收盤，和持倉頁同一個算法。以前從買進日起扣除息，但停損價多半是買進之後才設的，
         # 設定之前的除息也被扣掉，兩頁一個說到了、一個說沒到（12/25 審查）
-        stop = None if r.stop is None or pd.isna(r.stop) else float(r.stop)
+        # 分割還沒登記：停損價還是分割前的，不能拿來比
+        stop = None if r.stop is None or pd.isna(r.stop) or r.id in due else float(r.stop)
         n = trails.get(int(r.id), 20)
         ma = c.rolling(n).mean().iloc[-1]
         day = str(raw.index[-1])[:10]
@@ -461,6 +464,15 @@ def read_holdings(e, query=None) -> pd.DataFrame:
     return h
 
 
+def split_due(e) -> dict[int, dict]:
+    """哪幾列有分割、減資還沒登記（splits.py）。只是提醒，算不出來就當沒有，不能讓持倉打不開。"""
+    try:
+        with e.connect() as conn:
+            return splits.due(conn)
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
 def list_holdings():
     e = engine()
@@ -480,7 +492,10 @@ def list_holdings():
         last = pd.concat([last, ul.groupby("stock_id").last()])
         names_us = us_names(e)
     out = records(h.drop(columns=["created_at"], errors="ignore"))
+    due = split_due(e)
     for row in out:
+        if row["id"] in due:
+            row["split"] = due[row["id"]]
         row["market"] = "us" if db.is_us(row["stock_id"]) else "tw"
         if row["market"] == "us":
             row["name"] = names_us.get(row["stock_id"], "")
@@ -766,6 +781,13 @@ def list_entries(hid: int):
             "summary": None if r is None else {k: r[k] for k in ("shares", "cost", "cost_known", "dividends")}}
 
 
+def open_book(conn, h, day: str, now: datetime) -> None:
+    """第一次加明細：先把原本登記的股數和成本記成「開帳」，原本的數字不會不見"""
+    conn.execute(db.holding_entries.insert().values(
+        holding_id=h["id"], kind="open", date=min(str(h["bought_on"] or day)[:10], day), shares=h["shares"], price=h["cost"],
+        note="加明細之前登記的股數和成本", created_at=now))
+
+
 @app.post("/api/holdings/{hid}/entries", dependencies=[Depends(check_key)])
 def add_entry(hid: int, body: EntryIn):
     now = datetime.now(timezone.utc)
@@ -775,11 +797,7 @@ def add_entry(hid: int, body: EntryIn):
             if h is None:
                 raise HTTPException(404, "找不到這筆持倉")
             if not has_entries(conn, hid):
-                # 第一次加明細：先把原本登記的股數和成本記成「開帳」，原本的數字不會不見
-                first = min(str(h["bought_on"] or body.date)[:10], body.date)
-                conn.execute(db.holding_entries.insert().values(
-                    holding_id=hid, kind="open", date=first, shares=h["shares"], price=h["cost"],
-                    note="加明細之前登記的股數和成本", created_at=now))
+                open_book(conn, h, body.date, now)
             conn.execute(db.holding_entries.insert().values(holding_id=hid, **body.model_dump(), created_at=now))
             apply_entries(conn, hid)
     except ValueError as err:
@@ -799,14 +817,21 @@ def match_holding(hid: int, body: MatchIn):
     沒有明細：直接改登記的數字。有明細：前面的紀錄都不動，今天記一筆調整成本（股數也不同就記對帳）；
     今天已經改過一次就改那一筆，不會越積越多。"""
     now = datetime.now(timezone.utc)
+    due = hid in split_due(engine())  # 有分割還沒登記時，照券商改要留下紀錄（數字一樣也是），才知道已經處理過、不再提醒
     try:
         with engine().begin() as conn:
             h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
             if h is None:
                 raise HTTPException(404, "找不到這筆持倉")
             rows = entry_rows(conn, hid)
+            dated = "bought_on" in body.model_fields_set and (body.bought_on or None) != (h["bought_on"] or None)
+            if not rows and due and body.cost is not None and not dated:
+                open_book(conn, h, datetime.now(TAIPEI).date().isoformat(), now)
+                rows = entry_rows(conn, hid)
             if not rows:
                 values = {"shares": body.shares, "cost": body.cost}
+                if due:  # 沒填均價、或順便改買進日期的，記不進明細：當成現在才登記的
+                    values["created_at"] = now
                 if "bought_on" in body.model_fields_set:
                     values["bought_on"] = body.bought_on
                 conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
@@ -819,7 +844,7 @@ def match_holding(hid: int, body: MatchIn):
                 day = max(datetime.now(TAIPEI).date().isoformat(), str(last["date"])[:10])
                 again = last["kind"] in ("cost_adjust", "match") and str(last["date"])[:10] == day
                 same_shares = body.shares == r["shares"]
-                if not (same_shares and r["cost_known"] and round(r["cost"], 4) == round(body.cost, 4)):
+                if due or not (same_shares and r["cost_known"] and round(r["cost"], 4) == round(body.cost, 4)):
                     if same_shares and not (again and last["kind"] == "match"):
                         values = {"kind": "cost_adjust", "shares": None, "price": body.cost}
                     else:
