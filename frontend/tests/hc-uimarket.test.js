@@ -73,6 +73,27 @@ test("刪掉一組沒存成功：還是停在原來那一組，再按一次不�
   assert.equal(store.watch_cur, "0");
 });
 
+test("圖的刻度：寫的數字就是線的位置", async () => {
+  const { axisTicks } = await import("../src/components/market/ticks.js");
+  const { N } = await import("../src/components/market/fmt.js");
+  const labels = (lo, hi) => { const a = axisTicks(lo, hi); return a.ticks.map((t) => N(t, a.digits)); };
+  assert.deepEqual(labels(249, 258), ["250.0", "252.5", "255.0", "257.5"]);
+  assert.deepEqual(labels(10, 11), ["10.00", "10.25", "10.50", "10.75", "11.00"]);
+  assert.deepEqual(labels(0, 100), ["0", "25", "50", "75", "100"]);
+  assert.deepEqual(labels(250, 254), ["250", "251", "252", "253", "254"]);
+  for (let k = -3; k <= 6; k += 0.01) {
+    for (const from of [0, -0.37, 0.61, -1]) {
+      const w = 10 ** k, lo = from * w, { ticks, digits } = axisTicks(lo, lo + w);
+      assert.ok(ticks.length >= 2 && ticks.length <= 6, `${lo} ${w}`);
+      for (const t of ticks) {
+        const text = N(t, digits);
+        assert.ok(Math.abs(Number(text.replaceAll(",", "").replace("−", "-")) - t) < 1e-6, `${text} ${t}`);
+        assert.doesNotMatch(text, /^−[0.]*$/);
+      }
+    }
+  }
+});
+
 test("個股頁：讀不到選股表有「再試一次」，換頁回來也會再抓", () => {
   const stock = read("views/StockView.vue");
   assert.match(stock, /scrErr \}\} <NButton size="small" @click="loadSide">再試一次/);
