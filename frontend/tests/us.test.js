@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, finText, inYi, quarterText, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, finText, inYi, peCell, peText, quarterText, usPaperLine, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -109,4 +109,23 @@ test("季財報的兩句話：沒有的說沒有，虧損寫虧損，外幣只�
   assert.deepEqual(f({ rev: 1e12, eps: null }, { ccy: "TWD", yoy: 30 }), ["營收 10,000 億台幣，比去年同季多 30.0%"]);
   assert.deepEqual(finText(null), []);
   assert.equal(inYi(null), "—");
+});
+
+test("本益比：有數字才寫，沒有就寫原因；和同類股中位數比", () => {
+  const p = (x) => peText({ pe: 20, why: "", eps4: 5.1, sector: { n: 40, median: 25 }, ...x });
+  assert.deepEqual(p({}), ["本益比 20.0 倍（近四季每股盈餘合計 5.10 美元）", "同類股中位數 25.0 倍，這檔低 20%"]);
+  assert.equal(p({ sector: { n: 40, median: 20.5 } })[1], "同類股中位數 20.5 倍，這檔差不多");
+  assert.equal(p({ sector: null }).length, 1);
+  assert.deepEqual(p({ pe: null, why: "虧損", eps4: -1.3 }), ["本益比：近四季合計每股虧損 1.30 美元，算不出來"]);
+  assert.deepEqual(p({ pe: null, why: "缺季", eps4: null }), ["本益比：近四季的每股盈餘不齊，先不算"]);
+  assert.deepEqual(peText(null), []);
+  assert.deepEqual([peCell(20, {}), peCell(null, { pw: "虧損" }), peCell(null, {})], ["20.0", "虧損", "—"]);
+});
+
+test("美股模擬帳戶的一句話", () => {
+  const a = (r, n = 5) => ({ return: r, curve: Array(n) });
+  assert.equal(usPaperLine(a(0.1), a(0.052)), "到現在，照規則比一直抱 QQQ 多賺 4.8 個百分點。");
+  assert.equal(usPaperLine(a(-0.02), a(0.05)), "到現在，照規則比一直抱 QQQ 少賺 7.0 個百分點。");
+  assert.equal(usPaperLine(a(0.05), a(0.0501)), "到現在兩邊差不多。");
+  assert.match(usPaperLine(a(0, 1), a(0, 1)), /剛開始/);
 });

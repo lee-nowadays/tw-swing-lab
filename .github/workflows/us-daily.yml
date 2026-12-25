@@ -59,3 +59,9 @@ jobs:
         if: ${{ !cancelled() && !inputs.recompute }}
         shell: bash
         run: python -m twswing.web.us_fin | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 美股模擬帳戶：留一份 QQQ 的價格、燈號和股息，網站打開時照這份重算
+      - name: 美股模擬帳戶
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_paper | tee -a "$GITHUB_STEP_SUMMARY"

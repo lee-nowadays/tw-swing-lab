@@ -1,6 +1,6 @@
 <template>
   <MeTabs />
-  <OnlyTw v-if="market.us" title="模擬帳戶">美股還沒有模擬帳戶。QLD 模擬實驗的進度在台股這一頁最下面的「前瞻檢查」。</OnlyTw>
+  <UsPaper v-if="market.us" />
   <Loading v-else-if="loading" />
   <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
@@ -201,7 +201,7 @@ import { ask } from "../ask.js";
 const dialog = useDialog();
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import OnlyTw from "../components/OnlyTw.vue";
+import UsPaper from "../components/UsPaper.vue";
 import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";

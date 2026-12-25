@@ -40,7 +40,7 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
-from twswing.web import us_pages
+from twswing.web import us_pages, us_paper
 from twswing.web import splits
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
@@ -1423,6 +1423,25 @@ def us_stock_page(sid: str):
     if out is None:
         raise HTTPException(404, "沒有這檔美股的資料。網站追蹤標普 500、那斯達克 100、常用 ETF，和你登記或加自選的；剛加的要等下一次更新")
     return out
+
+
+class UsPaperIn(BaseModel):
+    capital: float = Field(gt=0)
+    start_on: str | None = Field(default=None, max_length=10)  # 空白＝下一個美股交易日
+
+
+@app.get("/api/us/paper", dependencies=[Depends(check_key)])
+def us_paper_read():
+    """美股模擬帳戶：照 QQQ 200 日線規則，和一直抱 QQQ 比。假錢，和台股的模擬帳戶分開。"""
+    return ready(us_paper.view(engine()), "美股模擬帳戶")
+
+
+@app.put("/api/us/paper", dependencies=[Depends(check_key)])
+def us_paper_write(body: UsPaperIn):
+    try:
+        return us_paper.set_config(engine(), body.capital, body.start_on or None)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get("/api/us", dependencies=[Depends(check_key)])

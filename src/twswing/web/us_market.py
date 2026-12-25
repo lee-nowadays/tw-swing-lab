@@ -62,7 +62,8 @@ def download(tickers: list[str], start: str) -> pd.DataFrame:
         out.append(pd.DataFrame({"stock_id": t, "date": [d.strftime("%Y-%m-%d") for d in df.index],
                                  "close": df["Close"].to_numpy(float), "adj_close": df["Adj Close"].to_numpy(float),
                                  "volume": df["Volume"].fillna(0).to_numpy(float),
-                                 "split": (df["Stock Splits"].fillna(0) if "Stock Splits" in df else df["Close"] * 0).to_numpy(float)}))
+                                 "split": (df["Stock Splits"].fillna(0) if "Stock Splits" in df else df["Close"] * 0).to_numpy(float),
+                                 "div": (df["Dividends"].fillna(0) if "Dividends" in df else df["Close"] * 0).to_numpy(float)}))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["stock_id", "date", "close", "adj_close", "volume"])
 
 
@@ -221,6 +222,17 @@ def save(engine, bars: pd.DataFrame, res: dict, universe: list[dict], names: dic
                                         "missing": len(res["missing"]), "suspect": res["suspect"]})
 
 
+def save_events(engine, bars: pd.DataFrame) -> None:
+    """本益比要看財報之後有沒有分割；模擬帳戶要 QQQ 的配息。只留抓得到的這兩年多。"""
+    from twswing.web import db
+    if "split" in bars:
+        s = bars[(bars["split"] > 0) & (bars["split"] != 1)]
+        db.set_kv(engine, "us_splits", {t: [[r.date, float(r.split)] for r in g.itertuples()] for t, g in s.groupby("stock_id")})
+    if "div" in bars:
+        q = bars[(bars["stock_id"] == "QQQ") & (bars["div"] > 0)]
+        db.set_kv(engine, "us_dividends", {"QQQ": {r.date: round(float(r.div), 6) for r in q.itertuples()}})
+
+
 def db_clean(x):
     from twswing.web.dashboard import clean
     return clean(x)
@@ -283,6 +295,7 @@ def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, 
         notes.append(f"你登記或自選的有 {len(lost)} 檔沒抓到")
     notes = mask_private(notes, [*tickers_to_track(engine), *own])
     save(engine, bars, res, universe, names, [t for t in own if t not in odd], notes, rates, session)
+    save_events(engine, bars)
     b = res["dashboard"]["breadth"]
     print(f"美股市場頁 {session}：{len(res['used'])} 檔，標普 500 有 {b['above200'][-1]}% 站上 200 日線")
     for n in notes:
