@@ -1,11 +1,13 @@
 """整套下載（download.main）：不連網，用假的 FinMind 跑真的流程。沒抓完的接著抓、補晚公布的那天、抓完才標記。"""
 
 import sqlite3
+from datetime import datetime, timedelta
 
 import pytest
 
 from twswing.data import download as D
 from twswing.data.finmind import FinMindClient
+from twswing.data.store import Store
 
 DAYS = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"]
 
@@ -104,6 +106,54 @@ def test_second_run_for_the_same_day_finishes(run):
     assert len(whole.asked) < 20  # 股價那一段不重抓
 
 
+def test_progress_saved_before_this_version_is_picked_up(run):
+    """之前的版本存的進度（沒有 00631L、沒有「抓完」標記）：接著抓，只多補 00631L。"""
+    assert run(FakeFinMind("2026-12-18"))
+    with sqlite3.connect(run.path) as c:
+        c.execute("DELETE FROM prices WHERE stock_id = '00631L'")
+        c.execute("DELETE FROM fetch_log WHERE stock_id = '00631L' OR dataset = '_complete'")
+    src = FakeFinMind("2026-12-18")
+    assert run(src)
+    assert [sid for ds, sid, _ in src.asked if ds == "TaiwanStockPrice"] == ["TAIEX", "00631L"]
+    assert [sid for ds, sid, _ in src.asked if ds == "TaiwanStockInstitutionalInvestorsBuySell"] == ["2330"]  # 查進度那次
+    assert run.days("00631L") == DAYS[:5] and run.complete()
+
+
 def test_leveraged_etf_is_downloaded_with_the_benchmarks(run):
     assert run(FakeFinMind("2026-12-18"))
     assert run.days("00631L") == run.days("0050") == DAYS[:5]
+
+
+def test_complete_mark_only_after_everything(run, tmp_path):
+    """整套抓完才標記；中斷、或抓完之後又開始新的一輪沒抓完，都不算完整。"""
+    assert D.main(["--db", str(tmp_path / "none.sqlite"), "--check"]) == 1
+    assert not (tmp_path / "none.sqlite").exists()
+    assert not run(FakeFinMind("2026-12-17", budget=9)) and not run.complete()
+    assert run(FakeFinMind("2026-12-17")) and run.complete()
+    assert not run(FakeFinMind("2026-12-18", budget=9)) and not run.complete()
+    assert run(FakeFinMind("2026-12-18")) and run.complete()
+
+
+def test_stocks_option_does_not_mark_complete(run):
+    """--stocks 只抓幾檔（測試用），不能標成完整。"""
+    assert run(FakeFinMind("2026-12-18"), "--stocks", "2330") and not run.complete()
+
+
+def test_hourly_limit_counts_the_previous_run(run, tmp_path, monkeypatch):
+    """上一次剛停就接著跑：上一次最後一小時發過的請求也要算，不然兩次加起來會超過 FinMind 的上限。"""
+    store = Store(run.path)
+    ago = (datetime.now() - timedelta(minutes=10)).isoformat(timespec="seconds")
+    with store.conn:
+        store.conn.executemany("INSERT INTO fetch_log VALUES ('TaiwanStockPrice', ?, '2026-12-17', ?)",
+                               [(str(i), ago) for i in range(580)])
+    store.close()
+    slept = []
+
+    def wait(seconds):
+        slept.append(seconds)
+        raise KeyboardInterrupt
+    source = FakeFinMind("2026-12-18")
+    monkeypatch.setattr(D, "FinMindClient", lambda token: FinMindClient(token, session=source, sleep=wait))
+    with pytest.raises(KeyboardInterrupt):
+        D.main(["--db", str(run.path), "--start", DAYS[0], "--end", "2026-12-18"])
+    assert source.asked == [] and slept[0] == pytest.approx(3000, abs=30)

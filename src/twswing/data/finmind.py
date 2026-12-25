@@ -87,6 +87,11 @@ class FinMindClient:
                 continue
             raise FinMindError(f"{dataset}/{data_id}: HTTP {resp.status_code} {resp.text[:200]}")
 
+    def count_recent(self, ages: list[float]) -> None:
+        """把上一次執行剛發過的請求（幾秒以前）也算進這一小時，馬上接著跑才不會超過上限。"""
+        now = self.clock()
+        self._sent = deque(sorted([*self._sent, *(now - a for a in ages)]))
+
     def _wait_for_quota(self) -> None:
         now = self.clock()
         while self._sent and now - self._sent[0] >= 3600:

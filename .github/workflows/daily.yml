@@ -88,6 +88,14 @@ jobs:
           restore-keys: twswing-db-
           fail-on-cache-miss: true
 
+      - name: 確認資料庫抓完了
+        if: ${{ inputs.bootstrap && steps.db.outputs.ok != 'true' }}
+        run: |
+          if ! python -m twswing.data.download --check; then
+            echo "### 完整資料庫還沒抓完：先跑「下載資料」並勾「補抓新資料」，抓完再建" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: 第一次建資料庫
         if: ${{ inputs.bootstrap }}
         run: python -m twswing.web.daily --bootstrap data/twswing.sqlite
