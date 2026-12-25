@@ -1,12 +1,24 @@
 // 模擬帳戶頁的畫面資料（純函式，node --test 測）
 
+// 0050 從這個帳戶開始那天算起的報酬。同一天開始就是 0050 帳戶自己的報酬；
+// 晚開始的（後來才加的配法）用 0050 淨值線上那天的數字當起點，沒有那天就不比（null）
+export function benchReturn(a, bench) {
+  if (!a || bench?.return == null) return null;
+  if (!a.started_on || !bench.started_on || a.started_on === bench.started_on) return bench.return;
+  const base = (bench.curve || []).find((p) => p.date === a.started_on)?.equity;
+  return base && bench.equity != null ? bench.equity / base - 1 : null;
+}
+
 // 狀態卡的表：每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
 export function accountRows(accounts) {
   const all = accounts || [];
   const bench = all.find((a) => a.benchmark);
-  return [...all.filter((a) => !a.benchmark), ...(bench ? [bench] : [])].map((a) => ({ ...a,
-    pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
-    vs: a.benchmark || a.return == null || bench?.return == null ? null : a.return - bench.return }));
+  return [...all.filter((a) => !a.benchmark), ...(bench ? [bench] : [])].map((a) => {
+    const base = benchReturn(a, bench);
+    return { ...a,
+      pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
+      vs: a.benchmark || a.return == null || base == null ? null : a.return - base };
+  });
 }
 
 const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
