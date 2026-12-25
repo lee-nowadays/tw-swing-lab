@@ -2,10 +2,9 @@
 
     PYTHONPATH=src python scripts/r6_registration.py draft          # 寫 config/r6_registration.draft.json（草稿）
     PYTHONPATH=src python scripts/r6_registration.py check-base --commit <r_lock commit> [--reg <登記檔或草稿>]
-    PYTHONPATH=src python scripts/r6_registration.py finalize --answers <使用者答覆.json> [--at <台北時間 ISO>]
+    PYTHONPATH=src python scripts/r6_registration.py finalize --draft-sha <給使用者看那版草稿的 sha256> --answers <使用者答覆.json>
         # 使用者看過規則、說可以之後才做：草稿 → config/r6_forward_registration.json（填登記時間、已過幾個交易日、三份鎖的
         # commit），接著 seal，草稿刪掉。兩個檔要在同一個單獨 commit
-    PYTHONPATH=src python scripts/r6_registration.py seal           # 只重算 config/r6_reg.sha256（finalize 會自己做）
 
 12/23 的清理把這支程式拿掉，12/25 從 git 歷史還原，改了四件事（docs/r6/spec-v3-addendum.md「登記前更新」）：
 commit 編號換成改寫歷史之後的、登記分支換成 forward-registration、修正「內容還在」改成逐行核、期限照 B1 是 12 個月。
@@ -16,8 +15,9 @@ commit 編號換成改寫歷史之後的、登記分支換成 forward-registrati
 - 三份鎖（r_lock、web_lock、judge_lock）登記的每個檔 sha256＝各自 commit 裡那個檔（`git show <commit>:<path>`）；
   QLD 重放器＝r_lock.files 裡的 src/twswing/forward_replay.py（不再另傳 QLD commit）。
 - 三份鎖的 commit 都在登記分支上；目前也在登記分支。
-seal 另擋：草稿、registered_at／known_market_cutoff（tw、us、forward_days_elapsed）／三份鎖的 commit 任一為 null；
-使用者還沒答（user_answers 缺 D1、sources_us、registration）；dist_sha、oc_sha、ref_ledger_sha 這時不是 null（4.3 第 1 步）。
+finalize 另擋：草稿不是使用者看過的那版、草稿和程式重出的不同（有人手改門檻）、使用者有任何一題不是「同意」。
+seal 另擋：已經登記過、草稿、registered_at／known_market_cutoff（tw、us、forward_days_elapsed）／三份鎖的 commit 任一為 null；
+使用者還沒全部同意（registration、D1、sources_us）；known_state 沒填；dist_sha、oc_sha、ref_ledger_sha 這時不是 null（4.3 第 1 步）。
 不符 → 拒絕產生 sha 檔。
 設定快照（M-j）從 T0 那個 commit（T0_COMMIT：status.py 登記 T0 的 commit）的 config/strategy.json、status.py 取，不是現在的檔。
 這支程式只讀 repo 和本機資料，不連網、不讀資料庫、不 commit、不 push。
@@ -66,6 +66,7 @@ REG_PATH = ROOT / "config" / "r6_forward_registration.json"
 SHA_PATH = ROOT / "config" / "r6_reg.sha256"
 WINDOWS_PATH = ROOT / "config" / "forward_windows.json"  # 網站讀的期限；登記的 t_end 要一樣（B1）
 POLICY_PATH = ROOT / "config" / "account_policy.json"
+PLAIN_PAGE = "docs/r6/rules-plain.md"  # 給使用者看的白話版：登記檔記它的 sha256，證明看的是哪一版
 SPEC_FILES = ("docs/r6/spec-v3.md", "docs/r6/spec-v3-addendum.md")
 CLOSURE_ENTRY = "scripts/r6_closure_probe.py:probe"
 WEB_LOCK_FILES = ("src/twswing/web/paper.py", "src/twswing/web/daily.py")
@@ -402,8 +403,11 @@ KNOWN_BIASES = [
     "登記時前瞻已過幾個交易日，寫在 known_market_cutoff.forward_days_elapsed；那幾天的行情已公開，網站的模擬帳戶也已經照它跑、大家都看得到賺賠。",
     "三個實驗的規則值（config_snapshot）是 T0 那天的，之後沒動過；門檻是 12/21 簽的，那時只過了 1 個交易日。但登記檔晚到這一天才 commit："
     "中間沒有「不能改」的保證，只有 git 紀錄可以查。",
-    "r_lock 的引擎在 T0 之後改過：12/20～21 的第五輪修正，和 12/25 健檢的兩處（換檔時舊的那檔停牌沒賣掉就先不買；分割或減資後剩不到 1 股"
-    "折成現金）。12/25 那次改的時候前瞻已過 4 個交易日；兩處都只在停牌換檔、分割減資時才有差。",
+    "r_lock 的引擎在 T0 之後改過兩批：12/20～21 的第五輪修正（成本、除權息入帳、下市出場、個股均線只算有成交的日子，會影響進出場），"
+    "和 12/25 健檢的兩處（換檔時舊的那檔停牌或鎖跌停沒賣掉就先不買；分割或減資後剩不到 1 股折成現金）。"
+    "12/25 那次改的時候前瞻已過 4 個交易日。",
+    "judge_lock（判定程式）和資料修正造成的翻盤，spec-v3 2.3 還留了一個例外：兩個 AI 審查角色都簽、寫進 known_biases，就可以不取較嚴的那版。"
+    "r_lock 沒有這個例外（增補 M3）。",
     "D1 延長成 12 個月是對實驗有利的放寬，在前瞻開始之後才定。",
     "sources.qld_vol 的第二來源是 12/25 才指名的；指名前拿 2026-09-04～10-20 的 32 個交易日比過（T0 以前），兩家開盤價一分不差。",
     "T0 台股：status.py 登記 12-19 00:44（台北）晚於 12/18 收盤；收盤訊號登記時已知（不影響報酬）。",
@@ -413,7 +417,7 @@ KNOWN_BIASES = [
     "E10-PF 在 min_trades＝5 時對 etf 實質不判（D2）。",
     "QLD e9_type＝etf：免 30 筆，對 QLD 有利（D8）；美股第二來源到時候拿不到 → 最多 undetermined。",
     "3.2 H0 帳戶層級是近似（不重算複利、不改持倉）。",
-    "網站每日更新 12/22 恢復，比規格寫的 1 月早，修正版引擎同一天上線；L0（即時運行的起點）1 月接線時照執行紀錄定，補跑的天數不算即時。"
+    "網站每日更新 12/22 恢復（第一次成功是台北 12/23 凌晨），比規格寫的 1 月早，修正版引擎同一天上線；L0（即時運行的起點）1 月接線時照執行紀錄定，補跑的天數不算即時。"
     "網站帳戶可以自己選開始日，和 R 的起點不一定相同，只影響談真錢前的對帳，不影響判定。",
     "QLD 分布含 2008（P10 較鬆，分年段已揭露）。",
     "status.py 在 R 的 import 閉包內，但 R 不讀它的移除清單（快照直建）；改狀態不影響 R 由 ledger_sha 重跑驗證。",
@@ -503,14 +507,18 @@ def draft_experiments(values: dict) -> dict:
     }
 
 
-def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: list[str] | None = None) -> dict:
+def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: list[str] | None = None,
+                local_through: dict | None = None) -> dict:
+    """登記檔草稿。known_state、closure、local_through 沒給就現算（要解開的行情檔）；finalize 核對時給草稿裡那份。"""
     values, snap_source = t0_snapshot(repo)  # M-j：T0 那個 commit 的 strategy.json、status.py
     if values["rebalance"] != "none":
         raise RefuseError("core_satellite rebalance 不是 none：comp 要改用同一再平衡規則重放（1 節）")
     rp = PROBE["replay_parts"](values, T0, T0)
     closure = closure if closure is not None else fr.import_closure(CLOSURE_ENTRY, repo)
-    us = pd.read_csv(repo / "data" / "market" / "us_prices.csv", usecols=["stock_id", "date"])
-    tw = pd.read_csv(repo / "data" / "market" / "prices.csv", usecols=["stock_id", "date"], dtype={"stock_id": str})
+    if local_through is None:
+        mk = repo / "data" / "market"
+        local_through = {k: str(pd.read_csv(mk / f, usecols=["date"])["date"].max())
+                         for k, f in (("tw", "prices.csv"), ("us", "us_prices.csv"))}
     reg = {
         "draft": True,
         "draft_note": "草稿，還沒生效：使用者看過規則、說可以之後，用 scripts/r6_registration.py finalize 填登記時間、已過幾個交易日、"
@@ -518,9 +526,11 @@ def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: lis
         "registration_branch": REG_BRANCH,
         "registered_at": None,
         "spec_sha256": rel_shas(repo, SPEC_FILES),
+        "plain_page": {"file": PLAIN_PAGE, "sha256": sha_file(repo / PLAIN_PAGE),
+                       "note": "登記前給使用者看的白話版；和規格不一樣的地方以規格為準"},
         "known_market_cutoff": {"tw": None, "us": None, "forward_days_elapsed": {"tw": None, "us": None},
                                 "note": "登記 commit 當下最後已收盤交易日；這段行情登記時已公開"},
-        "local_data_through": {"tw": str(tw["date"].max()), "us": str(us["date"].max()),
+        "local_data_through": {"tw": local_through["tw"], "us": local_through["us"],
                                "us_note": "us_prices.csv 沒有 QQQ、QLD（只有 TSM、指數）；價格檔 sha 1 月下載時記",
                                "note": "這是 repo 裡那份小資料的截止日（12/16 停止更新），不是登記時已知的行情；已知的行情看 known_market_cutoff"},
         "known_state": known_state,
@@ -591,6 +601,46 @@ def build_draft(repo: Path = ROOT, known_state: dict | None = None, closure: lis
 
 
 ANSWERS_NEEDED = ("registration", "D1", "sources_us")  # 使用者要看過、答過的：整份規則、延長 12 個月、QLD 第二來源
+APPROVED = "同意"  # 只收這兩個字：不同意、要改的，重出草稿再給使用者看，不能照原樣登記
+
+
+def answer_errors(answers) -> list[str]:
+    """三題都要是「同意」、有日期，而且只有這三題、只有這兩欄（公開的 repo：不放對話原話或備註）。"""
+    if not isinstance(answers, dict) or set(answers) != set(ANSWERS_NEEDED):
+        return [f"user_answers 要剛好有 {'、'.join(ANSWERS_NEEDED)}：使用者看過規則、答覆之後才能登記"]
+    errs = []
+    for k, a in answers.items():
+        if not isinstance(a, dict) or set(a) != {"answer", "date"}:
+            errs.append(f"user_answers.{k} 只收 answer、date 兩欄")
+            continue
+        if a["answer"] != APPROVED:
+            errs.append(f"user_answers.{k} 不是「{APPROVED}」：不能登記")
+        try:
+            date.fromisoformat(a["date"])
+        except (TypeError, ValueError):
+            errs.append(f"user_answers.{k}.date 要是 YYYY-MM-DD")
+    return errs
+
+
+def _near(a, b) -> bool:
+    """兩份 JSON 一樣；浮點數差在 1e-9 以內算一樣（套件版本不同，known_state 尾數會差）。"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a) == set(b) and all(_near(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(_near, a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= 1e-9
+    return a == b
+
+
+def draft_diff(have: dict, want: dict) -> dict:
+    """草稿和重出的一份不同的段落（env 看機器，不比）。"""
+    have, want = (json.loads(json.dumps(x)) for x in (have, want))
+    for x in (have, want):
+        (x.get("r_lock") or {}).pop("env", None)
+    return {k: want.get(k) for k in sorted(set(have) | set(want)) if not _near(have.get(k), want.get(k))}
+
+
 TAIPEI, NEW_YORK = ZoneInfo("Asia/Taipei"), ZoneInfo("America/New_York")
 TW_CLOSED_2026 = {"2026-12-25"}  # T0 之後、2026 年底前台股平日休市的日子（和 web/trading_calendar.KNOWN_CLOSED 一樣，測試核對）
 
@@ -604,6 +654,15 @@ def market_cutoff(at: datetime, tw_closed: set[str] | None = None) -> dict:
     if tw_now.year > 2026 and tw_closed is None:
         raise RefuseError("2027 年才登記要給台股休市日（--tw-closed），不然算不出已經過了幾個交易日")
     closed = TW_CLOSED_2026 | set(tw_closed or ())
+    for d in closed:
+        try:
+            ok = date.fromisoformat(d).isoformat() == d and date.fromisoformat(d).weekday() < 5
+        except ValueError:
+            ok = False
+        if not ok:
+            raise RefuseError(f"台股休市日要寫成 YYYY-MM-DD、而且是平日：{d!r}")
+    if tw_now.year > 2026 and "2027-01-01" not in closed:
+        raise RefuseError("給的台股休市日沒有 2027-01-01，看起來不完整")
 
     def passed(now: datetime, close: tuple[int, int], is_open) -> list[str]:
         last = now.date() if (now.hour, now.minute) >= close else now.date() - timedelta(days=1)
@@ -619,28 +678,42 @@ def market_cutoff(at: datetime, tw_closed: set[str] | None = None) -> dict:
             "forward_days_elapsed": {"tw": len(tw), "us": len(us)}}
 
 
-def finalize(repo: Path, answers: dict, at: datetime, tw_closed: set[str] | None = None) -> str:
+def finalize(repo: Path, answers: dict, draft_sha: str, at: datetime, tw_closed: set[str] | None = None,
+             now: datetime | None = None) -> str:
     """使用者說可以之後：草稿 → 正式登記檔＋sha。規則一個字都不改，只填登記時間、已過幾個交易日、使用者的答覆、三份鎖的 commit。
 
-    r_lock、judge_lock、規格的檔案要和草稿一樣（使用者看的就是那一版）；不一樣 → 拒絕，重出草稿再給使用者看。
-    web_lock（網站每日更新）只用來切對帳段、不影響判定：照現在的檔重算。工作區有沒 commit 的改動 → 拒絕。"""
+    - draft_sha：給使用者看規則那時的草稿檔 sha256；草稿之後改過 → 拒絕，重給使用者看。
+    - 草稿要和程式重出的一份一樣（門檻、期限、來源、鎖住的檔、規格、白話版），手改過 → 拒絕。
+      web_lock（網站每日更新）只用來切對帳段、不影響判定：不比，照現在的檔重算。
+    - at 不能是未來、不能早於 HEAD 的 commit 時間（不然「已過幾個交易日」會少算）。
+    - 已經登記過、工作區有沒 commit 的改動 → 拒絕。"""
     draft_path, reg_path, sha_path = (repo / p.relative_to(ROOT) for p in (DRAFT_PATH, REG_PATH, SHA_PATH))
     if reg_path.exists() or sha_path.exists():
         raise RefuseError("已經登記過了：之後只能照 4.2 改嚴")
     if git(repo, "status", "--porcelain").stdout.strip():
         raise RefuseError("工作區有沒 commit 的改動：三份鎖的 commit 對不上檔案")
-    reg = json.loads(draft_path.read_text(encoding="utf-8"))
+    if sha_file(draft_path) != draft_sha:
+        raise RefuseError("草稿不是使用者看過的那一版（sha256 不同）：重給使用者看")
+    if at.tzinfo is None:
+        raise RefuseError("登記時間要帶時區")
     head = git(repo, "rev-parse", "HEAD").stdout.strip()
-    for what, files in (("r_lock", reg["r_lock"]["files"]), ("judge_lock", reg["judge_lock"]["files"]),
-                        ("規格", reg["spec_sha256"])):
-        errs = lock_files_ok(repo, head, files, what)
-        if errs:
-            raise RefuseError("草稿之後檔案改過，要重出草稿、再給使用者看：" + "；".join(errs))
+    if at > (now or datetime.now(TAIPEI)) or int(at.timestamp()) < _commit_time(repo, head):
+        raise RefuseError("登記時間不能是未來，也不能早於最後一個 commit")
+    reg = json.loads(draft_path.read_text(encoding="utf-8"))
+    again = json.loads(dump_json(build_draft(repo, reg.get("known_state"), sorted(reg["r_lock"]["files"]),
+                                             reg.get("local_data_through"))))
+    diff = draft_diff({**reg, "web_lock": None}, {**again, "web_lock": None})
+    if diff:
+        raise RefuseError(f"草稿和程式重出的不同（{'、'.join(diff)}）：重出草稿、再給使用者看")
+    errs = answer_errors(answers)
+    if errs:
+        raise RefuseError("；".join(errs))
     reg.pop("draft")
     reg.pop("draft_note")
     reg["registered_at"] = at.astimezone(TAIPEI).isoformat(timespec="seconds")
     reg["known_market_cutoff"].update(market_cutoff(at, tw_closed))
     reg["user_answers"] = answers
+    reg["draft_sha256"] = draft_sha
     reg["web_lock"]["files"] = rel_shas(repo, WEB_LOCK_FILES)
     for lock in ("r_lock", "web_lock", "judge_lock"):
         reg[lock]["commit"] = head
@@ -680,10 +753,9 @@ def seal_content_errors(reg: dict, branch: str = REG_BRANCH) -> list[str]:
     for lock in ("r_lock", "web_lock", "judge_lock"):
         if not (reg.get(lock) or {}).get("commit"):
             errs.append(f"{lock}.commit 沒填")
-    for k in ANSWERS_NEEDED:
-        a = (reg.get("user_answers") or {}).get(k) or {}
-        if not a.get("answer") or not a.get("date"):
-            errs.append(f"user_answers.{k} 沒填：使用者看過規則、答覆之後才能登記")
+    errs += answer_errors(reg.get("user_answers"))
+    if not reg.get("known_state"):
+        errs.append("known_state 沒填（4.1：登記時已知 ETF 規則落後多少，要寫進去）")
     for path in (("distribution", "dist_sha"), ("oc", "oc_sha"), ("r_lock", "ref_ledger_sha")):
         if ((reg.get(path[0]) or {}).get(path[1])) is not None:
             errs.append(f"{'.'.join(path)} 登記時要是 null（4.3 第 1 步：登記後才凍結、走修訂填一次）")
@@ -694,6 +766,8 @@ def seal(repo: Path, reg_path: Path, sha_path: Path, branch: str = REG_BRANCH,
          required: tuple[str, ...] = REQUIRED_BASE) -> str:
     """4.1／4.4：讀正式登記檔，欄位齊全、基底檢查（含內容、三份鎖 sha＝commit 裡的檔）、e9_type 一致 →
     寫 r6_reg.sha256（一行 64 位 hex）。回傳 sha。"""
+    if Path(sha_path).exists():
+        raise RefuseError("已經登記過了：修訂要照 4.2（forward.amendment_ok 核過才更新 sha），不能重新 seal")
     raw = Path(reg_path).read_bytes()
     reg = json.loads(raw.decode("utf-8"))
     errs = seal_content_errors(reg, branch)
@@ -731,10 +805,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--commit", required=True)
     c.add_argument("--reg", default=str(DRAFT_PATH), help="讀 r_lock.files 的登記檔（預設草稿）")
     f = sub.add_parser("finalize")
-    f.add_argument("--answers", required=True, help="使用者答覆的 JSON：{registration, D1, sources_us: {answer, date}}")
-    f.add_argument("--at", default=None, help="登記時間（ISO、帶時區）；不給＝現在")
+    f.add_argument("--answers", required=True, help="使用者答覆的 JSON：registration、D1、sources_us 各 {answer: 同意, date}")
+    f.add_argument("--draft-sha", required=True, help="給使用者看規則那時，草稿檔的 sha256")
+    f.add_argument("--at", default=None, help="登記時間（ISO、帶時區，不能是未來）；不給＝現在")
     f.add_argument("--tw-closed", default=None, help="2027 年起要給：T0 之後台股平日休市的日子，逗號分開")
-    sub.add_parser("seal")
     a = ap.parse_args(argv)
     if a.cmd == "draft":
         ks = None if a.skip_known_state else known_state_etf()
@@ -749,12 +823,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "finalize":
         at = datetime.fromisoformat(a.at) if a.at else datetime.now(TAIPEI)
         closed = None if a.tw_closed is None else {x.strip() for x in a.tw_closed.split(",") if x.strip()}
-        sha = finalize(ROOT, json.loads(Path(a.answers).read_text(encoding="utf-8")), at, closed)
+        sha = finalize(ROOT, json.loads(Path(a.answers).read_text(encoding="utf-8")), a.draft_sha, at, closed)
         print(f"{REG_PATH.name} 和 {SHA_PATH.name} 寫好了：{sha}")
         return 0
-    sha = seal(ROOT, REG_PATH, SHA_PATH)
-    print(f"{SHA_PATH.name}：{sha}")
-    return 0
+    return 2
 
 
 if __name__ == "__main__":

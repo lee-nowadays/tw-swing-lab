@@ -199,7 +199,7 @@ def _policy():
     return json.loads((ROOT / "config" / "account_policy.json").read_text(encoding="utf-8"))
 
 
-ANSWERS = {k: {"answer": "可以", "date": "2026-12-26"} for k in ("registration", "D1", "sources_us")}
+ANSWERS = {k: {"answer": "同意", "date": "2026-12-26"} for k in ("registration", "D1", "sources_us")}
 
 
 def _final_reg(draft: dict, commit: str) -> dict:
@@ -214,6 +214,7 @@ def _final_reg(draft: dict, commit: str) -> dict:
     reg["known_market_cutoff"].update({"tw": "2026-12-21", "us": "2026-12-19",
                                        "forward_days_elapsed": {"tw": 1, "us": 1}})
     reg["user_answers"] = copy.deepcopy(ANSWERS)
+    reg["known_state"] = reg["known_state"] or {"label": "測試"}
     return reg
 
 
@@ -237,6 +238,7 @@ def draft() -> dict:
     if REG_FILE.exists():
         reg = json.loads(REG_FILE.read_text(encoding="utf-8"))
         reg.update(draft=True, draft_note="（測試用）", registered_at=None, user_answers={})
+        reg.pop("draft_sha256", None)
         reg["known_market_cutoff"].update(tw=None, us=None, forward_days_elapsed={"tw": None, "us": None})
         for lock in ("r_lock", "web_lock", "judge_lock"):
             reg[lock]["commit"] = None
@@ -256,7 +258,8 @@ def test_seal_writes_sha_that_forward_accepts(repo, draft):
 
 SEAL_BREAKS = ["draft", "base", "e9", "branch_field", "replayer_sha", "registered_at", "cutoff_tw", "cutoff_us",
                "elapsed_tw", "elapsed_us", "web_commit", "judge_commit", "web_sha", "judge_sha", "dist_sha", "oc_sha",
-               "ref_ledger_sha", "revert", "no_answer", "answer_without_date", "t_end"]
+               "ref_ledger_sha", "revert", "no_answer", "answer_without_date", "answer_no", "answer_blank", "extra_answer",
+               "extra_note", "known_state", "sealed_already", "t_end"]
 
 
 @pytest.mark.parametrize("what", SEAL_BREAKS)
@@ -300,6 +303,18 @@ def test_seal_refuses_and_writes_nothing(repo, draft, what):
         reg["user_answers"] = {}
     elif what == "answer_without_date":
         reg["user_answers"]["D1"].pop("date")
+    elif what == "answer_no":
+        reg["user_answers"]["D1"]["answer"] = "不同意，維持 6 個月"
+    elif what == "answer_blank":
+        reg["user_answers"]["registration"]["answer"] = " "
+    elif what == "extra_answer":
+        reg["user_answers"]["D9"] = {"answer": "同意", "date": "2026-12-26"}
+    elif what == "extra_note":  # 公開的 repo：不收備註、原話
+        reg["user_answers"]["D1"]["note"] = "他說……"
+    elif what == "known_state":
+        reg["known_state"] = None
+    elif what == "sealed_already":
+        pass
     elif what == "t_end":  # 和網站顯示的期限不同
         reg["experiments"]["breakout"]["t_end"] = "2027-06-18"
     else:
@@ -308,6 +323,12 @@ def test_seal_refuses_and_writes_nothing(repo, draft, what):
         reg["r_lock"]["commit"] = reg["web_lock"]["commit"] = reg["judge_lock"]["commit"] = head
         reg["web_lock"]["files"] = {"src/twswing/web/paper.py": _sha_text(PAPER_V1)}
     reg_path, sha_path = _setup_seal(repo, reg)
+    if what == "sealed_already":  # 登記過之後改登記檔再 seal 一次 → 不准
+        sha_path.write_text("0" * 64 + "\n", encoding="utf-8")
+        with pytest.raises(REG["RefuseError"], match="登記過"):
+            REG["seal"](repo["path"], reg_path, sha_path, "forward-registration", base)
+        assert sha_path.read_text(encoding="utf-8") == "0" * 64 + "\n"
+        return
     with pytest.raises(REG["RefuseError"]):
         REG["seal"](repo["path"], reg_path, sha_path, "forward-registration", base)
     assert not sha_path.exists()
@@ -561,10 +582,15 @@ def test_draft_file_matches_current_code():
         pytest.skip("沒有草稿檔（已經正式登記，或還沒出草稿）")
     have = json.loads(DRAFT.read_text(encoding="utf-8"))
     want = json.loads(REG["dump_json"](REG["build_draft"](ROOT, REG["known_state_etf"]())))
-    have["r_lock"].pop("env")
-    env = want["r_lock"].pop("env")
-    diff = {k: want.get(k) for k in set(have) | set(want) if have.get(k) != want.get(k)}
-    assert not diff, "重出的草稿不同，這幾段要更新：" + json.dumps({**diff, "env": env}, ensure_ascii=False)
+    diff = REG["draft_diff"](have, want)
+    assert not diff, "重出的草稿不同，這幾段要更新：" + json.dumps({**diff, "env": want["r_lock"]["env"]}, ensure_ascii=False)
+
+
+def test_draft_diff_tolerates_only_float_noise():
+    a = {"x": {"y": [0.1, 2]}, "r_lock": {"env": 1, "files": {}}}
+    assert REG["draft_diff"](a, {"x": {"y": [0.1 + 1e-12, 2]}, "r_lock": {"env": 2, "files": {}}}) == {}
+    assert set(REG["draft_diff"](a, {"x": {"y": [0.1001, 2]}, "r_lock": {"files": {}}})) == {"x"}
+    assert set(REG["draft_diff"](a, {"x": {"y": [0.1, 2, 3]}, "z": None, "r_lock": {"files": {"a": 1}}})) == {"x", "r_lock"}
 
 
 # ================================================================ finalize
@@ -596,48 +622,60 @@ def test_market_cutoff_refuses_to_guess():
         REG["market_cutoff"](_at("2027-01-05T14:00:00+08:00"))
     got = REG["market_cutoff"](_at("2027-01-05T14:00:00+08:00"), {"2027-01-01"})
     assert got["tw"] == "2027-01-05" and got["forward_days_elapsed"]["tw"] == 10
+    for bad in (set(), {"2027-02-08"}, {"2027-01-01", "2027/02/08"}, {"2027-01-01", "2027-02-07"}):  # 缺元旦、格式錯、週日
+        with pytest.raises(REG["RefuseError"], match="休市日"):
+            REG["market_cutoff"](_at("2027-01-05T14:00:00+08:00"), bad)
     with pytest.raises(REG["RefuseError"], match="時區"):
         REG["market_cutoff"](_at("2026-12-26T14:00:00"))
 
 
 @pytest.fixture()
-def fin_repo(repo, draft):
-    """可以登記的暫存 repo：草稿、設定、規格都 commit 了，三份鎖的檔案就是 repo 裡那些。"""
-    r = repo["path"]
-    d = _final_reg(draft, repo["qld"])
-    d.update(draft=True, draft_note="x", registered_at=None, user_answers={})
-    d["known_market_cutoff"].update(tw=None, us=None, forward_days_elapsed={"tw": None, "us": None})
-    d["web_lock"]["files"]["src/twswing/web/daily.py"] = "0" * 64  # 網站檔草稿之後可以改：登記時照現在的檔重算
-    d["spec_sha256"] = {"docs/r6/spec-v3.md": _sha_text("規格")}
-    _commit(r, "src/twswing/web/daily.py", "WINDOW_DAYS = 600\n", "每日更新")
-    _commit(r, "docs/r6/spec-v3.md", "規格", "規格")
-    _commit(r, "config/account_policy.json", json.dumps(_policy(), ensure_ascii=False), "policy")
-    _commit(r, "config/forward_windows.json", (ROOT / "config" / "forward_windows.json").read_text(encoding="utf-8"), "期限")
-    _commit(r, "config/r6_registration.draft.json", REG["dump_json"](d).decode("utf-8"), "草稿")
-    return {**repo, "draft": d}
+def fin_repo(tmp_path, draft):
+    """這個 repo 的複本（HEAD 那版的程式和歷史），放一份剛重出的草稿、還沒登記：finalize 用真的規則跑一次。"""
+    r = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(r)], check=True)
+    _git(r, "checkout", "-q", "-B", "forward-registration", _git(ROOT, "rev-parse", "HEAD"))
+    for f in ("r6_registration.draft.json", "r6_forward_registration.json", "r6_reg.sha256"):
+        (r / "config" / f).unlink(missing_ok=True)
+    d = REG["build_draft"](r, {"label": "測試"}, sorted(draft["r_lock"]["files"]), draft["local_data_through"])
+    (r / "config" / "r6_registration.draft.json").write_bytes(REG["dump_json"](d))
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "草稿")
+    # 之後網站檔照常改版：web_lock 照登記時的檔重算，不擋
+    daily = r / "src" / "twswing" / "web" / "daily.py"
+    head = _commit(r, "src/twswing/web/daily.py", daily.read_text(encoding="utf-8") + "\n# 之後的改版\n", "網站改版")
+    return {"path": r, "draft": json.loads(REG["dump_json"](d)), "head": head,
+            "sha": REG["sha_file"](r / "config" / "r6_registration.draft.json"),
+            "at": int(_git(r, "show", "-s", "--format=%ct", "HEAD"))}
 
 
-def _finalize(fin, monkeypatch, answers=None, at="2026-12-26T10:00:00+08:00"):
-    monkeypatch.setitem(REG["finalize"].__globals__, "REQUIRED_BASE", fin["base"])
-    monkeypatch.setitem(REG["finalize"].__globals__, "seal",
-                        lambda repo, a, b: REG["seal"](repo, a, b, "forward-registration", fin["base"]))
-    return REG["finalize"](fin["path"], copy.deepcopy(ANSWERS if answers is None else answers), _at(at))
+def _finalize(fin, answers=None, sha=None, at=None, now=None):
+    """登記時間用複本最後一個 commit 的時間（真的跑的時候就是現在）；2027 年以後跑測試要給休市日。"""
+    from datetime import datetime
+    when = at or datetime.fromtimestamp(fin["at"], REG["TAIPEI"])
+    closed = {"2026-12-25", "2027-01-01"} if when.year > 2026 else None
+    return REG["finalize"](fin["path"], copy.deepcopy(ANSWERS if answers is None else answers), sha or fin["sha"],
+                           when, closed, now or when)
 
 
-def test_finalize_only_fills_what_is_known_at_registration(fin_repo, monkeypatch):
+def test_finalize_only_fills_what_is_known_at_registration(fin_repo):
+    from datetime import datetime
     r, d = fin_repo["path"], fin_repo["draft"]
-    head = _git(r, "rev-parse", "HEAD")
-    sha = _finalize(fin_repo, monkeypatch)
+    sha = _finalize(fin_repo)
     raw = (r / "config" / "r6_forward_registration.json").read_bytes()
     reg = fw.load_registration(raw, (r / "config" / "r6_reg.sha256").read_text(encoding="utf-8"))
     assert sha == _sha_text(raw.decode("utf-8")) and not (r / "config" / "r6_registration.draft.json").exists()
-    assert reg["registered_at"] == "2026-12-26T10:00:00+08:00" and reg["user_answers"] == ANSWERS
-    assert reg["known_market_cutoff"]["forward_days_elapsed"] == {"tw": 4, "us": 4}
-    assert {reg[k]["commit"] for k in ("r_lock", "web_lock", "judge_lock")} == {head}
-    assert reg["web_lock"]["files"]["src/twswing/web/daily.py"] == _sha_text("WINDOW_DAYS = 600\n")
+    when = datetime.fromtimestamp(fin_repo["at"], REG["TAIPEI"])
+    assert datetime.fromisoformat(reg["registered_at"]) == when and reg["registered_at"].endswith("+08:00")
+    assert reg["user_answers"] == ANSWERS and reg["draft_sha256"] == fin_repo["sha"]
+    kmc = reg["known_market_cutoff"]
+    assert kmc["forward_days_elapsed"]["tw"] >= 4 and kmc["forward_days_elapsed"]["us"] >= 4 and kmc["tw"] >= "2026-12-24"
+    assert {reg[k]["commit"] for k in ("r_lock", "web_lock", "judge_lock")} == {fin_repo["head"]}
+    assert reg["web_lock"]["files"] != d["web_lock"]["files"]
     # 其他一個字都沒變
     same = lambda x: {k: v for k, v in x.items() if k not in (  # noqa: E731
-        "draft", "draft_note", "registered_at", "known_market_cutoff", "user_answers", "r_lock", "web_lock", "judge_lock")}
+        "draft", "draft_note", "registered_at", "known_market_cutoff", "user_answers", "draft_sha256", "r_lock",
+        "web_lock", "judge_lock")}
     assert same(reg) == same(d)
     assert reg["r_lock"]["files"] == d["r_lock"]["files"] and reg["judge_lock"]["files"] == d["judge_lock"]["files"]
     with pytest.raises(fw.RegistrationError):  # 登記完還不准算前瞻：分布、作業特性、參考帳本 1 月才填
@@ -645,24 +683,52 @@ def test_finalize_only_fills_what_is_known_at_registration(fin_repo, monkeypatch
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "登記")
     with pytest.raises(REG["RefuseError"], match="登記過"):
-        _finalize(fin_repo, monkeypatch)
+        _finalize(fin_repo)
 
 
-@pytest.mark.parametrize("what", ["no_answer", "dirty", "judge_changed", "replayer_changed", "spec_changed"])
-def test_finalize_refuses(fin_repo, monkeypatch, what):
-    """使用者沒答、工作區不乾淨、使用者看過之後鎖住的程式或規格又改過 → 拒絕，不留半套檔案。"""
-    r = fin_repo["path"]
-    answers = {} if what == "no_answer" else None
-    if what == "dirty":
+def _edit_draft(fin, fn):
+    """改草稿檔並 commit；回傳新的 sha（假裝使用者看的就是改過的這份，只剩「和程式重出的不同」擋得住）。"""
+    p = fin["path"] / "config" / "r6_registration.draft.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    fn(d)
+    _commit(fin["path"], "config/r6_registration.draft.json", REG["dump_json"](d).decode("utf-8"), "手改草稿")
+    return REG["sha_file"](p)
+
+
+FIN_BREAKS = {
+    "no_answer": "user_answers", "said_no": "同意", "dirty": "沒 commit", "other_draft": "看過的那一版",
+    "looser_threshold": "thresholds", "other_source": "sources", "judge_changed": "judge_lock", "replayer_changed": "r_lock",
+    "spec_changed": "spec_sha256", "page_changed": "plain_page", "future": "未來", "backdated": "早於"}
+
+
+@pytest.mark.parametrize("what", sorted(FIN_BREAKS))
+def test_finalize_refuses(fin_repo, what):
+    """使用者沒答或不同意、草稿不是他看過的那版、門檻被手改、看過之後鎖住的程式／規格／白話版改過、時間不對 → 拒絕，不留半套檔案。"""
+    from datetime import timedelta, datetime
+    r, kw = fin_repo["path"], {}
+    append = lambda f: _commit(r, f, (r / f).read_text(encoding="utf-8") + "\n# 改\n", "改")  # noqa: E731
+    if what == "no_answer":
+        kw["answers"] = {}
+    elif what == "said_no":
+        kw["answers"] = {**ANSWERS, "D1": {"answer": "不要", "date": "2026-12-26"}}
+    elif what == "dirty":
         (r / "b.txt").write_text("y", encoding="utf-8")
-    elif what == "judge_changed":
-        _commit(r, "src/twswing/forward.py", "def e9_verdict():\n    return 'pass'\n", "改判定")
-    elif what == "replayer_changed":
-        _commit(r, "src/twswing/forward_replay.py", "def exposure_replay(\n    return 1\n", "改重放")
-    elif what == "spec_changed":
-        _commit(r, "docs/r6/spec-v3.md", "規格改了", "改規格")
-    with pytest.raises(REG["RefuseError"]):
-        _finalize(fin_repo, monkeypatch, answers)
+    elif what == "other_draft":
+        kw["sha"] = "0" * 64
+    elif what == "looser_threshold":
+        kw["sha"] = _edit_draft(fin_repo, lambda d: d["thresholds"].update(c3_min_trades=1))
+    elif what == "other_source":
+        kw["sha"] = _edit_draft(fin_repo, lambda d: d["sources"]["qld_vol"].update(official_open=["yfinance"], same_source=[]))
+    elif what in ("judge_changed", "replayer_changed", "spec_changed", "page_changed"):
+        append({"judge_changed": "src/twswing/forward.py", "replayer_changed": "src/twswing/forward_replay.py",
+                "spec_changed": "docs/r6/spec-v3.md", "page_changed": "docs/r6/rules-plain.md"}[what])
+    else:
+        t = datetime.fromtimestamp(fin_repo["at"], REG["TAIPEI"])
+        kw = {"at": t + timedelta(hours=1), "now": t} if what == "future" else {"at": t - timedelta(hours=1), "now": t}
+    if what not in ("future", "backdated"):
+        fin_repo["at"] = int(_git(r, "show", "-s", "--format=%ct", "HEAD"))
+    with pytest.raises(REG["RefuseError"], match="未來" if what == "backdated" else FIN_BREAKS[what]):
+        _finalize(fin_repo, **kw)
     for f in ("r6_forward_registration.json", "r6_reg.sha256"):
         assert not (r / "config" / f).exists(), f
     assert (r / "config" / "r6_registration.draft.json").exists()
