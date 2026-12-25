@@ -130,10 +130,13 @@ def trading_days(after: str, until: str, market: str, tw_holidays: set[str]) -> 
 
 
 def holidays_known(market: str, tw_holidays: set[str], since: str, until: str) -> bool:
-    """算得準不準：台股休市日要有期間每一年的資料（證交所通常 12 月才公布明年）；美股照規則算，一律準。"""
+    """算得準不準：台股休市日要有期間每一年的資料（證交所通常 12 月才公布明年）；美股照規則算，一律準。
+    12 月才登記的，那一年只剩幾天、休市日已經寫在 trading_calendar.KNOWN_CLOSED，不用那一年的整張表
+    （證交所的表到 12 月就只剩明年的，永遠湊不到，會一直說「還不知道明年的假日」）。"""
     if market == "us":
         return True
-    years = range(int(since[:4]), int(until[:4]) + 1)
+    first, last = int(since[:4]), int(until[:4])
+    years = range(first + (since[5:7] == "12" and last > first), last + 1)
     # 每年至少 5 天才算有那一年的休市表（只存了元旦不算）
     return all(sum(h.startswith(str(y)) for h in tw_holidays) >= 5 for y in years)
 
