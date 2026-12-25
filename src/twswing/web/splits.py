@@ -65,7 +65,11 @@ def old_price(cost: float | None, bought: str, ev: dict, closes: dict[str, float
     """均價就是買進那天、分割前的價位：股數也是分割前的。只有差很多倍的才這樣看，差一點點的分不出來。"""
     gap = abs(log(ev["after"] / ev["before"]))
     day = min((d for d in closes if bought <= d < ev["date"]), default=None)
-    return bool(cost and bought and day and gap > log(1.8) and abs(log(cost / closes[day])) < gap / 3)
+    if not (cost and bought and day and gap > log(1.8) and abs(log(cost / closes[day])) < gap / 3):
+        return False
+    # 分批買了很久的，券商現在的均價也可能剛好接近第一次買的舊價位：換算成分割後，買進以來到過這個價的，分不出來
+    now = [c * ev["after"] / ev["before"] if d < ev["date"] else c for d, c in closes.items() if d >= bought]
+    return not min(now) <= cost <= max(now)
 
 
 def check(h: dict, entries: list[dict], sales: list[dict], evs: list[dict], closes: dict[str, float]) -> dict | None:

@@ -21,10 +21,10 @@ main 上的回測結果（`results/backtest.json`）和策略設定（`config/st
 ## 1 月要做的
 
 1. 看最近一次週日的「下載資料」：綠燈，而且摘要寫「資料庫已加密壓縮」、日K 最後一天是 1 月的交易日。寫「還沒抓完」的不算（不管什麼顏色），等下一次或勾「補抓新資料」再跑。
-2. 從 main 開一個分支，名稱用 `revalidate-2027-01`（一定要 `revalidate-` 開頭，才會用修正後的算法），在 Actions 的「回測」選這個分支手動執行。
-   （在自己電腦跑：`python -m twswing.research.backtest --db data/twswing.sqlite --corrected`，再 `python -m twswing.research.allocations --db data/twswing.sqlite --corrected`。）
+2. 從 main 開一個分支，名稱用 `revalidate-2027-01`（一定要 `revalidate-` 開頭，才會用修正後的算法），在 Actions 的「回測」選這個分支手動執行。一次只按一個：先等 main 自動跑的那次結束；被取消就再按一次。
+   （在自己電腦跑要先用 `MARKET_KEY=… bash scripts/market_data.sh open` 解開行情檔、把完整資料庫解壓到 `data/twswing.sqlite`：`python -m twswing.research.backtest --db data/twswing.sqlite --corrected`，再 `python -m twswing.research.allocations --db data/twswing.sqlite --corrected`。比較表要自己跑 `scripts/compare_backtest.py`。）
 3. 看那次執行摘要最下面的比較表和結論，讀法見下一節。先確認有一行「算法：修正前 → 修正後」；寫「修正前 → 修正前」就是分支名稱不對，重來。
-4. 「站得住」：照「換數字那一次要一起改的」做完，把分支的 `results/backtest.json`、`config/strategy.json`、`results/allocations.json`、`frontend/src/plans.json` 併進 main，網站數字換成新的。
+4. 「站得住」：照「換數字那一次要一起改的」做完，把分支的 `results/backtest.json`、`config/strategy.json`、`results/allocations.json`、`frontend/src/plans.json` 併進 main，網站數字換成新的。「回測」自己推的那個 commit 不會跑測試，要再推一個 commit，測試過了才併。
    「要人看」：先不併，把比較表拿出來討論。
 
 ## 比較表怎麼看

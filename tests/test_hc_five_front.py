@@ -275,3 +275,22 @@ def test_rule_line_does_not_say_the_old_stop_was_hit(s):
     assert "已碰到" not in text
     s.clear_acts()
     assert "已碰到" in str(api.holding_rules(api.engine()))
+
+
+# ---------- 審查時找到的錯誤提醒 ----------
+
+def test_match_on_the_split_day_before_our_update(s):
+    """分割當天、晚上更新前就照券商改好了：更新後不能又叫人記一次（會變成 16 倍）。"""
+    s.clear_acts()
+    hid = s.hold()
+    s.match(hid, shares=4000, cost=45.0)
+    s.act("split", 48.0, 12.0, day=ago(0))
+    s.bars({ago(0): 12.0})
+    assert s.split(hid) is None
+
+
+def test_broker_average_that_happens_to_equal_the_first_price(s):
+    """分批買很久、分割後才照券商登記：均價剛好接近第一次買的舊價位，不能當成分割前的股數。"""
+    s.bars({ago(900): 60.0, ago(500): 120.0, ago(41): 188.0, D: 47.5, ago(1): 90.0}, sid="1197")
+    s.act("split", 188.0, 47.0, sid="1197")
+    assert s.split(s.hold(registered=1, bought=ago(900), cost=42.0, shares=10000, sid="1197")) is None

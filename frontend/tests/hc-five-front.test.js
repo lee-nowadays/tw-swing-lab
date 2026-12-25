@@ -41,7 +41,7 @@ test("分割還沒登記：說一股變幾股、看起來像大賠；不說碰�
   const s = { ...h, stop: 160 };
   assert.equal(stopHit(s), false);
   assert.deepEqual(todos(s).map((x) => x.kind), ["split"]);
-  assert.match(splitText(s), /你設的停損價 160 是之前的價位，也要改/);
+  assert.match(splitText(s), /你設的停損價 160 如果是之前的價位，也要改/);
   assert.match(splitNote(s), /停損價 160 不會自動改/);
   assert.deepEqual(holdingTodos([s]).map((x) => [x.key, x.to, x.act]), [["split7", "/holdings?split=7", "記分割"]]);
   // 沒填均價、還是賺的：不說大賠

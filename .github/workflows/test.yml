@@ -3,6 +3,7 @@ name: 測試
 # 推到 main 以外的分支、或開 PR 時跑三份測試：pytest（後端）、frontend（網頁）、connector（Claude 連接器）。
 # 這三個名字 GitHub 的「測試沒過不能合進 main」規則會用到，不要改名，也不要加會略過它們的條件。
 # 合併的做法：把合好的結果推到分支，等這個 commit 三份都過，再把 main 快轉過去。
+# 「回測」自己推的 commit 不會跑測試（GitHub 的規定），要再推一個 commit 才有結果。
 # 只用 secret DB_ZIP_PASSWORD 解開加密的行情檔（data/market），不碰正式資料庫（測試都用暫存的 SQLite）。
 
 on:
@@ -33,6 +34,14 @@ jobs:
         env:
           MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
         run: bash scripts/market_data.sh open
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 裝網頁套件（有一支測試拿網頁的試算和後端比）
+        run: npm ci --no-audit --no-fund
+        working-directory: frontend
 
       - name: 測試
         run: python -m pytest -q

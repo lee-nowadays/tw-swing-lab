@@ -18,7 +18,7 @@ export function splitText(h) {
       s.sold ? "；之後又賣過，剩幾股這裡算不準" : s.down ? "；零頭會換成現金，剩幾股這裡算不準" : ""}`
     : s.kind === "reference" ? `在 ${day} 股價重新算過（${price(s.before)} → ${price(s.after)}），可能是${s.after < s.before ? "配股或分割" : "減資或併股"}，你還沒登記；變成幾股這裡算不準`
       : `在 ${day} ${s.kind === "split" ? "分割，比例不是整數" : "減資，可能有退現金"}，你還沒登記；變成幾股這裡算不準`;
-  return `${why}${h.stop > 0 ? `。你設的停損價 ${price(h.stop)} 是之前的價位，也要改` : ""}`;
+  return `${why}${h.stop > 0 ? `。你設的停損價 ${price(h.stop)} 如果是之前的價位，也要改` : ""}`;
 }
 export const splitAct = (h) => (h.split.shares ? "記分割" : "照券商改");
 // 清單每一列下面的一句

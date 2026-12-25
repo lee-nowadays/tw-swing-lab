@@ -65,3 +65,15 @@ def test_alarm_does_not_press_again_after_a_red_run():
     red = [("us-daily.yml", at("2026-12-26T06:35:00"), "schedule", "failure")]
     gh, _, _ = simulate("2026-12-26T08:00:00", red)
     assert [p for p in gh.pressed if p[1] == "us-daily.yml"] == []
+
+
+def test_rerun_is_red_when_prices_are_stored_but_the_signal_never_was(engine, monkeypatch):  # noqa: F811
+    assert us_daily.run(engine, (("a", source("2026-12-16")),), now("2026-12-16")) == 0
+
+    def broken(_):
+        raise RuntimeError("算到一半斷線")
+    with monkeypatch.context() as m:
+        m.setattr(us_daily, "compute_and_store", broken)
+        with pytest.raises(RuntimeError):
+            us_daily.run(engine, (("a", source("2026-12-17")),), now("2026-12-17"))
+    assert us_daily.run(engine, (("a", down),), now("2026-12-17")) == 1

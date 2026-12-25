@@ -398,9 +398,8 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     if df.empty:
         db.set_kv(engine, "us_last_check", {"date": session, "status": "no_data", "notes": notes})
         print(f"抓不到美股資料（{session}），資料庫維持原樣")
-        p = db.us_prices  # 重跑時資料早就齊了、只是這次來源連不上：不用變紅
-        return night_missing(db.read_df(engine, select(func.max(p.c.date).label("d"))
-                                        .where(p.c.stock_id == "QQQ"))["d"].iloc[0], session)
+        # 重跑時那天的燈號早就算好、只是這次來源連不上：不用變紅。看燈號不看股價：股價存了、燈號沒算成的還是要紅
+        return night_missing(db.read_df(engine, select(func.max(db.us_daily.c.date).label("d")))["d"].iloc[0], session)
     try:
         adopt_told(engine)
     except Exception as err:  # noqa: BLE001

@@ -830,7 +830,9 @@ def match_holding(hid: int, body: MatchIn):
                 rows = entry_rows(conn, hid)
             if not rows:
                 values = {"shares": body.shares, "cost": body.cost}
-                if due:  # 沒填均價、或順便改買進日期的，記不進明細：當成現在才登記的
+                # 股數差很多：多半是分割當天、網站還沒有那天資料就先改了。也當成現在才登記的，晚上才不會又叫人記一次
+                jump = max(body.shares, h["shares"]) >= 1.5 * min(body.shares, h["shares"])
+                if due or (jump and not db.is_us(h["stock_id"])):  # 沒填均價、或順便改買進日期的，記不進明細：當成現在才登記的
                     values["created_at"] = now
                 if "bought_on" in body.model_fields_set:
                     values["bought_on"] = body.bought_on
