@@ -218,6 +218,15 @@ us_symbols = Table(
     "us_symbols", metadata,
     Column("stock_id", Text, primary_key=True),
     Column("name", Text),
+    Column("en", Text),  # 英文公司名，搜尋用
+)
+
+us_series = Table(  # 美股市場頁追蹤的每一檔：一檔一列，整段日K放在 data（每天整段換掉，分割後不會一半新一半舊）
+    "us_series", metadata,
+    Column("stock_id", Text, primary_key=True),
+    Column("date", Text),  # 最後一天
+    Column("close", Float),
+    Column("data", JSON),  # { d: 日期, c: 收盤, v: 成交量 }
 )
 
 us_daily = Table(  # 每天的美股燈號：QQQ 對 200 日線

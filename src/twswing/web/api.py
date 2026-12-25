@@ -40,6 +40,7 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import push
+from twswing.web import us_pages
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
     us_holidays_around,
@@ -401,6 +402,12 @@ def us_names(e) -> dict[str, str]:
     return {k: v for k, v in zip(df["stock_id"], df["name"]) if isinstance(v, str)}
 
 
+def saved_bars(e, sid: str) -> pd.DataFrame:
+    d = us_pages.series(e, [sid]).get(sid)
+    df = pd.DataFrame({"date": d["d"], "close": d["c"]} if d else {"date": [], "close": []})
+    return df.assign(adj_close=df["close"])
+
+
 def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     """美股持股的規則狀態：QQQ／QLD／TQQQ 看 QQQ 對 200 日線；其他美股看停損價和 20 日線。只是資訊，不寫賣出。"""
     if h.empty:
@@ -418,6 +425,8 @@ def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     for r in h.itertuples(index=False):
         sid = r.stock_id.upper()
         bars = p[p["stock_id"] == sid]
+        if bars.empty:  # 剛登記、規則那張表還沒抓到：先用市場頁存的
+            bars = saved_bars(e, sid)
         if bars.empty:
             continue
         last_raw = float(bars["close"].iloc[-1])
@@ -475,9 +484,9 @@ def list_holdings():
     us_ids = [s for s in ids if db.is_us(s)]
     names_us = {}
     if us_ids:
-        ul = db.read_df(e, select(db.us_prices.c.stock_id, db.us_prices.c.close, db.us_prices.c.date).where(
-            db.us_prices.c.stock_id.in_(us_ids)).order_by(db.us_prices.c.date))
-        last = pd.concat([last, ul.groupby("stock_id").last()])
+        ul = us_pages.last_closes(e, us_ids)
+        last = pd.concat([last, pd.DataFrame([{"stock_id": k, "close": v["close"], "date": v["close_date"]} for k, v in ul.items()],
+                                             columns=["stock_id", "close", "date"]).set_index("stock_id")])
         names_us = us_names(e)
     out = records(h.drop(columns=["created_at"], errors="ignore"))
     for row in out:
@@ -951,20 +960,24 @@ def delete_holding(hid: int):
 
 
 @app.get("/api/stocks", dependencies=[Depends(check_key)])
-def search_stocks(q: str = ""):
+def search_stocks(q: str = "", market: str = ""):
+    """market：us 只找美股（中文名、英文名也找得到）、tw 只找台股；沒給就兩邊都找（記一筆用）。"""
     s = db.stocks
     q = q.strip().upper()  # 不分大小寫：00631l、元大s&p500
+    if market == "us":
+        return us_pages.search(engine(), q) if q else []
     stmt = select(s.c.stock_id, s.c.name)
     if q:
         stmt = stmt.where(s.c.stock_id.startswith(q) | func.upper(s.c.name).contains(q))
-    if q and db.is_us(q):
-        u = db.us_symbols
-        found = records(db.read_df(engine(), select(u.c.stock_id, u.c.name)
-                                   .where(u.c.stock_id.startswith(q)).order_by(u.c.stock_id).limit(20)))
-        if found:
-            return with_close(engine(), found, db.us_prices)
     # 名稱完全一樣的排最前面：打「統一」時 1216 不會被一堆 ETF 擠到 20 筆之外
-    return with_close(engine(), records(db.read_df(engine(), stmt.order_by(case((func.upper(s.c.name) == q, 0), else_=1), s.c.stock_id).limit(20))), db.prices)
+    tw = with_close(engine(), records(db.read_df(engine(), stmt.order_by(case((func.upper(s.c.name) == q, 0), else_=1), s.c.stock_id).limit(20))), db.prices)
+    if not q or market == "tw":
+        return tw
+    # 兩邊都找：完全一樣的 → 美股代號開頭的 → 台股 → 美股名字裡有的。GIS 是通用磨坊也是業成，兩個都要看得到
+    us = us_pages.search(engine(), q)
+    rank = lambda x: (0 if q in (x["stock_id"], (x["name"] or "").upper()) else 1 if db.is_us(x["stock_id"]) and x["stock_id"].startswith(q)  # noqa: E731
+                      else 3 if db.is_us(x["stock_id"]) else 2)
+    return sorted([*us, *tw], key=rank)[:20]
 
 
 def with_close(e, found: list[dict], table) -> list[dict]:
@@ -1246,7 +1259,7 @@ def stock_page(sid: str):
     """個股頁：近一年日K（還原）、均線、相對大盤、法人、月營收、同業。"""
     from twswing.web.stockpage import stock_detail
     if db.is_us(sid):
-        raise HTTPException(404, "個股頁目前只有台股；美股請看「我的」→策略回測的美股那一段")
+        raise HTTPException(404, "美股的個股資料在 /api/us/stock")
     e = engine()
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
@@ -1343,6 +1356,11 @@ def us_chart(e, sid: str, since: str):
     u = db.us_prices
     p = db.read_df(e, select(u.c.date, u.c.open, u.c.high, u.c.low, u.c.close, u.c.volume)
                    .where(u.c.stock_id == sid).where(u.c.date >= since).order_by(u.c.date))
+    if p.empty:  # QQQ 規則那張表只有幾檔；其他的用市場頁存的收盤（沒有開高低，四個價都畫收盤）
+        d = us_pages.series(e, [sid]).get(sid)
+        if d:
+            p = pd.DataFrame({"date": d["d"], "open": d["c"], "high": d["c"], "low": d["c"], "close": d["c"], "volume": d["v"]})
+            p = p[p["date"] >= since].reset_index(drop=True)
     if p.empty:
         raise HTTPException(404, "找不到這檔美股的資料（新加的持倉要等下一次美股更新才有）")
     p["ma20"] = p["close"].rolling(20).mean()
@@ -1353,6 +1371,32 @@ def us_chart(e, sid: str, since: str):
 
 
 # ---------- 美股 ----------
+
+def ready(data: dict | None, what: str) -> dict:
+    if not data:
+        raise HTTPException(404, f"{what}還沒算出來，等下一次美股收盤後的更新（台灣時間早上）")
+    return data
+
+
+@app.get("/api/us/dashboard", dependencies=[Depends(check_key)])
+def us_dashboard():
+    """美股市場頁：指數、寬度、類股、排行、利率匯率、台灣公司的 ADR（us_market 每天算好）。"""
+    return ready(us_pages.dashboard(engine()), "美股市場頁")
+
+
+@app.get("/api/us/screener", dependencies=[Depends(check_key)])
+def us_screener():
+    """美股選股表：標普 500、那斯達克 100、常用 ETF，每檔一列。只是整理數字，不是買賣訊號。"""
+    return ready(us_pages.screener(engine()), "美股選股表")
+
+
+@app.get("/api/us/stock/{sid}", dependencies=[Depends(check_key)])
+def us_stock_page(sid: str):
+    out = us_pages.stock(engine(), sid.strip().upper().replace(".", "-"))
+    if out is None:
+        raise HTTPException(404, "沒有這檔美股的資料。網站追蹤標普 500、那斯達克 100、常用 ETF，和你登記或加自選的；剛加的要等下一次更新")
+    return out
+
 
 @app.get("/api/us", dependencies=[Depends(check_key)])
 def us_details(days: int = 260):
