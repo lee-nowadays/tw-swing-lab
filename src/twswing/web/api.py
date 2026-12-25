@@ -527,6 +527,16 @@ def saved_entries(conn, t) -> list[dict]:
     return entries if sold == have else []
 
 
+def matched_after(rows: list[dict], day: str, shares: int) -> bool:
+    """賣的股數剛好等於現在登記的，但日期在對帳之前：對帳的數字已經是賣完剩下的，不是全部賣掉，持倉要留著。"""
+    try:
+        now = ledger.derive(rows)["shares"]
+        after = ledger.derive([*rows, {"kind": "sell", "date": day, "shares": shares, "id": float("inf")}])["shares"]
+    except ValueError:
+        return False
+    return now == shares and after > 0
+
+
 def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> float | None:
     """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的。"""
     try:
@@ -553,7 +563,9 @@ def sell_holding(hid: int, body: SellIn):
         us = db.is_us(h["stock_id"])
         day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
-        rows = entry_rows(conn, hid) if left else []
+        rows = entry_rows(conn, hid)
+        if not left and not matched_after(rows, day, body.shares):
+            rows = []  # 真的全部賣掉
         cost = cost_on(rows, day, body.shares, h["cost"]) if rows else h["cost"]
         fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
         pnl = None if not cost else (body.price - cost) * body.shares - fees
@@ -561,7 +573,7 @@ def sell_holding(hid: int, body: SellIn):
             stock_id=h["stock_id"], shares=body.shares, cost=cost, price=body.price, bought_on=h["bought_on"],
             sold_on=day, fees=round(fees, 2),
             pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
-            snapshot=None if left else snapshot(conn, h), created_at=datetime.now(timezone.utc)))
+            snapshot=None if left or rows else snapshot(conn, h), created_at=datetime.now(timezone.utc)))
         tid = res.inserted_primary_key[0]
         if rows:
             # 有明細的持倉：賣出也記一筆，剩幾股、均價照明細重算。日期填在對帳之前的，對帳的數字已經是賣完的，不再扣一次
@@ -594,7 +606,7 @@ def sold_from(conn, t) -> dict | None:
     """這筆賣出原本是從哪一列持倉賣的；認不出來回 None（刪紀錄時就另外放一列，不亂併）。
     有明細的看賣出那筆的 trade_id。沒有明細的：代號、買進日、均價都一樣；均價之後改過的，
     要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。
-    全部賣掉的（有 snapshot）原本那列已經移出：只併回一模一樣、沒有明細的，不猜別列。"""
+    全部賣掉的（有 snapshot）原本那列已經移出：只併回一模一樣（停損、備註也一樣）、沒有明細的，不猜別列。"""
     e = conn.execute(select(db.holding_entries.c.holding_id).where(db.holding_entries.c.trade_id == t["id"])).first()
     if e is not None:
         return conn.execute(select(db.holdings).where(db.holdings.c.id == e.holding_id).with_for_update()).mappings().first()
@@ -603,7 +615,8 @@ def sold_from(conn, t) -> dict | None:
                         .order_by(db.holdings.c.id).with_for_update()).mappings().all()
     exact = [h for h in rows if h["cost"] == t["cost"]]
     if t["snapshot"] is not None:
-        return next((h for h in exact if not has_entries(conn, h["id"])), None)
+        return next((h for h in exact if h["stop"] == t["stop"] and (h["note"] or "") == (t["snapshot"].get("note") or "")
+                     and not has_entries(conn, h["id"])), None)
     if exact:
         return exact[0]
     older = [h for h in rows if h["created_at"] and t["created_at"] and h["created_at"] <= t["created_at"]]
@@ -633,13 +646,20 @@ def delete_trade(tid: int):
                     conn.execute(db.holding_entries.insert(), [
                         {**x, "holding_id": res.inserted_primary_key[0], "created_at": when(x["created_at"])} for x in entries])
             elif has_entries(conn, h["id"]):
+                broken = uneven(entry_rows(conn, h["id"]))
                 gone = conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid)).rowcount
                 if not gone:
                     # 賣的時候還沒有明細，之後才加：開帳記的是賣完剩下的股數，把賣掉的加回開帳
                     en = db.holding_entries
                     conn.execute(update(en).where(en.c.holding_id == h["id"]).where(en.c.kind == "open")
                                  .values(shares=en.c.shares + t["shares"]))
-                restored = apply_entries(conn, h["id"])["shares"] - h["shares"]
+                try:
+                    restored = apply_entries(conn, h["id"])["shares"] - h["shares"]
+                except ValueError:
+                    if not broken:
+                        raise
+                    # 刪之前就對不起來，還有別筆也記錯：先放回股數，讓人一筆一筆刪，刪到對得起來再照明細重算
+                    conn.execute(update(db.holdings).where(db.holdings.c.id == h["id"]).values(shares=h["shares"] + t["shares"]))
             else:
                 conn.execute(update(db.holdings).where(db.holdings.c.id == h["id"]).values(shares=h["shares"] + t["shares"]))
             conn.execute(delete(db.trades).where(db.trades.c.id == tid))
@@ -678,6 +698,14 @@ def entry_rows(conn, hid: int) -> list[dict]:
     rows = conn.execute(select(db.holding_entries).where(db.holding_entries.c.holding_id == hid)
                         .order_by(db.holding_entries.c.date, db.holding_entries.c.id)).mappings().all()
     return [{k: v for k, v in dict(r).items() if k != "created_at"} for r in rows]
+
+
+def uneven(rows: list[dict]) -> bool:
+    try:
+        ledger.derive(rows)
+    except ValueError:
+        return True
+    return False
 
 
 def apply_entries(conn, hid: int) -> dict:

@@ -20,6 +20,7 @@ import re
 import argparse
 import contextlib
 import io
+import json
 import sys
 import traceback
 from datetime import date, datetime, timedelta, timezone
@@ -37,6 +38,7 @@ KEEP_DAYS = 760
 HISTORY_DAYS = 260  # 每次重算並存最近多少個交易日的燈號（給細節頁的走勢圖）
 BAND = 0.01
 RESCALED = 0.01  # 同一天的收盤和資料庫差超過 1%：股票分割後，來源把以前的價格都改過了
+JUMP = (0.6, 1.7)  # 備援來源一天跌超過四成、漲超過七成：多半是分割但以前的價格沒跟著改
 TARGET_VOL = 0.30
 BASE = {
     "QQQ": "Invesco 那斯達克 100 ETF",
@@ -138,22 +140,52 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
             continue
         has_qqq = not df.empty and ((df["stock_id"] == "QQQ") & (df["date"] == session)).any()
         if has_qqq:
-            df = refetch_rescaled(engine, df, fn, start, session)
-            return fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes), name, notes
+            got = set(df["stock_id"])
+            df = refetch_rescaled(engine, df, fn, start, session, backup=i > 0)
+            held = got - set(df["stock_id"])  # 分割後整段沒抓到、這次先不存的：也不能拿別的來源的來接
+            return fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes, held), name, notes
         notes.append(f"{name} 還沒有 {session} 的 QQQ")
         if best[0].empty and not df.empty:
-            best = (refetch_rescaled(engine, df, fn, start, session), name)
+            best = (refetch_rescaled(engine, df, fn, start, session, backup=i > 0), name)
     return best[0], best[1], mask_private(notes, tickers)
 
 
-def refetch_rescaled(engine, df: pd.DataFrame, fn, start: str, session: str) -> pd.DataFrame:
+def one_scale(df: pd.DataFrame, old: pd.DataFrame) -> pd.DataFrame:
+    """備援來源不一定會跟著分割改以前的價格（第一個來源會）：不能讓資料庫裡一半新、一半舊。old＝資料庫同一段的收盤。
+    - 以前的日子對不起來、而且跳那一下的是這個來源：資料庫的才對，只留跳完之後的日子
+    - 新的日子比前一天跳一大段：先不存那一檔，等第一個來源回來"""
+    keep = []
+    for t, g in df.groupby("stock_id", sort=False):
+        px = g.set_index("date")["close"].sort_index()
+        was = old[old["stock_id"] == t].set_index("date")["was"]
+        both = [d for d in px.index if d in was.index and px[d] > 0 and was[d] > 0]
+        bad = [d for d in both if abs(px[d] / was[d] - 1) > RESCALED]
+        after = [d for d in both if bad and d > bad[-1]]
+        if after:
+            jump = lambda s: abs(np.log(s[after[0]] / s[bad[-1]]))  # noqa: E731
+            if jump(px) > jump(was):
+                g = g[g["date"] > bad[-1]]
+        if both:
+            move = px[px.index >= both[-1]].pct_change().dropna() + 1
+            if ((move < JUMP[0]) | (move > JUMP[1])).any():
+                continue
+        keep.append(g)
+    return pd.concat(keep, ignore_index=True) if keep else df.iloc[0:0]
+
+
+def refetch_rescaled(engine, df: pd.DataFrame, fn, start: str, session: str, backup: bool = False) -> pd.DataFrame:
     """股票分割後，來源會把以前的價格也改成新的比例，但平常只重抓最近 10 天：前面留著舊比例，均線就錯了。
-    重疊的日子收盤對不起來的那幾檔，整段（兩年）重抓；抓不到就這次先不存那一檔，下次再試。平常不多抓。"""
+    重疊的日子收盤對不起來的那幾檔，整段（兩年）重抓；抓不到就這次先不存那一檔，下次再試。平常不多抓。
+    backup＝這是備援來源的資料，先過 one_scale。"""
     full = full_start(session)
-    if df.empty or start <= full:
+    if df.empty or (start <= full and not backup):
         return df
     p = db.us_prices
     old = db.read_df(engine, select(p.c.stock_id, p.c.date, p.c.close.label("was")).where(p.c.date >= start))
+    if backup:
+        df = one_scale(df, old)
+        if df.empty or start <= full:
+            return df
     both = df.merge(old, on=["stock_id", "date"])
     both = both[(both["close"] > 0) & (both["was"] > 0)]
     moved = sorted(set(both.loc[(both["close"] / both["was"] - 1).abs() > RESCALED, "stock_id"]))
@@ -175,23 +207,26 @@ def refetch_rescaled(engine, df: pd.DataFrame, fn, start: str, session: str) -> 
 
 
 def fill_missing(engine, df: pd.DataFrame, others, tickers: list[str], start: str, session: str,
-                 notes: list[str]) -> pd.DataFrame:
-    """有 QQQ、但少了幾檔當天的資料：只拿缺的去問下一個來源。還是沒有就留一句話，持股只寫檔數；不影響其他檔。"""
+                 notes: list[str], held: set[str] = frozenset()) -> pd.DataFrame:
+    """有 QQQ、但少了幾檔當天的資料：只拿缺的去問下一個來源。還是沒有就留一句話，持股只寫檔數；不影響其他檔。
+    held：故意先不存的，不問別的來源（以前的價格還是舊比例，接上去就混在一起了）。"""
     def lacking(d):
         return [t for t in tickers if d.empty or not ((d["stock_id"] == t) & (d["date"] == session)).any()]
 
     missing = lacking(df)
     for _, fn in others:
-        if not missing:
+        ask = [t for t in missing if t not in held]
+        if not ask:
             break
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                more = fn(missing, start)
+                more = fn(ask, start)
         except Exception:  # noqa: BLE001
             continue
-        got = set(missing) - set(lacking(more))
+        got = set(ask) - set(lacking(more))
         if got:
-            more = refetch_rescaled(engine, more[more["stock_id"].isin(got)], fn, start, session)
+            more = refetch_rescaled(engine, more[more["stock_id"].isin(got)], fn, start, session, backup=True)
+            held = held | (got - set(more["stock_id"]))
             df = pd.concat([df[~df["stock_id"].isin(got)], more], ignore_index=True)
             missing = lacking(df)
     base = [t for t in missing if t in BASE]
@@ -300,6 +335,23 @@ def compute_and_store(engine) -> dict:
 
 # ---------- 主流程 ----------
 
+def adopt_told(engine) -> None:
+    """推播要和「上次說過的」比；剛上這個做法、還沒有時，存新資料之前從資料庫最後一天接起來。
+    最後那天自己就有變、又還沒推過，從變之前接。更早的變動不補。"""
+    from twswing.web import push  # noqa: PLC0415
+    if db.get_kv(engine, push.TOLD_US):
+        return
+    t = db.us_daily
+    df = db.read_df(engine, select(t.c.date, t.c.on, t.c.detail).order_by(t.c.date.desc()).limit(1))
+    if df.empty:
+        return
+    day, on, detail = df.iloc[0]
+    detail = json.loads(detail) if isinstance(detail, str) else detail or {}
+    untold = (bool(detail.get("changed")) and bool(push.subs(engine))
+              and f"us:{day}" not in (db.get_kv(engine, push.SENT_KEY) or []))
+    db.set_kv(engine, push.TOLD_US, {"date": day, "on": bool(on) != untold})
+
+
 def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     engine = engine or db.get_engine()
     db.init_db(engine)
@@ -311,6 +363,10 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
         db.set_kv(engine, "us_last_check", {"date": session, "status": "no_data", "notes": notes})
         print(f"抓不到美股資料（{session}），資料庫維持原樣")
         return 1
+    try:
+        adopt_told(engine)
+    except Exception as err:  # noqa: BLE001
+        print(f"推播的狀態沒接上：{err}", flush=True)
     store(engine, df, session)
     last = compute_and_store(engine)
     db.prune_us(engine, (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat())
@@ -319,7 +375,8 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     try:
         from twswing.web import push  # noqa: PLC0415
 
-        # 和上次說過的比，不看那天有沒有變：資料晚一天才來、或上次沒送到，都還補得到。第一次只記下狀態、不推
+        # 和上次說過的比，不看那天有沒有變：資料晚一天才來、或上次沒送到，都還補得到。
+        # 全新的資料庫（連一天都沒有）只記下狀態、不推
         told = db.get_kv(engine, push.TOLD_US) or {"on": last["on"]}
         lines = push.us_changes({"on": last["on"], "detail": {"changed": last["on"] != told["on"]}})
         r = push.tell(engine, push.TOLD_US, {"date": last["date"], "on": last["on"]}, lines, f"us:{last['date']}",
