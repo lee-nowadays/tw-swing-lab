@@ -47,6 +47,13 @@ def series(s: pd.Series, n=4, days=SERIES_DAYS):
     return [r(v, n) for v in s.to_numpy()]
 
 
+def usual_turnover(TO: pd.DataFrame, C: pd.DataFrame) -> pd.Series:
+    """今天以前 20 日的平均成交值，用來看今天是平常的幾倍。只算上市（第一次有收盤）以後的日子，不到 15 天的留空：
+    TO 沒資料的日子是 0，剛上市的會被還沒上市的那幾天拉低、變成假的爆量。停牌的日子照舊算 0。"""
+    before = TO.where(C.notna().cumsum() > 0).iloc[-21:-1]
+    return before.mean().where(before.notna().sum() >= 15)
+
+
 def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=None, chips=None) -> dict:
     stocks = stocks.copy()
     stocks["stock_id"] = stocks["stock_id"].astype(str)
@@ -222,7 +229,7 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
 
     # ---------- 個股異常、領頭羊 ----------
     lastret = ret.iloc[-1]
-    to20 = TO.iloc[-21:-1].mean()
+    to20 = usual_turnover(TO, C)
     spike = TO.iloc[-1] / to20
     def info(i):
         return {"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "close": r(raw[i].iloc[-1], 2),
