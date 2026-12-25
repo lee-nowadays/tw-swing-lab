@@ -110,17 +110,19 @@ def us_rule_state(on: bool | None, dist: float | None, band: float = 0.01, chang
 
 
 def stock_rule_lines(close: float, stop: float | None = None,
-                     ma_n: int | None = None, ma: float | None = None) -> list[str]:
-    """個股（台股、美股）持股的規則狀態：停損價、出場均線各一句「規則目前是…」。只是狀態，不寫賣出。"""
+                     ma_n: int | None = None, ma: float | None = None, as_of: str | None = None) -> list[str]:
+    """個股（台股、美股）持股的規則狀態：停損價、出場均線各一句「規則目前是…」。只是狀態，不寫賣出。
+    as_of：收盤價停在比較早的那天（下市、停牌）才給，句子裡寫出是哪一天的收盤。"""
     out = []
+    day = f"{int(as_of[5:7])}/{int(as_of[8:10])} " if as_of else ""
     if stop is not None:
         hit = close <= stop
         where = "剛好在停損價" if close == stop else "在停損價之下" if hit else "還在停損價之上"
         out.append(f"你設的停損價 {stop:g}：規則目前是{'已碰到' if hit else '沒碰到'}"
-                   f"（收盤 {close:g} {where}）。")
+                   f"（{day}收盤 {close:g} {where}）。")
     if ma_n and ma is not None:
         below = close < ma
-        out.append(f"{ma_n} 日線（{ma:,.2f}）：規則目前是{'收盤跌破這條線' if below else '收盤還在線上'}。")
+        out.append(f"{ma_n} 日線（{ma:,.2f}）：規則目前是{' ' if day else ''}{day}{'收盤跌破這條線' if below else '收盤還在線上'}。")
     return out
 
 

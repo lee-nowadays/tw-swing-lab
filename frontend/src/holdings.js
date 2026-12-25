@@ -37,11 +37,21 @@ export function missingReason(h) {
 // 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）
 export const stopHit = (h) => h.close != null && h.stop > 0 && Number(h.close) <= Number(h.stop);
 
-export function totals(list, discount = 0.6) {
+// 收盤價停在比較早那天的（下市、停牌、那天沒抓到）：和同一個市場裡最新的那天比，台股和美股分開。
+// twDay：網站台股資料到哪一天；只登記那一檔、沒有別檔可以比時用得到
+const marketOf = (h) => (h.market === "us" || isUs(h.stock_id) ? "us" : "tw");
+const closeDay = (h) => (h.close != null && h.close_date ? String(h.close_date).slice(0, 10) : "");
+export function oldCloses(list, twDay = "") {
+  const last = { tw: String(twDay || "").slice(0, 10), us: "" };
+  for (const h of list) if (closeDay(h) > last[marketOf(h)]) last[marketOf(h)] = closeDay(h);
+  return list.filter((h) => closeDay(h) && closeDay(h) < last[marketOf(h)]);
+}
+
+export function totals(list, discount = 0.6, twDay = "") {
   const out = {};
   for (const h of list) {
-    const m = h.market === "us" || isUs(h.stock_id) ? "us" : "tw";
-    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [] });
+    const m = marketOf(h);
+    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], old: [] });
     const a = amounts(h, discount);
     t.n += 1;
     if (a.value == null) { t.missing.push(h.stock_id); continue; }
@@ -51,6 +61,7 @@ export function totals(list, discount = 0.6) {
     t.costAmt += a.costAmt;
     t.pnl += a.pnl;
   }
+  for (const h of oldCloses(list, twDay)) out[marketOf(h)].old.push({ id: h.stock_id, day: closeDay(h) }); // 照樣算在總額裡，只是要說
   for (const t of Object.values(out)) t.ret = t.costAmt ? t.pnl / t.costAmt : null;
   return out;
 }
@@ -60,6 +71,9 @@ export function gapsText(t) {
   const out = [];
   if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
   if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
+  for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
+    out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
+  }
   return out.length ? `（${out.join("；")}）` : "";
 }
 

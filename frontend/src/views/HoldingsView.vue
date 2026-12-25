@@ -80,6 +80,7 @@
           </span>
           <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
           <span v-if="missingReason(h)" class="muted small miss">{{ missingReason(h) }}</span>
+          <span v-if="olds.has(h.id)" class="muted small miss">現價是 {{ shortDay(h.close_date) }} 的收盤，之後沒有新的</span>
           <span v-if="stopHit(h)" class="small miss stop">已到你設的停損價 {{ price(h.stop) }}</span>
         </button>
         <HoldingLedger v-if="openId === h.id" :holding="h" @changed="onChanged" @sold="onSold" @removed="onRemoved" />
@@ -125,7 +126,7 @@ import { shortDay } from "../dates.js";
 import { discountZhe, loadSettings, settings } from "../settings.js";
 import { trackEditing } from "../fields.js";
 import { addPnl, buyProblem, failText, matchShares, readNow, sendOnce, undoSale } from "../sell.js";
-import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, oldCloses, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
 const route = useRoute();
@@ -213,6 +214,7 @@ async function removeTrade(t) {
 
 const discountText = computed(() => `${discountZhe(settings.fee_discount || 1)} 折`);
 const amt = (h) => amounts(h, settings.fee_discount);
+const olds = computed(() => new Set(oldCloses(rows.value).map((h) => h.id)));
 const unitOf = (h) => (h.market === "us" || isUs(h.stock_id) ? "US$" : "NT$");
 const totalCards = computed(() => {
   const t = totals(rows.value, settings.fee_discount);

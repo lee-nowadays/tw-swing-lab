@@ -341,7 +341,7 @@ const patternLine = computed(() => {
 // ---------- 風險總覽：手上的台股等於押了多少加權指數（00631L 算兩倍）；只是資訊 ----------
 // holdings.js：押了多少大盤和部位分析同一個算法；還沒賣的賺賠扣掉賣出費用，跟券商 App 一樣
 const holdTotal = computed(() => {
-  const t = totals(twHold.value, settings.fee_discount).tw;
+  const t = totals(twHold.value, settings.fee_discount, data.value?.date).tw;
   return t && t.priced ? t : null;
 });
 const exposure = computed(() => {
