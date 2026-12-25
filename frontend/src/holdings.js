@@ -44,8 +44,9 @@ export function missingReason(h) {
     ? "還沒有收盤價：新加的美股要等下一次美股更新才有"
     : h.name ? "還沒有收盤價" : "還沒有收盤價：資料庫找不到這個代號的價格，請確認代號";
 }
-// 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）
-export const stopHit = (h) => h.close != null && h.stop > 0 && Number(h.close) <= Number(h.stop);
+// 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）。
+// 分割還沒登記的（h.split，look.js）停損價還是分割前的，不能拿來比
+export const stopHit = (h) => !h.split && h.close != null && h.stop > 0 && Number(h.close) <= Number(h.stop);
 
 // 收盤價停在比較早那天的（下市、停牌、那天沒抓到）：和同一個市場裡最新的那天比，台股和美股分開。
 // twDay：網站台股資料到哪一天；只登記那一檔、沒有別檔可以比時用得到
@@ -61,9 +62,10 @@ export function totals(list, discount = 0.6, twDay = "") {
   const out = {};
   for (const h of list) {
     const m = marketOf(h);
-    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], old: [] });
+    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], old: [], split: [] });
     const a = amounts(h, discount);
     t.n += 1;
+    if (h.split) t.split.push(h.stock_id); // 照樣算在總額裡，只是要說
     if (a.value == null) { t.missing.push(h.stock_id); continue; }
     t.priced += 1;
     t.value += a.value;
@@ -84,6 +86,7 @@ export function gapsText(t) {
   for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
     out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
   }
+  if (t.split?.length) out.push(`${t.split.join("、")} 的分割或減資還沒登記，市值和賺賠不準`);
   return out.length ? `（${out.join("；")}）` : "";
 }
 

@@ -239,12 +239,12 @@
     <!-- 月營收 -->
     <section v-if="tab === 'rev'">
       <template v-if="R">
-        <p v-if="revCov" :class="revenueNote(revCov) ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revenueNote(revCov)">{{ revCov.complete === false ? "（還差的公司陸續公布、網站每天補抓）" : "" }}，下面的家數比例先別當真。</template></p>
+        <p v-if="revCov" :class="revenueNote(revCov) ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="R.pending">。{{ revenueSettled(R) }}</template><template v-else-if="revenueNote(revCov)">{{ revCov.complete === false ? "（還差的公司陸續公布、網站每天補抓）" : "" }}，下面的家數比例先別當真。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">年增為正的公司</div><div class="v">{{ N(R.pos_yoy_pct, 0) }}%</div><div class="d">{{ ym(R.latest_month) }}・{{ N(R.with_yoy, 0) }} 家有去年同期</div></div>
           <div class="tile"><div class="k">年增率中位數</div><div class="v" :class="cls(R.median_yoy)">{{ S(R.median_yoy, 1) }}%</div></div>
           <div class="tile"><div class="k">創 12 個月新高</div><div class="v">{{ N(R.high12_count, 0) }} 家</div></div>
-          <div v-if="R.tsmc && R.tsmc[0]" class="tile"><div class="k">台積電</div><div class="v">{{ N(R.tsmc[0].rev, 0) }} 億</div>
+          <div v-if="R.tsmc && R.tsmc[0]" class="tile"><div class="k">台積電{{ R.tsmc_month ? `（${R.tsmc_month % 100} 月）` : "" }}</div><div class="v">{{ N(R.tsmc[0].rev, 0) }} 億</div>
             <div class="d">年增 <span :class="cls(R.tsmc[0].yoy)">{{ S(R.tsmc[0].yoy, 1) }}%</span>、月增 <span :class="cls(R.tsmc[0].mom)">{{ S(R.tsmc[0].mom, 1) }}%</span></div></div>
           <div class="tile"><div class="k">半導體（不含台積電）年增</div><div class="v" :class="cls(R.semi_ex_tsmc_yoy)">{{ S(R.semi_ex_tsmc_yoy, 1) }}%</div><div class="d">合計營收計算</div></div>
         </div>
@@ -262,6 +262,7 @@
 
     <!-- 美股 -->
     <section v-if="tab === 'us'">
+      <p class="muted">美股前一晚對台股的影響。指數、類股、個股都在<RouterLink to="/us">美股市場</RouterLink>。</p>
       <template v-if="U">
         <div class="tiles">
           <div class="tile"><div class="k">QQQ 前一晚</div><div class="v" :class="cls(U.QQQ.ret1)">{{ S(U.QQQ.ret1, 2) }}%</div><div class="d">距 200 日線 {{ S(U.QQQ.dist200, 1) }}%</div></div>
@@ -297,7 +298,7 @@
           <li>類股、同業、營收依產業用的是證交所、櫃買中心公開的公司基本資料裡的產業別（例如廣達是電腦及週邊設備業、欣興是電子零組件業）；公開資料裡沒有的才用原本的產業別，沒有產業別的歸在「未分類」。只影響顯示，哪些算普通股不受影響。</li>
           <li>成交值、寬度、新高新低都只算普通股（不含 ETF）。52 週新高＝上市滿 250 個交易日、收盤（還原）創近 250 天新高，和選股表「距一年高點」同一個算法。</li>
           <li>「加權指數 vs 一般股票」：基期那天已上市、之前 20 天日均成交值 2,000 萬以上的普通股，每檔各自抱到今天的報酬取中位數；之後才上市的不算，中途下市的停在最後一天。</li>
-          <li>三大法人從 2026-12-17 起才是全市場；月營收每月 10 日前後陸續公布，網站每天補抓，收到的家數不到上個月的 95% 會標「還沒收齊」。</li>
+          <li>三大法人從 2026-12-17 起才是全市場；月營收每月 10 日前後陸續公布，網站每天補抓，過了 10 日收到的家數還不到上市櫃普通股的 95% 會標「還沒收齊」。公布期間，比例和名單先整份用上個月的；選股、個股、部位分析裡還沒公布的公司先列上個月的，數字旁邊寫月份。</li>
           <li>這頁的數字算好時間：{{ twTime(D.computed_at) }}。</li>
         </ul></div>
     </section>
@@ -319,7 +320,7 @@ import TabBar from "../components/market/TabBar.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
-import { accumText, flowGapText, fullCoverage, getFreshness, revenueNote, revenueText } from "../freshness.js";
+import { accumText, flowGapText, fullCoverage, getFreshness, revenueNote, revenueSettled, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";
@@ -328,7 +329,7 @@ import StaleNote from "../components/StaleNote.vue";
 
 const route = useRoute();
 const router = useRouter();
-const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "美股"], ["about", "說明"]];
+const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "隔夜美股"], ["about", "說明"]];
 const tab = computed(() => (tabs.some((t) => t[0] === route.query.tab) ? route.query.tab : "ov"));
 const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
 
@@ -363,7 +364,7 @@ const EV = computed(() => {
 const revCov = computed(() => {
   const f = fresh.value?.datasets?.revenue;
   if (f && f.reported != null) return f;
-  const r = R.value;
+  const r = R.value?.pending || R.value;
   if (!r || r.prev_reported === undefined) return null;
   const m = String(r.latest_month);
   return { month: `${m.slice(0, 4)}-${m.slice(4)}`, reported: r.reported_common ?? r.reported, prev_reported: r.prev_reported, complete: r.complete, status: r.status, expected: r.expected, deadline: r.deadline };

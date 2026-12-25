@@ -1,6 +1,7 @@
 <template>
   <MeTabs />
-  <Loading v-if="loading" />
+  <UsPaper v-if="market.us" />
+  <Loading v-else-if="loading" />
   <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
@@ -200,6 +201,8 @@ import { ask } from "../ask.js";
 const dialog = useDialog();
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import UsPaper from "../components/UsPaper.vue";
+import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";

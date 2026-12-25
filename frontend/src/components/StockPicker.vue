@@ -16,6 +16,7 @@ const props = defineProps({
   placeholder: { type: String, default: "代號或名稱，例如 2330、台積電、QQQ" },
   label: { type: String, default: "股票代號" },
   required: { type: Boolean, default: false },
+  market: { type: String, default: "" }, // "tw"／"us" 只找那一邊
   clearAfter: { type: Boolean, default: false }, // 選完清空（個股頁：下一檔可以直接打）
 });
 const emit = defineEmits(["update:modelValue", "pick", "enter"]);
@@ -37,7 +38,7 @@ function onInput(v) {
   const my = ++seq;
   timer = setTimeout(async () => {
     try {
-      const r = await api.get(`/stocks?q=${encodeURIComponent(t.normalize("NFKC"))}`);
+      const r = await api.get(`/stocks?q=${encodeURIComponent(t.normalize("NFKC"))}${props.market ? `&market=${props.market}` : ""}`);
       if (my === seq) items.value = r.slice(0, 8);
     } catch { /* 略過 */ }
   }, 200);

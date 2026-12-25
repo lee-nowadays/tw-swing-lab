@@ -1,7 +1,7 @@
 <template>
   <div class="mk stockpage" :class="{ 'show-why': more }">
     <form class="find" role="search" @submit.prevent="jump()">
-      <StockPicker v-model="q" clear-after label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
+      <StockPicker v-model="q" market="tw" clear-after label="找股票" placeholder="輸入代號或名稱，例如 2330、台積電" @pick="jump($event)" />
       <NButton type="primary" attr-type="submit" aria-label="看這檔" class="gobtn"><Icon name="search" /></NButton>
     </form>
 
@@ -14,7 +14,7 @@
         <template v-if="!watch.loaded" />
         <Loading v-else-if="!scr && !scrErr" />
         <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
-        <p v-else-if="!watch.ids.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+        <p v-else-if="!hereIds().length" class="muted">還沒有台股自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
         <SortTable v-else-if="watchRows.length" :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
         <p v-if="scr && watchRows.length && instLag(fresh, scr.date)" class="muted small">{{ instLag(fresh, scr.date) }}</p>
         <WatchMissing :by-id="scr?.byId" />
@@ -23,7 +23,6 @@
 
     <template v-else>
       <Loading v-if="loading" />
-      <div v-else-if="usId" class="card">個股頁目前只有台股。{{ id }} 是美股，走勢和規則狀態在「我的」→<RouterLink to="/details">策略回測</RouterLink>的美股那一段。</div>
       <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
       <template v-else-if="D">
         <!-- 第一屏只回答「這檔現在怎樣、跟我有什麼關係」（12/22 設計師、分析師、交易員、使用者討論後的共識）；
@@ -32,7 +31,7 @@
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
             <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
-          <p class="quote"><b class="price num">{{ N(lastBar.raw, 2) }}</b>
+          <p class="quote"><b class="price num">NT${{ N(lastBar.raw, 2) }}</b>
             <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <span class="muted">{{ md(D.date) }} 收盤<template v-if="D.ind && D.ind !== '未分類'">・{{ D.ind }}</template></span></p>
         </header>
@@ -170,9 +169,9 @@ import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import Legend from "../components/market/Legend.js";
 import Few from "../components/market/Few.vue";
-import { accumText, getFreshness, instLag, pctHead } from "../freshness.js";
+import { accumText, getFreshness, instLag, pctHead, priorTag } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
-import { getScreener, groupsOf, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+import { getScreener, groupsOf, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
@@ -181,6 +180,7 @@ import StockPicker from "../components/StockPicker.vue";
 import { ofStock, sharesText, signedMoney } from "../holdings.js";
 import { metricsNow, metricsOld } from "../metrics.js";
 import { loadSettings, settings } from "../settings.js";
+import { stockLink } from "../market.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
 const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
@@ -198,12 +198,12 @@ async function jump(hit) {
   const text = hit ? "" : q.value.trim(), my = ++jumps;
   if (!hit && !text) return;
   let down = false;
-  const s = hit || await resolveStock(text).catch(() => { down = true; return null; });
+  const s = hit || await resolveStock(text, "tw").catch(() => { down = true; return null; });
   if (my !== jumps) return;
   // 找不到的代號照樣去那一頁（那裡會說找不到）；找不到的名字留在框裡讓人改
   const sid = s?.stock_id || codeLike(text);
   if (!sid) { message.warning(down ? "連不上網站，等一下再試" : `找不到「${text}」，從清單點一檔，或打代號`); return; }
-  router.push(`/stock/${sid}`);
+  router.push(stockLink(sid));
   q.value = "";
 }
 // 你登記的這檔（同代號幾筆合起來）
@@ -219,11 +219,9 @@ const mine = computed(() => {
 const loading = ref(false);
 const error = ref("");
 const D = ref(null);
-// 美股代號（英文開頭）：不打 /api/stock（後端只有台股），直接說去哪裡看
-const usId = computed(() => /^[A-Za-z]/.test(id.value || ""));
 async function load() {
   const sid = id.value;
-  D.value = null; error.value = ""; loading.value = !!sid && !usId.value;
+  D.value = null; error.value = ""; loading.value = !!sid;
   if (!loading.value) return;
   // 換下一檔之後才回來的，整個不要：不然上一檔的股價會配到這一檔的持股
   let r = null, err = "";
@@ -319,7 +317,7 @@ const trend = computed(() => {
   }
   if (m.h52 != null) bits.push(m.h52 > -3 ? "接近一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
   const r = revLatest.value;
-  if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${+r.ym.slice(5, 7)} 月）`);
+  if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${m.rvm ? m.rvm % 100 : +r.ym.slice(5, 7)} 月）`);
   const p = D.value?.picks?.[0];
   if (p && D.value.date && (new Date(D.value.date) - new Date(p.date)) / 864e5 <= 60) bits.push(`策略 ${md(p.date)} 選過，停損 ${N(p.stop, 2)}`);
   return { word, bits };
@@ -369,7 +367,7 @@ const peerCols = [
   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
-  { h: "營收年增 %", g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
+  { h: "營收年增 %", g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
   { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
 ];
 
@@ -379,7 +377,7 @@ const peerLimit = computed(() => {
   return mine ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (mine.to ?? 0)).length) : 12;
 });
 
-const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
+const watchRows = computed(() => (scr.value ? hereIds().map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
 const watchCols = computed(() => [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
@@ -389,42 +387,4 @@ const watchCols = computed(() => [
 ]);
 </script>
 
-<style scoped>
-.mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 4px; }
-.find { display: flex; gap: 8px; margin: 4px 0 12px; }
-.find .picker { flex: 1; min-width: 0; }
-.head h1 { font-size: var(--fs-h1); margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.quote { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.price { font-size: var(--fs-display); color: var(--text); font-weight: 700; line-height: 1.1; }
-.quote .num:not(.price) { font-size: var(--fs-title); font-weight: 600; }
-.quote .muted { font-size: var(--fs-small); }
-.ingroups { font-size: var(--fs-micro); font-weight: 400; color: var(--muted); }
-.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
-.star.on { color: var(--warn); }
-.small { font-size: var(--fs-small); }
-.summary { display: grid; gap: 12px; margin-bottom: 12px; }
-.summary > .card { margin: 0; }
-@media (min-width: 900px) { .summary:has(.mine) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
-.mine { display: grid; gap: 4px; color: var(--text); }
-.mline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.mline strong { font-size: var(--fs-h1); }
-.state { display: grid; gap: 10px; }
-.state p { margin: 0; line-height: 1.5; }
-.sline span { color: var(--muted); }
-.sline .bit { display: inline-block; }
-.summary > * { min-width: 0; }
-.rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 7px; min-width: 0; }
-.ret .muted { font-size: var(--fs-micro); }
-.ret b { font-size: var(--fs-title); white-space: nowrap; }
-.chead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
-.chead h3 { margin: 0 !important; }
-.chead h3 .small { font-weight: 400; margin-left: 4px; }
-.morebox > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); min-height: 28px; }
-.morebox[open] > summary { margin-bottom: 12px; }
-.sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
-.morebox :deep(.terms) { margin: 14px 0 0; }
-.sec h3 { margin: 0 0 6px; }
-.attn { margin: 4px 0 10px; color: var(--warn, #d29922); }
-.attn.unknown { color: var(--muted, #8b949e); }
-</style>
+<style scoped src="../components/market/stockpage.css"></style>

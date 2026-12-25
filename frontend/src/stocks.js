@@ -5,10 +5,11 @@ const norm = (s) => String(s ?? "").normalize("NFKC").trim().toUpperCase();
 
 // 代號或名稱完全一樣就回那一檔（{ stock_id, name, close, close_date }），找不到回 null；連不上會丟錯。
 // 全形、大小寫沒關係。只像一半的不猜：「元大高」可能是好幾檔。
-export async function resolveStock(text) {
+// market："tw"／"us" 只找那一邊，不給就兩邊都找
+export async function resolveStock(text, market = "") {
   const q = norm(text);
   if (!q) return null;
-  const list = await api.get(`/stocks?q=${encodeURIComponent(q)}`);
+  const list = await api.get(`/stocks?q=${encodeURIComponent(q)}${market ? `&market=${market}` : ""}`);
   const same = list.filter((s) => norm(s.name) === q);
   // 同名的有好幾檔時（神達 2315 已下市、3706 現在的），先挑有收盤價的
   return list.find((s) => norm(s.stock_id) === q) || same.find((s) => s.close != null) || same[0] || null;

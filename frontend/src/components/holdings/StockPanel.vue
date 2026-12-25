@@ -33,7 +33,7 @@
   <div v-if="list.length" class="logs"><LogRow v-for="x in list" :key="x.key" :x="x" in-stock @click="$emit('open', x)" /></div>
 
   <div class="line">
-    <RouterLink v-if="!isUs(h.stock_id)" :to="`/stock/${h.stock_id}`" class="grow"><Icon name="chart" /> 看走勢</RouterLink><span v-else class="grow" />
+    <RouterLink :to="stockLink(h.stock_id)" class="grow"><Icon name="chart" /> 看走勢</RouterLink>
     <NButton text class="quiet" @click="$emit('remove', h)">登記錯了，移出這檔</NButton>
   </div>
 </template>
@@ -43,6 +43,7 @@ import { computed, inject, nextTick, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { NButton } from "naive-ui";
 import Icon from "../Icon.vue";
+import { stockLink } from "../../market.js";
 import Loading from "../Loading.vue";
 import NumField from "../NumField.vue";
 import LogRow from "./LogRow.vue";

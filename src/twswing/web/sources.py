@@ -344,6 +344,8 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
     prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時：
     - 資料庫的 prev_day 是完整的一天（家數 ≥ 今天的 9 成）：前一筆收盤比 prev_day 舊的股票，是那幾天沒成交（停牌、
       處置停止交易），參考價就是用那筆舊收盤算的，照樣比（12/23：停牌期間減資、分割，恢復交易那天以前會漏記）。
+      但只記差超過漲跌幅限制的：前一天沒成交時，交易所拿最後的買賣報價當參考價，和舊收盤本來就會差一點，不是除權息
+      （12/25 查到冷門股一天好幾筆）。停牌期間幅度很小的減資會跟著漏掉，和一般漲跌分不出來。
     - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。
 
     不比價（no_compare）的列沒有參考價：和前一筆收盤差在漲跌幅限制內就是一般漲跌，不記；差更多多半是減資、分割，
@@ -354,13 +356,17 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
     rows = []
     for r in prices.itertuples(index=False):
         ref, prev = getattr(r, "ref_price", None), prev_close.get(r.stock_id)
+        idle = False  # 上一個交易日沒成交
         if isinstance(prev, (tuple, list)):
             prev_date, prev = prev
             if prev_day is not None and str(prev_date) != prev_day and not (full_prev and str(prev_date) < prev_day):
                 continue
+            idle = prev_day is not None and str(prev_date) != prev_day
         if getattr(r, "no_compare", False) is True and prev and abs(r.close / prev - 1) > JUMP_LIMIT:
             ref = r.close
         if ref is None or pd.isna(ref) or not prev or ref <= 0:
+            continue
+        if idle and abs(ref / prev - 1) <= JUMP_LIMIT:
             continue
         if abs(ref - prev) / prev > 0.0005 and abs(ref - prev) > 0.011:
             rows.append({"stock_id": r.stock_id, "date": r.date, "kind": "reference",

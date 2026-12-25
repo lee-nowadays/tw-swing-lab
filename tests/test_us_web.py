@@ -133,7 +133,7 @@ def test_no_data_keeps_database(engine):
 
 def test_stale_source_is_used_when_nothing_newer(engine):
     old = lambda t, s: fake_bars(t, s, end="2026-12-15")  # noqa: E731
-    assert us_daily.run(engine, fetchers=(("yfinance", old),), now=NOW) == 0
+    assert us_daily.run(engine, fetchers=(("yfinance", old),), now=NOW) == 1  # 少那一天：照存，那次執行變紅
     assert db.read_df(engine, select(db.us_daily.c.date))["date"].max() == "2026-12-15"
 
 

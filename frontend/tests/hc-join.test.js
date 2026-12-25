@@ -40,7 +40,7 @@ test("改本金的時候先說不要關掉；還沒存到網站上的，存好�
   assert.ok(done.indexOf("x.note = TAKING") < done.indexOf("await changeCapital("));
   assert.match(done, /d\.late && settings\.unsaved \? LATE : ""/);
   assert.ok(view.indexOf("say(TAKING)") < view.indexOf("await changeCapital("));
-  assert.match(view, /realizedTotal\(trades\.value\)/); // 只賣過美股不寫「賺 NT$0」
+  assert.match(view, /realizedTotal\(sold\.value\)/); // 只賣過美股不寫「賺 NT$0」
 });
 
 test("別台剛記過一筆一模一樣的賣出、畫面還不知道：這次真的沒存到就說沒存到，不會認錯", async () => {

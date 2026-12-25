@@ -2,6 +2,7 @@ name: 美股每日更新
 
 # 美股收盤後抓 QQQ、SPY、QLD、TQQQ 和你持有的美股，算 QQQ 對 200 日線的燈號，寫進 Neon 資料庫。
 # 和台股的「每日更新」分開跑，互不影響。
+# 變紅＝程式出錯，或兩個來源都還沒有該有的那個交易日（QQQ）：抓到的照存，下一次會自動往前補，不急著處理。
 
 on:
   schedule:
@@ -23,7 +24,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
@@ -46,3 +47,21 @@ jobs:
       - name: 更新
         shell: bash
         run: python -m twswing.web.us_daily ${{ inputs.recompute && '--recompute' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 市場頁、選股表、個股頁（五百多檔）。上面的 QQQ 規則先存好才跑，這步失敗不會影響規則和持倉；網站會留著上一次的數字
+      - name: 美股市場頁
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_market | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 各公司最近幾季的營收和每股盈餘。失敗也不影響上面兩步，個股頁留著上一次的
+      - name: 美股季報
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_fin | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 美股模擬帳戶：留一份 QQQ 的價格、燈號和股息，網站打開時照這份重算
+      - name: 美股模擬帳戶
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_paper | tee -a "$GITHUB_STEP_SUMMARY"

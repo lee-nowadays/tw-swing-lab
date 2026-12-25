@@ -5,16 +5,18 @@
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
       <h1>部位分析</h1>
-      <template v-if="tw.length || us.length">
-        <NButton v-if="tw.length" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
+      <template v-if="here.length">
+        <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
         <p v-if="closeText" class="muted">{{ closeText }}</p>
       </template>
     </header>
-    <StaleNote v-if="tw.length" :date="scr?.date" what="選股資料" />
+    <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
 
-    <div v-if="!tw.length && !us.length" class="card muted">還沒有持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算錢押在哪裡（曝險）和風險。</div>
+    <div v-if="!here.length" class="card muted">還沒有{{ market.us ? "美股" : "台股" }}持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算錢押在哪裡（曝險）和風險。</div>
 
-    <template v-if="tw.length">
+    <UsExposure v-else-if="market.us" :list="here" :scr="usScr" :compact="phone && !explain.on" />
+
+    <template v-else>
       <div class="tiles">
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
@@ -74,29 +76,27 @@
       </div>
     </template>
 
-    <div v-if="us.length" class="card">
-      <h3>美股（美元）</h3>
-      <SortTable :cols="usCols" :rows="us" :sort="1" :compact="phone && !explain.on" :row-key="(r) => r.id" />
-    </div>
-    <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="tw.length" />
+    <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="tw.length && !market.us" />
   </div>
 </template>
 
 <script setup>
 import { NButton } from "naive-ui";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { explain } from "../explain.js";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import SortTable from "../components/market/SortTable.vue";
 import { N, S, cls } from "../components/market/fmt.js";
-import { getScreener } from "../components/market/data.js";
+import { getScreener, getUsScreener } from "../components/market/data.js";
+import UsExposure from "../components/UsExposure.vue";
+import { market, only } from "../market.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import { amounts, gapsText, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
 import { weighted } from "../exposure.js";
-import { revenueWaiting } from "../freshness.js";
+import { priorTag, revenueWaiting } from "../freshness.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 const P = (x) => (x == null ? "—" : `${N(x, 0)}%`);
@@ -104,11 +104,15 @@ const P = (x) => (x == null ? "—" : `${N(x, 0)}%`);
 const loading = ref(true);
 const error = ref("");
 const holdings = ref([]);
-const scr = ref(null);
+const scr = ref(null), usScr = ref(null);
 async function load() {
   loading.value = true; error.value = "";
   try {
-    [holdings.value, scr.value] = await Promise.all([api.get("/holdings"), getScreener()]);
+    // 只有現在看的那一邊讀不到才算錯；美股的選股資料讀不到，市值、賺賠還是看得到
+    const [h, t, u] = await Promise.allSettled([api.get("/holdings"), getScreener(), getUsScreener()]);
+    if (h.status === "rejected") throw h.reason;
+    holdings.value = h.value; scr.value = t.value || null; usScr.value = u.value || null;
+    if (t.status === "rejected" && !market.us) throw t.reason;
     loadThrough();
   }
   catch (e) { error.value = `讀不到資料：${e.message}`; }
@@ -120,6 +124,7 @@ function loadThrough() {
   api.get("/etf-lookthrough").then((r) => { lt.value = r; }).catch(() => { ltFailed.value = true; });
 }
 onMounted(() => { loadSettings(); load(); });
+watch(() => market.cur, load); // 換另一邊時重讀：剛才那一邊讀不到的說明不能留著
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
 
 // 同一檔分好幾筆登記的，合成一列
@@ -146,10 +151,7 @@ const tw = computed(() => {
       pnl: a ? a.pnl : null, pnlPct: a ? a.ret * 100 : null };
   });
 });
-const us = computed(() => merge(holdings.value.filter((h) => h.market === "us")).map((x) => {
-  const cost = x.costShares ? x.costSum / x.costShares : null;
-  return { ...x, value: x.close != null ? x.close * x.shares : null, cost, pnlPct: cost && x.close != null ? (x.close / cost - 1) * 100 : null };
-}));
+const here = computed(() => only(holdings.value, market.cur)); // 現在切到的那一邊
 
 const lt = ref(null);
 const ltFailed = ref(false);
@@ -168,12 +170,10 @@ const missing = computed(() => holdings.value.filter((h) => h.market !== "us" &&
 const expo = computed(() => marketExposure(holdings.value));
 // 台股、美股的收盤日分開寫；選股資料（波動、趨勢）的日期跟台股不一樣時才多寫一句
 const closeText = computed(() => {
-  const days = (us) => [...new Set(holdings.value.filter((h) => (h.market === "us") === us).map((h) => h.close_date).filter(Boolean).map(String))].sort();
-  const t = days(false), u = days(true);
-  const out = [t.length && `台股 ${t.map(md).join("、")}`, u.length && `美股 ${u.map(md).join("、")}`].filter(Boolean);
-  if (!out.length) return "";
-  const other = scr.value?.date && t.length && String(scr.value.date) !== t.at(-1) ? `；波動、趨勢用 ${md(scr.value.date)} 的資料` : "";
-  return `${out.join("、")} 收盤${other}`;
+  const t = [...new Set(here.value.map((h) => h.close_date).filter(Boolean).map(String))].sort();
+  if (!t.length) return "";
+  const other = !market.us && scr.value?.date && String(scr.value.date) !== t.at(-1) ? `；波動、趨勢用 ${md(scr.value.date)} 的資料` : "";
+  return `${t.map(md).join("、")} 收盤${other}`;
 });
 const pnlPct = computed(() => {
   const c = tw.value.reduce((s, x) => s + (x.pnl != null ? x.cost * x.costShares : 0), 0);
@@ -198,7 +198,7 @@ const flags = computed(() => {
     if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) out.push(`${nm} 跌破 50 日和 200 日線，趨勢轉弱。`);
     if (x.fs <= -5) out.push(`${nm} 外資連續賣超 ${-x.fs} 天。`);
     if (x.ts <= -3) out.push(`${nm} 投信連續賣超 ${-x.ts} 天。`);
-    if (x.ry != null && x.ry < -10) out.push(`${nm} 最新月營收年減 ${N(-x.ry, 0)}%。`);
+    if (x.ry != null && x.ry < -10) out.push(`${nm} ${x.rvm ? `${x.rvm % 100} 月` : "最新月"}營收年減 ${N(-x.ry, 0)}%。`);
     if (x.h52 != null && x.h52 <= -30) out.push(`${nm} 離一年高點 ${N(x.h52, 0)}%。`);
   }
   const top = sectors.value[0];
@@ -221,17 +221,10 @@ const allCols = [
   { h: "距一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
   { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "外資 5 日", more: true, g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
-  { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
+  { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
 ];
 // 整欄都沒有值的不列（例如 ETF 沒有營收）；前三欄一定留著，「照權重排」的位置才不會跑掉
 const cols = computed(() => allCols.filter((c, i) => i < 3 || tw.value.some((r) => c.g(r) != null)));
-const usCols = [
-  { h: "代號", l: true, td: "stack", g: (r) => r.id, f: (v, r) => (r.name ? [[r.id, "nm"], [r.name, "sid"]] : [[r.id, "nm"]]) },
-  { h: "市值", g: (r) => r.value, f: (v) => N(v, 0) },
-  { h: "股數", more: true, g: (r) => r.shares, f: (v) => N(v, 0) },
-  { h: "收盤", g: (r) => r.close, f: (v) => N(v, 2) },
-  { h: "賺賠 %", g: (r) => r.pnlPct, f: (v) => S(v, 1), c: cls },
-];
 </script>
 
 <style scoped>

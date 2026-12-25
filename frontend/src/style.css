@@ -8,7 +8,7 @@
   --up: #c8231e; --down: #0e7a3a; --up-bg: #fdecea; --down-bg: #e8f5ee;
   --on: #1f4fd6; --off: #5b6270; --warn: #a34a00;
   --accent: #1f4fd6;
-  --nav-h: 60px;
+  --nav-h: 60px; --mkt-h: 50px;
   /* 字級：display 32、h1 22、title 17、body 15、small 13、micro 12 */
   --fs-display: 2rem; --fs-h1: 1.375rem; --fs-title: 1.0625rem; --fs-body: 0.9375rem; --fs-small: 0.8125rem; --fs-micro: 0.75rem;
   --r-card: 16px; --r-inner: 12px; --r-btn: 10px;

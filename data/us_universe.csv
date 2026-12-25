@@ -1,0 +1,520 @@
+# 成分股名單：維基百科「List of S&P 500 companies」「List of NASDAQ-100 companies」（CC BY-SA 4.0），由 twswing.data.us_universe 整理
+id,en,ind,sp,nd
+A,Agilent Technologies,醫療保健,1,0
+AAPL,Apple Inc.,資訊科技,1,1
+ABBV,AbbVie,醫療保健,1,0
+ABNB,Airbnb,非必需消費,1,1
+ABT,Abbott Laboratories,醫療保健,1,0
+ACGL,Arch Capital Group,金融,1,0
+ACN,Accenture,資訊科技,1,0
+ADBE,Adobe Inc.,資訊科技,1,1
+ADI,Analog Devices,資訊科技,1,1
+ADM,Archer Daniels Midland,必需消費,1,0
+ADP,Automatic Data Processing,工業,1,1
+ADSK,Autodesk,資訊科技,1,1
+AEE,Ameren,公用事業,1,0
+AEP,American Electric Power,公用事業,1,1
+AFL,Aflac,金融,1,0
+AIG,American International Group,金融,1,0
+AIZ,Assurant,金融,1,0
+AJG,Arthur J. Gallagher & Co.,金融,1,0
+AKAM,Akamai Technologies,資訊科技,1,0
+ALAB,Astera Labs,資訊科技,0,1
+ALB,Albemarle Corporation,原物料,1,0
+ALGN,Align Technology,醫療保健,1,0
+ALL,Allstate,金融,1,0
+ALLE,Allegion,工業,1,0
+AMAT,Applied Materials,資訊科技,1,1
+AMCR,Amcor,原物料,1,0
+AMD,Advanced Micro Devices,資訊科技,1,1
+AME,Ametek,工業,1,0
+AMGN,Amgen,醫療保健,1,1
+AMP,Ameriprise Financial,金融,1,0
+AMT,American Tower,房地產,1,0
+AMZN,Amazon,非必需消費,1,1
+ANET,Arista Networks,資訊科技,1,0
+ANT,Anthropic,資訊科技,0,1
+AON,Aon plc,金融,1,0
+AOS,A. O. Smith,工業,1,0
+APA,APA Corporation,能源,1,0
+APD,Air Products,原物料,1,0
+APH,Amphenol,資訊科技,1,0
+APO,Apollo Global Management,金融,1,0
+APP,AppLovin,通訊服務,1,1
+APTV,Aptiv,非必需消費,1,0
+ARES,Ares Management,金融,1,0
+ARM,Arm Holdings,資訊科技,0,1
+ASML,ASML Holding,資訊科技,0,1
+ATO,Atmos Energy,公用事業,1,0
+AVGO,Broadcom,資訊科技,1,1
+AVY,Avery Dennison,原物料,1,0
+AWK,American Water Works,公用事業,1,0
+AXON,Axon Enterprise,工業,1,1
+AXP,American Express,金融,1,0
+AZO,AutoZone,非必需消費,1,0
+BA,Boeing,工業,1,0
+BAC,Bank of America,金融,1,0
+BALL,Ball Corporation,原物料,1,0
+BAX,Baxter International,醫療保健,1,0
+BBY,Best Buy,非必需消費,1,0
+BDX,Becton Dickinson,醫療保健,1,0
+BE,Bloom Energy,工業,1,0
+BEN,Franklin Resources,金融,1,0
+BF-B,Brown–Forman,必需消費,1,0
+BG,Bunge Global,必需消費,1,0
+BIIB,Biogen,醫療保健,1,0
+BKNG,Booking Holdings,非必需消費,1,1
+BKR,Baker Hughes,能源,1,1
+BLK,BlackRock,金融,1,0
+BMY,Bristol Myers Squibb,醫療保健,1,0
+BNY,BNY Mellon,金融,1,0
+BR,Broadridge Financial Solutions,工業,1,0
+BRK-B,Berkshire Hathaway,金融,1,0
+BRO,Brown & Brown,金融,1,0
+BSX,Boston Scientific,醫療保健,1,0
+BX,Blackstone Inc.,金融,1,0
+BXP,"BXP, Inc.",房地產,1,0
+C,Citigroup,金融,1,0
+CAH,Cardinal Health,醫療保健,1,0
+CARR,Carrier Global,工業,1,0
+CASY,Casey's,必需消費,1,0
+CAT,Caterpillar Inc.,工業,1,0
+CB,Chubb Limited,金融,1,0
+CBOE,Cboe Global Markets,金融,1,0
+CBRE,CBRE Group,房地產,1,0
+CCEP,Coca-Cola Europacific Partners,必需消費,0,1
+CCI,Crown Castle,房地產,1,0
+CCL,Carnival Corporation,非必需消費,1,0
+CDNS,Cadence Design Systems,資訊科技,1,1
+CDW,CDW Corporation,資訊科技,1,0
+CEG,Constellation Energy,公用事業,1,1
+CF,CF Industries,原物料,1,0
+CFG,Citizens Financial Group,金融,1,0
+CHD,Church & Dwight,必需消費,1,0
+CHRW,C.H. Robinson,工業,1,0
+CHTR,Charter Communications,通訊服務,1,0
+CI,Cigna,醫療保健,1,0
+CIEN,Ciena,資訊科技,1,0
+CINF,Cincinnati Financial,金融,1,0
+CL,Colgate-Palmolive,必需消費,1,0
+CLX,Clorox,必需消費,1,0
+CMCSA,Comcast,通訊服務,1,1
+CME,CME Group,金融,1,0
+CMG,Chipotle Mexican Grill,非必需消費,1,0
+CMI,Cummins,工業,1,0
+CMS,CMS Energy,公用事業,1,0
+CNC,Centene Corporation,醫療保健,1,0
+CNP,CenterPoint Energy,公用事業,1,0
+COF,Capital One,金融,1,0
+COHR,Coherent Corp.,資訊科技,1,0
+COIN,Coinbase,金融,1,0
+COO,Cooper Companies (The),醫療保健,1,0
+COP,ConocoPhillips,能源,1,0
+COR,Cencora,醫療保健,1,0
+COST,Costco,必需消費,1,1
+CPAY,Corpay,金融,1,0
+CPRT,Copart,工業,1,1
+CPT,Camden Property Trust,房地產,1,0
+CRH,CRH plc,原物料,1,0
+CRL,Charles River Laboratories,醫療保健,1,0
+CRM,Salesforce,資訊科技,1,0
+CRWD,CrowdStrike,資訊科技,1,1
+CSCO,Cisco,資訊科技,1,1
+CSGP,CoStar Group,房地產,1,0
+CSX,CSX Corporation,工業,1,1
+CTAS,Cintas,工業,1,1
+CTSH,Cognizant,資訊科技,1,0
+CVNA,Carvana,非必需消費,1,0
+CVS,CVS Health,醫療保健,1,0
+CVX,Chevron Corporation,能源,1,0
+D,Dominion Energy,公用事業,1,0
+DAL,Delta Air Lines,工業,1,0
+DASH,DoorDash,非必需消費,1,1
+DD,DuPont,工業,1,0
+DDOG,Datadog,資訊科技,1,1
+DE,Deere & Company,工業,1,0
+DECK,Deckers Brands,非必需消費,1,0
+DELL,Dell Technologies,資訊科技,1,0
+DG,Dollar General,必需消費,1,0
+DGX,Quest Diagnostics,醫療保健,1,0
+DHI,D. R. Horton,非必需消費,1,0
+DHR,Danaher Corporation,醫療保健,1,0
+DIS,Walt Disney Company (The),通訊服務,1,0
+DLR,Digital Realty,房地產,1,0
+DLTR,Dollar Tree,必需消費,1,0
+DOC,Healthpeak Properties,房地產,1,0
+DOV,Dover Corporation,工業,1,0
+DOW,Dow Inc.,原物料,1,0
+DPZ,Domino's,非必需消費,1,0
+DRI,Darden Restaurants,非必需消費,1,0
+DTE,DTE Energy,公用事業,1,0
+DUK,Duke Energy,公用事業,1,0
+DVA,DaVita,醫療保健,1,0
+DVN,Devon Energy,能源,1,0
+DXCM,Dexcom,醫療保健,1,0
+EBAY,eBay Inc.,非必需消費,1,0
+ECHO,EchoStar,通訊服務,1,0
+ECL,Ecolab,原物料,1,0
+ED,Consolidated Edison,公用事業,1,0
+EFX,Equifax,工業,1,0
+EG,Everest Group,金融,1,0
+EIX,Edison International,公用事業,1,0
+EL,Estée Lauder Companies (The),必需消費,1,0
+ELV,Elevance Health,醫療保健,1,0
+EME,Emcor,工業,1,0
+EMR,Emerson Electric,工業,1,0
+EOG,EOG Resources,能源,1,0
+EQIX,Equinix,房地產,1,0
+EQT,EQT Corporation,能源,1,0
+ERIE,Erie Indemnity,金融,1,0
+ES,Eversource Energy,公用事業,1,0
+ESS,Essex Property Trust,房地產,1,0
+ETN,Eaton Corporation,工業,1,0
+ETR,Entergy,公用事業,1,0
+EVRG,Evergy,公用事業,1,0
+EW,Edwards Lifesciences,醫療保健,1,0
+EXC,Exelon,公用事業,1,1
+EXE,Expand Energy,能源,1,0
+EXPD,Expeditors International,工業,1,0
+EXPE,Expedia Group,非必需消費,1,0
+EXR,Extra Space Storage,房地產,1,0
+F,Ford Motor Company,非必需消費,1,0
+FANG,Diamondback Energy,能源,1,1
+FAST,Fastenal,工業,1,1
+FCX,Freeport-McMoRan,原物料,1,0
+FDS,FactSet,金融,1,0
+FDX,FedEx,工業,1,0
+FDXF,FedEx Freight,工業,1,0
+FE,FirstEnergy,公用事業,1,0
+FER,Ferrovial,工業,0,1
+FERG,Ferguson Enterprises,工業,1,0
+FFIV,"F5, Inc.",資訊科技,1,0
+FICO,Fair Isaac,資訊科技,1,0
+FIS,Fidelity National Information Services,金融,1,0
+FISV,Fiserv,金融,1,0
+FITB,Fifth Third Bancorp,金融,1,0
+FIX,Comfort Systems USA,工業,1,0
+FLEX,Flex Ltd.,資訊科技,1,0
+FOX,Fox Corporation (Class B),通訊服務,1,0
+FOXA,Fox Corporation (Class A),通訊服務,1,0
+FRT,Federal Realty Investment Trust,房地產,1,0
+FSLR,First Solar,資訊科技,1,0
+FTNT,Fortinet,資訊科技,1,1
+FTV,Fortive,工業,1,0
+GD,General Dynamics,工業,1,0
+GDDY,GoDaddy,資訊科技,1,0
+GE,GE Aerospace,工業,1,0
+GEHC,GE HealthCare,醫療保健,1,1
+GEN,Gen Digital,資訊科技,1,0
+GEV,GE Vernova,工業,1,0
+GILD,Gilead Sciences,醫療保健,1,1
+GIS,General Mills,必需消費,1,0
+GL,Globe Life,金融,1,0
+GLW,Corning Inc.,資訊科技,1,0
+GM,General Motors,非必需消費,1,1
+GNRC,Generac,工業,1,0
+GOOG,Alphabet Inc. (Class C),通訊服務,1,1
+GOOGL,Alphabet Inc. (Class A),通訊服務,1,1
+GPC,Genuine Parts Company,非必需消費,1,0
+GPN,Global Payments,金融,1,0
+GRMN,Garmin,非必需消費,1,0
+GS,Goldman Sachs,金融,1,0
+GWW,W. W. Grainger,工業,1,0
+HAL,Halliburton,能源,1,0
+HAS,Hasbro,非必需消費,1,0
+HBAN,Huntington Bancshares,金融,1,0
+HCA,HCA Healthcare,醫療保健,1,0
+HD,Home Depot (The),非必需消費,1,0
+HIG,Hartford (The),金融,1,0
+HII,Huntington Ingalls Industries,工業,1,0
+HLT,Hilton Worldwide,非必需消費,1,1
+HON,Honeywell Technologies,工業,1,1
+HONA,Honeywell Aerospace,工業,1,1
+HOOD,Robinhood Markets,金融,1,0
+HPE,Hewlett Packard Enterprise,資訊科技,1,0
+HPQ,HP Inc.,資訊科技,1,0
+HRL,Hormel Foods,必需消費,1,0
+HSIC,Henry Schein,醫療保健,1,0
+HST,Host Hotels & Resorts,房地產,1,0
+HSY,Hershey Company (The),必需消費,1,0
+HUBB,Hubbell Incorporated,工業,1,0
+HUM,Humana,醫療保健,1,0
+HWM,Howmet Aerospace,工業,1,0
+IBKR,Interactive Brokers,金融,1,0
+IBM,IBM,資訊科技,1,0
+ICE,Intercontinental Exchange,金融,1,0
+IDXX,Idexx Laboratories,醫療保健,1,1
+IEX,IDEX Corporation,工業,1,0
+IFF,International Flavors & Fragrances,原物料,1,0
+ILMN,"Illumina, Inc.",醫療保健,1,0
+INCY,Incyte,醫療保健,1,0
+INTC,Intel,資訊科技,1,1
+INTU,Intuit,資訊科技,1,1
+INVH,Invitation Homes,房地產,1,0
+IP,International Paper,原物料,1,0
+IQV,IQVIA,醫療保健,1,0
+IR,Ingersoll Rand,工業,1,0
+IRM,Iron Mountain,房地產,1,0
+ISRG,Intuitive Surgical,醫療保健,1,1
+IT,Gartner,資訊科技,1,0
+ITW,Illinois Tool Works,工業,1,0
+IVZ,Invesco,金融,1,0
+J,Jacobs Solutions,工業,1,0
+JBHT,J.B. Hunt,工業,1,0
+JBL,Jabil,資訊科技,1,0
+JCI,Johnson Controls,工業,1,0
+JKHY,Jack Henry & Associates,金融,1,0
+JNJ,Johnson & Johnson,醫療保健,1,0
+JPM,JPMorgan Chase,金融,1,0
+KDP,Keurig Dr Pepper,必需消費,1,1
+KEY,KeyCorp,金融,1,0
+KEYS,Keysight Technologies,資訊科技,1,0
+KHC,Kraft Heinz,必需消費,1,0
+KIM,Kimco Realty,房地產,1,0
+KKR,KKR & Co.,金融,1,0
+KLAC,KLA Corporation,資訊科技,1,1
+KMB,Kimberly-Clark,必需消費,1,1
+KMI,Kinder Morgan,能源,1,0
+KO,Coca-Cola Company (The),必需消費,1,0
+KR,Kroger,必需消費,1,0
+L,Loews Corporation,金融,1,0
+LDOS,Leidos,工業,1,0
+LEN,Lennar,非必需消費,1,0
+LH,Labcorp,醫療保健,1,0
+LHX,L3Harris,工業,1,0
+LII,Lennox International,工業,1,0
+LIN,Linde plc,原物料,1,1
+LITE,Lumentum,資訊科技,1,1
+LLY,Lilly (Eli),醫療保健,1,0
+LMT,Lockheed Martin,工業,1,0
+LNG,Cheniere Energy,能源,1,0
+LNT,Alliant Energy,公用事業,1,0
+LOW,Lowe's,非必需消費,1,0
+LRCX,Lam Research,資訊科技,1,1
+LULU,Lululemon Athletica,非必需消費,1,0
+LUV,Southwest Airlines,工業,1,0
+LVS,Las Vegas Sands,非必需消費,1,0
+LYB,LyondellBasell,原物料,1,0
+LYV,Live Nation Entertainment,通訊服務,1,0
+MA,Mastercard,金融,1,0
+MAA,Mid-America Apartment Communities,房地產,1,0
+MAR,Marriott International,非必需消費,1,1
+MAS,Masco,工業,1,0
+MCD,McDonald's,非必需消費,1,0
+MCHP,Microchip Technology,資訊科技,1,0
+MCK,McKesson,醫療保健,1,0
+MCO,Moody's Corporation,金融,1,0
+MDLN,Medline Inc.,醫療保健,0,1
+MDLZ,Mondelez International,必需消費,1,1
+MDT,Medtronic,醫療保健,1,0
+MELI,Mercado Libre,非必需消費,0,1
+MET,MetLife,金融,1,0
+META,Meta Platforms,通訊服務,1,1
+MGM,MGM Resorts,非必需消費,1,0
+MKC,McCormick & Company,必需消費,1,0
+MLM,Martin Marietta Materials,原物料,1,0
+MMM,3M,工業,1,0
+MNST,Monster Beverage,必需消費,1,1
+MO,Altria,必需消費,1,0
+MPC,Marathon Petroleum,能源,1,0
+MPWR,Monolithic Power Systems,資訊科技,1,1
+MRK,Merck & Co.,醫療保健,1,0
+MRNA,Moderna,醫療保健,1,1
+MRSH,Marsh McLennan,金融,1,0
+MRVL,Marvell Technology,資訊科技,1,1
+MS,Morgan Stanley,金融,1,0
+MSCI,MSCI,金融,1,0
+MSFT,Microsoft,資訊科技,1,1
+MSI,Motorola Solutions,資訊科技,1,0
+MSTR,MicroStrategy,資訊科技,0,1
+MTB,M&T Bank,金融,1,0
+MTD,Mettler Toledo,醫療保健,1,0
+MU,Micron Technology,資訊科技,1,1
+NBIS,Nebius Group,資訊科技,0,1
+NCLH,Norwegian Cruise Line Holdings,非必需消費,1,0
+NDAQ,"Nasdaq, Inc.",金融,1,0
+NDSN,Nordson Corporation,工業,1,0
+NEE,NextEra Energy,公用事業,1,0
+NEM,Newmont,原物料,1,0
+NFLX,Netflix,通訊服務,1,1
+NI,NiSource,公用事業,1,0
+NKE,"Nike, Inc.",非必需消費,1,0
+NOC,Northrop Grumman,工業,1,0
+NOW,ServiceNow,資訊科技,1,0
+NRG,NRG Energy,公用事業,1,0
+NSC,Norfolk Southern,工業,1,0
+NTAP,NetApp,資訊科技,1,0
+NTRS,Northern Trust,金融,1,0
+NUE,Nucor,原物料,1,0
+NVDA,Nvidia,資訊科技,1,1
+NVR,"NVR, Inc.",非必需消費,1,0
+NWS,News Corp (Class B),通訊服務,1,0
+NWSA,News Corp (Class A),通訊服務,1,0
+NXPI,NXP Semiconductors,資訊科技,1,1
+O,Realty Income,房地產,1,0
+ODFL,Old Dominion,工業,1,0
+OKE,Oneok,能源,1,0
+OKTA,"Okta, Inc.",資訊科技,1,0
+OMC,Omnicom Group,通訊服務,1,0
+ON,ON Semiconductor,資訊科技,1,0
+ORCL,Oracle Corporation,資訊科技,1,0
+ORLY,O'Reilly Automotive,非必需消費,1,1
+OTIS,Otis Worldwide,工業,1,0
+OXY,Occidental Petroleum,能源,1,0
+P,Everpure,資訊科技,1,0
+PANW,Palo Alto Networks,資訊科技,1,1
+PAYX,Paychex,工業,1,1
+PCAR,Paccar,工業,1,1
+PCG,PG&E Corporation,公用事業,1,0
+PDD,PDD Holdings,資訊科技,0,1
+PEG,Public Service Enterprise Group,公用事業,1,0
+PEP,PepsiCo,必需消費,1,1
+PFE,Pfizer,醫療保健,1,0
+PFG,Principal Financial Group,金融,1,0
+PG,Procter & Gamble,必需消費,1,0
+PGR,Progressive Corporation,金融,1,0
+PH,Parker Hannifin,工業,1,0
+PHM,PulteGroup,非必需消費,1,0
+PKG,Packaging Corporation of America,原物料,1,0
+PLD,Prologis,房地產,1,0
+PLTR,Palantir Technologies,資訊科技,1,1
+PM,Philip Morris International,必需消費,1,0
+PNC,PNC Financial Services,金融,1,0
+PNR,Pentair,工業,1,0
+PNW,Pinnacle West Capital,公用事業,1,0
+PODD,Insulet Corporation,醫療保健,1,0
+PPG,PPG Industries,原物料,1,0
+PPL,PPL Corporation,公用事業,1,0
+PRU,Prudential Financial,金融,1,0
+PSA,Public Storage,房地產,1,0
+PSX,Phillips 66,能源,1,0
+PTC,PTC Inc.,資訊科技,1,0
+PWR,Quanta Services,工業,1,0
+PYPL,PayPal,金融,1,1
+Q,Qnity Electronics,資訊科技,1,0
+QCOM,Qualcomm,資訊科技,1,1
+RCL,Royal Caribbean Group,非必需消費,1,0
+RDDT,Reddit,通訊服務,1,0
+REG,Regency Centers,房地產,1,0
+REGN,Regeneron Pharmaceuticals,醫療保健,1,1
+RF,Regions Financial Corporation,金融,1,0
+RJF,Raymond James Financial,金融,1,0
+RKLB,Rocket Lab,工業,0,1
+RKT,Rocket Companies,金融,1,0
+RL,Ralph Lauren Corporation,非必需消費,1,0
+RMD,ResMed,醫療保健,1,0
+ROIV,Roivant Sciences,醫療保健,1,0
+ROK,Rockwell Automation,工業,1,0
+ROL,"Rollins, Inc.",工業,1,0
+ROP,Roper Technologies,資訊科技,1,1
+ROST,Ross Stores,非必需消費,1,1
+RSG,Republic Services,工業,1,0
+RTX,RTX Corporation,工業,1,0
+RVTY,Revvity,醫療保健,1,0
+SBAC,SBA Communications,房地產,1,0
+SBUX,Starbucks,非必需消費,1,1
+SCHW,Charles Schwab Corporation,金融,1,0
+SHOP,Shopify,資訊科技,0,1
+SHW,Sherwin-Williams,原物料,1,0
+SJM,J.M. Smucker Company (The),必需消費,1,0
+SKYD,Skydance,通訊服務,1,0
+SLB,Schlumberger,能源,1,0
+SMCI,Supermicro,資訊科技,1,0
+SN,SharkNinja,非必需消費,1,0
+SNA,Snap-on,工業,1,0
+SNDK,Sandisk,資訊科技,1,1
+SNPS,Synopsys,資訊科技,1,1
+SO,Southern Company,公用事業,1,0
+SOLV,Solventum,醫療保健,1,0
+SPCX,SpaceX,通訊服務,0,1
+SPG,Simon Property Group,房地產,1,0
+SPGI,S&P Global,金融,1,0
+SRE,Sempra,公用事業,1,0
+STE,Steris,醫療保健,1,0
+STLD,Steel Dynamics,原物料,1,0
+STT,State Street Corporation,金融,1,0
+STX,Seagate Technology,資訊科技,1,1
+STZ,Constellation Brands,必需消費,1,0
+SW,Smurfit Westrock,原物料,1,0
+SWK,Stanley Black & Decker,工業,1,0
+SWKS,Skyworks Solutions,資訊科技,1,0
+SYF,Synchrony Financial,金融,1,0
+SYK,Stryker Corporation,醫療保健,1,0
+SYY,Sysco,必需消費,1,0
+T,AT&T,通訊服務,1,0
+TDG,TransDigm Group,工業,1,0
+TDY,Teledyne Technologies,資訊科技,1,0
+TEL,TE Connectivity,資訊科技,1,0
+TER,Teradyne,資訊科技,1,1
+TFC,Truist Financial,金融,1,0
+TGT,Target Corporation,必需消費,1,0
+TJX,TJX Companies,非必需消費,1,0
+TKO,TKO Group Holdings,通訊服務,1,0
+TMO,Thermo Fisher Scientific,醫療保健,1,0
+TMUS,T-Mobile US,通訊服務,1,1
+TPL,Texas Pacific Land Corporation,能源,1,0
+TPR,"Tapestry, Inc.",非必需消費,1,0
+TRGP,Targa Resources,能源,1,0
+TRI,Thomson Reuters,資訊科技,0,1
+TRMB,Trimble Inc.,資訊科技,1,0
+TROW,T. Rowe Price,金融,1,0
+TRV,Travelers Companies (The),金融,1,0
+TSCO,Tractor Supply,非必需消費,1,0
+TSLA,"Tesla, Inc.",非必需消費,1,1
+TSN,Tyson Foods,必需消費,1,0
+TT,Trane Technologies,工業,1,0
+TTWO,Take-Two Interactive,通訊服務,1,1
+TWLO,Twilio,資訊科技,1,0
+TXN,Texas Instruments,資訊科技,1,1
+TXT,Textron,工業,1,0
+TYL,Tyler Technologies,資訊科技,1,0
+UAL,United Airlines Holdings,工業,1,0
+UBER,Uber,工業,1,0
+UDR,"UDR, Inc.",房地產,1,0
+UHS,Universal Health Services,醫療保健,1,0
+ULTA,Ulta Beauty,非必需消費,1,0
+UNH,UnitedHealth Group,醫療保健,1,0
+UNP,Union Pacific Corporation,工業,1,0
+UPS,United Parcel Service,工業,1,0
+URI,United Rentals,工業,1,0
+USB,U.S. Bancorp,金融,1,0
+V,Visa Inc.,金融,1,0
+VEEV,Veeva Systems,醫療保健,1,0
+VICI,Vici Properties,房地產,1,0
+VLO,Valero Energy,能源,1,0
+VLTO,Veralto,工業,1,0
+VMC,Vulcan Materials Company,原物料,1,0
+VMRK,Vivmark Residential,房地產,1,0
+VRSK,Verisk Analytics,工業,1,0
+VRSN,Verisign,資訊科技,1,0
+VRT,Vertiv,工業,1,0
+VRTX,Vertex Pharmaceuticals,醫療保健,1,1
+VST,Vistra Corp.,公用事業,1,0
+VTR,Ventas,房地產,1,0
+VTRS,Viatris,醫療保健,1,0
+VYLR,Vylor,必需消費,1,0
+VZ,Verizon,通訊服務,1,0
+WAB,Wabtec,工業,1,0
+WAT,Waters Corporation,醫療保健,1,0
+WDAY,"Workday, Inc.",資訊科技,1,1
+WDC,Western Digital,資訊科技,1,1
+WEC,WEC Energy Group,公用事業,1,0
+WELL,Welltower,房地產,1,0
+WFC,Wells Fargo,金融,1,0
+WM,Waste Management,工業,1,0
+WMB,Williams Companies,能源,1,0
+WMT,Walmart,必需消費,1,1
+WRB,W. R. Berkley Corporation,金融,1,0
+WSM,"Williams-Sonoma, Inc.",非必需消費,1,0
+WST,West Pharmaceutical Services,醫療保健,1,0
+WTW,Willis Towers Watson,金融,1,0
+WY,Weyerhaeuser,房地產,1,0
+WYNN,Wynn Resorts,非必需消費,1,0
+XEL,Xcel Energy,公用事業,1,1
+XOM,ExxonMobil,能源,1,0
+XYL,Xylem Inc.,工業,1,0
+XYZ,"Block, Inc.",金融,1,0
+YUM,Yum! Brands,非必需消費,1,0
+ZBH,Zimmer Biomet,醫療保健,1,0
+ZBRA,Zebra Technologies,資訊科技,1,0
+ZTS,Zoetis,醫療保健,1,0

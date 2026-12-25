@@ -23,6 +23,7 @@ ETF 規則這一輪凍結：重跑時照樣報告 ETF 規則的搜尋結果，�
 （--reselect-patterns 才會換）。樣本外對小改動很敏感，換型態要靠上線後的模擬紀錄，不靠重跑回測。
 
     python -m twswing.research.backtest --db data/twswing.sqlite      # 完整：ETF + 還在算的個股型態 + 模擬組合
+    python -m twswing.research.backtest --db data/twswing.sqlite --corrected   # 用修正後的算法（1 月重新驗證）
     python -m twswing.research.backtest --market-only                  # 只用 data/market/*.csv（ETF 與基準）
     python -m twswing.research.backtest --db data/twswing.sqlite --recheck institutional
                                                                        # 只重驗移除的型態（同一組參數），寫進 rechecks
@@ -106,6 +107,33 @@ RECHECK_REMOVAL_SNAPSHOT = {
 }
 
 
+# ---------- 修正後的算法（--corrected，1 月重新驗證用，見 docs/revalidate-2027-01.md） ----------
+
+class CorrectedContext(Context):
+    """第五輪修正全開（R5_FIXES），再加上換檔那天舊的停牌賣不掉就先不買新的（_WaitForSale）。兩樣模擬帳戶早就在用。"""
+
+    def __init__(self, panel: Panel, cfg: StrategyConfig):
+        super().__init__(panel, cfg, R5_FIXES)
+
+
+class _WaitForSale(list):
+    """交給 run_portfolio 的 engines_out：它跑之前會把用到的 Engine 加進來，這時打開 hold_buy_when_sell_blocked。
+    sim/portfolios.py 在前瞻檢查登記的程式清單上，不為了回測去動它；一般路徑也換過去時改成 engine_for 直接傳，
+    這兩個類別就能拿掉。"""
+
+    def __iadd__(self, engines):
+        for eng in engines:
+            eng.hold_buy_when_sell_blocked = True
+        return super().__iadd__(engines)
+
+
+def _play(pid: str, ctx: Context, stats: dict | None = None, **kw):
+    """一個組合從 2015 跑到最後一天。ctx 是 CorrectedContext 才開停牌那一項，其他和直接呼叫 run_portfolio 一樣。"""
+    if isinstance(ctx, CorrectedContext):
+        kw["engines_out"] = _WaitForSale()
+    return run_portfolio(pid, ctx, new_state(pid, ctx), IS_START, None, stats=stats, **kw)
+
+
 # ---------- 讀資料 ----------
 
 def load_market_csv() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -155,14 +183,14 @@ def both_periods(fn) -> dict:
     return {"in_sample": fn(IS_START, IS_END), "out_of_sample": fn(OOS_START, None)}
 
 
-def search_etf(panel: Panel, regime: pd.DataFrame) -> tuple[EtfRule, list[dict]]:
+def search_etf(panel: Panel, regime: pd.DataFrame, fixes: Fixes | None = None) -> tuple[EtfRule, list[dict]]:
     book = Book(panel)
 
     def run(rule):
         def go(start, end):
             # 換檔那天舊的停牌就等它賣掉再換，不然賣掉的錢會一直擺在現金（見 Engine）
             eng = Engine(book, EtfStrategy(target_assets(rule, panel.market, regime["score"])),
-                         hold_buy_when_sell_blocked=True)
+                         fixes=fixes, hold_buy_when_sell_blocked=True)
             curve, trades = eng.run(State(cash=INITIAL_CAPITAL), start, end)
             return summarize(curve, trades)
         return both_periods(go)
@@ -487,8 +515,12 @@ def stress_in_sample(ctx: Context, p: PatternParams, base: Costs | None = None, 
 
 
 def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
-        search_etf_rule: bool = False, reselect_patterns: bool = False) -> tuple[StrategyConfig, dict]:
-    """search_etf_rule=False（預設）：ETF 規則凍結，照樣報告搜尋結果，但沿用 cfg.etf_rule。"""
+        search_etf_rule: bool = False, reselect_patterns: bool = False,
+        corrected: bool = False) -> tuple[StrategyConfig, dict]:
+    """search_etf_rule=False（預設）：ETF 規則凍結，照樣報告搜尋結果，但沿用 cfg.etf_rule。
+    corrected=True：整套（含搜尋、基準、對照表）用修正後的算法 CorrectedContext，結果檔會記下來；預設和以前一字不差。"""
+    make = CorrectedContext if corrected else Context
+    fx = {"fixes": R5_FIXES} if corrected else {}
     t0 = time.monotonic()
     regime = compute_regime(panel, cfg.regime)
     has_stocks = len(panel.stocks()) > 0
@@ -496,11 +528,13 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
                     "data_through": str(panel.dates[-1]), "periods": {"in_sample": [IS_START, IS_END],
                                                                     "out_of_sample": [OOS_START, str(panel.dates[-1])]},
                     "has_stocks": has_stocks,
-                    # 第五輪：一般回測用的引擎修正開關（r5_recheck 判定前是 LEGACY_FIXES，見 sim/engine.py DEFAULT_FIXES）
-                    "engine_fixes": default_fixes().to_dict()}
+                    # 哪一版算法算的（網站照這個標「修正前／修正後」）：沒給 corrected 用 sim/engine.py 的 DEFAULT_FIXES
+                    "engine_fixes": (R5_FIXES if corrected else default_fixes()).to_dict()}
+    if corrected:
+        result["hold_buy_when_sell_blocked"] = True
 
     if search:
-        best, etf_rows = search_etf(panel, regime)
+        best, etf_rows = search_etf(panel, regime, **fx)
         current = cfg.etf_rule.to_dict()
         if search_etf_rule:
             cfg.etf_rule = best
@@ -512,7 +546,7 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
             f"樣本內最高是 {best.describe()}{'，同一條' if best.to_dict() == current else ''}）"
             f"（{time.monotonic() - t0:.0f} 秒）")
 
-    ctx = Context(panel, cfg)
+    ctx = make(panel, cfg)
     single: dict[str, tuple] = {}  # 單一型態組合（2015 一路跑），算狀態時跑過的，組合那邊直接用
     if has_stocks and search:
         patterns_out = {}
@@ -521,14 +555,14 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
         frozen_kept = [k for k in cfg.kept if not is_removed_pattern(k)]
         frozen_params = {k: v for k, v in cfg.patterns.items() if not is_removed_pattern(k)}
         cfg.patterns = dict(frozen_params)
-        bench = bench_0050(panel, raw=True)  # 判定用不四捨五入的數字（F7）
+        bench = bench_0050(panel, raw=True, **fx)  # 判定用不四捨五入的數字（F7）
         result["bench_0050"] = bench
         for key in active_patterns():
             best_p, rows = search_pattern(key, ctx)
             cfg.patterns[key] = best_p
             best_row = next(r for r in rows if r["params"] == best_p.to_dict())
             skipped: dict = {}
-            curve, trades = run_portfolio(key, ctx, new_state(key, ctx), IS_START, None, stats=skipped)
+            curve, trades = _play(key, ctx, skipped)
             single[key] = (curve, trades, skipped)
             continuous = cut_stats(curve, trades, OOS_START, None, raw=True)
             stress = stress_in_sample(ctx, best_p, raw=True)
@@ -579,7 +613,7 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
                 single.pop(key, None)
         result["patterns_frozen"] = not reselect_patterns and bool(frozen_kept)
         result["patterns"] = patterns_out
-        ctx = Context(panel, cfg)
+        ctx = make(panel, cfg)
     if has_stocks:
         etf_is = next((r["in_sample"].get("trades") for r in result.get("etf_search", []) if r.get("current")), None)
         result["known_biases"] = known_biases(etf_is)
@@ -592,9 +626,8 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
         if d.id in single:
             curve, trades, skipped = single[d.id]
         else:
-            states = new_state(d.id, ctx)
             skipped = {}
-            curve, trades = run_portfolio(d.id, ctx, states, IS_START, None, stats=skipped)
+            curve, trades = _play(d.id, ctx, skipped)
         stats = period_stats(curve, trades)
         # 單一型態組合的說明加上「單獨照做最大跌幅約 −xx%」，數字就是這次回測的全期最大跌幅
         desc = with_drawdown(d.description, stats["all"]) if d.id in PATTERNS else d.description
@@ -607,7 +640,7 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
     result["removed_patterns"] = {k: {"name": PATTERNS[k][1], "reason": why} for k, why in REMOVED_PATTERNS.items()}
     if has_stocks:
         result["core_satellite_variants"] = core_satellite_variants(panel, cfg, ctx, log)
-        result["stop_capped_variants"] = stop_capped_variants(panel, cfg, log)
+        result["stop_capped_variants"] = stop_capped_variants(panel, cfg, log, make)
     if has_stocks and cfg.kept:
         result["light_compare"] = light_compare(panel, cfg, ctx, log)
     result["selection"] = {
@@ -664,11 +697,10 @@ def core_satellite_variants(panel: Panel, cfg: StrategyConfig, ctx: Context, log
         if top_n is not None:
             if top_n == cfg.universe_top_n:
                 continue
-            c = Context(panel, dataclasses.replace(cfg, universe_top_n=top_n))
+            c = type(ctx)(panel, dataclasses.replace(cfg, universe_top_n=top_n))
         sm, rb = stop_mode or cfg.stop_mode, rebalance or cfg.rebalance
         skipped: dict = {}
-        curve, trades = run_portfolio("core_satellite", c, new_state("core_satellite", c), IS_START, None,
-                                      stop_mode=sm, rebalance=rb, stats=skipped)
+        curve, trades = _play("core_satellite", c, skipped, stop_mode=sm, rebalance=rb)
         row = {"id": vid, "name": name, "stop_mode": sm, "rebalance": rb, "universe_top_n": c.cfg.universe_top_n,
                "same_as_portfolio": (sm, rb, c.cfg.universe_top_n) == (cfg.stop_mode, cfg.rebalance, cfg.universe_top_n),
                **period_stats(curve, trades), "monthly": monthly(curve), "fills_skipped": skipped}
@@ -678,16 +710,16 @@ def core_satellite_variants(panel: Panel, cfg: StrategyConfig, ctx: Context, log
     return out
 
 
-def stop_capped_variants(panel: Panel, cfg: StrategyConfig, log=print) -> list[dict]:
+def stop_capped_variants(panel: Panel, cfg: StrategyConfig, log=print, make=Context) -> list[dict]:
     """「型態算出的停損比上限還遠就不買」打開和關掉各跑一次：核心加衛星（只用 kept 的型態）和 kept 的單一型態
     （月營收新高第三輪移除了，不再跑）。設定預設關；這裡只報告數字，給要不要打開當依據。"""
     out = []
     singles = [k for k in cfg.kept if k in cfg.patterns and not is_removed_pattern(k)]
     for on in (False, True):
-        c = Context(panel, dataclasses.replace(cfg, skip_if_stop_capped=on))
+        c = make(panel, dataclasses.replace(cfg, skip_if_stop_capped=on))
         for pid in ("core_satellite", *singles):
             skipped: dict = {}
-            curve, trades = run_portfolio(pid, c, new_state(pid, c), IS_START, None, stats=skipped)
+            curve, trades = _play(pid, c, skipped)
             row = {"id": pid, "name": next(d.name for d in portfolio_defs() if d.id == pid),
                    "skip_if_stop_capped": on, "same_as_portfolio": on == cfg.skip_if_stop_capped,
                    **period_stats(curve, trades), "fills_skipped": skipped}
@@ -700,12 +732,12 @@ def stop_capped_variants(panel: Panel, cfg: StrategyConfig, log=print) -> list[d
 def light_compare(panel: Panel, cfg: StrategyConfig, ctx: Context, log=print) -> dict:
     """同一組參數，個股看燈號和不看燈號各跑一次，給「今天」頁要不要看燈號當依據。
     in_sample_pick 只看樣本內（2015～2021）年化；樣本外只報告。"""
-    other = Context(panel, dataclasses.replace(cfg, stocks_follow_light=not cfg.stocks_follow_light))
+    other = type(ctx)(panel, dataclasses.replace(cfg, stocks_follow_light=not cfg.stocks_follow_light))
     out = {}
     for pid in ["core_satellite", *cfg.kept]:
         row = {}
         for c in (ctx, other):
-            curve, trades = run_portfolio(pid, c, new_state(pid, c), IS_START, None)
+            curve, trades = _play(pid, c)
             key = "follow_light" if c.cfg.stocks_follow_light else "ignore_light"
             row[key] = period_stats(curve, trades)
         row["in_sample_pick"] = max(("follow_light", "ignore_light"), key=lambda k: row[k]["in_sample"]["cagr"])
@@ -790,12 +822,16 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--search-etf", action="store_true", help="重新挑 ETF 規則（預設凍結，沿用設定檔）")
     ap.add_argument("--reselect-patterns", action="store_true",
                     help="重新挑實際下單的型態和參數（預設凍結，沿用設定檔；設定檔沒有型態時照規則挑）")
+    ap.add_argument("--corrected", action="store_true",
+                    help="用修正後的算法（1 月重新驗證，見 docs/revalidate-2027-01.md；預設照舊）；要 --db")
     ap.add_argument("--recheck", nargs="+", choices=sorted(RECHECK_PARAMS), metavar="型態",
                     help=f"只用同一組參數重驗移除的型態（{'、'.join(RECHECK_PARAMS)}），結果寫進 rechecks，"
                          "不跑其他回測、不改設定檔；要 --db")
     ap.add_argument("--out", default=str(RESULTS_PATH))
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
+    if args.corrected and (args.market_only or not args.db):
+        ap.error("--corrected 要用完整資料庫（--db）：只有大盤資料時個股沿用舊結果，會標錯是哪一版算法")
 
     if args.recheck:
         if not args.db:
@@ -818,7 +854,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股（{time.monotonic() - t0:.0f} 秒）", flush=True)
     cfg = StrategyConfig.load(args.config)
     cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True),
-                      search_etf_rule=args.search_etf, reselect_patterns=args.reselect_patterns)
+                      search_etf_rule=args.search_etf, reselect_patterns=args.reselect_patterns,
+                      corrected=args.corrected)
     old = Path(args.out)
     prev = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
     if not result["has_stocks"] and prev.get("has_stocks"):

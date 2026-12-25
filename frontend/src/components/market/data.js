@@ -1,6 +1,8 @@
 // 選股表、自選股：幾個頁面共用，載入一次就好
 import { reactive } from "vue";
 import { api, onFresh } from "../../api.js";
+import { isUs } from "../../holdings.js";
+import { market } from "../../market.js";
 
 let screenerPromise = null;
 onFresh(() => { screenerPromise = null; });
@@ -18,6 +20,20 @@ export function getScreener() {
   return screenerPromise;
 }
 
+// 美股選股表：欄位和台股那張一樣的意思，另外存一份
+let usPromise = null, usAt = 0;
+onFresh(() => { usPromise = null; });
+export function getUsScreener() {
+  if (!usPromise || Date.now() - usAt > 30 * 60 * 1000) {
+    usAt = Date.now();
+    usPromise = api.get("/us/screener").then((s) => {
+      const rows = s.data.map((v) => Object.fromEntries(s.cols.map((k, i) => [k, v[i]])));
+      return { date: s.date, fresh: s.fresh, rows, byId: new Map(rows.map((r) => [r.id, r])) };
+    }).catch((e) => { usPromise = null; throw e; });
+  }
+  return usPromise;
+}
+
 // 自選股：存在網站上，換手機、電腦都看得到；可以分好幾組（使用者 12/22）
 // watch.ids＝現在選的那一組（☆ 加進、移出的也是這一組）；選哪一組記在這台裝置
 export const watch = reactive({
@@ -25,6 +41,8 @@ export const watch = reactive({
   get ids() { return this.lists[this.cur]?.ids || []; },
   get name() { return this.lists[this.cur]?.name || ""; },
 });
+// 同一組裡台股、美股都可以放；畫面只列現在看的那一邊
+export const hereIds = (ids = watch.ids) => ids.filter((x) => isUs(x) === market.us);
 let watchPromise = null;
 onFresh(() => { watchPromise = null; });
 const CUR_KEY = "watch_cur";
