@@ -188,7 +188,7 @@ test("持倉頁不再標「該賣」「換檔中」，改寫規則的狀態；�
 
 // 使用者 12/22 說過不要問有沒有照做，網站上也沒有地方可以回答，所以標籤和「待你確認」都不顯示（全文在 docs/decided-settings.md）；
 // QLD 沒有模擬帳戶的說明（後端 s.note）收進「這些美股規則怎麼做」
-test("策略回測頁美股區：不問 QQQ 有沒有照做、QLD 說清楚沒有模擬帳戶、U1／S4 研究中", () => {
+test("策略回測頁美股區：不問 QQQ 有沒有照做、QLD 說清楚沒有模擬帳戶、研究中的接後端", () => {
   const v = read("frontend/src/views/DetailsView.vue");
   assert.match(v, /次。\{\{ s\.note \}\}<\/p>/);
   assert.match(v, /v-for="r in usResearch"/);

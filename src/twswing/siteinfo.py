@@ -148,11 +148,9 @@ def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: 
 
 # ---------- 美股區（第七輪審查 M5、第 13 項） ----------
 
-# 研究中、1 月才跑的（還不是模擬實驗，沒有期限、沒有數字）
-RESEARCH = {
-    "u1": {"market": "us", "text": "1 月跑：幾種美股 ETF 照過去一段時間的漲跌換著拿。"},
-    "s4": {"market": "tw", "text": "1 月跑：挑月營收成長一個月比一個月快的股票。"},
-}
+# 研究中、還沒有結論的（還不是模擬實驗，沒有期限、沒有數字）：{id: {"market": "tw"／"us", "text": 一句話}}。
+# 美股輪動（u1）、營收加速（s4）都跑完了，結論是移除（archive/research-2026-12/results），現在沒有研究中的。
+RESEARCH: dict[str, dict] = {}
 QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績要用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
 
 

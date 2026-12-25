@@ -293,12 +293,12 @@ def test_us_strategy_status():
     assert 's["status"] = "live"' not in body
 
 
-def test_research_rows():
-    us, tw = siteinfo.research_rows("us"), siteinfo.research_rows("tw")
-    assert [r["id"] for r in us] == ["u1"] and [r["id"] for r in tw] == ["s4"]
-    for r in us + tw:
-        assert r["status"] == "research" and r["text"].startswith("1 月跑") and r["name"]
-        assert "%" not in r["text"]
+def test_research_rows(monkeypatch):
+    assert siteinfo.research_rows("us") == siteinfo.research_rows("tw") == []  # U1、S4 都有結論了：移除
+    monkeypatch.setattr(siteinfo, "RESEARCH", {"u1": {"market": "us", "text": "一句話"}})
+    r, = siteinfo.research_rows("us")
+    assert (r["id"], r["status"], r["text"]) == ("u1", "research", "一句話") and r["name"]
+    assert siteinfo.research_rows("tw") == []
     assert 'siteinfo.research_rows("tw")' in API[API.index("def list_portfolios("):API.index("def portfolio_detail(")]
 
 

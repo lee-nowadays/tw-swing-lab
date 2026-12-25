@@ -390,7 +390,7 @@ def test_paper_api(client):
     assert acc["stocks"]["experiment"]["until"] == "2027-12-17" and acc["half"]["experiment"] is None
     assert acc["half"]["ledger"]["text"] == "從開始那天起就是修正後的算法和成本。"
     pf = client.get("/api/portfolios", headers=h).json()
-    assert [r["id"] for r in pf["research"]] == ["s4"] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
+    assert pf["research"] == [] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
 
 
 def test_forward_api(client):
