@@ -19,10 +19,10 @@
             </div>
           </section>
 
-          <!-- 台股、美股加在一起：有美股才有這張 -->
+          <!-- 台股、美股折合台幣加在一起：有美股才有這張 -->
           <section v-if="both" class="card both" aria-label="台股加美股">
             <template v-if="both.rate">
-              <div class="stat"><i>{{ both.tw ? "台股＋美股　換成台幣" : "美股　換成台幣" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
+              <div class="stat"><i>{{ both.tw ? "台股＋美股　折合台幣" : "美股　折合台幣" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
               <template v-if="both.tw">
                 <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
                 <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
@@ -30,7 +30,7 @@
               <p class="muted">用 {{ shortDay(both.date) }} 的匯率，1 美元換 {{ both.rate.toFixed(2) }} 台幣。只算登記的持股，沒算現金{{ both.missing.length ? `；${both.missing.join("、")} 缺價未計` : "" }}。</p>
               <p class="muted">美股的台幣賺賠沒有列：要知道當初換匯的匯率才算得準，網站沒有記。</p>
             </template>
-            <p v-else class="muted">讀不到美元匯率，先不把美股換成台幣加在一起。</p>
+            <p v-else class="muted">讀不到美元匯率，台股和美股先不加在一起。</p>
           </section>
 
           <!-- 要看一下的事 -->
