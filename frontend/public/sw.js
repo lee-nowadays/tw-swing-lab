@@ -2,8 +2,10 @@
 // - 網頁本身（index.html）：先連網，連不上就用上次存的。密碼頁（no-store）不存。
 // - /assets/*（檔名含 hash）：存過就直接用。
 // - /api 的 GET：先連網，成功就存一份；連不上就回上次存的，並加 x-offline: 1 讓頁面知道是舊資料。
+//   網址有 t＝時間的（一定要最新的那種）不存：每次網址都不同，存了也用不到，只會越積越多。
+// - 存不下（手機空間滿了）不算連不上：剛抓到的照樣給。
 // - 寫入（POST/PUT/DELETE）、/login、/logout 一律直接走網路，不存。登出時清掉所有存的資料。
-const VERSION = "v3"; // v3：清掉可能存壞的頁面檔案
+const VERSION = "v4"; // v4：清掉以前多存的、用不到的那些
 const PAGES = `tsl-pages-${VERSION}`;
 const ASSETS = `tsl-assets-${VERSION}`;
 const API = `tsl-api-${VERSION}`;
@@ -29,6 +31,10 @@ async function trim(name, max) {
   for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k);
 }
 
+async function store(name, key, resp) {
+  try { await (await caches.open(name)).put(key, resp); } catch { /* 存不下就算了 */ }
+}
+
 function cacheable(resp) {
   return resp.ok && resp.type === "basic" && !resp.redirected;
 }
@@ -39,10 +45,7 @@ async function page(request) {
     const noStore = (resp.headers.get("cache-control") || "").includes("no-store");
     const html = (resp.headers.get("content-type") || "").includes("text/html");
     // 只存網站本身；密碼頁是 no-store，不存，避免離線時一直看到密碼頁
-    if (cacheable(resp) && html && !noStore) {
-      const cache = await caches.open(PAGES);
-      await cache.put("/", resp.clone());
-    }
+    if (cacheable(resp) && html && !noStore) await store(PAGES, "/", resp.clone());
     return resp;
   } catch {
     const cached = await caches.match("/", { cacheName: PAGES });
@@ -58,8 +61,7 @@ async function asset(request) {
   const resp = await fetch(request);
   // 登入過期、或換新版後舊檔名不見時，拿到的是網頁不是程式；存起來那一頁就一直打不開
   if (cacheable(resp) && !(resp.headers.get("content-type") || "").includes("text/html")) {
-    const cache = await caches.open(ASSETS);
-    await cache.put(request, resp.clone());
+    await store(ASSETS, request, resp.clone());
     trim(ASSETS, MAX_ASSETS);
   }
   return resp;
@@ -68,9 +70,8 @@ async function asset(request) {
 async function api(request) {
   try {
     const resp = await fetch(request);
-    if (cacheable(resp) && (resp.headers.get("content-type") || "").includes("json")) {
-      const cache = await caches.open(API);
-      await cache.put(request, resp.clone());
+    if (cacheable(resp) && (resp.headers.get("content-type") || "").includes("json") && !new URL(request.url).searchParams.has("t")) {
+      await store(API, request, resp.clone());
     }
     if (resp.status === 401) await clearAll(); // 登入過期或換了密碼：舊資料不留
     return resp;

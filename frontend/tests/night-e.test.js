@@ -18,7 +18,7 @@ test("負號全站同一種", () => {
 test("service worker 不把網頁當成程式存起來；換新版後舊畫面點沒開過的頁會重新打開", () => {
   const sw = read("public/sw.js");
   assert.match(sw.slice(sw.indexOf("async function asset"), sw.indexOf("async function api")), /includes\("text\/html"\)/);
-  assert.match(sw, /VERSION = "v3"/);
+  assert.match(sw, /VERSION = "v4"/);
   assert.match(read("src/main.js"), /router\.onError/);
 });
 
