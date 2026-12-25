@@ -29,6 +29,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
 from twswing.data.us import nyse_open
 from twswing.web import db
@@ -91,7 +92,8 @@ def fetch_finmind(tickers: list[str], start: str) -> pd.DataFrame:
     from twswing.data.us import to_us_prices
 
     # 不帶金鑰：每小時 300 次，夠用。這個工作最多 20 分鐘，402 不能照預設等將近兩小時
-    client = FinMindClient(None, max_per_hour=250, backoff_402=BACKOFF_402_DAILY)
+    client = FinMindClient(None, max_per_hour=250, backoff_402=BACKOFF_402_DAILY,
+                           log=lambda text: print(mask_private([text], tickers)[0], flush=True))
     out = []
     for t in tickers:
         df = client.fetch("USStockPrice", t, start_date=start)
@@ -144,7 +146,8 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
             got = set(df["stock_id"])
             df = refetch_rescaled(engine, df, fn, start, session, backup=i > 0)
             held = {t for t in got - set(df["stock_id"]) if not waited(engine, t, session)}  # 分割後整段沒抓到、這次先不存的：也不能拿別的來源的來接
-            return fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes, held), name, notes
+            df = fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes, held)
+            return df, name, mask_private(notes, tickers)
         notes.append(f"{name} 還沒有 {session} 的 QQQ")
         if best[0].empty and not df.empty:
             best = (refetch_rescaled(engine, df, fn, start, session, backup=i > 0), name)
@@ -254,9 +257,21 @@ def mask_private(notes: list[str], tickers: list[str]) -> list[str]:
     out = []
     for n in notes:
         for t in sorted(private, key=len, reverse=True):
-            n = re.sub(rf"(?<![A-Z]){re.escape(t)}(?![A-Z])", "（你的持股）", n)
+            edge = "A-Z" if len(t) > 2 else "A-Za-z0-9"  # 一兩個字母的代號要單獨出現才算，不然會把一般的字切開（F 和 FinMind）
+            n = re.sub(rf"(?<![{edge}]){re.escape(t)}(?![{edge}])", "（你的持股）", n)
         out.append(n)
     return out
+
+
+def print_error(exc: Exception) -> None:
+    """出錯時印在哪裡、是什麼錯：只留看得懂的那一句，不印整段 SQL 和整列內容，持股寫「你的持股」。"""
+    print("".join(traceback.format_tb(exc.__traceback__)), end="", file=sys.stderr)
+    text = re.split(r"DETAIL:|\[SQL:", str(exc))[0].strip()
+    try:
+        text = mask_private([text], tickers_to_track(db.get_engine()))[0]
+    except Exception:  # noqa: BLE001 讀不到持股清單：資料庫連不上的訊息照印，其他只印種類
+        text = text if isinstance(exc, OperationalError) else "這時讀不到資料庫"
+    print(f"{type(exc).__name__}：{text}", file=sys.stderr)
 
 
 def store(engine, df: pd.DataFrame, session: str) -> None:
@@ -414,8 +429,8 @@ def main(argv: list[str] | None = None) -> int:
             print(compute_and_store(engine))
             return 0
         return run()
-    except Exception:  # noqa: BLE001
-        traceback.print_exc()
+    except Exception as exc:  # noqa: BLE001
+        print_error(exc)
         from twswing.web.daily import record_error
         record_error("us_last_error")
         return 1

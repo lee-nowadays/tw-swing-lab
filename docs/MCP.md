@@ -4,14 +4,16 @@
 
 | 工具 | 做什麼 |
 |---|---|
-| `get_today` | 今天的燈號、建議投入、可以買的名單（唯讀） |
+| `get_today` | 今天的燈號、建議投入、可以買的名單，也含你登記的持股代號和損益%（唯讀） |
 | `get_todays_picks` | 網站照規則算的今日個股候選，最多 5 檔：代號、名稱、理由、收盤、停損價、資料日期（唯讀，不含持倉） |
 | `get_data_freshness` | 資料更新到哪天（唯讀） |
 | `list_holdings` | 持倉和該賣的提醒（唯讀） |
 | `run_daily_update` | 按 GitHub Actions 的「每日更新」；今天的資料已經完整時不重跑（除非 `force`），同時只會有一個在跑 |
 | `get_update_status` | 每日更新跑到哪裡（`wait_seconds` 最多 50 秒內等它跑完），跑完附上資料日期 |
 
-登入：連接時會開一個頁面，輸入網站同一組密碼。讀資料走 Render 後端（帶 API_KEY），和網站一樣。
+登入：連接時會開一個頁面，輸入網站同一組密碼；同一個地方 15 分鐘內試太多次要等一下再試。連上後有在用就不會到期，放著 60 天沒用才要重新連接。
+連接器自己存一份 `SITE_PASSWORD`：換網站密碼時這裡也要一起改（[SETUP.md](SETUP.md) 第 6 節），改了以後 Claude 要重新連接一次。換 `API_KEY` 也一樣要重新連接。
+讀資料走 Render 後端（帶 API_KEY），和網站一樣。
 每日更新本身還是在 GitHub Actions 跑（公開 repo 免費、有本機資料快取），連接器只負責按下去和看結果。
 
 ## 今日候選（`get_todays_picks`）
@@ -71,3 +73,4 @@ claude.ai → Customize → Connectors → Add custom connector，網址填 `MCP
 
 ## 本機測試
 `npx wrangler dev` 後用 MCP Inspector 連 `http://localhost:8787/mcp`；`.dev.vars` 放 `SITE_PASSWORD`、`API_KEY`、`GITHUB_TOKEN`（不進 git）。
+`npm install` 後可以跑測試：`node --test test/*.mjs`（連接器在本機跑，GitHub 和後端都是假的）。

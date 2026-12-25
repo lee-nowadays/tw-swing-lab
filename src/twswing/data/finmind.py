@@ -39,6 +39,7 @@ class FinMindClient:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         backoff_402: tuple[float, ...] = BACKOFF_402,
+        log: Callable[[str], None] | None = None,
     ):
         self.token = token
         self.backoff_402 = tuple(backoff_402)
@@ -46,6 +47,7 @@ class FinMindClient:
         self.session = session or requests.Session()
         self.sleep = sleep
         self.clock = clock
+        self.log = log or (lambda text: print(text, flush=True))
         self._sent: deque[float] = deque()
 
     def fetch(
@@ -98,12 +100,12 @@ class FinMindClient:
             self._sent.popleft()
         if len(self._sent) >= self.max_per_hour:
             wait = 3600 - (now - self._sent[0]) + 1
-            print(f"  已達每小時 {self.max_per_hour} 次，等待 {wait / 60:.1f} 分鐘", flush=True)
+            self.log(f"  已達每小時 {self.max_per_hour} 次，等待 {wait / 60:.1f} 分鐘")
             self.sleep(wait)
 
     def _retry_or_raise(self, delays, message: str) -> None:
         delay = next(delays, None)
         if delay is None:
             raise FinMindError(f"重試後仍失敗：{message}")
-        print(f"  {message}，{delay} 秒後重試", flush=True)
+        self.log(f"  {message}，{delay} 秒後重試")
         self.sleep(delay)

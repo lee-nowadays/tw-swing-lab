@@ -247,10 +247,12 @@ def get_engine(url: str | None = None) -> Engine:
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    # hide_parameters：錯誤訊息短一點，不帶寫進去的那一大批值
     if "postgresql" not in url:
-        return create_engine(url)
+        return create_engine(url, hide_parameters=True)
     # 連線沒有回應時最多等 10 秒就算失敗：不設的話會一直等，網站第一次連線卡住，後面的請求全部跟著卡
-    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, connect_args={"connect_timeout": 10})
+    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, hide_parameters=True,
+                         connect_args={"connect_timeout": 10})
 
 
 def init_db(engine: Engine) -> None:

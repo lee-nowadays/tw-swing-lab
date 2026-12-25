@@ -75,7 +75,8 @@ async function api(request) {
     if (cacheable(resp) && (resp.headers.get("content-type") || "").includes("json") && !new URL(request.url).searchParams.has("t")) {
       await store(API, request, resp.clone());
     }
-    if (resp.status === 401) await clearAll(); // 登入過期或換了密碼：舊資料不留
+    // 登入過期或換了密碼（_middleware.js 回「需要登入」）：舊資料不留。別的 401 不是登出，留著離線時看
+    if (resp.status === 401 && (await resp.clone().text()).includes("需要登入")) await clearAll();
     return resp;
   } catch {
     const cached = await caches.match(request, { cacheName: API });

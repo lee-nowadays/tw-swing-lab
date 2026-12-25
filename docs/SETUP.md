@@ -71,7 +71,12 @@
 2. Cloudflare Pages 專案 → **Settings → Variables and Secrets → Add**：
    名稱 `SITE_PASSWORD`，值填你的密碼，類型選 **Secret**（Encrypt），Production 和 Preview 都加。
 3. 到 **Deployments**，最新一筆右邊「⋯」→ **Retry deployment**（環境變數要重新部署才生效）。
-4. 打開 Pages 網址會先看到密碼頁，輸入後 90 天內不用再輸入。想換密碼就改 `SITE_PASSWORD` 再重新部署，所有裝置都會被登出。
+4. 打開 Pages 網址會先看到密碼頁，輸入後 90 天內不用再輸入。
+
+**換密碼**：有用 Claude 連接器的話，`SITE_PASSWORD` 有兩份，兩邊都要改成一樣的：
+
+- 網站：Cloudflare Pages 專案的 `SITE_PASSWORD`，改完重新部署，所有裝置都會被登出。
+- 連接器：Worker `tw-swing-lab-mcp` 的 `SITE_PASSWORD`（同樣在 Settings → Variables and Secrets，改完按 Deploy）。以前連上的會斷，回 Claude 重新連接、輸入新密碼。
 
 沒設 `SITE_PASSWORD` 時網站只會顯示「還沒設定密碼」，不會把資料露出去。Render 那邊沒設 `API_KEY` 也會整個擋掉。
 

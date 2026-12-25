@@ -3,15 +3,17 @@
 // - 讀資料：轉給 Render 上的後端（API_ORIGIN + API_KEY），和網站走同一條路。
 // - 每日更新：按 GitHub Actions 的「每日更新」（workflow_dispatch），最近一次記在 KV（tsl: 開頭）。
 //   今天的資料已經完整時不再重跑（除非 force）。
-import { OAuthProvider, AuthorizationError } from "@cloudflare/workers-oauth-provider";
+import { OAuthProvider, AuthorizationError, OAuthError } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env as workerEnv } from "cloudflare:workers";
 import { z } from "zod";
+import { loginGuard } from "./guard.js";
 import { buildPicks, unavailable } from "./picks.js";
 
 const SCOPE = "tsl";
 const JOB_KEY = "tsl:last-job";
+const PW_KEY = "tsl:login-mark";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // ---------- 小工具 ----------
@@ -32,6 +34,21 @@ async function passwordOk(given, expected) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
   return diff === 0;
+}
+
+// 登入時記一個記號：換了網站密碼或 API_KEY，Claude 要重新連接一次。
+async function passwordMark(env) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.API_KEY || "?"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`tsl-grant:${env.SITE_PASSWORD}`));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// 舊格式的連線：下次續期補上記號
+async function stillAllowed(env, props, mark) {
+  if (props?.pw) return props.pw === mark;
+  const first = await env.OAUTH_KV.get(PW_KEY);
+  if (!first) await env.OAUTH_KV.put(PW_KEY, mark).catch(() => {}); // 存不進去就下次再存，不要擋住連線
+  return !first || first === mark;
 }
 
 // 讀網站後端（和 Cloudflare Pages 的 /api 轉送一樣帶 API_KEY）。Render 免費版睡著時要等約一分鐘。
@@ -62,16 +79,19 @@ const github = {
     const since = new Date(Date.now() - 5000).toISOString();
     // 「每日更新」的 force 預設是 true；連接器只在要求時才強制重跑
     const inputs = { force: args.force ? "true" : "false", ...(args.date ? { date: args.date } : {}) };
-    const resp = await gh(env, "/actions/workflows/daily.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs }) });
+    const resp = await gh(env, "/actions/workflows/daily.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs, return_run_details: true }) }); // 要求了才會回這次的編號
     if (resp.status !== 204 && resp.status !== 200) throw new Error(`GitHub 沒有開始（${resp.status}）：${(await resp.text()).slice(0, 300)}`);
     const data = resp.status === 200 ? await resp.json().catch(() => ({})) : {};
     return { runner: "github", id: data.workflow_run_id ?? null, since, date: args.date ?? null };
   },
   async status(env, job) {
-    const resp = await gh(env, "/actions/workflows/daily.yml/runs?event=workflow_dispatch&per_page=5");
+    // 知道編號就只看那一次；不知道就找按下去之後最早的一次（後面的可能是保險或鬧鐘按的）
+    const since = encodeURIComponent(`>=${job.since.slice(0, 19)}Z`);
+    const resp = await gh(env, job.id ? `/actions/runs/${job.id}` : `/actions/workflows/daily.yml/runs?event=workflow_dispatch&per_page=100&created=${since}`);
+    if (job.id && resp.status === 404) return { status: "queued", finished: false, ok: false };
     if (!resp.ok) throw new Error(`讀不到 GitHub 執行狀態（${resp.status}）`);
-    const runs = (await resp.json()).workflow_runs ?? [];
-    const run = job.id ? runs.find((r) => r.id === job.id) : runs.find((r) => r.created_at >= job.since.slice(0, 19));
+    const body = await resp.json();
+    const run = job.id ? body : (body.workflow_runs ?? []).at(-1);
     if (!run) return { status: "queued", finished: false, ok: false };
     job.id = run.id;
     const finished = run.status === "completed";
@@ -98,7 +118,7 @@ function createServer() {
 
   server.registerTool(
     "get_today",
-    { description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）。唯讀。" },
+    { description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）；也含你登記的持股代號和損益%（規則現在的狀態）。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/today")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -161,7 +181,8 @@ function createServer() {
         if (!date && !force) {
           const f = await freshnessSummary(env);
           const day = f.last_run?.date;
-          if (day === todayTaipei() && !(f.incomplete_days ?? []).length) return text({ already_done: true, freshness: f });
+          // 後面的步驟有錯時 complete 是 false，要重跑；沒有這個值（舊資料）就當不知道，照原本的看
+          if (day === todayTaipei() && f.last_run.complete !== false && !(f.incomplete_days ?? []).length) return text({ already_done: true, freshness: f });
         }
         const job = { ...(await runner.start(env, { date, force })), startedAt: new Date().toISOString() };
         await env.OAUTH_KV.put(JOB_KEY, JSON.stringify(job), { expirationTtl: 7 * 24 * 3600 });
@@ -231,6 +252,8 @@ const html = (body, headers = new Headers(), status = 200) => {
   return new Response(body, { status, headers });
 };
 
+const guard = loginGuard();
+
 const authHandler = {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -250,17 +273,20 @@ const authHandler = {
           const denied = await oauth.denyConsent(request, handle);
           return new Response(null, { status: 302, headers: denied.headers });
         }
+        const ip = request.headers.get("cf-connecting-ip");
+        if (!guard.take(ip)) return html("<p>試太多次了。等 15 分鐘或換個網路，再回 Claude 重新按一次連接。</p>", new Headers(), 429);
         if (!(await passwordOk(String(form.get("password") || ""), env.SITE_PASSWORD))) {
           await sleep(1500); // 拖慢亂猜
           return html(loginPage({ handle, message: "密碼不對，再試一次。" }), new Headers(), 401);
         }
+        guard.clear(ip);
         const approved = await oauth.approveConsent(request, handle, { scope: [SCOPE] });
         const { redirectTo } = await oauth.completeAuthorization({
           request: approved.request,
           userId: "owner",
           metadata: {},
           scope: [SCOPE],
-          props: { userId: "owner" },
+          props: { userId: "owner", pw: await passwordMark(env) },
         });
         approved.headers.set("location", redirectTo);
         return new Response(null, { status: 302, headers: approved.headers });
@@ -277,7 +303,14 @@ const authHandler = {
 export default new OAuthProvider({
   apiRoute: "/mcp",
   apiHandler: {
-    fetch(request, env, ctx) {
+    async fetch(request, env, ctx) {
+      if (!(await stillAllowed(env, ctx.props, await passwordMark(env)))) {
+        const u = new URL(env.MCP_RESOURCE);
+        return Response.json({ error: "invalid_token" }, {
+          status: 401,
+          headers: { "cache-control": "no-store", "www-authenticate": `Bearer realm="OAuth", error="invalid_token", resource_metadata="${u.origin}/.well-known/oauth-protected-resource${u.pathname}"` },
+        });
+      }
       return mcpHandler(request, env, ctx);
     },
   },
@@ -289,4 +322,11 @@ export default new OAuthProvider({
   requiredScopes: [SCOPE],
   resourceMetadata: { resource: workerEnv.MCP_RESOURCE, authorization_servers: [new URL(workerEnv.MCP_RESOURCE).origin] },
   clientIdMetadataDocumentEnabled: true,
+  // 有在用就不會到期：每次續期從那天再算 60 天
+  refreshTokenIdleTTL: 60 * 24 * 3600,
+  async tokenExchangeCallback({ props, env }) {
+    const mark = await passwordMark(env);
+    if (!(await stillAllowed(env, props, mark))) throw new OAuthError("invalid_grant", { description: "網站密碼換過了，請重新連接" });
+    return props.pw ? undefined : { newProps: { ...props, pw: mark } };
+  },
 });

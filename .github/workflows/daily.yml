@@ -105,10 +105,16 @@ jobs:
         # 有 pipefail：程式失敗、或後段（模擬帳戶、儀表板等）有錯時這一步要變紅，不會被 tee 蓋掉
         # 手動執行沒填日期、也沒取消「force」時加 --force：今天已經跑過也再跑一次（保險流程 daily-guard 會取消它）
         shell: bash
-        run: >-
-          python -m twswing.web.daily
-          ${{ inputs.date && format('--date {0}', inputs.date) || (github.event_name == 'workflow_dispatch' && inputs.force && '--force' || '') }}
-          | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          DAY: ${{ inputs.date }}
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          args=()
+          DAY="${DAY//[[:space:]]/}"  # 手機鍵盤常多打一個空白
+          if [ -n "$DAY" ]; then args+=(--date "$DAY")
+          elif [ "$EVENT" = "workflow_dispatch" ] && [ "$FORCE" = "true" ]; then args+=(--force); fi
+          python -m twswing.web.daily "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 存本機資料
         if: ${{ always() && hashFiles('data/mirror.sqlite') != '' }}
