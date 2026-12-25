@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import json
 import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -190,9 +191,11 @@ def test_fixes_present_survives_normal_edits_nearby(repo):
 
 def test_this_repo_head_contains_dividend_fixes():
     """這個工作區已含漏除權息修正，而且內容還在（M-i）。"""
+    # 登記之後核登記的那個 commit：網站檔之後正常改寫不會讓這條紅
+    at = json.loads(REG_FILE.read_text(encoding="utf-8"))["r_lock"]["commit"] if REG_FILE.exists() else "HEAD"
     for c in REG["REQUIRED_BASE"]:
-        assert REG["is_ancestor"](ROOT, c, "HEAD")
-    assert REG["fixes_present"](ROOT, "HEAD", REG["REQUIRED_BASE"]) == []
+        assert REG["is_ancestor"](ROOT, c, at)
+    assert REG["fixes_present"](ROOT, at, REG["REQUIRED_BASE"]) == []
 
 
 def _policy():
@@ -242,6 +245,8 @@ def draft() -> dict:
         reg["known_market_cutoff"].update(tw=None, us=None, forward_days_elapsed={"tw": None, "us": None})
         for lock in ("r_lock", "web_lock", "judge_lock"):
             reg[lock]["commit"] = None
+        reg["distribution"]["dist_sha"] = reg["oc"]["oc_sha"] = reg["r_lock"]["ref_ledger_sha"] = None  # 1 月會填一次
+        reg["amendments"] = []
         return reg
     return REG["build_draft"](ROOT, None)
 
@@ -357,6 +362,8 @@ def test_mj_t0_snapshot_from_t0_commit_and_same_as_now():
     import hashlib
     assert prov["files"]["config/strategy.json"] == hashlib.sha256(st).hexdigest()
     # 這個 repo：T0（1ae71d3）到現在 strategy.json 只差 meta.backtest_at，status.py 移除清單相同 → 內容相同
+    if REG_FILE.exists():  # 登記之後 strategy.json 可以照常更新，快照照 T0，不用再和現在的檔一樣
+        prov = json.loads(REG_FILE.read_text(encoding="utf-8"))["config_snapshot_source"]
     assert prov["same_as_worktree"] and prov["strategy_json_non_meta_same"] and prov["status_removed_same"]
     assert prov["meta_changed_since_t0"] == ["backtest_at"] and "內容相同" in prov["note"]
     assert values["removed_patterns_t0"] == sorted(REG["removed_patterns_from_source"](
@@ -617,7 +624,7 @@ def test_market_cutoff(at, tw, us, n_tw, n_us):
 
 def test_market_cutoff_refuses_to_guess():
     from twswing.web import trading_calendar as tc
-    assert REG["TW_CLOSED_2026"] == set(tc.KNOWN_CLOSED)
+    assert REG["TW_CLOSED_2026"] == {d for d in tc.KNOWN_CLOSED if "2026-12-18" < d < "2027-01-01"}
     with pytest.raises(REG["RefuseError"], match="休市日"):
         REG["market_cutoff"](_at("2027-01-05T14:00:00+08:00"))
     got = REG["market_cutoff"](_at("2027-01-05T14:00:00+08:00"), {"2027-01-01"})
@@ -631,12 +638,15 @@ def test_market_cutoff_refuses_to_guess():
 
 @pytest.fixture()
 def fin_repo(tmp_path, draft):
-    """這個 repo 的複本（HEAD 那版的程式和歷史），放一份剛重出的草稿、還沒登記：finalize 用真的規則跑一次。"""
+    """這個 repo 的複本（HEAD 那版的程式和歷史），放一份剛重出的草稿、還沒登記：finalize 用真的規則跑一次。
+    正式登記之後 finalize 不會再用，跳過。"""
+    if REG_FILE.exists():
+        pytest.skip("已經正式登記，finalize 不會再用")
     r = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(ROOT), str(r)], check=True)
     _git(r, "checkout", "-q", "-B", "forward-registration", _git(ROOT, "rev-parse", "HEAD"))
-    for f in ("r6_registration.draft.json", "r6_forward_registration.json", "r6_reg.sha256"):
-        (r / "config" / f).unlink(missing_ok=True)
+    for f in (ROOT / "data" / "market").glob("*.csv"):  # 收 import 閉包要跑一次重放；.gitignore 有擋，不會變成改動
+        shutil.copy(f, r / "data" / "market" / f.name)
     d = REG["build_draft"](r, {"label": "測試"}, sorted(draft["r_lock"]["files"]), draft["local_data_through"])
     (r / "config" / "r6_registration.draft.json").write_bytes(REG["dump_json"](d))
     _git(r, "add", "-A")
@@ -654,7 +664,9 @@ def _finalize(fin, answers=None, sha=None, at=None, now=None):
     from datetime import datetime
     when = at or datetime.fromtimestamp(fin["at"], REG["TAIPEI"])
     closed = {"2026-12-25", "2027-01-01"} if when.year > 2026 else None
-    return REG["finalize"](fin["path"], copy.deepcopy(ANSWERS if answers is None else answers), sha or fin["sha"],
+    if answers is None:
+        answers = {k: {**v, "date": when.date().isoformat()} for k, v in ANSWERS.items()}
+    return REG["finalize"](fin["path"], copy.deepcopy(answers), sha or fin["sha"],
                            when, closed, now or when)
 
 
@@ -667,7 +679,8 @@ def test_finalize_only_fills_what_is_known_at_registration(fin_repo):
     assert sha == _sha_text(raw.decode("utf-8")) and not (r / "config" / "r6_registration.draft.json").exists()
     when = datetime.fromtimestamp(fin_repo["at"], REG["TAIPEI"])
     assert datetime.fromisoformat(reg["registered_at"]) == when and reg["registered_at"].endswith("+08:00")
-    assert reg["user_answers"] == ANSWERS and reg["draft_sha256"] == fin_repo["sha"]
+    assert {k: v["answer"] for k, v in reg["user_answers"].items()} == dict.fromkeys(ANSWERS, "同意")
+    assert reg["draft_sha256"] == fin_repo["sha"]
     kmc = reg["known_market_cutoff"]
     assert kmc["forward_days_elapsed"]["tw"] >= 4 and kmc["forward_days_elapsed"]["us"] >= 4 and kmc["tw"] >= "2026-12-24"
     assert {reg[k]["commit"] for k in ("r_lock", "web_lock", "judge_lock")} == {fin_repo["head"]}
@@ -698,7 +711,9 @@ def _edit_draft(fin, fn):
 FIN_BREAKS = {
     "no_answer": "user_answers", "said_no": "同意", "dirty": "沒 commit", "other_draft": "看過的那一版",
     "looser_threshold": "thresholds", "other_source": "sources", "judge_changed": "judge_lock", "replayer_changed": "r_lock",
-    "spec_changed": "spec_sha256", "page_changed": "plain_page", "future": "未來", "backdated": "早於"}
+    "spec_changed": "spec_sha256", "page_changed": "plain_page", "future": "未來", "backdated": "倒填",
+    "answered_before_draft": "同意的不是這一版", "answered_later": "同意的不是這一版", "date_format": "YYYY-MM-DD",
+    "fewer_locked_files": "r_lock"}
 
 
 @pytest.mark.parametrize("what", sorted(FIN_BREAKS))
@@ -719,6 +734,11 @@ def test_finalize_refuses(fin_repo, what):
         kw["sha"] = _edit_draft(fin_repo, lambda d: d["thresholds"].update(c3_min_trades=1))
     elif what == "other_source":
         kw["sha"] = _edit_draft(fin_repo, lambda d: d["sources"]["qld_vol"].update(official_open=["yfinance"], same_source=[]))
+    elif what == "fewer_locked_files":
+        kw["sha"] = _edit_draft(fin_repo, lambda d: d["r_lock"]["files"].pop("src/twswing/sim/engine.py"))
+    elif what in ("answered_before_draft", "answered_later", "date_format"):
+        day = {"answered_before_draft": "2020-01-01", "answered_later": "2099-01-01", "date_format": "20261226"}[what]
+        kw["answers"] = {k: {**v, "date": day} for k, v in ANSWERS.items()}
     elif what in ("judge_changed", "replayer_changed", "spec_changed", "page_changed"):
         append({"judge_changed": "src/twswing/forward.py", "replayer_changed": "src/twswing/forward_replay.py",
                 "spec_changed": "docs/r6/spec-v3.md", "page_changed": "docs/r6/rules-plain.md"}[what])
@@ -727,7 +747,7 @@ def test_finalize_refuses(fin_repo, what):
         kw = {"at": t + timedelta(hours=1), "now": t} if what == "future" else {"at": t - timedelta(hours=1), "now": t}
     if what not in ("future", "backdated"):
         fin_repo["at"] = int(_git(r, "show", "-s", "--format=%ct", "HEAD"))
-    with pytest.raises(REG["RefuseError"], match="未來" if what == "backdated" else FIN_BREAKS[what]):
+    with pytest.raises(REG["RefuseError"], match=FIN_BREAKS[what]):
         _finalize(fin_repo, **kw)
     for f in ("r6_forward_registration.json", "r6_reg.sha256"):
         assert not (r / "config" / f).exists(), f

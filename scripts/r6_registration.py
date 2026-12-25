@@ -604,8 +604,8 @@ ANSWERS_NEEDED = ("registration", "D1", "sources_us")  # 使用者要看過、�
 APPROVED = "同意"  # 只收這兩個字：不同意、要改的，重出草稿再給使用者看，不能照原樣登記
 
 
-def answer_errors(answers) -> list[str]:
-    """三題都要是「同意」、有日期，而且只有這三題、只有這兩欄（公開的 repo：不放對話原話或備註）。"""
+def answer_errors(answers, since: str | None = None, until: str | None = None) -> list[str]:
+    """三題都要是「同意」、日期是 YYYY-MM-DD（給了 since、until 就要在那之間：草稿定稿那天～登記那天），而且只有這三題、只有這兩欄（公開的 repo：不放對話原話或備註）。"""
     if not isinstance(answers, dict) or set(answers) != set(ANSWERS_NEEDED):
         return [f"user_answers 要剛好有 {'、'.join(ANSWERS_NEEDED)}：使用者看過規則、答覆之後才能登記"]
     errs = []
@@ -616,9 +616,13 @@ def answer_errors(answers) -> list[str]:
         if a["answer"] != APPROVED:
             errs.append(f"user_answers.{k} 不是「{APPROVED}」：不能登記")
         try:
-            date.fromisoformat(a["date"])
+            ok = date.fromisoformat(a["date"]).isoformat() == a["date"]
         except (TypeError, ValueError):
+            ok = False
+        if not ok:
             errs.append(f"user_answers.{k}.date 要是 YYYY-MM-DD")
+        elif (since and a["date"] < since) or (until and a["date"] > until):
+            errs.append(f"user_answers.{k}.date {a['date']} 不在 {since}（草稿定稿）～{until}（登記）之間：同意的不是這一版")
     return errs
 
 
@@ -685,7 +689,8 @@ def finalize(repo: Path, answers: dict, draft_sha: str, at: datetime, tw_closed:
     - draft_sha：給使用者看規則那時的草稿檔 sha256；草稿之後改過 → 拒絕，重給使用者看。
     - 草稿要和程式重出的一份一樣（門檻、期限、來源、鎖住的檔、規格、白話版），手改過 → 拒絕。
       web_lock（網站每日更新）只用來切對帳段、不影響判定：不比，照現在的檔重算。
-    - at 不能是未來、不能早於 HEAD 的 commit 時間（不然「已過幾個交易日」會少算）。
+      import 閉包重新收集（要有解開的行情檔）；known_state 不重算，靠 GitHub 測試核對（那個 commit 要是綠的）。
+    - at 就是現在（差 10 分鐘以內），不能倒填，不然「已過幾個交易日」會少算。
     - 已經登記過、工作區有沒 commit 的改動 → 拒絕。"""
     draft_path, reg_path, sha_path = (repo / p.relative_to(ROOT) for p in (DRAFT_PATH, REG_PATH, SHA_PATH))
     if reg_path.exists() or sha_path.exists():
@@ -697,15 +702,16 @@ def finalize(repo: Path, answers: dict, draft_sha: str, at: datetime, tw_closed:
     if at.tzinfo is None:
         raise RefuseError("登記時間要帶時區")
     head = git(repo, "rev-parse", "HEAD").stdout.strip()
-    if at > (now or datetime.now(TAIPEI)) or int(at.timestamp()) < _commit_time(repo, head):
-        raise RefuseError("登記時間不能是未來，也不能早於最後一個 commit")
+    if not timedelta(0) <= (now or datetime.now(TAIPEI)) - at <= timedelta(minutes=10):
+        raise RefuseError("登記時間要是現在：不能是未來，也不能倒填")
     reg = json.loads(draft_path.read_text(encoding="utf-8"))
-    again = json.loads(dump_json(build_draft(repo, reg.get("known_state"), sorted(reg["r_lock"]["files"]),
-                                             reg.get("local_data_through"))))
+    again = json.loads(dump_json(build_draft(repo, reg.get("known_state"), None, reg.get("local_data_through"))))
     diff = draft_diff({**reg, "web_lock": None}, {**again, "web_lock": None})
     if diff:
         raise RefuseError(f"草稿和程式重出的不同（{'、'.join(diff)}）：重出草稿、再給使用者看")
-    errs = answer_errors(answers)
+    drafted = git(repo, "log", "-1", "--format=%ct", "--", str(draft_path.relative_to(repo))).stdout.strip()
+    errs = answer_errors(answers, datetime.fromtimestamp(int(drafted), TAIPEI).date().isoformat(),
+                         at.astimezone(TAIPEI).date().isoformat())
     if errs:
         raise RefuseError("；".join(errs))
     reg.pop("draft")
@@ -807,7 +813,6 @@ def main(argv: list[str] | None = None) -> int:
     f = sub.add_parser("finalize")
     f.add_argument("--answers", required=True, help="使用者答覆的 JSON：registration、D1、sources_us 各 {answer: 同意, date}")
     f.add_argument("--draft-sha", required=True, help="給使用者看規則那時，草稿檔的 sha256")
-    f.add_argument("--at", default=None, help="登記時間（ISO、帶時區，不能是未來）；不給＝現在")
     f.add_argument("--tw-closed", default=None, help="2027 年起要給：T0 之後台股平日休市的日子，逗號分開")
     a = ap.parse_args(argv)
     if a.cmd == "draft":
@@ -821,9 +826,8 @@ def main(argv: list[str] | None = None) -> int:
         print("過" if not errs else "\n".join(errs))
         return 0 if not errs else 1
     if a.cmd == "finalize":
-        at = datetime.fromisoformat(a.at) if a.at else datetime.now(TAIPEI)
         closed = None if a.tw_closed is None else {x.strip() for x in a.tw_closed.split(",") if x.strip()}
-        sha = finalize(ROOT, json.loads(Path(a.answers).read_text(encoding="utf-8")), a.draft_sha, at, closed)
+        sha = finalize(ROOT, json.loads(Path(a.answers).read_text(encoding="utf-8")), a.draft_sha, datetime.now(TAIPEI), closed)
         print(f"{REG_PATH.name} 和 {SHA_PATH.name} 寫好了：{sha}")
         return 0
     return 2

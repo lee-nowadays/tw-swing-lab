@@ -115,14 +115,15 @@
 
 - 12/23 改寫過 git 歷史，舊編號都失效。規格和審查紀錄裡的 57f7308＝`b0df7bde`、aa001b9＝`467d63fb`、1ae71d3＝`3720b257`
   （對照表 `archive/research-2026-12/commit-map.tsv`）。
-- r6-forward 已經併進 main、分支刪了。登記改在 `forward-registration`（從 main 開），登記 commit 完成後合回 main。
+- r6-forward 已經併進 main、分支刪了。登記改在 `forward-registration`（從 main 開），登記 commit 完成後合回 main，要用一般的合併（merge commit），不能 squash：壓成一個 commit，三份鎖記的 commit 就不在 main 上了。
   4.4 的「三份鎖的 commit 都在 r6-forward」跟著改成這個分支。
 - 4.4 (1) 的「反向套得上」改成逐行核：兩個 commit 在 src／tests 加的每一行程式都還在、拿掉的行沒有回來。
   理由：那兩個檔 12/23 之後正常加了別的功能，前後文一變就反向套不上，修正還在也會被擋。
   逐行核擋得住 revert、刪掉、註解掉、把舊的那行加回來；擋不住「那幾行還在、但後面又被蓋掉」這種改法，那要靠
   `tests/test_r5_ledger.py`、`tests/test_paper_web.py` 的除權息測試，所以登記前那個 commit 的完整測試要是綠的。
 - `scripts/r6_registration.py` 12/23 清理時拿掉，從 git 歷史還原；多一個 `finalize`：使用者說可以之後，由程式填登記時間、
-  已過幾個交易日、三份鎖的 commit，規則一個字都不改。草稿不是使用者看過的那版、被手改過、有任何一題不是「同意」→ 拒絕。
+  已過幾個交易日、三份鎖的 commit，規則一個字都不改。草稿不是使用者看過的那版、被手改過、有任何一題不是「同意」→ 拒絕。`known_state` 要真的行情才算得出來，finalize 不重算，
+  由 GitHub 上的測試核對，所以登記前那個 commit 的測試一定要是綠的。
 
 ### D1 期限（定案）
 
