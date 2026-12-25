@@ -216,8 +216,12 @@ def _have_credit(store, days: list[str]) -> tuple[set[str], set[str]]:
     from twswing.web import db
     c = db.credit
     df = db.read_df(store, select(c.c.date, func.count(c.c.margin).label("m"), func.count(c.c.sbl).label("s"))
-                    .where(c.c.date >= days[0]).group_by(c.c.date))
-    return set(df.loc[df["m"] > 500, "date"]), set(df.loc[df["s"] > 500, "date"])
+                    .group_by(c.c.date))
+
+    def done(k):
+        # 要有平常的八成才算收齊：只收到上市（上櫃沒抓到）也超過 500 檔，那天要再抓
+        return set(df.loc[(df[k] > 500) & (df[k] >= df[k].max() * 0.8) & (df["date"] >= days[0]), "date"])
+    return done("m"), done("s")
 
 
 def _chips(store, since: str) -> dict[str, dict]:
@@ -437,7 +441,7 @@ def market_view(credit: pd.DataFrame, chips: dict[str, dict], panel, names: dict
             L0 = _on_calendar(_wide(credit, "sbl"), panel)
             L = L0.ffill(limit=3)
             L.loc[~L0.notna().any(axis=1)] = np.nan  # 整天沒抓到的日子維持空的，圖會斷開
-            cnt = L.notna().sum(axis=1)
+            cnt = L0.notna().sum(axis=1)  # 用補之前的家數，不然少一個市場也看不出來
             tot = L.sum(axis=1).where(cnt >= cnt.max() * 0.8)  # 少一個市場（上櫃沒抓到）的日子不畫
             out["sbl_total"] = {"dates": [str(i) for i in tot.index[-days:]],
                                 "v": [r(v / 1e4, 1) if pd.notna(v) else None for v in tot.iloc[-days:]]}  # 張 → 萬張

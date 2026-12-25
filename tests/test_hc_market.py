@@ -1,0 +1,75 @@
+"""市場頁、選股表：來源那天沒抓齊、停牌過的股票、兩頁算法要一致。全部用自己造的價格，不讀 data/market。"""
+from datetime import datetime, timezone
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from synthetic import fake_stocks
+from twswing.web import chips, daily, dashboard, db, sources, us_daily
+from twswing.web.stockpage import screener_rows, stock_detail
+
+D = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-09-01", "2026-12-18")]
+NO_ACT = pd.DataFrame(columns=["stock_id", "date", "before_price", "after_price"])
+FS = fake_stocks(D, n=50).assign(turnover=10**9)
+IDS = list(FS["stock_id"].unique())
+STOCKS = pd.DataFrame({"stock_id": IDS, "name": "n", "market": "twse", "industry": "x", "is_common": True})
+
+
+def taiex(turnover=0):
+    c = np.linspace(10000, 20000, len(D))
+    return pd.DataFrame({"stock_id": "TAIEX", "date": D, "open": c, "high": c, "low": c, "close": c, "volume": 1,
+                         "turnover": turnover})
+
+
+def buys(ids=IDS, days=D):
+    """每檔每天外資買 10 萬股、投信買 1 千股。"""
+    return pd.DataFrame([{"stock_id": i, "date": d, "foreign_net": 100000., "trust_net": 1000., "dealer_net": 500.}
+                         for i in ids for d in days])
+
+
+def comp(inst, tx=None, prices=FS):
+    out = dashboard.compute(pd.concat([taiex() if tx is None else tx, prices], ignore_index=True), NO_ACT, inst, None,
+                            STOCKS, None)
+    assert not [k for k in out if k.endswith("_error")], out
+    return dashboard.clean(out)
+
+
+@pytest.fixture(scope="module")
+def full():
+    return comp(buys())
+
+
+# ---------- 融資融券、借券少一個市場 ----------
+
+def test_credit_day_missing_one_market_is_fetched_again(tmp_path, monkeypatch):
+    e = db.get_engine(f"sqlite:///{tmp_path / 'c.sqlite'}")
+    db.init_db(e)
+    days = D[-7:]
+    listed, otc = [str(i) for i in range(1101, 2101)], [str(i) for i in range(3001, 3801)]
+    calls, bad = [], {days[-1]}
+
+    def fetch(d, http):
+        calls.append(d)
+        ids, k = listed + ([] if d in bad else otc), days.index(d)
+        return (pd.DataFrame({"stock_id": ids, "date": d, "margin": 1000. + k * 10, "margin_limit": 9e4, "short": 5.}),
+                pd.DataFrame({"stock_id": ids, "date": d, "sbl": 2000. + k * 100}), {"lots": 1, "short": 1, "amt": 1.}, [])
+    monkeypatch.setattr(chips, "fetch_credit", fetch)
+    px = pd.DataFrame(10., index=days, columns=["1101", "3001"])
+    panel = NS(dates=days, volume=px * 1e5, raw_close=px, market=pd.Series(1., index=days), stocks=lambda: list(px))
+
+    def total():
+        return chips.market_view(chips.load(e, days[-1])[0], {}, panel, {}, {})["sbl_total"]["v"]
+    chips.update(e, days, NS(json=lambda u: []), verbose=False)
+    assert total()[-1] is None and total()[-2] == 450.0  # 少了上櫃：那天不畫，不拿前一天的補
+    bad.clear()
+    n = len(calls)
+    chips.update(e, days, NS(json=lambda u: []), verbose=False)
+    assert calls[n:] == [days[-1]]
+    assert total()[-1] == 468.0
+    m = chips.stock_metrics(chips.load(e, days[-1])[0], panel)
+    assert m.at["3001", "mb"] == 1060 and m.at["3001", "md5"] == 50
+    n = len(calls)
+    chips.update(e, days, NS(json=lambda u: []), verbose=False)
+    assert calls[n:] == []  # 收齊了就不再重抓
