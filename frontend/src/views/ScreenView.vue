@@ -60,7 +60,7 @@ import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
-import { accumText, revenueText } from "../freshness.js";
+import { accumText, revenueNote } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 
 const route = useRoute();
@@ -98,9 +98,9 @@ const caveat = computed(() => {
   if (p.need && s.credit_run != null && s.credit_run < p.need) {
     return `融資券資料最近才開始存，連續 ${s.credit_run} 天，5 日變化${accumText(s.credit_run, p.need)}，這個篩選暫時會是空的。`;
   }
-  if ((p.rev || view.value === "rev") && s.rev_coverage?.complete === false) {
-    return `${revenueText({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null })}，還沒公布的公司不會出現在這裡。`;
-  }
+  const rev = p.rev || view.value === "rev"
+    ? revenueNote({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null }) : "";
+  if (rev) return `${rev}，還沒公布的公司不會出現在這裡。`;
   return "";
 });
 const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];

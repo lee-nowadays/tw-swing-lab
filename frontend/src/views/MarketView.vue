@@ -238,7 +238,7 @@
     <!-- 月營收 -->
     <section v-if="tab === 'rev'">
       <template v-if="R">
-        <p v-if="revCov" :class="revCov.complete === false ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revCov.complete === false">（還差的公司陸續公布、網站每天補抓），下面的家數比例先別當真。</template></p>
+        <p v-if="revCov" :class="revenueNote(revCov) ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revenueNote(revCov)">{{ revCov.complete === false ? "（還差的公司陸續公布、網站每天補抓）" : "" }}，下面的家數比例先別當真。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">年增為正的公司</div><div class="v">{{ N(R.pos_yoy_pct, 0) }}%</div><div class="d">{{ ym(R.latest_month) }}・{{ N(R.with_yoy, 0) }} 家有去年同期</div></div>
           <div class="tile"><div class="k">年增率中位數</div><div class="v" :class="cls(R.median_yoy)">{{ S(R.median_yoy, 1) }}%</div></div>
@@ -318,7 +318,7 @@ import TabBar from "../components/market/TabBar.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
-import { accumText, getFreshness, revenueText } from "../freshness.js";
+import { accumText, flowGapText, getFreshness, revenueNote, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";

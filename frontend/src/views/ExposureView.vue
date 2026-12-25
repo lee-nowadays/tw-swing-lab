@@ -64,6 +64,7 @@
             <li v-for="f in flags" :key="f">{{ f }}</li>
           </ul>
           <p v-else class="muted">目前沒有特別的狀況。</p>
+          <p v-if="revWait" class="muted small">{{ revWait }}</p>
         </div>
       </div>
 
@@ -94,6 +95,7 @@ import { getScreener } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import { amounts, gapsText, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
+import { revenueWaiting } from "../freshness.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 const P = (x) => (x == null ? "—" : `${N(x, 0)}%`);
@@ -158,6 +160,7 @@ const allEtf = computed(() => tw.value.every(isEtf));
 const total = computed(() => tw.value.reduce((s, x) => s + x.value, 0));
 const wsum = (k) => (tw.value.some((x) => x.w && x[k] != null) ? tw.value.reduce((s, x) => s + (x[k] ?? 0) * (x.w || 0), 0) / 100 : null);
 const vol = computed(() => wsum("vol"));
+const revWait = computed(() => revenueWaiting(tw.value, scr.value?.rev_month, scr.value?.rev_coverage));
 const pnl = computed(() => (tw.value.some((x) => x.pnl != null) ? tw.value.reduce((s, x) => s + (x.pnl ?? 0), 0) : null));
 const missing = computed(() => holdings.value.filter((h) => h.market !== "us" && h.close == null).map((h) => h.stock_id));
 const expo = computed(() => marketExposure(holdings.value));

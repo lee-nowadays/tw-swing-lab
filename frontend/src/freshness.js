@@ -56,3 +56,22 @@ export function staleLine(date, expected, what = "這頁的資料") {
   if (!date || !expected || String(date).slice(0, 10) >= String(expected).slice(0, 10)) return "";
   return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
 }
+
+// 月營收還沒收齊（公布中也算）的提醒：revenueText 那句話；收齊了回傳空字串
+export function revenueNote(rv) {
+  return rv && (rv.complete === false || rv.status === "publishing") ? revenueText(rv) : "";
+}
+
+// 部位分析：月營收還沒收齊時，持有的普通股裡哪幾檔還沒有最新那個月的數字（沒有就不會提醒年減，要說一聲）
+export function revenueWaiting(rows, revMonth, rv) {
+  if (!revMonth || !revenueNote(rv)) return "";
+  const wait = rows.filter((x) => x.ind && x.ind !== "ETF" && x.rv == null).map((x) => `${x.id} ${x.n || ""}`.trim());
+  return wait.length ? `${wait.join("、")} 還沒有 ${revMonth % 100} 月營收，這裡先不會提醒年減。` : "";
+}
+
+// 三大法人近 5 天裡有沒收齊的日子（那天的數字是空的）：一句話；都收齊了回傳空字串
+export function flowGapText(dates, v) {
+  if (!dates || !v) return "";
+  const days = dates.slice(-5).filter((d, i) => v.slice(-5)[i] == null);
+  return days.length ? `${days.map(md).join("、")} 的三大法人資料還沒收齊，那天先空著；近 5 日和連買天數只算收齊的日子。` : "";
+}
