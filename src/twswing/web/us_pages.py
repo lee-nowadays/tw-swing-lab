@@ -86,7 +86,7 @@ def soon(e, day: str) -> dict[str, dict]:
     out = {}
     for t in {*info, *short["rows"]}:
         i = info.get(t) or {}
-        s = short_view(short["rows"].get(t), i.get("float"))
+        s = short_view(short["rows"].get(t), None if t in uni.ADRS else i.get("float"))  # ADR：放空算的是 ADR，流通股數是原股，不能相除
         out[t] = {"next": {"day": i["day"], "est": i["est"]} if (i.get("day") or "") >= day else None,
                   "short": {**s, "date": short["date"]} if s else None}
     return out

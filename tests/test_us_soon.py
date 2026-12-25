@@ -62,6 +62,9 @@ def test_screener_columns(tmp_path):
     assert r["cols"][-3:] == ["nd_day", "nd_est", "sp"] and r["data"][0][-3:] == [None, None, None]
     db.set_kv(e, "us_soon", {"info": {"AAA": {"day": "2027-01-21", "est": True, "float": 10e6}}, "short": {"date": "2026-11-30", "rows": data.parse_short(FILE)}})
     assert us_pages.screener(e)["data"][0][-3:] == ["2027-01-21", True, 15.0]
+    row = data.parse_short(FILE)["AAA"]
+    db.set_kv(e, "us_soon", {"info": {"TSM": {"day": None, "est": True, "float": 10e6}}, "short": {"date": "2026-11-30", "rows": {"TSM": row}}})
+    assert us_pages.soon(e, "2026-12-24")["TSM"]["short"]["pct"] is None  # ADR 不算占比
 
 
 def test_fx(tmp_path):
