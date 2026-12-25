@@ -14,9 +14,11 @@ if not rows:
         except Exception as x: print(k, repr(x))
 print("daily", us_daily.run(e))
 import yfinance as yf
+x = us_market.download(["NVDA"], "2024-01-01"); print("單檔", len(x), x["split"].max(), "volume")
 for tw in ("2330", "2303", "3711", "2412"):  # 只給預覽用：ADR 要比的四檔台股真的收盤
     h = yf.Ticker(tw + ".TW").history(period="5d", auto_adjust=False)
     with e.begin() as x: x.execute(db.prices.insert(), [{"stock_id": tw, "date": str(h.index[-1].date()), "close": float(h["Close"].iloc[-1])}])
+print("再跑一次要一樣")
 t = time.time(); print("market", us_market.run(e), round(time.time() - t), "秒")
 d, s = us_pages.dashboard(e), us_pages.screener(e)
 print("沒抓到", d["missing"], "可疑", d["suspect"], "kb", len(json.dumps(d)) // 1024, len(json.dumps(s)) // 1024, d["fresh"])
