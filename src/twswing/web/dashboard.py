@@ -616,6 +616,14 @@ def clean(x):
     return x
 
 
+PART_NAMES = {"screener": "選股表", "revenue": "月營收", "indices": "類股指數", "us": "美股", "chips": "籌碼"}
+
+
+def part_errors(out: dict) -> list[str]:
+    """哪幾塊沒算出來（其他部分照存）。要寫進更新結果，不然網站會默默留著舊的那一塊。"""
+    return [f"市場儀表板的{PART_NAMES.get(k[:-6], k[:-6])}沒算出來：{v}" for k, v in out.items() if k.endswith("_error")]
+
+
 def build_and_store(engine, day: str | None = None) -> dict:
     from twswing.web import db
     out = clean(compute(**load(engine, day)))
@@ -626,6 +634,8 @@ def build_and_store(engine, day: str | None = None) -> dict:
         scr["computed_at"] = out["computed_at"]
         db.set_kv(engine, "screener", scr)
         print(f"選股表：{len(scr['data'])} 檔，{len(json.dumps(scr, ensure_ascii=False)) // 1024} KB", flush=True)
+    for e in part_errors(out):
+        print(e, flush=True)
     print(f"市場儀表板：{out['date']}，{len(json.dumps(out, ensure_ascii=False)) // 1024} KB", flush=True)
     return out
 
@@ -637,8 +647,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     engine = db.get_engine()
     db.init_db(engine)
-    build_and_store(engine, args.date)
-    return 0
+    return 1 if part_errors(build_and_store(engine, args.date)) else 0
 
 
 if __name__ == "__main__":

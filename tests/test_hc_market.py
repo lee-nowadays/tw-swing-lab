@@ -177,3 +177,42 @@ def test_screener_average_needs_enough_days():
     p = FS[(FS.stock_id != new) | (FS.date >= D[-49])]
     x = next(x for x in screener_rows(comp(None, prices=p)["_screener"]) if x["id"] == new)
     assert x["d20"] is not None and x["d50"] is None and x["d200"] is None
+
+
+# ---------- 市場頁有一塊沒算出來：看得到 ----------
+
+def test_failed_dashboard_part_shows_in_run_result(tmp_path, monkeypatch, capsys):
+    from twswing.web import etfthrough, stockpage
+    e = db.get_engine(f"sqlite:///{tmp_path / 'r.sqlite'}")
+    db.init_db(e)
+    day = D[-1]
+    db.set_kv(e, "tw_holidays", {"days": [], "fetched": day})
+    all_px = pd.concat([taiex(), FS])[["stock_id", "date", "open", "high", "low", "close", "volume", "turnover"]]
+    db.upsert(e, db.prices, all_px[all_px.date < day].to_dict("records"))
+    db.upsert(e, db.stocks, STOCKS.to_dict("records"))
+    monkeypatch.setattr(daily, "compute_and_store", lambda *a, **k: {"light": "green", "score": 80.0, "detail": {}})
+    monkeypatch.setattr(daily, "update_attention", lambda *a: None)
+    monkeypatch.setattr(daily, "_push", lambda *a: None)
+    monkeypatch.setattr(daily, "publish_backtest", lambda *a: None)
+    monkeypatch.setattr(etfthrough, "update", lambda *a: "")
+    monkeypatch.setattr(chips, "update", lambda *a, **k: [])
+
+    def fetch(eng, d, source, prev):
+        return sources.DayData(d, all_px[all_px.date == d], source="exchange")
+
+    def go():
+        return daily.run(day, engine=e, fetch=fetch, now=datetime(2026, 12, 18, 11, 0, tzinfo=timezone.utc))
+    assert go() == 0 and db.get_kv(e, "last_run")["errors"] == []
+
+    def boom(*a, **k):
+        raise ZeroDivisionError("壞了")
+    monkeypatch.setattr(stockpage, "screener_view", boom)
+    assert go() == 1
+    lr = db.get_kv(e, "last_run")
+    assert any("選股表" in x and "ZeroDivisionError" in x for x in lr["errors"])
+    assert any("選股表" in x for x in lr["notes"]) and lr["complete"] is False
+    assert db.get_kv(e, "freshness")["datasets"]["dashboard"]["date"] == day  # 其他部分有算好
+    # 手動重算（晚上那次）也一樣：說出哪一塊，結束代碼 1
+    monkeypatch.setattr(db, "get_engine", lambda *a: e)
+    capsys.readouterr()
+    assert dashboard.main([]) == 1 and "選股表" in capsys.readouterr().out

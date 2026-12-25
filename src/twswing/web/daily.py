@@ -556,7 +556,9 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             errors.append(f"籌碼沒抓到：{_last_line()}")
         try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
             from twswing.web import dashboard
-            dashboard_date = (dashboard.build_and_store(engine, day) or {}).get("date")
+            dash = dashboard.build_and_store(engine, day) or {}
+            dashboard_date = dash.get("date")
+            errors += dashboard.part_errors(dash)
         except Exception:  # noqa: BLE001
             print(f"市場儀表板沒算出來：{traceback.format_exc()}", flush=True)
             errors.append(f"市場儀表板沒算出來：{_last_line()}")
