@@ -1,0 +1,41 @@
+[
+  {"name": "原本登記加買進", "entries": [
+    {"id": 1, "kind": "open", "date": "2025-03-10", "shares": 2000, "price": 35},
+    {"id": 2, "kind": "buy", "date": "2026-05-06", "shares": 1000, "price": 39.5, "fee": 33}],
+   "shares": 3000, "cost": 36.511, "dividends": 0, "after": [[2000, 35], [3000, 36.511]]},
+  {"name": "轉入沒填均價：均價算不出來", "entries": [
+    {"id": 1, "kind": "open", "date": "2025-03-10", "shares": 500, "price": 22},
+    {"id": 2, "kind": "transfer_in", "date": "2026-12-01", "shares": 2000}],
+   "shares": 2500, "cost": null, "dividends": 0, "after": [[500, 22], [2500, null]]},
+  {"name": "之後改均價就又算得出來", "entries": [
+    {"id": 1, "kind": "open", "date": "2025-03-10", "shares": 500, "price": 22},
+    {"id": 2, "kind": "transfer_in", "date": "2026-12-01", "shares": 2000},
+    {"id": 3, "kind": "cost_adjust", "date": "2026-12-02", "price": 21.5}],
+   "shares": 2500, "cost": 21.5, "dividends": 0, "after": [[500, 22], [2500, null], [2500, 21.5]]},
+  {"name": "配股、分割、配息、賣出", "entries": [
+    {"id": 1, "kind": "open", "date": "2025-01-02", "shares": 1000, "price": 100},
+    {"id": 2, "kind": "stock_dividend", "date": "2025-08-01", "shares": 100},
+    {"id": 3, "kind": "cash_dividend", "date": "2025-08-01", "amount": 1500.5},
+    {"id": 4, "kind": "split", "date": "2025-09-01", "shares": 1100},
+    {"id": 5, "kind": "sell", "date": "2025-10-01", "shares": 200, "price": 60}],
+   "shares": 2000, "cost": 45.454545, "dividends": 1500.5, "after": [[1000, 100], [1100, 90.909091], [1100, 90.909091], [2200, 45.454545], [2000, 45.454545]]},
+  {"name": "照券商改之後，補記更早的買進不會動到現在的數字；登記的一律最前面", "entries": [
+    {"id": 1, "kind": "open", "date": "2026-06-01", "shares": 1000, "price": 50},
+    {"id": 2, "kind": "match", "date": "2026-07-01", "shares": 1480, "price": 48.25},
+    {"id": 3, "kind": "buy", "date": "2026-05-01", "shares": 300, "price": 40}],
+   "shares": 1480, "cost": 48.25, "dividends": 0, "after": [[1000, 50], [1300, 47.692308], [1480, 48.25]]},
+  {"name": "同一天照輸入順序", "entries": [
+    {"id": 3, "kind": "sell", "date": "2026-07-01", "shares": 1500},
+    {"id": 1, "kind": "open", "date": "2026-06-01", "shares": 1000, "price": 50},
+    {"id": 2, "kind": "buy", "date": "2026-07-01", "shares": 1000, "price": 60}],
+   "shares": 500, "cost": 55, "dividends": 0, "after": [[1000, 50], [2000, 55], [500, 55]]},
+  {"name": "賣超過", "error": true, "entries": [
+    {"id": 1, "kind": "open", "date": "2026-06-01", "shares": 1000, "price": 50},
+    {"id": 2, "kind": "sell", "date": "2026-07-01", "shares": 1001}]},
+  {"name": "買進沒有股數", "error": true, "entries": [
+    {"id": 1, "kind": "open", "date": "2026-06-01", "shares": 1000, "price": 50},
+    {"id": 2, "kind": "buy", "date": "2026-07-01", "shares": 0, "price": 10}]},
+  {"name": "照券商改沒填均價", "error": true, "entries": [
+    {"id": 1, "kind": "open", "date": "2026-06-01", "shares": 1000, "price": 50},
+    {"id": 2, "kind": "match", "date": "2026-07-01", "shares": 900}]}
+]

@@ -1,0 +1,52 @@
+<!-- 一筆賣出：結果，和刪掉（記錯時） -->
+<template>
+  <div class="big num" :class="sign(t.pnl == null ? null : Math.round(t.pnl))">{{ t.pnl == null ? "賺賠算不出來" : signedMoney(t.pnl, m) }}</div>
+  <div class="facts3">
+    <div v-for="[name, value] in facts" :key="name" class="stat"><i>{{ name }}</i><b class="num">{{ value }}</b></div>
+  </div>
+  <p v-if="err" class="error" role="alert">{{ err }}</p>
+  <div class="end"><NButton :loading="busy" @click="del">刪掉這筆賣出</NButton></div>
+</template>
+
+<script setup>
+import { computed, inject, ref } from "vue";
+import { NButton, useDialog } from "naive-ui";
+import { price, sign } from "../../api.js";
+import { ask } from "../../ask.js";
+import { moneyIn, sharesText, signedMoney } from "../../holdings.js";
+import { day, label, nowText, unitOf } from "../../record.js";
+import { failText, undoSale } from "../../sell.js";
+
+const props = defineProps({ t: { type: Object, required: true } });
+const emit = defineEmits(["close"]);
+const book = inject("book"), say = inject("say"), askBack = inject("askBack"), dialog = useDialog();
+const t = props.t, m = unitOf(t.stock_id), busy = ref(false), err = ref("");
+const facts = computed(() => [["賣出日期", day(t.sold_on)], ["股數", sharesText(t.shares)], ["費用和稅", moneyIn(t.fees, m)], ["均價", price(t.cost)], ["成交價", price(t.price)], ["買進日期", day(t.bought_on)]]);
+// 刪掉之後會放回幾股：寫在明細裡、後來又照券商改過的，持倉不會變
+function back() {
+  for (const h of book.rows.value.filter((x) => x.stock_id === t.stock_id)) {
+    const entries = book.logs[h.id]?.entries || [], e = entries.find((x) => x.trade_id === t.id);
+    if (!e) continue;
+    try { return book.tryIt({ h, entries }, { kind: "drop", id: e.id }).h.shares - h.shares; } catch { return t.shares; }
+  }
+  return t.shares;
+}
+async function del() {
+  const n = back();
+  if (!(await ask(dialog, `刪掉 ${label(t)} ${day(t.sold_on)} 這筆賣出？${n ? `${sharesText(n)}會放回持倉。` : "後來照券商改過，持倉不會變。"}`, { yes: "刪掉", danger: true }))) return;
+  busy.value = true;
+  err.value = "";
+  try {
+    const r = await undoSale(t);
+    await book.reload();
+    const h = book.held({ stock_id: t.stock_id });
+    say(`${r.text}${h ? `${label(h)} ${nowText(book.snap(h))}` : ""}`);
+    emit("close");
+    askBack(t);
+  } catch (e) {
+    err.value = failText(e, "沒刪成功");
+    if (e.unsure) await book.reload();
+  }
+  busy.value = false;
+}
+</script>

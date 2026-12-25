@@ -3,7 +3,9 @@
 <template>
   <div class="f" v-bind="enter">
     <!-- 錯誤寫在標題那一行：不多一行字，按「存」的時候按鈕才不會往下跑、按不到 -->
-    <span :class="{ bad }">{{ label }}{{ bad ? "：看不懂" : "" }}</span>
+    <span :class="{ bad: bad || (!modelValue && must) }">{{ label }}{{ bad ? "：看不懂" : !modelValue && must ? `：${must}` : "" }}</span>
+    <!-- 常用的幾個日期，按了直接填 -->
+    <span v-if="days.length" class="chips"><button v-for="[name, d] in days" :key="name" type="button" class="chip" :aria-pressed="modelValue === d" @click="pick(d)">{{ name }}</button></span>
     <NInput :value="text" placeholder="例如 20251224" :status="bad ? 'error' : undefined"
       :input-props="{ inputmode: 'numeric', 'aria-label': label, autocomplete: 'off', enterkeyhint: 'done' }"
       @update:value="typed" @blur="leave" @keyup.enter="leave">
@@ -29,7 +31,9 @@ import { parseDay, ymdLocal } from "../dates.js";
 import { todayTaipei } from "../when.js";
 import { selectOnEnter } from "../fields.js";
 
-const props = defineProps({ modelValue: { type: String, default: null }, label: { type: String, default: "日期" } });
+const props = defineProps({ modelValue: { type: String, default: null }, label: { type: String, default: "日期" },
+  must: { type: String, default: "" }, // 空白時要說的話（按了「存」才給）
+  days: { type: Array, default: () => [] } }); // days：[["今天", "2026-12-25"], …]
 const emit = defineEmits(["update:modelValue"]);
 const show = (v) => (v ? String(v).slice(0, 10).replaceAll("-", "/") : "");
 const text = ref(show(props.modelValue));

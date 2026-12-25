@@ -109,13 +109,15 @@ test("持倉總額：沒填均價的要說；全部缺價不寫 NT$ 0；現價�
 });
 
 test("持倉頁的接線：存停損價用最新的股數、讀不到有再試一次、草稿放在元件外面、不用瀏覽器原生提示", () => {
-  const led = read("components/HoldingLedger.vue"), view = read("views/HoldingsView.vue");
-  const stop = led.slice(led.indexOf("const saveStop"), led.indexOf("// 改一筆明細"));
-  assert.match(stop, /readNow\("\/holdings"\)/);
-  assert.doesNotMatch(stop, /props\.holding\.(shares|cost)/);
-  assert.match(led, /<script>[\s\S]*const drafts = /);
-  assert.match(view, /<script>[\s\S]*const addOpen = ref\(false\)/);
-  for (const v of [led, view]) { assert.match(v, /再試一次/); assert.match(v, /trackEditing\(/); }
+  const view = read("views/HoldingsView.vue"), writes = read("sell.js"), panel = read("components/holdings/StockPanel.vue"), flow = read("flow.js");
+  const stop = writes.slice(writes.indexOf("export async function putStop"), writes.indexOf("export const delHolding"));
+  assert.match(stop, /await rowOf\(id\)/); // 股數、均價照剛重讀的那一列
+  assert.match(writes, /const rowOf = async \(id\) => \(await readNow\("\/holdings"\)\)/);
+  assert.match(flow, /^export const drafts = reactive/m);
+  assert.match(flow, /^export const flow = reactive/m);
+  for (const v of [panel, view]) assert.match(v, /再試一次/);
+  assert.match(view, /trackEditing\(/);
   assert.doesNotMatch(view, /<StockPicker[^>]*required/);
-  assert.match(view, /已到你設的停損價/);
+  assert.match(read("record.js"), /已到你設的停損價/);
+  assert.match(view, /todos\(/);
 });

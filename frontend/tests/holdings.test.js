@@ -78,11 +78,15 @@ test("日期欄打字：各種寫法都認得，看不懂或未來的不收（12
 test("持倉頁（12/24）：改股數和均價不用選種類、日期欄都有標題能打字、沒有唯讀的日期欄", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
-  const led = read("components/HoldingLedger.vue"), view = read("views/HoldingsView.vue");
-  assert.match(led, /mode: "match"/); // 12/25：草稿搬到元件外面，預設還是先開「改股數均價」
-  assert.match(led, /\/match`/);
-  for (const v of [led, view]) { assert.doesNotMatch(v, /input-readonly/); assert.doesNotMatch(v, /<NDatePicker/); }
-  for (const t of (led + view).match(/<DateField [^>]*>/g)) assert.match(t, / label="[^"]+"/);
+  // 12/25 改成「記一筆」：第一步就有「和券商數字不一樣」，帶著現在的股數和均價
+  const { ASK, MAIN } = await import("../src/record.js");
+  assert.ok(MAIN.includes("match") && ASK.match.shares && ASK.match.price);
+  assert.match(read("sell.js"), /\/match`/);
+  const all = read("components/holdings/RecordForm.vue") + read("components/holdings/EntryEdit.vue");
+  assert.doesNotMatch(all, /input-readonly|<NDatePicker/);
+  const fields = all.match(/<DateField [^\n]*/g);
+  assert.equal(fields.length, 3);
+  for (const t of fields) assert.match(t, / :?label="[^"]+"/);
 });
 
 test("點進欄位就全選，已經在裡面再點一次不選（12/24）", async () => {
