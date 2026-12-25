@@ -499,11 +499,13 @@ def us_view(us, taiex, panel) -> dict:
         if t not in px:
             continue
         p = px[t].dropna()
-        ma = p.rolling(200).mean()
+        # 200 日線和今天頁的規則同一個算法：收盤價，不還原股息；報酬、波動、回落用還原價
+        pc = us[us["stock_id"] == t].set_index("date")["close"].sort_index().reindex(p.index)
+        ma = pc.rolling(200).mean()
         lr = np.log(p / p.shift(1))
         out[t] = {
-            "close": series(p, 2), "ma200": series(ma, 2),
-            "dist200": r((p.iloc[-1] / ma.iloc[-1] - 1) * 100, 2),
+            "close": series(pc, 2), "ma200": series(ma, 2),
+            "dist200": r((pc.iloc[-1] / ma.iloc[-1] - 1) * 100, 2),
             "slope200": r((ma.iloc[-1] / ma.iloc[-21] - 1) * 100, 2),
             "dd": series((p / p.rolling(252, min_periods=1).max() - 1) * 100, 1),
             "vol20": r(lr.iloc[-20:].std() * np.sqrt(252) * 100, 1),

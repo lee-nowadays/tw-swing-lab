@@ -73,3 +73,19 @@ def test_credit_day_missing_one_market_is_fetched_again(tmp_path, monkeypatch):
     n = len(calls)
     chips.update(e, days, NS(json=lambda u: []), verbose=False)
     assert calls[n:] == []  # 收齊了就不再重抓
+
+
+# ---------- 美股：跟規則同一個算法 ----------
+
+def test_us_distance_matches_the_rule():
+    rng = np.random.default_rng(5)
+    close = 400 * np.cumprod(1 + rng.normal(0.0005, 0.01, len(D)))
+    adj = close * np.where(np.arange(len(D)) < len(D) - 60, 0.99, 1.0)  # 中間配過一次息
+    us = pd.concat([pd.DataFrame({"stock_id": t, "date": D, "close": close, "adj_close": adj}) for t in ("QQQ", "SPY")])
+    panel = NS(dates=D, open=pd.DataFrame({"TAIEX": np.linspace(1, 2, len(D))}, index=D),
+               market=pd.Series(np.linspace(1, 2, len(D)), index=D))
+    q = dashboard.us_view(us, None, panel)["QQQ"]
+    rule = us_daily.compute(us.pivot(index="date", columns="stock_id", values="close"))[-1]["detail"]
+    assert q["dist200"] == pytest.approx(rule["dist"] * 100, abs=0.011)
+    assert q["close"][-1] == rule["qqq"] and q["ma200"][-1] == rule["ma200"]
+    assert q["ret5"] == round((adj[-1] / adj[-6] - 1) * 100, 2)  # 報酬照舊用含息的
