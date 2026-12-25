@@ -129,7 +129,7 @@ const has = (k) => ({ shares: !["cost_adjust", "cash_dividend"].includes(k), pri
 const tw = computed(() => !isUs(props.holding.stock_id));
 const unit = computed(() => (tw.value ? "元" : "美元"));
 const amountText = (e) => {
-  if (e.kind === "cash_dividend") return `${isUs(props.holding.stock_id) ? "US$" : "NT$"}${money(e.amount)}`;
+  if (e.kind === "cash_dividend") return moneyIn(e.amount, isUs(props.holding.stock_id) ? "US$" : "NT$");
   if (e.kind === "cost_adjust") return `改成 ${price(e.price)}`;
   if (e.kind === "match") return `改成 ${money(e.shares)} 股 @ ${price(e.price)}`;
   const n = `${e.kind === "sell" ? "−" : "+"}${money(e.shares)} 股`;

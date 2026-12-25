@@ -76,8 +76,13 @@ export function signedMoney(x, unit = "NT$") {
   const v = Math.round(x);
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${unit}${Math.abs(v).toLocaleString("zh-TW")}`;
 }
+// 美元寫到分：配息常常只有幾毛，四捨五入會變成 US$0
 export function moneyIn(x, unit = "NT$") {
   if (x == null) return "—";
+  if (unit === "US$") {
+    const c = Math.round(x * 100) / 100;
+    return `${unit}${c.toLocaleString("zh-TW", { minimumFractionDigits: Number.isInteger(c) ? 0 : 2 })}`;
+  }
   return `${unit}${Math.round(x).toLocaleString("zh-TW")}`;
 }
 
