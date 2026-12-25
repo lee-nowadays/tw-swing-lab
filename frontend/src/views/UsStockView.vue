@@ -62,15 +62,16 @@
 
         <div v-if="D.fin" class="card">
           <div class="chead"><h3>季財報<span class="muted small">（{{ quarterText(D.fin.q.at(-1).end) }}）</span></h3></div>
+          <p v-if="D.fin.old" class="stale-line">這一季已經有點久了，公司可能公布了更新的，Yahoo 還沒補上。</p>
           <p v-for="x in finText(D.fin)" :key="x" class="finline">{{ x }}</p>
           <table class="fin">
             <thead><tr><th>季別</th><th>營收（億{{ ccyText(D.fin.ccy) }}）</th><th v-if="D.fin.ccy === 'USD'" class="r">每股盈餘</th></tr></thead>
             <tbody><tr v-for="x in [...D.fin.q].reverse()" :key="x.end">
               <td>{{ quarterText(x.end) }}</td>
-              <td><span class="bar"><i :style="{ width: `${finWidth(x.rev)}%` }" /></span><span class="num">{{ inYi(x.rev) }}</span></td>
+              <td><div class="rev"><span class="bar"><i :style="{ width: `${finWidth(x.rev)}%` }" /></span><span class="num">{{ inYi(x.rev) }}</span></div></td>
               <td v-if="D.fin.ccy === 'USD'" class="r num">{{ N(x.eps, 2) }}</td></tr></tbody>
           </table>
-          <p class="muted small finnote">Yahoo 整理的公司季報，新的一季公布後通常隔一兩天更新；缺的寫「—」。{{ D.fin.ccy === "USD" ? "每股盈餘是美元，含股票選擇權稀釋。" : `這家用${ccyText(D.fin.ccy)}記帳，每股盈餘換算不確定，先不列。` }}</p>
+          <p class="muted small finnote">Yahoo 整理的公司季報，有時比公司公布晚好幾週；缺的寫「—」。{{ D.fin.ccy === "USD" ? "每股盈餘是美元，含股票選擇權稀釋。" : `這家用${ccyText(D.fin.ccy)}記帳，每股盈餘換算不確定，先不列。` }}</p>
         </div>
 
         <details class="card morebox" @toggle="more = $event.target.open">
