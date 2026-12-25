@@ -127,12 +127,12 @@
       </div>
       <details class="card biases"><summary>這些數字和標籤怎麼看</summary>
         <p class="muted">每年平均：左邊是拿來找規則的那段過去，右邊是 2022 年以後、拿來驗證的那段。最上面那張表 2022 後的數字是從 2015 年一路跑下來的，這張是 2022 年起用新資金重跑，所以同一個型態兩邊不一樣。</p>
-        <p class="muted">{{ src.portfolios }}標籤：長期＝一直拿著、不看訊號；量化＝照規則買賣。規則＝網站每天照算，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，期滿過前瞻檢查才談真錢；基準＝只拿來比；移除＝每天不算；研究中＝1 月才跑。</p>
+        <p class="muted">{{ src.portfolios }}標籤：長期＝一直拿著、不看訊號；量化＝照規則買賣。規則＝網站每天照算，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，期滿過前瞻檢查才談真錢；基準＝只拿來比；移除＝每天不算。</p>
         <template v-for="(p, k) in shownPatterns" :key="k"><p v-if="(p.status_reasons || []).length" class="muted">{{ p.name }}：{{ p.status_reasons.join("；") }}。</p></template>
         <p v-if="removedNames.length" class="muted">已移除（每天不算）：{{ removedNames.join("、") }}。</p>
       </details>
     </section>
-    <!-- 你不在時兩位代定的研究設定。1 月才上線的、GitHub 書籤、QQQ 有沒有照做不列在網站上，全文在 docs/decided-settings.md -->
+    <!-- 你不在時兩位代定的研究設定。1 月才上線的、GitHub 書籤、股息修正版、歷史價格、QQQ 有沒有照做不列在網站上，全文在 docs/decided-settings.md -->
     <details v-if="otherDecisions.length" class="card decide-all">
       <summary class="muted">兩位 AI 審查角色代定的研究設定（{{ otherDecisions.length }} 項，只用在模擬）</summary>
       <dl>
@@ -212,19 +212,20 @@ const patsWith = (st) => Object.values(shownPatterns.value).filter((p) => status
 const liveNames = computed(() => patsWith("live").map((p) => p.name));
 const paperPats = computed(() => patsWith("paper"));
 const removedNames = computed(() => (d.value?.removed_patterns || []).map((p) => p.name));
-// 研究中、1 月才跑的（台股營收加速 S4、美股多資產輪動 U1）：後端 siteinfo.research_rows
+// 研究中、還沒有結論的：後端 siteinfo.research_rows（現在沒有）
 const research = computed(() => d.value?.research || []);
 const usResearch = computed(() => us.value?.research || []);
 const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
 // 三套數字的來源（後端 siteinfo.number_sources）：回測＝修正前的算法；對照組合＝只供對照，不是實驗成績
 const src = computed(() => ({
-  backtest: d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。",
+  backtest: d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，重新驗證過才會更新。",
   portfolios: d.value?.sources?.portfolios?.text || "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。",
 }));
 // 「七成照規則、三成 0050」：模擬帳戶拿掉了，回測數字（plans.json）留成核心加衛星旁邊的對照線
 const refLine = computed(() => plansJson.plans?.seventy || null);
-// 不列：今天頁那兩項、1 月才上線的（LATER_KEYS）、GitHub 書籤（b2）、QQQ 有沒有照做（b6，使用者 12/22：不要問）
-const HIDDEN = [...TODAY_KEYS, ...LATER_KEYS, "b2", "b6"];
+// 不列：今天頁那兩項、1 月才上線的（LATER_KEYS）、GitHub 書籤（b2）、股息修正版（b3，早就上線）、
+// 歷史價格（b4，改成每週自動下載）、QQQ 有沒有照做（b6，使用者 12/22：不要問）
+const HIDDEN = [...TODAY_KEYS, ...LATER_KEYS, "b2", "b3", "b4", "b6"];
 const otherDecisions = computed(() => decisionsView(d.value?.decisions).items.filter((x) => !HIDDEN.includes(x.key)));
 // 規則和一直拿 0050 排最前面，其他照後端的順序
 const FIRST = ["etf", "hold_0050"];

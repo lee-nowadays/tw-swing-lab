@@ -6,6 +6,8 @@
     <template v-else-if="name === 'settings'"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></template>
     <template v-else-if="name === 'calendar'"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></template>
     <template v-else-if="name === 'plus'"><path d="M12 5v14M5 12h14" /></template>
+    <template v-else-if="name === 'close'"><path d="M6 6l12 12M18 6L6 18" /></template>
+    <template v-else-if="name === 'back'"><path d="M15 5l-7 7 7 7" /></template>
     <template v-else-if="name === 'chart'"><path d="M3 20h18M6 16l4-5 3 3 5-7" /></template>
   </svg>
 </template>

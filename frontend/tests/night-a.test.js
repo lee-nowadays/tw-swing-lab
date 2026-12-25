@@ -67,7 +67,7 @@ test("resolveStock：代號不分大小寫和全形、名稱要完全一樣，�
 test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到照說；重讀也失敗就說不確定，不說沒存成功", async () => {
   let shares = 1000;
   const trades = [];
-  const sell = { holdingId: 1, stockId: "0056", shares: 300, price: 36, soldOn: "2026-12-16", held: 1000 };
+  const sell = { holdingId: 1, stockId: "0056", shares: 300, price: 36, soldOn: "2026-12-16", known: new Set([1]) };
   let lost = true, down = false;
   const calls = fakeApi((m, p, b) => {
     if (down) return new TypeError("Failed to fetch");
@@ -78,16 +78,15 @@ test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到�
     return p === "/holdings" ? [{ id: 1, stock_id: "0056", shares }] : trades;
   });
   const r = await recordSale(sell);
-  assert.equal(r.left, 700);
-  assert.match(r.text, /^記好了：這筆賠 NT\$50（.*）。還剩 700 股$/);
+  assert.deepEqual(r, { pnl: -50, market: "tw", left: 700 });
   assert.equal(calls.filter((x) => x.startsWith("POST")).length, 1);
   // 網站有回話（4xx）：照它說的講，不說連不上
   await assert.rejects(sendOnce(async () => { throw Object.assign(new Error("最多只有 500 股"), { status: 422 }); }, () => assert.fail("不用重讀")), /最多只有 500 股/);
   lost = false; // 這次真的沒存到
-  const e1 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
+  const e1 = await recordSale({ ...sell, known: new Set([1, 9]) }).catch((e) => e);
   assert.equal(failText(e1), "沒存成功：網站後端沒回應，等一下再試");
   down = true;
-  const e2 = await recordSale({ ...sell, held: 700 }).catch((e) => e);
+  const e2 = await recordSale({ ...sell, known: new Set([1, 9]) }).catch((e) => e);
   assert.match(failText(e2), /不確定有沒有存到/);
   assert.doesNotMatch(failText(e2), /沒存成功/);
   assert.equal(await sendOnce(async () => "好", () => assert.fail("成功就不用重讀")), "好");
@@ -109,13 +108,15 @@ test("持倉總額：沒填均價的要說；全部缺價不寫 NT$ 0；現價�
 });
 
 test("持倉頁的接線：存停損價用最新的股數、讀不到有再試一次、草稿放在元件外面、不用瀏覽器原生提示", () => {
-  const led = read("components/HoldingLedger.vue"), view = read("views/HoldingsView.vue");
-  const stop = led.slice(led.indexOf("const saveStop"), led.indexOf("// 改一筆明細"));
-  assert.match(stop, /readNow\("\/holdings"\)/);
-  assert.doesNotMatch(stop, /props\.holding\.(shares|cost)/);
-  assert.match(led, /<script>[\s\S]*const drafts = /);
-  assert.match(view, /<script>[\s\S]*const addOpen = ref\(false\)/);
-  for (const v of [led, view]) { assert.match(v, /再試一次/); assert.match(v, /trackEditing\(/); }
+  const view = read("views/HoldingsView.vue"), writes = read("sell.js"), panel = read("components/holdings/StockPanel.vue"), flow = read("flow.js");
+  const stop = writes.slice(writes.indexOf("export async function putStop"), writes.indexOf("export const delHolding"));
+  assert.match(stop, /await rowOf\(id\)/); // 股數、均價照剛重讀的那一列
+  assert.match(writes, /const rowOf = async \(id\) => \(await readNow\("\/holdings"\)\)/);
+  assert.match(flow, /^export const drafts = reactive/m);
+  assert.match(flow, /^export const flow = reactive/m);
+  for (const v of [panel, view]) assert.match(v, /再試一次/);
+  assert.match(view, /trackEditing\(/);
   assert.doesNotMatch(view, /<StockPicker[^>]*required/);
-  assert.match(view, /已到你設的停損價/);
+  assert.match(read("record.js"), /已到你設的停損價/);
+  assert.match(view, /todos\(/);
 });

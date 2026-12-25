@@ -15,9 +15,9 @@
 |---|---|---|
 | 大盤強弱 | 加權趨勢（200／50 日線）、普通股站上 200 日線的比例與其動能、成交值 5,000 萬以上個股多頭排列的比例，合成 0～100 分 | `analysis/regime.py` |
 | ETF 換檔規則 | 在 2015–2021 年找報酬最高的規則，2022 年後驗證；目前是「加權站上 200 日線（上下 2% 緩衝）拿 00631L，跌破換 0050」 | `analysis/etf.py` |
-| 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、6 個月期限）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著，法人之後用同參數重驗）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
+| 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、12 個月期限，到 2027-12-17）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著；法人 12/23 用同參數重驗過，還是沒過）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
 
-回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在下載完整資料後自動跑）。
+回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在手動下載完整資料後自動跑；main 上只算不存，網站的回測數字先凍結，要換見 [docs/revalidate-2027-01.md](docs/revalidate-2027-01.md)）。
 
 舊的策略模擬交易系統已在 2026-12-17 停止，規則與結果記錄在 [archive/STRATEGY_RECORD.md](archive/STRATEGY_RECORD.md)。
 
@@ -40,7 +40,7 @@
 | 資料 | 來源（FinMind 資料集） | 範圍 |
 |---|---|---|
 | 股票清單、下市櫃名單、交易日曆 | TaiwanStockInfo、TaiwanStockDelisting、TaiwanStockTradingDate | 全部 |
-| 日K（含加權指數 TAIEX、0050） | TaiwanStockPrice | 2015 年後曾上市櫃的普通股（含已下市） |
+| 日K（含加權指數 TAIEX、0050、00631L） | TaiwanStockPrice | 2015 年後曾上市櫃的普通股（含已下市） |
 | 除權息、減資、分割與面額變更 | TaiwanStockDividendResult 等 | 曾進入成交值前 200 名的股票 |
 | 三大法人買賣超 | TaiwanStockInstitutionalInvestorsBuySell | 曾進入成交值前 200 名的股票 |
 | 月營收 | TaiwanStockMonthRevenue | 曾進入成交值前 200 名的股票 |
@@ -63,17 +63,16 @@ copy .env.example .env      # 用記事本打開 .env，填入 FINMIND_TOKEN
 |---|---|
 | `python -m twswing.data.download` | 下載完整資料庫到 `data/twswing.sqlite`（免費會員每小時 600 次，第一次約 6～7 小時；可以中斷，重跑會從斷點繼續） |
 | `python -m twswing.data.download --stocks 2330,2317` | 只抓指定股票（測試用） |
-| `python -m twswing.data.market` | 重抓 `data/market/` 的小份資料（約 12 次查詢） |
-| `python -m twswing.data.market --build-db data\market.sqlite` | 用 `data/market/` 的 CSV 建小資料庫 |
+| `python -m twswing.data.download --check` | 不下載，只看資料庫有沒有整套抓完 |
 | `python -m pytest` | 跑測試 |
 
 ## 在 GitHub 上下載（不用開電腦）
 
-到 repo 的 **Actions → 下載資料 → Run workflow** 按下去。沒有排程，只在你按的時候跑。
+到 repo 的 **Actions → 下載資料 → Run workflow** 按下去。平常不用按：每週日 02:00 和 09:00（台灣時間）會自動補抓，第一次通常抓不完，第二次接著抓完、上傳；第二次也沒抓完才會變紅。
 
 - repo 是公開的，Artifacts 任何人都能下載，而 FinMind 的資料不得轉散布，所以資料庫一律加密：先在 **Settings → Secrets and variables → Actions** 加一個 secret `DB_ZIP_PASSWORD`（自己設的密碼），沒有它就不會產生下載檔。
-- 什麼都不勾：把已存好的資料庫加密壓縮，幾分鐘就好。那次執行頁面最下面的 **Artifacts** 有 `twswing-sqlite-encrypted`，保留 30 天；用 7-Zip 輸入同一個密碼解壓縮到 `data\`。
-- 勾「補抓新資料」：先用 `FINMIND_TOKEN` 補抓到最新再壓縮，補幾天的資料可能要好幾個小時；GitHub 一次最多跑 6 小時，摘要寫「還沒抓完」時再按一次（同樣勾補抓），會從斷點接著抓。
+- 什麼都不勾：把已存好的資料庫加密壓縮，幾分鐘就好；還沒整套抓完的不會壓縮，會請你改勾「補抓新資料」。那次執行頁面最下面的 **Artifacts** 有 `twswing-sqlite-encrypted`，保留 90 天；用 7-Zip 輸入同一個密碼解壓縮到 `data\`。
+- 勾「補抓新資料」：先用 `FINMIND_TOKEN` 補抓到最新再壓縮，有新的交易日就要六七個小時；GitHub 一次最多跑 6 小時，摘要寫「還沒抓完」時再按一次（同樣勾補抓），會從斷點接著抓。
 - 勾「從頭重抓」：不接上次的進度，約 6～7 小時，要按兩次。
 
 FinMind 的資料依其服務條款不得轉散布：repo 是公開的，資料庫不要直接放進 repo，下載檔一律加密。

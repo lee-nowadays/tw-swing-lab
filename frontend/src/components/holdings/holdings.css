@@ -1,0 +1,157 @@
+/* 持倉頁（使用者 12/25 選的「記一筆」）。清單、面板、確認視窗外的都用這一份，所以都寫在 .hold 底下 */
+.hold p { margin: 0; } .hold i { font-style: normal; }
+.hold button:not(.n-button) { border: 0; border-radius: 0; background: none; padding: 0; text-align: left; touch-action: manipulation; }
+.hold button:not(.n-button):active { transform: none; }
+.hold .num { white-space: nowrap; }
+.hold .warn, .hold p.warn { color: var(--warn); }
+.hold .full { grid-column: span 2; }
+.hold .grow { flex: 1; }
+.hold .quiet.quiet { color: var(--muted); }
+.hold .r { text-align: right; }
+.hold .lab { color: var(--muted); font-size: var(--fs-micro); margin-right: 4px; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.locked { overflow: hidden; }
+
+/* 整頁：手機一欄＋下面固定的按鈕；電腦（1200 以上）左邊看、右邊記 */
+.hold .content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.hold .card { margin: 0; }
+.hold .bar { position: fixed; z-index: 9; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--line); }
+.hold .bar .n-button { display: flex; width: 100%; max-width: 560px; height: 52px; margin: 0 auto; font-size: var(--fs-title); font-weight: 600; }
+.hold .foot { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin: -6px 4px 0; }
+.hold .foot.error { color: var(--warn); }
+@media (min-width: 900px) { .hold .bar { left: 72px; bottom: 0; } }
+@media (max-width: 1199px) { .hold.page { padding-bottom: 72px; } }
+@media (min-width: 1200px) {
+  .hold.page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+  .hold .side { position: sticky; top: 64px; max-height: calc(100vh - 84px); overflow-y: auto; min-height: 520px; }
+}
+
+/* 總額 */
+.hold .totals { display: grid; gap: 16px; }
+.hold .tot { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(max-content, 1fr); gap: 6px 16px; align-content: start; }
+.hold .tot + .tot { border-top: 1px solid var(--line); padding-top: 14px; }
+.hold .tot > .full { width: 0; min-width: 100%; } /* 整列的（市值、說明）不要把右邊那欄撐寬 */
+.hold .stat i { display: block; color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
+.hold .stat b { font-size: var(--fs-title); line-height: 24px; font-weight: 600; }
+.hold .stat.big b { font-size: 28px; line-height: 34px; }
+@media (max-width: 374px) { .hold .tot .stat:not(.big) b { font-size: var(--fs-body); } } /* 很窄的手機：八位數的成本不能超出卡片 */
+@media (min-width: 760px) {
+  .hold .totals.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hold .totals.pair .tot + .tot { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 16px; }
+  .hold .totals:not(.pair) .tot { grid-template-columns: 1.4fr 1.4fr 1fr; align-items: end; } .hold .totals:not(.pair) .stat.full { grid-column: auto; } .hold .totals:not(.pair) p.full { grid-column: span 3; }
+}
+
+/* 要看一下的事 */
+.hold .todo { background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: var(--r-card); padding: 4px 8px 4px 14px; }
+.hold .todo > div { display: flex; gap: 8px; align-items: center; min-height: 56px; padding: 6px 0; } .hold .todo > div > div { flex: 1; min-width: 0; }
+.hold .todo > div + div { border-top: 1px solid var(--line); }
+.hold .todo .n-button { flex: none; padding: 0 13px; }
+.hold .todo p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hold .todo p + p { white-space: normal; font-size: var(--fs-small); line-height: 18px; }
+
+/* 每一檔：左邊點了看這檔，右邊「記」 */
+.hold .list, .hold .logs { padding: 0; overflow: hidden; }
+.hold .stock { display: grid; grid-template-columns: minmax(0, 1fr) 48px; }
+.hold .stock + .stock { border-top: 1px solid var(--line); }
+.hold button.see { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 0 10px; padding: 8px 10px 8px 14px; align-content: center; font-size: 14px; line-height: 19px; }
+.hold .see .id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); line-height: 21px; }
+.hold .see .id span { color: var(--muted); margin-left: 6px; }
+.hold .see .pnl { grid-area: 1 / 2; font-size: var(--fs-body); line-height: 21px; font-weight: 600; } .hold .see .ret { grid-area: 2 / 2; }
+.hold .see .mid { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 0 10px; } .hold .see .flag { font-size: var(--fs-small); white-space: nowrap; }
+.hold .see .facts { grid-area: 3 / 1 / 4 / 3; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: var(--fs-small); line-height: 18px; }
+.hold .see .old { grid-area: 4 / 1 / 5 / 3; }
+.hold button.does { min-height: 44px; border-left: 1px solid var(--line); text-align: center; color: var(--accent); font-weight: 600; }
+.hold .cols { display: none; }
+@media (min-width: 760px) {
+  .hold .stock, .hold .cols { grid-template-columns: minmax(0, 1fr) 60px; }
+  .hold button.see, .hold .cols > div { display: grid; grid-template-columns: minmax(110px, 2.2fr) minmax(50px, .8fr) minmax(50px, .8fr) minmax(50px, .8fr) minmax(94px, 1.3fr) minmax(80px, 1.1fr) minmax(54px, .7fr); gap: 0 8px; font-size: 14px; }
+  .hold button.see { position: relative; min-height: 48px; padding: 8px 10px 8px 16px; align-items: center; }
+  .hold .cols { display: grid; border-bottom: 1px solid var(--line); color: var(--muted); }
+  .hold .cols > div { padding: 8px 10px 8px 16px; font-size: var(--fs-micro); text-align: right; } .hold .cols span:first-child { text-align: left; }
+  .hold .see .facts, .hold .see .mid { display: contents; } .hold .see .facts > span { font-size: 14px; text-align: right; }
+  .hold .see .lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hold .see .val { grid-area: 1 / 5; text-align: right; } .hold .see .pnl { grid-area: 1 / 6; } .hold .see .ret { grid-area: 1 / 7; }
+  .hold .see .flag { grid-area: 2 / 1 / 3 / 8; } .hold .see .old { grid-area: 3 / 1 / 4 / 8; }
+  .hold .see .facts > :nth-child(1) { grid-area: 1 / 2; } .hold .see .facts > :nth-child(2) { grid-area: 1 / 3; } .hold .see .facts > :nth-child(3) { grid-area: 1 / 4; }
+  .hold button.does { border-left: 0; }
+}
+@media (hover: hover) { .hold button:is(.see, .does, .log, .pick, .what, .more):hover { background-color: rgba(255, 255, 255, 0.04); } }
+
+/* 一筆一筆的紀錄 */
+.hold .feedhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 8px 4px; }
+.hold .feedhead + .foot { margin: 0 4px 10px; }
+.hold h2 { font-size: var(--fs-title); line-height: 24px; color: var(--text); margin: 0; letter-spacing: 0; }
+.hold button.log { display: block; width: 100%; padding: 9px 14px; } .hold .log > span { display: flex; justify-content: space-between; gap: 10px; } .hold .log .r { flex: none; }
+.hold .log + .log { border-top: 1px solid var(--line); }
+.hold .log .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hold .log .t b { margin-right: 8px; } .hold .log .t i { color: var(--muted); margin-left: 6px; }
+.hold .log b { font-weight: 600; }
+.hold .log .subs { color: var(--muted); font-size: var(--fs-small); line-height: 18px; flex-wrap: wrap; gap: 0 10px; }
+.hold .log .subs > :first-child { white-space: normal; } .hold .log .subs .r { margin-left: auto; } /* 窄的手機放不下就換行，賣出價和費用不能被切掉 */
+.hold button.more { width: 100%; min-height: 48px; text-align: center; color: var(--accent); font-weight: 600; border-top: 1px solid var(--line); }
+
+/* 選項的圓框；DateField 上面那幾顆日期（.chip）在這一頁也照這個樣子 */
+.hold :is(.opts, .chips) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hold button:is(.opt, .chip) { display: block; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.18); color: var(--text); font-size: var(--fs-body); line-height: 1.47;
+  white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hold button:is(.opt, .chip)[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.hold .f .chips { margin: 2px 0 4px; } .hold .f button.chip { padding: 0 12px; }
+
+/* 記一筆 */
+.hold .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.hold .rec { display: flex; flex-direction: column; gap: 14px; } .hold .rec > * { flex: none; } .hold .rec > .rec { flex: 1 0 auto; }
+.hold h3 { font-size: 20px; line-height: 28px; font-weight: 700; margin: 0; outline: 0; }
+.hold h3.stockname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold .icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; font-size: 18px; }
+.hold .sofar { display: flex; align-items: center; gap: 6px; margin: 0 0 0 -10px; } .hold .sofar .n-button { margin-left: auto; height: 44px; padding: 0 4px; } .hold .sofar + h3 { margin-top: -6px; }
+.hold .top { display: flex; align-items: center; gap: 12px; min-height: 44px; } .hold .top > :first-child { flex: 1; } .hold .top .n-button { flex: none; }
+.hold .whats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hold button.what { min-height: 84px; padding: 12px; border-radius: var(--r-inner); background: var(--card-2); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.hold .whats.other button.what { min-height: 60px; padding: 8px 12px; } .hold .what b { font-size: 16px; line-height: 22px; } .hold .what span { color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
+.hold .sec { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin-bottom: -6px; }
+.hold .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .hold .picks.one { grid-template-columns: minmax(0, 1fr); }
+.hold button.pick { min-height: 56px; padding: 7px 12px; border-radius: var(--r-inner); border: 1px solid rgba(255, 255, 255, 0.18); display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.hold button.pick[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.hold .pick span { max-width: 100%; color: var(--muted); font-size: var(--fs-small); line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; align-items: end; max-width: none; } .hold .fields > :only-child { grid-column: span 2; }
+.hold button.mini { min-height: 42px; padding: 0 2px 0 8px; color: var(--accent); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
+.hold .less { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--r-inner); }
+.hold :is(.opts, .top) .n-button { height: 44px; min-width: 44px; } .hold p .n-button { height: 44px; margin: -12px 0; } /* 只有字的按鈕也要好按 */
+.hold .now { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--r-inner); background: var(--bg); min-height: 68px; align-content: center; }
+.hold .now > div { display: flex; gap: 8px; } .hold .now i { flex: 0 0 4.4em; color: var(--muted); } .hold .now b { font-weight: 600; } .hold .now .was { color: var(--muted); }
+.hold .now p { font-size: var(--fs-small); line-height: 18px; color: var(--muted); } .hold .now p.warn { color: var(--warn); }
+.hold .end { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .hold .end > .n-button, .hold .two .n-button { height: 52px; } .hold .end .n-button--primary-type { font-weight: 600; }
+.hold .two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; } .hold .two.more { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+.hold .two .n-button { padding: 0 8px; }
+
+/* 面板。鍵盤打開時高度會縮到鍵盤上面（Sheet.vue），按鈕那一排黏在下面 */
+.shade { position: fixed; inset: 0; bottom: auto; height: 100%; z-index: 40; background: rgba(8, 10, 14, 0.6); display: flex; }
+.sheet { background: var(--card); display: flex; flex-direction: column; max-height: 100%; outline: 0; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 4px 16px; } .sheet header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.sheet .body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 8px 0 72px; padding: 8px 16px 20px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.sheet.bottom { margin: auto auto 0; width: min(100%, 560px); max-height: 92%; border-radius: 20px 20px 0 0; }
+.sheet.center { margin: auto; width: min(420px, calc(100% - 32px)); border-radius: var(--r-card); }
+.sheet.right { margin-left: auto; width: min(480px, 100%); height: 100%; border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.sheet.tall { min-height: min(600px, 92%); }
+.sheet.bottom .body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.sheet .body:has(.rec) { scroll-padding: 8px 0 96px; padding-bottom: 0; align-content: stretch; }
+.sheet .rec .end { position: sticky; bottom: 0; z-index: 1; margin-top: auto; padding: 10px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--card); }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet.bottom { animation: hold-up 180ms var(--ease); } .sheet.right { animation: hold-left 180ms var(--ease); }
+  @keyframes hold-up { from { transform: translateY(24px); opacity: 0; } }
+  @keyframes hold-left { from { transform: translateX(24px); opacity: 0; } }
+}
+
+/* 一檔的面板 */
+.hold .facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } .hold .facts3 b { font-size: var(--fs-body); }
+@media (max-width: 429px) { .hold .facts3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* 一排三個，七位數會疊在一起 */
+.hold .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .hold .three .n-button { padding: 0 6px; }
+.hold .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); padding-top: 4px; }
+.hold .line .n-button { height: 44px; min-width: 44px; } .hold .line .n-button.grow { justify-content: flex-start; } .hold .line a { line-height: 44px; }
+.hold .stopform { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.sheet .logs { border: 1px solid var(--line); border-radius: var(--r-inner); overflow: clip; } /* 用 hidden 的話，筆數多時會被面板壓扁、後面幾筆看不到也捲不到 */
+.hold .big.num { font-size: 28px; line-height: 36px; font-weight: 700; }
+
+/* 做完一件事的回報 */
+.hold .toast { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: calc(var(--nav-h) + 80px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px;
+  padding: 4px 4px 4px 16px; background: #eef0f3; color: #14171f; border-radius: var(--r-inner); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.hold .toast span { flex: 1 1 180px; padding: 10px 0; } .hold .toast button { min-height: 44px; padding: 0 12px; color: #1f4fd6; font-weight: 600; } .hold .toast button.icon { color: #5b6270; padding: 0; }
+@media (min-width: 1200px) { .hold .toast { bottom: 24px; } }

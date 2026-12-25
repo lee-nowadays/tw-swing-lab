@@ -270,7 +270,7 @@ def test_holding_entries_transfer_and_adjust(client):
     assert r["entries"][0]["shares"] == 1000 and r["entries"][0]["price"] == 100
     assert r["summary"]["shares"] == 1500 and r["summary"]["cost_known"] is False
     row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
-    assert row["shares"] == 1500 and row["cost"] == 100  # 算不出成本時先留原本的
+    assert row["shares"] == 1500 and row.get("cost") is None  # 算不出均價就是不知道：留著舊的，賺賠會拿 1000 股的均價算 1500 股
     r = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "cost_adjust", "date": "2025-06-02", "price": 120}).json()
     row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
     assert row["shares"] == 1500 and row["cost"] == pytest.approx(120)
@@ -390,7 +390,7 @@ def test_paper_api(client):
     assert acc["stocks"]["experiment"]["until"] == "2027-12-17" and acc["half"]["experiment"] is None
     assert acc["half"]["ledger"]["text"] == "從開始那天起就是修正後的算法和成本。"
     pf = client.get("/api/portfolios", headers=h).json()
-    assert [r["id"] for r in pf["research"]] == ["s4"] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
+    assert pf["research"] == [] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
 
 
 def test_forward_api(client):
@@ -398,7 +398,7 @@ def test_forward_api(client):
     f = client.get("/api/forward", headers={"x-api-key": "secret"}).json()
     assert [x["id"] for x in f["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     assert {x["until"] for x in f["experiments"]} == {"2027-12-17", "2027-06-17"}
-    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "1 月開始每天檢查"
+    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "自動檢查還沒接上"
 
 
 def test_paper_restart_and_main(client, engine):

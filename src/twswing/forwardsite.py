@@ -2,8 +2,8 @@
 
 - 期限從 config/forward_windows.json 讀（T-decisions-v3 B1：新高突破、核心加衛星 12 個月到 2027-12-17；QLD 照原登記）。
   status.py 是登記過的檔（EXPERIMENT_MONTHS 還是 6），不改它；網站一律以設定檔為準，status.experiment 只在設定檔壞掉時當備援。
-- 有 results/forward_status.json（r6 forward.py 1 月起每天產生）就照它；還沒有時用登記日和交易日曆算佔位：
-  期限、已經過幾個交易日、還剩幾個交易日，狀態寫「1 月開始每天檢查」。
+- 有 results/forward_status.json（r6 forward.py 產生；自動檢查還沒接上）就照它；還沒有時用登記日和交易日曆算佔位：
+  期限、已經過幾個交易日、還剩幾個交易日，狀態寫「自動檢查還沒接上」；過了期限還沒有結果就寫「期限已到，還沒判定」、列進要你看的事。
 - 不放任何回測或演練的績效數字：每條檢查只用白話說它在看什麼。檔案裡的數字欄位（跌幅、PF、落後幾個百分點）不帶到網站，
   只帶進度（交易日、出場筆數）、狀態和 forward.py 照登記範本寫的白話說明（plain）。
 - 網站每天照算的兩條規則（ETF 換檔、QQQ 200 日線）只列狀態，不帶 plain：那段白話含「那份錢放 0050」這類對真錢的說法，
@@ -27,14 +27,15 @@ STATUS_PATH = ROOT / "results" / "forward_status.json"
 
 EXPERIMENT_IDS = ("breakout", "core_satellite", "qld_vol")
 RULE_IDS = ("etf", "qqq_200ma")
-START_TEXT = "1 月開始每天檢查"
+START_TEXT = "自動檢查還沒接上"  # 不寫月份：什麼時候接上還沒定
+EXPIRED_TEXT = "期限已到，還沒判定"
 NOT_ADVICE = "網站不對你的真錢做任何買賣建議。"
 
 INTRO = ("前瞻檢查：規則在登記那天就寫死，之後每天照規則往前算，看它在「登記之後才發生的行情」裡表現怎樣。"
          "和回測不一樣：回測是拿過去的資料算，事後可以一直挑；前瞻是規則先定好才開始算，沒辦法事後挑。"
          "這頁只寫每條檢查在看什麼、還剩多久，不放回測或演練的績效數字。")
 DISCLOSURE = ("期滿「全部過」只代表可以開始談要不要用真錢，不是建議投入；"
-              "這套檢查本身也分不太出好壞（過的機會有多大，1 月算出來後才寫）。碰到條件時網站只標「碰到條件，等你決定」，你說好之前什麼都不改。")
+              "這套檢查本身也分不太出好壞（過的機會有多大，還沒算出來）。碰到條件時網站只標「碰到條件，等你決定」，你說好之前什麼都不改。")
 
 # 每條檢查在看什麼（spec-v3 3.3、3.4、2.2 的白話版）；只寫規則，不寫回測或演練的數字
 CHECKS = (
@@ -42,7 +43,8 @@ CHECKS = (
     {"key": "trades", "title": "交易次數夠不夠",
      "text": "期滿時要有至少 30 筆從買進到全部賣掉的完整交易，太少就分不出是本事還是運氣。QLD 版只在兩種部位之間換，不看次數。"},
     {"key": "price", "title": "模擬的成交價對不對",
-     "text": "模擬用的開盤價要和另一家資料來源的開盤價對得起來。對不起來，或找不到另一家資料，就寫「無法判定」，原因是資料，不是策略。"},
+     "text": "模擬用的開盤價要和另一家資料來源的開盤價對得起來。對不起來就不過；找不到另一家資料才寫「無法判定」，原因是資料，不是策略。"
+             "這條只決定 QLD 版，另外兩個只列出來參考。"},
     {"key": "pf", "title": "賺的比賠的多",
      "text": "所有賺錢的交易加起來，要比賠錢的加起來多一成以上（這個比值叫獲利因子）。"},
     {"key": "bench", "title": "跟一直拿著比",
@@ -59,10 +61,10 @@ CHECKS = (
 EXTRA = {
     "breakout": "核心加衛星的三成個股也是用它。",
     "core_satellite": "七成照 ETF 換檔規則、三成用新高突破的個股；新高突破沒過，它也不會過。",
-    "qld_vol": "美股沒有網站模擬帳戶，正式成績 1 月起用重放（照規則把每一天重算一遍）算。",
+    "qld_vol": "美股沒有網站模擬帳戶，正式成績要用重放（照規則把每一天重算一遍）算。",
 }
 RULE_TEXT = {
-    "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多（第一次是 12/31，1 月資料恢復後才算得出來）。",
+    "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多（第一次是 12/31，自動檢查接上後才算得出來）。",
     "qqq_200ma": "QQQ 200 日線：只報告，不會變成正式事件。",
 }
 ETF_DECIDE = "要決定的是網站模擬裡這條規則要不要改，不是叫你買賣你的 0050／00631L；你說好之前什麼都不改。"
@@ -129,10 +131,13 @@ def trading_days(after: str, until: str, market: str, tw_holidays: set[str]) -> 
 
 
 def holidays_known(market: str, tw_holidays: set[str], since: str, until: str) -> bool:
-    """算得準不準：台股休市日要有期間每一年的資料（證交所通常 12 月才公布明年）；美股照規則算，一律準。"""
+    """算得準不準：台股休市日要有期間每一年的資料（證交所通常 12 月才公布明年）；美股照規則算，一律準。
+    12 月才登記的，那一年只剩幾天、休市日已經寫在 trading_calendar.KNOWN_CLOSED，不用那一年的整張表
+    （證交所的表到 12 月就只剩明年的，永遠湊不到，會一直說「還不知道明年的假日」）。"""
     if market == "us":
         return True
-    years = range(int(since[:4]), int(until[:4]) + 1)
+    first, last = int(since[:4]), int(until[:4])
+    years = range(first + (since[5:7] == "12" and last > first), last + 1)
     # 每年至少 5 天才算有那一年的休市表（只存了元旦不算）
     return all(sum(h.startswith(str(y)) for h in tw_holidays) >= 5 for y in years)
 
@@ -147,13 +152,16 @@ def placeholder_row(key: str, win: dict, today: str, tw_holidays: set[str], paus
     exact = holidays_known(market, tw_holidays, win["since"], win["until"])
     name = display_name(key)
     approx = "" if exact else "（還不知道明年的國定假日，先照平日算，會多算幾天）"
+    expired = today > win["until"]  # 期限當天還不算；過了還沒有結果就要有人來判定
+    progress = (f"{'網站資料暫停到 1 月，所以還沒開始檢查' if paused else '檢查結果還沒產生'}；{START_TEXT}，"
+                f"{'期限已經到了，還沒判定過不過' if expired else '期滿才判定過不過'}。")
     plain = (f"{name}（模擬，不是真錢）：{_md(win['since'])} 起算，期限到 {_slash(win['until'])}（{win['months']} 個月）。"
-             f"已經過了 {done} 個交易日，還有 {left} 個交易日{approx}。"
-             f"{'網站資料暫停到 1 月，所以還沒開始檢查' if paused else '檢查結果還沒產生'}；{START_TEXT}，期滿才判定過不過。"
+             f"已經過了 {done} 個交易日，還有 {left} 個交易日{approx}。{progress}"
              f"{EXTRA.get(key, '')}")
     return {"id": key, "name": name, "market": market, "since": win["since"], "until": win["until"],
             "months": win["months"], "basis": win.get("basis", ""), "days_done": done, "days_left": left,
-            "exact": exact, "state": "waiting", "state_text": START_TEXT, "needs_user": False, "plain": plain,
+            "exact": exact, "state": "expired" if expired else "waiting",
+            "state_text": EXPIRED_TEXT if expired else START_TEXT, "needs_user": expired, "plain": plain,
             "trades": None, "source": "placeholder"}
 
 

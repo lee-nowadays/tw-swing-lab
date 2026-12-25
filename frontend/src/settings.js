@@ -4,6 +4,7 @@
 import { reactive, watch } from "vue";
 import { api } from "./api.js";
 import { migratedPlan } from "./site.js";
+import { cleanNumber, numberProblem } from "./fields.js";
 
 // core_swap：換檔進行中（從哪一檔換到哪一檔、要賣幾股、賣了幾股、賣得多少錢）
 // sleeve：「跟規則的那份」最後一次換完是哪一檔；rebal：今年 1 月算好的調回單（算好就不變）
@@ -44,6 +45,13 @@ export function normDiscount(v) {
   if (x > 10) x /= 100; else if (x > 1) x /= 10;
   return Math.min(1, Math.max(0.1, Math.round(x * 1000) / 1000));
 }
+// 欄位打的字：2.8折、２．８ 都認得；空白是 null，看不懂的是 NaN（欄位會放回原本的數字，要說一聲）
+export const parseZhe = (s) => {
+  const t = cleanNumber(s).replace(/折$/, "");
+  return !t ? null : numberProblem(t) || !normDiscount(t) ? NaN : Number(t);
+};
+// 0.285 → 2.85：寫成幾折。存到小數第三位，寫兩位才不會看起來被改掉
+export const discountZhe = (x) => Math.round(Number(x) * 1000) / 100;
 
 // 上一次和網站一致的值：和它不一樣的欄位才算「這台改的」，存的時候只送這些
 // 還沒讀到網站之前先跟這台原本存的比，不然改一欄會把每一欄都當成這台改的
@@ -86,11 +94,11 @@ const localEdits = Object.fromEntries([...dirty].map((k) => [k, settings[k]]));
 settings.unsaved = dirty.size > 0;
 
 let loading = null;
-// fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）
+// fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）。回傳有沒有讀到
 export function loadSettings(fresh = false) {
   if (fresh) loading = null;
-  loading ??= api.getNow("/settings").then((s) => apply(s, true))
-    .catch((e) => { settings.error = e.message; loading = null; });
+  loading ??= api.getNow("/settings").then((s) => { apply(s, true); return true; })
+    .catch((e) => { settings.error = e.message; loading = null; return false; });
   return loading;
 }
 

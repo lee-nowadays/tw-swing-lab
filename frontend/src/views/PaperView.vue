@@ -15,9 +15,11 @@
         <label>從哪天開始
           <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
             :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
-        <label>本金
+        <label v-bind="capEnter">本金
           <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
-            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"><template #prefix>NT$</template></NInputNumber></label>
+            :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"
+            @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
+          <span v-if="capBad" class="error">看不懂，沒有改</span></label>
         <div class="setbtns">
           <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
           <NButton @click="setupOpen = false">取消</NButton>
@@ -76,8 +78,8 @@
         </div>
         <div class="tile">
           <div class="k">一直拿 0050</div>
-          <div class="v num" :class="sign(bench?.return, 2)">{{ pct(bench?.return, 2) }}</div>
-          <div class="d">同一天、同樣本金開始</div>
+          <div class="v num" :class="sign(benchRet, 2)">{{ pct(benchRet, 2) }}</div>
+          <div class="d">{{ benchRet == null ? "沒有同一天的數字可以比" : acc.started_on === bench?.started_on ? "同一天、同樣本金開始" : `也從 ${md(acc.started_on)} 算起` }}</div>
         </div>
         <div class="tile">
           <div class="k">比 0050</div>
@@ -102,7 +104,7 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線：{{ acc.name }}　灰線：一直拿 0050</div>
+          <div class="muted small">藍線：{{ acc.name }}<template v-if="series.length > 1">　灰線：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ md(acc.started_on) }} 算起）</template></template></div>
           <LineChart :series="series" :height="200" money />
         </div>
       </template>
@@ -196,7 +198,7 @@ import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -205,8 +207,8 @@ import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
-import { accountRows, ledgerNoteOf } from "../paper.js";
-import { trackEditing } from "../fields.js";
+import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
+import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
 
@@ -229,14 +231,16 @@ const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
 const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
 const statusRows = computed(() => accountRows(d.value?.accounts));
-const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
+// 0050 從這個帳戶開始那天算起的報酬（晚開始的帳戶不能拿 0050 更早的起點比）
+const benchRet = computed(() => benchReturn(acc.value, bench.value));
+const diff = computed(() => (acc.value?.return != null && benchRet.value != null ? acc.value.return - benchRet.value : null));
 const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
 const series = computed(() => {
   const a = acc.value?.curve || [];
   if (a.length < 2) return [];
-  const b = bench.value?.curve || [];
+  const b = benchCurve(acc.value, bench.value);
   return [
-    { name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) },
+    ...(b.length ? [{ name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) }] : []),
     { name: acc.value.name, color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
   ];
 });
@@ -255,7 +259,7 @@ const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
 const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
 // 數字的來源（後端 siteinfo.number_sources）
-const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
+const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。");
 const ledgerNote = computed(() => ledgerNoteOf(acc.value));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
@@ -274,7 +278,7 @@ async function load() {
     d.value = await api.get("/paper");
     main.value = d.value.config.main;
     capNum.value = d.value.config.capital;
-    startOn.value = d.value.config.start_on || null;
+    startOn.value = startPrefill(d.value.config);
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -291,9 +295,12 @@ async function choose(id) {
 const setupOpen = ref(false);
 // 設定填到一半時 App 不自動重畫
 trackEditing(setupOpen);
+watch(setupOpen, () => { capBad.value = false; });
 const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);
+const capBad = ref(false); // 離開欄位時看不懂：數字放回原本的，要說一聲
+const capEnter = selectOnEnter(false);
 const badStart = (ts) => { const x = ymdLocal(ts); return x > todayTaipei() || x < (d.value?.config?.earliest_start || "2025-10-01"); };
 async function restart() {
   const cap = Number(capNum.value);
@@ -338,7 +345,10 @@ onMounted(() => {
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl tr { cursor: pointer; }
-.late { font-size: var(--fs-micro); white-space: nowrap; }
+/* 手機：欄距小一點、「才開始」可以換行；很窄的不列金額（本金都一樣，看報酬就好），不然最右邊的「比 0050」會跑出卡片被切掉 */
+@media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } .stbl .late { white-space: normal; } }
+@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2) { display: none; } }
+.late { font-size: var(--fs-micro); }
 .stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }

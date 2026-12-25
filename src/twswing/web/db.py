@@ -192,6 +192,7 @@ trades = Table(  # 你自己的賣出紀錄：按「我賣了」時寫入，算�
     Column("pnl", Float),  # 扣掉費用後的賺賠
     Column("note", Text),
     Column("stop", Float),  # 賣出時這筆持倉的停損價：刪掉紀錄放回持倉時一起放回去
+    Column("snapshot", JSON(none_as_null=True)),  # 只有全部賣掉的才有：賣掉之前的備註和明細，刪掉紀錄時放回去
     Column("created_at", DateTime(timezone=True)),
 )
 
@@ -246,8 +247,12 @@ def get_engine(url: str | None = None) -> Engine:
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
-    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2) if "postgresql" in url \
-        else create_engine(url)
+    # hide_parameters：錯誤訊息短一點，不帶寫進去的那一大批值
+    if "postgresql" not in url:
+        return create_engine(url, hide_parameters=True)
+    # 連線沒有回應時最多等 10 秒就算失敗：不設的話會一直等，網站第一次連線卡住，後面的請求全部跟著卡
+    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, hide_parameters=True,
+                         connect_args={"connect_timeout": 10})
 
 
 def init_db(engine: Engine) -> None:
@@ -269,6 +274,7 @@ def add_missing_columns(engine: Engine) -> None:
     """表已經存在時 create_all 不會加新欄位，這裡補上（只加可以是空值的新欄位，不改舊資料）。"""
     insp = inspect(engine)
     have_tables = set(insp.get_table_names())
+    once = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""  # 網站和每日更新同時啟動，兩邊都會來加
     with engine.begin() as conn:
         for table in metadata.sorted_tables:
             if table.name not in have_tables:
@@ -277,7 +283,7 @@ def add_missing_columns(engine: Engine) -> None:
             for col in table.columns:
                 if col.name not in have and not col.primary_key:
                     kind = col.type.compile(dialect=engine.dialect)
-                    conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {kind}')
+                    conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN {once}"{col.name}" {kind}')
 
 
 def _insert(engine: Engine, table: Table):
@@ -351,7 +357,14 @@ def sync_mirror(src: Engine, mirror: Engine, since: str, refetch_since: str | No
             start = max(refetch_since, since)
         if t is month_revenue and have is None:
             start = str(int(since[:4]) - 2) + since[4:]
+        if t is corporate_actions:
+            # 除權息會被換掉或拿掉（補抓後 reference 換成 dividend、人工刪掉記錯的），鏡像只補新的會一直留著舊的。
+            # 兩年也才幾千筆，每次整張重抓
+            start = since
         df = read_df(src, select(t).where(t.c.date >= start))
+        if t is corporate_actions:
+            with mirror.begin() as conn:
+                conn.execute(delete(t))
         upsert(mirror, t, df)
     upsert(mirror, stocks, read_df(src, select(stocks)))
     prune(mirror, since)

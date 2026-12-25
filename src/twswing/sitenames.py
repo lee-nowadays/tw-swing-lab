@@ -31,7 +31,7 @@ DISPLAY_NAMES = {
     "tqqq_vol": "TQQQ 波動度版",
     "spy_bh": "SPY 一直拿",
     "qqq_bh": "QQQ 一直拿",
-    # 研究中（1 月跑）
+    # 研究過、移除（結果封存在 archive）
     "s4": "台股營收加速",
     "u1": "美股多資產輪動",
     # 第三輪移除的型態（名字和 analysis/patterns.py 一樣）

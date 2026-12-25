@@ -56,3 +56,35 @@ export function staleLine(date, expected, what = "這頁的資料") {
   if (!date || !expected || String(date).slice(0, 10) >= String(expected).slice(0, 10)) return "";
   return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
 }
+
+// 選股表「今天 %」那一欄的標題：股價已經有比它新的一天，就寫它是哪一天的
+export function pctHead(date, f) {
+  const now = [f?.expected, f?.datasets?.prices?.date].filter(Boolean).map((d) => String(d).slice(0, 10)).sort().at(-1);
+  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))} %` : "今天 %";
+}
+// 三大法人比這份資料（date）慢：外資、投信的 5 日和連買天數只算到比較早那天，要說；沒有慢回傳空字串
+export function instLag(f, date) {
+  const got = f?.datasets?.institutional?.date;
+  return got && date && got < date ? `法人的數字算到 ${md(got)}，${md(date)} 的還沒收到。` : "";
+}
+// 「從哪天起才是全市場」那句的檔數：用那天之後最多的一天，最新一天沒收齊時才不會寫成 0 檔
+export const fullCoverage = (coverage, from) => Math.max(...coverage.slice(from));
+
+// 月營收還沒收齊（公布中也算）的提醒：revenueText 那句話；收齊了回傳空字串
+export function revenueNote(rv) {
+  return rv && (rv.complete === false || rv.status === "publishing") ? revenueText(rv) : "";
+}
+
+// 部位分析：月營收還沒收齊時，持有的普通股裡哪幾檔還沒有最新那個月的數字（沒有就不會提醒年減，要說一聲）
+export function revenueWaiting(rows, revMonth, rv) {
+  if (!revMonth || !revenueNote(rv)) return "";
+  const wait = rows.filter((x) => x.ind && x.ind !== "ETF" && x.rv == null).map((x) => `${x.id} ${x.n || ""}`.trim());
+  return wait.length ? `${wait.join("、")} 還沒有 ${revMonth % 100} 月營收，這裡先不會提醒年減。` : "";
+}
+
+// 三大法人近 5 天裡有沒收齊的日子（那天的數字是空的）：一句話；都收齊了回傳空字串
+export function flowGapText(dates, v) {
+  if (!dates || !v) return "";
+  const days = dates.slice(-5).filter((d, i) => v.slice(-5)[i] == null);
+  return days.length ? `${days.map(md).join("、")} 的三大法人資料還沒收齊，那天先空著；近 5 日和連買天數只算收齊的日子。` : "";
+}

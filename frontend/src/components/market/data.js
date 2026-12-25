@@ -51,7 +51,9 @@ export function loadWatch() {
   }
   return watchPromise;
 }
+let picks = 0; // 換過幾次組
 export function pickList(i) {
+  picks += 1;
   watch.cur = i;
   try { localStorage.setItem(CUR_KEY, String(i)); } catch { /* 略過 */ }
 }
@@ -98,11 +100,18 @@ export async function renameList(i, name) {
   });
 }
 export async function removeList(i) {
-  const old = watch.lists[i].name;
-  await save((lists) => {
-    if (lists.length <= 1) throw new Error("至少要留一組");
-    return edit(old, () => [])(lists);
-  });
+  const old = watch.lists[i].name, before = picks;
+  try {
+    await save((lists) => {
+      if (lists.length <= 1) throw new Error("至少要留一組");
+      return edit(old, () => [])(lists);
+    });
+  } catch (e) {
+    // 沒刪成：畫面已經先跳到下一組了，回到原來那一組，不然再按一次會刪到別組。這中間自己換了組就照他選的
+    const back = watch.lists.findIndex((l) => l.name === old);
+    if (picks === before && back >= 0) watch.cur = back;
+    throw e;
+  }
   pickList(Math.max(0, Math.min(watch.cur, watch.lists.length - 1)));
 }
 

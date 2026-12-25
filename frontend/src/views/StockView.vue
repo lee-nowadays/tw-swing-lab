@@ -9,12 +9,15 @@
     <template v-if="!id">
       <div class="card">
         <h3>自選股</h3>
+        <StaleNote v-if="scr" :date="scr.date" what="選股表" />
         <WatchGroups />
         <template v-if="!watch.loaded" />
         <Loading v-else-if="!scr && !scrErr" />
-        <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
-        <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
-        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
+        <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
+        <p v-else-if="!watch.ids.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+        <SortTable v-else-if="watchRows.length" :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
+        <p v-if="scr && watchRows.length && instLag(fresh, scr.date)" class="muted small">{{ instLag(fresh, scr.date) }}</p>
+        <WatchMissing :by-id="scr?.byId" />
       </div>
     </template>
 
@@ -71,16 +74,17 @@
 
         <details class="card morebox" @toggle="more = $event.target.open">
           <summary>看更多數字：{{ moreLabel }}</summary>
+          <p v-if="metricsOld(D)" class="muted small">漲跌和均線以外的數字是 {{ md(D.screener_date) }} 的，{{ md(D.date) }} 的還沒算好。</p>
           <div class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(d50)">{{ pctOr(d50) }}</div>
-              <div class="d">200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
+              <div class="d">200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span>・20 日線 <span :class="cls(d20)">{{ pctOr(d20) }}</span></div></div>
             <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ rsText }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ betaText }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
-              <div class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
+              <div v-if="M.vr != null" class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
             <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
               <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
-              <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}</div></div>
+              <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}<template v-if="flowLag">。{{ flowLag }}</template></div></div>
           </div>
 
           <!-- ETF 成分（估算，使用者 12/23） -->
@@ -166,14 +170,16 @@ import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import Legend from "../components/market/Legend.js";
 import Few from "../components/market/Few.vue";
-import { accumText } from "../freshness.js";
+import { accumText, getFreshness, instLag, pctHead } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, groupsOf, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
+import WatchMissing from "../components/market/WatchMissing.vue";
 import StockPicker from "../components/StockPicker.vue";
-import { amounts, sharesText, signedMoney } from "../holdings.js";
+import { ofStock, sharesText, signedMoney } from "../holdings.js";
+import { metricsNow, metricsOld } from "../metrics.js";
 import { loadSettings, settings } from "../settings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
@@ -206,12 +212,8 @@ const mine = computed(() => {
   const rows = held.value.filter((h) => String(h.stock_id).toUpperCase() === String(id.value).toUpperCase());
   if (!rows.length || !D.value) return null;
   const close = lastBar.value?.raw ?? rows[0].close;
-  const shares = rows.reduce((s, h) => s + h.shares, 0);
-  const withCost = rows.filter((h) => h.cost != null);
-  const cs = withCost.reduce((s, h) => s + h.shares, 0);
-  const cost = cs ? withCost.reduce((s, h) => s + h.cost * h.shares, 0) / cs : null;
-  const a = amounts({ stock_id: id.value, shares, cost, close }, settings.fee_discount);
-  return { shares, cost, value: a.value ?? 0, pnl: a.pnl, ret: a.ret };
+  const a = ofStock(rows, close, settings.fee_discount);
+  return { ...a, value: a.value ?? 0 };
 });
 
 const loading = ref(false);
@@ -231,21 +233,30 @@ async function load() {
 }
 vwatch(id, load);
 
+const fresh = ref(null);
 const scr = ref(null);
 const scrErr = ref("");
+let heldOk = false;
+// 選股表和持股：只抓還沒抓到的。換一檔、回到自選股都會再試，不然後端剛好在睡，要離開這一頁才會好
+function loadSide() {
+  scrErr.value = "";
+  if (!scr.value) getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
+  if (!heldOk) api.get("/holdings").then((r) => { held.value = r; heldOk = true; }).catch(() => {});
+}
+vwatch(id, loadSide);
 onMounted(() => {
   load();
   loadSettings();
-  api.get("/holdings").then((r) => (held.value = r)).catch(() => {});
   loadWatch().catch(() => {});
-  getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
+  loadSide();
+  getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
 
 const watched = computed(() => watch.ids.includes(id.value));
 const inGroups = computed(() => groupsOf(id.value));
 const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
 
-const M = computed(() => D.value?.metrics || {});
+const M = computed(() => metricsNow(D.value)); // 選股表還沒更新到今天時，漲跌用這頁的股價算
 const lastBar = computed(() => D.value.bars.at(-1));
 const dates = computed(() => D.value.bars.map((b) => b.d));
 const col = (k) => D.value.bars.map((b) => b[k]);
@@ -290,11 +301,13 @@ const moreLabel = computed(() => {
 const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["3 個月", M.value.r60], ["半年", M.value.r120]]
   .map(([k, v]) => ({ k, v })));
 // 狀態一行：趨勢、離一年高點、（個股）營收年增、（近 60 天）策略選過
-// 離均線多遠：用圖上同一組還原價和均線算（選股表的 d200 有時候缺，例如分割過的 00631L；圖和數字要一致）
+// 離均線多遠：用圖上同一組還原價和均線算（圖和數字要一致）
 const dist = (k, fallback) => {
   const b = D.value?.bars?.at(-1);
   return b && b.c != null && b[k] ? (b.c / b[k] - 1) * 100 : fallback;
 };
+const flowLag = computed(() => instLag(fresh.value, D.value?.screener_date || D.value?.date));
+const d20 = computed(() => dist("ma20", M.value.d20));
 const d50 = computed(() => dist("ma50", M.value.d50));
 const d200 = computed(() => dist("ma200", M.value.d200));
 const trend = computed(() => {
@@ -367,13 +380,13 @@ const peerLimit = computed(() => {
 });
 
 const watchRows = computed(() => (scr.value ? watch.ids.map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
-const watchCols = [
+const watchCols = computed(() => [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" },
-  { h: "今天 %", g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
+  { h: pctHead(scr.value?.date, fresh.value), g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
   ...peerCols.slice(1),
-];
+]);
 </script>
 
 <style scoped>

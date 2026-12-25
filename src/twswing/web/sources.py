@@ -75,6 +75,11 @@ def sign(x) -> float:
     return -1.0 if s.startswith("-") else 1.0
 
 
+def no_compare(x) -> bool:
+    """漲跌欄是 X＝不比價（前一天沒成交、恢復交易、除權息）：旁邊的 0.00 不是平盤，反推不出參考價。"""
+    return re.sub(r"<[^>]+>", "", str(x or "")).strip().upper() == "X"
+
+
 def field_index(fields: list[str], *names: str) -> int | None:
     clean = [re.sub(r"<[^>]+>|\s", "", str(f)) for f in fields]
     for n in names:
@@ -122,12 +127,14 @@ def parse_twse_quotes(payload: dict, day: str) -> pd.DataFrame:
                 if close is None:
                     continue
                 change = num(r[ch]) if ch is not None else None
+                skip = sg is not None and no_compare(r[sg])
                 rows.append({
                     "stock_id": str(r[sid_i]).strip(), "name": str(r[sid_i + 1]).strip() if sid_i + 1 < len(r) else "",
                     "date": day, "open": num(r[o]), "high": num(r[h]), "low": num(r[l]), "close": close,
                     "volume": num(r[v]) or 0, "turnover": num(r[tv]) or 0,
-                    "ref_price": None if change is None or sg is None else round(close - sign(r[sg]) * change, 4),
-                    "market": "twse",
+                    "ref_price": None if change is None or sg is None or skip
+                    else round(close - sign(r[sg]) * change, 4),
+                    "market": "twse", "no_compare": skip,
                 })
         # 加權指數在「價格指數」表
         idx_name = field_index(f, "指數")
@@ -139,7 +146,7 @@ def parse_twse_quotes(payload: dict, day: str) -> pd.DataFrame:
                     if c:
                         rows.append({"stock_id": "TAIEX", "name": "加權指數", "date": day, "open": c, "high": c,
                                      "low": c, "close": c, "volume": 0, "turnover": 0, "ref_price": None,
-                                     "market": "index"})
+                                     "market": "index", "no_compare": False})
     return pd.DataFrame(rows)
 
 
@@ -337,7 +344,10 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
     prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時：
     - 資料庫的 prev_day 是完整的一天（家數 ≥ 今天的 9 成）：前一筆收盤比 prev_day 舊的股票，是那幾天沒成交（停牌、
       處置停止交易），參考價就是用那筆舊收盤算的，照樣比（12/23：停牌期間減資、分割，恢復交易那天以前會漏記）。
-    - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。"""
+    - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。
+
+    不比價（no_compare）的列沒有參考價：和前一筆收盤差在漲跌幅限制內就是一般漲跌，不記；差更多多半是減資、分割，
+    完全不記的話還原股價會多一段暴漲暴跌，先拿收盤當參考價近似（fetch_exchange 會寫一行備註）。"""
     dated = [v for v in prev_close.values() if isinstance(v, (tuple, list))]
     full_prev = (prev_day is not None and len(prices) > 0
                  and sum(1 for d, _ in dated if str(d) == prev_day) >= MIN_ROWS_RATIO_PREV * len(prices))
@@ -348,6 +358,8 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
             prev_date, prev = prev
             if prev_day is not None and str(prev_date) != prev_day and not (full_prev and str(prev_date) < prev_day):
                 continue
+        if getattr(r, "no_compare", False) is True and prev and abs(r.close / prev - 1) > JUMP_LIMIT:
+            ref = r.close
         if ref is None or pd.isna(ref) or not prev or ref <= 0:
             continue
         if abs(ref - prev) / prev > 0.0005 and abs(ref - prev) > 0.011:
@@ -377,6 +389,26 @@ def price_jumps(prices: pd.DataFrame, prev_close: dict, actions: pd.DataFrame | 
     return sorted(out, key=lambda x: -abs(x["change"]))
 
 
+def same_day(payload: dict, ymd: str) -> dict:
+    """回應自己寫的日期（8 位數）和要的那天不同就當作沒抓到：不然別天的資料會存成這天的。沒寫日期的不管。"""
+    got = str(payload.get("date") or "")
+    if re.fullmatch(r"\d{8}", got) and got != ymd:
+        raise RuntimeError(f"要 {ymd} 的資料，回的是 {got}")
+    return payload
+
+
+def tpex_quotes(day: str, http: Http) -> pd.DataFrame:
+    url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={day.replace('-', '/')}&type=EW&id=&response=json"
+    payload = same_day(http.json(url), day.replace("-", ""))
+    out = parse_tpex_quotes(payload, day)
+    tables = payload.get("tables")
+    if out.empty and (not payload.get("date") or not isinstance(tables, list)
+                      or any(isinstance(t, dict) and t.get("data") for t in tables)):
+        # 沒有行情要是「回了那天的表、裡面是空的」；錯誤訊息或換了格式讀不出來不算，不然會被當成那天休市
+        raise RuntimeError("櫃買中心的行情讀不出來")
+    return out
+
+
 def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:
     """prev_close、prev_day 見 actions_from_ref。上櫃行情或法人沒抓到時記在 missing（那天算不完整）。"""
     http = http or Http()
@@ -386,6 +418,8 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     twse = parse_twse_quotes(mi_index, day)
     if twse.empty or "TAIEX" not in set(twse["stock_id"]):
         return DayData(day, pd.DataFrame(), source="exchange", notes=["上市行情沒有資料（休市或還沒公布）"])
+    same_day(mi_index, ymd)
+    # 下面每個來源各自抓、各自解析；格式變了（不只是連不上）也只少那一份，不能讓整天的好資料改用 FinMind
     notes, missing = [], []
     try:
         indices = parse_twse_indices(mi_index, day)
@@ -398,12 +432,11 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
         if ohlc and ohlc["close"]:
             twse.loc[twse["stock_id"] == "TAIEX", ["open", "high", "low", "close"]] = [
                 ohlc["open"], ohlc["high"], ohlc["low"], ohlc["close"]]
-    except RuntimeError as exc:
-        notes.append(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"加權指數開高低沒抓到：{exc}")
     try:
-        tpex = parse_tpex_quotes(http.json(
-            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), day)
-    except RuntimeError as exc:
+        tpex = tpex_quotes(day, http)
+    except Exception as exc:  # noqa: BLE001
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")
     if tpex.empty:
@@ -419,8 +452,8 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
          parse_tpex_institutional),
     ):
         try:
-            part = parser(http.json(url), day)
-        except RuntimeError as exc:
+            part = parser(same_day(http.json(url), ymd), day)
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"法人資料失敗：{exc}")
             part = pd.DataFrame()
         if part.empty:
@@ -432,18 +465,22 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     for url in REVENUE_URLS:
         try:
             rev.append(parse_revenue(http.json(url)))
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"月營收失敗：{exc}")
     rev = [r for r in rev if not r.empty]
     revenue = pd.concat(rev, ignore_index=True) if rev else pd.DataFrame()
 
     exright = []
-    for url in (f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate={ymd}&endDate={ymd}",
-                f"https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate={slash}&endDate={slash}&id=&response=json"):
+    for label, url in (
+        ("上市除權息", f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate={ymd}&endDate={ymd}"),
+        ("上櫃除權息",
+         f"https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate={slash}&endDate={slash}&id=&response=json"),
+    ):
         try:
             exright.append(parse_exright(http.json(url), day))
-        except RuntimeError as exc:
+        except Exception as exc:  # noqa: BLE001
             notes.append(f"除權息資料失敗：{exc}")
+            missing.append(label)  # 參考價推的代替不了這張表（除息當天常常不比價），標成不完整、之後重抓
     actions = pd.concat(exright, ignore_index=True) if exright else pd.DataFrame()
     # 除權息表沒列到的（減資、分割等），用參考價和前一天收盤的差判斷
     listed = set(actions["stock_id"]) if not actions.empty else set()
@@ -453,6 +490,10 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
         notes.append(f"參考價推出 {len(other)} 筆除權息，異常多，這天先不記、標成不完整")
         missing.append("除權息（參考價比對異常）")
         other = other.iloc[0:0]
+    guessed = other[other["stock_id"].isin(quotes.loc[quotes["no_compare"].eq(True), "stock_id"])]
+    if len(guessed):
+        notes.append("恢復交易、參考價未知，先用收盤近似：" + "、".join(
+            f"{r.stock_id} {r.before_price:g}→{r.after_price:g}" for r in guessed.itertuples(index=False)))
     actions = pd.concat([a for a in (actions, other) if not a.empty], ignore_index=True) if (
         not actions.empty or not other.empty) else other
 
@@ -526,6 +567,24 @@ def fetch_finmind(day: str, stock_ids: list[str], client: FinMindClient, inst_id
         actions=pd.concat(acts, ignore_index=True) if acts else pd.DataFrame(),
         source="finmind", notes=notes,
     )
+
+
+def traded_elsewhere(day: str, client: FinMindClient, http: Http | None = None) -> bool | None:
+    """證交所隔天還是說 day 沒有行情時，再問別的來源（FinMind 的加權指數、櫃買中心的行情，各一次請求）。
+    有一個有行情＝那天有開市；有回應、都沒有行情才算休市；一個都問不到回 None，不能下結論。"""
+    def finmind():
+        df = client.fetch("TaiwanStockPrice", data_id="TAIEX", start_date=day, end_date=day)
+        return not df.empty and (df["date"].astype(str).str[:10] == day).any()
+
+    said_no = False
+    for ask in (finmind, lambda: not tpex_quotes(day, http or Http()).empty):
+        try:
+            if ask():
+                return True
+            said_no = True
+        except Exception as exc:  # noqa: BLE001
+            print(f"再確認 {day} 有沒有開市時有一個來源問不到：{exc}", flush=True)
+    return False if said_no else None
 
 
 def previous_weekdays(day: str, n: int = 7) -> list[str]:

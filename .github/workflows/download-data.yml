@@ -1,8 +1,10 @@
 name: 下載資料
 
-# 只能手動執行（Actions → 下載資料 → Run workflow），沒有排程。
-# 預設只把已存好的資料庫（下載進度的快取）加密壓縮成下載檔，幾分鐘就好。
-# 勾「補抓新資料」才會呼叫 FinMind：免費版每小時 600 次，補幾天約要好幾個小時；
+# 每個週日自動補抓兩次：一週的新資料一次抓不完（免費版每小時 600 次，要六七個小時），第一次沒抓完，
+# 第二次接著抓完、上傳。第二次還是沒抓完就變紅（進度照樣存）。
+# 也可以手動執行（Actions → 下載資料 → Run workflow）：預設只把已存好、而且整套抓完的資料庫加密壓縮成下載檔，
+# 幾分鐘就好；還沒抓完的不壓縮，會請你勾「補抓新資料」。
+# 勾「補抓新資料」才會呼叫 FinMind：免費版每小時 600 次，有新的交易日就要六七個小時；
 # GitHub 一次最多 6 小時，每次最多跑 5 小時 20 分，沒抓完就把進度存起來，再按一次會接著抓。
 #
 # repo 是公開的，Artifacts 任何人都能下載，而 FinMind 的資料不得轉散布，
@@ -12,6 +14,7 @@ name: 下載資料
 on:
   schedule:
     - cron: "0 18 * * 6"   # 每週日台灣時間 02:00：補抓這一週的新資料，重存加密的完整資料庫（不讓它過期）
+    - cron: "0 1 * * 0"    # 每週日台灣時間 09:00：同一個目標日，接著第一次沒抓完的
   workflow_dispatch:
     inputs:
       update:
@@ -59,7 +62,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: data/twswing.sqlite
-          key: twswing-db-${{ github.run_id }}
+          key: twswing-db-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: twswing-db-
 
       - name: 快取過期就用上次的完整資料庫
@@ -74,9 +77,14 @@ jobs:
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           RUN_DOWNLOAD: ${{ inputs.update || inputs.fresh || github.event_name == 'schedule' }}
+          SCHEDULE: ${{ github.event.schedule }}  # 手動執行是空的
         run: |
           if [ "$RUN_DOWNLOAD" != "true" ]; then
             if [ -f data/twswing.sqlite ]; then
+              if ! python -m twswing.data.download --check; then
+                echo "### 存好的資料庫還沒抓完，請勾「補抓新資料」再跑" >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
               echo "done=true" >> "$GITHUB_OUTPUT"
               echo "saved=false" >> "$GITHUB_OUTPUT"
               exit 0
@@ -93,7 +101,13 @@ jobs:
             echo "done=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" -eq 124 ] || [ "$code" -eq 130 ]; then
             echo "done=false" >> "$GITHUB_OUTPUT"
-            echo "### 還沒抓完，進度已存起來，再按一次 Run workflow（勾「補抓新資料」）會接著抓" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$SCHEDULE" = "0 18 * * 6" ]; then
+              echo "### 還沒抓完，進度已存起來，今天 09:00 的排程會接著抓" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "### 還沒抓完，進度已存起來，再按一次 Run workflow（勾「補抓新資料」）會接著抓" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            # 週末最後一次還沒抓完：這週沒有新的完整資料庫，要變紅才看得到
+            if [ "$SCHEDULE" = "0 1 * * 0" ]; then exit 1; fi
           else
             echo "done=false" >> "$GITHUB_OUTPUT"
             exit "$code"
@@ -103,12 +117,12 @@ jobs:
         if: ${{ always() && hashFiles('data/twswing.sqlite') != '' }}
         run: python -c "import sqlite3; c = sqlite3.connect('data/twswing.sqlite'); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); c.execute('PRAGMA journal_mode=DELETE'); c.close()"
 
-      - name: 存進度
+      - name: 存進度  # key 帶第幾次：按 Re-run 時 run_id 一樣，快取又不能覆蓋
         if: ${{ always() && steps.download.outputs.saved == 'true' && hashFiles('data/twswing.sqlite') != '' }}
         uses: actions/cache/save@v4
         with:
           path: data/twswing.sqlite
-          key: twswing-db-${{ github.run_id }}
+          key: twswing-db-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 加密壓縮
         if: ${{ steps.download.outputs.done == 'true' }}

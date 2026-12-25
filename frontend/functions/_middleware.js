@@ -32,6 +32,20 @@ export function safeNext(v) {
   return /^\/(?!\/)[\w\-./?=&%#+,:]*$/.test(s) && !s.startsWith("/login") && !s.startsWith("/logout") ? s : "/";
 }
 
+// 看到密碼頁＝登出了或登入過期：把這台裝置存的持倉、設定和離線存檔清掉（docs/PWA.md 說的「一起清掉」）。
+// - 先問一次 /api，回「需要登入」才清：從別的網站點連結進來時，還登入著也會先看到這頁；離線、後端出錯也不清。
+// - 還沒存上網站的設定留著，下次登入會再存（settings.js）。沒有 settings 只有 capital 那幾個，是舊版還沒搬上網站的，也留著。
+// - 不移除 service worker，手機推播照常。
+const FORGET = `(async () => {
+  const r = await fetch("/api/health", { cache: "no-store" });
+  if (r.status !== 401 || (await r.json()).detail !== "需要登入") return;
+  const all = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+  const saved = localStorage.getItem("settings") && !localStorage.getItem("settings_unsaved");
+  const mine = ["settings", "capital", "capital_us", "stage4", "core_swap"];
+  for (const k of all) if (k.startsWith("api:") || (saved && mine.includes(k))) localStorage.removeItem(k);
+  for (const k of await caches.keys()) await caches.delete(k);
+})().catch(() => {});`;
+
 function page(message, status = 200, next = "/") {
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -43,7 +57,7 @@ button{margin-top:12px;width:100%;padding:10px;font-size:16px;border:0;border-ra
 p{color:#ff7b72;font-size:14px;margin:10px 0 0}
 </style></head><body><form method="post" action="/login"><input type="hidden" name="next" value="${safeNext(next).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">
 <h1>台股每日買點</h1><input type="password" name="password" placeholder="密碼" autocomplete="current-password" autofocus required>
-<button type="submit">進入</button>${message ? `<p>${message}</p>` : ""}</form></body></html>`;
+<button type="submit">進入</button>${message ? `<p>${message}</p>` : ""}</form><script>${FORGET}</script></body></html>`;
   return new Response(html, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
@@ -87,8 +101,9 @@ export async function onRequest({ request, env, next }) {
 
   if (url.pathname === "/login" && request.method === "POST") {
     const ip = request.headers.get("cf-connecting-ip") || "?";
-    if (tooMany(ip)) return page("錯太多次了，請 15 分鐘後再試。", 429);
     const form = await request.formData();
+    if (tooMany(ip)) return page("錯太多次了，請 15 分鐘後再試，或換個網路。", 429);
+    noteFail(ip); // 每送出一次算一次，打對了就清掉
     const given = String(form.get("password") || "");
     if (same(await token(given), expected)) {
       FAILS.delete(ip);
@@ -100,7 +115,6 @@ export async function onRequest({ request, env, next }) {
         },
       });
     }
-    noteFail(ip);
     await new Promise((r) => setTimeout(r, 1500)); // 拖慢亂猜
     return page("密碼不對。", 401, form.get("next"));
   }

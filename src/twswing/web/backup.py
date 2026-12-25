@@ -1,7 +1,7 @@
 """你自己輸入的資料（持倉、明細、賣出紀錄、網站設定）每天匯出一份（12/23 審查：以前只存在 Neon，沒有備份）。
 
     python -m twswing.web.backup export backup.json          # 匯出（workflow 會再用 7z 加密）
-    python -m twswing.web.backup restore backup.json --yes   # 還原：只在持倉、明細、賣出紀錄都是空的時候寫回
+    python -m twswing.web.backup restore backup.json --yes   # 還原：只在持倉、明細、賣出紀錄都是空的時候寫回（步驟見 docs/SETUP.md）
 
 行情、燈號、回測這些每天會重算的不備份；kv 只留小的（使用者設定、模擬帳戶設定、推播訂閱等）。
 """
@@ -27,6 +27,7 @@ def _rows(engine, table) -> list[dict]:
 
 
 def export(engine) -> dict:
+    db.init_db(engine)  # 剛上新版、網站還沒打開過時，新欄位還沒補，直接讀會失敗
     out = {"exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tables": {}, "kv": {}}
     for name in USER_TABLES:
         out["tables"][name] = _rows(engine, getattr(db, name))
@@ -36,33 +37,44 @@ def export(engine) -> dict:
     return out
 
 
+def sequence_sql(name: str) -> str:
+    """Postgres：照原本的編號寫回時，自動編號不會跟著往前，要自己接到最大的後面，不然新增會撞號。"""
+    return f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), (SELECT max(id) FROM {name}))"
+
+
 def restore(engine, data: dict) -> dict:
-    """持倉、明細、賣出紀錄都是空的才寫回（不會蓋掉現有的）；kv 只補資料庫裡沒有的鍵。"""
-    with engine.connect() as conn:
-        counts = {n: conn.execute(select(func.count()).select_from(getattr(db, n))).scalar() for n in USER_TABLES}
-    if any(counts.values()):
-        raise RuntimeError(f"資料庫裡已經有資料（{counts}），不還原，免得蓋掉")
+    """持倉、明細、賣出紀錄都是空的才寫回（不會蓋掉現有的）；kv 只補資料庫裡沒有的鍵。
+    全新的資料庫會先建表。整份一次寫完：中間出錯就一筆都不留，修好可以再跑一次。"""
+    db.init_db(engine)
     done = {}
-    for name in USER_TABLES:
-        rows = data["tables"].get(name) or []
-        if rows:
-            table = getattr(db, name)
-            cols = {c.name: c for c in table.columns}
-            clean = []
-            for r in rows:
-                row = {k: v for k, v in r.items() if k in cols}
-                for k, c in cols.items():
-                    if row.get(k) is not None and isinstance(c.type, DateTime):
-                        row[k] = datetime.fromisoformat(str(row[k]).replace("Z", "+00:00"))
-                clean.append(row)
-            with engine.begin() as conn:
+    with engine.begin() as conn:
+        pg = engine.dialect.name == "postgresql"
+        if pg:  # 還原到一半時，別的地方不能同時寫這三張表
+            conn.exec_driver_sql(f"LOCK TABLE {', '.join(USER_TABLES)} IN SHARE ROW EXCLUSIVE MODE")
+        counts = {n: conn.execute(select(func.count()).select_from(getattr(db, n))).scalar() for n in USER_TABLES}
+        if any(counts.values()):
+            raise RuntimeError(f"資料庫裡已經有資料（{counts}），不還原，免得蓋掉")
+        for name in USER_TABLES:
+            rows = data["tables"].get(name) or []
+            if rows:
+                table = getattr(db, name)
+                cols = {c.name: c for c in table.columns}
+                clean = []
+                for r in rows:
+                    row = {k: v for k, v in r.items() if k in cols}
+                    for k, c in cols.items():
+                        if row.get(k) is not None and isinstance(c.type, DateTime):
+                            row[k] = datetime.fromisoformat(str(row[k]).replace("Z", "+00:00"))
+                    clean.append(row)
                 conn.execute(table.insert(), clean)
-        done[name] = len(rows)
-    have = set(db.read_df(engine, select(db.kv.c.key))["key"])
-    added = [k for k in data.get("kv", {}) if k not in have]
-    for k in added:
-        db.set_kv(engine, k, data["kv"][k])
-    done["kv"] = len(added)
+                if pg:
+                    conn.exec_driver_sql(sequence_sql(name))
+            done[name] = len(rows)
+        have = set(conn.execute(select(db.kv.c.key)).scalars())
+        added = [{"key": k, "value": v, "updated_at": datetime.now(timezone.utc)} for k, v in data.get("kv", {}).items() if k not in have]
+        if added:
+            conn.execute(db.kv.insert(), added)
+        done["kv"] = len(added)
     return done
 
 

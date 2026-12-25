@@ -14,6 +14,13 @@ export async function resolveStock(text) {
   return list.find((s) => norm(s.stock_id) === q) || same.find((s) => s.close != null) || same[0] || null;
 }
 
+// 清單裡還符合現在這幾個字的（和後端 search_stocks 同一個規則：代號開頭、或名稱裡有）。
+// 新的清單回來之前先這樣篩，不然打完整的代號馬上按 Enter，會選到上一批的第一檔
+export function keepMatching(items, text) {
+  const q = norm(text);
+  return items.filter((s) => norm(s.stock_id).startsWith(q) || norm(s.name).includes(q));
+}
+
 // 資料庫沒有、但寫法像代號的（剛上市的 ETF、還沒追蹤的美股）：回整理好的代號，不像就回 ""。
 // 台股 4～6 個數字，後面可以有一個英文字母；美股 1～5 個英文字母，可以有 .B、-B
 export function codeLike(text) {

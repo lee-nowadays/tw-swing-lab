@@ -37,7 +37,9 @@
       <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
+      <p v-if="view === 'flow' && instLag(fresh, S0.date)" class="muted small">{{ instLag(fresh, S0.date) }}</p>
       <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
+      <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']">
       <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距一年高點、均線都用還原權值的價格；距一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
@@ -58,9 +60,10 @@ import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
+import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
-import { accumText, revenueText } from "../freshness.js";
+import { accumText, getFreshness, instLag, revenueNote } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 
 const route = useRoute();
@@ -68,18 +71,19 @@ const router = useRouter();
 const loading = ref(true);
 const error = ref("");
 const S0 = ref(null);
+const fresh = ref(null);
 async function load() {
   loading.value = true; error.value = "";
   try { S0.value = await getScreener(); } catch (e) { error.value = e.message; } finally { loading.value = false; }
   loadWatch().catch(() => {});
 }
-onMounted(load);
+onMounted(() => { load(); getFreshness().then((f) => (fresh.value = f)).catch(() => {}); });
 
 const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
-  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
+  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
@@ -98,9 +102,9 @@ const caveat = computed(() => {
   if (p.need && s.credit_run != null && s.credit_run < p.need) {
     return `融資券資料最近才開始存，連續 ${s.credit_run} 天，5 日變化${accumText(s.credit_run, p.need)}，這個篩選暫時會是空的。`;
   }
-  if ((p.rev || view.value === "rev") && s.rev_coverage?.complete === false) {
-    return `${revenueText({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null })}，還沒公布的公司不會出現在這裡。`;
-  }
+  const rev = p.rev || view.value === "rev"
+    ? revenueNote({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null }) : "";
+  if (rev) return `${rev}，還沒公布的公司不會出現在這裡。`;
   return "";
 });
 const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];
@@ -112,13 +116,20 @@ function setQ(x) {
   router.replace({ query: next });
 }
 
-const picks = ref([]);
-const inds = ref(route.query.ind ? [String(route.query.ind)] : []);
-const liquidOnly = ref(true);
+// 篩選也記在這一筆瀏覽紀錄（和 SortTable 的 remember 一樣）：點進個股再按返回，才會是剛才那張表
+const kept = history.state?.filters;
+const picks = ref(kept?.picks || []);
+const inds = ref(kept?.inds || (route.query.ind ? [String(route.query.ind)] : []));
+const liquidOnly = ref(kept?.liquidOnly ?? true);
 // 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
-const withEtf = ref(!!route.query.etf);
+const withEtf = ref(kept?.withEtf ?? !!route.query.etf);
 // 指定的股票只在那個篩選有效：帶到別的篩選，會被當成符合那邊的條件
 vwatch(preset, () => { picks.value = []; });
+// 再點一次「選股」是新的一筆紀錄，畫面上的篩選還在，所以換網址也要記；離開這一頁時不記（那時已經是別頁的紀錄）
+vwatch([picks, inds, liquidOnly, withEtf, () => route.fullPath], () => {
+  if (route.path !== "/screen") return;
+  history.replaceState({ ...history.state, filters: { picks: [...picks.value], inds: [...inds.value], liquidOnly: liquidOnly.value, withEtf: withEtf.value } }, "");
+});
 
 const indOptions = computed(() => industries.value.map((g) => ({ label: g, value: g })));
 const industries = computed(() => [...new Set(S0.value.rows.filter((r) => withEtf.value || !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));

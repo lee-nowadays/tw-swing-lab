@@ -35,7 +35,7 @@
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
-      <span><span class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
+      <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
     <!-- 規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做）。QQQ 那行有登記美股才放；沒有的話在「更多」的市場狀態看得到 -->
@@ -101,12 +101,14 @@
     <!-- 我的錢 -->
     <h2>我的錢</h2>
     <div class="card money">
-      <label class="capital">
+      <label class="capital" v-bind="capEnter">
         <span>台股本金</span>
         <NInputNumber :value="capital === '' ? null : Number(capital)" :show-button="false" :min="0" clearable
           :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'"
           :format="fmtMoney" :parse="parseMoney" :input-props="{ inputmode: 'numeric', 'aria-label': '台股本金' }"
-          @update:value="(v) => (capital = v == null ? '' : v)"><template #prefix>NT$</template></NInputNumber>
+          @update:value="(v) => (capital = v == null ? '' : v)"
+          @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
+        <span v-if="capBad" class="error bad">看不懂，沒有改</span>
       </label>
       <div class="plans">
         <strong class="legend">網站算數字用的配法（不是給你的比例建議）</strong>
@@ -120,11 +122,13 @@
         <strong>你的真錢</strong> <span class="chip">你說的</span>
         <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
       </div>
-      <label class="capital">
+      <label class="capital" v-bind="zheEnter">
         <span>手續費折扣</span>
-        <NInputNumber :value="feeDiscount === '' ? null : Math.round(Number(feeDiscount) * 100) / 10" :show-button="false" :update-value-on-input="false"
+        <NInputNumber :value="feeDiscount === '' ? null : discountZhe(feeDiscount)" :show-button="false" :update-value-on-input="false" :parse="parseZhe"
           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
-          @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
+          @update:value="(v) => v != null && (feeDiscount = v)"
+          @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
+        <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
         <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
       </label>
       <p v-if="settings.unsaved && settings.error" class="error plan">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
@@ -132,7 +136,7 @@
         <strong>風險總覽（台股，照你登記的持股算）</strong>
         <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
         <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍，連續大跌時會少得比這更多。</p>
-        <p class="plan">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span><template v-if="trades">；已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
+        <p v-if="exposure.unreal != null || exposure.realized != null" class="plan"><template v-if="exposure.unreal != null">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span></template><template v-if="exposure.realized != null">{{ exposure.unreal != null ? "；" : "" }}已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
       </div>
       <!-- 回測配法的跌幅：是網站假設的配法，不是你手上的持股（獨立審查 b/e-1：以前和上面那段放在一起，看起來互相矛盾） -->
       <details class="caution plan">
@@ -204,7 +208,8 @@ import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
-import { loadSettings, normDiscount, settings } from "../settings.js";
+import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
+import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
 import InvestBox from "../components/InvestBox.vue";
 import PushCard from "../components/PushCard.vue";
@@ -231,13 +236,16 @@ const forwardNeeds = ref(0);
 
 // 本金存在網站上（settings.js），換裝置也一樣；只用來算風險那幾句
 const capital = computed({ get: () => settings.capital ?? "", set: (v) => { settings.capital = v === "" || v == null ? null : Number(v); } });
+const capBad = ref(false); // 離開欄位時看不懂：數字放回原本的，要說一聲
+const zheBad = ref(false);
+const capEnter = selectOnEnter(false), zheEnter = selectOnEnter(false); // 點進去就全選，直接打新的
 const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v) => { const x = normDiscount(v); if (x) settings.fee_discount = x; } });
 // 配法唯讀：網站上不能再選（比例 1 月由使用者選，問卷第 5 題）
 const plan = computed(() => planKey(settings.plan));
 const planNow = computed(() => planInfo(settings.plan, data.value?.plan_names || {}, settings.plan_note));
 const months = (days) => Math.round(days / 30.4);
 // 現況配法的回測數字（plans.json）：標明是修正前的算法
-const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
+const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，重新驗證過才會更新。");
 const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
 // 沒填本金就用持倉的成本合計（每天投錢，手填的本金很快就對不上；獨立審查 a/d-11）
 const costSum = computed(() => totals(twHold.value).tw?.costAmt || 0);
@@ -338,15 +346,17 @@ const patternLine = computed(() => {
 // ---------- 風險總覽：手上的台股等於押了多少加權指數（00631L 算兩倍）；只是資訊 ----------
 // holdings.js：押了多少大盤和部位分析同一個算法；還沒賣的賺賠扣掉賣出費用，跟券商 App 一樣
 const holdTotal = computed(() => {
-  const t = totals(twHold.value, settings.fee_discount).tw;
+  const t = totals(twHold.value, settings.fee_discount, data.value?.date).tw;
   return t && t.priced ? t : null;
 });
 const exposure = computed(() => {
   const rows = twHold.value.filter((h) => h.close != null);
   if (!rows.length) return null;
   const { value, exposure: beta } = marketExposure(rows);
-  const unreal = totals(rows, settings.fee_discount).tw?.pnl ?? 0;
-  const realized = sum((trades.value || []).filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
+  const t = totals(rows, settings.fee_discount).tw;
+  const unreal = t?.ret == null ? null : t.pnl; // 都沒填均價：不知道賺賠，不是賺 0
+  const sold = (trades.value || []).filter((t) => t.market !== "us" && t.pnl != null);
+  const realized = sold.length ? sum(sold.map((t) => t.pnl)) : null; // 沒賣過、只賣過美股、都不知道賺賠：不寫「賺 0」
   return { value, beta, unreal, realized, ratio: cap.value > 0 ? beta / cap.value : null };
 });
 const dateText = (s) => (s.length === 7 ? `${s.slice(0, 4)} 年 ${Number(s.slice(5, 7))} 月` : `${s.slice(0, 4)}/${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`);
@@ -456,6 +466,7 @@ const markets = computed(() => {
 .money { display: grid; gap: 10px; }
 .capital { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-body); }
 .capital > .muted { flex-basis: 100%; font-size: var(--fs-small); }
+.capital > .bad { flex-basis: 100%; font-size: var(--fs-small); }
 .capital > span:first-child { width: 5em; flex: none; }
 .capital input { flex: 1; min-width: 0; max-width: 220px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }

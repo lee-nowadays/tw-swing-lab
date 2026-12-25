@@ -132,7 +132,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
   if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
-  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項碰到條件，點進去看` });
+  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項等你看` });
   const n = items.length;
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;

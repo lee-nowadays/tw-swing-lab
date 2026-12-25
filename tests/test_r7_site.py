@@ -9,6 +9,7 @@ import re
 
 from twswing import siteinfo
 from twswing.analysis.patterns import PATTERNS
+from twswing.sim.engine import LEGACY_FIXES, R5_FIXES
 from twswing.sim.paper import plans
 from twswing.sim.portfolios import portfolio_defs
 from twswing.sitenames import DISPLAY_NAMES, chart_signals, display_name, label
@@ -215,8 +216,8 @@ def test_number_sources_legacy_by_default():
         assert src["backtest"]["engine"] == "legacy" and "修正前的算法" in src["backtest"]["text"]
         assert "只供對照" in src["portfolios"]["text"] and "不是實驗成績" in src["portfolios"]["text"]
         assert "前瞻檢查" in src["paper"]["text"]
-    assert siteinfo.backtest_engine({"engine_fixes": {"name": "legacy"}}) == "legacy"
-    assert siteinfo.number_sources({"engine_fixes": {"name": "r5"}})["backtest"]["engine"] == "fixed"
+    assert siteinfo.backtest_engine({"engine_fixes": LEGACY_FIXES.to_dict()}) == "legacy"
+    assert siteinfo.number_sources({"engine_fixes": R5_FIXES.to_dict()})["backtest"]["engine"] == "fixed"
 
 
 # ---------- 顯示名稱、長期／量化 ----------

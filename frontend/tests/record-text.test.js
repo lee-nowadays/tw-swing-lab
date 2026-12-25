@@ -1,0 +1,59 @@
+// 「記一筆」的字：之前 → 之後、日期那幾顆、要看一下的事、最近記的怎麼排
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as R from "../src/record.js";
+
+const at = (shares, cost, dividends = 0) => ({ shares, cost, dividends });
+const show = (x) => [...x.rows.map((r) => `${r.name} ${r.from != null ? `${r.from} → ` : ""}${r.to}${r.tail}`), ...x.notes.map((n) => n.text)];
+
+test("之前 → 之後：變的才寫箭頭", () => {
+  assert.deepEqual(show(R.changes("buy", "0056", at(2000, 21.8), at(3000, 22.8), { shares: 1000, price: 24.8 })),
+    ["股數 2,000 → 3,000 股", "均價 21.8 → 22.8", "這筆 1 張，共 NT$24,800"]);
+  assert.deepEqual(show(R.changes("sell", "0056", at(2000, 21.8), at(1000, 21.8), {}, { pnl: 3134.2, fees: 65.8 })),
+    ["股數 2,000 → 1,000 股", "均價 21.8", "賺賠 +NT$3,134", "已扣手續費和稅 NT$66"]);
+  assert.deepEqual(show(R.changes("cash_dividend", "QQQ", at(1, 1, 1.2), at(1, 1, 1.66), {})), ["累計配息 US$1.20 → US$1.66"]);
+});
+test("新的一檔：張數、成本；均價沒填就說之後再補", () => {
+  assert.deepEqual(show(R.changes("have", "0056", at(0, null), at(2500, 40), {})), ["股數 2 張又 500 股", "均價 40", "成本 NT$100,000"]);
+  assert.deepEqual(show(R.changes("have", "QQQ", at(0, null), at(2500, null), {})), ["股數 2,500 股", "均價之後再補也可以"]);
+});
+test("補記以前的、數字沒變：要講為什麼，不然像沒存到", () => {
+  const x = R.changes("buy", "0056", at(2000, 21.8), at(2000, 21.8), { shares: 10, price: 5 });
+  assert.deepEqual(x.notes.at(-1), { text: "後來照券商改過，現在的數字不變", warn: true });
+  assert.equal(R.changes("match", "0056", at(1, 2), at(1, 2), {}).notes[0].text, "和現在一樣");
+});
+
+test("日期那幾顆：上一個交易日對得上才寫", () => {
+  assert.deepEqual(R.recentDays("2026-12-25", "2026-12-24"), [["今天", "2026-12-25"], ["昨天・上一個交易日", "2026-12-24"]]);
+  assert.deepEqual(R.recentDays("2026-12-27", "2026-12-25"), [["今天", "2026-12-27"], ["昨天", "2026-12-26"], ["上一個交易日", "2026-12-25"]]); // 星期日
+  assert.deepEqual(R.recentDays("2026-12-25", "2026-12-23").map((x) => x[0]), ["今天", "昨天"]); // 資料沒更新，不亂說
+  assert.deepEqual(R.recentDays("2026-12-25", "").length, 2);
+});
+
+test("要看一下：碰到停損價、均價沒填、沒有收盤價；不叫人賣", () => {
+  const t = (h) => R.todos(h).map((x) => x.text.replace("\u00a0", " "));
+  assert.deepEqual(t({ stock_id: "2454", name: "聯發科", cost: 1460, close: 1385, stop: 1400 }), ["已到你設的停損價 1,400（收盤 1,385）"]);
+  assert.deepEqual(t({ stock_id: "00878", name: "國泰", cost: null, close: 25, stop: null }), ["均價還沒填，賺賠沒算"]);
+  assert.deepEqual(t({ stock_id: "2646", name: "星宇航空", cost: 28, close: null }), ["還沒有收盤價，有了會自動出現"]);
+  assert.deepEqual(t({ stock_id: "0056", name: "x", cost: 1, close: 2, stop: 1 }), []);
+});
+
+test("最近記的：明細和賣出照日期排，賣出不重複；沒有明細的那檔登記就是一筆", () => {
+  const rows = [{ id: 1, stock_id: "0056", name: "高股息", shares: 2500, cost: 36, bought_on: "2025-03-10" }, { id: 2, stock_id: "2330", name: "台積電", shares: 50, cost: 1580, bought_on: "2026-11-12" }];
+  const logs = { 1: { entries: [{ id: 1, kind: "open", date: "2025-03-10", shares: 2000, price: 35 }, { id: 2, kind: "buy", date: "2026-05-06", shares: 1000, price: 39.5 }, { id: 3, kind: "sell", date: "2026-06-01", shares: 500, trade_id: 9 }] }, 2: { entries: [] } };
+  const trades = [{ id: 9, stock_id: "0056", shares: 500, cost: 36, price: 40, sold_on: "2026-06-01", bought_on: "2025-03-10", pnl: 1900, fees: 100, market: "tw" }];
+  const list = R.records(rows, logs, trades);
+  assert.deepEqual(list.map((x) => `${x.name} ${x.h.stock_id}`), ["登記 2330", "賣出 0056", "買進 0056", "原本登記 0056"]);
+  assert.equal(new Set(list.map((x) => x.key)).size, 4);
+  assert.deepEqual(R.records(rows, { 2: logs[2] }, []).length, 1); // 明細還沒讀到的不列
+  // 沒有明細、又賣過：登記的股數已經扣掉賣的
+  assert.equal(R.records([rows[0]], { 1: { entries: [] } }, [{ ...trades[0], id: 7 }]).find((x) => x.kind === "first").name, "賣出後剩下");
+  const line = R.logLine(list[1]);
+  assert.deepEqual([line.right, line.cls, line.after], ["+1,900", "pos", "費用和稅 100"]);
+});
+
+test("第一步：一檔都沒有只列能登記新股票的；已經有的那檔不用再登記", () => {
+  assert.deepEqual(R.kindsFor([...R.MAIN, ...R.OTHER], { none: true }), ["buy", "have", "transfer_in"]);
+  assert.ok(!R.kindsFor(R.OTHER, { held: true }).includes("have"));
+  assert.deepEqual([...R.MAIN, ...R.OTHER].sort(), Object.keys(R.ASK).sort());
+});

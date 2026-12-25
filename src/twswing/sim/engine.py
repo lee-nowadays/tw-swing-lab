@@ -248,6 +248,7 @@ SKIP_TEXT = {
     "buy_gap_up": "開盤比訊號日收盤高 4% 以上，不追",
     "buy_open_below_stop": "開盤就在停損價或更低，沒買",
     "buy_no_cash": "現金不夠買一股",
+    "buy_wait_sell": "要換掉的那檔還沒賣掉，先不買",
     "buy_odd_after_hours_skip": "2020-10-26 以前零股只能盤後買：收盤漲停或在停損價以下，零股那部分沒買",
     "sell_no_open": "沒有開盤價（停牌），明天再賣",
     "sell_locked_limit_down": "鎖跌停賣不掉，明天再賣",
@@ -276,11 +277,16 @@ class Engine:
                  stop_mode: str = "intraday", price_limits: bool = True,
                  actions: dict[str, list[tuple[str, str, float, float]]] | None = None, label: str = "",
                  skip_capped: bool = False, odd_fill: str = "open", fixes: Fixes | None = None,
-                 delist_value: str = "last_close"):
+                 delist_value: str = "last_close", hold_buy_when_sell_blocked: bool = False):
         """actions：{日期: [(股票, 種類, 除權息前收盤, 參考價)]}，只有「每天往前跑」的模擬要給。
 
         回測用的是整段還原價，股利已經算在價格裡；每天往前跑時，持有的部位是用當時的價格買的，
         除權息那天要把股利放進現金（分割則調整股數），停損價也跟著還原，才不會少算股利或誤觸停損。
+
+        hold_buy_when_sell_blocked：有賣單停牌或鎖跌停沒賣掉的那天，不做「用掉所有現金」的買單。不然會先用零頭買到
+        幾股，之後就算「已經持有」，晚幾天賣掉的錢沒有人去買、一直擺在現金。ETF 規則每天收盤會再排一次，賣掉後照常換。
+        模擬帳戶（sim/paper.run_account）、回測的 ETF 規則搜尋和配法比較打開；回測的組合表和網站的模擬組合預設關，
+        公布的那幾組沒碰過停牌，開不開都一樣（tests/test_hc_halt_search.py）。
         """
         if stop_mode not in STOP_MODES:
             raise ValueError(stop_mode)
@@ -291,6 +297,7 @@ class Engine:
         self.odd_fill = odd_fill
         self.fixes = fixes if fixes is not None else default_fixes()
         self.delist_value = delist_value
+        self.hold_buy_when_sell_blocked = hold_buy_when_sell_blocked
         self.halted_days: Counter = Counter()  # (股票, 進場日) → 持有中沒有收盤價的天數（診斷用）
         self.delist_still_trading: list[dict] = []  # 有 delisted_on、但下市日當天還有開盤價（不強制出場，診斷用）
         # 只報告的次數（不影響成交）：例如 F3b 盤後零股賣出、成交日收盤在跌停（實際不一定賣得掉）
@@ -422,6 +429,9 @@ class Engine:
             self._sell(i, state, pos, op * (1 - slip), o.reason, trades)
         for o in [o for o in state.pending if o.side == "buy"]:
             if o.sid in state.positions and not o.add:
+                continue
+            if self.hold_buy_when_sell_blocked and keep and o.value is None and not o.add:
+                self._skip(i, o.sid, "buy_wait_sell")
                 continue
             op = self.book.px(self.book.open, i, o.sid)
             if math.isnan(op) or op <= 0:
@@ -599,6 +609,16 @@ class Engine:
                 continue
             if kind in ("split", "capital_reduction") or ratio < self.SPLIT_RATIO or ratio > 1:
                 shares = int(round(pos.shares / ratio))
+                if shares == 0:
+                    # 剩不到 1 股：照前一天收盤折成現金、結束這個部位（不收費用，總價值不變）
+                    value = pos.shares * before
+                    state.cash += value
+                    trades.append(Trade(self.book.dates[i], sid, "sell", pos.shares, before,
+                                        f"分割或減資後剩不到 1 股：{pos.shares:,} 股折成現金",
+                                        value - pos.shares * pos.entry_price, 0.0, self.label))
+                    del state.positions[sid]
+                    state.pending = [o for o in state.pending if not (o.sid == sid and o.side == "sell")]
+                    continue
                 trades.append(Trade(self.book.dates[i], sid, "split", shares - pos.shares, after,
                                     f"分割或減資：{pos.shares:,} 股變成 {shares:,} 股", None, 0.0, self.label))
                 pos.entry_price *= pos.shares / shares

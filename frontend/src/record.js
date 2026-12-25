@@ -1,0 +1,125 @@
+// 「記一筆」用到的字和小算法（不碰畫面、不連網站）：每一種事問什麼、之前 → 之後怎麼寫、最近記的怎麼排。
+import { money, price, sign } from "./api.js";
+import { shortDay } from "./dates.js";
+import { amounts, isUs, missingReason, moneyIn, roundIn, sharesText, signedIn, signedMoney, stopHit, tradePnl } from "./holdings.js";
+import { KIND_NAME, dayOf } from "./ledger.js";
+import { addDays } from "./when.js";
+
+// 每一種要記的事：按鈕上的字、問哪一檔、欄位標題
+export const ASK = {
+  buy: { name: "買了", sub: "加買，或買新的一檔", which: "買了哪一檔？", shares: "買了幾股", price: "成交價" },
+  sell: { name: "賣了", sub: "全部或一部分", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
+  match: { name: "和券商數字不一樣", sub: "照券商的改", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
+  cash_dividend: { name: "領到配息", sub: "拿到現金", which: "哪一檔配的？", amount: "一共領到多少錢" },
+  have: { name: "登記持股", sub: "本來就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
+  stock_dividend: { name: "配股", sub: "拿到股票", which: "哪一檔配的？", shares: "配到幾股" },
+  split: { name: "分割", sub: "一股變好幾股", which: "哪一檔分割？", shares: "分割後一共幾股" },
+  transfer_in: { name: "轉入", sub: "從別家券商搬來", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },
+};
+export const MAIN = ["buy", "sell", "match", "cash_dividend"], OTHER = ["have", "stock_dividend", "split", "transfer_in"];
+export const canNew = (kind) => ["have", "buy", "transfer_in"].includes(kind); // 這幾種可以是還沒登記過的股票
+// 第一步列哪幾種：一檔都沒有時只列能登記新股票的；已經有的那檔不用再登記
+export const kindsFor = (list, { none, held }) => list.filter((k) => (none ? canNew(k) : k !== "have" || !held));
+
+export const unitOf = (id) => (isUs(id) ? "US$" : "NT$");
+export const label = (s) => `${s.stock_id} ${s.name || ""}`.trim();
+export const day = (d) => (d ? shortDay(d) : "日期沒填");
+export const costText = (s) => (s.cost == null ? "還沒填" : price(s.cost));
+export const nowText = (s) => `現在 ${sharesText(s.shares)}、均價${s.cost == null ? "還沒填" : ` ${price(s.cost)}`}`;
+export const same = (a, b) => a.shares === b.shares && a.cost === b.cost;
+const lots = (n, id) => (!isUs(id) && n >= 1000 ? `${money(Math.floor(n / 1000))} 張${n % 1000 ? `又 ${n % 1000} 股` : ""}` : sharesText(n));
+
+// 變動的那幾行。rows：{ name, from, to, tail, cls }（沒變就沒有 from）；notes：{ text, warn }
+const row = (name, from, to, tail = "") => ({ name, from: from === to ? null : from, to, tail });
+const only = (name, to, cls = "") => ({ name, from: null, to, tail: "", cls });
+export const nowRows = (s) => (s.shares ? [only("股數", sharesText(s.shares)), only("均價", costText(s))] : []);
+export const dividendRows = (id, a, b = a) => [row("累計配息", moneyIn(a.dividends, unitOf(id)), moneyIn(b.dividends, unitOf(id)))];
+// a、b：{ shares, cost, dividends }；v：這次填的；sale：{ pnl, fees }
+export function changes(kind, id, a, b, v, sale) {
+  const m = unitOf(id), notes = [];
+  if (kind === "cash_dividend") return { rows: dividendRows(id, a, b), notes };
+  if (!a.shares) { // 新的一檔：張數、均價、一共花多少
+    const rows = [only("股數", lots(b.shares, id))];
+    if (b.cost == null) notes.push({ text: "均價之後再補也可以" });
+    else rows.push(only("均價", costText(b)), only("成本", moneyIn(b.shares * b.cost, m)));
+    return { rows, notes };
+  }
+  const rows = [row("股數", money(a.shares), money(b.shares), " 股")];
+  if (b.shares) rows.push(row("均價", costText(a), costText(b)));
+  if (sale) {
+    rows.push(sale.pnl == null ? only("賺賠", "算不出來，均價沒填") : only("賺賠", signedIn(sale.pnl, m), sign(roundIn(sale.pnl, m))));
+    if (sale.fees) notes.push({ text: `已扣手續費和稅 ${moneyIn(sale.fees, m)}` });
+  }
+  if (["buy", "transfer_in"].includes(kind)) {
+    notes.push({ text: `這筆 ${lots(v.shares, id)}${v.price != null ? `，共 ${moneyIn(v.shares * v.price, m)}` : "，均價之後再補也可以"}` });
+  }
+  if (same(a, b)) notes.push(kind === "match" ? { text: "和現在一樣" } : kind === "edit" ? { text: "現在的數字不變" } : { text: "後來照券商改過，現在的數字不變", warn: true });
+  return { rows, notes };
+}
+
+export function doneText({ kind, stock, before, values: v }) {
+  if (kind === "cash_dividend") return `領到配息 ${moneyIn(v.amount, unitOf(stock.stock_id))}`;
+  if (kind === "match") return v.sold ? `照券商改好了，賣掉 ${sharesText(v.sold.shares)}` : "照券商改好了";
+  if (!before.shares) return "加進來了";
+  return kind === "split" ? `分割後 ${sharesText(v.shares)}` : `${ASK[kind].name} ${sharesText(v.shares)}`;
+}
+
+// 日期前面那幾顆。lastClose：這檔（或同一個市場）最近的收盤日。
+// 「上一個交易日」要對得上最近一個平日才寫：資料沒更新、連假時不亂說，自己打日期
+export function recentDays(today, lastClose) {
+  const yesterday = addDays(today, -1);
+  let weekday = yesterday;
+  while ([0, 6].includes(new Date(`${weekday}T00:00:00Z`).getUTCDay())) weekday = addDays(weekday, -1);
+  const known = dayOf(lastClose) === weekday;
+  return [["今天", today], [known && weekday === yesterday ? "昨天・上一個交易日" : "昨天", yesterday],
+    ...(known && weekday !== yesterday ? [["上一個交易日", weekday]] : [])];
+}
+
+// 要看一下的事：碰到自己設的停損價、均價沒填、沒有收盤價
+export const NO_COST = "均價還沒填，賺賠沒算";
+export const stopText = (h) => `已到你設的停損價 ${price(h.stop)}（收盤\u00a0${price(h.close)}）`;
+export const noClose = (h) => (missingReason(h) === "還沒有收盤價" ? "還沒有收盤價，有了會自動出現" : missingReason(h));
+export function todos(h) {
+  const out = [];
+  if (stopHit(h)) out.push({ kind: "stop", text: stopText(h) });
+  if (h.cost == null) out.push({ kind: "cost", text: NO_COST });
+  if (h.close == null) out.push({ kind: "close", text: noClose(h) });
+  return out;
+}
+
+// 明細和賣出排在一起，新的在上面。logs：{ 持倉 id: { entries, … } }
+// 沒有明細的那檔，登記的數字就是一筆；賣出看賣出紀錄，明細裡的賣出不重複列
+export function records(rows, logs, trades) {
+  const list = rows.flatMap((h) => {
+    if (!logs[h.id]) return []; // 明細還沒讀到
+    const { entries } = logs[h.id], listed = new Set(entries.map((e) => e.trade_id));
+    // 賣過、但沒寫在明細裡：登記的股數已經扣掉賣的，不能說原本就登記這麼多
+    const rest = trades.some((t) => t.stock_id === h.stock_id && !listed.has(t.id) && dayOf(t.bought_on) === dayOf(h.bought_on));
+    const all = entries.length ? entries.filter((e) => e.kind !== "sell")
+      : [{ id: 0, kind: "first", date: h.bought_on, shares: h.shares, price: h.cost, after_shares: h.shares, after_cost: h.cost }];
+    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "賣出後剩下" : KIND_NAME[e.kind] }));
+  });
+  const sales = trades.map((t) => ({ key: `t${t.id}`, id: t.id, kind: "sell", name: KIND_NAME.sell, date: t.sold_on, t, h: rows.find((h) => h.stock_id === t.stock_id) || t }));
+  return [...list, ...sales].sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || b.id - a.id);
+}
+
+// 紀錄的一行：右邊的數字、下面的小字。inStock＝在那一檔的面板裡
+export function logLine(x, inStock = false) {
+  const m = unitOf(x.h.stock_id);
+  if (x.t) {
+    return { lab: "賺賠", right: tradePnl(x.t), cls: x.t.pnl == null ? "" : sign(roundIn(x.t.pnl, m)),
+      sub: `${day(x.date)}　${sharesText(x.t.shares)}，${price(x.t.cost)} → ${price(x.t.price)}`, after: x.t.fees ? `費用和稅 ${money(x.t.fees)}` : "" };
+  }
+  const plus = ["match", "first", "open"].includes(x.kind) ? "" : "+";
+  const right = x.kind === "cash_dividend" ? moneyIn(x.amount, m) : x.kind === "cost_adjust" ? `均價 ${price(x.price)}` : `${plus}${sharesText(x.shares)}`;
+  const paid = x.kind === "buy" ? "成交價" : "均價";
+  const sub = `${day(x.date)}${x.price != null && x.kind !== "cost_adjust" ? `　${paid} ${price(x.price)}`
+    : x.price == null && ["first", "open", "transfer_in"].includes(x.kind) ? "　沒填均價" : ""}`;
+  return { lab: "", right, cls: "", sub, after: inStock ? `記完均價 ${costText({ cost: x.after_cost })}` : "" };
+}
+
+// 清單的一列
+export function stockLine(h, discount) {
+  const a = amounts(h, discount), m = unitOf(h.stock_id);
+  return { ...a, m, pnlText: signedMoney(a.pnl, ""), valueText: moneyIn(a.value, m), costText: moneyIn(a.costAmt, m) };
+}

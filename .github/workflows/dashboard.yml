@@ -50,7 +50,17 @@ jobs:
         continue-on-error: true
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-        run: python -m twswing.web.chips ${{ inputs.chips_days && format('backfill --days {0}', inputs.chips_days) || 'update --days 5' }}
+          CHIPS_DAYS: ${{ inputs.chips_days }}
+        run: |
+          CHIPS_DAYS="${CHIPS_DAYS//[[:space:]]/}"  # 手機鍵盤常多打一個空白
+          if [ -n "$CHIPS_DAYS" ]; then python -m twswing.web.chips backfill --days "$CHIPS_DAYS"
+          else python -m twswing.web.chips update --days 5; fi
       - name: 重算
         shell: bash
-        run: python -m twswing.web.dashboard ${{ inputs.date && format('--date {0}', inputs.date) || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          DAY: ${{ inputs.date }}
+        run: |
+          args=()
+          DAY="${DAY//[[:space:]]/}"  # 手機鍵盤常多打一個空白
+          if [ -n "$DAY" ]; then args+=(--date "$DAY"); fi
+          python -m twswing.web.dashboard "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

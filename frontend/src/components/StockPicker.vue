@@ -9,6 +9,7 @@
 import { computed, h, ref } from "vue";
 import { NAutoComplete } from "naive-ui";
 import { api } from "../api.js";
+import { keepMatching } from "../stocks.js";
 
 const props = defineProps({
   modelValue: { type: String, default: "" },
@@ -32,6 +33,7 @@ function onInput(v) {
   emit("update:modelValue", t);
   clearTimeout(timer);
   if (!t) { items.value = []; return; }
+  items.value = keepMatching(items.value, t);
   const my = ++seq;
   timer = setTimeout(async () => {
     try {

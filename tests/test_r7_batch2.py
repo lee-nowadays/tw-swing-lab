@@ -120,15 +120,15 @@ def test_holidays_known():
 
 def test_placeholder_has_three_experiments_and_deadlines():
     v = fw.forward_view(None, CFG, "2026-12-21", NO_HOL)
-    assert v["source"] == "placeholder" and v["start_text"] == "1 月開始每天檢查"
+    assert v["source"] == "placeholder" and v["start_text"] == "自動檢查還沒接上"
     assert [x["id"] for x in v["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     by = {x["id"]: x for x in v["experiments"]}
     assert by["breakout"]["until"] == by["core_satellite"]["until"] == "2027-12-17" and by["qld_vol"]["until"] == "2027-06-17"
     for x in v["experiments"]:
         total = len(fw.trading_days(x["since"], x["until"], x["market"], NO_HOL))
         assert x["days_done"] == 1 and x["days_done"] + x["days_left"] == total  # 12/21 算已經過了
-        assert x["state_text"] == "1 月開始每天檢查" and x["needs_user"] is False
-        assert "1 月開始每天檢查" in x["plain"] and "網站資料暫停到 1 月" in x["plain"]
+        assert x["state_text"] == "自動檢查還沒接上" and x["needs_user"] is False
+        assert "自動檢查還沒接上" in x["plain"] and "網站資料暫停到 1 月" in x["plain"]
     assert by["breakout"]["exact"] is False and "先照平日算" in by["breakout"]["plain"]  # 不知道 2027 台股假日
     assert by["qld_vol"]["exact"] is True and "先照平日算" not in by["qld_vol"]["plain"]
     assert [r["id"] for r in v["rules"]] == ["etf", "qqq_200ma"]
@@ -293,12 +293,12 @@ def test_us_strategy_status():
     assert 's["status"] = "live"' not in body
 
 
-def test_research_rows():
-    us, tw = siteinfo.research_rows("us"), siteinfo.research_rows("tw")
-    assert [r["id"] for r in us] == ["u1"] and [r["id"] for r in tw] == ["s4"]
-    for r in us + tw:
-        assert r["status"] == "research" and r["text"].startswith("1 月跑") and r["name"]
-        assert "%" not in r["text"]
+def test_research_rows(monkeypatch):
+    assert siteinfo.research_rows("us") == siteinfo.research_rows("tw") == []  # U1、S4 都有結論了：移除
+    monkeypatch.setattr(siteinfo, "RESEARCH", {"u1": {"market": "us", "text": "一句話"}})
+    r, = siteinfo.research_rows("us")
+    assert (r["id"], r["status"], r["text"]) == ("u1", "research", "一句話") and r["name"]
+    assert siteinfo.research_rows("tw") == []
     assert 'siteinfo.research_rows("tw")' in API[API.index("def list_portfolios("):API.index("def portfolio_detail(")]
 
 
