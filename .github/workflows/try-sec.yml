@@ -1,0 +1,22 @@
+name: 試抓季報
+on:
+  push:
+    branches: [try/us-market-data]
+    paths: [tryout/sec.py, src/twswing/data/us_fin.py]
+permissions:
+  contents: write
+jobs:
+  sec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -e . requests
+      - run: python tryout/sec.py
+      - run: |
+          test -f out/sec.json || exit 0
+          mkdir /tmp/o && cd /tmp/o && git init -q && cp "$OLDPWD/out/sec.json" . && gzip sec.json && git add . 
+          git -c user.name=try -c user.email=try@users.noreply.github.com commit -qm "試抓季報（公開資料，暫時）"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/try/us-market-out

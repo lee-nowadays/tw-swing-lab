@@ -2,6 +2,7 @@ name: 試抓美股
 on:
   push:
     branches: [try/us-market-data]
+    paths: [tryout/seed.py, tryout/run]
 permissions:
   contents: write
 jobs:
