@@ -13,7 +13,7 @@
         <NPopover v-model:show="open" trigger="click" placement="bottom-end" raw :show-arrow="false">
           <template #trigger>
             <!-- mousedown.stop：不然 Naive 會先點進輸入框，手機跳出鍵盤擋住月曆 -->
-            <button type="button" class="cal" @mousedown.stop :aria-label="`${label}：開月曆`"><Icon name="calendar" /></button>
+            <button ref="cal" type="button" class="cal" @mousedown.stop :aria-label="`${label}：開月曆`"><Icon name="calendar" /></button>
           </template>
           <NDatePicker panel type="date" value-format="yyyy-MM-dd" :formatted-value="modelValue || null" :is-date-disabled="future" :actions="null"
             @update:formatted-value="pick" />
@@ -37,7 +37,7 @@ const props = defineProps({ modelValue: { type: String, default: null }, label: 
 const emit = defineEmits(["update:modelValue"]);
 const show = (v) => (v ? String(v).slice(0, 10).replaceAll("-", "/") : "");
 const text = ref(show(props.modelValue));
-const open = ref(false);
+const open = ref(false), cal = ref(null);
 const enter = selectOnEnter(false);
 const left = ref(true); // 離開欄位才說看不懂，打到一半不要跳錯誤
 const bad = computed(() => left.value && props.modelValue === "");
@@ -59,6 +59,7 @@ function leave() {
 // 月曆開著時按 Esc 只收月曆，不要連外面的面板一起關
 function esc(e) { if (open.value) { e.stopPropagation(); open.value = false; } }
 function pick(v) {
+  if (open.value) cal.value?.focus({ preventScroll: true }); // 月曆收掉之後游標要有地方回，不然 Esc、Tab 接不下去
   open.value = false;
   left.value = true;
   text.value = show(v);

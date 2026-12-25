@@ -47,10 +47,10 @@ const must = (y) => (tried.value && y == null ? "要填" : "");
 const ok = (y) => y != null && y !== "" && !Number.isNaN(y);
 const ready = computed(() => (!has.shares || ok(v.shares)) && (!has.price || ok(v.price) || (blank && v.price == null)) && (x.kind !== "cash_dividend" || ok(v.amount)) && ok(v.date));
 const body = () => ({ date: v.date, shares: split ? v.shares - base : v.shares, price: v.price, amount: v.amount, fee: x.fee ?? null, note: x.note ?? null });
-const before = book.snap(h);
+const before = book.snap(h), was = book.logs[h.id].entries; // was：存到一半斷線、明細重讀不到時還有得算
 const preview = computed(() => {
   if (!ready.value) return null;
-  try { const r = book.tryIt({ h, entries: book.logs[h.id].entries }, { kind: "edit", id: x.id, body: body() }); return { shares: r.h.shares, cost: r.h.cost, dividends: r.dividends }; } catch (e) { return { error: e.message }; }
+  try { const r = book.tryIt({ h, entries: book.logs[h.id]?.entries || was }, { kind: "edit", id: x.id, body: body() }); return { shares: r.h.shares, cost: r.h.cost, dividends: r.dividends }; } catch (e) { return { error: e.message }; }
 });
 const box = computed(() => {
   const p = preview.value, cash = x.kind === "cash_dividend";

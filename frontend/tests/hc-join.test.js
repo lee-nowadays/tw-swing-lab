@@ -53,3 +53,14 @@ test("別台剛記過一筆一模一樣的賣出、畫面還不知道：這次�
   await assert.rejects(F.write(book, { kind: "sell", stock: h, h: book.held({ stock_id: "0056" }), v: { shares: 500, price: 40, date: "2026-12-24" } }), (e) => !e.unsure);
   assert.deepEqual(wrote(), ["POST /holdings/1/sell"]);
 });
+
+// 用真的瀏覽器看到的（12/25）：這幾條沒有瀏覽器測不到，至少釘住寫法
+test("面板：明細不會被壓扁；上一件事的回報不蓋在下一個面板上；斷線時「有沒有存到」那句還在；月曆選完游標有地方回", () => {
+  const css = read("components/holdings/holdings.css"), view = read("views/HoldingsView.vue");
+  assert.match(css, /\.sheet \.logs \{[^}]*overflow: clip/);
+  for (const f of ["function record(x)", "async function openStock(", "function openLog(x)"]) assert.match(view.slice(view.indexOf(f), view.indexOf(f) + 900), /hush\(\);/, f);
+  const flow = read("components/holdings/RecordFlow.vue");
+  assert.ok(flow.indexOf("{{ flow.err }}") > 0 && flow.indexOf("{{ flow.err }}") < flow.indexOf("明細讀不到"));
+  assert.match(read("components/holdings/EntryEdit.vue"), /book\.logs\[h\.id\]\?\.entries \|\| was/);
+  assert.match(read("components/DateField.vue"), /if \(open\.value\) cal\.value\?\.focus\(/);
+});

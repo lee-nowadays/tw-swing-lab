@@ -144,20 +144,23 @@ const realized = computed(() => realizedTotal(trades.value));
 // ── 回報 ──────────────
 const said = ref(null);
 let timer;
-function say(text, act = null) {
+// stay：還在做，等下一句來換掉
+function say(text, act = null, stay = false) {
   clearTimeout(timer);
   said.value = { text, act };
-  if (!act) timer = setTimeout(() => { said.value = null; }, 6000);
+  if (!act && !stay) timer = setTimeout(() => { said.value = null; }, 6000);
 }
 onBeforeUnmount(() => clearTimeout(timer));
 provide("say", say);
+// 開下一個面板：上一件事的回報收掉，不要蓋在新的上面，看起來像這次的（還可以按「復原」的、還在做的留著）
+function hush() { if (said.value && !said.value.act && said.value.text !== TAKING) said.value = null; }
 // 賣出刪掉之後：問要不要把本金改回來
 async function askBack(t) {
   const q = await capitalBack(t);
   if (q && (await ask(dialog, q.text, q))) await giveBack(q);
 }
 async function giveBack(q) {
-  say(TAKING);
+  say(TAKING, null, true);
   const r = await changeCapital(q.market, q.change);
   say(`${r.text}${r.late ? LATE : ""}`, r.ok ? null : ["再試一次", () => giveBack(q)]);
 }
@@ -176,6 +179,7 @@ function record(x) {
   if (!flow.saving && (flow.done || (x ? !same : !half()))) {
     start(x ? { ...x, step } : rows.value.length ? {} : { kind: "have", step: 2 });
   }
+  hush();
   flowOpen.value = true;
 }
 // 還在存就把面板關掉：結果寫在下面那一條
@@ -193,11 +197,13 @@ async function recordFrom(kind) {
 const openId = ref(null), logOpen = ref(null), panel = ref(null);
 const stockOpen = computed(() => rows.value.find((h) => h.id === openId.value) || null);
 async function openStock(h, stop = false) {
+  hush();
   openId.value = h.id;
   if (stop) { await nextTick(); panel.value?.edit(true); }
 }
 // 點一筆：沒有明細的登記就是照券商改；其他看那一筆
 function openLog(x) {
+  hush();
   if (x.kind !== "first") { logOpen.value = x; return; }
   openId.value = null;
   record({ kind: "match", stock: x.h });

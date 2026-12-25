@@ -44,6 +44,8 @@
     <template v-else>
       <Sofar :trade="!!held && ['buy', 'sell'].includes(flow.kind)" cancel @cancel="cancel" />
       <h3 tabindex="-1" class="stockname">{{ label(flow.stock) }}</h3>
+      <!-- 存到一半斷線，重讀也讀不到：表單先收著（字還在），有沒有存到的那句話不能跟著不見 -->
+      <p v-if="flow.err && held && book.logErrs[held.id]" class="error" role="alert">{{ flow.err }}</p>
       <p v-if="held && book.logErrs[held.id]" class="error" role="alert">明細讀不到：{{ book.logErrs[held.id] }}　<NButton text type="primary" @click="book.loadLog(held.id)">再試一次</NButton></p>
       <Loading v-else-if="held && !book.logs[held.id]" />
       <RecordForm v-else :key="`${flow.kind}|${flow.stock.id}|${flow.stock.stock_id}`" :kind="flow.kind" :stock="flow.stock" />
