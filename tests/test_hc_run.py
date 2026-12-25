@@ -245,6 +245,132 @@ def test_gap_filled_before_today_is_published(site):
     assert site.kv("last_run")["date"] == "2026-12-21"
 
 
+# ---------- 推播：和上次說過的比 ----------
+
+def test_first_run_adopts_state_silently(site):
+    db.set_kv(site.e, "push_told_tw", None)
+    site.state = {"2026-12-17": ("red", "0050"), "2026-12-18": ("yellow", "00631L")}
+    assert site.run("2026-12-18T19:00:00") == (0, [])
+    assert site.kv("push_told_tw") == {"date": "2026-12-18", "light": "yellow", "etf_target": "00631L"}
+    site.state["2026-12-21"] = ("green", "00631L")
+    assert site.run("2026-12-21T19:00:00")[1] == ["12/21 收盤：\n台股大盤從「普通」變成「偏強」。"]
+
+
+RED = "台股大盤從「偏強」變成「轉弱」。\n台股 ETF 換檔規則轉為保守狀態（規則的做法是拿 0050）。"
+
+
+def test_change_is_told_once_on_time(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    assert site.run("2026-12-18T18:30:00") == (0, [f"12/18 收盤：\n{RED}"])
+    assert site.run("2026-12-18T19:30:00") == (0, [])
+    assert site.run("2026-12-18T21:30:00", force=True) == (0, [])
+    assert site.run("2026-12-21T18:30:00") == (0, [])
+
+
+def test_change_on_a_missed_day_is_told_next_time(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    assert site.run("2026-12-21T18:30:00") == (0, [f"12/21 收盤（和 12/17 比）：\n{RED}"])
+    assert site.run("2026-12-22T18:30:00") == (0, [])
+
+
+def test_change_computed_after_midnight_waits_for_daytime(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    assert site.run("2026-12-19T01:30:00") == (0, [])  # 半夜不響
+    assert site.run("2026-12-21T18:30:00") == (0, [f"12/21 收盤（和 12/17 比）：\n{RED}"])
+
+
+def test_change_waits_until_the_day_is_complete(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    site.missing = {"2026-12-18": ["上櫃行情"]}
+    assert site.run("2026-12-18T18:30:00") == (0, [])
+    site.missing = {}
+    assert site.run("2026-12-18T19:30:00") == (0, [f"12/18 收盤：\n{RED}"])
+
+
+def test_changed_and_back_before_told_is_silent(site):
+    site.state = {"2026-12-18": ("red", "0050"), "2026-12-21": ("green", "00631L")}
+    assert site.run("2026-12-21T18:30:00") == (0, [])
+    assert site.run("2026-12-22T18:30:00") == (0, [])
+
+
+def test_undelivered_change_is_sent_later_the_same_evening(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    site.codes = [0, 0, 0]
+    assert site.run("2026-12-18T18:30:00") == (0, [])
+    assert site.run("2026-12-18T19:30:00") == (0, [f"12/18 收盤：\n{RED}"])
+    assert site.run("2026-12-18T21:30:00") == (0, [])
+
+
+def test_undelivered_change_is_sent_the_next_day(site):
+    site.state = {"2026-12-18": ("red", "0050")}
+    site.codes = [0, 500, 503]
+    assert site.run("2026-12-18T18:30:00") == (0, [])
+    assert site.run("2026-12-21T18:30:00") == (0, [f"12/21 收盤（和 12/17 比）：\n{RED}"])
+
+
+def test_no_subscriber_moves_on(site):
+    push.unsubscribe(site.e, SUB["endpoint"])
+    site.state = {"2026-12-18": ("red", "0050")}
+    site.run("2026-12-18T18:30:00")
+    push.subscribe(site.e, SUB)
+    assert site.run("2026-12-21T18:30:00") == (0, [])  # 開通知以前的變動不補
+
+
+def test_unknown_etf_rule_day_does_not_lose_the_change(site):
+    site.state = {"2026-12-18": ("green", None), "2026-12-21": ("green", "0050")}
+    assert site.run("2026-12-18T18:30:00") == (0, [])
+    assert "保守狀態" in site.run("2026-12-21T18:30:00")[1][0]
+
+
+def test_holiday_run_tells_what_was_computed_after_midnight(site):
+    """12/24 的更新過了午夜才跑；12/25 休市，晚上那次照樣補說，不用等到下週一。"""
+    site.run("2026-12-23T18:30:00")
+    site.state = {"2026-12-24": ("red", "0050")}
+    assert site.run("2026-12-25T01:30:00") == (0, [])
+    assert site.run("2026-12-25T18:30:00") == (0, [f"12/24 收盤：\n{RED}"])
+    assert site.run("2026-12-25T19:30:00") == (0, [])
+
+
+def test_us_change_is_told_once_even_when_late(site, monkeypatch):
+    """美股：變的那天來源還沒有資料，隔天一次補兩天也要說；沒送到就下次再說；第一次不推。"""
+    from twswing.web import us_daily
+    rows = []
+    monkeypatch.setattr(us_daily, "fetch", lambda e, s, f=None: (pd.DataFrame({"x": [1]}), "測試", []))
+    monkeypatch.setattr(us_daily, "store", lambda *a: None)
+    monkeypatch.setattr(us_daily, "compute_and_store", lambda e: rows[-1])
+
+    def run(day, on, changed=False, codes=()):
+        rows.append({"date": day, "on": on, "detail": {"changed": changed, "summary": ""}})
+        site.codes, n = list(codes), len(site.sent)
+        assert us_daily.run(site.e, now=at(f"{day}T23:00:00")) == 0
+        return site.sent[n:]
+    off, hold = ["QQQ 200 日線規則轉為放現金狀態。"], ["QQQ 200 日線規則轉為持有狀態。"]
+    assert run("2026-12-14", True, changed=True) == []
+    assert run("2026-12-14", True) == []  # 12/15 變了，但來源還沒有 12/15
+    assert run("2026-12-16", False) == off
+    assert run("2026-12-17", False) == []
+    assert run("2026-12-18", True, changed=True, codes=[0, 0, 0]) == []
+    assert run("2026-12-21", True) == hold
+    assert run("2026-12-22", True) == []
+
+
+def test_test_push_does_not_make_you_wait(site, monkeypatch):
+    client(site, monkeypatch)
+    site.codes = [0, 201]
+    with pytest.raises(api.HTTPException):
+        api.push_test(api.PushEndpoint(endpoint=SUB["endpoint"]))
+    assert site.codes == [201]
+
+
+def test_send_retries_only_temporary_errors(site):
+    for codes, want in (([0, 201], {"sent": 1, "failed": 0, "removed": 0}),
+                        ([429, 503, 201], {"sent": 1, "failed": 0, "removed": 0}),
+                        ([400, 201], {"sent": 0, "failed": 1, "removed": 0}),
+                        ([500, 500, 500, 201], {"sent": 0, "failed": 1, "removed": 0})):
+        site.codes = list(codes)
+        assert push.send(site.e, "t", "b") == want, codes
+
+
 # ---------- 流程檔 ----------
 
 def test_piped_python_steps_fail_when_python_fails():

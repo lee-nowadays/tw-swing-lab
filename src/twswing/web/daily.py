@@ -336,26 +336,36 @@ def step_portfolios(engine, ctx: Context, day: str, ctx_for=None) -> None:
 
 # ---------- 手機推播（12/23） ----------
 
-def _prev_market(engine, day: str) -> dict | None:
-    try:
-        df = db.read_df(engine, select(db.market_daily).where(db.market_daily.c.date < day)
-                        .order_by(db.market_daily.c.date.desc()).limit(1))
-        if df.empty:
-            return None
-        row = df.iloc[0].to_dict()
-        if isinstance(row.get("detail"), str):
-            row["detail"] = json.loads(row["detail"])
-        return row
-    except Exception:  # noqa: BLE001
+def _market_on(engine, day: str | None) -> dict | None:
+    df = db.read_df(engine, select(db.market_daily).where(db.market_daily.c.date == day))
+    if df.empty:
         return None
+    row = df.iloc[0].to_dict()
+    if isinstance(row.get("detail"), str):
+        row["detail"] = json.loads(row["detail"])
+    return row
 
 
-def _push(engine, day: str, prev: dict | None, market: dict) -> None:
-    """燈號或 ETF 規則有變就推播；推播失敗只印出來，不讓每日更新變紅。"""
+def _push(engine, pending: dict) -> None:
+    """最新那天的燈號、ETF 規則和上次說過的不一樣就推播（資料沒收齊先不說）；推播失敗只印出來，不讓每日更新變紅。
+
+    還沒有「上次說過的」（第一次用這個做法）：只記下現在的狀態，不推。"""
     try:
-        lines = push.tw_changes(prev, market)
-        r = push.notify(engine, f"tw:{day}", [f"{int(day[5:7])}/{int(day[8:10])} 收盤：", *lines] if lines else [],
-                        "台股規則有變動")
+        day = last_market_day(engine)
+        market = _market_on(engine, day)
+        if market is None or day in pending:
+            return
+        told = db.get_kv(engine, push.TOLD_TW) or {}
+        # 那天算不出 ETF 規則就留著上次的，之後才比得出有沒有變
+        target = (market["detail"] or {}).get("etf_target") or told.get("etf_target")
+        lines = push.tw_changes({"light": told["light"], "detail": {"etf_target": told.get("etf_target")}},
+                                market) if told else []
+        if lines:
+            md = lambda d: f"{int(d[5:7])}/{int(d[8:10])}"  # noqa: E731
+            late = told["date"] < (last_market_day(engine, before=day) or "")  # 中間有幾天沒說到：寫清楚和哪天比
+            lines = [f"{md(day)} 收盤（和 {md(told['date'])} 比）：" if late else f"{md(day)} 收盤：", *lines]
+        r = push.tell(engine, push.TOLD_TW, {"date": day, "light": market["light"], "etf_target": target}, lines,
+                      f"tw:{day}", "台股規則有變動")
         if r:
             print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
     except Exception as err:  # noqa: BLE001
@@ -493,6 +503,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     if not manual and not force and already_done(engine, target):
         print(f"{target} 已經完整更新過，這次不用再跑")
         clear_error(engine)
+        if target == today:  # 剛才那次沒送到的，這次再送
+            _push(engine, pending={})
         if side_jobs:
             update_attention(engine, tw_holidays(engine))
         return 0
@@ -554,15 +566,17 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         save_freshness(engine, holidays, pending, notes, errors, now)
         if answered and not errors:
             clear_error(engine)
+        if target == today:  # 前一晚過了午夜才算好的，今天沒有新資料也要說
+            _push(engine, pending)
         if side_jobs:
             update_attention(engine, holidays)
         return 1 if errors else 0
 
     day, data, market = done[-1]
     newest = last_market_day(engine)  # 補跑舊日子時比 day 新：首頁、儀表板和 last_run 留在最新那天，不退回去
-    # 只推今天、資料完整的那天（補跑舊日子、重算不推；過了午夜才跑到的也不推，免得半夜響）
-    if day == newest and day == target and (manual or day == today) and day not in pending:
-        _push(engine, day, _prev_market(engine, day), market)
+    # 只推最新、資料完整的那天（補跑舊日子、重算不推；過了午夜才跑到的也不推，免得半夜響，下次白天再說）
+    if day == newest and (manual or target == today):
+        _push(engine, pending)
     dashboard_date = None
     if side_jobs:
         update_attention(engine, holidays)

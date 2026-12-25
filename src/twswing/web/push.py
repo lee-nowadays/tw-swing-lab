@@ -3,6 +3,8 @@
 - 金鑰（VAPID）第一次用到時自動產生，存在資料庫 kv「push_vapid」；訂閱存在 kv「push_subs」。
 - 通知只寫規則的狀態，不寫買賣（協調者裁定 12/21：網站不對你的真錢做任何買賣建議）。
 - 同一天同一件事只推一次（kv「push_sent」），每日更新重跑不會重推。
+- 規則有沒有變，是和「上次說過的狀態」比（kv「push_told_tw」「push_told_us」），不是和前一天比：
+  變的那天沒跑、過了午夜才跑、或那次沒送到，下一次白天的更新會補說。
 - 推不到（手機取消通知、換手機）回 404／410 的訂閱會自動刪掉。
 """
 
@@ -10,11 +12,14 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from datetime import datetime, timezone
 
 from twswing.web import db
 
 VAPID_KEY, SUBS_KEY, SENT_KEY = "push_vapid", "push_subs", "push_sent"
+TOLD_TW, TOLD_US = "push_told_tw", "push_told_us"
+RETRIES, RETRY_WAIT = 2, 5  # 逾時、太頻繁、推播服務自己出錯：隔幾秒再試，最多再試兩次
 CONTACT = "https://tw-swing-lab-api.onrender.com"  # 推播服務要的聯絡網址（不用個人信箱）
 MAX_SUBS = 20
 LIGHT_WORD = {"green": "偏強", "yellow": "普通", "red": "轉弱"}
@@ -92,21 +97,32 @@ def _send_one(sub: dict, payload: dict, v: dict) -> int:
         return 0
 
 
-def send(engine, title: str, body: str, url: str = "/", only: str | None = None, sender=None) -> dict:
+def send(engine, title: str, body: str, url: str = "/", only: str | None = None, sender=None,
+         retries: int = RETRIES) -> dict:
     """推給全部訂閱（only＝只推給這個 endpoint）。回傳 {"sent", "failed", "removed"}；404／410 的訂閱刪掉。"""
     sender = sender or _send_one
     v = vapid(engine)
     targets = [s for s in subs(engine) if only is None or s["endpoint"] == only]
     sent = failed = 0
     gone: list[str] = []
-    for s in targets:
-        code = sender(s, {"title": title, "body": body, "url": url}, v)
-        if code in (200, 201, 202):
-            sent += 1
-        elif code in (404, 410):
-            gone.append(s["endpoint"])
-        else:
-            failed += 1
+    for n in range(retries + 1):
+        if n:
+            time.sleep(RETRY_WAIT)
+        again = []
+        for s in targets:
+            code = sender(s, {"title": title, "body": body, "url": url}, v)
+            if code in (200, 201, 202):
+                sent += 1
+            elif code in (404, 410):
+                gone.append(s["endpoint"])
+            elif code in (0, 429) or code >= 500:
+                again.append(s)
+            else:
+                failed += 1
+        targets = again
+        if not targets:
+            break
+    failed += len(targets)
     for ep in gone:
         unsubscribe(engine, ep)
     return {"sent": sent, "failed": failed, "removed": len(gone)}
@@ -145,4 +161,13 @@ def notify(engine, key: str, lines: list[str], title: str, sender=None) -> dict 
     r = send(engine, title, "\n".join(lines), url="/", sender=sender)
     if r["sent"]:
         db.set_kv(engine, SENT_KEY, (sent_keys + [key])[-60:])
+    return r
+
+
+def tell(engine, told_key: str, state: dict, lines: list[str], key: str, title: str) -> dict | None:
+    """lines＝state 和上次說過的比，有變的那幾句。說到了、沒變、或沒人訂閱，就把 state 記成說過；
+    全部都沒送到就不記，下一次更新再說。"""
+    r = notify(engine, key, lines, title)
+    if not lines or (r and r["sent"]) or not subs(engine):
+        db.set_kv(engine, told_key, state)
     return r
