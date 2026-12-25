@@ -60,7 +60,7 @@ import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
-import { accumText, revenueText } from "../freshness.js";
+import { accumText, revenueNote } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 
 const route = useRoute();
@@ -79,7 +79,7 @@ const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
-  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 >= -3 && r.d50 > 0, sort: "h52" },
+  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
@@ -98,9 +98,9 @@ const caveat = computed(() => {
   if (p.need && s.credit_run != null && s.credit_run < p.need) {
     return `融資券資料最近才開始存，連續 ${s.credit_run} 天，5 日變化${accumText(s.credit_run, p.need)}，這個篩選暫時會是空的。`;
   }
-  if ((p.rev || view.value === "rev") && s.rev_coverage?.complete === false) {
-    return `${revenueText({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null })}，還沒公布的公司不會出現在這裡。`;
-  }
+  const rev = p.rev || view.value === "rev"
+    ? revenueNote({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null }) : "";
+  if (rev) return `${rev}，還沒公布的公司不會出現在這裡。`;
   return "";
 });
 const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];

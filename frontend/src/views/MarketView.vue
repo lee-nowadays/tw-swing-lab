@@ -28,8 +28,8 @@
         <div class="tile"><div class="k">普通股成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
           <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</div></div>
         <div class="tile"><div class="k">外資 / 投信（億元）</div>
-          <div class="v"><span :class="cls(last(F.foreign))">{{ S(last(F.foreign), 0) }}</span> / <span :class="cls(last(F.trust))">{{ S(last(F.trust), 0) }}</span></div>
-          <div class="d">自營商 <span :class="cls(last(F.dealer))">{{ S(last(F.dealer), 0) }}</span></div></div>
+          <div class="v"><span :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 0) }}</span> / <span :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 0) }}</span></div>
+          <div class="d">自營商 <span :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 0) }}</span><template v-if="F.foreign.at(-1) == null">・今天的還沒收齊</template></div></div>
         <div class="tile more"><div class="k">上漲 / 下跌家數</div>
           <div class="v"><span class="pos">{{ N(B.adv.at(-1), 0) }}</span> / <span class="neg">{{ N(B.dec.at(-1), 0) }}</span></div>
           <div class="d">上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%・漲停 {{ N(B.limit_up.at(-1), 0) }} 家</div></div>
@@ -111,12 +111,13 @@
     <!-- 三大法人 -->
     <section v-if="tab === 'fl'">
       <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(last(F.coverage), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
+      <p v-if="flowGapText(D.dates, F.foreign)" class="stale-line">{{ flowGapText(D.dates, F.foreign) }}</p>
       <div class="tiles">
-        <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(last(F.foreign))">{{ S(last(F.foreign), 1) }} 億</div>
-          <div class="d">占成交值 {{ S(last(F.foreign_pct_turnover), 2) }}%</div></div>
+        <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }} 億</div>
+          <div class="d">占成交值 {{ S(F.foreign_pct_turnover.at(-1), 2) }}%</div></div>
         <div class="tile"><div class="k">外資 近 5 日</div><div class="v" :class="cls(sum5(F.foreign))">{{ S(sum5(F.foreign), 0) }} 億</div></div>
-        <div class="tile"><div class="k">投信 今天</div><div class="v" :class="cls(last(F.trust))">{{ S(last(F.trust), 1) }} 億</div></div>
-        <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(last(F.dealer))">{{ S(last(F.dealer), 1) }} 億</div></div>
+        <div class="tile"><div class="k">投信 今天</div><div class="v" :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }} 億</div></div>
+        <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }} 億</div></div>
       </div>
       <div class="card"><h3>每日買賣超（億元）</h3>
         <NTabs v-model:value="flow" type="segment" size="small" class="opts">
@@ -238,7 +239,7 @@
     <!-- 月營收 -->
     <section v-if="tab === 'rev'">
       <template v-if="R">
-        <p v-if="revCov" :class="revCov.complete === false ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revCov.complete === false">（還差的公司陸續公布、網站每天補抓），下面的家數比例先別當真。</template></p>
+        <p v-if="revCov" :class="revenueNote(revCov) ? 'banner' : 'muted small'">{{ revenueText(revCov) }}<template v-if="revenueNote(revCov)">{{ revCov.complete === false ? "（還差的公司陸續公布、網站每天補抓）" : "" }}，下面的家數比例先別當真。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">年增為正的公司</div><div class="v">{{ N(R.pos_yoy_pct, 0) }}%</div><div class="d">{{ ym(R.latest_month) }}・{{ N(R.with_yoy, 0) }} 家有去年同期</div></div>
           <div class="tile"><div class="k">年增率中位數</div><div class="v" :class="cls(R.median_yoy)">{{ S(R.median_yoy, 1) }}%</div></div>
@@ -318,7 +319,7 @@ import TabBar from "../components/market/TabBar.vue";
 import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
-import { accumText, getFreshness, revenueText } from "../freshness.js";
+import { accumText, flowGapText, getFreshness, revenueNote, revenueText } from "../freshness.js";
 import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";
@@ -416,7 +417,8 @@ const ago = (a, k) => {
   return i - k >= 0 ? a[i - k] ?? null : null;
 };
 const dlt = (a, k) => { const b = ago(a, k), l = last(a); return b == null || l == null ? null : l - b; };
-const sum5 = (a) => a.slice(-5).reduce((s, v) => s + (v || 0), 0);
+// 沒收齊的日子是空的，跳過（跟下面的排行一樣用收齊的 5 天）
+const sum5 = (a) => a.filter((v) => v != null).slice(-5).reduce((s, v) => s + v, 0);
 const neg = (a) => a.map((v) => (v == null ? null : -v));
 const upDown = (v) => (v >= 0 ? "var(--up)" : "var(--down)");
 const pctAxis = (v) => `${v}%`.replace("-", "−");

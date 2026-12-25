@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from twswing.web.dashboard import (
-    _rev_cov, _streak, display_industry, high_52w, r, revenue_metrics, usual_turnover,
+    _rev_cov, _streak, display_industry, high_52w, inst_gap, r, revenue_metrics, usual_turnover,
 )
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
@@ -81,7 +81,10 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     to20 = TO.iloc[-20:].mean()
     liquid = to20 >= LIQUID
     hi = high_52w(C).iloc[-1]  # 和首頁 52 週新高同一個口徑：上市不滿 250 個交易日的是空的
-    ma = {n: C.rolling(n, min_periods=n).mean().iloc[-1] for n in (20, 50, 200)}
+    # 均線只算有成交的日子（和個股頁同一個算法）：停牌、分割停止交易那幾天跳過，不會讓之後 200 天都算不出來
+    closes = {i: C[i].dropna().to_numpy() for i in cols}
+    ma = {n: pd.Series({i: v[-n:].mean() if len(v) >= n else np.nan for i, v in closes.items()}, dtype=float)
+          for n in (20, 50, 200)}
     dret = C / C.shift(1) - 1
     lr = np.log(C / C.shift(1))
     vol20 = lr.iloc[-20:].std() * np.sqrt(252)
@@ -95,9 +98,10 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
 
     flows = {}
     if panel.foreign_net is not None:
-        px = panel.raw_close.reindex(columns=cols)
-        fsh = panel.foreign_net.reindex(columns=cols)
-        tsh = panel.trust_net.reindex(columns=cols)
+        ok = ~inst_gap(panel.foreign_net)  # 法人沒收齊的日子跳過，連買天數才不會歸零
+        px = panel.raw_close.reindex(columns=cols)[ok]
+        fsh = panel.foreign_net.reindex(columns=cols)[ok]
+        tsh = panel.trust_net.reindex(columns=cols)[ok]
         fv, tv = fsh * px, tsh * px
         flows = {"f5": fv.iloc[-5:].sum(min_count=1), "f20": fv.iloc[-20:].sum(min_count=1),
                  "t5": tv.iloc[-5:].sum(min_count=1), "t20": tv.iloc[-20:].sum(min_count=1),

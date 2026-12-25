@@ -71,6 +71,7 @@
 
         <details class="card morebox" @toggle="more = $event.target.open">
           <summary>看更多數字：{{ moreLabel }}</summary>
+          <p v-if="metricsOld(D)" class="muted small">RS、波動、離一年高點、法人這些數字是 {{ md(D.screener_date) }} 的，{{ md(D.date) }} 的還沒算好。</p>
           <div class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(d50)">{{ pctOr(d50) }}</div>
               <div class="d">200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
@@ -174,6 +175,7 @@ import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import StockPicker from "../components/StockPicker.vue";
 import { ofStock, sharesText, signedMoney } from "../holdings.js";
+import { metricsNow, metricsOld } from "../metrics.js";
 import { loadSettings, settings } from "../settings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
@@ -241,7 +243,7 @@ const watched = computed(() => watch.ids.includes(id.value));
 const inGroups = computed(() => groupsOf(id.value));
 const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
 
-const M = computed(() => D.value?.metrics || {});
+const M = computed(() => metricsNow(D.value)); // 選股表還沒更新到今天時，漲跌用這頁的股價算
 const lastBar = computed(() => D.value.bars.at(-1));
 const dates = computed(() => D.value.bars.map((b) => b.d));
 const col = (k) => D.value.bars.map((b) => b[k]);
@@ -286,7 +288,7 @@ const moreLabel = computed(() => {
 const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["3 個月", M.value.r60], ["半年", M.value.r120]]
   .map(([k, v]) => ({ k, v })));
 // 狀態一行：趨勢、離一年高點、（個股）營收年增、（近 60 天）策略選過
-// 離均線多遠：用圖上同一組還原價和均線算（選股表的 d200 有時候缺，例如分割過的 00631L；圖和數字要一致）
+// 離均線多遠：用圖上同一組還原價和均線算（圖和數字要一致）
 const dist = (k, fallback) => {
   const b = D.value?.bars?.at(-1);
   return b && b.c != null && b[k] ? (b.c / b[k] - 1) * 100 : fallback;
