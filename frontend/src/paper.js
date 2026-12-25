@@ -9,6 +9,18 @@ export function benchReturn(a, bench) {
   return base && bench.equity != null ? bench.equity / base - 1 : null;
 }
 
+// 走勢圖的 0050 線：晚開始的帳戶，0050 也從那天、同樣的本金畫起，終點才會和「比 0050」說的一樣；沒有那天就不畫
+export function benchCurve(a, bench) {
+  const curve = bench?.curve || [];
+  if (!a?.started_on || !bench?.started_on || a.started_on === bench.started_on) return curve;
+  const base = curve.find((p) => p.date === a.started_on)?.equity;
+  const k = a.capital / base;
+  return k > 0 ? curve.filter((p) => p.date >= a.started_on).map((p) => ({ ...p, equity: p.equity * k })) : [];
+}
+
+// 以前選的開始日期，太早的現在不收：先填著的話，只改本金也會存不了
+export const startPrefill = (c) => (c.start_on && !(c.start_on < c.earliest_start) ? c.start_on : null);
+
 // 狀態卡的表：每個帳戶都列（持股剛好一樣的也列，數字可能相同），最後一列是一直拿 0050 的基準
 export function accountRows(accounts) {
   const all = accounts || [];
