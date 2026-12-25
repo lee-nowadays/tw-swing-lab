@@ -24,6 +24,8 @@ from twswing.universe import is_common_stock, monthly_universe
 DEFAULT_DB = "data/twswing.sqlite"
 MARKET_PRIORITY = {"twse": 0, "tpex": 1, "emerging": 2}
 BENCHMARKS = ["TAIEX", "0050"]
+# 每次往前多抓這麼多天，補上「加權指數已公布、個股還沒」時漏掉的那天，和事後更正的資料。請求數不變（一檔還是一次）
+OVERLAP_DAYS = 30
 # 減資一定伴隨停止交易換發新股，只需查詢曾停牌這麼多個交易日以上的股票
 HALT_DAYS_FOR_CAPITAL_REDUCTION = 3
 
@@ -174,7 +176,7 @@ def latest_published(client: FinMindClient, dataset: str, probe_id: str, end: st
 def download_per_stock(
     client: FinMindClient, store: Store, dataset: str, stock_ids: list[str], start: str, through: str
 ) -> None:
-    """through 必須是資料已公布的最後一天：每檔標記為「已抓到 through」，下次從隔天續抓。"""
+    """through 必須是資料已公布的最後一天：每檔標記為「已抓到 through」，下次有新的一天才續抓。"""
     convert, table = PER_STOCK[dataset]
     delisted = dict(store.read("SELECT stock_id, delisted_on FROM stocks WHERE delisted_on IS NOT NULL").values)
     todo = []
@@ -183,6 +185,8 @@ def download_per_stock(
         since = (date.fromisoformat(done) + timedelta(days=1)).isoformat() if done else start
         if since > through or (sid in delisted and delisted[sid] < since):
             continue
+        if done:
+            since = max(start, (date.fromisoformat(done) - timedelta(days=OVERLAP_DAYS)).isoformat())
         todo.append((sid, since))
 
     print(f"== {dataset}：{len(todo)} 檔待下載（共 {len(stock_ids)} 檔）", flush=True)
