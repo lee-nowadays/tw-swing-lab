@@ -13,7 +13,7 @@ from pathlib import Path
 
 CSV_PATH = Path(__file__).resolve().parents[3] / "data" / "us_universe.csv"
 WIKI = {"sp": "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
-        "nd": "https://en.wikipedia.org/wiki/Nasdaq-100"}
+        "nd": "https://en.wikipedia.org/wiki/List_of_NASDAQ-100_companies"}
 FIELDS = ("id", "en", "ind", "sp", "nd")
 
 # GICS 11 大類（標普的表）；那斯達克 100 那張表有時用 ICB 的分類，名字不同的放在後面
