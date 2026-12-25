@@ -30,6 +30,49 @@ test("自選股：選股表裡沒有的那幾檔要列出來，順序照自選",
   for (const v of ["ScreenView", "StockView"]) assert.match(read(`views/${v}.vue`), /<WatchMissing /, v);
 });
 
+test("刪掉一組沒存成功：還是停在原來那一組，再按一次不會刪到別組", async () => {
+  const start = () => [{ name: "甲", ids: ["2330"] }, { name: "乙", ids: ["0050"] }, { name: "丙", ids: [] }];
+  let server = start(), bad = false, onPut = () => {};
+  const store = {};
+  globalThis.window ??= { location: {}, dispatchEvent() {} };
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+  globalThis.fetch = async (url, o = {}) => {
+    if (o.method === "PUT") {
+      onPut();
+      if (bad) return new Response("", { status: 502 });
+      server = JSON.parse(o.body).lists;
+    }
+    return new Response(JSON.stringify({ lists: server }), { headers: { "content-type": "application/json" } });
+  };
+  const { loadWatch, pickList, removeList, watch } = await import("../src/components/market/data.js");
+  await loadWatch();
+  bad = true;
+  for (const i of [0, 1, 2]) { // 第一組、中間、最後一組
+    pickList(i);
+    const name = watch.name;
+    await assert.rejects(removeList(i));
+    assert.equal(watch.name, name);
+    assert.equal(watch.lists.length, 3);
+  }
+  // 等的時候自己換了組：照他選的，不要拉回來
+  pickList(0);
+  onPut = () => pickList(watch.lists.findIndex((l) => l.name === "丙"));
+  await assert.rejects(removeList(0));
+  assert.equal(watch.name, "丙");
+  // 就算點的剛好是畫面自己跳過去的那一組，也算他選的
+  pickList(0);
+  onPut = () => pickList(watch.lists.findIndex((l) => l.name === "乙"));
+  await assert.rejects(removeList(0));
+  assert.equal(watch.name, "乙");
+  // 刪成功：和以前一樣停在接上來的那一組
+  bad = false; onPut = () => {};
+  pickList(0);
+  await removeList(0);
+  assert.deepEqual(server.map((l) => l.name), ["乙", "丙"]);
+  assert.equal(watch.name, "乙");
+  assert.equal(store.watch_cur, "0");
+});
+
 test("個股頁：讀不到選股表有「再試一次」，換頁回來也會再抓", () => {
   const stock = read("views/StockView.vue");
   assert.match(stock, /scrErr \}\} <NButton size="small" @click="loadSide">再試一次/);
