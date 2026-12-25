@@ -26,6 +26,16 @@ export function amounts(h, discount = 0.6) {
   return { shares, close, cost, value, costAmt, fees, pnl, ret: pnl != null && costAmt ? pnl / costAmt : null };
 }
 
+// 同一檔的幾筆合起來：市值和股數算全部，賺賠只算有填均價的那幾股（和持倉頁的合計同一個算法）
+export function ofStock(rows, close, discount = 0.6) {
+  const withCost = rows.filter((h) => h.cost != null);
+  const shares = rows.reduce((s, h) => s + h.shares, 0);
+  const cs = withCost.reduce((s, h) => s + h.shares, 0);
+  const cost = cs ? withCost.reduce((s, h) => s + h.cost * h.shares, 0) / cs : null;
+  const a = amounts({ stock_id: rows[0]?.stock_id, shares: cs, cost, close }, discount);
+  return { shares, cost, value: close != null ? close * shares : null, pnl: a.pnl, ret: a.ret };
+}
+
 // 沒有價格的原因（只說看得到的事）
 export function missingReason(h) {
   if (h.close != null) return "";

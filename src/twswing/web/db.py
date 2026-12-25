@@ -192,6 +192,7 @@ trades = Table(  # 你自己的賣出紀錄：按「我賣了」時寫入，算�
     Column("pnl", Float),  # 扣掉費用後的賺賠
     Column("note", Text),
     Column("stop", Float),  # 賣出時這筆持倉的停損價：刪掉紀錄放回持倉時一起放回去
+    Column("snapshot", JSON(none_as_null=True)),  # 只有全部賣掉的才有：賣掉之前的備註和明細，刪掉紀錄時放回去
     Column("created_at", DateTime(timezone=True)),
 )
 

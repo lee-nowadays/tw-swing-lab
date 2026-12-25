@@ -103,4 +103,17 @@
 ## 之後偶爾要做的事
 
 - **重新回測**：Actions →「下載資料」重抓完整資料（約兩次 Run），抓完會自動跑「回測」，更新參數和網站上的回測數字。完整資料庫的 Artifact 只留 90 天，大約每季重抓一次就好。
+- **把持倉還原到新的資料庫**：每天 23:50 會把你輸入的資料（持倉、明細、賣出紀錄、設定）加密備份一份，留 90 天。換資料庫或資料不見時：
+  1. 照第 1、2 步建好新的 Neon 資料庫，`DATABASE_URL` 換成新的。先不要在網站上加持倉，還原只寫進空的資料庫，已經有資料就會停下來、什麼都不改。
+  2. Actions →「備份你輸入的資料」→ 點要用的那一天，下載最下面的 `user-data-…`，解開 zip，裡面的 `user-data.7z` 用 7-Zip 打開（密碼是你設在 `DB_ZIP_PASSWORD` 的那組），拿到 `user-data.json`。
+  3. 在 repo 資料夾裡跑（PowerShell）：
+
+     ```powershell
+     pip install -e ".[web]"
+     $env:DATABASE_URL = "新的連線字串"
+     python -m twswing.web.backup restore user-data.json --yes
+     ```
+
+     印出每張表寫回幾筆就好了。中間出錯的話一筆都不會留下，修好再跑一次。
+  4. Render 的 `DATABASE_URL` 也換成新的，打開「持倉」頁對一下股數。最後把 `user-data.json` 刪掉。
 - **出問題時**：Actions 頁看「每日更新」最近一次的紅叉摘要。網站「今天」頁如果寫資料超過 4 天沒更新，就是每日更新沒跑成功。

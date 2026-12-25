@@ -12,6 +12,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -55,13 +56,18 @@ app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", 
 app.add_middleware(GZipMiddleware, minimum_size=2000)  # 選股表一包幾百 KB，壓縮後小很多
 
 _engine = None
+_engine_lock = threading.Lock()
 
 
 def engine():
     global _engine
     if _engine is None:
-        _engine = db.get_engine()
-        db.init_db(_engine)
+        with _engine_lock:
+            if _engine is None:
+                # 建表、補欄位成功了才留下來用；第一次連不上的話，下一個請求會再試
+                e = db.get_engine()
+                db.init_db(e)
+                _engine = e
     return _engine
 
 
@@ -499,6 +505,36 @@ class SellIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+def snapshot(conn, h) -> dict:
+    """全部賣掉之前先把備註和明細存在賣出紀錄上，刪掉那筆紀錄時才放得回來。"""
+    en = db.holding_entries
+    rows = conn.execute(select(en).where(en.c.holding_id == h["id"]).order_by(en.c.id)).mappings().all()
+    iso = lambda v: v.isoformat() if isinstance(v, datetime) else v  # noqa: E731
+    return {"note": h["note"], "created_at": iso(h["created_at"]),
+            "entries": [{k: iso(v) for k, v in r.items() if k not in ("id", "holding_id")} for r in rows]}
+
+
+def saved_entries(conn, t) -> list[dict]:
+    """全部賣掉時存下的明細。裡面更早的部分賣出，紀錄已經先刪掉的，
+    那些股數另外放回過了，這份明細就對不起來：不用它，照沒有明細的放回一列。"""
+    entries = (t["snapshot"] or {}).get("entries") or []
+    sold = {x["trade_id"] for x in entries if x["trade_id"] is not None}
+    have = set(conn.execute(select(db.trades.c.id).where(db.trades.c.id.in_(sold))
+                            .where(db.trades.c.stock_id == t["stock_id"])).scalars()) if sold else set()
+    return entries if sold == have else []
+
+
+def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> float | None:
+    """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的。"""
+    try:
+        r = ledger.derive([x for x in rows if x["kind"] == "open" or str(x["date"] or "") <= day])
+    except ValueError as err:
+        raise HTTPException(422, f"{UNEVEN}（{err}）") from err
+    if shares > r["shares"]:
+        raise HTTPException(422, f"{day} 那天只有 {r['shares']} 股，日期或股數再看一下")
+    return round(r["cost"], 4) if r["cost_known"] and r["shares"] else fallback
+
+
 @app.post("/api/holdings/{hid}/sell", dependencies=[Depends(check_key)])
 def sell_holding(hid: int, body: SellIn):
     """賣掉一部分或全部：持倉扣掉股數（賣完就移出），另外記一筆賣出紀錄和扣掉費用後的賺賠。"""
@@ -512,21 +548,29 @@ def sell_holding(hid: int, body: SellIn):
         if body.shares > h["shares"]:
             raise HTTPException(422, f"最多只有 {h['shares']} 股")
         us = db.is_us(h["stock_id"])
-        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, h["cost"], body.price, settings["fee_discount"])
-        pnl = None if not h["cost"] else (body.price - h["cost"]) * body.shares - fees
-        res = conn.execute(db.trades.insert().values(
-            stock_id=h["stock_id"], shares=body.shares, cost=h["cost"], price=body.price, bought_on=h["bought_on"],
-            sold_on=body.sold_on or datetime.now(TAIPEI).date().isoformat(), fees=round(fees, 2),
-            pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
-            created_at=datetime.now(timezone.utc)))
-        tid = res.inserted_primary_key[0]
+        day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
-        if left:
+        rows = entry_rows(conn, hid) if left else []
+        cost = cost_on(rows, day, body.shares, h["cost"]) if rows else h["cost"]
+        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
+        pnl = None if not cost else (body.price - cost) * body.shares - fees
+        res = conn.execute(db.trades.insert().values(
+            stock_id=h["stock_id"], shares=body.shares, cost=cost, price=body.price, bought_on=h["bought_on"],
+            sold_on=day, fees=round(fees, 2),
+            pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
+            snapshot=None if left else snapshot(conn, h), created_at=datetime.now(timezone.utc)))
+        tid = res.inserted_primary_key[0]
+        if rows:
+            # 有明細的持倉：賣出也記一筆，剩幾股、均價照明細重算。日期填在對帳之前的，對帳的數字已經是賣完的，不再扣一次
+            conn.execute(db.holding_entries.insert().values(
+                holding_id=hid, kind="sell", date=day, shares=body.shares, price=body.price, trade_id=tid,
+                created_at=datetime.now(timezone.utc)))
+            try:
+                left = apply_entries(conn, hid)["shares"]
+            except ValueError as err:
+                raise HTTPException(422, f"{day} 賣 {body.shares} 股，和之後的明細對不起來，日期或股數再看一下") from err
+        elif left:
             conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
-            if has_entries(conn, hid):  # 有明細的持倉：賣出也記一筆，股數才對得起來
-                conn.execute(db.holding_entries.insert().values(
-                    holding_id=hid, kind="sell", date=body.sold_on or datetime.now(TAIPEI).date().isoformat(),
-                    shares=body.shares, price=body.price, trade_id=tid, created_at=datetime.now(timezone.utc)))
         else:
             conn.execute(delete(db.holdings).where(db.holdings.c.id == hid))
             conn.execute(delete(db.holding_entries).where(db.holding_entries.c.holding_id == hid))
@@ -537,7 +581,7 @@ def sell_holding(hid: int, body: SellIn):
 @app.get("/api/trades", dependencies=[Depends(check_key)])
 def list_trades():
     t = db.read_df(engine(), select(db.trades).order_by(db.trades.c.id.desc()))
-    out = records(t.drop(columns=["created_at"], errors="ignore"))
+    out = records(t.drop(columns=["created_at", "snapshot"], errors="ignore"))
     for r in out:
         r["market"] = "us" if db.is_us(r["stock_id"]) else "tw"
     return out
@@ -546,7 +590,8 @@ def list_trades():
 def sold_from(conn, t) -> dict | None:
     """這筆賣出原本是從哪一列持倉賣的；認不出來回 None（刪紀錄時就另外放一列，不亂併）。
     有明細的看賣出那筆的 trade_id。沒有明細的：代號、買進日、均價都一樣；均價之後改過的，
-    要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。"""
+    要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。
+    全部賣掉的（有 snapshot）原本那列已經移出：只併回一模一樣、沒有明細的，不猜別列。"""
     e = conn.execute(select(db.holding_entries.c.holding_id).where(db.holding_entries.c.trade_id == t["id"])).first()
     if e is not None:
         return conn.execute(select(db.holdings).where(db.holdings.c.id == e.holding_id).with_for_update()).mappings().first()
@@ -554,6 +599,8 @@ def sold_from(conn, t) -> dict | None:
                         .where(db.holdings.c.bought_on == t["bought_on"])
                         .order_by(db.holdings.c.id).with_for_update()).mappings().all()
     exact = [h for h in rows if h["cost"] == t["cost"]]
+    if t["snapshot"] is not None:
+        return next((h for h in exact if not has_entries(conn, h["id"])), None)
     if exact:
         return exact[0]
     older = [h for h in rows if h["created_at"] and t["created_at"] and h["created_at"] <= t["created_at"]]
@@ -569,12 +616,19 @@ def delete_trade(tid: int):
             t = conn.execute(select(db.trades).where(db.trades.c.id == tid).with_for_update()).mappings().first()
             if t is None:
                 raise HTTPException(404, "找不到這筆賣出紀錄")
-            h = sold_from(conn, t)
+            entries = saved_entries(conn, t)
+            h = None if entries else sold_from(conn, t)
             restored = t["shares"]
             if h is None:
-                conn.execute(db.holdings.insert().values(
+                # 全部賣掉的：備註、登記時間、明細照賣掉之前的放回來。股數和均價就是當時那一列的，不用重算
+                snap = t["snapshot"] or {"note": t["note"], "created_at": None}
+                when = lambda v: datetime.fromisoformat(v) if v else datetime.now(timezone.utc)  # noqa: E731
+                res = conn.execute(db.holdings.insert().values(
                     stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
-                    stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
+                    stop=t["stop"], note=snap["note"], created_at=when(snap["created_at"])))
+                if entries:
+                    conn.execute(db.holding_entries.insert(), [
+                        {**x, "holding_id": res.inserted_primary_key[0], "created_at": when(x["created_at"])} for x in entries])
             elif has_entries(conn, h["id"]):
                 gone = conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid)).rowcount
                 if not gone:
@@ -610,6 +664,9 @@ class EntryIn(BaseModel):
         return v
 
 
+UNEVEN = "明細的股數對不起來，到賣出紀錄把日期或股數記錯的那筆刪掉就會好"
+
+
 def has_entries(conn, hid: int) -> bool:
     return conn.execute(select(db.holding_entries.c.id).where(db.holding_entries.c.holding_id == hid).limit(1)).first() is not None
 
@@ -639,7 +696,10 @@ def list_entries(hid: int):
         if h is None:
             raise HTTPException(404, "找不到這筆持倉")
         rows = entry_rows(conn, hid)
-    r = ledger.derive(rows) if rows else None
+    try:
+        r = ledger.derive(rows) if rows else None
+    except ValueError as err:
+        raise HTTPException(422, f"{UNEVEN}（{err}）") from err
     return {"entries": r["rows"] if r else [], "kinds": ledger.KINDS,
             "summary": None if r is None else {k: r[k] for k in ("shares", "cost", "cost_known", "dividends")}}
 
@@ -706,7 +766,7 @@ def match_holding(hid: int, body: MatchIn):
                         conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == last["id"]).values(**values))
                     else:
                         conn.execute(db.holding_entries.insert().values(holding_id=hid, date=day, created_at=now, **values))
-                    apply_entries(conn, hid)
+                apply_entries(conn, hid)  # 明細沒變也重算一次：列表和明細以前不一致的，存一次就會對
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)
@@ -726,6 +786,8 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
     """改一筆明細（種類不能改；賣出要從賣出紀錄改）。改完重算，算不通就整筆不存。"""
     try:
         with engine().begin() as conn:
+            # 先鎖住這檔再改明細，和其他寫入同一個順序，兩台裝置同時改才不會算到舊的
+            conn.execute(select(db.holdings.c.id).where(db.holdings.c.id == hid).with_for_update())
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
@@ -743,6 +805,8 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
 def delete_entry(hid: int, eid: int):
     try:
         with engine().begin() as conn:
+            # 先鎖住這檔再改明細，和其他寫入同一個順序，兩台裝置同時改才不會算到舊的
+            conn.execute(select(db.holdings.c.id).where(db.holdings.c.id == hid).with_for_update())
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
