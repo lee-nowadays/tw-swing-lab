@@ -1,0 +1,43 @@
+name: 研究：跌得比較淺的規則（2003–2014）
+
+# 只在 research/shallower-falls-1225 分支跑：用 FinMind 抓 2002–2014 的加權、0050（含配息），在記憶體裡模擬正二，
+# 跑 research_shallower/PREREG.md 登記的版本，只把摘要數字存回分支。原始行情不存、不印（授權）。
+
+on:
+  push:
+    branches: [research/shallower-falls-1225]
+    paths:
+      - ".github/workflows/research-shallower.yml"
+      - "research_shallower/run_old.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research-shallower
+  cancel-in-progress: true
+
+jobs:
+  old:
+    if: ${{ github.ref == 'refs/heads/research/shallower-falls-1225' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy requests python-dotenv yfinance
+      - name: 抓資料並模擬（只輸出摘要）
+        env:
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+        run: python research_shallower/run_old.py
+      - name: 存摘要回分支
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research_shallower/results_old.json
+          git diff --cached --quiet && exit 0
+          git commit -m "研究：2003–2014 結果（只有摘要）"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
