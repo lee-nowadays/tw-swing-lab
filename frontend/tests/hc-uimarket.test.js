@@ -106,3 +106,9 @@ test("選股：篩選記在瀏覽紀錄，按返回還在；換篩選時指定�
   assert.match(screen, /filters: \{ picks: \[\.\.\.picks\.value\], inds: \[\.\.\.inds\.value\]/); // 要複製一份：Vue 的陣列存不進瀏覽紀錄
   assert.match(screen, /vwatch\(preset, \(\) => \{ picks\.value = \[\]; \}\)/);
 });
+
+test("美股前一晚和台股隔天的散佈圖：手機點一個點就有數字，點別的地方收起來", () => {
+  const dots = read("components/market/Scatter.vue");
+  assert.match(dots, /@click\.stop="show\(p, i\)"/);
+  assert.match(dots, /useTapAway\(box/);
+});
