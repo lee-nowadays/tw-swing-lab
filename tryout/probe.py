@@ -10,7 +10,7 @@ print("名單", len(rows), sum(x["sp"] for x in rows), sum(x["nd"] for x in rows
 if not rows:
     for k, u in uni.WIKI.items():
         try:
-            t = us_market.get_text(u); p = uni.parse_table(t); print(k, len(t), len(p), p[:2])
+            t = us_market.get_text(u); p = uni.parse_table(t); print(k, len(t), len(p), p[:2]); q = uni._Tables(); q.feed(t); print('表', [(len(x), x[0] if x else None) for x in q.tables][:12])
         except Exception as x: print(k, repr(x))
 print("daily", us_daily.run(e))
 t = time.time(); print("market", us_market.run(e), round(time.time() - t), "秒")
