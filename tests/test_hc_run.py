@@ -243,3 +243,16 @@ def test_gap_filled_before_today_is_published(site):
     site.run("2026-12-22T18:30:00")
     assert site.computed[-1][0] == "2026-12-18" and daily.get_incomplete(site.e) == {}
     assert site.kv("last_run")["date"] == "2026-12-21"
+
+
+# ---------- 流程檔 ----------
+
+def test_piped_python_steps_fail_when_python_fails():
+    """`python -m … | tee` 要寫 shell: bash 才有 pipefail，不然程式壞掉那一步還是綠燈。"""
+    n = 0
+    for f in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for step in re.split(r"\n      - ", f.read_text(encoding="utf-8")):
+            if "| tee" in step and "python -m" in step:
+                n += 1
+                assert re.search(r"\n        shell: bash\b", step), (f.name, step.splitlines()[0])
+    assert n >= 6

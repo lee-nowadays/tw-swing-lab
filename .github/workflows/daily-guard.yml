@@ -43,6 +43,7 @@ jobs:
 
       - name: 今天的資料好了嗎
         id: check
+        shell: bash  # 有 pipefail：程式壞掉時這一步要變紅，不會被 tee 蓋掉
         run: >-
           python -m twswing.web.guard
           ${{ (github.event.schedule == '40 15 * * 1-5' || inputs.final) && '--final' || '' }}
