@@ -44,6 +44,8 @@ export function normDiscount(v) {
   if (x > 10) x /= 100; else if (x > 1) x /= 10;
   return Math.min(1, Math.max(0.1, Math.round(x * 1000) / 1000));
 }
+// 0.285 → 2.85：寫成幾折。存到小數第三位，寫兩位才不會看起來被改掉
+export const discountZhe = (x) => Math.round(Number(x) * 1000) / 100;
 
 // 上一次和網站一致的值：和它不一樣的欄位才算「這台改的」，存的時候只送這些
 // 還沒讀到網站之前先跟這台原本存的比，不然改一欄會把每一欄都當成這台改的

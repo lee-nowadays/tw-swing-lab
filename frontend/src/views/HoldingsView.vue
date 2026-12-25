@@ -122,7 +122,7 @@ import { ask } from "../ask.js";
 import { api, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { shortDay } from "../dates.js";
-import { loadSettings, settings } from "../settings.js";
+import { discountZhe, loadSettings, settings } from "../settings.js";
 import { trackEditing } from "../fields.js";
 import { addPnl, buyProblem, failText, matchShares, readNow, sendOnce, undoSale } from "../sell.js";
 import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
@@ -211,7 +211,7 @@ async function removeTrade(t) {
   await load();
 }
 
-const discountText = computed(() => `${Math.round((settings.fee_discount || 1) * 100) / 10} 折`);
+const discountText = computed(() => `${discountZhe(settings.fee_discount || 1)} 折`);
 const amt = (h) => amounts(h, settings.fee_discount);
 const unitOf = (h) => (h.market === "us" || isUs(h.stock_id) ? "US$" : "NT$");
 const totalCards = computed(() => {

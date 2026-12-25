@@ -1,15 +1,14 @@
 <!-- 今天要投入的錢，照規則會怎麼分（使用者 12/22）：只是規則算出來的分法，不是買進建議，網站不下單 -->
 <template>
   <div class="card invest" :class="{ dim: stale }">
-    <label class="amt" v-bind="enter">
+    <div class="amt">
       <span class="ttl">這筆錢照規則會買成什麼</span>
-      <!-- 不設 format／parse：設了會要離開輸入框才更新，手機打完數字看不到結果（驗收） -->
-      <NInputNumber v-model:value="budget" :show-button="false" :min="0" clearable placeholder="例如 50000"
-        :input-props="{ inputmode: 'numeric', 'aria-label': '今天要投入多少錢' }"><template #prefix>NT$</template></NInputNumber>
+      <!-- 邊打邊算；全形、逗號認得，5萬會說看不懂（以前變成 5） -->
+      <NumField v-model="budget" label="今天要投入多少錢" unit="元" int placeholder="例如 50000" />
       <div class="quick">
         <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
-    </label>
+    </div>
     <template v-if="groups.length">
       <!-- 買到的東西一樣的配法併成一張（使用者 12/22：三張一模一樣看不出用意） -->
       <p v-if="groups.length === 1 && cards.length > 1" class="small same">{{ sameText }}</p>
@@ -54,17 +53,16 @@ const budget = ref(null);
 </script>
 
 <script setup>
-import { NButton, NInputNumber } from "naive-ui";
+import { NButton } from "naive-ui";
 import { computed, onMounted } from "vue";
 import { api } from "../api.js";
-import { selectOnEnter } from "../fields.js";
 import { settings } from "../settings.js";
+import NumField from "./NumField.vue";
 import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";
 import { buySteps, lotsText } from "../orders.js";
 import PLAN_STATS from "../plans.json";
 
 const props = defineProps({ target: { type: String, default: null }, stale: Boolean });
-const enter = selectOnEnter();
 const px = ref({});
 onMounted(async () => {
   for (const id of ["0050", "00631L"]) {
@@ -102,11 +100,11 @@ const sameText = computed(() => {
 
 <style scoped>
 .invest { display: grid; gap: 10px; }
-.amt { display: grid; gap: 6px; font-weight: 600; max-width: 360px; }
-.quick { display: flex; gap: 6px; flex-wrap: wrap; font-weight: 400; }
+.amt { display: grid; gap: 6px; max-width: 360px; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 720px) { .cards:not(.one) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
-.ttl { font-size: var(--fs-title); }
+.ttl { font-size: var(--fs-title); font-weight: 600; }
 .lev { margin: 4px 0 0; color: var(--warn, #d29922); }
 .how ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .same { margin: 0; }
