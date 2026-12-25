@@ -39,7 +39,7 @@ def test_held_back_ticker_is_not_taken_from_the_next_source(engine, ticker):  # 
         return down(tickers, start) if len(tickers) == 1 else good(tickers, start)
     us_daily.run(engine, (("a", source("2026-12-15", split)), ("b", b)), now("2026-12-15"))
     b.day = "2026-12-16"
-    assert us_daily.run(engine, (("a", half), ("b", b)), now("2026-12-16")) == 0
+    assert us_daily.run(engine, (("a", half), ("b", b)), now("2026-12-16")) == (ticker == "QQQ")  # QQQ 那天沒存進去才變紅
     assert calls == [] and closes(engine, ticker).index[-1] == "2026-12-15" and smooth(engine, ticker)
     assert any("沒抓到 2026-12-16" in n for n in db.get_kv(engine, "us_last_run")["notes"])
     assert us_daily.run(engine, (("a", source("2026-12-17", split)), ("b", b)), now("2026-12-17")) == 0
