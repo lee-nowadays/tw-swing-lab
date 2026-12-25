@@ -78,6 +78,15 @@ export function totals(list, discount = 0.6, twDay = "") {
   return out;
 }
 
+// 台股＋美股換成台幣加起來：只換算今天的市值。fx＝{ rate 一美元換多少台幣, date }。沒有美股、或都還沒有價格就不用這張卡（null）
+export function inTwd(list, fx) {
+  const t = totals(list), us = t.us?.priced ? t.us.value : 0, tw = t.tw?.priced ? t.tw.value : 0;
+  if (!us) return null;
+  if (!(fx?.rate > 0)) return { us, tw, rate: null };
+  const usTwd = us * fx.rate, sum = tw + usTwd;
+  return { us, tw, usTwd, sum, share: usTwd / sum, rate: fx.rate, date: fx.date, missing: [...(t.tw?.missing || []), ...t.us.missing] };
+}
+
 // 總額卡上，哪幾檔沒算進去、為什麼（checker 中-3：沒填均價的只算進市值，三個數字會湊不起來）
 export function gapsText(t) {
   const out = [];

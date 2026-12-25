@@ -32,7 +32,7 @@
     </div>
     <Terms :keys="['Beta', 'RS', '200 日線']">
       <p class="muted howto">回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
-      <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。</p>
+      <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。下次財報是美國日期，寫「約」的是 Yahoo 估的，都可能會變。放空是 FINRA 每月兩次的結算，會晚一個多星期。</p>
     </Terms>
   </div>
 </template>
@@ -114,6 +114,8 @@ const allColumns = [
   { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
   { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", more: true }, { ...pc("ry", "季營收年增 %"), more: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true },
+  { h: "下次財報", g: (r) => (r.nd_day ? Date.parse(r.nd_day) : null), f: (v, r) => (r.nd_day ? `${r.nd_est ? "約 " : ""}${md(r.nd_day)}` : "—"), more: true },
+  { h: "放空占流通股 %", g: (r) => r.sp, f: (v) => N(v, 1), more: true },
 ];
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
 // 手機一次只看得到四五欄：照哪一欄排的，就把那一欄放到收盤旁邊，不然看起來像亂排

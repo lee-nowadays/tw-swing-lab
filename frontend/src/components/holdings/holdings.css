@@ -33,6 +33,11 @@ html.locked { overflow: hidden; }
 .hold .tot { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(max-content, 1fr); gap: 6px 16px; align-content: start; }
 .hold .tot + .tot { border-top: 1px solid var(--line); padding-top: 14px; }
 .hold .tot > .full { width: 0; min-width: 100%; } /* 整列的（市值、說明）不要把右邊那欄撐寬 */
+.hold .both { display: grid; gap: 6px; }
+.hold .both p { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
+.hold .both p.num { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.hold .both .split { height: 8px; border-radius: 4px; background: var(--warn); overflow: hidden; }
+.hold .both .split i { display: block; height: 100%; background: var(--accent); }
 .hold .stat i { display: block; color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
 .hold .stat b { font-size: var(--fs-title); line-height: 24px; font-weight: 600; }
 .hold .stat.big b { font-size: 28px; line-height: 34px; }
