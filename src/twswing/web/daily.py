@@ -219,9 +219,9 @@ def panel_engine(engine, day: str, refetch_since: str | None = None):
     return mirror
 
 
-def load_panel(engine, day: str, refetch_since: str | None = None):
+def load_panel(engine, day: str, refetch_since: str | None = None, window: int = WINDOW_DAYS):
     engine = panel_engine(engine, day, refetch_since)
-    since = (date.fromisoformat(day) - timedelta(days=WINDOW_DAYS)).isoformat()
+    since = (date.fromisoformat(day) - timedelta(days=window)).isoformat()
     q = lambda t: db.read_df(engine, select(t).where(t.c.date >= since).where(t.c.date <= day))  # noqa: E731
     prices = q(db.prices)
     actions = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date <= day))
@@ -458,7 +458,9 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
         db.set_kv(engine, "portfolios_error", {"date": day, "error": _last_line()})
         errors.append(f"{day} 模擬組合沒更新：{_last_line()}")
     try:  # 模擬帳戶出錯不影響燈號、買點和模擬組合；錯誤記下來，網站會顯示
-        paper_account.step(engine, ctx, day, ctx_for=ctx_for)
+        # 選了過去的開始日要補算時，讀資料庫留著的全部日子：訊號用的 600 天，前 200 個交易日算不出 200 日線
+        ctx_long = lambda: Context(load_panel(engine, day, window=KEEP_DAYS), cfg, FORWARD_FIXES)  # noqa: E731
+        paper_account.step(engine, ctx, day, ctx_long=ctx_long, ctx_for=ctx_for)
         db.set_kv(engine, "paper_error", None)
     except Exception:  # noqa: BLE001
         print(f"模擬帳戶沒更新：{traceback.format_exc()}", flush=True)

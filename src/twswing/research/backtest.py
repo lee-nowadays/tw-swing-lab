@@ -561,6 +561,10 @@ def run(panel: Panel, cfg: StrategyConfig, search: bool = True, log=print,
                 po["status"], po["kept"] = "removed", False
                 po["status_reasons"] = [f"引擎修正後重驗移除（{why.get('reason', '') if isinstance(why, dict) else why}），"
                                         "不延期、不再選回來"] + po["status_reasons"]
+        # 沿用的參數跟這次搜尋挑到的不同時，single 裡是挑到的那組：丟掉，組合那邊用沿用的參數重跑
+        for key, p in cfg.patterns.items():
+            if key in patterns_out and p.to_dict() != patterns_out[key]["best"]["params"]:
+                single.pop(key, None)
         result["patterns_frozen"] = not reselect_patterns and bool(frozen_kept)
         result["patterns"] = patterns_out
         ctx = Context(panel, cfg)

@@ -76,8 +76,8 @@
         </div>
         <div class="tile">
           <div class="k">一直拿 0050</div>
-          <div class="v num" :class="sign(bench?.return, 2)">{{ pct(bench?.return, 2) }}</div>
-          <div class="d">同一天、同樣本金開始</div>
+          <div class="v num" :class="sign(benchRet, 2)">{{ pct(benchRet, 2) }}</div>
+          <div class="d">{{ benchRet == null ? "沒有同一天的數字可以比" : acc.started_on === bench?.started_on ? "同一天、同樣本金開始" : `也從 ${md(acc.started_on)} 算起` }}</div>
         </div>
         <div class="tile">
           <div class="k">比 0050</div>
@@ -205,7 +205,7 @@ import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
-import { accountRows, ledgerNoteOf } from "../paper.js";
+import { accountRows, benchReturn, ledgerNoteOf } from "../paper.js";
 import { trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import ForwardView from "./ForwardView.vue";
@@ -229,7 +229,9 @@ const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
 const started = computed(() => (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0] || null);
 const statusRows = computed(() => accountRows(d.value?.accounts));
-const diff = computed(() => (acc.value?.return != null && bench.value?.return != null ? acc.value.return - bench.value.return : null));
+// 0050 從這個帳戶開始那天算起的報酬（晚開始的帳戶不能拿 0050 更早的起點比）
+const benchRet = computed(() => benchReturn(acc.value, bench.value));
+const diff = computed(() => (acc.value?.return != null && benchRet.value != null ? acc.value.return - benchRet.value : null));
 const nextDay = computed(() => (det.value?.date ? twDay(det.value.date, d.value.calendar?.tw_holidays || []) : ""));
 const series = computed(() => {
   const a = acc.value?.curve || [];

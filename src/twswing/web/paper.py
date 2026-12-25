@@ -19,6 +19,7 @@ from datetime import date, datetime, timezone
 import pandas as pd
 from sqlalchemy import delete, func, select
 
+from twswing.analysis.panel import MARKET_ID
 from twswing.sim import paper as sim
 from twswing.sim.engine import State
 from twswing.sim.portfolios import Context
@@ -31,6 +32,7 @@ PREFIX = "paper"
 MIN_CAPITAL, MAX_CAPITAL = 100_000, 100_000_000
 # 自己選開始日期（使用者 12/22）：最早只能到資料庫有足夠歷史的那天（200 日線要先有 200 個交易日）
 EARLIEST_START = "2025-10-01"
+MA_DAYS = 200
 SKIPPED_KEEP = sim.SKIPPED_KEEP  # 帳戶狀態裡留最近幾筆沒成交的單
 ledger_state = sim.ledger_state  # 帳本欄位（計算在 sim/paper.py，本機沒有 sqlalchemy 也測得到）
 
@@ -45,6 +47,13 @@ def get_config(engine) -> dict:
     if cfg.get("main") not in sim.plans():  # 先顯示的配法已經拿掉了（例如七成跟規則、三成 0050）：改回預設
         cfg["main"] = sim.DEFAULT_MAIN
     return cfg
+
+
+def earliest_start(engine) -> str:
+    """開始日期最早能選哪天。資料庫只留 760 天，最舊的日子每天往前移：第 200 個交易日比 EARLIEST_START 晚就用它。"""
+    p = db.prices.c
+    df = db.read_df(engine, select(p.date).where(p.stock_id == MARKET_ID).order_by(p.date).offset(MA_DAYS - 1).limit(1))
+    return max(EARLIEST_START, str(df["date"].iloc[0])) if len(df) else EARLIEST_START
 
 
 def account_id(rnd: int, plan_id: str) -> str:
@@ -62,11 +71,13 @@ def _state(row: dict) -> dict:
 
 # ---------- 每天更新 ----------
 
-def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
+def step(engine, ctx: Context, day: str, ctx_for=None, ctx_long=None) -> list[str]:
     """每個配法往前跑到 day（還沒開始的就從 day 收盤開始）。回傳一行行摘要給 log 看。
 
     ctx_for(d)：回傳「資料到 d 為止」的 Context。一次要補好幾天時（例如前面有資料不完整的日子被擋住），
-    一天一天用那天的 Context 往前跑（第五輪 F4b）；沒給又要補好幾天、期間有除權息就報錯，不會默默算錯。"""
+    一天一天用那天的 Context 往前跑（第五輪 F4b）；沒給又要補好幾天、期間有除權息就報錯，不會默默算錯。
+    ctx_long()：回傳歷史長一點、資料也到 day 的 Context，只給「選了過去的開始日」一次補算用（要補算才會呼叫）。
+    ctx 只有最近 600 天，前 200 個交易日沒有 200 日線，規則會一律當成跌破。"""
     cfg = get_config(engine)
     rnd, capital = int(cfg["round"]), float(cfg["capital"])
     ids = {account_id(rnd, k): p for k, p in sim.plans(ctx.cfg.core_weight).items()}
@@ -83,9 +94,16 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
     # 新的一輪有選開始日期（使用者 12/22）：新帳戶從那天（或之後第一個交易日）開始重算到 day，
     # 那段期間的除權息也要一起讀（上面那段只讀到 since 之後）
     want = cfg.get("start_on")
-    first_day = day
+    if want and day < want and not rows:  # 網站落後、正在補前面的日子：還沒到選的那天，先不開帳戶
+        print(f"模擬帳戶：{day} 還沒到選的開始日 {want}，先不開", flush=True)
+        return []
+    first_day, long = day, ctx
     if want and want < day and len(rows) < len(ids):
-        first_day = next((str(d) for d in ctx.book.dates if str(d) >= want), day)
+        long = ctx_long() if ctx_long is not None else ctx
+        dates = [str(d) for d in long.book.dates]
+        # 選好以後資料庫最舊的日子可能又往前移了：從算得出 200 日線的第一天開始
+        first = max(want, dates[MA_DAYS - 1]) if len(dates) >= MA_DAYS else want
+        first_day = next((d for d in dates if d >= first), day)
         if first_day < since:
             more = db.read_df(engine, select(db.corporate_actions).where(db.corporate_actions.c.date > first_day)
                               .where(db.corporate_actions.c.date <= since))
@@ -114,7 +132,7 @@ def step(engine, ctx: Context, day: str, ctx_for=None) -> list[str]:
         if row is None and first_day < day:
             # 開新一輪選了過去的開始日（12/23 修）：開始日～今天一次補算。一天一天重建資料要讀幾百次完整資料庫，
             # 所以這段照回測的做法用今天的還原價（股利算在股價裡）、不另外處理除權息；今天以後每天照實際價格往前跑。
-            curve, trades = sim.run_account(plan, ctx, states, start=first_day, end=day, actions=None, skipped=skipped)
+            curve, trades = sim.run_account(plan, long, states, start=first_day, end=day, actions=None, skipped=skipped)
             backfill = {"from": first_day, "to": day}
         elif daily is not None:
             curve, trades = sim.run_account_daily(plan, daily, states, days, start=started, actions=actions,
@@ -231,7 +249,7 @@ def view(engine, core_weight: float = 0.7, trade_limit: int = 200) -> dict:
     updated = [r["updated_on"] for r in rows.values() if r.get("updated_on")]
     out = {"config": {"capital": cfg["capital"], "main": cfg["main"], "round": rnd,
                       "restart_pending": bool(cfg.get("requested_at")) and not rows, "start_on": cfg.get("start_on"),
-                      "earliest_start": EARLIEST_START},
+                      "earliest_start": earliest_start(engine)},
            "data_date": max(updated) if updated else None,  # 帳戶最新用到的收盤日
            "accounts": accounts, "detail": {}}
     for pid, key in ids.items():
@@ -306,8 +324,9 @@ def set_config(engine, main: str | None = None, capital: float | None = None, st
         except ValueError as err:
             raise ValueError("開始日期要像 2026-01-05 這樣寫") from err
         today = today or datetime.now(timezone.utc).date().isoformat()
-        if not EARLIEST_START <= start_on <= today:
-            raise ValueError(f"開始日期要在 {EARLIEST_START} 到今天之間（再早的資料不夠算 200 日線）")
+        earliest = earliest_start(engine)
+        if not earliest <= start_on <= today:
+            raise ValueError(f"開始日期要在 {earliest} 到今天之間（再早的資料不夠算 200 日線）")
         cfg["start_on"] = start_on
         if capital is None:
             capital = cfg["capital"]
