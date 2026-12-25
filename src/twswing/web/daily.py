@@ -559,8 +559,9 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         return 1 if errors else 0
 
     day, data, market = done[-1]
+    newest = last_market_day(engine)  # 補跑舊日子時比 day 新：首頁、儀表板和 last_run 留在最新那天，不退回去
     # 只推今天、資料完整的那天（補跑舊日子、重算不推；過了午夜才跑到的也不推，免得半夜響）
-    if day == target and (manual or day == today) and day not in pending:
+    if day == newest and day == target and (manual or day == today) and day not in pending:
         _push(engine, day, _prev_market(engine, day), market)
     dashboard_date = None
     if side_jobs:
@@ -581,7 +582,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             errors.append(f"籌碼沒抓到：{_last_line()}")
         try:  # 市場儀表板只是給人看的，算失敗不影響燈號和買點
             from twswing.web import dashboard
-            dashboard_date = (dashboard.build_and_store(engine, day) or {}).get("date")
+            dashboard_date = (dashboard.build_and_store(engine, newest) or {}).get("date")
         except Exception:  # noqa: BLE001
             print(f"市場儀表板沒算出來：{traceback.format_exc()}", flush=True)
             errors.append(f"市場儀表板沒算出來：{_last_line()}")
@@ -596,9 +597,13 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rows": len(data.prices),
                 "days": [d for d, _, _ in done], "errors": errors, "incomplete_days": sorted(pending),
                 "complete": day == target and not pending and not errors}
-    save_freshness(engine, holidays, pending, all_notes, errors, now, last_run, dashboard_date)
+    save_freshness(engine, holidays, pending, all_notes, errors, now, last_run if day == newest else None,
+                   dashboard_date)
     last_run["complete"] = day == target and not pending and not errors
-    db.set_kv(engine, "last_run", last_run)
+    if day == newest:
+        db.set_kv(engine, "last_run", last_run)
+    elif not errors:
+        clear_error(engine)
     if errors:
         print("後段步驟有錯（燈號和買點已更新）：\n" + "\n".join(errors), flush=True)
         return 1

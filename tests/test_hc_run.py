@@ -207,3 +207,39 @@ def test_failing_run_keeps_the_failure(site, monkeypatch):
     site.down = {"2026-12-18"}
     assert site.run("2026-12-18T19:30:00")[0] == 1
     assert failed_at(site, monkeypatch)
+
+
+# ---------- 補跑舊的日子 ----------
+
+def test_old_day_rerun_leaves_the_newest_day_alone(site, monkeypatch):
+    from twswing.web import attention, chips, dashboard, etfthrough
+    site.state = {"2026-12-17": ("red", "0050")}
+    site.run("2026-12-18T19:00:00")
+    before = site.kv("last_run")
+    assert before["date"] == "2026-12-18" and daily.already_done(site.e, "2026-12-18")
+    db.set_kv(site.e, "push_sent", [])
+    site.sent.clear()
+    monkeypatch.setattr(attention, "refresh", lambda *a: "")
+    monkeypatch.setattr(etfthrough, "update", lambda *a: "")
+    monkeypatch.setattr(chips, "update", lambda *a, **k: [])
+    built = []
+    monkeypatch.setattr(dashboard, "build_and_store", lambda e, d: built.append(d) or {"date": d})
+    assert daily.run("2026-12-17", engine=site.e, fetch=site.fetch, now=at("2026-12-18T21:00:00")) == 0
+    assert site.computed[-1][0] == "2026-12-17"
+    assert built == ["2026-12-18"] and site.sent == []
+    assert site.kv("last_run") == before and daily.already_done(site.e, "2026-12-18")
+    assert site.kv("freshness")["last_run"]["date"] == "2026-12-18"
+    # 手動重跑最新那天：照常
+    assert daily.run("2026-12-18", engine=site.e, fetch=site.fetch, now=at("2026-12-18T21:10:00")) == 0
+    assert built[-1] == "2026-12-18" and site.kv("last_run")["days"] == ["2026-12-18"]
+
+
+def test_gap_filled_before_today_is_published(site):
+    """週四收不齊、週五完整；週一補齊週四，但週一的還沒公布：最新的一天還是週五。"""
+    site.missing = {"2026-12-18": ["上櫃行情"]}
+    site.run("2026-12-18T19:00:00")
+    site.run("2026-12-21T19:00:00")
+    site.missing, site.closed = {}, {"2026-12-22"}
+    site.run("2026-12-22T18:30:00")
+    assert site.computed[-1][0] == "2026-12-18" and daily.get_incomplete(site.e) == {}
+    assert site.kv("last_run")["date"] == "2026-12-21"
