@@ -497,6 +497,17 @@ class SellIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> float | None:
+    """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的。"""
+    try:
+        r = ledger.derive([x for x in rows if x["kind"] == "open" or str(x["date"] or "") <= day])
+    except ValueError as err:
+        raise HTTPException(422, f"{UNEVEN}（{err}）") from err
+    if shares > r["shares"]:
+        raise HTTPException(422, f"{day} 那天只有 {r['shares']} 股，日期或股數再看一下")
+    return round(r["cost"], 4) if r["cost_known"] and r["shares"] else fallback
+
+
 @app.post("/api/holdings/{hid}/sell", dependencies=[Depends(check_key)])
 def sell_holding(hid: int, body: SellIn):
     """賣掉一部分或全部：持倉扣掉股數（賣完就移出），另外記一筆賣出紀錄和扣掉費用後的賺賠。"""
@@ -510,21 +521,29 @@ def sell_holding(hid: int, body: SellIn):
         if body.shares > h["shares"]:
             raise HTTPException(422, f"最多只有 {h['shares']} 股")
         us = db.is_us(h["stock_id"])
-        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, h["cost"], body.price, settings["fee_discount"])
-        pnl = None if not h["cost"] else (body.price - h["cost"]) * body.shares - fees
+        day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
+        left = h["shares"] - body.shares
+        rows = entry_rows(conn, hid) if left else []
+        cost = cost_on(rows, day, body.shares, h["cost"]) if rows else h["cost"]
+        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
+        pnl = None if not cost else (body.price - cost) * body.shares - fees
         res = conn.execute(db.trades.insert().values(
-            stock_id=h["stock_id"], shares=body.shares, cost=h["cost"], price=body.price, bought_on=h["bought_on"],
-            sold_on=body.sold_on or datetime.now(TAIPEI).date().isoformat(), fees=round(fees, 2),
+            stock_id=h["stock_id"], shares=body.shares, cost=cost, price=body.price, bought_on=h["bought_on"],
+            sold_on=day, fees=round(fees, 2),
             pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
             created_at=datetime.now(timezone.utc)))
         tid = res.inserted_primary_key[0]
-        left = h["shares"] - body.shares
-        if left:
+        if rows:
+            # 有明細的持倉：賣出也記一筆，剩幾股、均價照明細重算。日期填在對帳之前的，對帳的數字已經是賣完的，不再扣一次
+            conn.execute(db.holding_entries.insert().values(
+                holding_id=hid, kind="sell", date=day, shares=body.shares, price=body.price, trade_id=tid,
+                created_at=datetime.now(timezone.utc)))
+            try:
+                left = apply_entries(conn, hid)["shares"]
+            except ValueError as err:
+                raise HTTPException(422, f"{day} 賣 {body.shares} 股，和之後的明細對不起來，日期或股數再看一下") from err
+        elif left:
             conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
-            if has_entries(conn, hid):  # 有明細的持倉：賣出也記一筆，股數才對得起來
-                conn.execute(db.holding_entries.insert().values(
-                    holding_id=hid, kind="sell", date=body.sold_on or datetime.now(TAIPEI).date().isoformat(),
-                    shares=body.shares, price=body.price, trade_id=tid, created_at=datetime.now(timezone.utc)))
         else:
             conn.execute(delete(db.holdings).where(db.holdings.c.id == hid))
             conn.execute(delete(db.holding_entries).where(db.holding_entries.c.holding_id == hid))
@@ -608,6 +627,9 @@ class EntryIn(BaseModel):
         return v
 
 
+UNEVEN = "明細的股數對不起來，到賣出紀錄把日期或股數記錯的那筆刪掉就會好"
+
+
 def has_entries(conn, hid: int) -> bool:
     return conn.execute(select(db.holding_entries.c.id).where(db.holding_entries.c.holding_id == hid).limit(1)).first() is not None
 
@@ -637,7 +659,10 @@ def list_entries(hid: int):
         if h is None:
             raise HTTPException(404, "找不到這筆持倉")
         rows = entry_rows(conn, hid)
-    r = ledger.derive(rows) if rows else None
+    try:
+        r = ledger.derive(rows) if rows else None
+    except ValueError as err:
+        raise HTTPException(422, f"{UNEVEN}（{err}）") from err
     return {"entries": r["rows"] if r else [], "kinds": ledger.KINDS,
             "summary": None if r is None else {k: r[k] for k in ("shares", "cost", "cost_known", "dividends")}}
 
@@ -704,7 +729,7 @@ def match_holding(hid: int, body: MatchIn):
                         conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == last["id"]).values(**values))
                     else:
                         conn.execute(db.holding_entries.insert().values(holding_id=hid, date=day, created_at=now, **values))
-                    apply_entries(conn, hid)
+                apply_entries(conn, hid)  # 明細沒變也重算一次：列表和明細以前不一致的，存一次就會對
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)
@@ -724,6 +749,8 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
     """改一筆明細（種類不能改；賣出要從賣出紀錄改）。改完重算，算不通就整筆不存。"""
     try:
         with engine().begin() as conn:
+            # 先鎖住這檔再改明細，和其他寫入同一個順序，兩台裝置同時改才不會算到舊的
+            conn.execute(select(db.holdings.c.id).where(db.holdings.c.id == hid).with_for_update())
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
@@ -741,6 +768,8 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
 def delete_entry(hid: int, eid: int):
     try:
         with engine().begin() as conn:
+            # 先鎖住這檔再改明細，和其他寫入同一個順序，兩台裝置同時改才不會算到舊的
+            conn.execute(select(db.holdings.c.id).where(db.holdings.c.id == hid).with_for_update())
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
