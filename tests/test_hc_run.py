@@ -178,3 +178,32 @@ def test_calendar_still_lists_the_holiday_just_passed(site, monkeypatch, now, da
     cal = api.calendar_info(hol)
     assert closed in cal["tw_holidays"] and closed in cal["us_holidays"]
     assert next_tw_day(data, set(cal["tw_holidays"])) == next_tw_day(data, hol)
+
+
+# ---------- 更新失敗的提示 ----------
+
+def failed_at(site, monkeypatch):
+    return client(site, monkeypatch)("/api/today")["health"]["failed_at"]
+
+
+def test_clean_run_clears_old_failure(site, monkeypatch):
+    err = {"at": "2099-01-01T00:00:00+00:00", "error": "連不上"}
+    site.run("2026-12-24T19:00:00")
+    db.set_kv(site.e, "last_error", err)
+    assert failed_at(site, monkeypatch)
+    assert site.run("2026-12-25T19:30:00")[0] == 0  # 休市日
+    assert failed_at(site, monkeypatch) is None
+    db.set_kv(site.e, "last_error", err)
+    assert site.run("2026-12-24T21:30:00")[0] == 0  # 已經完整更新過
+    assert failed_at(site, monkeypatch) is None
+    db.set_kv(site.e, "last_error", err)
+    site.closed = {"2026-12-28"}
+    assert site.run("2026-12-28T19:30:00")[0] == 0  # 交易所正常回應、沒有行情
+    assert failed_at(site, monkeypatch) is None
+
+
+def test_failing_run_keeps_the_failure(site, monkeypatch):
+    db.set_kv(site.e, "last_error", {"at": "2099-01-01T00:00:00+00:00", "error": "連不上"})
+    site.down = {"2026-12-18"}
+    assert site.run("2026-12-18T19:30:00")[0] == 1
+    assert failed_at(site, monkeypatch)

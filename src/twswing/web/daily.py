@@ -452,6 +452,12 @@ def record_error(key: str) -> None:
         pass
 
 
+def clear_error(engine) -> None:
+    """這次好好跑完了（休市日、已經更新過也算）：之前那次失敗不用再提醒。"""
+    if db.get_kv(engine, "last_error"):
+        db.set_kv(engine, "last_error", None)
+
+
 def update_attention(engine, holidays: set[str], http=None) -> None:
     """注意股、處置股名單（12/23）：抓資料庫最新那個交易日的。已經收齊就不重抓；抓不到不影響燈號和買點。
 
@@ -480,6 +486,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     target = day or session_day(now)
     if not manual and not force and already_done(engine, target):
         print(f"{target} 已經完整更新過，這次不用再跑")
+        clear_error(engine)
         if side_jobs:
             update_attention(engine, tw_holidays(engine))
         return 0
@@ -495,6 +502,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     errors: list[str] = []
     done: list[tuple[str, DayData, dict]] = []
     no_market = False  # 交易所正常回應，但 target 這天沒有行情
+    answered = True  # 交易所每次都有正常回應（沒有改用備援還抓到空的）
     for d in days:
         try:
             data = fetch(engine, d, source, prev_tw_day(d, holidays))
@@ -505,6 +513,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         if data.empty:
             print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
             no_market = data.source == "exchange" and d == target
+            answered = answered and data.source == "exchange"
             # 當天晚上也要看（先記下日期）：隔天的行情存好以後就不會再回頭抓這天，等過去了才看就永遠記不到。
             # 用 session_day：過了午夜才跑到的還算同一個晚上，同一晚抓到兩次空的不算「隔天再抓」
             night = session_day(now)
@@ -537,6 +546,8 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         if not days:
             print(f"{target} 不是交易日，資料到 {last_market_day(engine)}", flush=True)
         save_freshness(engine, holidays, pending, notes, errors, now)
+        if answered and not errors:
+            clear_error(engine)
         if side_jobs:
             update_attention(engine, holidays)
         return 1 if errors else 0
