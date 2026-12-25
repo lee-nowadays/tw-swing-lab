@@ -1,10 +1,8 @@
 // 美元金額
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import * as H from "../src/holdings.js";
-
-const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8");
+import { logLine } from "../src/record.js";
 
 test("美元寫到分，配息 0.46 不會變 0；台幣照樣寫整數", () => {
   assert.equal(H.moneyIn(0.46, "US$"), "US$0.46");
@@ -13,6 +11,5 @@ test("美元寫到分，配息 0.46 不會變 0；台幣照樣寫整數", () => 
   assert.equal(H.moneyIn(2000, "US$"), "US$2,000");
   assert.equal(H.moneyIn(1234.5), "NT$1,235");
   assert.equal(H.moneyIn(null, "US$"), "—");
-  const led = read("components/HoldingLedger.vue");
-  assert.match(led.slice(led.indexOf("const amountText"), led.indexOf("const ready")), /cash_dividend"\) return moneyIn\(/);
+  assert.equal(logLine({ kind: "cash_dividend", amount: 0.46, date: "2026-01-05", h: { stock_id: "QQQ" } }).right, "US$0.46");
 });

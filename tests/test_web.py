@@ -270,7 +270,7 @@ def test_holding_entries_transfer_and_adjust(client):
     assert r["entries"][0]["shares"] == 1000 and r["entries"][0]["price"] == 100
     assert r["summary"]["shares"] == 1500 and r["summary"]["cost_known"] is False
     row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
-    assert row["shares"] == 1500 and row["cost"] == 100  # 算不出成本時先留原本的
+    assert row["shares"] == 1500 and row.get("cost") is None  # 算不出均價就是不知道：留著舊的，賺賠會拿 1000 股的均價算 1500 股
     r = client.post(f"/api/holdings/{hid}/entries", headers=h, json={"kind": "cost_adjust", "date": "2025-06-02", "price": 120}).json()
     row = next(x for x in client.get("/api/holdings", headers=h).json() if x["id"] == hid)
     assert row["shares"] == 1500 and row["cost"] == pytest.approx(120)

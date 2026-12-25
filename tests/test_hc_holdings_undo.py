@@ -90,7 +90,7 @@ def test_undo_sell_all_brings_entries_back(c, eng):
 def test_trades_list_does_not_carry_the_saved_entries(c):
     sell(c, rich(c), 1500)
     t = c.get("/api/trades").json()[0]
-    assert set(t) == {"id", "stock_id", "shares", "cost", "price", "bought_on", "sold_on", "fees", "pnl", "note", "stop", "market"}
+    assert set(t) == {"id", "stock_id", "name", "shares", "cost", "price", "bought_on", "sold_on", "fees", "pnl", "note", "stop", "market"}
 
 
 def test_undo_full_then_partial_ends_in_one_row_with_history(c):

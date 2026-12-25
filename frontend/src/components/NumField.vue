@@ -22,14 +22,16 @@ const props = defineProps({
   modelValue: { type: Number, default: null }, label: { type: String, required: true }, unit: { type: String, default: "" },
   placeholder: { type: String, default: "" }, int: { type: Boolean, default: false },
   min: { type: Number, default: 0 }, max: { type: Number, default: undefined },
+  must: { type: String, default: "" }, // 空白時要說的話（按了「存」才給，例如「要填」）
 });
 const emit = defineEmits(["update:modelValue"]);
 const el = ref(null);
 const enter = selectOnEnter();
 const show = (v) => (v == null || Number.isNaN(v) ? "" : String(v));
 const text = ref(show(props.modelValue));
-const bad = computed(() => numberProblem(text.value, props));
-const value = () => (!text.value ? null : bad.value ? NaN : Number(text.value));
+const wrong = computed(() => numberProblem(text.value, props));
+const bad = computed(() => wrong.value || (text.value ? "" : props.must));
+const value = () => (!text.value ? null : wrong.value ? NaN : Number(text.value));
 // 外面換了值（全部、收盤價、存好後清空）才改字；自己打字造成的不動
 watch(() => props.modelValue, (v) => { if (!Object.is(v ?? null, value())) text.value = show(v); });
 function typed(v) { text.value = v; emit("update:modelValue", value()); }

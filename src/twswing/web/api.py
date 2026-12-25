@@ -317,7 +317,7 @@ def holding_alerts(e, market: dict | None = None, q1: str = "wait") -> list[dict
 def holding_rules(e, market: dict | None = None) -> list[dict]:
     """你登記的每一檔持股，規則現在的狀態（只是資訊）：個股看停損價和出場均線、QQQ／QLD／TQQQ 看 QQQ 200 日線。
     0050／00631L 不在這裡（看 etf_rule）。讀不到資料的那一邊就略過，不影響其他。"""
-    h = db.read_df(e, select(db.holdings))
+    h = read_holdings(e)
     if h.empty:
         return []
     us = h["stock_id"].map(db.is_us)
@@ -436,25 +436,35 @@ def us_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     return out
 
 
-def cost_partial(e) -> set[int]:
-    """有轉入（或買進）沒填均價的持倉：登記的均價還是舊的，不是全部股數的。只給網頁提醒用，數字不動。"""
+BLANKABLE = ("open", "buy", "transfer_in")  # 這幾種沒填價錢，均價就算不出來
+
+
+def known_cost(rows: list[dict], cost: float | None) -> float | None:
+    """登記的均價（cost）現在還算不算數。有轉入沒填均價、之後也沒改過均價的就是不知道，回 None：
+    12/25 以前存的那幾檔，資料庫裡還留著轉入之前的舊均價，拿它算全部的股數，賺賠會是假的。"""
+    try:
+        known = not rows or ledger.derive(rows)["cost_known"]
+    except ValueError:  # 明細的股數對不起來：有沒填均價的就當作不知道
+        known = not any(x["price"] is None and x["kind"] in BLANKABLE for x in rows)
+    return cost if known else None
+
+
+def read_holdings(e, query=None) -> pd.DataFrame:
+    """登記的持倉。以前留著的舊均價（known_cost）在這裡就拿掉，每一頁才會一樣；資料庫裡的不動，等使用者改那一檔時才重算。"""
+    h = db.read_df(e, select(db.holdings) if query is None else query)
     en = db.holding_entries
-    blank = select(en.c.holding_id).where(en.c.price.is_(None)).where(en.c.kind.in_(("open", "buy", "transfer_in")))
-    out = set()
+    blank = select(en.c.holding_id).where(en.c.price.is_(None)).where(en.c.kind.in_(BLANKABLE)).distinct()
     with e.connect() as conn:
-        for hid in conn.execute(blank.distinct()).scalars().all():
-            try:
-                if not ledger.derive(entry_rows(conn, hid))["cost_known"]:
-                    out.add(hid)
-            except ValueError:  # 明細對不起來：點開那一檔會說
-                pass
-    return out
+        old = [hid for hid in conn.execute(blank).scalars().all() if known_cost(entry_rows(conn, hid), 0.0) is None]
+    if old:
+        h.loc[h["id"].isin(old), "cost"] = None
+    return h
 
 
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
 def list_holdings():
     e = engine()
-    h = db.read_df(e, select(db.holdings, db.stocks.c.name).select_from(
+    h = read_holdings(e, select(db.holdings, db.stocks.c.name).select_from(
         db.holdings.outerjoin(db.stocks, db.holdings.c.stock_id == db.stocks.c.stock_id)).order_by(db.holdings.c.id))
     if h.empty:
         return []
@@ -470,9 +480,7 @@ def list_holdings():
         last = pd.concat([last, ul.groupby("stock_id").last()])
         names_us = us_names(e)
     out = records(h.drop(columns=["created_at"], errors="ignore"))
-    partial = cost_partial(e)
     for row in out:
-        row["cost_known"] = row["cost"] is not None and row["id"] not in partial
         row["market"] = "us" if db.is_us(row["stock_id"]) else "tw"
         if row["market"] == "us":
             row["name"] = names_us.get(row["stock_id"], "")
@@ -555,7 +563,7 @@ def matched_after(rows: list[dict], day: str, shares: int) -> bool:
 
 
 def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> float | None:
-    """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的。"""
+    """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的（也不知道就是 None）。"""
     try:
         r = ledger.derive([x for x in rows if x["kind"] == "open" or str(x["date"] or "") <= day])
     except ValueError as err:
@@ -581,9 +589,11 @@ def sell_holding(hid: int, body: SellIn):
         day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
         rows = entry_rows(conn, hid)
+        cost = known_cost(rows, h["cost"])
         if not left and not matched_after(rows, day, body.shares):
             rows = []  # 真的全部賣掉
-        cost = cost_on(rows, day, body.shares, h["cost"]) if rows else h["cost"]
+        if rows:
+            cost = cost_on(rows, day, body.shares, cost)
         fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
         pnl = None if not cost else (body.price - cost) * body.shares - fees
         res = conn.execute(db.trades.insert().values(
@@ -612,10 +622,15 @@ def sell_holding(hid: int, body: SellIn):
 
 @app.get("/api/trades", dependencies=[Depends(check_key)])
 def list_trades():
-    t = db.read_df(engine(), select(db.trades).order_by(db.trades.c.id.desc()))
+    e = engine()
+    t = db.read_df(e, select(db.trades, db.stocks.c.name).select_from(
+        db.trades.outerjoin(db.stocks, db.trades.c.stock_id == db.stocks.c.stock_id)).order_by(db.trades.c.id.desc()))
     out = records(t.drop(columns=["created_at", "snapshot"], errors="ignore"))
+    names_us = us_names(e) if any(db.is_us(r["stock_id"]) for r in out) else {}
     for r in out:
         r["market"] = "us" if db.is_us(r["stock_id"]) else "tw"
+        if r["market"] == "us":
+            r["name"] = names_us.get(r["stock_id"], "")
     return out
 
 
@@ -730,9 +745,8 @@ def apply_entries(conn, hid: int) -> dict:
     r = ledger.derive(entry_rows(conn, hid))
     if r["shares"] <= 0:
         raise ValueError("明細算出來沒有股數了；全部賣掉請用「記下賣出」")
-    values = {"shares": r["shares"]}
-    if r["cost_known"]:
-        values["cost"] = round(r["cost"], 4)
+    # 有轉入沒填均價：均價就是不知道，不能留著舊的（賺賠會拿舊均價算在新的股數上）
+    values = {"shares": r["shares"], "cost": round(r["cost"], 4) if r["cost_known"] else None}
     conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
     return r
 

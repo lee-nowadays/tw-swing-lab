@@ -57,21 +57,17 @@ export function oldCloses(list, twDay = "") {
   return list.filter((h) => closeDay(h) && closeDay(h) < last[marketOf(h)]);
 }
 
-// 有轉入沒填均價：後端留著原本的均價（數字不改），賺賠是拿它算全部的股數，要說
-export const oldCostNote = (h) => (h.cost_known === false && h.cost != null && h.close != null ? "有轉入沒填均價，賺賠是用舊均價估的" : "");
-
 export function totals(list, discount = 0.6, twDay = "") {
   const out = {};
   for (const h of list) {
     const m = marketOf(h);
-    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], oldCost: [], old: [] });
+    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], old: [] });
     const a = amounts(h, discount);
     t.n += 1;
     if (a.value == null) { t.missing.push(h.stock_id); continue; }
     t.priced += 1;
     t.value += a.value;
     if (a.pnl == null) { t.noCost.push(h.stock_id); continue; }
-    if (oldCostNote(h)) t.oldCost.push(h.stock_id);
     t.costAmt += a.costAmt;
     t.pnl += a.pnl;
   }
@@ -85,7 +81,6 @@ export function gapsText(t) {
   const out = [];
   if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
   if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
-  if (t.oldCost?.length) out.push(`${t.oldCost.join("、")} 有轉入沒填均價，賺賠是用舊均價估的`);
   for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
     out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
   }
@@ -116,9 +111,16 @@ export function moneyIn(x, unit = "NT$") {
   return `${unit}${Math.round(x).toLocaleString("zh-TW")}`;
 }
 
+// 一筆賣出的賺賠：台幣到元、美元到分。小到寫出來是 0 的就是 0（不寫正負、不上色）
+export const roundIn = (x, unit) => (x == null ? null : unit === "US$" ? Math.round(x * 100) / 100 : Math.round(x));
+export function signedIn(x, unit = "NT$") {
+  const v = roundIn(x, unit);
+  return v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${moneyIn(Math.abs(v), unit)}`;
+}
+
 // 賣出紀錄：一筆的賺賠，和全部的合計。台股、美股不能加在一起：有台股就寫台股的，只賣過美股才寫美元的。
 // 都不知道賺賠（沒填均價）回 null，不是賺 0
-export const tradePnl = (t) => (t.pnl == null ? "—" : `${t.pnl >= 0 ? "+" : "−"}${moneyIn(Math.abs(t.pnl), t.market === "us" ? "US$" : "")}`);
+export const tradePnl = (t) => signedIn(t.pnl, t.market === "us" ? "US$" : "");
 export function realizedTotal(trades) {
   const known = (us) => trades.filter((t) => (t.market === "us") === us && t.pnl != null);
   const us = !known(false).length, list = known(us);

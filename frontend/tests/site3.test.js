@@ -25,7 +25,7 @@ test("除了 settings.js 留欄位，前端沒有地方讀 core_swap、rebal、s
 
 test("會碰到真錢持股的畫面沒有買賣字眼", () => {
   const bad = /換成|可以買|加碼|叫你拿去買|換檔中|該賣|補回去買|不用再買|不用動|實際在用|實際下單/;
-  for (const f of ["views/TodayView.vue", "views/HoldingsView.vue", "views/ForwardView.vue", "App.vue",
+  for (const f of ["record.js", "flow.js", "components/holdings/RecordFlow.vue", "components/holdings/RecordForm.vue", "components/holdings/StockPanel.vue", "views/TodayView.vue", "views/HoldingsView.vue", "views/ForwardView.vue", "App.vue",
     "site.js", "sell.js", "components/MeTabs.vue", "todo.js"]) {
     assert.doesNotMatch(code(read(f)), bad, f);
   }
@@ -75,7 +75,7 @@ test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫
   assert.doesNotMatch(app, /"\/exposure"/);
   assert.match(read("components/MeTabs.vue"), /position: sticky; top: 0/);
   assert.doesNotMatch(hold, /1 張 = 1000/);
-  assert.match(hold, /placeholder="例如 12000"/);
+  assert.match(read("components/holdings/RecordForm.vue"), /placeholder="例如 12000"/);
   assert.match(hold, /sharesText\(h\.shares\)/); // 12/22 使用者：直接用股數就好
   assert.match(read("views/StockView.vue"), /usId/);
   const r = (n) => (today.match(new RegExp(n, "g")) || []).length;
