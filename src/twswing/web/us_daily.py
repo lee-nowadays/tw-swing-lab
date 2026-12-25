@@ -378,6 +378,16 @@ def adopt_told(engine) -> None:
     db.set_kv(engine, push.TOLD_US, {"date": day, "on": bool(on) != untold})
 
 
+def night_missing(got: str | None, session: str) -> int:
+    """run 的結束代碼。該有的那個交易日（session，休市日不算）QQQ 還沒進資料庫就回 1，GitHub 那次執行會變紅、寄信。
+    抓到的已經存好，下一次會往前補；網站不當成更新失敗（us_last_error 只記程式出錯），只照日期說資料停在哪天。
+    只看 QQQ：持股少一檔只寫檔數，不用變紅。"""
+    if (got or "") >= session:
+        return 0
+    print(f"注意：最新只有 {got or '（沒有）'} 的資料，應該要有 {session}")
+    return 1
+
+
 def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     engine = engine or db.get_engine()
     db.init_db(engine)
@@ -388,7 +398,9 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     if df.empty:
         db.set_kv(engine, "us_last_check", {"date": session, "status": "no_data", "notes": notes})
         print(f"抓不到美股資料（{session}），資料庫維持原樣")
-        return 1
+        p = db.us_prices  # 重跑時資料早就齊了、只是這次來源連不上：不用變紅
+        return night_missing(db.read_df(engine, select(func.max(p.c.date).label("d"))
+                                        .where(p.c.stock_id == "QQQ"))["d"].iloc[0], session)
     try:
         adopt_told(engine)
     except Exception as err:  # noqa: BLE001
@@ -413,9 +425,7 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
         print(f"推播沒送出：{err}", flush=True)
     state = "持有 QQQ" if last["on"] else "放現金"
     print(f"美股 {last['date']}：{state}。{last['detail']['summary']}（資料來源 {source}）")
-    if last["date"] != session:
-        print(f"注意：最新只有 {last['date']} 的資料，應該要有 {session}")
-    return 0
+    return night_missing(last["date"], session)
 
 
 def main(argv: list[str] | None = None) -> int:
