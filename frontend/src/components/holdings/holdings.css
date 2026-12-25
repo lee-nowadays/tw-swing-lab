@@ -18,12 +18,14 @@ html.locked { overflow: hidden; }
 .hold .bar { position: fixed; z-index: 9; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 8px 16px; background: var(--bg); border-top: 1px solid var(--line); }
 .hold .bar .n-button { display: flex; width: 100%; max-width: 560px; height: 52px; margin: 0 auto; font-size: var(--fs-title); font-weight: 600; }
 .hold .foot { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin: -6px 4px 0; }
+/* 另一邊還有股票時的一行：點了就切過去 */
+.hold .otherside { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
 .hold .foot.error { color: var(--warn); }
 @media (min-width: 900px) { .hold .bar { left: 72px; bottom: 0; } }
 @media (max-width: 1199px) { .hold.page { padding-bottom: 72px; } }
 @media (min-width: 1200px) {
   .hold.page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
-  .hold .side { position: sticky; top: 64px; max-height: calc(100vh - 84px); overflow-y: auto; min-height: 520px; }
+  .hold .side { position: sticky; top: calc(var(--mkt-h) + 64px); max-height: calc(100vh - var(--mkt-h) - 84px); overflow-y: auto; min-height: 520px; }
 }
 
 /* 總額 */
@@ -36,9 +38,7 @@ html.locked { overflow: hidden; }
 .hold .stat.big b { font-size: 28px; line-height: 34px; }
 @media (max-width: 374px) { .hold .tot .stat:not(.big) b { font-size: var(--fs-body); } } /* 很窄的手機：八位數的成本不能超出卡片 */
 @media (min-width: 760px) {
-  .hold .totals.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hold .totals.pair .tot + .tot { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 16px; }
-  .hold .totals:not(.pair) .tot { grid-template-columns: 1.4fr 1.4fr 1fr; align-items: end; } .hold .totals:not(.pair) .stat.full { grid-column: auto; } .hold .totals:not(.pair) p.full { grid-column: span 3; }
+  .hold .totals .tot { grid-template-columns: 1.4fr 1.4fr 1fr; align-items: end; } .hold .totals .stat.full { grid-column: auto; } .hold .totals p.full { grid-column: span 3; }
 }
 
 /* 要看一下的事 */

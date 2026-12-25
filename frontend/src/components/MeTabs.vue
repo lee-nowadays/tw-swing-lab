@@ -26,7 +26,7 @@ onUnmounted(() => window.removeEventListener("resize", measure));
 
 <style scoped>
 /* 黏在上面、每頁同一個高度；手機放不下就左右滑，右邊淡出提示還有（設計審查 5、6：頁面層用底線分頁） */
-.mebar { position: sticky; top: 0; z-index: 5; display: flex; align-items: stretch; margin: 0 -16px 12px; background: var(--bg);
+.mebar { position: sticky; top: var(--mkt-h); z-index: 5; display: flex; align-items: stretch; margin: 0 -16px 12px; background: var(--bg);
   border-bottom: 1px solid var(--line); }
 .metabs { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
 .metabs.more { mask-image: linear-gradient(to right, #000 85%, transparent); -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); }

@@ -1,6 +1,7 @@
 <template>
   <MeTabs />
-  <Loading v-if="loading" />
+  <UsToday v-if="market.us" />
+  <Loading v-else-if="loading" />
   <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else>
     <!-- 一句話：今天有沒有要你看的事（site.js todayTodo；市場首頁的今天卡、「我的」紅點同一套） -->
@@ -8,7 +9,6 @@
       <h1>{{ todo.headline }}</h1>
       <p class="muted dates">
         台股 {{ data.ready ? shortDate(data.date) : "—" }} 收盤
-        <template v-if="data.us">・美股 {{ shortDate(data.us.date) }} 收盤</template>
       </p>
     </header>
     <!-- 資料過期：一行短的（驗收 4），點開看完整說明 -->
@@ -38,11 +38,10 @@
       <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
-    <!-- 規則現在怎麼說：一張小卡、一行一條（使用者 12/22：不要問有沒有照做）。QQQ 那行有登記美股才放；沒有的話在「更多」的市場狀態看得到 -->
+    <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
     <div class="card rules">
       <strong>規則現在怎麼說</strong>
       <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
-      <p v-if="data.us && hasUs" class="plan"><span class="tag">美股 QQQ</span>{{ usRule.line }}<span class="muted">（{{ shortDate(data.us.date) }}）</span></p>
     </div>
     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
@@ -62,14 +61,13 @@
     <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
     <details class="card more">
       <summary>更多：本金和風險、個股候選、市場狀態、名詞解析</summary>
-    <!-- 你登記的持股：規則現在的狀態（只是資訊；第二批起個股、美股、QQQ／QLD／TQQQ 都不出賣出卡） -->
+    <!-- 你登記的持股：規則現在的狀態（只是資訊；美股在 UsToday，都不出賣出卡） -->
     <template v-if="holdingRules.length">
       <h2>你登記的持股 <span class="count">規則現在的狀態，不是買賣建議</span></h2>
       <div class="card list">
         <div v-for="r in holdingRules" :key="r.key" class="item">
           <div class="line1">
             <strong>{{ r.stock_id }}</strong><span class="name">{{ r.name }}</span>
-            <span class="chip mk">{{ r.market === "us" ? "美股" : "台股" }}</span>
           </div>
           <div v-for="l in r.lines" :key="l" class="reason">{{ l }}</div>
           <div class="muted foot">
@@ -166,7 +164,7 @@
       </div>
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
-    <p class="muted note">藍色＝規則積極（台股規則拿 00631L／QQQ 規則持有），灰色＝規則保守（拿 0050／QQQ 放現金），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
+    <p class="muted note">藍色＝規則積極（拿 00631L），灰色＝規則保守（拿 0050），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
     <PushCard placement="bottom" />
 
@@ -176,19 +174,17 @@
       <dl>
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
         <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
-        <dt>QQQ 200 日線</dt><dd>QQQ 收盤在 200 日線上 1% 以上是持有狀態，下 1% 以下是放現金狀態，中間不換。</dd>
         <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
         <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議。</dd>
         <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
         <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿前瞻檢查過了才會開始談要不要用真錢。</dd>
         <dt>200 日線</dt><dd>過去 200 個交易日（大約一年）收盤價的平均。指數在它上面，通常代表長期往上。</dd>
-        <dt>緩衝帶</dt><dd>離 200 日線台股 2%、美股 1% 以內，規則先不換，避免來回換。</dd>
+        <dt>緩衝帶</dt><dd>離 200 日線 2% 以內，規則先不換，避免來回換。</dd>
         <dt>20 日線</dt><dd>過去 20 個交易日（大約一個月）的平均價。個股的出場規則看收盤有沒有跌破它（有些型態用 50 日線，狀態那一行會寫是哪一條）。</dd>
         <dt>停損價</dt><dd>你自己設的價位：規則上收盤跌到這裡就出場。網站只寫有沒有碰到，不叫你賣；隔天跳空大跌時，實際會虧得更多。</dd>
         <dt>0050</dt><dd>元大台灣50，一次買進台灣市值最大的 50 家公司。</dd>
         <dt>00631L</dt><dd>元大台灣50正2，每天漲跌約是 0050 的兩倍（兩倍槓桿）。賺得快也虧得快，一天可能跌近兩成；連續上下震盪時還會慢慢虧損。</dd>
-        <dt>QQQ</dt><dd>追蹤美國那斯達克 100 指數的 ETF，主要是大型科技股。</dd>
         <dt>張、零股</dt><dd>1 張＝1,000 股；不到 1,000 股叫零股。</dd>
         <dt>除息</dt><dd>公司發現金股利那天，股價會少掉股利那麼多，不是真的跌。你設的停損價不會自動跟著調。</dd>
       </dl>
@@ -212,11 +208,13 @@ import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../
 import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
 import InvestBox from "../components/InvestBox.vue";
+import UsToday from "../components/UsToday.vue";
+import { market } from "../market.js";
 import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
-  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, usRuleCard, twUpdateLine, worstText } from "../site.js";
+  registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, twUpdateLine, worstText } from "../site.js";
 import { getForward } from "../todo.js";
 import PLAN_STATS from "../plans.json";
 
@@ -276,7 +274,6 @@ onUnmounted(() => document.removeEventListener("visibilitychange", onVisible));
 const shortDate = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
 const cal = computed(() => data.value?.calendar || {});
 const twFailed = computed(() => data.value?.health?.failed_at);
-const usFailed = computed(() => data.value?.us?.health?.failed_at);
 const twStale = computed(() => !!(data.value?.ready && (data.value.stale || twFailed.value)));
 
 const timeOf = (iso) => new Date(iso).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -290,10 +287,6 @@ const banners = computed(() => {
       + (cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""));
   }
   if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），已經賣掉的合計先不算，過幾分鐘重新整理。`);
-  const u = d?.us;
-  if (u && (u.stale || usFailed.value) && !d?.notice) {
-    out.push(`美股${usFailed.value ? `的更新沒跑完（${timeOf(usFailed.value)}）` : "的更新好像停了"}：現在看到的是 ${shortDate(u.date)} 收盤的資料，最新應該是 ${shortDate(u.expected)}。`);
-  }
   return out;
 });
 // 最近 30 個交易日來回換了 2 次以上：在界線附近打轉（只是說明規則的狀態）
@@ -301,22 +294,17 @@ const whipsaw = computed(() => {
   const sw = data.value?.core?.switches_30d || [];
   return sw.length >= 2 ? `最近 30 個交易日規則換了 ${sw.length} 次（${sw.map((x) => `${shortDate(x.date)} 換 ${x.to}`).join("、")}）。加權在界線附近來回時就會這樣，回測也算進去了。` : "";
 });
-const notes = computed(() => [...(data.value?.health?.notes || []), ...(data.value?.us?.health?.notes || [])]);
+const notes = computed(() => [...(data.value?.health?.notes || [])]);
 
 // ---------- 持倉 ----------
 const twHold = computed(() => holdings.value.filter((h) => h.market !== "us"));
-const hasUs = computed(() => holdings.value.some((h) => h.market === "us"));
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 // ---------- 規則的狀態（只是資訊） ----------
 const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
-const usRule = computed(() => {
-  const u = data.value?.us;
-  return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed);
-});
-// 你登記的持股（個股、美股、QQQ／QLD／TQQQ）：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
-const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts));
+// 你登記的持股：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
+const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts).filter((r) => r.market !== "us"));
 // 台股持倉沒登記完（只看台股 ETF＋個股；按「台股都登記完了」之前都算沒登記完）
 const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
 const register = computed(() => registerKind.value !== null);
@@ -393,17 +381,6 @@ const markets = computed(() => {
       numbers: t.taiex ? `加權 ${money(t.taiex)}・200 日線 ${money(t.ma_long)}・上下 2% 的界線 ${money(t.ma_long * 1.02)}／${money(t.ma_long * 0.98)}・資料 ${d.date}` : "" });
   } else {
     out.push({ key: "tw", label: "台股 ETF", word: "沒有資料", state: "off", dist: null, summary: d.message });
-  }
-  if (d.us) {
-    const u = d.us.detail || {};
-    const band = u.band ?? 0.01;
-    out.push({ key: "us", label: "QQQ 200 日線", word: d.us.on ? "持有（規則）" : "放現金（規則）",
-      state: u.dist != null && Math.abs(u.dist) < band ? "warn" : d.us.on ? "on" : "off", dist: u.dist ?? null, band,
-      summary: usRule.value.line,
-      numbers: `QQQ ${price(u.qqq)}・200 日線 ${price(u.ma200)}${u.since ? `・${u.since} 起${d.us.on ? "轉強" : "轉弱"}` : ""}・資料 ${d.us.date}（台灣時間隔天清晨更新）` });
-  } else {
-    out.push({ key: "us", label: "QQQ 200 日線", word: "還沒更新", state: "off", dist: null,
-      summary: "美股收盤後的更新還沒跑過（台灣時間清晨）。" });
   }
   return out;
 });

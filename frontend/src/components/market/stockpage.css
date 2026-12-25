@@ -1,0 +1,39 @@
+/* 台股、美股個股頁共用 */
+.mk .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 4px; }
+.find { display: flex; gap: 8px; margin: 4px 0 12px; }
+.find .picker { flex: 1; min-width: 0; }
+.head h1 { font-size: var(--fs-h1); margin: 4px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.quote { margin: 0 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.price { font-size: var(--fs-display); color: var(--text); font-weight: 700; line-height: 1.1; }
+.quote .num:not(.price) { font-size: var(--fs-title); font-weight: 600; }
+.quote .muted { font-size: var(--fs-small); }
+.ingroups { font-size: var(--fs-micro); font-weight: 400; color: var(--muted); }
+.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
+.star.on { color: var(--warn); }
+.small { font-size: var(--fs-small); }
+.summary { display: grid; gap: 12px; margin-bottom: 12px; }
+.summary > .card { margin: 0; }
+@media (min-width: 900px) { .summary:has(.mine) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.mine { display: grid; gap: 4px; color: var(--text); }
+.mline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.mline strong { font-size: var(--fs-h1); }
+.state { display: grid; gap: 10px; }
+.state p { margin: 0; line-height: 1.5; }
+.sline span { color: var(--muted); }
+.sline .bit { display: inline-block; }
+.summary > * { min-width: 0; }
+.rets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ret { display: grid; gap: 2px; background: var(--card-2); border-radius: var(--r-inner); padding: 8px 7px; min-width: 0; }
+.ret .muted { font-size: var(--fs-micro); }
+.ret b { font-size: var(--fs-title); white-space: nowrap; }
+.chead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+.chead h3 { margin: 0 !important; }
+.chead h3 .small { font-weight: 400; margin-left: 4px; }
+.morebox > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); min-height: 28px; }
+.morebox[open] > summary { margin-bottom: 12px; }
+.sec { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.morebox :deep(.terms) { margin: 14px 0 0; }
+.sec h3 { margin: 0 0 6px; }
+.attn { margin: 4px 0 10px; color: var(--warn, #d29922); }
+.attn.unknown { color: var(--muted, #8b949e); }
+.en { margin: -4px 0 4px; }

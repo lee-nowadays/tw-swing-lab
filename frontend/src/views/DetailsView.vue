@@ -5,7 +5,7 @@
   <div v-else-if="error" class="card error">讀不到資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
     <!-- 打開先看到規則和一直拿 0050 的數字；點一組，走勢在那一列下面打開（以前出現在畫面外，像沒反應） -->
-    <section class="ports">
+    <section v-if="!market.us" class="ports">
       <h2>規則和一直拿 0050 比 <span class="count">拿過去的股價回測，各 50 萬</span></h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 後</span><span class="r">最慘跌幅</span></div>
@@ -67,16 +67,16 @@
     <section class="rules">
       <h2>現在用的規則</h2>
       <div class="card rules-list">
-        <div v-if="d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
-        <div v-if="liveNames.length || paperPats.length"><span class="chip">台股個股</span>
+        <div v-if="!market.us && d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
+        <div v-if="!market.us && (liveNames.length || paperPats.length)"><span class="chip">台股個股</span>
           <template v-if="liveNames.length">照規則每天算的型態：{{ liveNames.join("、") }}。</template>
           <template v-if="paperPats.length">{{ paperPats.map((p) => p.name).join("、") }}（模擬實驗，不是真錢的建議）。</template>
         </div>
-        <div><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有，下 1% 以下是放現金，中間維持原狀。</div>
+        <div v-if="market.us"><span class="chip">美股</span>QQQ 200 日線：QQQ 收盤在 200 日線上 1% 以上是持有，下 1% 以下是放現金，中間維持原狀。</div>
       </div>
     </section>
 
-    <section class="us">
+    <section v-if="market.us" class="us">
       <h2>美股策略對照</h2>
       <div v-if="usState === 'loading'" class="card muted">載入中…</div>
       <div v-else-if="!us" class="card muted">讀不到美股資料。<NButton size="small" @click="loadUs">再試一次</NButton></div>
@@ -109,7 +109,7 @@
       </template>
     </section>
 
-    <section class="pats">
+    <section v-if="!market.us" class="pats">
       <h2>台股個股型態回測</h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 起重跑</span><span class="r">2022 後最慘</span></div>
@@ -133,7 +133,7 @@
       </details>
     </section>
     <!-- 你不在時兩位代定的研究設定。1 月才上線的、GitHub 書籤、股息修正版、歷史價格、QQQ 有沒有照做不列在網站上，全文在 docs/decided-settings.md -->
-    <details v-if="otherDecisions.length" class="card decide-all">
+    <details v-if="!market.us && otherDecisions.length" class="card decide-all">
       <summary class="muted">兩位 AI 審查角色代定的研究設定（{{ otherDecisions.length }} 項，只用在模擬）</summary>
       <dl>
         <template v-for="x in otherDecisions" :key="x.key">
@@ -148,7 +148,7 @@
       <h2>個股走勢</h2>
       <div class="card">
         <form class="search" @submit.prevent="find">
-          <StockPicker v-model="stockInput" placeholder="代號或名稱，例如 2330、QQQ" @pick="(s) => loadChart(s.stock_id)" />
+          <StockPicker v-model="stockInput" :market="market.cur" :placeholder="market.us ? '代號或名稱，例如 QQQ、輝達' : '代號或名稱，例如 2330'" @pick="(s) => loadChart(s.stock_id)" />
           <NButton type="primary" attr-type="submit">看圖</NButton>
         </form>
         <div v-if="chartError" class="error sub">{{ chartError }}</div>
@@ -165,7 +165,7 @@
 <script setup>
 import { NButton } from "naive-ui";
 import StockPicker from "../components/StockPicker.vue";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -176,6 +176,7 @@ import plansJson from "../plans.json";
 import { LATER_KEYS, TODAY_KEYS, decisionsView } from "../site.js";
 import { deadlineText } from "../forward.js";
 import Terms from "../components/Terms.vue";
+import { market } from "../market.js";
 import { resolveStock } from "../stocks.js";
 
 const route = useRoute();
@@ -188,6 +189,7 @@ const detail = ref(null);
 const detailError = ref(false);
 const chart = ref(null);
 const chartError = ref("");
+watch(() => market.cur, () => { chart.value = null; chartError.value = ""; stockInput.value = ""; }); // 換另一邊：上一張圖收掉
 const stockInput = ref("");
 const us = ref(null);
 const usState = ref("loading");
@@ -280,7 +282,7 @@ async function find() {
   if (!t) return;
   const my = ++chartSeq;
   let down = false;
-  const s = await resolveStock(t).catch(() => { down = true; return null; });
+  const s = await resolveStock(t, market.cur).catch(() => { down = true; return null; });
   if (my !== chartSeq) return;
   if (s) stockInput.value = s.stock_id;
   else if (!/^[\w.-]+$/.test(t)) { chart.value = null; chartError.value = down ? "連不上網站，等一下再試。" : `找不到「${t}」，從下面的清單點一檔。`; return; }
@@ -311,7 +313,7 @@ onMounted(() => {
 .head { padding: 8px 4px 0; }
 .head h1 { font-size: var(--fs-h1); margin: 0; }
 .stack { display: flex; flex-direction: column; }
-.stack > section:first-child h2 { margin-top: 12px; }
+.stack > section:first-of-type h2 { margin-top: 12px; }
 .stack.stock-first .stock { order: -1; }
 .list { padding: 4px 16px; }
 /* 標題列和每一列同一組欄寬，標題才會對在數字上面；用 rem 是因為兩邊字級不同 */
