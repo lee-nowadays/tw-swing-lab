@@ -210,3 +210,76 @@ def test_closed_day_with_another_date_is_still_no_data():
     """休市那天沒有行情、只有日期：照舊當成沒有資料，不能變成失敗去用 FinMind。"""
     d = s.fetch_exchange(NEXT, {}, Http(over={"MI_INDEX": {"stat": "很抱歉，沒有符合條件的資料!", "date": "20261216"}}))
     assert d.empty and d.source == "exchange"
+
+
+# ---------- 股票清單 ----------
+
+def with_stocks(*rows):
+    d = day_data(ids=[r[0] for r in rows])
+    d.stocks = pd.DataFrame(rows, columns=["stock_id", "name", "market"])
+    return d
+
+
+def stock_row(e, sid):
+    df = db.read_df(e, select(db.stocks).where(db.stocks.c.stock_id == sid))
+    r = df.iloc[0]
+    return r["name"], r["market"], r["industry"], bool(r["is_common"])
+
+
+def test_stock_list_follows_the_exchange(eng):
+    """興櫃轉上市、上櫃轉上市、改名：照交易所的更新；產業別留著，普通股重新判斷。"""
+    db.upsert(eng, db.stocks, [
+        {"stock_id": "7777", "name": "舊名", "market": "emerging", "industry": "生技醫療業", "is_common": False},
+        {"stock_id": "7765", "name": "轉板", "market": "tpex", "industry": "半導體業", "is_common": True},
+        {"stock_id": "7001", "name": "甲", "market": "emerging", "industry": "創新板股票", "is_common": False},
+        {"stock_id": "9101", "name": "乙", "market": "twse", "industry": "存託憑證", "is_common": False},
+        {"stock_id": "0050", "name": "元大台灣50", "market": "twse", "industry": "ETF", "is_common": False},
+        {"stock_id": "7002", "name": "丙", "market": "twse", "industry": "其他業", "is_common": True},
+        {"stock_id": "7003", "name": "丁", "market": "twse", "industry": "其他業", "is_common": True},
+        {"stock_id": "7004", "name": "今天沒成交", "market": "tpex", "industry": "其他業", "is_common": True}])
+    daily.store_day(eng, with_stocks(
+        ("7777", "新名", "twse"), ("7765", "轉板", "twse"), ("7001", "甲", "twse"), ("9101", "乙", "twse"),
+        ("0050", "元大台灣50", "twse"), ("7002", "丙-創", "twse"), ("7003", "", "twse"), ("8888", "全新", "tpex"),
+        ("8889", "全新-創", "twse")))
+    assert stock_row(eng, "7777") == ("新名", "twse", "生技醫療業", True)
+    assert stock_row(eng, "7765") == ("轉板", "twse", "半導體業", True)
+    assert stock_row(eng, "7001")[3] is False and stock_row(eng, "9101")[3] is False
+    assert stock_row(eng, "0050") == ("元大台灣50", "twse", "ETF", False)
+    assert stock_row(eng, "7002") == ("丙-創", "twse", "其他業", False)
+    assert stock_row(eng, "7003") == ("丁", "twse", "其他業", True)  # 交易所那列沒有名稱：不能清空
+    assert stock_row(eng, "7004") == ("今天沒成交", "tpex", "其他業", True)
+    assert stock_row(eng, "8888") == ("全新", "tpex", None, True)
+    assert stock_row(eng, "8889") == ("全新-創", "twse", None, False)
+
+
+def test_rerun_of_old_day_does_not_bring_back_old_market(eng):
+    daily.store_day(eng, with_stocks(("7765", "新名", "twse")))
+    old = with_stocks(("7765", "舊名", "tpex"), ("8888", "漏掉的", "tpex"))
+    old.day, old.prices = PREV, old.prices.assign(date=PREV)
+    daily.store_day(eng, old)
+    assert stock_row(eng, "7765")[:2] == ("新名", "twse")
+    assert stock_row(eng, "8888")[:2] == ("漏掉的", "tpex")
+
+
+def test_unchanged_stock_rows_are_not_rewritten(eng, monkeypatch):
+    d = with_stocks(("7777", "甲", "twse"), ("0050", "元大台灣50", "twse"))
+    daily.store_day(eng, d)
+    written = []
+    real = db.upsert
+    monkeypatch.setattr(db, "upsert", lambda e, t, rows, **k: (written.append(t.name), real(e, t, rows, **k))[1]
+                        if len(rows) else 0)
+    daily.store_day(eng, d)
+    assert "stocks" not in written
+
+
+def test_moved_stock_is_checked_against_its_new_market(eng):
+    """上櫃轉上市後被列注意股：要查上市的名單，不能還查上櫃的就說沒有。"""
+    db.upsert(eng, db.stocks, [{"stock_id": "7765", "name": "轉板", "market": "tpex", "industry": "半導體業",
+                                "is_common": True}])
+    daily.store_day(eng, with_stocks(("7765", "轉板", "twse")))
+    at = f"{DAY}T22:00:00+08:00"
+    saved = {"date": DAY, "got": {n: at for n in attention.LISTS}, "lists": {n: {} for n in attention.LISTS}}
+    for n, v in attention.LISTS.items():
+        if v[1] == "twse" and v[2] == "notice":
+            saved["lists"][n] = {"7765": {"kind": "notice"}}
+    assert attention.check(saved, "7765", stock_row(eng, "7765")[1], DAY, NEXT)[0] == "listed"

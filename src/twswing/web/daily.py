@@ -131,12 +131,20 @@ def store_day(engine, data: DayData) -> None:
     if not data.indices.empty:
         db.upsert(engine, db.index_daily, data.indices)
     if not data.stocks.empty:
-        info = data.stocks.copy()
-        info["is_common"] = [is_common_stock(s, None, n) for s, n in zip(info["stock_id"], info["name"])]
-        info["industry"] = None
-        existing = set(db.read_df(engine, select(db.stocks.c.stock_id))["stock_id"])
-        # 已有的股票保留原本的產業別等資訊，只補新股票
-        db.upsert(engine, db.stocks, info[~info["stock_id"].isin(existing)])
+        # 照交易所的更新名稱和市場（興櫃轉上市、上櫃轉上市、改名），普通股重新判斷；產業別留資料庫原本的。
+        # 重跑舊日子只補沒有的股票，不能把後來的市場、名稱改回去
+        newest = last_market_day(engine) == data.day
+        have = db.read_df(engine, select(db.stocks)).set_index("stock_id").to_dict("index")
+        rows = []
+        for sid, name, market in data.stocks[["stock_id", "name", "market"]].itertuples(index=False):
+            old = have.get(sid, {})
+            if old and not newest:
+                continue
+            row = {"name": name or old.get("name"), "market": market}
+            row["is_common"] = is_common_stock(sid, old.get("industry"), row["name"])
+            if any(old.get(k) != v for k, v in row.items()):
+                rows.append({"stock_id": sid, **row})
+        db.upsert(engine, db.stocks, rows)
 
 
 def fetch_day(engine, day: str, source: str = "auto", prev_day: str | None = None) -> DayData:
