@@ -116,6 +116,8 @@ test("本益比：有數字才寫，沒有就寫原因；和同類股中位數�
   assert.deepEqual(p({}), ["本益比 20.0 倍（近四季每股盈餘合計 5.10 美元）", "同類股中位數 25.0 倍，這檔低 20%"]);
   assert.equal(p({ sector: { n: 40, median: 20.5 } })[1], "同類股中位數 20.5 倍，這檔差不多");
   assert.equal(p({ sector: null }).length, 1);
+  assert.match(p({ why: "*" }).at(-1), /一次性/);
+  assert.equal(peCell(3.7, { pw: "*" }), "3.7*");
   assert.deepEqual(p({ pe: null, why: "虧損", eps4: -1.3 }), ["本益比：近四季合計每股虧損 1.30 美元，算不出來"]);
   assert.deepEqual(p({ pe: null, why: "缺季", eps4: null }), ["本益比：近四季的每股盈餘不齊，先不算"]);
   assert.deepEqual(peText(null), []);

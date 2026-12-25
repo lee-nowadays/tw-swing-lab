@@ -41,6 +41,7 @@ def pe(fin: dict | None, close: float | None, day: str, splits: list | None = No
 
     - 四季要齊、要連著（中間漏的季 us_fin 已經補成空的一列），最近一季不能太舊
     - 季底之後做過分割：不知道 Yahoo 的每股盈餘改了沒，不算。四季中間的小比例分割（1.5 倍以內）us_fin 看不出來，也不算"""
+    # why 是「*」：有數字，但有一季特別高或特別低
     none = lambda why, eps4=None: {"pe": None, "why": why, "eps4": eps4}  # noqa: E731
     if not fin:
         return none("沒財報")
@@ -57,7 +58,15 @@ def pe(fin: dict | None, close: float | None, day: str, splits: list | None = No
     eps4 = round(sum(x["eps"] for x in q), 2)
     if eps4 <= 0:
         return none("虧損", eps4)
-    return {"pe": round(close / eps4, 1) if close else None, "why": "" if close else "沒收盤", "eps4": eps4}
+    if not close:
+        return none("沒收盤", eps4)
+    return {"pe": round(close / eps4, 1), "why": "*" if lopsided([x["eps"] for x in q]) else "", "eps4": eps4}
+
+
+def lopsided(q: list[float]) -> bool:
+    """四季裡有一季和其他三季的中間值差太多（超過四季合計的四成）：多半是一次性的賺賠，本益比會失真。"""
+    s = sorted(q)
+    return max(s[3] - s[1], s[2] - s[0]) > 0.4 * sum(q)
 
 
 def recent(fin: dict | None, day: str, close: float | None = None, splits: list | None = None) -> dict:

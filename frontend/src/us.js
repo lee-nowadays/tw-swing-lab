@@ -108,12 +108,12 @@ export function peText(p) {
   if (!p) return [];
   if (p.why === "虧損") return [`本益比：近四季合計每股虧損 ${N(Math.abs(p.eps4), 2)} 美元，算不出來`];
   if (p.pe == null) return [`本益比：${PE_WHY[p.why] || "資料不夠"}，先不算`];
-  const s = p.sector, out = [`本益比 ${N(p.pe, 1)} 倍（近四季每股盈餘合計 ${N(p.eps4, 2)} 美元）`];
+  const s = p.sector, odd = p.why === "*" ? ["近四季裡有一季特別高或特別低，可能是一次性的賺賠，本益比會失真。"] : [], out = [`本益比 ${N(p.pe, 1)} 倍（近四季每股盈餘合計 ${N(p.eps4, 2)} 美元）`];
   if (s?.median != null) {
     const x = (p.pe / s.median - 1) * 100;
     out.push(`同類股中位數 ${N(s.median, 1)} 倍，這檔${Math.abs(x) < 5 ? "差不多" : `${x > 0 ? "高" : "低"} ${N(Math.abs(x), 0)}%`}`);
   }
-  return out;
+  return [...out, ...odd];
 }
 // 選股表那一格：有數字寫數字，沒有就寫為什麼
-export const peCell = (v, r) => (v != null ? N(v, 1) : r.pw || "—");
+export const peCell = (v, r) => (v != null ? N(v, 1) + (r.pw || "") : r.pw || "—");

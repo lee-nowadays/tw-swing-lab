@@ -105,7 +105,7 @@ const d = ref(null), loading = ref(true), error = ref("");
 const rule = computed(() => d.value?.rule), hold = computed(() => d.value?.hold);
 const rows = computed(() => [{ n: "照規則", r: rule.value }, { n: "一直抱 QQQ", r: hold.value }]);
 const deals = computed(() => rule.value.trades.filter((t) => t.side !== "dividend").length);
-const chart = computed(() => [{ n: "一直抱 QQQ", c: "var(--muted)", v: hold.value.curve.map((x) => x.equity), sw: 1.4 }, { n: "照規則", c: "var(--c1)", v: rule.value.curve.map((x) => x.equity), sw: 1.8 }]);
+const chart = computed(() => [{ n: "一直抱 QQQ", c: "var(--muted)", v: hold.value.curve.map((x) => x.equity), sw: 1.4 }, { n: "照規則", c: "var(--on)", v: rule.value.curve.map((x) => x.equity), sw: 1.8 }]);
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
 const drop = (x) => (x > -0.00005 ? "沒跌過" : pct(x, 1));
 const ymd = (s) => (s ? `${+s.slice(0, 4)}/${md(s)}` : "—");
