@@ -9,6 +9,7 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
 export { FEE_RATE } from "./fees.js";
 import { fee as feeOf, sellTax } from "./fees.js";
 import { shortDay } from "./dates.js";
+import { cleanNumber, numberProblem } from "./fields.js";
 export function sellCost(stockId, shares, px, discount = 0.6) {
   if (isUs(stockId) || !(shares > 0) || !(px > 0)) return 0;
   const gross = shares * px;
@@ -46,11 +47,21 @@ export function missingReason(h) {
 // 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）
 export const stopHit = (h) => h.close != null && h.stop > 0 && Number(h.close) <= Number(h.stop);
 
-export function totals(list, discount = 0.6) {
+// 收盤價停在比較早那天的（下市、停牌、那天沒抓到）：和同一個市場裡最新的那天比，台股和美股分開。
+// twDay：網站台股資料到哪一天；只登記那一檔、沒有別檔可以比時用得到
+const marketOf = (h) => (h.market === "us" || isUs(h.stock_id) ? "us" : "tw");
+const closeDay = (h) => (h.close != null && h.close_date ? String(h.close_date).slice(0, 10) : "");
+export function oldCloses(list, twDay = "") {
+  const last = { tw: String(twDay || "").slice(0, 10), us: "" };
+  for (const h of list) if (closeDay(h) > last[marketOf(h)]) last[marketOf(h)] = closeDay(h);
+  return list.filter((h) => closeDay(h) && closeDay(h) < last[marketOf(h)]);
+}
+
+export function totals(list, discount = 0.6, twDay = "") {
   const out = {};
   for (const h of list) {
-    const m = h.market === "us" || isUs(h.stock_id) ? "us" : "tw";
-    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [] });
+    const m = marketOf(h);
+    const t = (out[m] ||= { market: m, n: 0, value: 0, costAmt: 0, pnl: 0, priced: 0, missing: [], noCost: [], old: [] });
     const a = amounts(h, discount);
     t.n += 1;
     if (a.value == null) { t.missing.push(h.stock_id); continue; }
@@ -60,6 +71,7 @@ export function totals(list, discount = 0.6) {
     t.costAmt += a.costAmt;
     t.pnl += a.pnl;
   }
+  for (const h of oldCloses(list, twDay)) out[marketOf(h)].old.push({ id: h.stock_id, day: closeDay(h) }); // 照樣算在總額裡，只是要說
   for (const t of Object.values(out)) t.ret = t.costAmt ? t.pnl / t.costAmt : null;
   return out;
 }
@@ -69,6 +81,9 @@ export function gapsText(t) {
   const out = [];
   if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
   if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
+  for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
+    out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
+  }
   return out.length ? `（${out.join("；")}）` : "";
 }
 
@@ -86,8 +101,13 @@ export function signedMoney(x, unit = "NT$") {
   const v = Math.round(x);
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${unit}${Math.abs(v).toLocaleString("zh-TW")}`;
 }
+// 美元寫到分：配息常常只有幾毛，四捨五入會變成 US$0
 export function moneyIn(x, unit = "NT$") {
   if (x == null) return "—";
+  if (unit === "US$") {
+    const c = Math.round(x * 100) / 100;
+    return `${unit}${c.toLocaleString("zh-TW", { minimumFractionDigits: Number.isInteger(c) ? 0 : 2 })}`;
+  }
   return `${unit}${Math.round(x).toLocaleString("zh-TW")}`;
 }
 
@@ -112,9 +132,10 @@ export function marketExposure(list) {
 
 // 金額輸入框：顯示千分位（50,000），打字時可以有逗號
 export const fmtMoney = (v) => (v == null ? "" : Math.round(v).toLocaleString("en-US"));
+// 空白是 null（清掉）；看不懂的（100萬、-5）是 NaN，欄位會放回原本的數字，不能當成清掉
 export const parseMoney = (s) => {
-  const x = Number(String(s || "").replace(/[,\s，元]/g, ""));
-  return s === "" || Number.isNaN(x) ? null : x;
+  const t = cleanNumber(s);
+  return numberProblem(t) ? NaN : t ? Number(t) : null;
 };
 
 // ETF 成分透視（估算，後端 /api/etf-lookthrough）：rows＝[{ id, name, value }]（台股，市值），

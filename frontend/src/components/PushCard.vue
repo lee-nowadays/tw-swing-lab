@@ -4,7 +4,7 @@
     <div class="row">
       <div>
         <strong>手機通知</strong>
-        <span v-if="placement === 'bottom' && on" class="muted">：這台裝置已開啟</span>
+        <span v-if="placement === 'bottom' && on" class="muted">：{{ pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認" }}</span>
         <p v-if="placement === 'top' || !on" class="muted">台股大盤強弱、ETF 換檔規則或 QQQ 規則有變的那天，傳一則通知給你；沒變就不吵你。</p>
       </div>
       <span class="btns">
@@ -21,7 +21,7 @@
 <script setup>
 import { NButton } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
-import { current, disable, enable, pushState, support } from "../push.js";
+import { disable, enable, pushState, support, sync } from "../push.js";
 
 const props = defineProps({ placement: { type: String, default: "bottom" } });
 const HIDE = "push_prompt_hidden";
@@ -35,9 +35,9 @@ try { hidden.value = localStorage.getItem(HIDE) === "1"; } catch { /* 略過 */ 
 const showTop = computed(() => checked.value && !on.value && !hidden.value && (can.value.ok || /加入主畫面/.test(can.value.why)));
 
 onMounted(async () => {
-  if (pushState.checked) return;
+  if (pushState.checked && (pushState.sure || !pushState.on)) return;
   if (can.value.ok) {
-    try { on.value = !!(await current()); } catch { /* 還沒註冊好 */ }
+    try { await sync(); } catch { /* 還沒註冊好 */ }
   }
   pushState.checked = true;
 });

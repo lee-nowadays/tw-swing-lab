@@ -113,7 +113,7 @@ import { api, money, price } from "../api.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { isUs, moneyIn, sharesText } from "../holdings.js";
-import { failText, readNow, recordSale, sendOnce } from "../sell.js";
+import { buyProblem, delEntry, delHolding, failText, putEntry, putStop, readNow, recordSale, sendOnce } from "../sell.js";
 import { todayTaipei } from "../when.js";
 
 const props = defineProps({ holding: { type: Object, required: true } });
@@ -129,7 +129,7 @@ const has = (k) => ({ shares: !["cost_adjust", "cash_dividend"].includes(k), pri
 const tw = computed(() => !isUs(props.holding.stock_id));
 const unit = computed(() => (tw.value ? "元" : "美元"));
 const amountText = (e) => {
-  if (e.kind === "cash_dividend") return `${isUs(props.holding.stock_id) ? "US$" : "NT$"}${money(e.amount)}`;
+  if (e.kind === "cash_dividend") return moneyIn(e.amount, isUs(props.holding.stock_id) ? "US$" : "NT$");
   if (e.kind === "cost_adjust") return `改成 ${price(e.price)}`;
   if (e.kind === "match") return `改成 ${money(e.shares)} 股 @ ${price(e.price)}`;
   const n = `${e.kind === "sell" ? "−" : "+"}${money(e.shares)} 股`;
@@ -228,7 +228,7 @@ const addEntry = (kind, x) => {
   return run(kind === "buy" ? "" : "entry", body, async () => {
     need(x.date, "日期要填");
     if (h.shares) need(x.shares > 0, "股數要填");
-    if (kind === "buy") need(x.price != null, "成交價要填");
+    if (kind === "buy") need(!buyProblem(x), buyProblem(x));
     if (h.amount) need(x.amount > 0, "金額要填");
     const had = ready.value && new Set(entries.value.map((e) => e.id));
     take(await sendOnce(() => api.post(path, body), async () => {
@@ -247,8 +247,7 @@ const saveStop = () => run("stop", { stop: stopDraft.value }, async () => {
   // 股數、均價要用最新的：畫面可能是幾天前的，拿來一起存會把別台改的蓋回舊的
   const h = (await readNow("/holdings")).find((x) => x.id === props.holding.id);
   need(h, "這一檔已經不在持倉了");
-  await api.put(`/holdings/${h.id}`, { stock_id: h.stock_id, shares: h.shares, cost: h.cost ?? null,
-    bought_on: h.bought_on || null, stop: stopDraft.value ?? null, note: h.note || "" });
+  await putStop(h, stopDraft.value ?? null);
   ok.value = "停損價存好了";
   emit("changed");
 });
@@ -261,8 +260,9 @@ function startEdit(e) {
 }
 const saveEdit = (e) => run("edit", draft.value, async () => {
   need(draft.value.date, "日期要填");
+  if (e.kind === "buy") need(!buyProblem(draft.value), buyProblem(draft.value));
   const was = sum.value ? nowText(sum.value) : "";
-  take(await api.put(`${path}/${e.id}`, draft.value));
+  take(await putEntry(path, e.id, draft.value));
   editId.value = null;
   where.value = "";
   const now = nowText(sum.value);
@@ -273,7 +273,7 @@ const saveEdit = (e) => run("edit", draft.value, async () => {
 async function del(e) {
   if (!(await ask(dialog, `刪掉 ${shortDay(e.date)} 這筆「${KIND_NAME[e.kind]}」？股數和均價會照剩下的明細重算。`, { yes: "刪掉", danger: true }))) return;
   await run("edit", {}, async () => {
-    take(await api.del(`${path}/${e.id}`));
+    take(await delEntry(path, e.id));
     editId.value = null;
     where.value = "";
     ok.value = `刪掉了${sum.value ? `：${nowText(sum.value)}` : ""}`;
@@ -297,7 +297,7 @@ async function doSell() {
 async function remove() {
   const h = props.holding;
   if (!(await ask(dialog, `把 ${h.stock_id} ${h.name || ""}和它的明細移出持倉？只在登記錯的時候用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
-  await run("", {}, async () => { await api.del(`/holdings/${h.id}`); delete drafts[h.id]; emit("removed"); });
+  await run("", {}, async () => { await delHolding(h.id); delete drafts[h.id]; emit("removed"); });
 }
 </script>
 

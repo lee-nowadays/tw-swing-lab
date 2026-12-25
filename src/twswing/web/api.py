@@ -344,6 +344,7 @@ def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
     panel = build_panel(prices, actions)
     names = dict(db.read_df(e, select(db.stocks.c.stock_id, db.stocks.c.name)).values)
     trails = trail_days(e, h)
+    newest = str(prices.loc[prices["stock_id"] == "TAIEX", "date"].max())[:10]
     out = []
     for r in h.itertuples(index=False):
         sid = r.stock_id
@@ -359,7 +360,9 @@ def tw_holding_rules(e, h: pd.DataFrame) -> list[dict]:
         stop = None if r.stop is None or pd.isna(r.stop) else float(r.stop)
         n = trails.get(int(r.id), 20)
         ma = c.rolling(n).mean().iloc[-1]
-        lines = siteinfo.stock_rule_lines(last_raw, stop, n, None if pd.isna(ma) else ma * last_raw / last)
+        day = str(raw.index[-1])[:10]
+        lines = siteinfo.stock_rule_lines(last_raw, stop, n, None if pd.isna(ma) else ma * last_raw / last,
+                                          as_of=day if day < newest else None)
         pnl = None if r.cost is None or pd.isna(r.cost) or not r.cost else last_raw / r.cost - 1
         item = siteinfo.holding_rule_item(r.id, sid, names.get(sid, ""), "tw", lines, last_raw, pnl)
         if item:

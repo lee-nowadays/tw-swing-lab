@@ -16,7 +16,7 @@
     </div>
     <div class="fields">
       <NumField ref="sharesEl" v-model="add.shares" label="股數" unit="股" int :min="1" placeholder="例如 12000" />
-      <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" placeholder="可空白" />
+      <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" :placeholder="same ? '加買要填' : '可空白'" />
       <DateField v-model="add.bought_on" label="買進日期" />
     </div>
     <p v-if="addSum" class="hint">{{ addSum }}</p>
@@ -80,6 +80,7 @@
           </span>
           <span class="chev" aria-hidden="true">{{ openId === h.id ? "▴" : "▾" }}</span>
           <span v-if="missingReason(h)" class="muted small miss">{{ missingReason(h) }}</span>
+          <span v-if="olds.has(h.id)" class="muted small miss">現價是 {{ shortDay(h.close_date) }} 的收盤，之後沒有新的</span>
           <span v-if="stopHit(h)" class="small miss stop">已到你設的停損價 {{ price(h.stop) }}</span>
         </button>
         <HoldingLedger v-if="openId === h.id" :holding="h" @changed="onChanged" @sold="onSold" @removed="onRemoved" />
@@ -122,10 +123,10 @@ import { ask } from "../ask.js";
 import { api, money, pct, price, sign } from "../api.js";
 import { todayTaipei } from "../when.js";
 import { shortDay } from "../dates.js";
-import { loadSettings, settings } from "../settings.js";
+import { discountZhe, loadSettings, settings } from "../settings.js";
 import { trackEditing } from "../fields.js";
-import { addPnl, failText, readNow, sendOnce, undoSale } from "../sell.js";
-import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { addPnl, buyProblem, failText, matchShares, readNow, sendOnce, undoSale } from "../sell.js";
+import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, oldCloses, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
 const route = useRoute();
@@ -184,23 +185,36 @@ async function takePnl(yes) {
   pnlDone.value = null;
   if (!yes || !x) { msg.value = "本金不變。"; return; }
   const ok = await addPnl(x.market, x.undo ? -x.pnl : x.pnl);
+  if (ok === null) { pnlDone.value ??= x; msg.value = `本金沒有改：${settings.error}`; return; } // 問題留著，可以再按一次
   msg.value = ok ? "本金改好了。" : LATE;
 }
+// 問之前先重讀本金：問題裡寫的「從多少變成多少」才會是現在的。讀的時候又記了別筆，就只問後面那筆
+let asks = 0;
+async function askPnl(x) {
+  pnlDone.value = null;
+  const n = ++asks;
+  await loadSettings(true);
+  if (n === asks) pnlDone.value = x;
+}
 async function onChanged() { msg.value = ""; await load(); }
-async function onSold(r) { pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; sayTop(r.text); await load(); }
+async function onSold(r) { askPnl({ pnl: r.pnl, market: r.market }); if (!r.left) openId.value = null; sayTop(r.text); await load(); }
 async function onRemoved() { openId.value = null; sayTop("移出了。"); await load(); }
 async function removeTrade(t) {
   if (!(await ask(dialog, `刪掉 ${t.stock_id} ${shortDay(t.sold_on)} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`, { yes: "刪掉", danger: true }))) return;
   try {
     const r = await undoSale(t);
-    pnlDone.value = { pnl: r.pnl, market: r.market, undo: true };
+    askPnl({ pnl: r.pnl, market: r.market, undo: true });
     sayTop(r.text);
-  } catch (e) { sayTop(`沒刪成功：${e.message}`); }
+  } catch (e) {
+    if (e.unsure) pnlDone.value = null; // 可能已經刪了：那筆的賺賠先不要再問要不要算進本金
+    sayTop(failText(e, "沒刪成功"));
+  }
   await load();
 }
 
-const discountText = computed(() => `${Math.round((settings.fee_discount || 1) * 100) / 10} 折`);
+const discountText = computed(() => `${discountZhe(settings.fee_discount || 1)} 折`);
 const amt = (h) => amounts(h, settings.fee_discount);
+const olds = computed(() => new Set(oldCloses(rows.value).map((h) => h.id)));
 const unitOf = (h) => (h.market === "us" || isUs(h.stock_id) ? "US$" : "NT$");
 const totalCards = computed(() => {
   const t = totals(rows.value, settings.fee_discount);
@@ -287,12 +301,14 @@ function saveSame(how) {
   save(async () => {
     const a = add.value, h = same.value;
     if (how === "buy") {
+      msg.value = buyProblem({ price: a.cost }, "加買要填均價（這次的成交價），沒有存");
+      if (msg.value) return "";
       const had = (await readNow("/holdings")).find((x) => x.id === h.id)?.shares;
-      await sendOnce(() => api.post(`/holdings/${h.id}/entries`, { kind: "buy", date: a.bought_on || todayTaipei(), shares: a.shares, price: a.cost ?? null }),
+      await sendOnce(() => api.post(`/holdings/${h.id}/entries`, { kind: "buy", date: a.bought_on || todayTaipei(), shares: a.shares, price: a.cost }),
         async () => (await readNow("/holdings")).find((x) => x.id === h.id)?.shares === had + a.shares);
       return `${h.stock_id} 加買 ${sharesText(a.shares)}，記好了。`;
     }
-    await api.put(`/holdings/${h.id}/match`, { shares: a.shares, cost: a.cost ?? h.cost ?? null });
+    await matchShares(h.id, a.shares, a.cost);
     return `${h.stock_id} 改成 ${sharesText(a.shares)}，存好了。`;
   });
 }
@@ -352,6 +368,11 @@ const openId = ref(null);
 .head1 .chev { grid-column: 2; grid-row: 1 / span 2; }
 .head1 .miss { grid-column: 1 / -1; }
 .chev { color: var(--muted); font-size: var(--fs-small); }
+/* 很窄的手機（或放大顯示）：賺賠自己一行，七位數才不會被切掉、壓到箭頭 */
+@media (max-width: 374px) {
+  .head1 .facts { grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+  .head1 .pl { grid-column: 1 / -1; min-width: 0; }
+}
 @media (min-width: 760px) {
   .head1 { grid-template-columns: minmax(180px, 2fr) 1fr 1fr 1fr 1.3fr 1.6fr 14px; gap: 2px 16px; min-height: 44px; }
   .head1 .top, .head1 .facts { display: contents; }
