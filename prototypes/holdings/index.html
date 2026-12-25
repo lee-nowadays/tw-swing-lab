@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>持倉頁三版比較</title>
+<meta name="claude:search" content="三個可以操作的持倉頁設計，用假資料比較：A 一檔一頁（先看總覽，點進去看單檔）、B 記一筆（一步一步記買賣和配息）、C 直接改數字（像券商庫存表，點數字就改）。可以切手機和電腦寬度、一般、有提醒、很多檔、沒有持股等情況。深色畫面，像股票記帳 App 的原型。">
+<style>
+:root { color-scheme: dark; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: #0d0f13; color: #14171f; overflow: hidden; }
+header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; background: #eef0f3; }
+button, select { font: inherit; font-weight: 600; min-height: 44px; border: 0; border-radius: 9px; padding: 0 12px; background: none; color: #3c4250; cursor: pointer; white-space: nowrap; }
+select { background: #fff; color-scheme: light; font-size: 16px; padding: 0 8px; }
+.seg { display: flex; background: #dcdfe5; border-radius: 11px; }
+.seg [aria-pressed=true] { background: #fff; color: #14171f; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.seg small { display: none; font: inherit; }
+#ver { flex: 1; }
+#ver button { flex: 1; }
+#size { display: none; }
+p { margin: 0; flex-basis: 100%; font-size: 13px; color: #4d5463; }
+:focus-visible { outline: 2px solid #1f4fd6; outline-offset: 2px; }
+#stage { flex: 1; min-height: 0; display: flex; justify-content: center; gap: 28px; }
+figure { margin: 0; flex: 1; display: flex; flex-direction: column; }
+figcaption { display: none; }
+iframe { flex: 1; width: 100%; border: 0; background: #1a1d23; display: block; }
+@media (min-width: 760px) {
+  header { flex-wrap: nowrap; padding: 8px 16px; }
+  #ver { flex: none; }
+  #ver button { padding: 0 16px; }
+  .seg small { display: inline; }
+  #size { display: flex; }
+  p { flex: 1; text-align: right; }
+  .phone { padding: 20px; align-items: center; }
+  .phone figure { flex: none; width: 390px; height: min(844px, 100%); }
+  .phone iframe { border-radius: 28px; box-shadow: 0 0 0 1px #3a3f4a, 0 0 0 9px #050608; }
+  .all { justify-content: safe center; overflow-x: auto; }
+  .all figcaption { display: block; color: #eef0f3; font-weight: 600; text-align: center; padding: 0 0 18px; }
+}
+@media (max-width: 1259px) { #size [data-v=all] { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="seg" id="ver" role="group" aria-label="哪一版"></div>
+  <select id="scene" aria-label="情況"></select>
+  <div class="seg" id="size" role="group" aria-label="畫面寬度"></div>
+  <p>持股和股價都是編的，隨便按，重新整理就還原。</p>
+</header>
+<div id="stage"></div>
+<script>
+{
+  const VERS = { a: ["A", "一檔一頁"], b: ["B", "記一筆"], c: ["C", "直接改"] };
+  const SCENES = { normal: "一般", warn: "有提醒", many: "很多檔", empty: "沒有持股", error: "讀不到" };
+  const SIZES = { phone: "手機", desk: "電腦", all: "三版並排" };
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const s = { ver: "a", scene: "normal", size: "phone", view: "" };
+
+  // 網址 #b-warn-desk-detail：版本、情況、寬度、直接打開哪個畫面，順序不拘
+  function read() {
+    s.view = "";
+    for (const x of location.hash.slice(1).split("-").filter(Boolean)) {
+      if (VERS[x]) s.ver = x; else if (SCENES[x]) s.scene = x; else if (SIZES[x]) s.size = x; else s.view = x;
+    }
+  }
+  function group(box, list, key, label) {
+    box.replaceChildren(...Object.keys(list).map((k) => {
+      const b = make("button", { type: "button", onclick: () => { s[key] = k; s.view = ""; if (key === "ver" && s.size === "all") s.size = "phone"; draw(); } }, ...label(list[k]));
+      b.dataset.v = k;
+      b.setAttribute("aria-pressed", String(s[key] === k));
+      return b;
+    }));
+  }
+  function draw() {
+    group($("ver"), VERS, "ver", ([a, b]) => [a, make("small", {}, ` ${b}`)]);
+    group($("size"), SIZES, "size", (t) => [t]);
+    $("scene").value = s.scene;
+    const all = s.size === "all" && innerWidth >= 1260;
+    $("stage").className = innerWidth < 760 || s.size === "desk" ? "" : all ? "phone all" : "phone";
+    const show = all ? Object.keys(VERS) : [s.ver];
+    const src = (v) => `${v}.html#${s.scene}${s.view ? `.${s.view}` : ""}`;
+    const now = [...document.querySelectorAll("figure")];
+    // 同一版只換網址後面那段，畫面不用整個重來
+    if (now.map((f) => f.dataset.v).join() === show.join()) {
+      now.forEach((f) => { const i = f.querySelector("iframe"), to = src(f.dataset.v); if (i.getAttribute("src") !== to) i.src = to; });
+      return;
+    }
+    $("stage").replaceChildren(...show.map((v) => {
+      const name = VERS[v].join(" ");
+      const f = make("figure", {}, make("figcaption", { textContent: name }), make("iframe", { title: `${name} 的持倉頁`, src: src(v) }));
+      f.dataset.v = v;
+      return f;
+    }));
+  }
+  $("scene").append(...Object.entries(SCENES).map(([k, t]) => new Option(t, k)));
+  $("scene").onchange = (e) => { s.scene = e.target.value; s.view = ""; draw(); };
+  addEventListener("hashchange", () => { read(); draw(); });
+  addEventListener("resize", draw);
+  read();
+  draw();
+}
+</script>
+</body>
+</html>

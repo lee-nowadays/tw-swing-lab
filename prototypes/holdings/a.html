@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A 一檔一頁</title>
+<link rel="stylesheet" href="base.css">
+<style>
+/* 手機：清單和內容一次只看一邊；電腦：清單固定在左，內容在右 */
+.page:not(.inside) .detail, .page.inside .list { display: none; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; } .head .btn { flex: none; }
+.cur { font-size: 0.55em; font-weight: 600; margin-right: 3px; color: var(--muted); }
+.big { font-size: 40px; line-height: 48px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.pnl { font-size: var(--fs-title); line-height: 26px; font-weight: 600; white-space: nowrap; }
+.pnl b { margin-right: 10px; font-weight: 600; } .pnl i { margin-right: 10px; font-size: var(--fs-body); font-weight: 400; color: var(--muted); }
+.line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+
+/* 加總 */
+.total { margin-top: 20px; }
+.total .small { margin-top: 6px; }
+.second { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.second .worth { font-weight: 600; font-size: var(--fs-title); }
+.second .pnl { font-size: var(--fs-body); } .second .pnl i { font-size: var(--fs-small); }
+
+/* 提醒 */
+.alerts { margin-top: 24px; border-radius: var(--r-inner); background: var(--warn-bg); overflow: hidden; }
+.alert { display: grid; grid-template-columns: 20px minmax(0, 1fr) 18px; gap: 12px; align-items: center; width: 100%; min-height: 60px; padding: 10px 14px; }
+.alert + .alert { border-top: 1px solid var(--line); }
+.alert .ic { color: var(--warn); } .alert .ic:last-child { color: var(--muted); }
+.alert b, .alert i { display: block; } .alert b { font-weight: 600; } .alert i { color: var(--warn); font-size: 14px; }
+
+/* 清單 */
+.sort { display: flex; align-items: center; gap: 4px; margin: 20px 0 0; }
+.sort button { min-height: 44px; padding: 0 12px; color: var(--muted); } .sort [aria-pressed="true"] { color: var(--text); font-weight: 600; text-decoration: underline 2px var(--accent); text-underline-offset: 8px; }
+/* 每一檔：左邊名稱、下面一行代號股數均價；右邊市值、下面賺賠。放不下的時候均價自己換行，不切掉數字 */
+.group { display: flex; margin: 24px 0 4px; font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+.group h2 { font: inherit; } .group i { margin-left: auto; }
+.sort + .group { margin-top: 8px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; width: calc(100% + 24px); margin: 0 -12px; padding: 13px 12px; border-radius: var(--r-inner); outline-offset: -2px; }
+.row .name { font-weight: 600; font-size: 16px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .r { text-align: right; white-space: nowrap; } .row .worth { font-weight: 600; font-size: 16px; line-height: 24px; }
+.row .name span { font-weight: 400; } .row .sub { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--fs-small); line-height: 20px; color: var(--muted); white-space: nowrap; }
+.row .sub.r { justify-content: flex-end; flex-wrap: nowrap; font-size: 14px; }
+.past { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 24px; border-top: 1px solid var(--line); }
+.past span { flex: 1; } .past .ic { color: var(--muted); }
+.foot { margin-top: 12px; }
+
+/* 內容頁 */
+.back { position: sticky; top: 0; z-index: 5; margin: -8px -16px 4px; padding: 0 16px; background: var(--bg); }
+.back button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-right: 12px; color: var(--accent); margin-left: -4px; }
+.title { font-size: var(--fs-h1); line-height: 30px; font-weight: 700; } .title:focus { outline: 0; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.top .btn { margin-top: -6px; }
+.worthbox { margin-top: 18px; }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 16px; min-height: 48px; padding: 4px 4px 4px 14px; border-radius: var(--r-inner); background: var(--warn-bg); color: var(--warn); }
+.note span { flex: 1 1 200px; padding: 6px 0; } .note .btn { padding: 0 12px; } .note .btn:first-of-type { margin-left: auto; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin: 24px 0 0; }
+.facts dt { font-size: var(--fs-small); line-height: 18px; color: var(--muted); } .facts dd { margin: 2px 0 0; font-size: var(--fs-title); line-height: 24px; font-weight: 600; }
+.stoprow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; margin-top: 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stoprow span { flex: 1; } .stoprow .ic { color: var(--muted); }
+.does { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: 6px; margin-top: 20px; }
+.does .btn { padding: 0 8px; min-height: 48px; } .does [aria-expanded="true"] { background: var(--accent-bg); box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* 表單 */
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 12px; padding: 16px; border-radius: var(--r-card); background: var(--card); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.after { margin: 0; display: grid; gap: 6px; } .after div { display: flex; justify-content: space-between; gap: 12px; }
+.after dt { color: var(--muted); flex: none; } .after dd { margin: 0; text-align: right; } .after .was { color: var(--muted); }
+.problem { color: var(--warn); }
+.less { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .less [aria-pressed="true"] { background: var(--accent-bg); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pick { padding: 4px 0; gap: 0; } .pick button { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 48px; padding: 0 16px; }
+.pick button + button { border-top: 1px solid var(--line); }
+.del { margin-left: auto; } .del.btn.text { color: var(--muted); }
+
+/* 紀錄 */
+.histhead { margin-top: 32px; }
+.hist { list-style: none; margin: 4px 0 0; padding: 0; } .hist li + li { border-top: 1px solid var(--line); }
+.ev { display: grid; grid-template-columns: 80px minmax(0, 1fr) 18px; gap: 8px; width: 100%; min-height: 64px; padding: 11px 0; align-items: start; }
+.ev .when { white-space: nowrap; color: var(--muted); font-size: 14px; line-height: 22px; } .ev b { font-weight: 600; } .ev .then { display: block; font-size: 14px; line-height: 20px; color: var(--muted); }
+.ev .ic { color: var(--muted); margin-top: 2px; }
+.hist .panel { margin: 12px 0; }
+.sale { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; gap: 0 4px; align-items: start; padding: 12px 0; }
+.sale .worth { font-weight: 600; padding-top: 1px; white-space: nowrap; } .sale .icon { margin: -9px -10px 0 0; }
+
+/* 加入一檔 */
+.addform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; max-width: 480px; }
+.addform .info { margin-top: -8px; } .added { margin-top: 8px; }
+.choice { display: block; width: 100%; padding: 12px 16px; min-height: 64px; border-radius: var(--r-inner); background: var(--card-2); }
+.choice b, .choice i { display: block; } .choice i { color: var(--muted); font-size: 14px; }
+.same { display: grid; gap: 10px; }
+
+@media (hover: hover) {
+  .row:hover, .choice:hover { background: var(--card); } .choice:hover { background: #393e49; }
+}
+@media (min-width: 900px) {
+  .page, .page.inside { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
+  .page:not(.inside) .detail, .page.inside .list { display: block; }
+  .page.alone { grid-template-columns: minmax(0, 560px); } .page.alone .detail { display: none; }
+  .list { position: sticky; top: 16px; max-height: calc(100vh - 96px); overflow-y: auto; margin: 0 -12px; padding: 0 16px 16px 12px; }
+  .detail { min-height: calc(100vh - 96px); padding-left: 40px; border-left: 1px solid var(--line); }
+  .row[aria-current="true"] { background: var(--card-2); }
+  .back.phone { display: none; } .back { position: static; margin: -8px 0 4px; padding: 0; }
+  .title { font-size: 24px; line-height: 32px; }
+}
+</style>
+</head>
+<body>
+<script src="core.js"></script>
+<script src="ui.js"></script>
+<script>
+{
+"use strict";
+const H = window.HC;
+const { el, icon, numField, dateField, stockField, check, ask, toast } = UI;
+const wide = window.matchMedia("(min-width: 900px)");
+const SORTS = [["value", "市值"], ["pnl", "賺賠"], ["code", "代號"]];
+// 「更多」裡面的：[種類, 名稱, 一句話, 股數欄的名字]
+const MORE = [["cash_dividend", "配息", "拿到現金"], ["stock_dividend", "配股", "拿到股票", "配到幾股"], ["split", "分割", "一股變好幾股", "分割後一共幾股"], ["transfer_in", "轉入", "從別家券商搬來", "轉入幾股"]];
+const KIND = { ...H.KIND_NAME, cost_adjust: "改均價", match: "照券商改" };
+const PRICED = ["open", "buy", "transfer_in", "cost_adjust", "match"]; // 有價格欄的明細
+const page = UI.shell(), list = el("section.list", { "aria-label": "持倉" }), detail = el("section.detail", { "aria-label": "內容" });
+page.append(list, detail);
+
+let rows, failed, sortBy, listTop; // listTop：手機離開清單時捲到哪裡，回來要在原地
+let at;    // 現在看哪一頁：null 清單、{ page: "stock", id }、{ page: "add" }、{ page: "sales", from }
+let panel; // 這一檔開著的表單：buy、sell、match、stop、more、MORE 的種類、edit.<明細 id>
+let kept;  // 填到一半的表單，換去別的地方再回來還在；那張存好或按取消才清
+let inCapital; // 這次打開之後記的賣出，有沒有算進本金：賣出紀錄 id → true、false
+
+const unitOf = (h) => (h.market === "us" ? "US$" : "NT$");
+const priceUnit = (h) => (h.market === "us" ? "美元" : "元");
+const priceText = (h, x) => (x == null ? "—" : `${H.price(x)} ${priceUnit(h)}`);
+const costText = (h) => (h.cost == null ? "還沒填" : priceText(h, h.cost));
+const nameOf = (h) => (h.market === "us" ? h.stock_id : h.name || h.stock_id); // 美股名稱太長，用代號
+const cashText = (h, x) => (h.market === "us" ? `US$${H.price(x)}` : H.moneyIn(x));
+const divsText = (h) => `已領配息 ${cashText(h, H.entries(h.id).summary?.dividends || 0)}`;
+const nowText = (h) => `現在 ${H.sharesText(h.shares)}，均價${h.cost == null ? "" : " "}${costText(h)}`;
+const bigMoney = (x, unit) => el("div.big", el("span.cur", unit), H.money(x));
+// 賺賠：金額和 %
+const pnlLine = (x, unit) => el("div.pnl", el("i", "賺賠"), el("span", { class: H.sign(x.ret) }, el("b", H.signedMoney(x.pnl, unit)), x.ret != null && H.pct(x.ret)));
+const capitalName = (market) => (market === "us" ? "美股本金" : "台股本金");
+const lastId = (h) => Math.max(...H.entries(h.id).entries.map((e) => e.id));
+// 這筆明細後面有「照券商改」的話，補記或改它都不會動到現在的數字，要講出來
+const fixedLater = (h, id) => { const { entries } = H.entries(h.id); return entries.slice(entries.findIndex((e) => e.id === id) + 1).some((e) => e.kind === "match"); };
+const resultText = (h, fixed) => (fixed ? "後來照券商改過，現在的數字不變" : nowText(h));
+
+// 要看一眼的事：碰到停損價、均價不知道、沒有收盤價
+function noticesOf(h) {
+  const out = [], why = H.missingReason(h);
+  if (H.stopHit(h)) out.push({ kind: "stop", text: `已到你設的停損價 ${H.price(h.stop)}（收盤 ${H.price(h.close)}）` });
+  if (h.cost == null) out.push({ kind: "cost", text: "均價還沒填，算不出賺賠" });
+  if (why) out.push({ kind: "close", text: why.includes("：") ? why : `${why}，有了會自動出現` });
+  return out;
+}
+
+// ---------- 讀資料、換頁 ----------
+function load() {
+  try { rows = H.holdings(); failed = ""; } catch (e) { rows = []; failed = e.message; }
+}
+// 存了東西之後重讀。其他填到一半的表單只留打過的字，下次打開照新的數字重做
+function reload() {
+  load();
+  panel = null;
+  kept = Object.fromEntries(Object.entries(kept).map(([k, x]) => [k, k === "add" || Array.isArray(x) ? x : x?.typed?.()]));
+}
+function draw() {
+  if (!at && wide.matches && !failed) at = firstPage();
+  page.classList.toggle("inside", !!at);
+  page.classList.toggle("alone", !!failed);
+  list.replaceChildren(...drawList());
+  detail.replaceChildren(...(at ? { stock: stockPage, add: addPage, sales: salesPage }[at.page]() : []));
+}
+// 電腦右邊先開哪一頁：有提醒的那檔，不然第一檔；還沒有持股就直接登記
+function firstPage() {
+  const all = sorted();
+  const h = all.find((x) => H.stopHit(x)) || all.find((x) => noticesOf(x).length) || all[0];
+  return h ? { page: "stock", id: h.id } : { page: "add" };
+}
+function go(next) {
+  if (!at && !wide.matches) listTop = window.scrollY;
+  const was = at;
+  at = next;
+  panel = null;
+  closeToast();
+  draw();
+  if (!wide.matches) { if (!next) leave(); else if (!was) enter(); }
+  window.scrollTo(0, at || wide.matches ? 0 : listTop);
+  const to = next || wide.matches ? null : list.querySelector(`[data-id="${was?.id}"]`);
+  (to || heading()).focus({ preventScroll: true });
+}
+const heading = () => (at ? detail.querySelector(".title") : list.querySelector("h1"));
+const closeToast = () => document.querySelector(".toast")?.remove();
+// 手機的返回鍵：進到內容多記一筆瀏覽紀錄，按返回就回清單，不會離開這一頁
+function enter() { if (!history.state?.inside) try { history.pushState({ inside: true }, ""); } catch { /* 外框不給記就算了，畫面上還有返回 */ } }
+function leave() { if (history.state?.inside) history.back(); }
+window.addEventListener("popstate", () => {
+  if (!at || wide.matches) return;
+  const dialog = document.querySelector('.sheet [aria-label="關閉"]');
+  if (dialog || at.from) enter();
+  if (dialog) dialog.click(); else go(at.from || null);
+});
+const openStock = (id) => go({ page: "stock", id });
+
+// ---------- 主畫面：只看，不改 ----------
+function sorted() {
+  const by = { value: (h) => H.amounts(h).value, pnl: (h) => H.amounts(h).pnl }[sortBy];
+  const code = (a, b) => a.stock_id.localeCompare(b.stock_id);
+  const down = (a, b) => (by(b) ?? -Infinity) - (by(a) ?? -Infinity) || code(a, b);
+  return ["tw", "us"].flatMap((m) => rows.filter((h) => h.market === m).sort(by ? down : code));
+}
+function drawList() {
+  const title = el("h1", { tabIndex: -1 }, "持倉");
+  if (failed) return [title, el("p", { role: "alert", style: "margin: 20px 0 16px" }, `讀不到持倉：${failed}`), el("div", el("button.btn.main", { onclick: () => { load(); go(null); } }, "再試一次"))];
+  const add = (cls) => el(`button.btn${cls}`, { onclick: () => go({ page: "add" }) }, icon("plus", 18), "加入一檔");
+  const past = pastLine();
+  if (!rows.length) return [title, el("p.muted", { style: "margin: 20px 0 16px" }, "還沒有持股。照券商 App 的庫存登記就好。"), !wide.matches && el("div", add(".main")), past].filter(Boolean);
+  const all = sorted(), t = H.totals(rows), markets = ["tw", "us"].filter((m) => t[m]);
+  const notes = all.flatMap((h) => noticesOf(h).map((n) => ({ h, ...n }))).sort((a, b) => (b.kind === "stop") - (a.kind === "stop"));
+  return [
+    el("header.head", title, add("")),
+    ...markets.map((m, i) => totalOf(t[m], i === 0)),
+    notes.length > 0 && el("div.alerts", { role: "group", "aria-label": "提醒" }, notes.map(({ h, kind, text }) => el("button.alert", { onclick: () => openStock(h.id) },
+      icon(kind === "stop" ? "bell" : "warn"), el("span", el("b", `${h.stock_id} ${h.name}`), el("i", text)), icon("next", 18)))),
+    rows.length > 5 && el("div.sort", { role: "group", "aria-label": "排序" }, el("span.muted.small", "排序"),
+      SORTS.map(([k, name]) => el("button", { "aria-pressed": String(sortBy === k), "data-sort": k, onclick: () => { sortBy = k; draw(); list.querySelector(`[data-sort="${k}"]`).focus(); } }, name))),
+    ...markets.flatMap((m) => [el("div.group", markets.length > 1 && el("h2", m === "us" ? "美股" : "台股"), el("i", "市值／賺賠")), el("div", all.filter((h) => h.market === m).map(rowOf))]),
+    past,
+    el("p.foot.small.muted", H.closeDays(rows) && `收盤價是 ${H.closeDays(rows)} 的。`, `賺賠已扣賣出的手續費（${Math.round(H.settings.fee_discount * 100) / 10} 折）和稅。`),
+  ].filter(Boolean);
+}
+function totalOf(t, main) {
+  const unit = t.market === "us" ? "US$" : "NT$", name = t.market === "us" ? "美股" : "台股";
+  const more = `${t.n} 檔${t.costAmt ? `，成本 ${H.moneyIn(t.costAmt, unit)}` : ""}${H.gapsText(t)}`;
+  if (main) return el("div.total", el("div.muted", `${name}市值`), t.priced ? bigMoney(t.value, unit) : el("div.big", "—"), t.ret != null && pnlLine(t, unit), el("p.small.muted", more));
+  return el("div.second", el("div.line", el("span.muted", `${name}市值`), t.priced > 0 && el("span.worth", H.moneyIn(t.value, unit))),
+    el("div.line", el("span.small.muted", more), t.ret != null && pnlLine(t, unit)));
+}
+function rowOf(h) {
+  const a = H.amounts(h), here = at?.page === "stock" && at.id === h.id, us = h.market === "us", unit = unitOf(h);
+  const cost = h.cost == null ? "均價還沒填" : `均價 ${H.price(h.cost)}`, worth = a.value == null ? "—" : H.moneyIn(a.value, unit);
+  const pnl = a.value == null ? "還沒有收盤價" : a.pnl == null ? "—" : [H.signedMoney(a.pnl, ""), a.ret != null && H.pct(a.ret)].filter(Boolean);
+  return el("button.row", { "data-id": h.id, "aria-current": here && wide.matches ? "true" : null, "aria-label": `${h.stock_id} ${h.name}，${H.sharesText(h.shares)}，${cost}，市值 ${worth}，賺賠 ${[pnl].flat().join(" ")}`, onclick: () => openStock(h.id) },
+    el("span.name", nameOf(h), us && el("span", ` ${h.name}`)), el("span.r.worth", worth),
+    el("span.sub", [!us && h.name && h.stock_id, H.sharesText(h.shares), cost].filter(Boolean).map((t) => el("span", t))),
+    el("span.sub.r", [pnl].flat().map((t) => el("span", { class: a.ret != null && H.sign(a.ret) }, t))));
+}
+// 已實現：台股、美股分開
+const realized = () => ["tw", "us"].map((m) => ({ market: m, all: H.trades().filter((t) => t.market === m).sort((a, b) => b.sold_on.localeCompare(a.sold_on)) })).filter((x) => x.all.length)
+  .map((x) => ({ ...x, unit: unitOf(x), pnl: x.all.some((t) => t.pnl != null) ? x.all.reduce((sum, t) => sum + (t.pnl || 0), 0) : null }));
+function pastLine() {
+  const [r] = realized();
+  return r && el("button.past", { onclick: () => go({ page: "sales" }) }, el("span", "賣出紀錄"), el("i.small.muted", `${r.market === "us" ? "美股" : "台股"}合計`), el("b", { class: H.sign(r.pnl) }, H.signedMoney(r.pnl, r.unit)), icon("next", 18));
+}
+
+// ---------- 一檔的頁面 ----------
+// 上一頁：手機一定有；電腦只有從別頁點過來的時候才有
+function backBar(to, text) { return el(`div.back${to ? "" : ".phone"}`, el("button", { onclick: () => go(to) }, icon("back"), text)); }
+const titleOf = (text) => el("h2.title", { tabIndex: -1 }, text);
+function stockPage() {
+  const h = H.holding(at.id), a = H.amounts(h), { summary } = H.entries(h.id);
+  const isMore = panel === "more" || MORE.some(([k]) => k === panel);
+  const act = (mode, name, on = panel === mode) => el("button.btn", { "data-mode": mode, "aria-expanded": String(on), onclick: () => toggle(on ? null : mode) }, name);
+  const fix = { stop: () => [el("button.btn.text", { onclick: () => toggle("stop") }, "改停損價"), el("button.btn.text", { onclick: () => clearStop(h) }, "清掉")], cost: () => el("button.btn.text", { onclick: () => toggle("match") }, "填均價") };
+  const under = panel && panel !== "stop" && !panel.startsWith("edit.") && panelOf(h, panel);
+  return [
+    backBar(null, "持倉"),
+    el("header.top", el("div", titleOf(nameOf(h)), h.name && el("div.muted", h.market === "us" ? h.name : h.stock_id)),
+      h.market === "tw" && el("button.btn.text", { onclick: () => toast("示範頁，不會換頁") }, icon("chart", 18), "看走勢")),
+    el("div.worthbox", el("div.muted", "市值"), a.value == null ? el("div.big", "—") : bigMoney(a.value, unitOf(h)), a.pnl != null && pnlLine(a, unitOf(h))),
+    ...noticesOf(h).map((n) => el("div.note", icon(n.kind === "stop" ? "bell" : "warn"), el("span", n.text), fix[n.kind]?.())),
+    el("dl.facts", [["股數", H.sharesText(h.shares)], ["均價", costText(h)], [h.close == null ? "收盤價" : `收盤價（${H.shortDay(h.close_date)}）`, priceText(h, h.close)], ["成本", H.moneyIn(a.costAmt, unitOf(h))]]
+      .map(([k, v]) => el("div", el("dt", k), el("dd", v)))),
+    h.market === "tw" && el("button.stoprow", { "data-mode": "stop", "aria-expanded": String(panel === "stop"), onclick: () => toggle(panel === "stop" ? null : "stop") },
+      el("span", "停損價"), h.stop ? el("b", priceText(h, h.stop)) : el("i.muted", "沒設"), icon(panel === "stop" ? "up" : "next", 18)),
+    panel === "stop" && panelOf(h, "stop"),
+    el("div.does", act("buy", "加買"), act("sell", "賣出"), act("match", "和券商不一樣"), act("more", "配息、更多", isMore)),
+    under,
+    el("div.line.histhead", el("h2", "紀錄"), summary?.dividends > 0 && el("span.muted", divsText(h))),
+    el("ol.hist", historyOf(h).map((e) => el("li", e.id && panel === `edit.${e.id}` ? panelOf(h, panel) : eventRow(h, e)))),
+  ].filter(Boolean);
+}
+// 這一檔的紀錄，新的在上面。還沒有明細的就是登記那一次；沒有明細時記的賣出（loose）也照日期排進來
+function historyOf(h) {
+  const { entries } = H.entries(h.id), linked = new Set(entries.map((e) => e.trade_id));
+  const loose = H.trades().filter((t) => t.stock_id === h.stock_id && !linked.has(t.id)).reverse().sort((a, b) => a.sold_on.localeCompare(b.sold_on));
+  const rows = entries.length ? [...entries].reverse() : [{ kind: "open", date: h.bought_on || "", shares: h.shares, price: h.cost }];
+  // 登記的股數已經扣掉同一批的賣出，不能再說是「原本」的
+  const sold = loose.filter((t) => t.bought_on === h.bought_on).reduce((sum, t) => sum + t.shares, 0);
+  if (sold && rows.at(-1).kind === "open") rows.push({ ...rows.pop(), sold });
+  for (const t of loose) {
+    const i = rows.findIndex((e) => e.date <= t.sold_on);
+    rows.splice(i < 0 ? rows.length : i, 0, { kind: "sell", date: t.sold_on, shares: t.shares, price: t.price, pnl: t.pnl, loose: true });
+  }
+  return rows;
+}
+// 明細的一筆寫成一句話，和這筆之後變成多少
+function eventText(h, e) {
+  const n = H.sharesText(e.shares), p = priceText(h, e.price), avg = `均價${e.price == null ? "還沒填" : ` ${p}`}`;
+  return { open: ` ${n}，${avg}`, buy: ` ${n}，每股 ${p}`, sell: ` ${n}，每股 ${p}`, transfer_in: ` ${n}，${avg}`, stock_dividend: ` ${n}`, split: `，多 ${n}`,
+    cash_dividend: ` ${cashText(h, e.amount)}`, cost_adjust: ` ${p}`, match: ` ${n}，${avg}` }[e.kind];
+}
+function thenText(h, e) {
+  if (e.loose) return `賺賠 ${H.signedMoney(e.pnl, unitOf(h))}`;
+  if (e.sold) return `已扣掉賣出的 ${H.sharesText(e.sold)}`;
+  return e.id ? `共 ${H.sharesText(e.after_shares)}，均價${e.after_cost == null ? "還沒填" : ` ${priceText(h, e.after_cost)}`}` : "";
+}
+// 賣出要從賣出紀錄刪，點了就帶過去；還沒有明細的登記，要改就是「和券商不一樣」
+function eventRow(h, e) {
+  const sale = e.kind === "sell", name = e.sold ? "登記" : KIND[e.kind];
+  return el("button.ev", { "data-entry": e.id, "aria-label": `${H.shortDay(e.date)} ${name}${eventText(h, e)}，${sale ? "看賣出紀錄" : "改這筆"}`, onclick: () => (sale ? go({ page: "sales", from: at }) : toggle(e.id ? `edit.${e.id}` : "match")) },
+    el("span.when", H.shortDay(e.date)), el("span", el("b", name), eventText(h, e), el("span.then", thenText(h, e))), icon(sale ? "next" : "edit", 18));
+}
+
+// 打開、換、收起表單：一次只有一個
+function toggle(mode) {
+  const last = panel;
+  panel = mode;
+  if (mode) closeToast();
+  draw();
+  const box = detail.querySelector(".panel");
+  if (box) { box.scrollIntoView({ block: "nearest" }); box.querySelector("input, button").focus({ preventScroll: true }); } else land(last);
+}
+// 表單收起來之後，焦點回到打開它的那顆按鈕
+function land(mode) {
+  const main = MORE.some(([k]) => k === mode) ? "more" : mode;
+  const to = detail.querySelector(main?.startsWith("edit.") ? `[data-entry="${main.slice(5)}"]` : `[data-mode="${main}"]`);
+  (to || heading()).focus({ preventScroll: true });
+}
+function panelOf(h, mode) {
+  const make = mode.startsWith("edit.") ? editForm : { buy: buyForm, sell: sellForm, match: matchForm, stop: stopForm, more: moreList }[mode] || otherForm;
+  const key = `${h.id}.${mode}`, was = kept[key];
+  if (!was || Array.isArray(was)) { kept[key] = make(h, mode); if (was) kept[key].fill(was); }
+  return kept[key];
+}
+// 一張表單。run() 是真的要存的那一步，打字時先拿它試算（HC.preview），rows(試算結果) 寫會變成多少。
+// also：看情況才出現的欄位 { root, all, live(), show() }
+function form(h, mode, { label, title, fields, also, must = [], rows: lines, run, before, done, yes = "存", extra }) {
+  const after = el("dl.after", { "aria-live": "polite" }), problem = el("p.problem", { role: "alert", hidden: true });
+  const all = [...fields, ...(also?.all || [])], first = all.map((f) => f.input.value), live = () => [...fields, ...(also?.live() || [])];
+  const say = (t) => { problem.textContent = t; problem.hidden = !t; };
+  const filled = () => live().every((f) => { const v = f.get(); return v !== "" && !Number.isNaN(v) && (v != null || !must.includes(f)); });
+  // typing：還在打字，數字不對先不唸，離開欄位或存的時候才說
+  function count(typing) {
+    also?.show();
+    const p = filled() ? H.preview(run, h.id) : null;
+    say(p && !p.ok && !typing ? p.error : "");
+    after.replaceChildren(...lines(p?.ok ? p : null).map(([name, was, now, cls]) => el("div", el("dt", name), el("dd", now && now !== was ? [was && el("span.was", `${was} → `), el("b", { class: cls }, now)] : was || "—"))));
+  }
+  async function save(e) {
+    e.preventDefault();
+    if (!check(live(), must) || (before && !(await before()))) return;
+    const p = H.preview(run, h.id); // 先試一次，不行就整筆不存
+    if (!p.ok) { say(p.error); return; }
+    const r = run();
+    drop();
+    reload();
+    done(r);
+  }
+  const drop = () => { delete kept[`${h.id}.${mode}`]; };
+  const root = el("form.panel", { "aria-label": label || title, noValidate: true, onsubmit: save, oninput: () => count(true), onchange: () => count(), onclick: () => setTimeout(count) },
+    title && el("h2", title), el("div.fields", fields.map((f) => f.root)), also?.root, after, problem,
+    el("div.actions", el("button.btn.main", { type: "submit" }, yes), el("button.btn", { onclick: () => { drop(); toggle(null); } }, "取消"), extra));
+  // 打過的字：重讀資料之後搬到新的表單
+  root.typed = () => { const t = all.map((f, i) => (f.input.value === first[i] ? null : f.input.value)); return t.some((x) => x != null) ? t : undefined; };
+  root.fill = (t) => { t.forEach((x, i) => { if (x != null) all[i].set(x); }); count(true); };
+  count(true);
+  return root;
+}
+const numbers = (h, p) => [["股數", H.sharesText(h.shares), p && H.sharesText(p.holding.shares)], ["均價", costText(h), p && costText(p.holding)]];
+// 存好：回到這一檔最上面看新的數字
+function saved(mode, text, undo) {
+  draw();
+  if (!mode.startsWith("edit.")) window.scrollTo(0, 0);
+  land(mode);
+  report(text, undo);
+}
+// 做完的回報。undo() 有給就多一顆「復原」，而且不會自己收起來；它回傳復原之後要說的數字
+function report(text, undo) {
+  toast(text, ...(undo ? [["復原", () => {
+    let now;
+    try { now = undo(); } catch (e) { toast(`沒復原成功：${e.message}`); return; }
+    reload();
+    draw();
+    heading().focus({ preventScroll: true });
+    toast(`復原了：${now}`);
+  }]] : []));
+}
+// 拿掉剛記的那筆明細
+const dropEntry = (h, id, text = nowText) => () => { H.delEntry(h.id, id); return text(H.holding(h.id)); };
+const priceField = (h, label, x = {}) => numField({ label, unit: priceUnit(h), ...x });
+const sharesField = (label, x = {}) => numField({ label, unit: "股", int: true, min: 1, ...x });
+
+function buyForm(h, mode) {
+  const n = sharesField("買了幾股"), p = priceField(h, "成交價"), d = dateField({ label: "買進日期", value: H.TODAY });
+  return form(h, mode, { label: "加買", fields: [n, p, d], must: [n, p, d], yes: "加買", rows: (r) => numbers(h, r),
+    run: () => H.addEntry(h.id, { kind: "buy", date: d.get(), shares: n.get(), price: p.get() }), done: (r) => saved(mode, ...addedText(r)) });
+}
+// 剛多記一筆之後：怎麼說、怎麼復原
+function addedText(h, text = nowText) {
+  const id = lastId(h);
+  return [`記好了：${text === nowText ? resultText(h, fixedLater(h, id)) : text(h)}`, dropEntry(h, id, text)];
+}
+function matchForm(h, mode) {
+  const had = H.entries(h.id).entries.length, less = lessBlock(h, () => n.get());
+  const n = sharesField("股數", { value: h.shares }), c = priceField(h, "均價", { value: h.cost, placeholder: had ? "" : "可空白" }), d = dateField({ label: "買進日期", value: h.bought_on });
+  const to = () => ({ shares: n.get(), cost: c.get(), ...(had ? {} : { bought_on: d.get() }) });
+  // 少的是賣掉的：先把均價改對，賺賠才準，再記賣出；最後照券商的數字對一次
+  const sell = () => { H.match(h.id, { ...to(), shares: h.shares }); const r = H.sell(h.id, less.sale()), exact = r.left === n.get(); return { ...r, left: H.match(h.id, to()).shares, exact }; };
+  const same = () => h.cost === c.get() && (had || h.bought_on === d.get());
+  const old = () => { if (!had) H.match(h.id, h); else H.delEntry(h.id, lastId(h)); return nowText(H.holding(h.id)); };
+  return form(h, mode, { label: "改成券商的股數和均價", title: "改成券商的數字", fields: had ? [n, c] : [n, c, d], also: less, must: [n, ...(had ? [c] : []), ...less.all],
+    rows: (r) => [...numbers(h, r), ...(less.sold() ? [pnlRow(h, r)] : [])], before: less.ok, run: () => (less.sold() ? sell() : H.match(h.id, to())),
+    done: (r) => {
+      if (r.trade) return afterSale(h, r, mode, r.exact && same());
+      return saved(mode, `存好了：${nowText(r)}`, (!had || H.entries(h.id).entries.length > had) && old);
+    } });
+}
+// 照券商改、股數變少：問是賣掉了還是登記錯，不先選好；賣掉了就接著填賣出價和日期
+function lessBlock(h, shares) {
+  let why = "";
+  const price = priceField(h, "賣出價", { min: 0.01, quick: h.close ? [["收盤價", h.close]] : [] }), day = dateField({ label: "賣出日期", value: H.TODAY });
+  const by = () => (shares() > 0 ? Math.max(0, h.shares - shares()) : 0), sold = () => by() > 0 && why === "sold";
+  const text = el("p"), more = el("div.fields", price.root, day.root);
+  const pair = [["sold", "賣掉了"], ["wrong", "原本登記錯"]].map(([k, name]) => el("button.btn", { "data-why": k, onclick: () => { why = k; show(); if (k === "sold") price.focus(); } }, name));
+  const root = el("div.less", { role: "group", "aria-label": "股數變少的原因" }, text, el("div.actions", pair), more);
+  function show() {
+    if (!by()) why = "";
+    root.hidden = !by();
+    text.textContent = `少了 ${H.sharesText(by())}，是賣掉了嗎？`;
+    if (why) text.classList.remove("warn");
+    pair.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.why === why)));
+    more.hidden = !sold();
+  }
+  async function ok() {
+    if (by() && !why) { text.classList.add("warn"); pair[0].focus(); return false; }
+    return !sold() || priceOk(h, price.get());
+  }
+  return { root, show, sold, ok, all: [price, day], live: () => (sold() ? [price, day] : []), sale: () => ({ shares: by(), price: price.get(), sold_on: day.get() }) };
+}
+// 成交價和收盤價差一成以上，先問一次
+const priceOk = (h, p) => !h.close || Math.abs(p / h.close - 1) <= 0.1 || ask(`成交價 ${H.price(p)} 和收盤價 ${H.price(h.close)} 差了一成以上，沒打錯嗎？`, { yes: "沒打錯，記下來", no: "回去改" });
+const pnlRow = (h, p) => [h.market === "us" ? "這筆賺賠" : "這筆賺賠（扣掉費用）", "", p && (p.result.pnl == null ? "均價還沒填，算不出來" : H.signedMoney(p.result.pnl, unitOf(h))), p && H.sign(p.result.pnl)];
+function sellForm(h, mode) {
+  const n = sharesField("賣了幾股", { max: h.shares, quick: [["全部", h.shares]] }), p = priceField(h, "成交價", { min: 0.01, quick: h.close ? [["收盤價", h.close]] : [] }), d = dateField({ label: "賣出日期", value: H.TODAY });
+  const had = H.entries(h.id).entries.length;
+  return form(h, mode, { label: "賣出", fields: [n, p, d], must: [n, p, d], yes: "記下賣出",
+    rows: (r) => [["股數", H.sharesText(h.shares), r && H.sharesText(r.result.left)], pnlRow(h, r)], before: () => priceOk(h, p.get()),
+    run: () => H.sell(h.id, { shares: n.get(), price: p.get(), sold_on: d.get() }), done: (r) => afterSale(h, r, mode, r.left > 0 || !had) }); // 有明細的全部賣完，明細就沒了，不能說可以復原
+}
+// 賣出之後：說結果、問要不要算進本金，最後留一條可以復原的回報
+async function afterSale(h, r, mode, canUndo) {
+  const e = H.entries(h.id).entries.find((x) => x.trade_id === r.trade.id), session = inCapital;
+  const left = e && fixedLater(h, e.id) ? `後來照券商改過，還是 ${H.sharesText(r.left)}` : r.left ? `還剩 ${H.sharesText(r.left)}` : "全部賣完了";
+  if (r.left) { draw(); window.scrollTo(0, 0); land(mode); } else go(null);
+  const o = H.pnlOffer(r), won = r.pnl == null ? "" : `這筆${r.pnl >= 0 ? "賺" : "賠"} ${H.moneyIn(Math.abs(r.pnl), unitOf(h))}${r.market === "us" ? "" : "（已扣手續費和稅）"}，`;
+  const yes = o && await ask(`${won}${left}。\n\n要算進${capitalName(r.market)}嗎？\n${capitalText(r, o)}`, { title: "賣出記好了", yes: "算進去", no: "不用" });
+  if (session !== inCapital) return; // 問到一半換了情境
+  if (o) inCapital.set(r.trade.id, yes);
+  if (yes) H.setCapital(r.market, o.to);
+  const undo = () => {
+    const back = H.pnlOffer(H.undoSale(r.trade.id), true);
+    if (yes) H.setCapital(r.market, back.to);
+    return `${nowText(H.byCode(h.stock_id))}${yes ? `，${capitalName(r.market)} ${H.moneyIn(back.to, unitOf(r))}` : ""}`;
+  };
+  report(yes ? `${capitalName(r.market)}現在是 ${H.moneyIn(o.to, unitOf(r))}` : `賣出記好了：${o ? "" : won}${left}`, canUndo && undo);
+}
+const capitalText = (r, o) => `${H.moneyIn(o.from, unitOf(r))} → ${H.moneyIn(o.to, unitOf(r))}`;
+// 停損價：到了只提醒
+function stopForm(h, mode) {
+  const s = priceField(h, "停損價（只是提醒）", { min: 0.01, value: h.stop });
+  return form(h, mode, { label: "停損價", fields: [s], must: [s], rows: () => [["收盤價", priceText(h, h.close)]], run: () => H.setStop(h.id, s.get()),
+    done: (r) => saved(mode, `停損價存好了：${priceText(r, r.stop)}`, stopBack(h)), extra: h.stop && el("button.btn.text.del", { onclick: () => clearStop(h) }, "清掉") });
+}
+const stopBack = (h) => () => { H.setStop(h.id, h.stop); return `停損價${h.stop ? ` ${priceText(h, h.stop)}` : "沒設"}`; };
+function clearStop(h) {
+  H.setStop(h.id, null);
+  delete kept[`${h.id}.stop`];
+  reload();
+  saved("stop", "停損價清掉了", stopBack(h));
+}
+function moreList(h) {
+  const item = (name, hint, fn) => el("button", { onclick: fn }, name, el("i.small.muted", hint));
+  return el("div.panel.pick", { role: "group", "aria-label": "更多" }, MORE.map(([kind, name, hint]) => item(name, hint, () => toggle(kind))), item("移出這檔", "登記錯時用", () => removeStock(h)));
+}
+// 分割：填分割後一共幾股，後端要的是多出來幾股
+function splitMore(total, base) {
+  if (total <= base) throw new Error(`分割後要比原本的 ${H.sharesText(base)}多`);
+  return total - base;
+}
+function otherForm(h, kind) {
+  const [, name, , sharesName] = MORE.find(([k]) => k === kind), cash = kind === "cash_dividend", split = kind === "split", { entries, summary } = H.entries(h.id), got = summary?.dividends || 0;
+  const n = cash ? numField({ label: "一共領到多少錢", unit: priceUnit(h), min: 0.01 }) : sharesField(sharesName);
+  const p = kind === "transfer_in" && priceField(h, "均價", { placeholder: "可空白" }), d = dateField({ value: H.TODAY });
+  // 那一天手上有幾股（補記以前的分割，不是拿現在的股數來減）
+  const base = () => entries.filter((e) => e.kind === "open" || e.date <= d.get()).at(-1)?.after_shares ?? h.shares;
+  return form(h, kind, { title: name, fields: [n, p, d].filter(Boolean), must: [n, d],
+    rows: (r) => (cash ? [["已領配息", cashText(h, got), r && cashText(h, got + n.get())]] : [...(split && base() !== h.shares ? [["那天的股數", H.sharesText(base())]] : []), ...numbers(h, r)]),
+    run: () => H.addEntry(h.id, { kind, date: d.get(), ...(cash ? { amount: n.get() } : { shares: split ? splitMore(n.get(), base()) : n.get() }), price: p ? p.get() : null }),
+    done: (r) => saved(kind, ...addedText(r, cash ? divsText : nowText)) });
+}
+function editForm(h, mode) {
+  const id = Number(mode.slice(5)), { entries, summary } = H.entries(h.id), e = entries.find((x) => x.id === id), cash = e.kind === "cash_dividend", split = e.kind === "split", name = KIND[e.kind];
+  const blankOk = ["open", "transfer_in"].includes(e.kind), base = e.after_shares - e.shares, fixed = fixedLater(h, id);
+  const n = !cash && e.kind !== "cost_adjust" && sharesField(split ? "分割後一共幾股" : "股數", { value: split ? e.after_shares : e.shares });
+  const p = PRICED.includes(e.kind) && priceField(h, e.kind === "buy" ? "成交價" : "均價", { value: e.price, placeholder: blankOk ? "可空白" : "" });
+  const m = cash && numField({ label: "一共領到多少錢", unit: priceUnit(h), min: 0.01, value: e.amount }), d = dateField({ value: e.date });
+  const fields = [n, p, m, d].filter(Boolean), result = (x) => (cash ? divsText(x) : resultText(x, fixed));
+  const del = async () => {
+    if (!(await ask(`刪掉 ${H.shortDay(e.date)} 這筆「${name}」？${cash ? "" : fixed ? "後來照券商改過，現在的數字不變。" : "股數和均價會照剩下的重算。"}`, { yes: "刪掉", danger: true }))) return;
+    try { H.delEntry(h.id, id); } catch (x) { toast(`沒刪成功：${x.message}`); return; }
+    delete kept[`${h.id}.${mode}`];
+    reload();
+    saved(mode, `刪掉了：${result(H.holding(h.id))}`);
+  };
+  const back = () => { H.editEntry(h.id, id, { date: e.date, shares: e.shares, price: e.price, amount: e.amount }); return result(H.holding(h.id)); };
+  return form(h, mode, { title: `改這筆${name}`, fields, must: fields.filter((f) => !(blankOk && f === p)),
+    rows: (r) => (cash ? [["已領配息", cashText(h, summary.dividends), r && cashText(h, summary.dividends - e.amount + m.get())]] : numbers(h, r)),
+    run: () => H.editEntry(h.id, id, { date: d.get(), ...(n && { shares: split ? splitMore(n.get(), base) : n.get() }), ...(p && { price: p.get() }), ...(m && { amount: m.get() }) }),
+    done: (r) => saved(mode, `存好了：${result(r)}`, back), extra: e.kind !== "open" && el("button.btn.text.del", { onclick: del }, "刪掉這筆") });
+}
+async function removeStock(h) {
+  if (!(await ask(`把 ${h.stock_id} ${h.name} 和它的紀錄移出持倉？登記錯的時候才用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
+  H.remove(h.id);
+  reload();
+  go(null);
+  toast(`${h.stock_id} 移出了`);
+}
+
+// ---------- 賣出紀錄 ----------
+function salesPage() {
+  const from = at.from, groups = realized();
+  const item = (t) => el("li.sale", el("div", el("b", t.name || t.stock_id), el("div.small.muted", `${t.stock_id}，${H.shortDay(t.sold_on)} 賣 ${H.sharesText(t.shares)}`),
+    el("div.small.muted", `均價${t.cost == null ? "沒填" : ` ${H.price(t.cost)}`}，賣 ${priceText(t, t.price)}`), t.fees > 0 && el("div.small.muted", `手續費和稅 ${H.moneyIn(t.fees, unitOf(t))}`)),
+    el("span.worth", { class: H.sign(t.pnl) }, H.signedMoney(t.pnl, unitOf(t))),
+    el("button.icon", { "aria-label": `刪掉 ${t.stock_id} ${H.shortDay(t.sold_on)} 這筆賣出`, onclick: () => undo(t) }, icon("trash", 18)));
+  return [backBar(from || null, from ? nameOf(H.holding(from.id)) : "持倉"), titleOf("賣出紀錄"), !groups.length && el("p.muted", { style: "margin-top: 16px" }, "沒有賣出紀錄了。"),
+    ...groups.flatMap((g, i) => [i === 0
+      ? el("div.worthbox", el("div.muted", `${g.market === "us" ? "美股" : "台股"}合計賺賠${g.market === "us" ? "" : "（已扣手續費和稅）"}`), el("div.big", { class: H.sign(g.pnl) }, H.signedMoney(g.pnl, g.unit)))
+      : el("div.line.second", el("span.muted", "美股合計賺賠"), el("b", { class: H.sign(g.pnl) }, H.signedMoney(g.pnl, g.unit))), el("ol.hist", g.all.map(item))])].filter(Boolean);
+}
+async function undo(t) {
+  const p = H.preview(() => H.undoSale(t.id)), code = t.stock_id, session = inCapital;
+  if (!p.ok) { toast(`不能刪：${p.error}`); return; }
+  const gone = H.byCode(code) ? "" : "這檔已經賣完，以前的買進、配息紀錄不會回來。";
+  const back = p.result.restored ? `${H.sharesText(p.result.restored)}會放回持倉。` : "後來照券商改過，持倉的股數不變。";
+  if (!(await ask(`刪掉 ${code} ${H.shortDay(t.sold_on)} 這筆賣出？${back}${gone}`, { yes: "刪掉", danger: true }))) return;
+  const r = H.undoSale(t.id);
+  reload();
+  draw();
+  heading().focus();
+  await takeBack(t, r);
+  if (session === inCapital) toast(`刪好了：${code} ${nowText(H.byCode(code))}`);
+}
+// 刪掉的那筆要不要從本金扣回來：這次選過「不用」就不問，更早的不知道，問有沒有加過
+async function takeBack(t, r) {
+  const o = H.pnlOffer(r, true), added = inCapital.get(t.id), won = r.pnl >= 0;
+  if (!o || added === false) return;
+  const it = `這筆${won ? "賺" : "賠"}的 ${H.moneyIn(Math.abs(r.pnl), unitOf(r))}`, name = capitalName(r.market), back = won ? "扣回來" : "加回來";
+  const text = added ? `${it}算進${name}了，要${back}嗎？` : `${it}，之前有${won ? "加進" : "從"}${name}${won ? "" : "扣掉"}嗎？`;
+  if (await ask(`${text}\n${capitalText(r, o)}`, { title: "刪好了", yes: added ? back : `有，${back}`, no: added ? "不用" : "沒有" })) H.setCapital(r.market, o.to);
+}
+
+// ---------- 加入一檔 ----------
+function lots(n) { return n >= 1000 ? `（${H.money(Math.floor(n / 1000))} 張${n % 1000 ? `又 ${n % 1000} 股` : ""}）` : ""; }
+// 放著的表單回來時要再看一次：這檔可能剛賣掉或剛放回來
+function addPage() { kept.add ||= addForm(); kept.add.look(); return kept.add; }
+// added：這次連續登了哪幾檔
+function addForm(day = H.TODAY, added = []) {
+  const stock = stockField({ onInput: look, onPick: () => { look(); shares.focus(); } });
+  const shares = sharesField("股數", { onInput: look }), cost = numField({ label: "均價", unit: "元", placeholder: "可空白", onInput: look }), date = dateField({ label: "買進日期（可空白）", value: day, onInput: look });
+  const info = el("p.info.small.muted"), sum = el("p", { "aria-live": "polite" }), same = el("div.same");
+  const buttons = el("div.actions", el("button.btn.main", { type: "submit" }, "加入"), el("button.btn", { onclick: () => save(true) }, "存好再登一檔"), el("span"));
+  const codeNow = () => stock.get().stock?.stock_id || H.codeLike(stock.get().text);
+  const owned = () => H.byCode(codeNow());
+  // 出口：登過幾檔、欄位又是空的，就是登完了；填到一半的話，說清楚不要的只有這一檔
+  const exitText = () => (!added.length ? "取消" : stock.input.value || shares.input.value || cost.input.value ? "這檔不登了" : "登完了");
+  function exit() { return el("button.btn.text", { onclick: () => { kept.add = null; go(null); } }, exitText()); }
+  // 打字時：找到哪一檔、一共多少；已經登記過就改問加買還是改成
+  function look() {
+    const s = stock.get().stock, us = H.isUs(codeNow()), h = owned(), n = shares.get(), c = cost.get();
+    info.textContent = s ? `${s.name}，${s.close == null ? "還沒有收盤價" : `收盤價 ${H.price(s.close)}（${H.shortDay(s.close_date)}）`}` : "";
+    cost.root.querySelector(".tail i").textContent = us ? "美元" : "元";
+    sum.textContent = n > 0 ? `${H.sharesText(n)}${us ? "" : lots(n)}${c > 0 ? `，成本 ${H.moneyIn(n * c, us ? "US$" : "NT$")}` : ""}` : "";
+    buttons.hidden = !!h;
+    same.hidden = !h;
+    buttons.lastChild.replaceWith(exit());
+    if (!h) return;
+    const buy = n > 0 && c != null && !Number.isNaN(c) && H.preview(() => H.addEntry(h.id, { kind: "buy", date: date.get() || H.TODAY, shares: n, price: c }), h.id);
+    same.replaceChildren(el("p", `${h.stock_id} 已經登記 ${H.sharesText(h.shares)}，這次是：`),
+      el("button.choice", { onclick: () => saveSame(h, "buy") }, el("b", "加買"), el("i", buy?.ok ? `變成 ${H.sharesText(buy.holding.shares)}，均價 ${costText(buy.holding)}` : "加在原本的上面")),
+      el("button.choice", { onclick: () => saveSame(h, "match") }, el("b", "改成這個數字"), el("i", n > 0 ? `變成 ${H.sharesText(n)}，均價 ${costText({ ...h, cost: c ?? h.cost })}` : "照券商的股數和均價")),
+      el("div", exit()));
+  }
+  // 打的字 → 代號；找不到就不存，像代號但資料庫沒有、或可能下市的問一次
+  async function findCode() {
+    const { text, stock: s } = stock.get(), code = H.codeLike(text);
+    if (!text) { stock.setError("要填"); stock.focus(); return ""; }
+    const old = s && s.close == null && /^[1-9]\d{3}$/.test(s.stock_id) && s.stock_id !== code;
+    if (old && !(await ask(`找到的是 ${s.stock_id} ${s.name}，沒有收盤價，可能已經下市。`, { yes: "就是這檔，加入", no: "回去改" }))) return "";
+    if (s) return s.stock_id;
+    if (!code) { stock.setError("找不到這檔，從清單點一個"); stock.focus(); return ""; }
+    return (await ask(`資料庫裡還沒有 ${code}。代號沒打錯的話可以先加，有收盤價就會顯示。`, { yes: "沒打錯，加入", no: "回去改" })) ? code : "";
+  }
+  async function save(again) {
+    if (owned()) { same.querySelector("button").focus(); return; }
+    if (!check([shares, cost, date], [shares])) { if (!stock.get().text) stock.setError("要填"); return; }
+    const code = await findCode();
+    if (!code) return;
+    const h = H.add({ stock_id: code, shares: shares.get(), cost: cost.get(), bought_on: date.get() });
+    reload();
+    kept.add = again ? addForm(date.get(), [...added, code]) : null;
+    go(again ? { page: "add" } : { page: "stock", id: h.id });
+    if (again) detail.querySelector("input").focus();
+    toast(`存好了：${h.stock_id} ${H.sharesText(h.shares)}，均價${h.cost == null ? "" : " "}${costText(h)}`);
+  }
+  function saveSame(h, how) {
+    const had = H.entries(h.id).entries.length > 0, n = shares.get();
+    if (!check([shares, cost, date], how === "buy" ? [shares, cost, date] : had && h.cost == null ? [shares, cost] : [shares])) return;
+    // 變少了要先問是不是賣掉的：帶到那一檔的表單，打好的數字一起過去
+    if (how === "match" && n < h.shares) {
+      kept[`${h.id}.match`] = [n, cost.get()];
+      kept.add = null;
+      openStock(h.id);
+      toggle("match");
+      detail.querySelector(".less button").focus();
+      return;
+    }
+    let r;
+    try {
+      r = how === "buy" ? H.addEntry(h.id, { kind: "buy", date: date.get(), shares: n, price: cost.get() }) : H.match(h.id, { shares: n, cost: cost.get() ?? h.cost });
+    } catch (e) { toast(`沒存成功：${e.message}`); return; }
+    kept.add = null;
+    reload();
+    openStock(h.id);
+    report(...(how === "buy" ? addedText(r) : [`存好了：${nowText(r)}`]));
+  }
+  const view = [backBar(null, "持倉"), titleOf("加入一檔"), added.length > 0 && el("p.added.muted", `已登記 ${added.length} 檔：${added.join("、")}`), el("form.addform", { noValidate: true, onsubmit: (e) => { e.preventDefault(); save(false); } },
+    stock.root, info, shares.root, cost.root, date.root, sum, buttons, same)].filter(Boolean);
+  view.look = look;
+  return view;
+}
+
+wide.addEventListener("change", () => draw());
+
+// 截圖用：直接打開某個狀態
+const first = (mode) => () => { at = firstPage(); toggle(mode); };
+const VIEWS = { detail: () => openStock(firstPage().id), add: () => go({ page: "add" }), sales: () => go({ page: "sales" }), buy: first("buy"), sell: first("sell"), match: first("match"), stop: first("stop"), more: first("more"), dividend: first("cash_dividend"), transfer: first("transfer_in"),
+  edit: () => { at = firstPage(); const e = H.entries(at.id).entries.at(-1); toggle(e ? `edit.${e.id}` : "match"); } };
+UI.boot(({ view }) => {
+  sortBy = "value"; at = null; panel = null; kept = {}; inCapital = new Map(); listTop = 0;
+  load();
+  draw();
+  if (rows.length || view === "add") VIEWS[view]?.();
+});
+}
+</script>
+</body>
+</html>
