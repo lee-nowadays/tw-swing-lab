@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 from twswing.web.dashboard import (
-    _rev_cov, _streak, display_industry, high_52w, inst_gap, r, revenue_metrics, usual_turnover,
+    _rev_cov, _streak, before_month, display_industry, high_52w, inst_gap, r, revenue_metrics, usual_turnover,
 )
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
@@ -108,6 +108,7 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
                  "fs": _streak(fsh.iloc[-60:]).iloc[-1], "ts": _streak(tsh.iloc[-60:]).iloc[-1]}
 
     rev = pd.DataFrame()
+    prior, prior_month = pd.DataFrame(), None  # 公布期間，還沒公布的公司先列上個月的（rvm＝那一列是哪個月）
     rev_month = None
     rev_cov = None
     if revenue is not None and not revenue.empty:
@@ -118,6 +119,10 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
         rev_cov = {"reported": n_rep, "prev_reported": prev_n,
                    **_rev_cov(rev_month, n_rep, prev_n, int(panel.close[common].iloc[-1].notna().sum()),
                               str(panel.dates[-1]))}
+        old = before_month(revenue, rev_month)
+        if rev_cov.get("status") == "publishing" and not old.empty:
+            prior_month, _, prior, _ = revenue_metrics(old)
+            rev_cov["prior_month"] = prior_month
 
     cm = pd.DataFrame()
     run = 0
@@ -148,12 +153,15 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
                 row[k] = g(flows[k], i, 2, 1e-8)
             row["fs"] = g(flows["fs"], i, 0)
             row["ts"] = g(flows["ts"], i, 0)
-        if i in rev.index:
-            x = rev.loc[i]
+        mine = rev if i in rev.index else prior
+        if i in mine.index:
+            x = mine.loc[i]
             low_base = pd.notna(x["ly"]) and x["ly"] < 5e7
             row.update({"rv": r(x["rev"] / 1e8, 2), "ry": None if low_base else g(x, "yoy", 1, 100),
                         "rm": g(x, "mom", 1, 100), "ry3": None if low_base else g(x, "yoy3", 1, 100),
                         "rh": bool(x["high12"]) if pd.notna(x["high12"]) else False})
+            if mine is prior:
+                row["rvm"] = prior_month
         if i in cm.index:
             x = cm.loc[i]
             for k, n in (("mb", 0), ("md5", 0), ("mp5", 1), ("mu", 1), ("ssr", 1), ("lb", 0), ("ld5", 0),
