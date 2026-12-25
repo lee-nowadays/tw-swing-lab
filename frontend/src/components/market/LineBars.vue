@@ -3,9 +3,9 @@
     <svg :viewBox="`0 0 ${W} ${height}`" :height="height" @pointermove="move" @click="move"
       @pointerleave="(e) => isTouch(e) || leave()" @pointercancel="leave">
       <rect v-if="shadeX" :x="m.l" :y="m.t" :width="shadeX - m.l" :height="ih" class="shade" />
-      <g v-for="t in yTicks" :key="'y' + t">
+      <g v-for="t in axis.ticks" :key="'y' + t">
         <line :x1="m.l" :x2="W - m.r" :y1="y(t)" :y2="y(t)" class="grid" :class="{ zero: t === 0 }" />
-        <text :x="m.l - 6" :y="y(t) + 4" text-anchor="end">{{ yfmt ? yfmt(t) : N(t, span < 5 ? 1 : 0) }}</text>
+        <text :x="m.l - 6" :y="y(t) + 4" text-anchor="end">{{ yfmt ? yfmt(t) : N(t, axis.digits) }}</text>
       </g>
       <line v-for="r in refs" :key="'r' + r" :x1="m.l" :x2="W - m.r" :y1="y(r)" :y2="y(r)" class="ref" />
       <text v-for="(i, k) in xTicks" :key="'x' + i" :x="x(i)" :y="height - 6"
@@ -45,6 +45,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { N, md } from "./fmt.js";
 import { isTouch, useTapAway } from "./tap.js";
+import { axisTicks } from "./ticks.js";
 
 const props = defineProps({
   dates: { type: Array, required: true },
@@ -84,14 +85,7 @@ const x = (i) => m.l + (n.value <= 1 ? iw.value / 2 : (i * iw.value) / (n.value 
 const y = (v) => m.t + ih.value - ((v - range.value[0]) / (span.value || 1)) * ih.value;
 const bw = computed(() => Math.max(1, iw.value / Math.max(1, n.value) - 1.5));
 const shadeX = computed(() => (props.shadeTo > 0 ? x(props.shadeTo) : 0));
-const yTicks = computed(() => {
-  const [lo, hi] = range.value;
-  const step0 = (hi - lo || 1) / 4, mag = 10 ** Math.floor(Math.log10(step0));
-  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= step0);
-  const out = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
-  return out;
-});
+const axis = computed(() => axisTicks(...range.value));
 // 日期刻度：第一個和跨年的那一個加上年份（使用者 12/23：一年的圖頭尾都是 12/x，分不出哪一年）
 const tickText = (k) => {
   const d = String(props.dates[xTicks.value[k]] || "");
