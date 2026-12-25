@@ -59,6 +59,12 @@ def test_parse_constituents():
                                      {"id": "NVDA", "en": "Nvidia", "ind": "資訊科技"}]
 
 
+def test_nasdaq_table_uses_the_big_group():
+    html = ("<table><tr><th>Ticker</th><th>Company</th><th>ISIN</th><th>ICB Industry</th><th>ICB Subsector</th></tr>"
+            "<tr><td>ASML</td><td>ASML Holding</td><td>X</td><td>Technology</td><td>Production Technology Equipment</td></tr></table>")
+    assert uni.parse_table(html) == [{"id": "ASML", "en": "ASML Holding", "ind": "資訊科技"}]
+
+
 def test_broken_list_keeps_the_last_one():
     before = universe()
     assert uni.fetch(lambda url: WIKI, before) == (before, "成分股名單看起來不對，用上次的")
