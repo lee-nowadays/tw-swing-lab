@@ -115,8 +115,9 @@ def stock_rule_lines(close: float, stop: float | None = None,
     out = []
     if stop is not None:
         hit = close <= stop
+        where = "剛好在停損價" if close == stop else "在停損價之下" if hit else "還在停損價之上"
         out.append(f"你設的停損價 {stop:g}：規則目前是{'已碰到' if hit else '沒碰到'}"
-                   f"（收盤 {close:g} {'在停損價之下' if hit else '還在停損價之上'}）。")
+                   f"（收盤 {close:g} {where}）。")
     if ma_n and ma is not None:
         below = close < ma
         out.append(f"{ma_n} 日線（{ma:,.2f}）：規則目前是{'收盤跌破這條線' if below else '收盤還在線上'}。")
