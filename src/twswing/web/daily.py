@@ -467,7 +467,8 @@ def compute_and_store(engine, day: str, step_accounts: bool = True, errors: list
         raise RuntimeError(f"資料庫沒有 {day} 的加權指數")
     cfg = StrategyConfig.load(CONFIG_PATH)
     # 第五輪（分析師程式審查第 3 點）：每天的個股候選和模擬帳戶（往前跑、E9 前瞻紀錄）用修正後的引擎 FORWARD_FIXES，
-    # 網站「模擬組合」要跟 results/backtest.json 對得起來，用一般路徑的預設（r5_recheck 判定前 = LEGACY_FIXES）
+    # 網站「模擬組合」要跟 results/backtest.json 對得起來，用一般路徑的預設（現在是 LEGACY_FIXES；
+    # 1 月換上新的回測結果時一起換，步驟見 docs/revalidate-2027-01.md）
     ctx = Context(panel, cfg, FORWARD_FIXES)
     pctx = ctx if default_fixes() == FORWARD_FIXES else Context(panel, cfg)
     # 模擬帳戶、模擬組合一次補好幾天時，每天用「資料到那天為止」重建的 Context（第五輪 F4b）；同一天的資料只讀一次

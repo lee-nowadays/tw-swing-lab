@@ -211,3 +211,11 @@ def test_actions_after_halt_and_price_jumps():
     assert s.price_jumps(q, prev, a) == []  # 有記到減資，比的是事件後的參考價
     j = s.price_jumps(q, prev)
     assert [x["stock_id"] for x in j] == ["5555"] and j[0]["change"] > 1
+
+
+def test_small_gap_after_a_day_without_trades_is_not_an_event():
+    """12/25：冷門股前一天沒成交，參考價是交易所照最後報價定的，和舊收盤差一點不是除權息；前一天有成交的照樣記。"""
+    q = pd.DataFrame([{"stock_id": f"{i:04d}", "date": DAY, "close": 10.3, "ref_price": 10.3 if i < 1002 else 10.0}
+                      for i in range(1000, 1040)])
+    prev = {x: ("2026-12-15", 10.0) for x in q["stock_id"]} | {"1000": ("2026-12-11", 10.0)}
+    assert list(s.actions_from_ref(q, prev, "2026-12-15")["stock_id"]) == ["1001"]

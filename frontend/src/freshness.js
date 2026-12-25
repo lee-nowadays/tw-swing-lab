@@ -75,11 +75,32 @@ export function revenueNote(rv) {
   return rv && (rv.complete === false || rv.status === "publishing") ? revenueText(rv) : "";
 }
 
-// 部位分析：月營收還沒收齊時，持有的普通股裡哪幾檔還沒有最新那個月的數字（沒有就不會提醒年減，要說一聲）
+// 公布期間還沒公布的公司，後端先給上個月的（rvm＝那一列是哪個月）：寫在數字旁邊
+export const priorTag = (r) => (r?.rvm ? `（${r.rvm % 100} 月）` : "");
+
+// 選股頁營收欄、「營收創新高」上面那句。onlyNew＝這張表只列已經公布最新那個月的（兩個月的創高名單不混在一起）
+export function revenueCaveat(rv, revMonth, onlyNew) {
+  const m = revMonth ? `${Math.floor(revMonth / 100)}-${String(revMonth % 100).padStart(2, "0")}` : null;
+  const note = revenueNote(rv && { ...rv, month: m });
+  if (!note) return "";
+  if (!rv.prior_month) return `${note}，還沒公布的公司${onlyNew ? "不會出現在這裡" : "營收是空的"}。`;
+  const old = rv.prior_month % 100;
+  return onlyNew ? `${note}。這裡只列已經公布 ${revMonth % 100} 月的公司，${old} 月的創高名單在市場頁的「月營收」。`
+    : `${note}。還沒公布的先列 ${old} 月的，旁邊有寫月份。`;
+}
+
+// 市場頁：新的月份公布完之前，統計整份留在上個月（R.pending 是新的月份收了幾家）
+export function revenueSettled(R) {
+  if (!R?.pending) return "";
+  return `公布完之前，下面的比例、中位數和名單先用 ${R.latest_month % 100} 月的（${Number(R.reported_common).toLocaleString("zh-TW")} 家${R.complete === false ? "，也沒收齊" : ""}），不會兩個月混在一起。`;
+}
+
+// 部位分析：月營收還沒收齊時，持有的普通股裡哪幾檔還沒有最新那個月的數字（先看上個月的，或沒有就不會提醒年減，要說一聲）
 export function revenueWaiting(rows, revMonth, rv) {
   if (!revMonth || !revenueNote(rv)) return "";
-  const wait = rows.filter((x) => x.ind && x.ind !== "ETF" && x.rv == null).map((x) => `${x.id} ${x.n || ""}`.trim());
-  return wait.length ? `${wait.join("、")} 還沒有 ${revMonth % 100} 月營收，這裡先不會提醒年減。` : "";
+  const names = (f) => rows.filter((x) => x.ind && x.ind !== "ETF" && f(x)).map((x) => `${x.id} ${x.n || ""}`.trim()).join("、");
+  const old = names((x) => x.rvm), none = names((x) => x.rv == null), m = `還沒有 ${revMonth % 100} 月營收，`;
+  return (old && `${old} ${m}先看 ${rv.prior_month % 100} 月的。`) + (none && `${none} ${m}這裡先不會提醒年減。`);
 }
 
 // 三大法人近 5 天裡有沒收齊的日子（那天的數字是空的）：一句話；都收齊了回傳空字串

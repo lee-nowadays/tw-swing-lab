@@ -4,7 +4,7 @@
   <div v-else class="mk show-why">
     <header class="head">
       <h1>選股</h1>
-      <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}・點股票看個股頁，點 ☆ 加自選</p>
+      <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}{{ S0.rev_coverage?.prior_month ? "（公布中）" : "" }}・點股票看個股頁，點 ☆ 加自選</p>
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
@@ -63,7 +63,7 @@ import TabBar from "../components/market/TabBar.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, hereIds, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
-import { accumText, getFreshness, instLag, revenueNote } from "../freshness.js";
+import { accumText, getFreshness, instLag, priorTag, revenueCaveat } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 
 const route = useRoute();
@@ -84,7 +84,7 @@ const presets = [
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
-  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0, sort: "ry", view: "rev", rev: true },
+  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0 && !r.rvm, sort: "ry", view: "rev", rev: true },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
   { k: "sbl", n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
@@ -102,10 +102,7 @@ const caveat = computed(() => {
   if (p.need && s.credit_run != null && s.credit_run < p.need) {
     return `融資券資料最近才開始存，連續 ${s.credit_run} 天，5 日變化${accumText(s.credit_run, p.need)}，這個篩選暫時會是空的。`;
   }
-  const rev = p.rev || view.value === "rev"
-    ? revenueNote({ ...s.rev_coverage, month: s.rev_month ? `${Math.floor(s.rev_month / 100)}-${String(s.rev_month % 100).padStart(2, "0")}` : null }) : "";
-  if (rev) return `${rev}，還沒公布的公司不會出現在這裡。`;
-  return "";
+  return p.rev || view.value === "rev" ? revenueCaveat(s.rev_coverage, s.rev_month, !!p.rev) : "";
 });
 const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];
 const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
@@ -176,8 +173,8 @@ const colsBy = {
     pc("r5", "5 日 %"), pc("r20", "20 日 %"),
   ],
   rev: [
-    { h: "營收（億）", g: (r) => r.rv, f: (v) => N(v, 1) }, pc("ry", "年增 %"), { ...pc("rm", "月增 %"), more: true }, pc("ry3", "近 3 月年增 %"),
-    { h: "12 月新高", g: (r) => r.rh, f: (v) => (v ? "是" : "") },
+    { h: "營收（億）", g: (r) => r.rv, f: (v, r) => N(v, 1) + priorTag(r) }, { ...pc("ry", "年增 %"), f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)) }, { ...pc("rm", "月增 %"), more: true }, pc("ry3", "近 3 月年增 %"),
+    { h: "12 月新高", g: (r) => r.rh, f: (v, r) => (v ? `是${priorTag(r)}` : "") },
     pc("r20", "20 日 %"), { ...pc("r60", "60 日 %"), more: true }, { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), more: true },
   ],
 };

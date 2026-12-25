@@ -96,7 +96,7 @@ import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import { amounts, gapsText, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
 import { weighted } from "../exposure.js";
-import { revenueWaiting } from "../freshness.js";
+import { priorTag, revenueWaiting } from "../freshness.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
 const P = (x) => (x == null ? "—" : `${N(x, 0)}%`);
@@ -198,7 +198,7 @@ const flags = computed(() => {
     if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) out.push(`${nm} 跌破 50 日和 200 日線，趨勢轉弱。`);
     if (x.fs <= -5) out.push(`${nm} 外資連續賣超 ${-x.fs} 天。`);
     if (x.ts <= -3) out.push(`${nm} 投信連續賣超 ${-x.ts} 天。`);
-    if (x.ry != null && x.ry < -10) out.push(`${nm} 最新月營收年減 ${N(-x.ry, 0)}%。`);
+    if (x.ry != null && x.ry < -10) out.push(`${nm} ${x.rvm ? `${x.rvm % 100} 月` : "最新月"}營收年減 ${N(-x.ry, 0)}%。`);
     if (x.h52 != null && x.h52 <= -30) out.push(`${nm} 離一年高點 ${N(x.h52, 0)}%。`);
   }
   const top = sectors.value[0];
@@ -221,7 +221,7 @@ const allCols = [
   { h: "距一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
   { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "外資 5 日", more: true, g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
-  { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
+  { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
 ];
 // 整欄都沒有值的不列（例如 ETF 沒有營收）；前三欄一定留著，「照權重排」的位置才不會跑掉
 const cols = computed(() => allCols.filter((c, i) => i < 3 || tw.value.some((r) => c.g(r) != null)));

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
+import { holdingTodos } from "../src/look.js";
 import { adrText, change, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
@@ -80,6 +81,11 @@ test("提早收盤的日子講一聲；均線位置只說在哪一邊；RS 的�
   assert.equal(placeText(-15.2, 3), "收盤在 50 日線下 15.2%、200 日線上 3.0%");
   assert.equal(placeText(null, null), "還沒有均線資料");
   assert.match(usRsText(7), /九成的大型股弱/); assert.match(usRsText(20), /七成的大型股弱/); assert.match(usRsText(null, true), /ADR 不排/);
+});
+
+test("碰到停損價：美股的列在美股那一邊", () => {
+  const rows = [{ id: 1, stock_id: "0050", close: 50, stop: 60 }, { id: 2, stock_id: "NVDA", close: 100, stop: 120 }, { id: 3, stock_id: "MSFT", close: 100, stop: 90 }];
+  assert.deepEqual(holdingTodos(rows).map((x) => [x.key, !!x.us]), [["stop1", false], ["stop2", true]]);
 });
 
 test("換另一邊的網址要等那一頁打開才換幣別", () => {
