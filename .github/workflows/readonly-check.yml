@@ -1,0 +1,22 @@
+name: 只讀檢查（一次性）
+on:
+  push:
+    branches: [readonly-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e ".[web]"
+      - name: 除權息紀錄和明細（只讀，不改資料）
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python scripts/check_corporate_actions.py --since 2026-12-18
+          python scripts/check_entries.py
