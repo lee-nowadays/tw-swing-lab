@@ -750,7 +750,8 @@ def main(argv: list[str] | None = None) -> int:
             if not day:
                 print("資料庫還是空的：先跑一次「每日更新」並勾「第一次建資料庫」")
                 return 0
-            print(compute_and_store(engine, day, errors=errors))
+            hold = [d for d in get_incomplete(engine) if d <= day]  # 還沒收齊：和每天更新一樣，帳戶先不往前跑
+            print(compute_and_store(engine, day, step_accounts=not hold, errors=errors))
             return 1 if errors else 0
         return run(args.date, args.source, force=args.force)
     except Exception:  # noqa: BLE001
