@@ -12,6 +12,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import threading
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -55,13 +56,18 @@ app.add_middleware(CORSMiddleware, allow_origins=os.environ.get("CORS_ORIGINS", 
 app.add_middleware(GZipMiddleware, minimum_size=2000)  # 選股表一包幾百 KB，壓縮後小很多
 
 _engine = None
+_engine_lock = threading.Lock()
 
 
 def engine():
     global _engine
     if _engine is None:
-        _engine = db.get_engine()
-        db.init_db(_engine)
+        with _engine_lock:
+            if _engine is None:
+                # 建表、補欄位成功了才留下來用；第一次連不上的話，下一個請求會再試
+                e = db.get_engine()
+                db.init_db(e)
+                _engine = e
     return _engine
 
 
