@@ -101,7 +101,7 @@
     <!-- 我的錢 -->
     <h2>我的錢</h2>
     <div class="card money">
-      <label class="capital">
+      <label class="capital" v-bind="capEnter">
         <span>台股本金</span>
         <NInputNumber :value="capital === '' ? null : Number(capital)" :show-button="false" :min="0" clearable
           :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'"
@@ -122,11 +122,13 @@
         <strong>你的真錢</strong> <span class="chip">你說的</span>
         <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
       </div>
-      <label class="capital">
+      <label class="capital" v-bind="zheEnter">
         <span>手續費折扣</span>
-        <NInputNumber :value="feeDiscount === '' ? null : discountZhe(feeDiscount)" :show-button="false" :update-value-on-input="false"
+        <NInputNumber :value="feeDiscount === '' ? null : discountZhe(feeDiscount)" :show-button="false" :update-value-on-input="false" :parse="parseZhe"
           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
-          @update:value="(v) => v != null && (feeDiscount = v)"><template #suffix>折</template></NInputNumber>
+          @update:value="(v) => v != null && (feeDiscount = v)"
+          @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
+        <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
         <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
       </label>
       <p v-if="settings.unsaved && settings.error" class="error plan">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
@@ -206,7 +208,8 @@ import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, money, pct, price, sign } from "../api.js";
-import { discountZhe, loadSettings, normDiscount, settings } from "../settings.js";
+import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
+import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
 import InvestBox from "../components/InvestBox.vue";
 import PushCard from "../components/PushCard.vue";
@@ -234,6 +237,8 @@ const forwardNeeds = ref(0);
 // 本金存在網站上（settings.js），換裝置也一樣；只用來算風險那幾句
 const capital = computed({ get: () => settings.capital ?? "", set: (v) => { settings.capital = v === "" || v == null ? null : Number(v); } });
 const capBad = ref(false); // 離開欄位時看不懂：數字放回原本的，要說一聲
+const zheBad = ref(false);
+const capEnter = selectOnEnter(false), zheEnter = selectOnEnter(false); // 點進去就全選，直接打新的
 const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v) => { const x = normDiscount(v); if (x) settings.fee_discount = x; } });
 // 配法唯讀：網站上不能再選（比例 1 月由使用者選，問卷第 5 題）
 const plan = computed(() => planKey(settings.plan));
