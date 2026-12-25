@@ -15,20 +15,19 @@
         <!-- 原本登記的那筆不能單獨刪，要整檔移出 -->
         <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">登記錯了，移出這檔</NButton>
         <NButton v-else text class="quiet grow" @click="del">刪掉這筆</NButton>
-        <NButton text type="primary" @click="cancel">取消</NButton>
+        <NButton text type="primary" @click="$emit('close')">取消</NButton>
       </div>
     </div>
   </form>
 </template>
 
 <script setup>
-import { computed, inject, ref } from "vue";
+import { computed, inject, reactive, ref } from "vue";
 import { NButton, useDialog } from "naive-ui";
 import DateField from "../DateField.vue";
 import NumField from "../NumField.vue";
 import NowBox from "./NowBox.vue";
 import { ask } from "../../ask.js";
-import { drafts, keyOf } from "../../flow.js";
 import { isUs } from "../../holdings.js";
 import { dayOf } from "../../ledger.js";
 import { ASK, changes, day, dividendRows, label, nowRows, nowText, same } from "../../record.js";
@@ -41,9 +40,8 @@ const x = props.x, h = x.h, usd = isUs(h.stock_id) ? "（美元）" : "";
 const split = x.kind === "split", base = x.after_shares - x.shares; // 分割存的是多出來的，給人看的是分割後一共
 const has = { shares: !["cost_adjust", "cash_dividend"].includes(x.kind), price: !["stock_dividend", "split", "cash_dividend"].includes(x.kind) };
 const blank = ["open", "transfer_in"].includes(x.kind);
-const key = keyOf(`e${x.id}`, h.stock_id);
-drafts[key] ||= { shares: (split ? x.after_shares : x.shares) ?? null, price: x.price ?? null, amount: x.amount ?? null, date: dayOf(x.date) || null };
-const v = drafts[key];
+// 關掉就不要了：下次打開一定是現在存的數字
+const v = reactive({ shares: (split ? x.after_shares : x.shares) ?? null, price: x.price ?? null, amount: x.amount ?? null, date: dayOf(x.date) || null });
 const tried = ref(false), busy = ref(false), err = ref("");
 const must = (y) => (tried.value && y == null ? "要填" : "");
 const ok = (y) => y != null && y !== "" && !Number.isNaN(y);
@@ -59,17 +57,16 @@ const box = computed(() => {
   if (p?.error) return { notes: [{ text: p.error, warn: true }] };
   return p ? changes(cash ? x.kind : "edit", h.stock_id, before, p, {}) : { rows: cash ? dividendRows(h.stock_id, before) : nowRows(before) };
 });
-function cancel() { delete drafts[key]; emit("close"); }
 async function run(fn, text, head) {
   if (busy.value) return;
   busy.value = true;
   err.value = "";
   try {
-    await fn();
-    await book.reload(h.id);
+    book.takeLog(h.id, await fn());
+    await book.reload();
     const now = book.snap(book.held(h));
     say(`${text}：${label(h)} ${nowText(now)}${x.kind !== "cash_dividend" && same(before, now) ? "，沒有變" : ""}`);
-    cancel();
+    emit("close");
   } catch (e) {
     err.value = failText(e, head);
     if (e.unsure) await book.reload(h.id);
@@ -78,7 +75,8 @@ async function run(fn, text, head) {
 }
 function save() {
   tried.value = true;
-  if (!ready.value || preview.value.error) return;
+  if (!ready.value) return;
+  if (preview.value.error) { err.value = `還沒有存：${preview.value.error}`; return; }
   if (x.kind === "buy" && buyProblem(v)) return;
   run(() => putEntry(h.id, x.id, body()), "改好了");
 }

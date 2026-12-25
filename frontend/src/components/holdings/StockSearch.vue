@@ -62,6 +62,8 @@ async function enter() {
   try {
     const s = await resolveStock(text), code = codeLike(text);
     if (s) await choose(s);
+    else if (items.value.length === 1) await choose(items.value[0]);
+    else if (items.value.length) bad.value = "從下面點一檔";
     else if (!code) bad.value = "找不到這檔";
     else if (await ask(dialog, `資料庫裡還沒有 ${code}。代號沒打錯的話可以先加，有收盤價就會顯示。`, { yes: "沒打錯", no: "回去改" })) emit("pick", { stock_id: code, name: "", close: null });
   } catch (e) { bad.value = e.message; }

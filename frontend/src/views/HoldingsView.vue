@@ -111,7 +111,7 @@ import { trackEditing } from "../fields.js";
 import { capitalBack, changeCapital, draft, drafts, dropDrafts, filled, flow, halfKind, keyOf, start } from "../flow.js";
 import { closeDays, gapsText, moneyIn, oldCloses, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { useWide } from "../media.js";
-import { costText, label, records, stockLine, todos } from "../record.js";
+import { costText, doneText, label, records, stockLine, todos } from "../record.js";
 import { delHolding, failText, putStop } from "../sell.js";
 import { discountZhe, loadSettings, settings } from "../settings.js";
 import { resolveStock } from "../stocks.js";
@@ -163,16 +163,21 @@ provide("askBack", askBack);
 const flowOpen = ref(false), flowSheet = ref(null);
 const flowTitle = computed(() => ((flow.kind || flow.done?.kind) === "have" ? "登記持股" : "記一筆"));
 const top = () => flowSheet.value?.top();
-const half = () => !!flow.q || (flow.stock && filled(drafts[keyOf(flow.kind, flow.stock.stock_id)]));
+const half = () => !!flow.q || (flow.stock && filled(drafts[keyOf(flow.kind, flow.stock)]));
 // 打開記一筆。x 可以先帶種類、股票；只帶股票就接著上次打到一半的，沒有就是買了。沒帶就接著上次的
 function record(x) {
-  if (x && !("kind" in x)) x = { ...x, kind: halfKind(x.stock.stock_id) || "buy" };
-  const same = x && flow.kind === x.kind && flow.stock?.stock_id === x.stock?.stock_id;
-  if (flow.done || (x ? !same : !half())) {
-    start(x ? { ...x, step: !x.kind ? 1 : x.stock ? 3 : 2 } : rows.value.length ? {} : { kind: "have", step: 2 });
+  if (x && !("kind" in x)) x = { ...x, kind: halfKind(x.stock) || "buy" };
+  const step = !x?.kind ? 1 : x.stock ? 3 : 2;
+  const same = x && flow.step === step && flow.kind === x.kind && flow.stock?.stock_id === x.stock?.stock_id && flow.stock?.id === x.stock?.id;
+  if (!flow.saving && (flow.done || (x ? !same : !half()))) {
+    start(x ? { ...x, step } : rows.value.length ? {} : { kind: "have", step: 2 });
   }
   flowOpen.value = true;
 }
+// 還在存就把面板關掉：結果寫在下面那一條
+const shut = () => !wide.value && !flowOpen.value;
+watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`記好了：${label(d.stock)}　${doneText(d)}`); });
+watch(() => flow.err, (t) => { if (t && shut()) say(t); });
 async function recordFrom(kind) {
   const stock = stockOpen.value;
   openId.value = null;
@@ -197,7 +202,7 @@ function openLog(x) {
 async function setStop(h, stop) {
   const was = h.stop;
   await putStop(h.id, stop);
-  delete drafts[keyOf("stop", h.stock_id)];
+  delete drafts[keyOf("stop", h)];
   await book.reload(h.id);
   if (stop == null) say(`${label(h)} 停損價清掉了`, ["復原", () => trySay(() => setStop(h, was))]);
   else say(`${label(h)} 停損價 ${price(stop)}，存好了`);
@@ -208,7 +213,7 @@ async function remove(h) {
   if (!(await ask(dialog, `把 ${label(h)} 和它的明細移出持倉？登記錯才用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
   await trySay(async () => {
     await delHolding(h.id);
-    dropDrafts(h.stock_id);
+    dropDrafts(h);
     openId.value = null;
     logOpen.value = null;
     await book.reload();
@@ -228,7 +233,7 @@ async function fromLink() {
   const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
   const code = String(q.add).toUpperCase(), h = book.held({ stock_id: code });
   const stock = h || (await resolveStock(code).catch(() => null)) || { stock_id: code, name: "", close: null };
-  delete drafts[keyOf("have", code)];
+  delete drafts[keyOf("have", stock)];
   Object.assign(draft("have", stock), { shares: num(q.shares), price: num(q.cost) });
   start({ kind: "have", stock, step: h ? 2 : 3, twice: h, note: "先幫你填好了，改成實際成交的再存。" });
   flowOpen.value = true;

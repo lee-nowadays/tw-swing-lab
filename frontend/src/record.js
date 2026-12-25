@@ -32,7 +32,7 @@ const lots = (n, id) => (!isUs(id) && n >= 1000 ? `${money(Math.floor(n / 1000))
 // 變動的那幾行。rows：{ name, from, to, tail, cls }（沒變就沒有 from）；notes：{ text, warn }
 const row = (name, from, to, tail = "") => ({ name, from: from === to ? null : from, to, tail });
 const only = (name, to, cls = "") => ({ name, from: null, to, tail: "", cls });
-export const nowRows = (s) => [only("股數", sharesText(s.shares)), ...(s.shares ? [only("均價", costText(s))] : [])];
+export const nowRows = (s) => (s.shares ? [only("股數", sharesText(s.shares)), only("均價", costText(s))] : []);
 export const dividendRows = (id, a, b = a) => [row("累計配息", moneyIn(a.dividends, unitOf(id)), moneyIn(b.dividends, unitOf(id)))];
 // a、b：{ shares, cost, dividends }；v：這次填的；sale：{ pnl, fees }
 export function changes(kind, id, a, b, v, sale) {
@@ -97,7 +97,7 @@ export function records(rows, logs, trades) {
     const rest = trades.some((t) => t.stock_id === h.stock_id && !listed.has(t.id) && dayOf(t.bought_on) === dayOf(h.bought_on));
     const all = entries.length ? entries.filter((e) => e.kind !== "sell")
       : [{ id: 0, kind: "first", date: h.bought_on, shares: h.shares, price: h.cost, after_shares: h.shares, after_cost: h.cost }];
-    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "賣完剩下" : KIND_NAME[e.kind] }));
+    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "賣出後剩下" : KIND_NAME[e.kind] }));
   });
   const sales = trades.map((t) => ({ key: `t${t.id}`, id: t.id, kind: "sell", name: KIND_NAME.sell, date: t.sold_on, t, h: rows.find((h) => h.stock_id === t.stock_id) || t }));
   return [...list, ...sales].sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || b.id - a.id);

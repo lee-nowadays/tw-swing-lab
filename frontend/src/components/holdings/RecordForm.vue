@@ -1,6 +1,6 @@
 <!-- 記一筆的第三步：填數字，下面馬上看到會變成多少 -->
 <template>
-  <form class="rec" novalidate @submit.prevent="save(false)" @keydown.enter.capture="next">
+  <form ref="root" class="rec" novalidate @submit.prevent="save(false)" @keydown.enter.capture="next">
     <p v-if="flow.note" class="muted">{{ flow.note }}</p>
     <div class="fields" data-first>
       <NumField v-if="k.shares" v-model="v.shares" :label="k.shares" int :min="1" :max="kind === 'sell' ? h.shares : undefined" :must="must(v.shares)" placeholder="例如 12000">
@@ -27,29 +27,29 @@
       </template>
     </div>
 
-    <NowBox v-bind="box" aria-live="polite" />
-    <DateField v-if="hasDate" v-model="v.date" :label="blankDate ? '買進日期（可空白）' : '日期'" :days="blankDate && kind !== 'buy' ? [['今天', today], ['不記得', null]] : recent" :must="blankDate ? '' : must(v.date)" />
+    <NowBox v-if="box.rows?.length || box.notes?.length" v-bind="box" aria-live="polite" />
+    <DateField v-if="hasDate" v-model="v.date" :label="kind === 'have' ? '買進日期（記不得可空白）' : blankDate ? '買進日期（可空白）' : '日期'" :days="blankDate && kind !== 'buy' ? [['今天', today], ['不記得', null]] : recent" :must="blankDate ? '' : must(v.date)" />
 
     <div class="end">
-      <p v-if="err" class="error" role="alert">{{ err }}</p>
+      <p v-if="flow.err" class="error" role="alert">{{ flow.err }}</p>
       <div v-if="kind === 'have'" class="two more">
-        <NButton attr-type="submit" :loading="saving">記下來</NButton>
-        <NButton type="primary" :loading="saving" @click="save(true)">記下來，再加一檔</NButton>
+        <NButton attr-type="submit" :loading="flow.saving">記下來</NButton>
+        <NButton type="primary" :loading="flow.saving" @click="save(true)">記下來，再加一檔</NButton>
       </div>
-      <NButton v-else type="primary" block attr-type="submit" :loading="saving">記下來</NButton>
+      <NButton v-else type="primary" block attr-type="submit" :loading="flow.saving">記下來</NButton>
     </div>
   </form>
 </template>
 
 <script setup>
-import { computed, inject, ref, watch } from "vue";
+import { computed, inject, nextTick, ref, watch } from "vue";
 import { NButton, useDialog } from "naive-ui";
 import DateField from "../DateField.vue";
 import NumField from "../NumField.vue";
 import NowBox from "./NowBox.vue";
 import { price } from "../../api.js";
 import { ask } from "../../ask.js";
-import { capitalOffer, draft, drafts, flow, keyOf, noteCapital, start, write } from "../../flow.js";
+import { capitalOffer, draft, drafts, openDraft, flow, keyOf, noteCapital, start, write } from "../../flow.js";
 import { isUs, sharesText } from "../../holdings.js";
 import { sharesOn } from "../../ledger.js";
 import { ASK, changes, dividendRows, nowRows, recentDays } from "../../record.js";
@@ -61,20 +61,23 @@ const book = inject("book"), dialog = useDialog();
 const k = ASK[props.kind], id = props.stock.stock_id, usd = isUs(id) ? "（美元）" : "", today = todayTaipei();
 const h = computed(() => book.held(props.stock));
 const entries = computed(() => (h.value && book.logs[h.value.id]?.entries) || []);
-const v = draft(props.kind, props.stock, h.value);
+const v = openDraft(props.kind, props.stock, h.value);
 watch(h, (x) => { if (x) draft(props.kind, props.stock, x); }); // 照券商改：持倉更新了，沒動過的欄位跟著換
 const close = computed(() => h.value?.close ?? props.stock.close ?? null);
 const recent = computed(() => recentDays(today, props.stock.close_date || book.lastClose(id)));
 const before = computed(() => book.snap(h.value));
 
+const gone = computed(() => (props.kind === "match" && v.shares > 0 && v.shares < before.value.shares ? before.value.shares - v.shares : 0));
 // 新的一檔、照券商改：填的是買進日期，記不得可以空白；照券商改而且有明細的，記在今天，不用填
 const blankDate = computed(() => !h.value || props.kind === "match");
-const hasDate = computed(() => !(props.kind === "match" && entries.value.length));
+// 少的是賣掉的：這次只記賣出和均價，買進日期不一起改（刪掉那筆賣出時才認得出是哪一列）
+const hasDate = computed(() => !(props.kind === "match" && (entries.value.length || (gone.value && v.why === "sold"))));
 const blankPrice = computed(() => !h.value || props.kind === "transfer_in" || (props.kind === "match" && !entries.value.length));
-const tried = ref(false), saving = ref(false), err = ref("");
+const root = ref(null), tried = ref(false);
+flow.err = "";
+watch(v, () => { if (!flow.saving) flow.err = ""; });
 const must = (x) => (tried.value && x == null ? "要填" : "");
 
-const gone = computed(() => (props.kind === "match" && v.shares > 0 && v.shares < before.value.shares ? before.value.shares - v.shares : 0));
 const good = (x) => x != null && x !== "" && !Number.isNaN(x);
 const ready = computed(() => {
   const x = v, okOrBlank = (y, blank) => good(y) || (blank && y == null);
@@ -118,18 +121,24 @@ function next(e) {
   if (rest) { e.preventDefault(); rest.focus(); } else if (props.kind === "have") { e.preventDefault(); save(true); }
 }
 async function save(more) {
-  if (saving.value) return;
+  if (flow.saving) return;
   tried.value = true;
-  err.value = "";
-  if (!ready.value) { err.value = gone.value && !v.why ? "" : "有一格沒填好，還沒有存"; return; }
-  if (preview.value.error) return; // 上面已經寫了為什麼記不進去
+  flow.err = "";
+  if (!ready.value) {
+    if (!gone.value || v.why) flow.err = "有一格沒填好，還沒有存";
+    await nextTick();
+    root.value?.querySelector(".n-input--error-status input")?.focus();
+    return;
+  }
+  if (preview.value.error) { flow.err = `還沒有存：${preview.value.error}`; return; }
   const n = values(), px = n.sold ? n.sold.price : props.kind === "sell" ? n.price : null;
   // 賣出價和收盤差一成以上問一次，同一個價錢不再問
   if (px && close.value && Math.abs(px / close.value - 1) > 0.1 && v.sure !== px) {
     if (!(await ask(dialog, `成交價 ${price(px)} 和收盤價 ${price(close.value)} 差了一成以上，沒打錯嗎？`, { yes: "沒打錯", no: "回去改" }))) return;
     v.sure = px;
   }
-  saving.value = true;
+  if (flow.saving) return;
+  flow.saving = true;
   const was = before.value, plan = preview.value;
   try {
     const r = await write(book, { kind: props.kind, stock: props.stock, h: h.value, v: n });
@@ -138,17 +147,16 @@ async function save(more) {
       Object.assign(flow, { step: 2, twice: book.held(r.taken) || r.taken });
       return;
     }
-    const fresh = await book.reload(r.id), now = book.rows.value.find((x) => x.id === r.id);
-    const done = { kind: props.kind, stock: { ...props.stock, id: r.id }, before: was, after: fresh ? book.snap(now) : { ...plan.after, n: 0 }, values: n, sale: r.sale, undo: r.undo,
-      offer: null, undone: false, note: "", at: Date.now() };
-    delete drafts[keyOf(props.kind, id)];
+    const done = { kind: props.kind, stock: { ...props.stock, id: r.id }, before: was, after: r.fresh ? book.snap(book.row(r.id)) : { ...plan.after, n: 0 }, values: n, sale: r.sale, undo: r.undo,
+      offer: null, undone: false, note: "", at: Date.now(), busy: false, err: "" };
+    delete drafts[keyOf(props.kind, props.stock)];
     if (r.sale) noteCapital(r.sale.trade, false);
-    if (more) { start({ kind: "have", step: 2, added: done }); return; }
+    if (more) { start({ kind: "have", step: 2, added: done, day: n.date }); return; }
     start({ done });
     if (r.sale) capitalOffer(r.sale).then((o) => { if (flow.done?.at === done.at) flow.done.offer = o; });
   } catch (e) {
-    err.value = e.half ? e.message : failText(e);
+    flow.err = e.half ? e.message : failText(e);
     if (e.half || e.unsure || e.moved) await book.reload(h.value?.id);
-  } finally { saving.value = false; }
+  } finally { flow.saving = false; }
 }
 </script>

@@ -1,11 +1,11 @@
-// 假的網站（hc-uiholdings 幾個測試共用）：srv 是網站上存的；mode.lost＝寫入做了、但回應丟掉；mode.fail＝那個請求真的沒做到
+// 假的網站（hc-uiholdings 幾個測試共用）：srv 是網站上存的；mode.lost＝寫入做了、但回應丟掉；mode.fail＝那個請求真的沒做到；mode.still＝記了賣出、股數不變（後來照券商改過）
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 globalThis.window = new EventTarget();
 globalThis.window.location = { reload() {} };
 
 export const srv = { settings: { capital: 800000, capital_us: null, fee_discount: 0.6, plan: "half" }, holdings: [], trades: [], entries: [] };
-export const mode = { lost: null, fail: null };
+export const mode = { lost: null, fail: null, still: false };
 let calls = [];
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } });
 const bad = () => new Response("<h1>502</h1>", { status: 502 });
@@ -30,7 +30,7 @@ function handle(m, p, b) {
   if (p.endsWith("/sell")) {
     const t = { id: 50 + srv.trades.length, stock_id: h.stock_id, shares: b.shares, price: b.price, sold_on: b.sold_on, cost: h.cost, fees: 10, pnl: (b.price - h.cost) * b.shares - 10, market: "tw" };
     srv.trades.unshift(t);
-    h.shares -= b.shares;
+    if (!mode.still) h.shares -= b.shares;
     if (!h.shares) srv.holdings = srv.holdings.filter((x) => x !== h);
     return { ok: true, left: h.shares, fees: t.fees, pnl: t.pnl, market: "tw" };
   }
@@ -45,4 +45,4 @@ globalThis.fetch = async (url, { method = "GET", body } = {}) => {
   return mode.lost?.test(`${method} ${p}`) ? bad() : json(r);
 };
 export const wrote = () => calls.filter((c) => !c.startsWith("GET"));
-export const reset = (x = {}) => { Object.assign(mode, { lost: null, fail: null }, x); calls = []; };
+export const reset = (x = {}) => { Object.assign(mode, { lost: null, fail: null, still: false }, x); calls = []; };

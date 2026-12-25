@@ -15,8 +15,9 @@ export function useBook() {
 
   // 有轉入沒填均價的，後端留著舊的均價：照明細說「還沒填」，不拿舊的算賺賠
   const rows = computed(() => raw.value.map((h) => (logs[h.id]?.summary?.cost_known === false ? { ...h, cost: null } : h)));
+  const row = (id) => rows.value.find((h) => h.id === id) || null;
   // stock 有 id 就認那一列（同一檔登記過兩列的舊資料），沒有就認代號
-  const held = (stock) => (stock && (rows.value.find((h) => h.id === stock.id) || rows.value.find((h) => h.stock_id === stock.stock_id))) || null;
+  const held = (stock) => (stock && (row(stock.id) || rows.value.find((h) => h.stock_id === stock.stock_id))) || null;
   // 一檔現在的樣子：股數、均價、累計配息、明細幾筆
   function snap(h) {
     if (!h) return { ...NONE };
@@ -27,22 +28,24 @@ export function useBook() {
   // 同一個市場最近的收盤日
   const lastClose = (id) => rows.value.filter((h) => isUs(h.stock_id) === isUs(id)).map((h) => String(h.close_date || "").slice(0, 10)).sort().at(-1) || "";
 
+  const asked = {}; // 同一個連著讀兩次：只認後面那次，慢回來的舊數字不能蓋掉新的
+  const turn = (k) => { const n = (asked[k] = (asked[k] || 0) + 1); return () => n === asked[k]; };
   async function loadRows() {
-    try { raw.value = await api.get("/holdings"); loaded.value = true; error.value = ""; } catch (e) { error.value = e.message; }
+    const last = turn("rows");
+    try { const r = await api.get("/holdings"); if (last()) { raw.value = r; loaded.value = true; error.value = ""; } } catch (e) { if (last()) error.value = e.message; }
     loading.value = false;
     return !error.value;
   }
   async function loadTrades() {
-    try { trades.value = await api.get("/trades"); tradesErr.value = false; } catch { tradesErr.value = true; }
+    const last = turn("trades");
+    try { const r = await api.get("/trades"); if (last()) { trades.value = r; tradesErr.value = false; } } catch { if (last()) tradesErr.value = true; }
     return !tradesErr.value;
   }
-  const asked = {}; // 同一檔連著讀兩次：只認後面那次
+  // 存好時網站會順便回傳明細：直接用，不用再讀一次
+  function takeLog(id, r) { turn(id); logs[id] = { entries: r.entries, summary: r.summary }; delete logErrs[id]; }
   async function loadLog(id) {
-    const n = (asked[id] = (asked[id] || 0) + 1);
-    try {
-      const r = await api.get(`/holdings/${id}/entries`);
-      if (n === asked[id]) { logs[id] = { entries: r.entries, summary: r.summary }; delete logErrs[id]; }
-    } catch (e) { if (n === asked[id]) { delete logs[id]; logErrs[id] = e.message; } }
+    const last = turn(id);
+    try { const r = await api.get(`/holdings/${id}/entries`); if (last()) takeLog(id, r); } catch (e) { if (last()) { delete logs[id]; logErrs[id] = e.message; } }
     return !logErrs[id];
   }
   const loadLogs = () => Promise.all(raw.value.filter((h) => !logs[h.id]).map((h) => loadLog(h.id)));
@@ -62,5 +65,5 @@ export function useBook() {
     const c = await Promise.all(stale.map((h) => loadLog(h.id)));
     return a && b && c.every(Boolean);
   }
-  return { rows, trades, logs, logErrs, loading, loaded, error, tradesErr, settled, held, snap, tryIt, lastClose, load, loadTrades, loadLog, reload };
+  return { rows, trades, logs, logErrs, loading, loaded, error, tradesErr, settled, row, held, snap, tryIt, lastClose, load, loadLog, takeLog, reload };
 }

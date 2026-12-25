@@ -77,14 +77,19 @@ test("打到一半的字：各收各的；照券商改沒動過的欄位跟著�
   const m = F.draft("match", h, h);
   assert.equal(F.filled(m), false); // 只是帶進來的不算打到一半
   m.price = 36;
-  assert.equal(F.halfKind("0056"), "match");
+  assert.equal(F.halfKind(h), "match");
   F.draft("match", h, { ...h, shares: 3500, cost: 37 });
   assert.deepEqual([m.shares, m.price], [3500, 36]);
   Object.assign(F.draft("have", { stock_id: "2317" }), { shares: 500, price: 200, date: null });
-  F.carry("have", "buy", { stock_id: "2317" });
-  assert.deepEqual([F.drafts["2317|buy"].shares, F.drafts["2317|buy"].price, "2317|have" in F.drafts], [500, 200, false]);
-  F.dropDrafts("0056");
-  assert.equal(F.halfKind("0056"), undefined);
+  F.carry("have", "buy", { stock_id: "2317" }, { id: 7, stock_id: "2317", shares: 1 });
+  assert.deepEqual([F.drafts["7|buy"].shares, F.drafts["7|buy"].price, "2317|have" in F.drafts], [500, 200, false]);
+  F.dropDrafts(h);
+  assert.equal(F.halfKind(h), undefined);
+  // 只打開過、沒打數字的：下次打開日期重來；打過數字的留著
+  F.draft("buy", h).date = "2026-01-02";
+  assert.notEqual(F.openDraft("buy", h).date, "2026-01-02");
+  Object.assign(F.draft("buy", h), { shares: 5, date: "2026-01-02" });
+  assert.equal(F.openDraft("buy", h).date, "2026-01-02");
 });
 
 test("賺賠和本金：沒填本金不問；算進過的才問要不要改回來，沒算過的不問", async () => {
@@ -108,4 +113,40 @@ test("有轉入沒填均價：清單說還沒填，不拿後端留著的舊均�
   const book = await seed({ cost: 22 });
   book.logs[1] = { entries: [], summary: { shares: 3000, cost_known: false } };
   assert.equal(book.rows.value[0].cost, null);
+});
+
+test("別台剛改過股數：分割、少的是賣掉的都先停下來，一筆都不存", async () => {
+  const book = await seed({});
+  srv.holdings[0].shares = 4000;
+  await assert.rejects(go(book, "split", { shares: 8000, date: "2026-12-01" }), /剛在別的地方改成 4,000 股/);
+  await assert.rejects(go(book, "match", { shares: 2500, price: 36.5, date: null, sold: { shares: 500, price: 40, date: "2026-12-24" } }), /剛在別的地方改成 4,000 股/);
+  assert.deepEqual(wrote(), []);
+});
+
+test("照券商改之後別台又改過：復原不蓋掉別台的", async () => {
+  const book = await seed({});
+  const r = await go(book, "match", { shares: 2500, price: 36.5, date: "2025-03-10" });
+  srv.holdings[0].shares = 3500;
+  await assert.rejects(r.undo(), /之後又在別的地方改過/);
+  assert.equal(srv.holdings[0].shares, 3500);
+});
+
+test("賣出的回應丟掉、股數又沒變（後來照券商改過）：看賣出紀錄就知道存好了，不會叫人再按一次", async () => {
+  const book = await seed({}, { lost: /sell$/, still: true });
+  const r = await go(book, "sell", { shares: 500, price: 40, date: "2026-12-20" });
+  assert.deepEqual([r.sale.trade.shares, srv.holdings[0].shares], [500, 3000]);
+});
+
+test("兩次重讀交錯：慢回來的舊數字不蓋掉新的", async () => {
+  const book = await seed({});
+  const real = globalThis.fetch;
+  let hold;
+  globalThis.fetch = async (u, o) => { const r = await real(u, o); if (String(u) === "/api/holdings" && !hold) await new Promise((ok) => { hold = ok; }); return r; };
+  const slow = book.reload();
+  await new Promise((ok) => setTimeout(ok, 5));
+  srv.holdings[0].shares = 3500;
+  await book.reload();
+  hold(); await slow;
+  globalThis.fetch = real;
+  assert.equal(book.rows.value[0].shares, 3500);
 });

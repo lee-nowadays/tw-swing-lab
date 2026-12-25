@@ -554,7 +554,7 @@ def sell_holding(hid: int, body: SellIn):
         day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
         rows = entry_rows(conn, hid) if left else []
-        cost = cost_on(rows, day, body.shares, h["cost"]) if rows else h["cost"]
+        cost = cost_on(rows, day, body.shares, ledger.derive(rows)["cost"]) if rows else h["cost"]
         fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
         pnl = None if not cost else (body.price - cost) * body.shares - fees
         res = conn.execute(db.trades.insert().values(
@@ -583,10 +583,15 @@ def sell_holding(hid: int, body: SellIn):
 
 @app.get("/api/trades", dependencies=[Depends(check_key)])
 def list_trades():
-    t = db.read_df(engine(), select(db.trades).order_by(db.trades.c.id.desc()))
+    e = engine()
+    t = db.read_df(e, select(db.trades, db.stocks.c.name).select_from(
+        db.trades.outerjoin(db.stocks, db.trades.c.stock_id == db.stocks.c.stock_id)).order_by(db.trades.c.id.desc()))
     out = records(t.drop(columns=["created_at", "snapshot"], errors="ignore"))
+    names_us = us_names(e) if any(db.is_us(r["stock_id"]) for r in out) else {}
     for r in out:
         r["market"] = "us" if db.is_us(r["stock_id"]) else "tw"
+        if r["market"] == "us":
+            r["name"] = names_us.get(r["stock_id"], "")
     return out
 
 
@@ -685,9 +690,8 @@ def apply_entries(conn, hid: int) -> dict:
     r = ledger.derive(entry_rows(conn, hid))
     if r["shares"] <= 0:
         raise ValueError("明細算出來沒有股數了；全部賣掉請用「記下賣出」")
-    values = {"shares": r["shares"]}
-    if r["cost_known"]:
-        values["cost"] = round(r["cost"], 4)
+    # 有轉入沒填均價：均價就是不知道，不能留著舊的（賺賠會拿舊均價算在新的股數上）
+    values = {"shares": r["shares"], "cost": round(r["cost"], 4) if r["cost_known"] else None}
     conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
     return r
 

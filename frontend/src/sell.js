@@ -50,17 +50,32 @@ export async function addEntry(id, body, had) {
   return { ...r, added: added(r) };
 }
 
-// 改成和券商一樣。was：畫面上原本的 { id, shares, cost, bought_on }；v：填的（bought_on 只有沒有明細的那檔才帶）。
+const movedTo = (n) => Object.assign(new Error(`股數剛在別的地方改成 ${money(n)} 股，請看一下再存`), { moved: true });
+// 要照「現在幾股」算的（分割、少的是賣掉的）：存之前先看別台有沒有動過，動過就停下來
+export async function stillSame(h) {
+  const now = await rowOf(h.id);
+  if (!now) throw new Error(GONE);
+  if (now.shares !== h.shares) throw movedTo(now.shares);
+}
+
+// 改成和券商一樣。回傳 { entries, body }，body＝真的送出去的。was：畫面上原本的 { id, shares, cost, bought_on }；v：填的（bought_on 只有沒有明細的那檔才帶）。
 // 畫面可能是舊的（別台剛加買）：沒動的那格用最新的；兩邊都動過股數就停下來，不然會蓋掉
 export async function matchTo(was, v) {
   const now = await rowOf(was.id);
   if (!now) throw new Error(GONE);
   if (now.shares !== was.shares && v.shares !== was.shares && v.shares !== now.shares) {
-    throw Object.assign(new Error(`股數剛在別的地方改成 ${money(now.shares)} 股，請看一下再存`), { moved: true });
+    throw movedTo(now.shares);
   }
   const body = { shares: v.shares === was.shares ? now.shares : v.shares, cost: (v.cost ?? null) === (was.cost ?? null) ? now.cost ?? null : v.cost ?? null };
   if ("bought_on" in v) body.bought_on = v.bought_on === was.bought_on ? now.bought_on || null : v.bought_on;
-  return putMatch(was.id, body);
+  return { ...(await putMatch(was.id, body)), body };
+}
+// 倒回照券商改之前的數字：之後又在別的地方改過的就不動，不然會把那些一起蓋掉
+export async function undoMatch(id, body, was) {
+  const now = await rowOf(id);
+  if (!now) throw new Error(GONE);
+  if (now.shares !== body.shares || Math.abs((now.cost ?? -1) - (body.cost ?? -1)) > 1e-4) throw Object.assign(new Error("之後又在別的地方改過，請看一下再改"), { moved: true });
+  return putMatch(id, was);
 }
 // 重按不會變兩份，但要分得出其實有沒有存到
 export const putMatch = (id, body) => sendOnce(() => api.put(`/holdings/${id}/match`, body), async () => {
@@ -70,22 +85,21 @@ export const putMatch = (id, body) => sendOnce(() => api.put(`/holdings/${id}/ma
 });
 
 // 第七輪起網站不對 0050／00631L 出換檔、調回的單，賣出只記賺賠（不讀 settings.core_swap）
-// held：賣之前有幾股。回傳 { text, pnl, market, left }
-export async function recordSale({ holdingId, stockId, shares, price, soldOn, held }) {
+// known：賣之前就有的賣出紀錄的 id（不知道就不給）。回傳 { pnl, market, left }
+export async function recordSale({ holdingId, stockId, shares, price, soldOn, known }) {
   const day = soldOn || todayTaipei();
   const r = await sendOnce(() => api.post(`/holdings/${holdingId}/sell`, { shares: Number(shares), price: Number(price), sold_on: day }), async () => {
-    const left = (await readNow("/holdings")).find((h) => h.id === holdingId)?.shares ?? 0;
-    if (left === held) return null;
-    if (left !== held - shares) throw new Error(); // 別台也改過，說不準
-    const t = (await readNow("/trades")).find((x) => x.stock_id === stockId && x.shares === shares && x.price === price && x.sold_on === day);
-    return t && { left, pnl: t.pnl, market: t.market };
+    // 有沒有存到看賣出紀錄，不看股數：補記以前的賣出、後來又照券商改過的，股數不會變
+    if (!known) throw new Error();
+    const t = findSale(await readNow("/trades"), { stockId, shares, price, day }, known);
+    return t && { left: (await rowOf(holdingId))?.shares ?? 0, pnl: t.pnl, market: t.market };
   });
-  const us = r.market === "us";
-  const unit = us ? "US$" : "NT$";
-  let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(r.pnl))}${us ? "" : "（已扣手續費和證交稅）"}`;
-  if (r.left) text += `。還剩 ${money(r.left)} 股`;
-  return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
+  return { pnl: r.pnl, market: r.market === "us" ? "us" : "tw", left: r.left };
 }
+// 剛記的那筆賣出（比原本多出來的、最新的）
+export const findSale = (trades, { stockId, shares, price, day }, known = new Set()) => trades
+  .filter((t) => !known.has(t.id) && t.stock_id === stockId && t.shares === shares && t.price === price && String(t.sold_on).slice(0, 10) === day)
+  .sort((a, b) => b.id - a.id)[0];
 
 // 賺賠算進本金（使用者按「算進去」才改）。先重讀：另一台可能改過本金，加在畫面上那個舊的會把它蓋掉。
 // true＝存到了（或沒填本金，不用改）；false＝改了但還沒存到網站上；null＝讀不到網站上的，沒有改

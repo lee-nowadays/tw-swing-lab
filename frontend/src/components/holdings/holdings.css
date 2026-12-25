@@ -113,7 +113,7 @@ html.locked { overflow: hidden; }
 .hold .less { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: var(--r-inner); }
 .hold .now { display: grid; gap: 4px; padding: 10px 14px; border-radius: var(--r-inner); background: var(--bg); min-height: 68px; align-content: center; }
 .hold .now > div { display: flex; gap: 8px; } .hold .now i { flex: 0 0 4.4em; color: var(--muted); } .hold .now b { font-weight: 600; } .hold .now .was { color: var(--muted); }
-.hold .now p { font-size: var(--fs-small); line-height: 18px; color: var(--muted); }
+.hold .now p { font-size: var(--fs-small); line-height: 18px; color: var(--muted); } .hold .now p.warn { color: var(--warn); }
 .hold .end { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } .hold .end > .n-button, .hold .two .n-button { height: 52px; } .hold .end .n-button--primary-type { font-weight: 600; }
 .hold .two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; } .hold .two.more { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
 .hold .two .n-button { padding: 0 8px; }
@@ -140,7 +140,7 @@ html.locked { overflow: hidden; }
 .hold .facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } .hold .facts3 b { font-size: var(--fs-body); }
 .hold .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .hold .three .n-button { padding: 0 6px; }
 .hold .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); padding-top: 4px; }
-.hold .line .n-button { height: 44px; } .hold .line .n-button.grow { justify-content: flex-start; } .hold .line a { line-height: 44px; }
+.hold .line .n-button { height: 44px; min-width: 44px; } .hold .line .n-button.grow { justify-content: flex-start; } .hold .line a { line-height: 44px; }
 .hold .stopform { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .sheet .logs { border: 1px solid var(--line); border-radius: var(--r-inner); }
 .hold .big.num { font-size: 28px; line-height: 36px; font-weight: 700; }

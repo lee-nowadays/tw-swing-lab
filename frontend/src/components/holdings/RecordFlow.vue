@@ -17,7 +17,7 @@
       <!-- 連續登記：上一檔的結果留在這裡，記錯可以馬上復原 -->
       <div v-if="flow.added" class="top">
         <p role="status"><b>{{ flow.added.stock.stock_id }}</b> {{ sharesText(flow.added.after.shares) }}，加好了</p>
-        <NButton text type="primary" :loading="busy" @click="undoAdded">復原</NButton>
+        <NButton text type="primary" :loading="flow.added.busy" @click="undoAdded">復原</NButton>
         <NButton v-if="closable" @click="$emit('close')">完成</NButton>
       </div>
       <Sofar v-else />
@@ -67,7 +67,7 @@ import { sharesText } from "../../holdings.js";
 const props = defineProps({ closable: { type: Boolean, default: false } }); // 在手機的面板裡：有「完成」可以關
 const emit = defineEmits(["close", "moved"]);
 const book = inject("book"), say = inject("say");
-const root = ref(null), busy = ref(false);
+const root = ref(null);
 const none = computed(() => !book.rows.value.length);
 const held = computed(() => book.held(flow.stock));
 const mine = computed(() => (flow.kind === "have" ? [] : book.rows.value));
@@ -79,40 +79,51 @@ function pickKind(kind) {
   go(keep ? 3 : 2, { kind, stock: keep ? flow.stock : null });
 }
 const take = (stock, kind = flow.kind) => go(3, { stock, kind, q: "", added: null });
-// 從搜尋點到的：已經登記過就問是加買還是照券商改
+// 從搜尋點到的：要登記、但已經登記過，就問是加買還是照券商改
 function found(s) {
   const h = book.held(s);
-  if (h && flow.kind !== "transfer_in") flow.twice = h; else take(h || s);
+  if (h && flow.kind === "have") flow.twice = h; else take(h || s);
 }
 function again2(kind) {
   const h = flow.twice;
-  carry(flow.kind, kind, h, h);
+  carry(flow.kind, kind, flow.stock, h);
   take(h, kind);
 }
 function cancel() {
-  delete drafts[keyOf(flow.kind, flow.stock.stock_id)];
+  delete drafts[keyOf(flow.kind, flow.stock)];
   begin();
   emit("close");
 }
-const again = (kind) => start(kind || none.value ? { kind: kind || "have", step: 2 } : {});
+// 再記一筆：同一檔先帶著（補記好幾筆不用每次重找），按 ✕ 就換別檔
+function again(kind) {
+  const h = !flow.done.undone && book.row(flow.done.stock.id);
+  start(kind || none.value ? { kind: kind || "have", step: 2 } : h ? { stock: h } : {});
+}
 async function undoAdded() {
-  busy.value = true;
-  try { await flow.added.undo(); flow.added = null; say("復原了"); } catch (e) { say(failText(e, "沒復原成功")); }
+  const x = flow.added;
+  if (x.busy) return;
+  x.busy = true;
+  try { await x.undo(); if (flow.added?.at === x.at) flow.added = null; say("復原了"); } catch (e) { say(failText(e, "沒復原成功")); }
   await book.reload();
-  busy.value = false;
+  x.busy = false;
 }
 
 // 剛換畫面時的第二下不算（連點兩下「記下來」不會按到下一頁的按鈕）；鍵盤按的不受影響
+// 正在存的時候整塊都不能按，不然存好會跳到別的地方
 let drawnAt = 0;
-function tooSoon(e) { if (e.detail && Date.now() - drawnAt < 400 && e.target.closest("button")) { e.stopPropagation(); e.preventDefault(); } }
+function tooSoon(e) { if ((flow.saving || (e.detail && Date.now() - drawnAt < 400)) && e.target.closest("button")) { e.stopPropagation(); e.preventDefault(); } }
 // 換一步：捲回最上面，游標放到第一個要填的地方，沒有就放在標題
 const screen = computed(() => [!!flow.done, flow.step, flow.kind, !!flow.twice, flow.stock?.stock_id].join("|"));
-const focus = () => (root.value?.querySelector("[data-first] input") || root.value?.querySelector("h3"))?.focus({ preventScroll: true });
+// 手機選哪一檔時，已經有的就在下面，不要一打開就跳鍵盤蓋住
+function focus() {
+  const all = props.closable && flow.step === 2 && mine.value.length ? [] : [...(root.value?.querySelectorAll("[data-first] input") || [])];
+  (all.find((x) => !x.value) || all[0] || root.value?.querySelector("h3"))?.focus({ preventScroll: true });
+}
 watch(screen, async () => { drawnAt = Date.now(); await nextTick(); emit("moved"); focus(); });
 onMounted(() => { if (props.closable) nextTick(focus); });
 // 剛記好的結果，之後在別的地方又改過：數字不對了就收掉
 watch(book.rows, () => {
-  const old = (x) => !same(book.snap(book.held(x.stock)), x.undone ? x.before : x.after);
+  const old = (x) => !x.busy && !x.undone && !same(book.snap(book.row(x.stock.id)), x.after);
   if (flow.done && old(flow.done)) begin();
   if (flow.added && old(flow.added)) flow.added = null;
 });

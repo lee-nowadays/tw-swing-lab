@@ -47,7 +47,7 @@ test("最近記的：明細和賣出照日期排，賣出不重複；沒有明�
   assert.equal(new Set(list.map((x) => x.key)).size, 4);
   assert.deepEqual(R.records(rows, { 2: logs[2] }, []).length, 1); // 明細還沒讀到的不列
   // 沒有明細、又賣過：登記的股數已經扣掉賣的
-  assert.equal(R.records([rows[0]], { 1: { entries: [] } }, [{ ...trades[0], id: 7 }]).find((x) => x.kind === "first").name, "賣完剩下");
+  assert.equal(R.records([rows[0]], { 1: { entries: [] } }, [{ ...trades[0], id: 7 }]).find((x) => x.kind === "first").name, "賣出後剩下");
   const line = R.logLine(list[1]);
   assert.deepEqual([line.right, line.cls, line.after], ["+1,900", "pos", "費用和稅 100"]);
 });

@@ -62,7 +62,7 @@ const now = computed(() => book.snap(props.h));
 const list = computed(() => records([props.h], book.logs, book.trades.value.filter((t) => t.stock_id === props.h.stock_id)));
 
 // 停損價：填到一半的收在 drafts，關掉再回來還在
-const key = keyOf("stop", props.h.stock_id), stopEl = ref(null), tried = ref(false), busy = ref(false), err = ref("");
+const key = keyOf("stop", props.h), stopEl = ref(null), tried = ref(false), busy = ref(false), err = ref("");
 const editing = computed(() => !!drafts[key]);
 async function edit(on) {
   err.value = "";

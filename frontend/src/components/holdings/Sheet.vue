@@ -28,15 +28,19 @@ function follow(e) {
   fit.value = { top: `${vv.offsetTop}px`, height: `${vv.height}px` };
   if (e?.type === "resize" && box.value?.contains(document.activeElement)) requestAnimationFrame(() => document.activeElement.scrollIntoView({ block: "nearest" }));
 }
+// 按過的按鈕不見了（存好、刪掉之後）：游標回到面板上，鍵盤和 Esc 才接得下去
+const lost = new MutationObserver(() => { if (stack.at(-1) === box.value && document.activeElement === document.body) box.value.focus({ preventScroll: true }); });
 let back;
 onMounted(() => {
   back = document.activeElement;
+  lost.observe(box.value, { childList: true, subtree: true });
   stack.push(box.value);
   cover();
   box.value.focus();
   if (vv) { follow(); vv.addEventListener("resize", follow); vv.addEventListener("scroll", follow); }
 });
 onBeforeUnmount(() => {
+  lost.disconnect();
   vv?.removeEventListener("resize", follow);
   vv?.removeEventListener("scroll", follow);
   stack.splice(stack.indexOf(box.value), 1);
