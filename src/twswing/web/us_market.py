@@ -211,7 +211,7 @@ def save(engine, bars: pd.DataFrame, res: dict, universe: list[dict], names: dic
     dash["adr"] = us_board.adr_view(bars[bars["date"] == session].set_index("stock_id")["close"], fx and fx["close"],
                                     tw_closes(engine, session))
     dash["rates"] = rates
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
     dash["computed_at"] = now
     dash["missing"], dash["suspect"] = res["missing"], res["suspect"]
     db.set_kv(engine, "us_screener", db_clean(res["screener"]))
@@ -258,7 +258,7 @@ def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, 
     cover = sum(t in got and size[t] >= 200 for t in sp) / max(1, len(sp))
     if "SPY" not in got or "QQQ" not in got or cover < MIN_COVER:
         print(f"美股市場頁沒更新：{session} 只抓到標普 500 裡的 {cover:.0%}，網站留著上一次的")
-        db.set_kv(engine, "us_market_error", {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        db.set_kv(engine, "us_market_error", {"at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
                                               "date": session, "cover": round(cover, 3)})
         return 1
     rates = old_rates = (db.get_kv(engine, "us_dashboard", None) or {}).get("rates")
@@ -298,7 +298,7 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         print_error(exc)
         try:
-            db.set_kv(db.get_engine(), "us_market_error", {"at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+            db.set_kv(db.get_engine(), "us_market_error", {"at": datetime.now(timezone.utc).isoformat(timespec="milliseconds")})
         except Exception:  # noqa: BLE001
             pass
         return 1
