@@ -554,7 +554,7 @@
     "commit": null,
     "files": {
       "src/twswing/web/paper.py": "f3e27f0e1b4dc57293cc116c2283fd4ba2ac58e2d7f0959fea2e61eac626322d",
-      "src/twswing/web/daily.py": "5891c751402318617b860b99bbc8b626f0bdf5fe1bfa68c48eafa1d2c8382e43"
+      "src/twswing/web/daily.py": "abb04035e4b00ea9be8f354b7ce4b388ad69c7fd119478fb9deb817842dce232"
     }
   },
   "judge_lock": {
