@@ -599,6 +599,16 @@ class Engine:
                 continue
             if kind in ("split", "capital_reduction") or ratio < self.SPLIT_RATIO or ratio > 1:
                 shares = int(round(pos.shares / ratio))
+                if shares == 0:
+                    # 剩不到 1 股：照前一天收盤折成現金、結束這個部位（不收費用，總價值不變）
+                    value = pos.shares * before
+                    state.cash += value
+                    trades.append(Trade(self.book.dates[i], sid, "sell", pos.shares, before,
+                                        f"分割或減資後剩不到 1 股：{pos.shares:,} 股折成現金",
+                                        value - pos.shares * pos.entry_price, 0.0, self.label))
+                    del state.positions[sid]
+                    state.pending = [o for o in state.pending if not (o.sid == sid and o.side == "sell")]
+                    continue
                 trades.append(Trade(self.book.dates[i], sid, "split", shares - pos.shares, after,
                                     f"分割或減資：{pos.shares:,} 股變成 {shares:,} 股", None, 0.0, self.label))
                 pos.entry_price *= pos.shares / shares
