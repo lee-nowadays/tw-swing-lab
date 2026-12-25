@@ -36,7 +36,7 @@ html.locked { overflow: hidden; }
 .hold .both { display: grid; gap: 6px; }
 .hold .both p { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
 .hold .both p.num { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
-.hold .both .split { height: 8px; border-radius: 4px; background: var(--warn); overflow: hidden; }
+.hold .both .split { height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; }
 .hold .both .split i { display: block; height: 100%; background: var(--accent); }
 .hold .stat i { display: block; color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
 .hold .stat b { font-size: var(--fs-title); line-height: 24px; font-weight: 600; }
