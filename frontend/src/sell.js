@@ -22,6 +22,21 @@ export const failText = (e) => (e.unsure ? e.message : `沒存成功：${e.messa
 // 一定要最新的：網址每次不同，api.js 和 service worker 才不會拿上次存的那份來回
 export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
 
+// 買進一定要有價：沒填的話後端會拿原本的均價算全部的股數，賺賠會差很多
+export const buyProblem = (entry, text = "成交價要填") => (entry.price == null ? text : "");
+
+// 改成 N 股：均價沒填就留網站上最新的（畫面可能是舊的，別台剛改過）
+export async function matchShares(id, shares, cost) {
+  const row = async () => (await readNow("/holdings")).find((h) => h.id === id);
+  const now = await row();
+  if (!now) throw new Error("這一檔已經不在持倉了");
+  const body = { shares, cost: cost ?? now.cost ?? null };
+  return sendOnce(() => api.put(`/holdings/${id}/match`, body), async () => {
+    const h = await row();
+    return h && h.shares === shares && Math.abs((h.cost ?? -1) - (body.cost ?? -1)) < 1e-4;
+  });
+}
+
 // 第七輪起網站不對 0050／00631L 出換檔、調回的單，賣出只記賺賠（不讀 settings.core_swap）
 // held：賣之前有幾股。回傳 { text, pnl, market, left }
 export async function recordSale({ holdingId, stockId, shares, price, soldOn, held }) {

@@ -16,7 +16,7 @@
     </div>
     <div class="fields">
       <NumField ref="sharesEl" v-model="add.shares" label="股數" unit="股" int :min="1" placeholder="例如 12000" />
-      <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" placeholder="可空白" />
+      <NumField v-model="add.cost" label="均價" :unit="addUs ? '美元' : '元'" :placeholder="same ? '加買要填' : '可空白'" />
       <DateField v-model="add.bought_on" label="買進日期" />
     </div>
     <p v-if="addSum" class="hint">{{ addSum }}</p>
@@ -124,7 +124,7 @@ import { todayTaipei } from "../when.js";
 import { shortDay } from "../dates.js";
 import { loadSettings, settings } from "../settings.js";
 import { trackEditing } from "../fields.js";
-import { addPnl, failText, readNow, sendOnce, undoSale } from "../sell.js";
+import { addPnl, buyProblem, failText, matchShares, readNow, sendOnce, undoSale } from "../sell.js";
 import { amounts, closeDays, gapsText, isUs, missingReason, moneyIn, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
@@ -287,12 +287,14 @@ function saveSame(how) {
   save(async () => {
     const a = add.value, h = same.value;
     if (how === "buy") {
+      msg.value = buyProblem({ price: a.cost }, "加買要填均價（這次的成交價），沒有存");
+      if (msg.value) return "";
       const had = (await readNow("/holdings")).find((x) => x.id === h.id)?.shares;
-      await sendOnce(() => api.post(`/holdings/${h.id}/entries`, { kind: "buy", date: a.bought_on || todayTaipei(), shares: a.shares, price: a.cost ?? null }),
+      await sendOnce(() => api.post(`/holdings/${h.id}/entries`, { kind: "buy", date: a.bought_on || todayTaipei(), shares: a.shares, price: a.cost }),
         async () => (await readNow("/holdings")).find((x) => x.id === h.id)?.shares === had + a.shares);
       return `${h.stock_id} 加買 ${sharesText(a.shares)}，記好了。`;
     }
-    await api.put(`/holdings/${h.id}/match`, { shares: a.shares, cost: a.cost ?? h.cost ?? null });
+    await matchShares(h.id, a.shares, a.cost);
     return `${h.stock_id} 改成 ${sharesText(a.shares)}，存好了。`;
   });
 }

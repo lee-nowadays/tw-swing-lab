@@ -113,7 +113,7 @@ import { api, money, price } from "../api.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { isUs, moneyIn, sharesText } from "../holdings.js";
-import { failText, readNow, recordSale, sendOnce } from "../sell.js";
+import { buyProblem, failText, readNow, recordSale, sendOnce } from "../sell.js";
 import { todayTaipei } from "../when.js";
 
 const props = defineProps({ holding: { type: Object, required: true } });
@@ -228,7 +228,7 @@ const addEntry = (kind, x) => {
   return run(kind === "buy" ? "" : "entry", body, async () => {
     need(x.date, "日期要填");
     if (h.shares) need(x.shares > 0, "股數要填");
-    if (kind === "buy") need(x.price != null, "成交價要填");
+    if (kind === "buy") need(!buyProblem(x), buyProblem(x));
     if (h.amount) need(x.amount > 0, "金額要填");
     const had = ready.value && new Set(entries.value.map((e) => e.id));
     take(await sendOnce(() => api.post(path, body), async () => {
@@ -261,6 +261,7 @@ function startEdit(e) {
 }
 const saveEdit = (e) => run("edit", draft.value, async () => {
   need(draft.value.date, "日期要填");
+  if (e.kind === "buy") need(!buyProblem(draft.value), buyProblem(draft.value));
   const was = sum.value ? nowText(sum.value) : "";
   take(await api.put(`${path}/${e.id}`, draft.value));
   editId.value = null;
