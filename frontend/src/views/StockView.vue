@@ -173,7 +173,7 @@ import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import StockPicker from "../components/StockPicker.vue";
-import { amounts, sharesText, signedMoney } from "../holdings.js";
+import { ofStock, sharesText, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
@@ -206,12 +206,8 @@ const mine = computed(() => {
   const rows = held.value.filter((h) => String(h.stock_id).toUpperCase() === String(id.value).toUpperCase());
   if (!rows.length || !D.value) return null;
   const close = lastBar.value?.raw ?? rows[0].close;
-  const shares = rows.reduce((s, h) => s + h.shares, 0);
-  const withCost = rows.filter((h) => h.cost != null);
-  const cs = withCost.reduce((s, h) => s + h.shares, 0);
-  const cost = cs ? withCost.reduce((s, h) => s + h.cost * h.shares, 0) / cs : null;
-  const a = amounts({ stock_id: id.value, shares, cost, close }, settings.fee_discount);
-  return { shares, cost, value: a.value ?? 0, pnl: a.pnl, ret: a.ret };
+  const a = ofStock(rows, close, settings.fee_discount);
+  return { ...a, value: a.value ?? 0 };
 });
 
 const loading = ref(false);
