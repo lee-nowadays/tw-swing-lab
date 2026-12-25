@@ -688,7 +688,7 @@ def build_freshness(engine, holidays: set[str], pending: dict, notes: list[str],
         "expected": expected,
         "complete": prices is not None and prices["date"] not in pending and prices["date"] >= expected,
         "incomplete_days": sorted(pending),
-        "last_run": {k: lr.get(k) for k in ("date", "at", "source", "rows")} if lr else None,
+        "last_run": {k: lr.get(k) for k in ("date", "at", "source", "rows", "complete")} if lr else None,
         "notes": list(notes),
         "datasets": {
             "prices": prices,

@@ -398,6 +398,21 @@ def test_signature_header_is_the_current_standard(site, monkeypatch):
     assert "crypto-key" not in auth
 
 
+# ---------- 新鮮度 ----------
+
+def test_freshness_says_whether_the_last_run_finished(site, monkeypatch):
+    get = client(site, monkeypatch)
+    site.run("2026-12-18T18:30:00")
+    assert get("/api/freshness")["last_run"]["complete"] is True
+
+    def compute(eng, day, step_accounts=True, errors=None, refetch_since=None):
+        errors.append("模擬帳戶沒更新")
+        return site.compute(eng, day)
+    monkeypatch.setattr(daily, "compute_and_store", compute)
+    assert site.run("2026-12-21T18:30:00")[0] == 1
+    assert get("/api/freshness")["last_run"]["complete"] is False
+
+
 # ---------- 流程檔 ----------
 
 def test_piped_python_steps_fail_when_python_fails():
