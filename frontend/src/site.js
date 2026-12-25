@@ -127,10 +127,11 @@ export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
 
 // 只列要你看、要你決定的事；網站不對你的真錢出買賣卡，所以這裡不會有「買幾檔、賣幾檔」。
 export function todayTodo({ ready = true, registerKind = null, legacyNote = "", forwardNeeds = 0, paused = false,
-  stale = false } = {}) {
+  stale = false, mine = [] } = {}) {
   const items = [];
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
+  items.push(...mine); // 持倉裡要看一下的（look.js holdingTodos）：分割還沒登記、碰到自己設的停損價
   if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
   if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項等你看` });
   const n = items.length;

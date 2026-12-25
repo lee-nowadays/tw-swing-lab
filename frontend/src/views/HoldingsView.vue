@@ -24,6 +24,7 @@
             <div v-for="x in look" :key="`${x.h.id}${x.kind}`">
               <div><p><b>{{ x.h.stock_id }}</b> {{ x.h.name }}</p><p class="warn">{{ x.text }}</p></div>
               <template v-if="x.kind === 'stop'"><NButton :aria-label="`改 ${label(x.h)}`" @click="openStock(x.h, true)">改</NButton><NButton :aria-label="`清掉 ${label(x.h)}`" @click="clearStop(x.h)">清掉</NButton></template>
+              <NButton v-if="x.kind === 'split'" :aria-label="`${splitAct(x.h)} ${label(x.h)}`" @click="recordSplit(x.h)">{{ splitAct(x.h) }}</NButton>
               <NButton v-if="x.kind === 'cost'" :aria-label="`補均價 ${label(x.h)}`" @click="record({ kind: 'match', stock: x.h })">補均價</NButton>
             </div>
           </section>
@@ -34,15 +35,16 @@
             <div v-for="{ h, a } in lines" :key="h.id" class="stock">
               <button :id="`h${h.id}`" type="button" class="see" @click="openStock(h)">
                 <span class="id"><b>{{ h.stock_id }}</b><span>{{ h.name }}</span></span>
-                <span class="pnl r num"><i class="lab">賺賠</i><span :class="sign(a.ret)">{{ a.pnlText }}</span></span>
+                <span class="pnl r num"><i class="lab">賺賠</i><span :class="sign(h.split ? null : a.ret)">{{ a.pnlText }}</span></span>
                 <span class="mid"><span class="val num"><i class="lab">市值</i>{{ a.valueText }}</span><span v-if="stopHit(h)" class="flag warn">已到停損價</span></span>
-                <span class="ret r num" :class="sign(a.ret)">{{ pct(a.ret) }}</span>
+                <span class="ret r num" :class="sign(h.split ? null : a.ret)">{{ pct(a.ret) }}</span>
                 <span class="facts">
                   <span class="num"><i class="lab">股數</i>{{ sharesText(h.shares).replace(" 股", "") }}</span>
                   <span class="num"><i class="lab">均價</i><span :class="{ warn: h.cost == null }">{{ costText(h) }}</span></span>
                   <span class="num"><i class="lab">收盤</i><span :class="{ warn: h.close == null }">{{ h.close == null ? "還沒有" : price(h.close) }}</span></span>
                 </span>
-                <span v-if="olds.has(h.id)" class="old muted">{{ oldText(h) }}</span>
+                <span v-if="h.split" class="old warn">{{ splitShort(h) }}</span>
+                <span v-else-if="olds.has(h.id)" class="old muted">{{ oldText(h) }}</span>
               </button>
               <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記</button>
             </div>
@@ -110,6 +112,7 @@ import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { LATE, TAKING, capitalBack, changeCapital, draft, drafts, dropDrafts, filled, flow, halfKind, keyOf, start } from "../flow.js";
 import { closeDays, gapsText, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { splitAct, splitNote, splitShort } from "../look.js";
 import { useWide } from "../media.js";
 import { costText, doneText, label, records, stockLine, todos } from "../record.js";
 import { delHolding, failText, putStop } from "../sell.js";
@@ -182,6 +185,14 @@ function record(x) {
   hush();
   flowOpen.value = true;
 }
+// 登記分割：股數照比例先算好給人核對，不會自己存；算不準的開照券商改，不先填
+function recordSplit(h) {
+  if (flow.saving) { record(); return; }
+  const s = h.split;
+  if (s.shares) Object.assign(draft("split", h), { shares: s.shares, date: s.date });
+  record({ kind: s.shares ? "split" : "match", stock: h });
+  flow.note = splitNote(h);
+}
 // 還在存就把面板關掉：結果寫在下面那一條
 const shut = () => !wide.value && !flowOpen.value;
 watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`記好了：${label(d.stock)}　${doneText(d)}`); });
@@ -234,9 +245,14 @@ async function remove(h) {
 // 填到一半、面板開著的時候，後端醒來不要整頁重畫
 trackEditing(() => (flowOpen.value && !wide.value) || !!logOpen.value || !!openId.value || !!half());
 
-// 從別的頁面帶過來：?add=1 直接登記；?add=代號&shares=…&cost=… 先填好
+// 從別的頁面帶過來：?add=1 直接登記；?add=代號&shares=…&cost=… 先填好；?split=、?see= 是今天頁點過來的那一檔
 async function fromLink() {
-  const q = route.query;
+  const q = route.query, seen = book.row(Number(q.split || q.see));
+  if (seen) {
+    router.replace({ query: {} });
+    if (q.split && seen.split) recordSplit(seen); else openStock(seen);
+    return;
+  }
   if (!q.add) return;
   router.replace({ query: {} });
   if (q.add === "1") { record({ kind: "have" }); return; }

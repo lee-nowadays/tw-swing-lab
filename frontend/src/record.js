@@ -3,6 +3,7 @@ import { money, price, sign } from "./api.js";
 import { shortDay } from "./dates.js";
 import { amounts, isUs, missingReason, moneyIn, roundIn, sharesText, signedIn, signedMoney, stopHit, tradePnl } from "./holdings.js";
 import { KIND_NAME, dayOf } from "./ledger.js";
+import { splitText } from "./look.js";
 import { addDays } from "./when.js";
 
 // 每一種要記的事：按鈕上的字、問哪一檔、欄位標題
@@ -75,12 +76,13 @@ export function recentDays(today, lastClose) {
     ...(known && weekday !== yesterday ? [["上一個交易日", weekday]] : [])];
 }
 
-// 要看一下的事：碰到自己設的停損價、均價沒填、沒有收盤價
+// 要看一下的事：分割還沒登記、碰到自己設的停損價、均價沒填、沒有收盤價
 export const NO_COST = "均價還沒填，賺賠沒算";
 export const stopText = (h) => `已到你設的停損價 ${price(h.stop)}（收盤\u00a0${price(h.close)}）`;
 export const noClose = (h) => (missingReason(h) === "還沒有收盤價" ? "還沒有收盤價，有了會自動出現" : missingReason(h));
 export function todos(h) {
   const out = [];
+  if (h.split) out.push({ kind: "split", text: splitText(h) });
   if (stopHit(h)) out.push({ kind: "stop", text: stopText(h) });
   if (h.cost == null) out.push({ kind: "cost", text: NO_COST });
   if (h.close == null) out.push({ kind: "close", text: noClose(h) });
