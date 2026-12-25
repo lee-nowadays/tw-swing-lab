@@ -37,6 +37,8 @@ DEFAULT_CAPITAL = 1_000_000
 # 網站的「模擬組合」（daily.step_portfolios，跟 results/backtest.json 對照用）不改，照引擎預設。
 PAPER_COSTS = Costs(commission_discount=1.0, odd_lot_extra=0.002, odd_lot_separate_order=True)
 DEFAULT_MAIN = "half"  # 網站先顯示使用者自己的配法
+# 換檔時舊的那檔停牌沒賣掉，就先不買新的那檔（見 Engine）；只有模擬帳戶用，換上的日子記在帳本指紋（ledger_parts）
+HOLD_BUY_WHEN_SELL_BLOCKED = True
 SKIPPED_KEEP = 30  # 帳戶狀態裡留最近幾筆沒成交的單
 BENCHMARK = "hold0050"
 
@@ -174,7 +176,8 @@ def run_account(plan: Plan, ctx: Context, states: list[State], start: str | None
 
     skipped 有給的話，填入這段期間沒成交的單（日期、股票、原因、哪一份）。"""
     engines = [Engine(ctx.book, sleeve_strategy(kind, ctx), PAPER_COSTS, stop_mode=ctx.cfg.stop_mode, actions=actions,
-                      label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped, fixes=ctx.fixes)
+                      label=SLEEVE_NAMES.get(kind, kind), skip_capped=ctx.cfg.skip_if_stop_capped, fixes=ctx.fixes,
+                      hold_buy_when_sell_blocked=HOLD_BUY_WHEN_SELL_BLOCKED)
                for kind, _ in plan.parts]
     rebalance = ctx.cfg.rebalance if plan.rebalance == "config" else plan.rebalance
     if rebalance == "annual" and len(engines) > 1:
@@ -336,8 +339,9 @@ def same_as(by_account: dict[str, dict[str, float] | None], benchmark: str = BEN
 # ---------- 帳本欄位（web/paper.step 存進帳戶狀態） ----------
 
 def ledger_parts(ctx: Context, costs: Costs = PAPER_COSTS) -> dict:
-    """帳本指紋的組成：策略設定指紋＋模擬帳戶成本（N2）＋引擎修正開關（F1／F2／F6）。"""
-    return {"strategy": ctx.cfg.fingerprint(), "costs": asdict(costs), "engine_fixes": ctx.fixes.to_dict()}
+    """帳本指紋的組成：策略設定指紋＋模擬帳戶成本（N2）＋引擎修正開關（F1／F2／F6）＋賣不掉時先不買。"""
+    return {"strategy": ctx.cfg.fingerprint(), "costs": asdict(costs), "engine_fixes": ctx.fixes.to_dict(),
+            "hold_buy_when_sell_blocked": HOLD_BUY_WHEN_SELL_BLOCKED}
 
 
 def ledger_fingerprint(ctx: Context, costs: Costs = PAPER_COSTS) -> str:

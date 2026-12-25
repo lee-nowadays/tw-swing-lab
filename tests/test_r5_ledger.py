@@ -32,7 +32,7 @@ def test_fingerprint_covers_strategy_costs_and_fixes():
     assert a != cfg.fingerprint()  # 跟舊帳本（只有策略設定）的指紋不同 → 切換那天一定多一筆
     parts = sim.ledger_parts(fwd)
     assert parts == {"strategy": cfg.fingerprint(), "costs": dataclasses.asdict(sim.PAPER_COSTS),
-                     "engine_fixes": FORWARD_FIXES.to_dict()}
+                     "engine_fixes": FORWARD_FIXES.to_dict(), "hold_buy_when_sell_blocked": True}
 
 
 def test_switch_day_is_recorded_automatically():
