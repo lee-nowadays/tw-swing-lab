@@ -102,3 +102,8 @@ def test_second_run_for_the_same_day_finishes(run):
     assert not run(cut) and run.behind("2026-12-18") > 0
     assert run(whole) and run.behind("2026-12-18") == 0
     assert len(whole.asked) < 20  # 股價那一段不重抓
+
+
+def test_leveraged_etf_is_downloaded_with_the_benchmarks(run):
+    assert run(FakeFinMind("2026-12-18"))
+    assert run.days("00631L") == run.days("0050") == DAYS[:5]

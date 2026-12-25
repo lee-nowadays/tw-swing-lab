@@ -84,7 +84,7 @@ jobs:
       - name: 配法比較（網站「我的錢」選配法時看的數字）
         if: ${{ steps.have.outputs.ok == 'true' }}
         shell: bash
-        run: python -m twswing.research.allocations | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -m twswing.research.allocations --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 和 main 凍結的結果比較（1 月重新驗證，見 docs/revalidate-2027-01.md）
         if: ${{ steps.have.outputs.ok == 'true' && github.ref != 'refs/heads/main' }}

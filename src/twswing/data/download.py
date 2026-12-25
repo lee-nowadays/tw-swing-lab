@@ -23,7 +23,7 @@ from twswing.universe import is_common_stock, monthly_universe
 
 DEFAULT_DB = "data/twswing.sqlite"
 MARKET_PRIORITY = {"twse": 0, "tpex": 1, "emerging": 2}
-BENCHMARKS = ["TAIEX", "0050"]
+BENCHMARKS = ["TAIEX", "0050", "00631L"]
 # 每次往前多抓這麼多天，補上「加權指數已公布、個股還沒」時漏掉的那天，和事後更正的資料。請求數不變（一檔還是一次）
 OVERLAP_DAYS = 30
 # 減資一定伴隨停止交易換發新股，只需查詢曾停牌這麼多個交易日以上的股票
