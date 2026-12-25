@@ -41,11 +41,13 @@ export async function matchShares(id, shares, cost) {
 // held：賣之前有幾股。回傳 { text, pnl, market, left }
 export async function recordSale({ holdingId, stockId, shares, price, soldOn, held }) {
   const day = soldOn || todayTaipei();
+  // 賣出日期在對帳之前的，存好了股數也不會變：靠「多了一筆一樣的賣出紀錄」認，所以送之前先記下有哪幾筆
+  const had = await readNow("/trades").then((x) => new Set(x.map((t) => t.id)), () => null);
   const r = await sendOnce(() => api.post(`/holdings/${holdingId}/sell`, { shares: Number(shares), price: Number(price), sold_on: day }), async () => {
     const left = (await readNow("/holdings")).find((h) => h.id === holdingId)?.shares ?? 0;
-    if (left === held) return null;
-    if (left !== held - shares) throw new Error(); // 別台也改過，說不準
-    const t = (await readNow("/trades")).find((x) => x.stock_id === stockId && x.shares === shares && x.price === price && x.sold_on === day);
+    const t = (await readNow("/trades")).find((x) => !had?.has(x.id) && x.stock_id === stockId && x.shares === Number(shares) && x.price === Number(price) && x.sold_on === day);
+    if (left === held && !t) return null;
+    if (left !== held - shares && !(had && t)) throw new Error(); // 別台也改過，或分不出那筆是不是剛才的：說不準
     return t && { left, pnl: t.pnl, market: t.market };
   });
   const us = r.market === "us";
