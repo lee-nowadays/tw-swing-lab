@@ -51,9 +51,10 @@ def stock(e, sid: str) -> dict | None:
         peers.append(me)
     sym = db.read_df(e, select(db.us_symbols.c.name, db.us_symbols.c.en).where(db.us_symbols.c.stock_id == sid))
     name, en = (sym["name"].iloc[0] or "", sym["en"].iloc[0] or "") if not sym.empty else ("", "")
-    adr = next((a for a in (db.get_kv(e, "us_dashboard", None) or {}).get("adr") or [] if a["id"] == sid), None)
+    dash = db.get_kv(e, "us_dashboard", None) or {}
+    adr = next((a for a in dash.get("adr") or [] if a["id"] == sid), None) if dash.get("date") == day else None
     return {"id": sid, "name": name, "en": "" if en == name else en, "ind": ind, "date": day, "bars": bars, "metrics": me, "peers": peers,
-            "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "fresh": fresh(e, day)}
+            "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "adr_like": sid in uni.ADRS, "held_back": sid in (dash.get("suspect") or []), "fresh": fresh(e, day)}
 
 
 def last_closes(e, ids: list[str]) -> dict[str, dict]:

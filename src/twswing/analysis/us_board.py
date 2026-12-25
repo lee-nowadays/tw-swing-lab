@@ -2,7 +2,7 @@
 
 和台股頁同一套算法（週高點、相對強弱、Beta、爆量），差在：
 - 價格、均線、一年高點用收盤價（分割還原、不還原股息），和 QQQ 200 日線規則、券商看到的圖同一個口徑
-- 報酬、相對強弱、Beta、波動用含股息的還原價
+- 最近一天的漲跌也用收盤價（除息日才會和旁邊的價格、券商一樣）；5 日以上的報酬、相對強弱、Beta、波動用含股息的還原價
 - 市場寬度只算標普 500「現在」的成分股：以前的日子也用現在這份名單，被剔除的公司不在裡面，過去會偏樂觀一點
 這些都是資訊，不是買賣訊號：美股個股的進場型態回測都輸給直接買 SPY（docs 的美股研究）。
 """
@@ -22,6 +22,8 @@ PERIODS = (60, 120, 250)
 JUMP = (0.6, 1.7)     # 一天跌超過四成、漲超過七成：多半是分割但以前的價格沒跟著改（和 us_daily 同一條線）
 JUMP_DAYS = 5         # 幾個交易日內跳過的先不列；連續幾天都是新價格就當真
 INDEX_LINES = ("SPY", "RSP", "QQQ", "IWM")
+GAP = (0.15, 0.4)     # 收盤價和還原價同一天的漲跌差太多：最近幾天差 15%、更早差 40% 以上（特別股息很少到這麼大）
+MIN_OBS = 15          # 日均成交、波動至少要有幾天
 SPIKE = 2.0           # 今天成交值是平常幾倍以上算爆量
 
 
@@ -35,11 +37,20 @@ def trading_days(bars: pd.DataFrame, session: str) -> pd.Index:
     return pd.Index(sorted(d.unique()), name="date")
 
 
-def suspicious(C: pd.DataFrame) -> list[str]:
-    """最近幾天跳了一大段的：分不出是分割沒還原還是真的大跌大漲，先不列進任何數字。"""
-    move = (C / C.ffill().shift(1)).iloc[-JUMP_DAYS:]
-    bad = (move < JUMP[0]) | (move > JUMP[1])
-    return sorted(bad.columns[bad.any()])
+def suspicious(C: pd.DataFrame, A: pd.DataFrame | None = None, split: pd.DataFrame | None = None) -> list[str]:
+    """分割還沒還原好的，先不列進任何數字。三種看法：最近幾天跳了一大段（分不出是分割還是真的大跌大漲）；
+    收盤價和還原價同一天的漲跌差很多（只改了一半）；Yahoo 說那天分割、股價也真的照那個比例跳（以前的價格沒改）。"""
+    m = C / C.ffill().shift(1)
+    late = m.iloc[-JUMP_DAYS:]
+    bad = ((late < JUMP[0]) | (late > JUMP[1])).any()
+    if A is not None:
+        diff = (m - A / A.ffill().shift(1)).abs()
+        bad |= (diff.iloc[-JUMP_DAYS:] > GAP[0]).any() | (diff > GAP[1]).any()
+    if split is not None:
+        k = split.reindex(index=C.index, columns=C.columns)
+        real = (k > 0) & ((k - 1).abs() > 0.2)
+        bad |= (real & ((m * k - 1).abs() < 0.12)).any()
+    return sorted(bad.index[bad])
 
 
 def _pct(s, i, k=1):
@@ -58,7 +69,7 @@ def compute(bars: pd.DataFrame, universe: list[dict], session: str, names: dict[
     bars = bars[bars["stock_id"].isin(want)]
     C_all = wide(bars, "close", days)
     fresh = C_all.iloc[-1].notna()
-    odd = [i for i in suspicious(C_all) if fresh.get(i)]
+    odd = [i for i in suspicious(C_all, wide(bars, "adj_close", days), wide(bars, "split", days) if "split" in bars else None) if fresh.get(i)]
     if "SPY" in odd:
         raise ValueError("SPY 的價格一天跳了一大段，先不更新")
     used = [i for i in dict.fromkeys(want) if fresh.get(i, False) and i not in odd]
@@ -75,16 +86,18 @@ def compute(bars: pd.DataFrame, universe: list[dict], session: str, names: dict[
     def ret(k):
         return Af.iloc[-1] / Af.iloc[-1 - k] - 1 if len(Af) > k else pd.Series(np.nan, index=used)
 
-    R = {k: ret(k) for k in (1, 5, 20, 60, 120, 250)}
+    R = {k: ret(k) for k in (5, 20, 60, 120, 250)}
+    R[1] = Cf.iloc[-1] / Cf.iloc[-2] - 1 if len(Cf) > 1 else pd.Series(np.nan, index=used)
     closes = {i: C[i].dropna().to_numpy() for i in used}
     ma_last = {n: pd.Series({i: v[-n:].mean() if len(v) >= n else np.nan for i, v in closes.items()}, dtype=float)
                for n in (20, 50, 200)}
     dist = {n: Cf.iloc[-1] / ma_last[n] - 1 for n in ma_last}
     hi, lo = high_52w(C), -high_52w(-C)
-    to20 = TO.iloc[-20:].mean()
+    to20 = (C * V).iloc[-20:]  # 剛上市的只平均上市之後的日子，不滿 15 天不算
+    to20 = to20.mean().where(to20.count() >= MIN_OBS)
     spike = TO.iloc[-1] / usual_turnover(TO, C)
     lr = np.log(A / A.shift(1))
-    vol20 = lr.iloc[-20:].std() * np.sqrt(252)
+    vol20 = (lr.iloc[-20:].std() * np.sqrt(252)).where(lr.iloc[-20:].count() >= MIN_OBS)
     spy_ret = ret1["SPY"]
     beta, corr = _beta(ret1, spy_ret), _corr(ret1, spy_ret)
     mom = Af.iloc[-6] / Af.iloc[-127] - 1 if len(Af) > 127 else pd.Series(np.nan, index=used)
@@ -106,6 +119,7 @@ def compute(bars: pd.DataFrame, universe: list[dict], session: str, names: dict[
     dash["movers"] = {"up": [row(i) for i in day.nlargest(10).index], "down": [row(i) for i in day.nsmallest(10).index],
                       "spikes": [row(i) for i in hot.sort_values(ascending=False).head(15).index],
                       "turnover_top": [row(i) for i in TO[stocks].iloc[-1].nlargest(15).index]}
+    dash["volume_x"] = r(spike[sp].median(), 2)  # 今天大家的成交值是平常幾倍：提早收盤的日子會很低
     m = mom[stocks].dropna()
     top = m[m >= m.quantile(0.9)].sort_values(ascending=False) if len(m) else m
     dash["leaders"] = {"n": len(top), "mix": {k: int(v) for k, v in pd.Series([ind[i] for i in top.index], dtype=object).value_counts().items()},
@@ -137,7 +151,8 @@ def _line(c: pd.Series, a: pd.Series) -> dict:
             "dist200": r((c.iloc[-1] / ma.iloc[-1] - 1) * 100, 2), "dist50": r((c.iloc[-1] / c.iloc[-50:].mean() - 1) * 100, 2),
             "dd": series((c / c.rolling(252, min_periods=1).max() - 1) * 100, 1),
             "vol20": r(lr.iloc[-20:].std() * np.sqrt(252) * 100, 1),
-            **{f"ret{k}": r((a.iloc[-1] / a.iloc[-1 - k] - 1) * 100, 2) if len(a) > k else None for k in (1, 5, 20, 60, 250)}}
+            "ret1": r((c.iloc[-1] / c.iloc[-2] - 1) * 100, 2) if len(c) > 1 else None,
+            **{f"ret{k}": r((a.iloc[-1] / a.iloc[-1 - k] - 1) * 100, 2) if len(a) > k else None for k in (5, 20, 60, 250)}}
 
 
 def _perf(Af: pd.DataFrame, k: int) -> dict:

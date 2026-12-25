@@ -82,7 +82,7 @@
 
 <script setup>
 import { NButton } from "naive-ui";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { explain } from "../explain.js";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
@@ -124,6 +124,7 @@ function loadThrough() {
   api.get("/etf-lookthrough").then((r) => { lt.value = r; }).catch(() => { ltFailed.value = true; });
 }
 onMounted(() => { loadSettings(); load(); });
+watch(() => market.cur, load); // 換另一邊時重讀：剛才那一邊讀不到的說明不能留著
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
 
 // 同一檔分好幾筆登記的，合成一列

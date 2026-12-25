@@ -4,20 +4,25 @@
     <div class="sw" role="group" aria-label="看台股還是美股">
       <button v-for="[k, name] in MARKETS" :key="k" type="button" :aria-pressed="market.cur === k" @click="go(k)">{{ name }}</button>
     </div>
-    <span class="note">{{ moneyNote(market.cur) }}</span>
+    <span class="note" role="status">{{ note || moneyNote(market.cur) }}</span>
   </div>
 </template>
 
 <script setup>
+import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { MARKETS, market, moneyNote, pathFor, setMarket } from "../market.js";
 
 const route = useRoute(), router = useRouter();
-function go(m) {
+const note = ref("");
+const nameOf = (m) => MARKETS.find(([k]) => k === m)[1];
+// 換到另一個網址的，等那一頁真的打開才換（main.js afterEach）：上面寫美元、下面還是台股的數字最容易看錯
+async function go(m) {
   if (m === market.cur) return;
-  setMarket(m);
   const to = pathFor(route.path, m);
-  if (to) router.push(to); else window.scrollTo(0, 0);
+  if (!to) { setMarket(m); window.scrollTo(0, 0); return; }
+  note.value = `正在換到${nameOf(m)}…`;
+  try { await router.push(to); note.value = ""; } catch { note.value = `連不上，還在看${nameOf(market.cur)}`; setTimeout(() => { note.value = ""; }, 4000); }
 }
 </script>
 

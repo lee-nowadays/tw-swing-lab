@@ -1,8 +1,9 @@
 // 台股／美股開關和美股頁用到的字
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
-import { adrText, change, leverOf, leverText, spread, usBetaText, usHeadline, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -65,4 +66,23 @@ test("個股的一句話", () => {
   assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "趨勢偏弱");
   assert.match(usTrend({ d50: 2, d200: null, h52: null }).word, /算不出/);
   assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /關係弱/);
+});
+
+test("標普 500 的指數還沒更新到那天：用同一天的 SPY，不拿前一天的", () => {
+  const d = { date: "2026-12-24", indexes: { "^GSPC": { date: "2026-12-23", ret1: 0.8 } }, lines: { SPY: { ret1: 0.7 } } };
+  assert.equal(spDay(d), 0.7);
+  assert.equal(spDay({ ...d, indexes: { "^GSPC": { date: "2026-12-24", ret1: 0.71 } } }), 0.71);
+  assert.equal(spDay(null), null);
+});
+
+test("提早收盤的日子講一聲；均線位置只說在哪一邊；RS 的說法對得上數字", () => {
+  assert.match(quietText(0.3, "2026-12-24"), /12\/24.*0\.3 倍/); assert.equal(quietText(0.9, "2026-12-23"), ""); assert.equal(quietText(null), "");
+  assert.equal(placeText(-15.2, 3), "收盤在 50 日線下 15.2%、200 日線上 3.0%");
+  assert.equal(placeText(null, null), "還沒有均線資料");
+  assert.match(usRsText(7), /九成的大型股弱/); assert.match(usRsText(20), /七成的大型股弱/); assert.match(usRsText(null, true), /ADR 不排/);
+});
+
+test("換另一邊的網址要等那一頁打開才換幣別", () => {
+  const bar = readFileSync(new URL("../src/components/MarketBar.vue", import.meta.url), "utf-8");
+  assert.ok(bar.indexOf("if (!to) { setMarket(m)") > 0 && bar.match(/setMarket\(/g).length === 1);
 });

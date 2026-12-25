@@ -102,6 +102,11 @@
           <summary>這些美股規則怎麼做</summary>
           <p v-for="s in usHow" :key="s.id" class="muted"><strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。{{ s.note }}</p>
         </details>
+        <details class="card biases">
+          <summary>這些數字和標籤怎麼看</summary>
+          <p class="muted">每年平均：左邊是 2000 到 2021 年拿來找規則的那段，右邊是 2022 年以後拿來驗證的那段。報酬越高，最慘跌幅通常也越大。</p>
+          <p class="muted">規則＝網站每天照算的，不是對你真錢的建議；模擬實驗＝還在觀察，期滿檢查過才談；基準＝一直拿著不動，拿來比；移除＝不再使用，數字留著對照。波動度版＝市場晃得越厲害，就放越少錢。</p>
+        </details>
         <div v-if="usSeries.length" class="card">
           <div class="muted">QQQ（藍）與 200 日線（琥珀）</div>
           <LineChart :series="usSeries" :height="220" />

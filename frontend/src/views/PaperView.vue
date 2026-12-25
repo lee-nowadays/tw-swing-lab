@@ -1,6 +1,6 @@
 <template>
   <MeTabs />
-  <OnlyTw v-if="market.us" title="模擬帳戶">模擬帳戶現在只跑台股的規則，還沒有美股的帳戶。</OnlyTw>
+  <OnlyTw v-if="market.us" title="模擬帳戶">美股還沒有模擬帳戶。QLD 模擬實驗的進度在台股這一頁最下面的「前瞻檢查」。</OnlyTw>
   <Loading v-else-if="loading" />
   <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">

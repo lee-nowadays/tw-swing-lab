@@ -6,22 +6,24 @@
     <TabBar :value="tab" :tabs="tabs" aria-label="美股市場分頁" @update:value="go" />
     <header class="head">
       <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
-      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
-      <p class="muted">美股 {{ D.date }} 收盤・追蹤標普 500 和那斯達克 100 共 {{ N(D.n_stocks, 0) }} 檔</p>
+      <NButton v-if="tab !== 'about' && tab !== 'etf'" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
+      <p class="muted">美股 {{ md(D.date) }} 收盤</p>
     </header>
     <UsStale :date="D.date" :fresh="D.fresh" />
+
+    <p v-if="quiet && ['ov', 'br', 'mv'].includes(tab)" class="muted small quiet">{{ quiet }}</p>
 
     <section v-if="tab === 'ov'">
       <div class="tiles">
         <div v-for="x in idx" :key="x.id" class="tile"><div class="k">{{ x.name }}</div><div class="v">{{ N(x.close, 0) }}</div>
           <div class="d"><span :class="cls(x.ret1)">{{ S(x.ret1, 2) }}%</span>・離一年高點 {{ N(x.from_high, 1) }}%<template v-if="x.date !== D.date">・{{ md(x.date) }} 的</template></div></div>
-        <div v-if="vix" class="tile"><div class="k">VIX 恐慌指數</div><div class="v">{{ N(vix.close, 1) }}</div><div class="d">{{ VIX_WORD(vix.close) }}・比前一天 {{ S(vix.chg, 1) }}</div></div>
+        <div v-if="vix" class="tile"><div class="k">VIX 恐慌指數</div><div class="v">{{ N(vix.close, 1) }}</div><div class="d">{{ VIX_WORD(vix.close) }}・比前一天 {{ S(vix.chg, 1) }}<template v-if="vix.date !== D.date">・{{ md(vix.date) }} 的</template></div></div>
         <div class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div><div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
         <div class="tile more"><div class="k">上漲 / 下跌家數</div><div class="v"><span class="pos">{{ N(last(B.adv), 0) }}</span> / <span class="neg">{{ N(last(B.dec), 0) }}</span></div>
-          <div class="d">標普 500・上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%</div></div>
+          <div class="d">標普 500・上漲股票占成交值 {{ N(last(B.up_volume_pct), 0) }}%</div></div>
         <div class="tile more"><div class="k">一年新高 / 新低</div><div class="v">{{ N(last(B.new_high), 0) }} / {{ N(last(B.new_low), 0) }}</div><div class="d">標普 500，用收盤價算</div></div>
         <div v-if="R" class="tile more"><div class="k">美國 10 年公債殖利率</div><div class="v">{{ N(last(R.y10), 2) }}%</div><div class="d">{{ rateDay }}・一個月 {{ pp(change(R.y10, 20)) }}</div></div>
-        <div v-if="fx" class="tile more"><div class="k">美元兌台幣</div><div class="v">{{ N(fx.close, 2) }}</div><div class="d">一個月 {{ S(fx.ret20, 1) }}%（正的是台幣變便宜）</div></div>
+        <div v-if="fx" class="tile more"><div class="k">美元兌台幣</div><div class="v">{{ N(fx.close, 2) }}</div><div class="d">{{ md(fx.date) }}・一個月 {{ S(fx.ret20, 1) }}%（正的是台幣變便宜）</div></div>
       </div>
       <div class="card"><h3>大型股、一般股票、科技股、小型股</h3>
         <NTabs v-model:value="days" type="segment" size="small" class="opts"><NTab v-for="o in spans" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab></NTabs>
@@ -41,7 +43,7 @@
       <div v-if="D.adr.length" class="card"><h3>台灣公司的 ADR</h3>
         <p class="why">ADR 在美股晚上交易，台股白天收盤後的消息會先反映在這裡。換算價用 {{ fx ? `${md(fx.date)} 的匯率 ${N(fx.close, 2)}` : "匯率" }}。貴很多很常見，不代表台股隔天一定補漲。</p>
         <SortTable :cols="adrCols" :rows="D.adr" />
-        <p class="muted small">{{ adrText(D.adr.find((a) => a.id === "TSM")) }}。</p></div>
+        <p v-if="tsm" class="muted small">台積電 TSM：{{ adrText(tsm) }}。</p></div>
     </section>
 
     <section v-if="tab === 'br'">
@@ -72,23 +74,26 @@
 
     <section v-if="tab === 'sec'">
       <div class="card"><h3>11 大類股</h3>
-        <p class="why">報酬左邊是類股 ETF（大公司占得多），右邊是成分股的中位數；差很多代表是少數大公司在動。都含股息。點欄位名稱排序，點類股看裡面的股票。</p>
+        <p class="muted small">每格兩個數字：左邊是類股 ETF（大公司占得多），右邊是一般成分股（中位數）。</p>
+        <p class="why">兩邊差很多，代表是少數大公司在動。5 日以上含股息。點欄位名稱排序，點類股看裡面的股票。</p>
         <SortTable :cols="secCols" :rows="D.sectors" :sort="2" /></div>
       <div class="card"><h3>類股熱圖</h3><HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
 
     <section v-if="tab === 'mv'">
+      <p class="muted small quiet">成交值單位是億美元。</p>
       <p v-if="D.suspect.length" class="stale-line">{{ D.suspect.join("、") }} 一天漲跌太大，還在確認是不是股票分割，這幾天先不列。</p>
       <div class="grid2">
         <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.up" /></div>
         <div class="card"><h3>跌幅前 10</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.down" /></div>
         <div class="card"><h3>爆量</h3><p class="why">成交值是前 20 天平均的 2 倍以上、漲跌超過 3%。財報公布後常這樣。</p>
           <SortTable v-if="M.spikes.length" :cols="[...mvCols, { h: '量 / 20 日', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }]" :rows="M.spikes" :sort="4" />
-          <p v-else class="muted">今天沒有。</p></div>
+          <p v-else class="muted">{{ md(D.date) }} 沒有。</p></div>
         <div class="card"><h3>成交值前 15</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.turnover_top" /></div>
       </div>
       <div class="card"><h3>近半年漲最多的一成</h3>
-        <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還在 50 日線上。類股分布：{{ leaderMix }}。只是整理，不是買進名單：照強勢股輪動的做法回測過，2010 到 2021 年輸給直接買 SPY，2022 年後最多曾從高點跌掉 46%。</p>
+        <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還在 50 日線上。類股分布：{{ leaderMix }}。近半年不含最近一週。</p>
+        <p class="muted small">只是整理，不是買進名單：照強勢股輪動的做法回測過，2010 到 2021 年輸給直接買 SPY，2022 年後最多曾從高點跌掉 46%。</p>
         <SortTable :cols="[...mvCols, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }]" :rows="D.leaders.top" :sort="4" /></div>
     </section>
 
@@ -118,19 +123,20 @@
         <div v-if="fx" class="card"><h3>美元兌台幣</h3><p class="why">用台幣買美股，匯率也會影響賺賠：台幣變貴（線往下），換回台幣會少一點。</p>
           <LineBars :dates="fx.dates" :tfmt="(v) => N(v, 2)" :series="[{ n: '1 美元換台幣', c: 'var(--c1)', v: fx.v }]" />
           <p class="muted small">{{ md(fx.date) }}：1 美元約 NT${{ N(fx.close, 2) }}，是市場參考價，不是銀行或券商的成交價。</p></div>
-        <div v-if="vix" class="card"><h3>VIX 恐慌指數</h3><LineBars :dates="vix.dates" :refs="[20, 30]" :series="[{ n: 'VIX', c: 'var(--c2)', v: vix.v }]" /></div>
       </div>
     </section>
 
     <section v-if="tab === 'about'">
       <div class="card"><h3>這頁的資料</h3>
         <ul class="list">
+          <li>追蹤標普 500 和那斯達克 100 一共 {{ N(D.n_stocks, 0) }} 檔，加上常用 ETF 和四家台灣公司的 ADR。</li>
           <li>價格：Yahoo Finance，每天美股收盤後抓一次（台灣時間早上），不是即時。它是非官方的免費來源，偶爾會被擋；抓不到 95% 的成分股就不更新，留著上一次的並寫出日期。</li>
           <li>公債殖利率：美國財政部。成分股名單：維基百科的標普 500、那斯達克 100 成分股表。</li>
-          <li>價格、均線、一年高點用收盤價（股票分割有還原，股息沒有）；報酬、RS、Beta 用含股息的還原價。</li>
+          <li>價格、均線、一年高點用收盤價（股票分割有還原，股息沒有），1 日漲跌也是；5 日以上的報酬、RS、Beta 用含股息的還原價。</li>
           <li>市場寬度只算標普 500 現在的成分股，以前的日子也用現在這份名單，過去會偏樂觀一點。</li>
-          <li>類股照標普的 11 大分類。漲跌顏色照台股習慣：紅漲綠跌，和美國網站相反。</li>
-          <li v-if="D.missing.length">今天沒抓到收盤、先不列的：{{ D.missing.join("、") }}。</li>
+          <li>類股照標普的 11 大分類；只在那斯達克 100 的那幾檔用交易所自己的分類，可能差一點。漲跌顏色照台股習慣：紅漲綠跌，和美國網站相反。</li>
+          <li v-if="D.missing.length">沒抓到 {{ md(D.date) }} 收盤、先不列的：{{ D.missing.join("、") }}。</li>
+          <li v-for="n in D.fresh.notes" :key="n">{{ n }}。</li>
           <li>這頁沒有的：盤前盤後和即時報價、財報數字、分析師預估。前兩項還沒做，預估要付費。</li>
           <li>這頁的數字算好時間：{{ twTime(D.computed_at) }}（台灣時間）。</li>
         </ul></div>
@@ -155,7 +161,7 @@ import TabBar from "../components/market/TabBar.vue";
 import UsStale from "../components/market/UsStale.vue";
 import { getUsScreener } from "../components/market/data.js";
 import { N, S, cls, last, md } from "../components/market/fmt.js";
-import { VIX_WORD, adrText, change, curveWord, pp, spread, usHeadline } from "../us.js";
+import { VIX_WORD, adrText, change, curveWord, pp, quietText, spDay, spread, usHeadline } from "../us.js";
 
 const route = useRoute(), router = useRouter();
 const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["mv", "個股排行"], ["etf", "ETF"], ["rt", "利率和匯率"], ["about", "說明"]];
@@ -173,7 +179,8 @@ const B = computed(() => D.value.breadth), L = computed(() => D.value.lines), M 
 const X = computed(() => D.value.indexes);
 const idx = computed(() => ["^GSPC", "^IXIC", "^SOX", "^DJI"].filter((k) => X.value[k]).map((k) => ({ id: k, ...X.value[k] })));
 const vix = computed(() => X.value["^VIX"]), fx = computed(() => X.value["TWD=X"]);
-const headline = computed(() => usHeadline(X.value["^GSPC"]?.ret1 ?? L.value.SPY?.ret1, last(B.value.above50)));
+const headline = computed(() => usHeadline(spDay(D.value), last(B.value.above50)));
+const quiet = computed(() => quietText(D.value.volume_x, D.value.date)), tsm = computed(() => D.value.adr.find((a) => a.id === "TSM"));
 const spans = [["60", "近 3 個月"], ["120", "近半年"], ["250", "近一年"]];
 const days = ref("250");
 const P = computed(() => D.value.perf[days.value] || Object.values(D.value.perf).at(-1));
@@ -199,9 +206,9 @@ const secCols = [
 ];
 const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" };
 const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
-const toCol = { h: "成交值（億美元）", g: (x) => x.to, f: (v) => N(v, 1) };
-const adrCols = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "換算台股一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
-  { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }];
+const toCol = { h: "成交（億）", g: (x) => x.to, f: (v) => N(v, 1) };
+const adrCols = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
+  { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }];
 
 // ETF 分頁：從選股表挑出 ETF，照分類排
 const etfs = ref(null), etfErr = ref("");
@@ -223,5 +230,6 @@ const etfCols = [{ h: "ETF", l: 1, g: (x) => x.id, f: (v, x) => [[x.id, "nm"], [
 .head h1 { margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
 .perf { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }
+.quiet { margin: 0 0 10px; }
 .small { font-size: var(--fs-small); }
 </style>

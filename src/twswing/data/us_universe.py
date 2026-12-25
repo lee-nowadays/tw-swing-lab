@@ -155,11 +155,13 @@ def sane(rows: list[dict], before: list[dict]) -> bool:
         return False
     if sum(x["ind"] == "未分類" for x in rows) > 10:
         return False
-    for key, now in (("sp", sp), ("nd", nd)):
+    # 那斯達克 100 每年 12 月會一次換掉好幾檔，門檻放鬆一點，不然名單會永遠停在舊的
+    for key, now, keep in (("sp", sp, 0.93), ("nd", nd, 0.85)):
         was = {x["id"] for x in before if x[key]}
-        if was and len(was & now) < 0.93 * len(was):
+        if was and len(was & now) < keep * len(was):
             return False
-    return True
+    ind = {x["id"]: x["ind"] for x in before}
+    return sum(x["id"] in ind and ind[x["id"]] != x["ind"] for x in rows) <= 15  # 一次改很多檔的類股，多半是有人亂改
 
 
 def read_csv(path: Path = CSV_PATH) -> list[dict]:

@@ -5,7 +5,8 @@
   <div v-else class="mk show-why">
     <header class="head">
       <h1>美股選股</h1>
-      <p class="muted">美股 {{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔（標普 500、那斯達克 100、常用 ETF）・點股票看個股頁，點 ☆ 加自選</p>
+      <p class="muted">{{ md(S0.date) }} 收盤・標普 500、那斯達克 100、台灣 ADR 和常用 ETF，共 {{ N(S0.rows.length, 0) }} 檔</p>
+      <p class="muted">只是照數字排，不是買進名單。照強勢股、拉回這些做法回測過，沒有穩定贏過直接買 SPY。</p>
     </header>
     <UsStale :date="S0.date" :fresh="S0.fresh" />
     <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
@@ -30,8 +31,8 @@
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '200 日線']">
-      <p class="muted howto">這些篩選只是把數字排出來，不是買進建議。突破、拉回、跳空、強勢股這幾種美股個股做法，回測扣掉成本後都沒有穩定贏過直接買 SPY。</p>
-      <p class="muted howto">報酬含股息；均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。</p>
+      <p class="muted howto">回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
+      <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。</p>
     </Terms>
   </div>
 </template>
@@ -48,7 +49,7 @@ import TabBar from "../components/market/TabBar.vue";
 import UsStale from "../components/market/UsStale.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { getUsScreener, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
-import { N, S, cls } from "../components/market/fmt.js";
+import { N, S, cls, md } from "../components/market/fmt.js";
 
 const message = useMessage(), route = useRoute(), router = useRouter();
 const loading = ref(true), error = ref(""), S0 = ref(null);
@@ -64,7 +65,7 @@ const presets = [
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上，而且在 50 日線和 200 日線上：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離一年最高收盤 3% 以內，而且在 50 日線上。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
-  { k: "spike", n: "爆量", why: "今天成交值是前 20 天平均的 2 倍以上、漲跌超過 3%，常是財報或消息。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
+  { k: "spike", n: "爆量", why: "最近一天成交值是前 20 天平均的 2 倍以上、漲跌超過 3%，常是財報或消息。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "back", n: "強勢拉回", why: "在 200 日線上、近半年 RS 70 以上，但跌到 20 日線下。", f: (r) => r.rs >= 70 && r.d200 > 0 && r.d20 < 0, sort: "rs" },
   { k: "calm", n: "波動小", why: "年化波動 20% 以下，而且在 200 日線上。", f: (r) => r.vol != null && r.vol <= 20 && r.d200 > 0, sort: "vol", asc: true },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 15%。", f: (r) => r.r20 <= -15, sort: "r20", asc: true },
@@ -99,19 +100,26 @@ const rows = computed(() => {
 });
 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k });
-const cols = [
+const allColumns = [
   { h: "", l: true, g: (r) => r.id, f: (v) => (watch.ids.includes(v) ? "★" : "☆"), c: (v) => (watch.ids.includes(v) ? "on" : ""), aria: (r) => `${r.id} 加入或移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
   { h: "類股", l: true, s: true, g: (r) => r.ind, f: (v) => v, more: true },
-  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "今天 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
+  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
   { ...pc("r60", "60 日 %"), more: true }, { ...pc("r250", "一年 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" }, { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-  { h: "日均成交（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+  { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
 ];
-const sortCol = computed(() => cols.findIndex((c) => c.k === current.value.sort));
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
+// 手機一次只看得到四五欄：照哪一欄排的，就把那一欄放到收盤旁邊，不然看起來像亂排
+const cols = computed(() => {
+  const at = allColumns.findIndex((c) => c.k === current.value.sort);
+  if (!phone.value || at <= 4) return allColumns;
+  const rest = allColumns.filter((c, i) => i !== at);
+  return [...rest.slice(0, 4), { ...allColumns[at], more: false }, ...rest.slice(4)];
+});
+const sortCol = computed(() => cols.value.findIndex((c) => c.k === current.value.sort));
 const allCols = ref(false);
 </script>
 

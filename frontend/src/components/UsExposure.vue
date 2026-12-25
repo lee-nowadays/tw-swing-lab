@@ -3,15 +3,16 @@
   <UsStale v-if="scr" :date="scr.date" :fresh="scr.fresh" />
   <p v-else class="stale-line">讀不到美股選股資料，類股、Beta、波動先空著。</p>
   <div class="tiles">
-    <div class="tile"><div class="k">美股市值</div><div class="v">{{ total ? moneyIn(total, "US$") : "—" }}</div>
+    <div class="tile"><div class="k">美股市值</div><div class="v">{{ total ? `US$${N(total, 0)}` : "—" }}</div>
       <div class="d">{{ rows.length }} 檔<template v-if="total">・最大一檔占 {{ N(rows[0].w, 0) }}%</template></div></div>
     <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(t?.pnl)">{{ t?.ret == null ? "—" : signedMoney(t.pnl, "US$") }}</div>
-      <div class="d"><span v-if="t?.ret != null" :class="cls(t.ret)">{{ S(t.ret * 100, 1) }}%</span>{{ t ? gapsText(t) : "" }}（沒算匯率）</div></div>
+      <div class="d"><span v-if="t?.ret != null" :class="cls(t.ret)">{{ S(t.ret * 100, 1) }}%</span>（{{ gaps }}沒扣賣出費用、沒算匯率）</div></div>
     <div class="tile"><div class="k">標普 500 跌 10%，大約</div><div class="v">{{ beta.v == null ? "—" : signedMoney(-beta.v * covered * 0.1, "US$") }}</div>
       <div class="d">照各檔 Beta 估，合起來 {{ N(beta.v, 2) }}{{ lacking(beta) }}</div></div>
     <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ vol.v == null ? "—" : `${N(vol.v, 0)}%` }}</div>
       <div class="d">各檔波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(vol) }}</div></div>
-    <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? `${N(top3, 0)}%` : "—" }}</div></div>
+    <div v-if="rows.length > 3" class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? `${N(top3, 0)}%` : "—" }}</div>
+      <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
   </div>
   <div class="grid2">
     <div class="card"><h3>錢分在哪些類股</h3>
@@ -33,7 +34,7 @@ import SortTable from "./market/SortTable.vue";
 import UsStale from "./market/UsStale.vue";
 import { N, S, cls } from "./market/fmt.js";
 import { weighted } from "../exposure.js";
-import { gapsText, moneyIn, ofStock, signedMoney, totals } from "../holdings.js";
+import { gapsText, ofStock, signedMoney, totals } from "../holdings.js";
 import { stockLink } from "../market.js";
 import { leverOf } from "../us.js";
 
@@ -47,6 +48,7 @@ const rows = computed(() => {
   return out.map((x) => ({ ...x, w: x.value != null && sum ? (x.value / sum) * 100 : null })).sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 });
 const total = computed(() => rows.value.reduce((s, x) => s + (x.value || 0), 0));
+const gaps = computed(() => { const x = t.value ? gapsText(t.value).replace(/^（|）$/g, "") : ""; return x ? `${x}；` : ""; });
 const beta = computed(() => weighted(rows.value, (x) => x.beta)), vol = computed(() => weighted(rows.value, (x) => x.vol));
 // 有 Beta 的那幾檔的市值：沒有 Beta 的不能當成也會跟著跌一樣多
 const covered = computed(() => rows.value.reduce((s, x) => s + (x.beta != null ? x.value || 0 : 0), 0));
@@ -60,11 +62,13 @@ const sectors = computed(() => {
 const flags = computed(() => {
   const out = [];
   for (const x of rows.value) {
-    const nm = `${x.id} ${x.n}`.trim(), lev = leverOf(x.lev);
-    if (lev) out.push(`${nm} 是${lev} ETF，漲跌會放大，盤整時會耗損。`);
-    if (x.w >= 30 && !x.etf) out.push(`${nm} 占美股部位 ${N(x.w, 0)}%，一檔的漲跌就會左右整體。`);
-    if (x.d50 < 0 && x.d200 < 0) out.push(`${nm} 在 50 日和 200 日線下，趨勢偏弱。`);
-    if (x.h52 != null && x.h52 <= -30) out.push(`${nm} 離一年高點 ${N(x.h52, 0)}%。`);
+    // 一檔一條，全部寫在一起
+    const say = [];
+    if (leverOf(x.lev)) say.push(x.lev < 0 ? `${leverOf(x.lev)} ETF，指數漲它就跌，放久會耗損` : `${leverOf(x.lev)} ETF，漲跌會放大，盤整時會耗損`);
+    if (x.w >= 30 && !x.etf) say.push(`占美股部位 ${N(x.w, 0)}%，一檔的漲跌就會左右整體`);
+    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) say.push("在 50 日和 200 日線下，趨勢偏弱");
+    if (x.h52 != null && x.h52 <= -30) say.push(`離一年高點 ${N(x.h52, 0)}%`);
+    if (say.length) out.push(`${x.id}：${say.join("；")}。`);
   }
   const top = sectors.value.find((s) => s.ind !== "ETF" && s.ind !== "沒有類股資料");
   if (top && top.w >= 50) out.push(`${top.ind}占 ${N(top.w, 0)}%，類股集中。`);

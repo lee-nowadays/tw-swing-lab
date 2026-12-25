@@ -26,6 +26,7 @@ from twswing.data import us_universe as uni
 
 HISTORY_DAYS = 800    # 日曆天：一年高點要 250 個交易日，再往回畫一年
 BATCH = 60
+MAX_SECONDS = 720     # 抓價格最多花這麼久，Yahoo 很慢時留時間把結果存下來
 MIN_COVER = 0.95      # 標普成分股當天有收盤的不到 95% 就不更新
 TREASURY = ("https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{y}/all"
             "?type=daily_treasury_yield_curve&field_tdr_date_value={y}&page&_format=csv")
@@ -45,47 +46,60 @@ def get_text(url: str) -> str:
 def download(tickers: list[str], start: str) -> pd.DataFrame:
     """yfinance 一次抓一批 → 長表（stock_id, date, close, adj_close, volume）。"""
     import yfinance as yf
-    raw = yf.download(tickers, start=start, auto_adjust=False, actions=False, progress=False, group_by="ticker", threads=4)
+    raw = yf.download(tickers, start=start, auto_adjust=False, actions=True, progress=False, group_by="ticker", threads=4)
     out = []
-    have = set(raw.columns.get_level_values(0)) if isinstance(raw.columns, pd.MultiIndex) else set()
+    if not isinstance(raw.columns, pd.MultiIndex):  # 只抓一檔時，有的版本欄位沒有代號那一層
+        raw = pd.concat({tickers[0]: raw}, axis=1) if len(tickers) == 1 and "Close" in raw else raw.iloc[:, :0]
+    have = set(raw.columns.get_level_values(0)) if len(raw.columns) else set()
     for t in tickers:
         if t not in have:
             continue
         df = raw[t].dropna(subset=["Close", "Adj Close"])
         df = df[df["Close"] > 0]
+        df = df[~df.index.duplicated(keep="last")]
         if df.empty:
             continue
         out.append(pd.DataFrame({"stock_id": t, "date": [d.strftime("%Y-%m-%d") for d in df.index],
                                  "close": df["Close"].to_numpy(float), "adj_close": df["Adj Close"].to_numpy(float),
-                                 "volume": df["Volume"].fillna(0).to_numpy(float)}))
+                                 "volume": df["Volume"].fillna(0).to_numpy(float),
+                                 "split": (df["Stock Splits"].fillna(0) if "Stock Splits" in df else df["Close"] * 0).to_numpy(float)}))
     return pd.concat(out, ignore_index=True) if out else pd.DataFrame(columns=["stock_id", "date", "close", "adj_close", "volume"])
 
 
-def fetch_bars(tickers: list[str], start: str, session: str, fetch=download, pause=time.sleep) -> pd.DataFrame:
-    """分批抓；沒有當天收盤的那幾檔最多再補兩次。一批失敗不影響其他批。"""
+def fetch_bars(tickers: list[str], start: str, session: str, fetch=download, pause=time.sleep,
+               counts: dict[str, int] | None = None) -> pd.DataFrame:
+    """分批抓；沒有當天收盤、或天數比上次少很多的那幾檔最多再補兩次。一批失敗不影響其他批。
+    counts：上次每一檔有幾天。補完還是短一大截的當成沒抓到，不拿殘缺的一段算均線、也不蓋掉存著的。"""
     got: dict[str, pd.DataFrame] = {}
+    counts, t0 = counts or {}, time.monotonic()
+
+    def short(t):
+        return len(got[t]) < 0.9 * counts.get(t, 0)
 
     def take(ids):
         for i in range(0, len(ids), BATCH):
+            if time.monotonic() - t0 > MAX_SECONDS:
+                return
             try:
-                with contextlib.redirect_stdout(io.StringIO()):  # yfinance 會把失敗的代號印出來
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):  # yfinance 會把失敗的代號印出來
                     df = fetch(ids[i:i + BATCH], start)
             except Exception:  # noqa: BLE001 訊息裡可能有代號，不印
                 continue
             for t, g in df.groupby("stock_id"):
-                if t not in got or g["date"].max() >= got[t]["date"].max():
+                if t not in got or (g["date"].max(), len(g)) >= (got[t]["date"].max(), len(got[t])):
                     got[t] = g
 
     def lacking():
-        return [t for t in tickers if t not in got or not (got[t]["date"] == session).any()]
+        return [t for t in tickers if t not in got or not (got[t]["date"] == session).any() or short(t)]
 
     take(tickers)
     for wait in (20, 60):
         left = lacking()
-        if not left:
+        if not left or time.monotonic() - t0 > MAX_SECONDS:
             break
         pause(wait)
         take(left)
+    got = {t: g for t, g in got.items() if not short(t)}
     if not got:
         return pd.DataFrame(columns=["stock_id", "date", "close", "adj_close", "volume"])
     df = pd.concat(got.values(), ignore_index=True)
@@ -110,14 +124,17 @@ def parse_rates(text: str) -> dict[str, dict]:
     return out
 
 
-def fetch_rates(session: str, get=get_text) -> dict | None:
+def fetch_rates(session: str, get=get_text, before: dict | None = None) -> dict | None:
+    """before：上次存的。抓回來的比它舊、或離 session 超過一週（例如今年那份回了維護頁，只剩去年的），就當沒抓到。"""
     y = int(session[:4])
     days: dict[str, dict] = {}
     for year in (y - 1, y):
         days.update(parse_rates(get(TREASURY.format(y=year))))
     days = {d: v for d, v in sorted(days.items()) if d <= session}
-    if not days:
-        return None
+    newest = max(days, default="")
+    limit = (date.fromisoformat(session) - timedelta(days=7)).isoformat()
+    if newest < max(limit, ((before or {}).get("dates") or [""])[-1]):
+        raise ValueError("殖利率停在比較早的日子")
     keep = list(days)[-us_board.SERIES_DAYS:]
     return {"dates": keep, **{k: [days[d][k] for d in keep] for k in RATE_COLS.values()}}
 
@@ -143,8 +160,8 @@ def own_tickers(engine) -> list[str]:
     from twswing.web import db
     held = list(db.read_df(engine, select(db.holdings.c.stock_id).distinct())["stock_id"])
     saved = db.get_kv(engine, "watchlists", None) or {}
-    watched = [x for g in saved.get("lists") or [] for x in g.get("ids") or []]
-    return sorted({str(s).upper() for s in [*held, *watched] if db.is_us(str(s))})
+    watched = [x for g in saved.get("lists") or [] for x in g.get("ids") or []] or db.get_kv(engine, "watchlist", []) or []
+    return sorted({str(s).upper().replace(".", "-") for s in [*held, *watched] if db.is_us(str(s))})  # BRK.B 在 Yahoo 是 BRK-B
 
 
 def tw_closes(engine, day: str) -> dict[str, tuple[str, float]]:
@@ -170,6 +187,10 @@ def save(engine, bars: pd.DataFrame, res: dict, universe: list[dict], names: dic
 
     from twswing.web import db
     keep = {*res["used"], *own}
+    counts = bars[bars["stock_id"].isin(keep)].groupby("stock_id").size()
+    # 這次沒抓好的留著上次的天數（慢慢減），明天才認得出又是殘缺的一段
+    was = {t: int(n * 0.97) for t, n in (db.get_kv(engine, "us_market_bars", None) or {}).items() if n > 20}
+    db.set_kv(engine, "us_market_bars", was | {t: int(n) for t, n in counts.items()})
     rows = []
     for t, g in bars[bars["stock_id"].isin(keep)].sort_values("date").groupby("stock_id"):
         g = g.iloc[-us_board.KEEP_BARS:]
@@ -209,7 +230,7 @@ def db_clean(x):
 
 def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, pause=time.sleep) -> int:
     from twswing.web import db
-    from twswing.web.us_daily import last_session, mask_private
+    from twswing.web.us_daily import last_session, mask_private, tickers_to_track
 
     engine = engine or db.get_engine()
     db.init_db(engine)
@@ -227,22 +248,27 @@ def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, 
     own = [t for t in own_tickers(engine) if t not in known]
     start = (date.fromisoformat(session) - timedelta(days=HISTORY_DAYS)).isoformat()
     t0 = time.monotonic()
-    bars = fetch_bars([*known, *own], start, session, fetch, pause)
+    bars = fetch_bars([*known, *own], start, session, fetch, pause, db.get_kv(engine, "us_market_bars", None))
     print(f"抓價格花了 {time.monotonic() - t0:.0f} 秒", flush=True)
 
     sp = [x["id"] for x in universe if x["sp"]]
     got = set(bars.loc[bars["date"] == session, "stock_id"])
-    cover = sum(t in got for t in sp) / max(1, len(sp))
+    # 有當天收盤、而且長到算得出 200 日線的才算（標普裡本來就有幾檔剛上市，95% 留得下）
+    size = bars.groupby("stock_id").size()
+    cover = sum(t in got and size[t] >= 200 for t in sp) / max(1, len(sp))
     if "SPY" not in got or "QQQ" not in got or cover < MIN_COVER:
         print(f"美股市場頁沒更新：{session} 只抓到標普 500 裡的 {cover:.0%}，網站留著上一次的")
         db.set_kv(engine, "us_market_error", {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                                               "date": session, "cover": round(cover, 3)})
         return 1
+    rates = old_rates = (db.get_kv(engine, "us_dashboard", None) or {}).get("rates")
     try:
-        rates = fetch_rates(session, get)
-    except Exception as exc:  # noqa: BLE001
-        rates = (db.get_kv(engine, "us_dashboard", None) or {}).get("rates")  # 留上次的，圖上寫得出是哪一天
+        rates = fetch_rates(session, get, old_rates)
+    except Exception as exc:  # noqa: BLE001 留上次的，圖上寫得出是哪一天
         notes.append(f"美國公債殖利率沒抓到（{type(exc).__name__}）")
+    late = [uni.INDEXES[t] for t in uni.INDEXES if t not in got]
+    if late:
+        notes.append(f"{'、'.join(late)} 還沒有 {session} 的數字，畫面上寫的是前一次的日期")
     names = names_for(universe)
     res = us_board.compute(bars, universe, session, names)
     if res["missing"]:
@@ -250,11 +276,13 @@ def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, 
     if res["suspect"]:
         notes.append(f"{'、'.join(res['suspect'])} 一天漲跌太大，確認是不是分割之前先不列")
     mine = bars[bars["stock_id"].isin(own)]
-    odd = us_board.suspicious(us_board.wide(mine, "close", us_board.trading_days(bars, session))) if len(mine) else []
+    days = us_board.trading_days(bars, session)
+    odd = us_board.suspicious(*(us_board.wide(mine, k, days) for k in ("close", "adj_close", "split") if k in mine)) if len(mine) else []
     lost = [t for t in own if t not in got or t in odd]
     if lost:
         notes.append(f"你登記或自選的有 {len(lost)} 檔沒抓到")
-    save(engine, bars, res, universe, names, [t for t in own if t not in odd], mask_private(notes, own), rates, session)
+    notes = mask_private(notes, [*tickers_to_track(engine), *own])
+    save(engine, bars, res, universe, names, [t for t in own if t not in odd], notes, rates, session)
     b = res["dashboard"]["breadth"]
     print(f"美股市場頁 {session}：{len(res['used'])} 檔，標普 500 有 {b['above200'][-1]}% 站上 200 日線")
     for n in notes:
