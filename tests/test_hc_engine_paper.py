@@ -126,3 +126,16 @@ def test_earliest_start_is_the_fixed_day_when_history_is_long_or_missing(tmp_pat
     with db.get_engine(f"sqlite:///{tmp_path / 'web.sqlite'}").begin() as conn:
         conn.execute(db.prices.delete().where(db.prices.c.date < DAYS[-50]))
     assert paper.view(eng)["config"]["earliest_start"] == paper.EARLIEST_START
+
+
+def test_accounts_do_not_open_before_the_chosen_day(tmp_path, prices, stocks):
+    # 網站落後幾天時選了開始日：補跑前面那幾天先不開帳戶，到選的那天才開
+    eng = _db(tmp_path, prices, stocks, _kept())
+    before, chosen, after = DAYS[-6], DAYS[-4], DAYS[-3]
+    paper.set_config(eng, capital=1_000_000, start_on=chosen, today=after)
+    daily.compute_and_store(eng, before)
+    assert _rows(eng) == {} and db.get_kv(eng, "paper_error") is None
+    daily.compute_and_store(eng, chosen)
+    assert len(_rows(eng)) == 5 and {r["started_on"] for r in _rows(eng).values()} == {chosen}
+    daily.compute_and_store(eng, after)
+    assert {(r["started_on"], r["updated_on"]) for r in _rows(eng).values()} == {(chosen, after)}

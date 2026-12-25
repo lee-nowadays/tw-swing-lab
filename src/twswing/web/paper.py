@@ -94,6 +94,9 @@ def step(engine, ctx: Context, day: str, ctx_for=None, ctx_long=None) -> list[st
     # 新的一輪有選開始日期（使用者 12/22）：新帳戶從那天（或之後第一個交易日）開始重算到 day，
     # 那段期間的除權息也要一起讀（上面那段只讀到 since 之後）
     want = cfg.get("start_on")
+    if want and day < want and not rows:  # 網站落後、正在補前面的日子：還沒到選的那天，先不開帳戶
+        print(f"模擬帳戶：{day} 還沒到選的開始日 {want}，先不開", flush=True)
+        return []
     first_day, long = day, ctx
     if want and want < day and len(rows) < len(ids):
         long = ctx_long() if ctx_long is not None else ctx
