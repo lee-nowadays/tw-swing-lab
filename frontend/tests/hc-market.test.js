@@ -53,3 +53,14 @@ test("選股表還是前一天的：漲跌用這頁自己的股價算", () => {
   assert.deepEqual(metricsNow({ ...same, metrics: null }), {});
   assert.match(read("StockView"), /screener_date/);
 });
+
+// ---------- 選股條件 ----------
+test("全部欄位都空的一列，只會出現在「全部」", () => {
+  const src = read("ScreenView");
+  const body = src.slice(src.indexOf("const presets = ["), src.indexOf("\n];", src.indexOf("const presets = [")) + 3);
+  const presets = new Function("watch", `${body} return presets;`)({ ids: [] });
+  const row = Object.fromEntries(["r1", "r5", "r20", "h52", "d200", "rs", "ry", "ts", "f5", "lv5", "ssr", "mp5", "vr"].map((k) => [k, null]));
+  assert.deepEqual(presets.filter((p) => p.f({ id: "1101", ...row, d50: null })).map((p) => p.k), ["all"]);
+  assert.deepEqual(presets.filter((p) => p.f({ id: "1101", ...row, d50: 5 })).map((p) => p.k), ["all"]); // 上市不滿一年、在 50 日線上
+  assert.ok(presets.find((p) => p.k === "high").f({ ...row, h52: -2, d50: 5 }));
+});
