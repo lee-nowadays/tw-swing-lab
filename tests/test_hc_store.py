@@ -80,3 +80,37 @@ def test_mirror_follows_rows_removed_from_main(eng, tmp_path):
         conn.execute(db.corporate_actions.delete().where(db.corporate_actions.c.date == "2026-12-01"))
     db.sync_mirror(eng, mirror, "2026-01-01")
     assert saved_actions(mirror) == [("2330", "dividend", 9.0)]
+
+
+# ---------- 抓資料 ----------
+
+class Http(ts.FakeHttp):
+    """rows：上市行情多加幾列；fail：網址含這些字就抓不到；over：{網址片段: 回傳內容}。"""
+
+    def __init__(self, rows=(), fail=(), over=None):
+        super().__init__()
+        self.rows, self.fail, self.over = rows, fail, over or {}
+
+    def json(self, url):
+        if any(f in url for f in self.fail):
+            raise RuntimeError(f"抓不到 {url}")
+        for k, v in self.over.items():
+            if k in url:
+                return v
+        p = copy.deepcopy(super().json(url))
+        if "MI_INDEX" in url:
+            for t in p["tables"]:
+                if "證券代號" in (t.get("fields") or []):
+                    t["data"] += [list(r) for r in self.rows]
+        return p
+
+
+@pytest.mark.parametrize("url,label", [("TWT49U", "上市除權息"), ("exDailyQ", "上櫃除權息")])
+def test_exright_table_down_marks_day_incomplete(url, label):
+    d = s.fetch_exchange(DAY, {}, Http(fail=[url]))
+    assert d.missing == [label] and s.incomplete_reasons(d, None) == [f"{label}沒抓到"]
+    assert any("除權息資料失敗" in n for n in d.notes)
+
+
+def test_empty_exright_table_is_fine():
+    assert s.fetch_exchange(DAY, {}, Http()).missing == []  # 大部分日子沒有人除權息

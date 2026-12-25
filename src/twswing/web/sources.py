@@ -438,12 +438,16 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     revenue = pd.concat(rev, ignore_index=True) if rev else pd.DataFrame()
 
     exright = []
-    for url in (f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate={ymd}&endDate={ymd}",
-                f"https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate={slash}&endDate={slash}&id=&response=json"):
+    for label, url in (
+        ("上市除權息", f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?response=json&startDate={ymd}&endDate={ymd}"),
+        ("上櫃除權息",
+         f"https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate={slash}&endDate={slash}&id=&response=json"),
+    ):
         try:
             exright.append(parse_exright(http.json(url), day))
         except RuntimeError as exc:
             notes.append(f"除權息資料失敗：{exc}")
+            missing.append(label)  # 參考價推的代替不了這張表（除息當天常常不比價），標成不完整、之後重抓
     actions = pd.concat(exright, ignore_index=True) if exright else pd.DataFrame()
     # 除權息表沒列到的（減資、分割等），用參考價和前一天收盤的差判斷
     listed = set(actions["stock_id"]) if not actions.empty else set()
