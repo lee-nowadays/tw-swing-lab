@@ -31,3 +31,26 @@ with open("out/us_universe.csv", "w", encoding="utf-8", newline="") as f:
     f.write("# 成分股名單：維基百科「List of S&P 500 companies」「List of NASDAQ-100 companies」（CC BY-SA 4.0），由 twswing.data.us_universe 整理\n")
     w = csv.writer(f); w.writerow(["id", "en", "ind", "sp", "nd"])
     for r in sorted(rows, key=lambda r: r["id"]): w.writerow([r["id"], r["en"], r["ind"], int(r["sp"]), int(r["nd"])])
+
+# 季報：抓一次、量時間、對帳
+from twswing.web import us_fin as job
+from twswing.data import us_fin as F
+from concurrent.futures import ThreadPoolExecutor
+raws = {}
+def keep(t, c):
+    raws[t] = F.fetch_yahoo(t, c); return raws[t]
+print("fin", job.run(e, keep))
+by = us_pages.fins(e); sp = [x["id"] for x in rows if x["sp"]]
+print("沒有季報", [x["id"] for x in rows if x["id"] not in by])
+print("沒年增", [t for t in by if by[t]["yoy"] is None])
+print("外幣", {t: v["ccy"] for t, v in by.items() if v["ccy"] != "USD"})
+print("EPS 被清掉", {t: [q["end"] for q, r in zip(sorted((q for q in raws[t]["q"] if q["rev"] is not None or q["eps"] is not None), key=lambda q: q["end"])[-5:], by[t]["q"]) if r["eps"] is None and q["eps"] is not None] for t in by if by[t]["ccy"] == "USD" and any(r["eps"] is None and q["eps"] is not None for q, r in zip(sorted((q for q in raws[t]["q"] if q["rev"] is not None or q["eps"] is not None), key=lambda q: q["end"])[-5:], by[t]["q"]))})
+print("年增最多最少", sorted(((v["yoy"], t) for t, v in by.items() if v["yoy"] is not None))[:8], sorted(((v["yoy"], t) for t, v in by.items() if v["yoy"] is not None))[-14:])
+print("季底最舊", sorted((v["q"][-1]["end"], t) for t, v in by.items())[:14])
+def ccy(t):
+    try: return t, (yf.Ticker(t).info or {}).get("financialCurrency")
+    except Exception: return t, "err"
+with ThreadPoolExecutor(4) as ex: print("標普裡不是美元", [x for x in ex.map(ccy, sp) if x[1] != "USD"])
+for t in ("NVDA", "AAPL", "MSFT", "JPM", "WMT", "COST", "NKE", "MU", "TSLA", "TSM"): print(t, json.dumps(by.get(t)))
+print("fin kb", len(json.dumps(by)) // 1024)
+json.dump({"raw": raws, "by": by}, open(out / "fin.json", "w"))

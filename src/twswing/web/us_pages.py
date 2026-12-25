@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy import or_, func, select
 
 from twswing.analysis import us_board
@@ -24,9 +26,24 @@ def dashboard(e) -> dict | None:
     return {**d, "fresh": fresh(e, d["date"])} if d else None
 
 
+def fins(e) -> dict[str, dict]:
+    return (db.get_kv(e, "us_fin", None) or {}).get("by") or {}
+
+
+def recent(fin: dict | None, day: str) -> dict:
+    """選股表、同類股用的最近一季。季底離現在超過 200 天的（半年報一次、或很久沒抓到）不拿來比。"""
+    if not fin or (date.fromisoformat(day) - date.fromisoformat(fin["q"][-1]["end"])).days > 200:
+        return {"ry": None, "eps": None, "qe": None}
+    return {"ry": fin["yoy"], "eps": fin["q"][-1]["eps"], "qe": fin["q"][-1]["end"]}
+
+
 def screener(e) -> dict | None:
     s = db.get_kv(e, "us_screener", None)
-    return {**s, "fresh": fresh(e, s["date"])} if s else None
+    if not s:
+        return None
+    by, i = fins(e), s["cols"].index("id")
+    data = [[*r, *recent(by.get(r[i]), s["date"]).values()] for r in s["data"]]
+    return {**s, "cols": [*s["cols"], "ry", "eps", "qe"], "data": data, "fresh": fresh(e, s["date"])}
 
 
 def series(e, ids: list[str]) -> dict[str, dict]:
@@ -43,18 +60,20 @@ def stock(e, sid: str) -> dict | None:
     bars = us_board.detail_bars(got[sid], got.get("SPY"))
     scr = db.get_kv(e, "us_screener", None) or {}
     rows = screener_rows(scr) if scr else []
-    day = bars[-1]["d"]
+    day, by = bars[-1]["d"], fins(e)
     me = next((x for x in rows if x["id"] == sid), None) if scr.get("date") == day else None
     ind = me["ind"] if me else ""
     peers = sorted((x for x in rows if x["ind"] == ind), key=lambda x: -(x.get("to") or 0))[:30] if me else []
     if me and me not in peers:
         peers.append(me)
+    peers = [{**x, **recent(by.get(x["id"]), day)} for x in peers]
     sym = db.read_df(e, select(db.us_symbols.c.name, db.us_symbols.c.en).where(db.us_symbols.c.stock_id == sid))
     name, en = (sym["name"].iloc[0] or "", sym["en"].iloc[0] or "") if not sym.empty else ("", "")
     dash = db.get_kv(e, "us_dashboard", None) or {}
     adr = next((a for a in dash.get("adr") or [] if a["id"] == sid), None) if dash.get("date") == day else None
     return {"id": sid, "name": name, "en": "" if en == name else en, "ind": ind, "date": day, "bars": bars, "metrics": me, "peers": peers,
-            "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "adr_like": sid in uni.ADRS, "held_back": sid in (dash.get("suspect") or []), "fresh": fresh(e, day)}
+            "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "adr_like": sid in uni.ADRS, "held_back": sid in (dash.get("suspect") or []),
+            "fin": by.get(sid), "fresh": fresh(e, day)}
 
 
 def last_closes(e, ids: list[str]) -> dict[str, dict]:
