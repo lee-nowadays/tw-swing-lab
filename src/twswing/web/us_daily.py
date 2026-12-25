@@ -18,6 +18,8 @@ import logging
 import re
 
 import argparse
+import contextlib
+import io
 import sys
 import traceback
 from datetime import date, datetime, timedelta, timezone
@@ -34,6 +36,7 @@ NY = ZoneInfo("America/New_York")
 KEEP_DAYS = 760
 HISTORY_DAYS = 260  # 每次重算並存最近多少個交易日的燈號（給細節頁的走勢圖）
 BAND = 0.01
+RESCALED = 0.01  # 同一天的收盤和資料庫差超過 1%：股票分割後，來源把以前的價格都改過了
 TARGET_VOL = 0.30
 BASE = {
     "QQQ": "Invesco 那斯達克 100 ETF",
@@ -81,10 +84,11 @@ def fetch_yfinance(tickers: list[str], start: str) -> pd.DataFrame:
 
 
 def fetch_finmind(tickers: list[str], start: str) -> pd.DataFrame:
-    from twswing.data.finmind import FinMindClient
+    from twswing.data.finmind import BACKOFF_402_DAILY, FinMindClient
     from twswing.data.us import to_us_prices
 
-    client = FinMindClient(None, max_per_hour=250)  # 不帶金鑰：每小時 300 次，夠用
+    # 不帶金鑰：每小時 300 次，夠用。這個工作最多 20 分鐘，402 不能照預設等將近兩小時
+    client = FinMindClient(None, max_per_hour=250, backoff_402=BACKOFF_402_DAILY)
     out = []
     for t in tickers:
         df = client.fetch("USStockPrice", t, start_date=start)
@@ -105,12 +109,16 @@ def tickers_to_track(engine) -> list[str]:
     return list(BASE) + sorted({s.upper() for s in held if db.is_us(s)} - set(BASE))
 
 
+def full_start(session: str) -> str:
+    return (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat()
+
+
 def fetch_start(engine, tickers: list[str], session: str) -> str:
     """每檔從資料庫最後一天往前 10 天重抓（補修正過的資料）；沒有資料的從兩年前開始。"""
     p = db.us_prices
     have = db.read_df(engine, select(p.c.stock_id, func.max(p.c.date).label("d")).group_by(p.c.stock_id))
     last = dict(zip(have["stock_id"], have["d"]))
-    full = (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat()
+    full = full_start(session)
     starts = [(date.fromisoformat(last[t]) - timedelta(days=10)).isoformat() if t in last else full for t in tickers]
     return min(starts)
 
@@ -122,7 +130,7 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
     notes = []
     fetchers = fetchers or (("yfinance", fetch_yfinance), ("FinMind", fetch_finmind))
     best = (pd.DataFrame(), "")
-    for name, fn in fetchers:
+    for i, (name, fn) in enumerate(fetchers):
         try:
             df = fn(tickers, start)
         except Exception as exc:  # noqa: BLE001
@@ -130,11 +138,68 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
             continue
         has_qqq = not df.empty and ((df["stock_id"] == "QQQ") & (df["date"] == session)).any()
         if has_qqq:
-            return df, name, notes
+            df = refetch_rescaled(engine, df, fn, start, session)
+            return fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes), name, notes
         notes.append(f"{name} 還沒有 {session} 的 QQQ")
         if best[0].empty and not df.empty:
-            best = (df, name)
+            best = (refetch_rescaled(engine, df, fn, start, session), name)
     return best[0], best[1], mask_private(notes, tickers)
+
+
+def refetch_rescaled(engine, df: pd.DataFrame, fn, start: str, session: str) -> pd.DataFrame:
+    """股票分割後，來源會把以前的價格也改成新的比例，但平常只重抓最近 10 天：前面留著舊比例，均線就錯了。
+    重疊的日子收盤對不起來的那幾檔，整段（兩年）重抓；抓不到就這次先不存那一檔，下次再試。平常不多抓。"""
+    full = full_start(session)
+    if df.empty or start <= full:
+        return df
+    p = db.us_prices
+    old = db.read_df(engine, select(p.c.stock_id, p.c.date, p.c.close.label("was")).where(p.c.date >= start))
+    both = df.merge(old, on=["stock_id", "date"])
+    both = both[(both["close"] > 0) & (both["was"] > 0)]
+    moved = sorted(set(both.loc[(both["close"] / both["was"] - 1).abs() > RESCALED, "stock_id"]))
+    if not moved:
+        return df
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            whole = fn(moved, full)
+    except Exception:  # noqa: BLE001
+        whole = pd.DataFrame()
+    first = db.read_df(engine, select(p.c.stock_id, func.min(p.c.date).label("d")).where(p.c.stock_id.in_(moved))
+                       .group_by(p.c.stock_id))
+    # 要從資料庫最早那天附近開始才算整段（差幾天是假日），不然還是一半新、一半舊
+    need = {t: (max(date.fromisoformat(d), date.fromisoformat(full)) + timedelta(days=7)).isoformat()
+            for t, d in zip(first["stock_id"], first["d"])}
+    got = [] if whole.empty else [t for t, g in whole.groupby("stock_id") if t in need and g["date"].min() <= need[t]]
+    parts = [df[~df["stock_id"].isin(moved)]] + ([whole[whole["stock_id"].isin(got)]] if got else [])
+    return pd.concat(parts, ignore_index=True)
+
+
+def fill_missing(engine, df: pd.DataFrame, others, tickers: list[str], start: str, session: str,
+                 notes: list[str]) -> pd.DataFrame:
+    """有 QQQ、但少了幾檔當天的資料：只拿缺的去問下一個來源。還是沒有就留一句話，持股只寫檔數；不影響其他檔。"""
+    def lacking(d):
+        return [t for t in tickers if d.empty or not ((d["stock_id"] == t) & (d["date"] == session)).any()]
+
+    missing = lacking(df)
+    for _, fn in others:
+        if not missing:
+            break
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                more = fn(missing, start)
+        except Exception:  # noqa: BLE001
+            continue
+        got = set(missing) - set(lacking(more))
+        if got:
+            more = refetch_rescaled(engine, more[more["stock_id"].isin(got)], fn, start, session)
+            df = pd.concat([df[~df["stock_id"].isin(got)], more], ignore_index=True)
+            missing = lacking(df)
+    base = [t for t in missing if t in BASE]
+    if base:
+        notes.append(f"{'、'.join(base)} 沒抓到 {session} 的資料")
+    if len(missing) > len(base):
+        notes.append(f"持股有 {len(missing) - len(base)} 檔沒抓到 {session} 的資料")
+    return df
 
 
 def mask_private(notes: list[str], tickers: list[str]) -> list[str]:
@@ -198,6 +263,8 @@ def compute(px: pd.DataFrame) -> list[dict]:
     spy = px["SPY"].reindex(qqq.index) if "SPY" in px else pd.Series(np.nan, index=qqq.index)
     spy_ma = spy.rolling(200).mean()
     flips = on.diff().fillna(0) != 0
+    # 資料只留兩年多：第一次看得出強弱的那天，不知道是那天轉的還是更早，起算日留空（網站就不寫「起」）
+    known = qqq.index[(qqq > ma * (1 + BAND)) | (qqq < ma * (1 - BAND))]
     rows = []
     for i in range(max(200, len(qqq) - HISTORY_DAYS), len(qqq)):
         d = qqq.index[i]
@@ -206,7 +273,8 @@ def compute(px: pd.DataFrame) -> list[dict]:
         dist = float(qqq.iloc[i] / ma.iloc[i] - 1)
         detail = {
             "qqq": round(float(qqq.iloc[i]), 2), "ma200": round(float(ma.iloc[i]), 2), "dist": round(dist, 4),
-            "band": BAND, "changed": bool(flips.iloc[i]), "since": last_flip[-1] if len(last_flip) else None,
+            "band": BAND, "changed": bool(flips.iloc[i]),
+            "since": last_flip[-1] if len(last_flip) and last_flip[-1] != known[0] else None,
             "vol20": None if pd.isna(vol.iloc[i]) else round(float(vol.iloc[i]), 4),
             "spy": None if pd.isna(spy.iloc[i]) else round(float(spy.iloc[i]), 2),
             "spy_ma200": None if pd.isna(spy_ma.iloc[i]) else round(float(spy_ma.iloc[i]), 2),

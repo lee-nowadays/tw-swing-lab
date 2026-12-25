@@ -1,6 +1,7 @@
 """台股的錢怎麼分：幾種配法的回測，加上「照網站教的掛單方式」會不會差很多。
 
     PYTHONPATH=src python3 -m twswing.research.allocations   # 寫 results/allocations.json 和 frontend/src/plans.json
+    PYTHONPATH=src python3 -m twswing.research.allocations --db data/twswing.sqlite   # CSV 之後的日子從完整資料庫接上
 
 只用大盤資料（data/market：加權指數、0050、00631L，還原價含息），成本和 sim/engine.py 一樣。
 配法（網站「我的錢」可以選）：
@@ -16,15 +17,19 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
+import sqlite3
 from pathlib import Path
 
 import pandas as pd
 
 from twswing.analysis.etf import EtfRule, EtfStrategy, rule_id, target_assets
-from twswing.analysis.panel import Panel
-from twswing.research.backtest import IS_END, IS_START, OOS_START, load_market_only
+from twswing.analysis.panel import Panel, build_panel
+from twswing.research.backtest import (
+    IS_END, IS_START, OOS_START, check_etf_days, load_market_csv, load_market_only,
+)
 from twswing.sim.engine import Book, Costs, Engine, State
 from twswing.sim.portfolios import CONFIG_PATH, _run_rebalanced
 
@@ -41,6 +46,29 @@ PLANS = {
     "all": {"name": "全部照規則", "parts": [(1.0, "rule")], "rebalance": False},
     "hold0050": {"name": "一直拿 0050", "parts": [(1.0, "0050")], "rebalance": False},
 }
+
+
+def load_market_with(db: str) -> Panel:
+    """data/market 的 CSV，加上完整資料庫裡比 CSV 新的日子（CSV 停在 2026-12-16）。
+    以前的日子一律用 CSV：它從 2014 年開始，2015 年初的 200 日線才算得出來，數字也才跟原本的接得上。"""
+    prices, actions = load_market_csv()
+    last = prices.groupby("stock_id")["date"].max()
+    marks = ",".join("?" * len(last))
+    conn = sqlite3.connect(db)
+    try:
+        for name, cols in (("prices", list(prices.columns)), ("corporate_actions", list(actions.columns))):
+            new = pd.read_sql_query(f"SELECT {','.join(cols)} FROM {name} WHERE stock_id IN ({marks})", conn,
+                                    params=tuple(last.index))
+            new = new[new["date"] > new["stock_id"].map(last)]
+            if name == "prices":
+                prices = pd.concat([prices, new], ignore_index=True)
+            else:
+                actions = pd.concat([actions, new], ignore_index=True)
+    finally:
+        conn.close()
+    panel = build_panel(prices, actions)
+    check_etf_days(panel)
+    return panel
 
 
 def load_rule() -> EtfRule:
@@ -198,8 +226,11 @@ def stocks_plan() -> dict | None:
     return d
 
 
-def main() -> None:
-    panel = load_market_only()
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description="配法比較")
+    ap.add_argument("--db", help="完整資料庫 data/twswing.sqlite：CSV 之後的日子從這裡接上（不給就只用 CSV）")
+    args = ap.parse_args(argv)
+    panel = load_market_with(args.db) if args.db else load_market_only()
     rule = load_rule()
     plans = {}
     for pid, p in PLANS.items():

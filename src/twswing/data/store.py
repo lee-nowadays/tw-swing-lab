@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -103,6 +103,14 @@ class Store:
             "SELECT fetched_through FROM fetch_log WHERE dataset=? AND stock_id=?", (dataset, stock_id)
         ).fetchone()
         return row[0] if row else None
+
+    def recent_fetches(self, seconds: int = 3600) -> list[float]:
+        """最近一小時抓過的，各是幾秒以前（一檔一次請求）。"""
+        now = datetime.now()
+        since = (now - timedelta(seconds=seconds)).isoformat(timespec="seconds")
+        rows = self.conn.execute("SELECT fetched_at FROM fetch_log WHERE fetched_at BETWEEN ? AND ?",
+                                 (since, now.isoformat(timespec="seconds"))).fetchall()
+        return [(now - datetime.fromisoformat(t)).total_seconds() for (t,) in rows]
 
     def mark_fetched(self, dataset: str, stock_id: str, through: str) -> None:
         with self.conn:

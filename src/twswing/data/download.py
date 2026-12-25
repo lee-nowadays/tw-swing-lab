@@ -3,14 +3,18 @@
 用法：
     python -m twswing.data.download                  # 2015-01-01 到今天
     python -m twswing.data.download --stocks 2330,2317   # 只抓指定股票（開發測試用）
+    python -m twswing.data.download --check          # 不下載，只看資料庫有沒有整套抓完（沒有就回傳 1）
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
+import sys
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 from dotenv import find_dotenv, load_dotenv
@@ -23,7 +27,10 @@ from twswing.universe import is_common_stock, monthly_universe
 
 DEFAULT_DB = "data/twswing.sqlite"
 MARKET_PRIORITY = {"twse": 0, "tpex": 1, "emerging": 2}
-BENCHMARKS = ["TAIEX", "0050"]
+BENCHMARKS = ["TAIEX", "0050", "00631L"]
+COMPLETE = "_complete"  # fetch_log 裡「整套抓完」那一筆的 dataset
+# 每次往前多抓這麼多天，補上「加權指數已公布、個股還沒」時漏掉的那天，和事後更正的資料。請求數不變（一檔還是一次）
+OVERLAP_DAYS = 30
 # 減資一定伴隨停止交易換發新股，只需查詢曾停牌這麼多個交易日以上的股票
 HALT_DAYS_FOR_CAPITAL_REDUCTION = 3
 
@@ -174,7 +181,7 @@ def latest_published(client: FinMindClient, dataset: str, probe_id: str, end: st
 def download_per_stock(
     client: FinMindClient, store: Store, dataset: str, stock_ids: list[str], start: str, through: str
 ) -> None:
-    """through 必須是資料已公布的最後一天：每檔標記為「已抓到 through」，下次從隔天續抓。"""
+    """through 必須是資料已公布的最後一天：每檔標記為「已抓到 through」，下次有新的一天才續抓。"""
     convert, table = PER_STOCK[dataset]
     delisted = dict(store.read("SELECT stock_id, delisted_on FROM stocks WHERE delisted_on IS NOT NULL").values)
     todo = []
@@ -183,6 +190,8 @@ def download_per_stock(
         since = (date.fromisoformat(done) + timedelta(days=1)).isoformat() if done else start
         if since > through or (sid in delisted and delisted[sid] < since):
             continue
+        if done:
+            since = max(start, (date.fromisoformat(done) - timedelta(days=OVERLAP_DAYS)).isoformat())
         todo.append((sid, since))
 
     print(f"== {dataset}：{len(todo)} 檔待下載（共 {len(stock_ids)} 檔）", flush=True)
@@ -220,19 +229,51 @@ def halted_ids(store: Store, stock_ids: list[str], start: str, end: str, min_day
     return sorted(out)
 
 
-def main(argv: list[str] | None = None) -> None:
+def set_complete(store: Store, through: str | None) -> None:
+    """整套抓完才記一筆；開始新的一輪先拿掉（None）。中途停掉的資料庫有些資料集還停在上一輪，不能當成完整的用。"""
+    if through:
+        store.mark_fetched(COMPLETE, "", through)
+    else:
+        with store.conn:
+            store.conn.execute("DELETE FROM fetch_log WHERE dataset = ?", (COMPLETE,))
+
+
+def complete_through(path: str) -> str | None:
+    """這個資料庫整套抓完到哪一天；沒抓完、沒有檔案、或 12/25 以前抓的（還沒有這個標記）回傳 None。"""
+    try:
+        conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.OperationalError:
+        return None
+    try:
+        row = conn.execute("SELECT fetched_through FROM fetch_log WHERE dataset = ?", (COMPLETE,)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    finally:
+        conn.close()
+    return row[0] if row else None
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="下載台股歷史資料到 SQLite")
     parser.add_argument("--db", default=DEFAULT_DB)
     parser.add_argument("--start", default=Config().backtest.in_sample_start)
     parser.add_argument("--end", default=date.today().isoformat())
     parser.add_argument("--stocks", help="只下載這些股票（逗號分隔），開發測試用")
+    parser.add_argument("--check", action="store_true", help="不下載，只看資料庫有沒有整套抓完")
     args = parser.parse_args(argv)
+    if args.check:
+        through = complete_through(args.db)
+        print(f"資料庫整套抓完，到 {through}" if through else "資料庫還沒整套抓完")
+        return 0 if through else 1
 
     load_dotenv(find_dotenv(usecwd=True))
     cfg = Config()
     client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
     store = Store(args.db)
+    client.count_recent(store.recent_fetches())
     try:
+        if not args.stocks:
+            set_complete(store, None)
         download_reference(client, store, args.start)
         if args.stocks:
             stock_ids = args.stocks.split(",")
@@ -270,10 +311,13 @@ def main(argv: list[str] | None = None) -> None:
         # 月營收（策略 R1）：只抓候選股；從前一年開始，第一年才算得出年增率
         download_per_stock(client, store, "TaiwanStockMonthRevenue", candidates,
                            f"{int(args.start[:4]) - 1}-01-01", revenue_through(args.end))
+        if not args.stocks:
+            set_complete(store, price_through)
         print("完成", flush=True)
+        return 0
     finally:
         store.close()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

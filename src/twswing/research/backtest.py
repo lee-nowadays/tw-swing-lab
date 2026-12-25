@@ -44,7 +44,7 @@ import numpy as np
 import pandas as pd
 
 from twswing.analysis.etf import ETF_GRID, EtfRule, EtfStrategy, target_assets
-from twswing.analysis.panel import MARKET_ID, Panel, build_panel
+from twswing.analysis.panel import ETF_IDS, MARKET_ID, Panel, build_panel
 from twswing.analysis.patterns import PATTERNS, UNIVERSE_DAYS, Features, PatternParams, active_patterns, grid
 from twswing.analysis.regime import RegimeParams, combine_with_etf, compute_regime
 from twswing.sim.engine import LEGACY_FIXES, MAX_GAP_UP, R5_FIXES, Book, Costs, Engine, Fixes, State, default_fixes
@@ -64,6 +64,7 @@ IS_START, IS_END, OOS_START = "2015-01-01", "2021-12-31", "2022-01-01"
 IS_HALVES = {"first": (IS_START, "2018-12-31"), "second": ("2019-01-01", IS_END)}  # 樣本內再切兩半
 RESULTS_PATH = Path(__file__).resolve().parents[3] / "results" / "backtest.json"
 MARKET_DIR = Path(__file__).resolve().parents[3] / "data" / "market"
+ETF_MAX_LAG = 3  # 0050、00631L 最多可以比加權指數少幾個交易日
 MIN_TRADES = 30  # 2015～2021 少於這麼多筆交易的參數不採用（樣本太少）
 
 # 模擬實驗／移除分流（事先寫死，不調）
@@ -126,7 +127,7 @@ def load_sqlite(path: str) -> Panel:
     inst = q("SELECT stock_id, date, foreign_net, trust_net FROM institutional")
     revenue = q("SELECT stock_id, date, revenue_year, revenue_month, revenue FROM month_revenue")
     conn.close()
-    # 完整資料庫沒有 00631L：用 data/market 的小份資料補上
+    # 舊的完整資料庫沒有 00631L：用 data/market 的小份資料補上（停在 2026-12-16，太舊時 check_etf_days 會擋）
     mp, ma = load_market_csv()
     have = set(prices["stock_id"].unique())
     prices = pd.concat([prices, mp[~mp["stock_id"].isin(have)]], ignore_index=True)
@@ -137,6 +138,15 @@ def load_sqlite(path: str) -> Panel:
 def load_market_only() -> Panel:
     prices, actions = load_market_csv()
     return build_panel(prices, actions)
+
+
+def check_etf_days(panel: Panel) -> None:
+    """0050、00631L 要跟加權一樣新：停在舊日期的那檔，之後的淨值會變成一條水平線，比較就不準。差 3 個交易日以內照跑。"""
+    for sid in ETF_IDS:
+        last = panel.raw_close[sid].last_valid_index() if sid in panel.raw_close else None
+        if (panel.dates > (last or "")).sum() > ETF_MAX_LAG:
+            print(f"### {sid} 只到 {last or '（沒有資料）'}，加權指數到 {panel.dates[-1]}，不回測：先跑「下載資料」並勾「補抓新資料」")
+            raise SystemExit(1)
 
 
 # ---------- 回測 ----------
@@ -789,6 +799,7 @@ def main(argv: list[str] | None = None) -> None:
         if not args.db:
             ap.error("--recheck 要用完整資料庫（--db）")
         panel = load_sqlite(args.db)
+        check_etf_days(panel)
         out = recheck(panel, StrategyConfig.load(args.config), args.recheck, log=lambda m: print(m, flush=True))
         path = Path(args.out)
         result = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -800,6 +811,8 @@ def main(argv: list[str] | None = None) -> None:
 
     t0 = time.monotonic()
     panel = load_market_only() if args.market_only or not args.db else load_sqlite(args.db)
+    if args.db and not args.market_only:
+        check_etf_days(panel)
     print(f"讀入 {len(panel.dates)} 天、{len(panel.stocks())} 檔個股（{time.monotonic() - t0:.0f} 秒）", flush=True)
     cfg = StrategyConfig.load(args.config)
     cfg, result = run(panel, cfg, search=not args.no_search, log=lambda m: print(m, flush=True),

@@ -69,8 +69,12 @@ jobs:
 
       - name: 確認有資料庫
         id: have
+        env:
+          FROM_CACHE: ${{ steps.db.outputs.ok != 'true' }}  # 「下載資料」存的進度可能只抓到一半，要確認抓完了
         run: |
-          if [ -f data/twswing.sqlite ]; then
+          if [ -f data/twswing.sqlite ] && [ "$FROM_CACHE" = "true" ] && ! python -m twswing.data.download --check; then
+            echo "### 完整資料庫還沒抓完，這次不回測" >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f data/twswing.sqlite ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "### 完整資料庫還沒好，這次不回測" >> "$GITHUB_STEP_SUMMARY"
@@ -84,7 +88,7 @@ jobs:
       - name: 配法比較（網站「我的錢」選配法時看的數字）
         if: ${{ steps.have.outputs.ok == 'true' }}
         shell: bash
-        run: python -m twswing.research.allocations | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python -m twswing.research.allocations --db data/twswing.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 和 main 凍結的結果比較（1 月重新驗證，見 docs/revalidate-2027-01.md）
         if: ${{ steps.have.outputs.ok == 'true' && github.ref != 'refs/heads/main' }}
