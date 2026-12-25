@@ -106,6 +106,9 @@ const B = computed(() => { const d = board.value; return d ? `${usHeadline(spDay
 
 <style scoped>
 .todo1 { border-left: 3px solid var(--accent); }
+.list { padding: 0 16px; }
+.item { display: block; color: var(--text); padding: 14px 0; border-bottom: 1px solid var(--line); }
+.item:last-child { border-bottom: 0; }
 .verdict { padding: 8px 4px 4px; }
 .verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
 .dates { margin: 6px 0 10px; }
