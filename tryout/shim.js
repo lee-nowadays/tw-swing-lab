@@ -22,6 +22,7 @@
       const rank = (x) => (x.stock_id.toLowerCase() === q ? 0 : x.stock_id.toLowerCase().startsWith(q) ? 1 : 2);
       return out(200, rows.sort((a, b) => rank(a) - rank(b)).slice(0, 20));
     }
+    if (p === "/holdings" && localStorage.getItem("noUs")) return out(200, base[p].d.filter((h) => h.market !== "us"));
     if (base[p]) return out(base[p].s, base[p].d);
     const i = (await J("index"))[p];
     if (i != null) { const x = (await J(`s${i}`))[p]; return out(x.s, x.d); }

@@ -69,13 +69,14 @@ print("PE 剛分割", [(x["id"], db.get_kv(e, "us_splits")[x["id"]]) for x in R 
 print("PE 缺季", [x["id"] for x in R if x["pw"] == "缺季"])
 q = sorted((x["pe"], x["id"]) for x in R if x["pe"] is not None); print("PE 最低", q[:12], "最高", q[-12:])
 print("PE 類股", {i: us_pages.sector_pe(R, i) for i in sorted({x["ind"] for x in R if not x["etf"]})})
-info = {}
-def tr(t):
-    try: return t, (yf.Ticker(t).info or {}).get("trailingPE")
-    except Exception: return t, None
-with ThreadPoolExecutor(4) as ex: info = dict(ex.map(tr, [x["id"] for x in R if not x["etf"]]))
-mine = {x["id"]: x["pe"] for x in R if x["pe"]}
-both = [(t, mine[t], round(info[t], 1)) for t in mine if isinstance(info.get(t), (int, float))]
-off = [x for x in both if abs(x[1] / x[2] - 1) > .05]
-print("PE 和 Yahoo 自己的比：", len(both), "差 5% 以上", len(off), off)
-json.dump({"book": book, "view": v, "screener": R, "yahoo": info}, open(out / "paper.json", "w"))
+
+from twswing.web import us_soon as sn
+t = time.time(); print("SOON", sn.run(e), round(time.time() - t), "秒")
+K = db.get_kv(e, "us_soon"); X = us_pages.soon(e, S["date"])
+print("SOON 有下次", sum(bool(x["next"]) for x in X.values()), "有放空", sum(bool(x["short"]) for x in X.values()), "有占比", sum(bool(x["short"] and x["short"]["pct"] is not None) for x in X.values()), "kb", len(json.dumps(K)) // 1024)
+print("SOON 沒放空", [i for i in K["info"] if not X[i]["short"]], "沒占比", [i for i in X if X[i]["short"] and X[i]["short"]["pct"] is None])
+print("SOON 占比高", sorted(((x["short"]["pct"], i) for i, x in X.items() if x["short"] and x["short"]["pct"] is not None), reverse=True)[:14])
+print("SOON 變動大", sorted(((x["short"]["chg"], i) for i, x in X.items() if x["short"] and x["short"]["chg"] is not None), reverse=True)[:8])
+print("SOON 例", {i: X.get(i) for i in ("NVDA", "NFLX", "SLB", "GM", "DAL", "JPM", "ALL", "ALB", "BRK-B", "BF-B", "TSM", "GOOGL", "GOOG", "FOXA")})
+print("SOON 最近", sorted((x["next"]["day"], i, x["next"]["est"]) for i, x in X.items() if x["next"])[:25])
+json.dump({"book": book, "view": v, "screener": R, "soon": X}, open(out / "paper.json", "w"))

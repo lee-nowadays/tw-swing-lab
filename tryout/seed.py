@@ -55,7 +55,7 @@ add("0050", 3000, 55.2, bought_on="2026-03-02"); add("00631L", 5000, 24.1, bough
 print("watch", c.put("/api/watchlists", json={"lists": [{"name": "我的自選", "ids": ["NVDA", "GOOGL", "AMD", "QQQ", "TSM", "SOXL", "2330", "0050", "BRK-B"]}]}).status_code)
 def get(p):
     r = c.get("/api" + p); return {"s": r.status_code, "d": r.json()}
-P = ["/today", "/freshness", "/holdings", "/trades", "/settings", "/portfolios", "/paper", "/push", "/forward", "/dashboard", "/screener", "/etf-lookthrough", "/watchlists", "/us/dashboard", "/us/screener", "/us", "/us/paper"]
+P = ["/today", "/freshness", "/holdings", "/trades", "/settings", "/portfolios", "/paper", "/push", "/forward", "/dashboard", "/screener", "/etf-lookthrough", "/watchlists", "/us/dashboard", "/us/screener", "/us", "/us/paper", "/us/fx"]
 P += [f"/holdings/{h['id']}/entries" for h in c.get("/api/holdings").json()] + [f"/chart/{s}" for s in ("QQQ", "SPY", "NVDA", "2330", "0050")] + [f"/stock/{s}" for s in al if s != "TAIEX"]
 P += [f"/portfolios/{x['id']}" for x in c.get("/api/portfolios").json().get("portfolios", [])]
 D = {p: get(p) for p in P}
