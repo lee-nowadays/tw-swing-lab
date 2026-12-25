@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from twswing.sim.engine import R5_FIXES
 from twswing.sim.policy import q1_mode
 from twswing.sitenames import label
 
@@ -226,11 +227,9 @@ def etf_rule_state(target: str | None, data_date: str | None) -> dict:
 
 
 def backtest_engine(bt: dict | None) -> str:
-    """回測結果是哪一版算法算的：結果檔有 engine_fixes 而且不是修正前那一版才算 fixed，其他都當 legacy。"""
-    fx = (bt or {}).get("engine_fixes")
-    if isinstance(fx, dict) and fx.get("name") and fx.get("name") != "legacy":
-        return "fixed"
-    return "legacy"
+    """回測結果是哪一版算法算的：結果檔的 engine_fixes（research/backtest.py 寫的 Fixes.to_dict()）和修正版全開一樣
+    才算 fixed；沒有這一欄、只開一部分、看不懂的都當 legacy。"""
+    return "fixed" if (bt or {}).get("engine_fixes") == R5_FIXES.to_dict() else "legacy"
 
 
 def number_sources(bt: dict | None) -> dict:
