@@ -114,3 +114,42 @@ def test_exright_table_down_marks_day_incomplete(url, label):
 
 def test_empty_exright_table_is_fine():
     assert s.fetch_exchange(DAY, {}, Http()).missing == []  # 大部分日子沒有人除權息
+
+
+# 真實的上市「不比價」列（X／0.00）的樣子；價格是編的
+def x_row(sid, name, close, mark="X"):
+    return [sid, name, "9,386", "11", "320,457", close, close, close, close, mark, "0.00", close, "2", close, "2", "0.00"]
+
+
+def halted_prev(**older):
+    """上一個交易日完整、收盤都等於今天的參考價（沒有人除權息）；older 裡的幾檔最後一筆收盤是更早那天。"""
+    q = pd.concat([s.parse_twse_quotes(ts.load("twse_quotes_rwd"), DAY), s.parse_tpex_quotes(ts.load("tpex_quotes"), DAY)])
+    ref = q["ref_price"].fillna(q["close"])
+    return {**{i: (PREV, float(v)) for i, v in zip(q["stock_id"], ref)},
+            **{k: ("2026-12-14", v) for k, v in older.items()}}
+
+
+@pytest.mark.parametrize("mark,last,close", [("X", 34.9, "34.00"), ("<p>X</p>", 34.9, "34.00"), ("<p> X </p>", 10.0, "11.00")])
+def test_no_compare_row_after_untraded_day_is_not_an_event(mark, last, close):
+    """前一天沒成交、今天不比價：漲跌是真的，不能把今天的收盤當成參考價、記成除權息。"""
+    d = s.fetch_exchange(DAY, halted_prev(**{"2722": last}), Http([x_row("2722", "甲", close, mark)]), PREV)
+    assert "2722" in set(d.prices["stock_id"])
+    assert d.actions.to_dict("records") == [] and d.missing == [] and d.notes == []
+
+
+def test_no_compare_row_with_big_gap_keeps_close_as_estimate():
+    """恢復交易那天是分割：沒有參考價可用，先拿收盤近似（不然還原股價會多一段暴跌），並寫出來給人看。"""
+    prev = halted_prev(**{"2722": 500.0})
+    d = s.fetch_exchange(DAY, prev, Http([x_row("2722", "甲", "22.00")]), PREV)
+    assert d.actions.to_dict("records") == [
+        {"stock_id": "2722", "date": DAY, "kind": "reference", "before_price": 500.0, "after_price": 22.0}]
+    assert d.notes == ["恢復交易、參考價未知，先用收盤近似：2722 500→22"]
+
+
+@pytest.mark.parametrize("mark,change,close", [("+", "1.00", "41.00"), ("-", "1.00", "39.00"), ("", "0.00", "40.00")])
+def test_signed_row_after_halt_still_uses_true_reference(mark, change, close):
+    row = x_row("2722", "甲", close, mark)
+    row[10] = change
+    d = s.fetch_exchange(DAY, halted_prev(**{"2722": 20.0}), Http([row]), PREV)
+    assert dict(zip(d.actions["stock_id"], d.actions["after_price"])) == {"2722": 40.0}
+    assert d.notes == []

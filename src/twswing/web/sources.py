@@ -75,6 +75,11 @@ def sign(x) -> float:
     return -1.0 if s.startswith("-") else 1.0
 
 
+def no_compare(x) -> bool:
+    """漲跌欄是 X＝不比價（前一天沒成交、恢復交易、除權息）：旁邊的 0.00 不是平盤，反推不出參考價。"""
+    return re.sub(r"<[^>]+>", "", str(x or "")).strip().upper() == "X"
+
+
 def field_index(fields: list[str], *names: str) -> int | None:
     clean = [re.sub(r"<[^>]+>|\s", "", str(f)) for f in fields]
     for n in names:
@@ -122,12 +127,14 @@ def parse_twse_quotes(payload: dict, day: str) -> pd.DataFrame:
                 if close is None:
                     continue
                 change = num(r[ch]) if ch is not None else None
+                skip = sg is not None and no_compare(r[sg])
                 rows.append({
                     "stock_id": str(r[sid_i]).strip(), "name": str(r[sid_i + 1]).strip() if sid_i + 1 < len(r) else "",
                     "date": day, "open": num(r[o]), "high": num(r[h]), "low": num(r[l]), "close": close,
                     "volume": num(r[v]) or 0, "turnover": num(r[tv]) or 0,
-                    "ref_price": None if change is None or sg is None else round(close - sign(r[sg]) * change, 4),
-                    "market": "twse",
+                    "ref_price": None if change is None or sg is None or skip
+                    else round(close - sign(r[sg]) * change, 4),
+                    "market": "twse", "no_compare": skip,
                 })
         # 加權指數在「價格指數」表
         idx_name = field_index(f, "指數")
@@ -139,7 +146,7 @@ def parse_twse_quotes(payload: dict, day: str) -> pd.DataFrame:
                     if c:
                         rows.append({"stock_id": "TAIEX", "name": "加權指數", "date": day, "open": c, "high": c,
                                      "low": c, "close": c, "volume": 0, "turnover": 0, "ref_price": None,
-                                     "market": "index"})
+                                     "market": "index", "no_compare": False})
     return pd.DataFrame(rows)
 
 
@@ -337,7 +344,10 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
     prev_close 的值可以是收盤價，或（日期, 收盤價）。給了 prev_day（上一個交易日）時：
     - 資料庫的 prev_day 是完整的一天（家數 ≥ 今天的 9 成）：前一筆收盤比 prev_day 舊的股票，是那幾天沒成交（停牌、
       處置停止交易），參考價就是用那筆舊收盤算的，照樣比（12/23：停牌期間減資、分割，恢復交易那天以前會漏記）。
-    - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。"""
+    - prev_day 不完整或整天都漏了：只用日期剛好是 prev_day 的收盤；拿兩天前的收盤比會把正常漲跌誤記成除權息。
+
+    不比價（no_compare）的列沒有參考價：和前一筆收盤差在漲跌幅限制內就是一般漲跌，不記；差更多多半是減資、分割，
+    完全不記的話還原股價會多一段暴漲暴跌，先拿收盤當參考價近似（fetch_exchange 會寫一行備註）。"""
     dated = [v for v in prev_close.values() if isinstance(v, (tuple, list))]
     full_prev = (prev_day is not None and len(prices) > 0
                  and sum(1 for d, _ in dated if str(d) == prev_day) >= MIN_ROWS_RATIO_PREV * len(prices))
@@ -348,6 +358,8 @@ def actions_from_ref(prices: pd.DataFrame, prev_close: dict, prev_day: str | Non
             prev_date, prev = prev
             if prev_day is not None and str(prev_date) != prev_day and not (full_prev and str(prev_date) < prev_day):
                 continue
+        if getattr(r, "no_compare", False) is True and prev and abs(r.close / prev - 1) > JUMP_LIMIT:
+            ref = r.close
         if ref is None or pd.isna(ref) or not prev or ref <= 0:
             continue
         if abs(ref - prev) / prev > 0.0005 and abs(ref - prev) > 0.011:
@@ -457,6 +469,10 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
         notes.append(f"參考價推出 {len(other)} 筆除權息，異常多，這天先不記、標成不完整")
         missing.append("除權息（參考價比對異常）")
         other = other.iloc[0:0]
+    guessed = other[other["stock_id"].isin(quotes.loc[quotes["no_compare"].eq(True), "stock_id"])]
+    if len(guessed):
+        notes.append("恢復交易、參考價未知，先用收盤近似：" + "、".join(
+            f"{r.stock_id} {r.before_price:g}→{r.after_price:g}" for r in guessed.itertuples(index=False)))
     actions = pd.concat([a for a in (actions, other) if not a.empty], ignore_index=True) if (
         not actions.empty or not other.empty) else other
 
