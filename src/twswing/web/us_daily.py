@@ -251,7 +251,11 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     try:
         from twswing.web import push  # noqa: PLC0415
 
-        r = push.notify(engine, f"us:{last['date']}", push.us_changes(last), "美股規則有變動")
+        # 和上次說過的比，不看那天有沒有變：資料晚一天才來、或上次沒送到，都還補得到。第一次只記下狀態、不推
+        told = db.get_kv(engine, push.TOLD_US) or {"on": last["on"]}
+        lines = push.us_changes({"on": last["on"], "detail": {"changed": last["on"] != told["on"]}})
+        r = push.tell(engine, push.TOLD_US, {"date": last["date"], "on": last["on"]}, lines, f"us:{last['date']}",
+                      "美股規則有變動")
         if r:
             print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
     except Exception as err:  # noqa: BLE001

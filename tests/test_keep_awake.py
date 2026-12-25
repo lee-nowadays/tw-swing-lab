@@ -102,7 +102,8 @@ def test_whole_day_by_handover():
 
 def test_late_start_catches_up_once():
     """12/24 那天 20:57 才輪到：只補按一次每日更新，保險流程下一輪再看。"""
-    gh, _, end = simulate("2026-12-24T20:57:00")
+    us = ("us-daily.yml", at("2026-12-24T06:35:00"), "schedule", None)
+    gh, _, end = simulate("2026-12-24T20:57:00", [us])
     assert [p[:2] for p in gh.pressed[:3]] == [("20:57", k.DAILY), ("21:07", k.GUARD), ("21:37", k.DAILY)]
     assert gh.pressed[-1] == ("23:47", k.GUARD, {"final": "true"})
     assert end >= at("2026-12-25T00:30:00")
@@ -164,7 +165,8 @@ def test_cancelled_run_is_pressed_again():
 
 
 def test_weekend_only_keeps_awake():
-    gh, pings, _ = simulate("2026-12-26T17:00:00")  # 週六
+    us = ("us-daily.yml", at("2026-12-26T06:35:00"), "schedule", None)  # 週六早上有美股更新
+    gh, pings, _ = simulate("2026-12-26T17:00:00", [us])  # 週六
     assert gh.pressed == [("22:30", k.SELF, {})] and len(pings) == 33
     assert k.due(at("2026-12-26T00:10:00"))  # 週五過了午夜還算週五
     assert not k.due(at("2026-12-28T00:10:00"))  # 週日過了午夜
@@ -193,7 +195,8 @@ def test_slots_match_workflow_schedules():
     """時間和各 workflow 的排程一致；按的 input 也真的存在。"""
     for h, m, wf, inputs in k.SLOTS:
         text = (ROOT / ".github" / "workflows" / wf).read_text(encoding="utf-8")
-        assert f'cron: "{m} {h - 8} * * 1-5"' in text, (h, m, wf)
+        assert f'cron: "{m} {(h - 8) % 24} * * 1-5"' in text, (h, m, wf)  # 清晨的是前一天的 UTC
+        assert list(k.WEEKDAYS.get(wf, range(5))) == [d + (h < 8) for d in range(5)]
         for name in inputs:
             assert f"      {name}:\n" in text
     text = (ROOT / ".github" / "workflows" / k.SELF).read_text(encoding="utf-8")

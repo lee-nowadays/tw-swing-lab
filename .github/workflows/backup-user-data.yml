@@ -25,6 +25,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[web]"
       - name: 匯出、加密
+        shell: bash  # 有 pipefail：匯出失敗時這一步要變紅，不會被 tee 蓋掉
         run: |
           if [ -z "$DB_ZIP_PASSWORD" ]; then echo "沒有 DB_ZIP_PASSWORD，不備份（repo 是公開的，不能不加密）"; exit 1; fi
           python -m twswing.web.backup export /tmp/user-data.json | tee -a "$GITHUB_STEP_SUMMARY"
