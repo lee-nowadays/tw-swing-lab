@@ -2,7 +2,7 @@
   <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
   <section id="forward">
   <header class="head">
-    <p class="muted">新規則先用假錢跑幾個月，期滿看有沒有比一直拿 0050 好、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
+    <p class="muted">新規則先用假錢跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
   </header>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
