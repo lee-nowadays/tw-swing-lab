@@ -11,7 +11,9 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from twswing.web.dashboard import _rev_cov, _streak, display_industry, high_52w, r, revenue_metrics
+from twswing.web.dashboard import (
+    _rev_cov, _streak, display_industry, high_52w, r, revenue_metrics, usual_turnover,
+)
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
 BETA_DAYS = 120
@@ -89,7 +91,7 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     mom = Cf.iloc[-6] / Cf.iloc[-127] - 1 if len(Cf) > 127 else pd.Series(np.nan, index=cols)
     isc = pd.Series([c in common for c in cols], index=cols)
     rs = _rs(mom, liquid & isc)
-    vr = TO.iloc[-1] / TO.iloc[-21:-1].mean()
+    vr = TO.iloc[-1] / usual_turnover(TO, C)
 
     flows = {}
     if panel.foreign_net is not None:

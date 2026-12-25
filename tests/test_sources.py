@@ -152,8 +152,8 @@ class BrokenTpex(FakeHttp):
 def test_tpex_failure_marks_day_incomplete():
     data = s.fetch_exchange(DAY, {}, BrokenTpex())
     assert not data.empty and "3105" not in set(data.prices["stock_id"])
-    assert data.missing == ["上櫃行情", "上櫃法人"]
-    assert s.incomplete_reasons(data, None) == ["上櫃行情沒抓到", "上櫃法人沒抓到"]
+    assert data.missing == ["上櫃行情", "上櫃法人", "上櫃除權息"]
+    assert s.incomplete_reasons(data, None) == ["上櫃行情沒抓到", "上櫃法人沒抓到", "上櫃除權息沒抓到"]
 
 
 def test_incomplete_reasons_rows_and_finmind():
