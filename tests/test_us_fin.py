@@ -117,6 +117,13 @@ def test_pe_says_why_when_it_cannot_be_trusted():
     assert lost["why"] == "虧損" and lost["pe"] is None and lost["eps4"] == -1.3
 
 
+def test_one_off_quarter_is_marked():
+    assert us_pages.lopsided([4.62, 25.06, 4.17, 3.94]) and us_pages.lopsided([1.19, -1.72, -0.54, 2.04])
+    assert not us_pages.lopsided([12.07, 24.67, 32.87, 41.19]) and not us_pages.lopsided([2.84, 2.01, 2.02, 2.1])
+    f = us_fin.summarize(raw(eps=(1, 1, 6, 1, 1)))
+    assert us_pages.pe(f, 90.0, "2026-12-24") == {"pe": 10.0, "why": "*", "eps4": 9}
+
+
 def test_pe_and_splits():
     f = us_fin.summarize(raw())
 
