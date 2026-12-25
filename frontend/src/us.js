@@ -48,8 +48,8 @@ export function usTrend({ d50, d200, h52 }) {
   if (h52 != null) bits.push(h52 > -3 ? "接近一年高點" : `離一年高點 ${N(h52, 1)}%`);
   return { word, bits };
 }
-export const usRsText = (v) => (v == null ? "上市不到半年，或不是個股，不算" : v >= 90 ? "近半年贏過九成的大型股" : v >= 70 ? "比七成的大型股強"
-  : v >= 30 ? "跟大部分大型股差不多" : "比七成的大型股弱");
+export const usRsText = (v, adr = false) => (v == null ? (adr ? "只排標普 500、那斯達克 100 的個股，台灣 ADR 不排" : "上市不到半年，還不能排") : v >= 90 ? "近半年贏過九成的大型股" : v >= 70 ? "比七成的大型股強"
+  : v >= 30 ? "跟大部分大型股差不多" : v >= 10 ? "比七成的大型股弱" : "比九成的大型股弱");
 export function usBetaText(beta, corr) {
   if (beta == null) return "資料不夠";
   if (corr != null && Math.abs(corr) < 0.3) return `和標普 500 關係弱（相關係數 ${N(corr, 2)}），漲跌主要看自己`;
@@ -58,3 +58,14 @@ export function usBetaText(beta, corr) {
 export const pp = (x, d = 2) => (x == null ? "—" : `${S(x, d)} 個百分點`);
 // 持股清單用的短說法：「3 倍槓桿」「反向 1 倍」；一般 ETF、個股是空的
 export const leverOf = (lev) => (!lev || lev === 1 ? "" : lev < 0 ? `反向 ${N(-lev, 0)} 倍` : `${N(lev, 0)} 倍槓桿`);
+
+// 整個市場的成交值只有平常的一半不到：多半是提早收盤（耶誕節前一天、感恩節隔天），量比、爆量會偏低
+export const quietText = (x, date) => (x == null || x >= 0.5 ? "" : `${md(date)} 整體成交值只有平常的 ${N(x, 1)} 倍，多半是提早收盤，量比會偏低。`);
+// 收盤在 50、200 日線的哪一邊：只說位置
+export function placeText(d50, d200) {
+  const one = (n, d) => (d == null ? null : `${n} 日線${d >= 0 ? "上" : "下"} ${N(Math.abs(d), 1)}%`);
+  const out = [one(50, d50), one(200, d200)].filter(Boolean);
+  return out.length ? `收盤在 ${out.join("、")}` : "還沒有均線資料";
+}
+// 標普 500 那天漲跌：指數還沒更新到那天，就用同一天的 SPY，不拿前一天的指數當今天的
+export const spDay = (d) => (d?.indexes?.["^GSPC"]?.date === d?.date ? d?.indexes["^GSPC"].ret1 : d?.lines?.SPY?.ret1) ?? null;

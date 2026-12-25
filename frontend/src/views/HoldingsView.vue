@@ -12,7 +12,7 @@
           <!-- 總額：只看現在切到的那一邊，台股、美股不加在一起 -->
           <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
-              <div class="stat big full"><i>{{ t.n }} 檔　市值</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
+              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
               <div class="stat"><i>賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
@@ -187,11 +187,15 @@ function record(x) {
   hush();
   flowOpen.value = true;
 }
+// 記的是另一邊的股票：跟著切過去，才看得到剛記的
+watch(() => flow.done || flow.added, (d) => {
+  if (!d?.stock || marketOf(d.stock) === market.cur) return;
+  setMarket(marketOf(d.stock));
+  say(`已切到${market.us ? "美股" : "台股"}，看得到剛記的`);
+});
 // 還在存就把面板關掉：結果寫在下面那一條
 const shut = () => !wide.value && !flowOpen.value;
 watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`記好了：${label(d.stock)}　${doneText(d)}`); });
-// 記的是另一邊的股票：跟著切過去，才看得到剛記的
-watch(() => flow.done || flow.added, (d) => { if (d?.stock) setMarket(marketOf(d.stock)); });
 watch(() => flow.err, (t) => { if (t && shut()) say(t); });
 async function recordFrom(kind) {
   const stock = stockOpen.value;

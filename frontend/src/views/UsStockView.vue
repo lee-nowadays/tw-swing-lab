@@ -20,7 +20,7 @@
 
     <template v-else>
       <Loading v-if="loading" />
-      <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
+      <div v-else-if="error" class="card error">{{ error }} <NButton v-if="!gone" size="small" @click="load">再試一次</NButton></div>
       <template v-else-if="D">
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
@@ -31,7 +31,8 @@
             <span class="num" :class="cls(r1)">{{ S(r1, 2) }}%</span>
             <span class="muted">{{ md(D.date) }} 收盤<template v-if="D.ind">・{{ D.ind }}</template></span></p>
         </header>
-        <UsStale :date="D.date" :fresh="D.fresh" />
+        <p v-if="D.held_back" class="stale-line">這檔最近價格跳了一大段，還在確認是不是股票分割，先停在 {{ md(D.date) }} 的收盤。</p>
+        <UsStale v-else :date="D.date" :fresh="D.fresh" />
 
         <div class="summary">
           <RouterLink v-if="mine" to="/holdings" class="card mine">
@@ -63,12 +64,12 @@
           <summary>看更多數字：{{ isEtf ? "波動、相對標普 500" : "波動、相對標普 500、同類股" }}</summary>
           <div v-if="M" class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(M.d50)">{{ pctOr(M.d50) }}</div><div class="d">200 日線 <span :class="cls(M.d200)">{{ pctOr(M.d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
-            <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs) }}</div></div>
+            <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs, D.adr_like) }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ usBetaText(M.beta, M.corr) }}</div></div>
-            <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億美元</div><div v-if="M.vr != null" class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
+            <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億美元</div><div v-if="M.vr != null" class="d">{{ md(D.date) }} 是平常的 {{ N(M.vr, 1) }} 倍</div></div>
           </div>
           <section v-if="D.id !== 'SPY' && hasRel" class="sec"><h3>相對標普 500</h3>
-            <p class="why">股價除以 SPY（兩邊都不含股息），一年前＝100。往上代表比大盤強。</p>
+            <p class="why">股價除以 SPY（兩邊都不含股息），圖的第一天＝100。往上代表比大盤強。</p>
             <LineBars :dates="dates" :height="180" :refs="[100]" :series="[{ n: '相對標普 500', c: 'var(--c1)', v: col('rel') }]" /></section>
           <section v-if="D.peers.length > 1" class="sec"><h3>{{ isEtf ? "同一類 ETF" : "同類股" }}：{{ D.ind }}</h3>
             <p class="why">日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/us/screen', query: { ind: D.ind } }">在選股表看全部</RouterLink></p>
@@ -123,13 +124,13 @@ async function jump(hit) {
   q.value = "";
 }
 
-const loading = ref(false), error = ref(""), D = ref(null);
+const loading = ref(false), error = ref(""), gone = ref(false), D = ref(null);
 async function load() {
   const sid = id.value;
   D.value = null; error.value = ""; loading.value = !!sid;
   if (!sid) return;
   let r = null, err = "";
-  try { r = await api.get(`/us/stock/${encodeURIComponent(sid)}`); } catch (e) { err = e.status === 404 ? e.message : `讀不到 ${sid}：${e.message}`; }
+  try { r = await api.get(`/us/stock/${encodeURIComponent(sid)}`); } catch (e) { gone.value = e.status === 404; err = e.status === 404 ? e.message : `讀不到 ${sid}：${e.message}`; }
   if (sid !== id.value) return; // 換下一檔之後才回來的不要
   D.value = r; error.value = err; loading.value = false;
 }
@@ -150,8 +151,8 @@ const M = computed(() => D.value.metrics), isEtf = computed(() => D.value.etf);
 const last = computed(() => D.value.bars.at(-1)), dates = computed(() => D.value.bars.map((b) => b.d));
 const col = (k) => D.value.bars.map((b) => b[k]);
 const hasRel = computed(() => D.value.bars.some((b) => b.rel != null));
-// 今天漲跌：有算好的用算好的（含股息），沒有就用圖上最後兩天
-const r1 = computed(() => { const b = D.value.bars; return M.value?.r1 ?? (b.length > 1 ? (b.at(-1).c / b.at(-2).c - 1) * 100 : null); });
+// 最近一天漲跌：收盤價比前一天，和旁邊的價格對得起來（除息日不加回股息）
+const r1 = computed(() => { const b = D.value.bars; return b.length > 1 ? (b.at(-1).c / b.at(-2).c - 1) * 100 : null; });
 const gap = (k) => (last.value[k] ? (last.value.c / last.value[k] - 1) * 100 : null);
 const trend = computed(() => usTrend({ d50: M.value?.d50 ?? gap("ma50"), d200: M.value?.d200 ?? gap("ma200"), h52: M.value?.h52 ?? null }));
 const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["半年", M.value.r120], ["一年", M.value.r250]]);
@@ -167,14 +168,14 @@ const chart = computed(() => [{ n: "收盤", c: "var(--text)", v: col("c"), sw: 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls });
 const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
-  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
+  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
 ];
 const peerLimit = computed(() => { const me = D.value.peers.find((r) => r.id === D.value.id); return me ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (me.to ?? 0)).length) : 12; });
 const watchRows = computed(() => (scr.value ? hereIds().map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
 const watchCols = [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.id} 移出自選`, click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
-  peerCols[0], peerCols[1], pc("r1", "今天 %", 2), ...peerCols.slice(2),
+  peerCols[0], peerCols[1], pc("r1", "1 日 %", 2), ...peerCols.slice(2),
 ];
 </script>
 

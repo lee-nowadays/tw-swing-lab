@@ -65,6 +65,7 @@ import { carry, drafts, flow, keyOf, start } from "../../flow.js";
 import { failText } from "../../sell.js";
 import { ASK, MAIN, OTHER, canNew, kindsFor, label, same } from "../../record.js";
 import { sharesText } from "../../holdings.js";
+import { market, only } from "../../market.js";
 
 const props = defineProps({ closable: { type: Boolean, default: false } }); // 在手機的面板裡：有「完成」可以關
 const emit = defineEmits(["close", "moved"]);
@@ -72,7 +73,8 @@ const book = inject("book"), say = inject("say");
 const root = ref(null);
 const none = computed(() => !book.rows.value.length);
 const held = computed(() => book.held(flow.stock));
-const mine = computed(() => (flow.kind === "have" ? [] : book.rows.value));
+// 現在看的那一邊排前面，另一邊的也選得到
+const mine = computed(() => (flow.kind === "have" ? [] : [...only(book.rows.value, market.cur), ...only(book.rows.value, market.us ? "tw" : "us")]));
 const begin = () => start(none.value ? { kind: "have", step: 2 } : {});
 const go = (step, x = {}) => { flow.trail.push(flow.step); Object.assign(flow, x, { step, twice: null }); };
 

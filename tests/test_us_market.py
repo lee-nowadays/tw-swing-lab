@@ -136,6 +136,48 @@ def test_unadjusted_split_is_not_a_crash(market):
         result(u, b)
 
 
+@pytest.mark.parametrize("fault", ["3:2 今天分割，以前的沒改", "六天前分割，以前的沒改", "只有還原價錯"])
+def test_half_applied_splits_are_held_back(market, fault):
+    u, b = market
+    b = b.assign(split=0.0)
+    me = b["stock_id"] == "YAE"
+    if fault == "只有還原價錯":
+        b.loc[me & (b["date"] < DAY), "adj_close"] *= 4
+    else:
+        k, day = (1.5, DAYS[-1]) if fault.startswith("3:2") else (4, DAYS[-7])
+        b.loc[me & (b["date"] >= day), ["close", "adj_close"]] /= k
+        b.loc[me & (b["date"] == day), "split"] = k
+    assert result(u, b)["suspect"] == ["YAE"]
+
+
+def test_a_finished_split_and_a_special_dividend_are_fine(market):
+    u, b = market
+    b = b.assign(split=0.0)
+    me = b["stock_id"] == "YAE"
+    b.loc[me & (b["date"] == DAYS[-3]), "split"] = 4.0  # 以前的價格都改好了
+    b.loc[me & (b["date"] < DAYS[-2]), "adj_close"] *= 0.92  # 配一次 8% 的股息
+    assert result(u, b)["suspect"] == []
+
+
+def test_one_day_change_is_the_price_change(market):
+    """除息日：最近一天的漲跌照收盤價，和旁邊的價格、券商一樣；5 日以上才含股息。"""
+    u, b = market
+    b = b.copy()
+    b.loc[(b["stock_id"] == "YAG") & (b["date"] < DAY), "adj_close"] *= 0.98
+    r, c = rows(result(u, b))["YAG"], b[b["stock_id"] == "YAG"]["close"].to_numpy()
+    assert r["r1"] == pytest.approx((c[-1] / c[-2] - 1) * 100, abs=0.006)
+    assert r["r5"] == pytest.approx((c[-1] / c[-6] / 0.98 - 1) * 100, abs=0.06)
+
+
+def test_a_few_days_is_not_enough_for_volume_and_volatility(market):
+    u, b = market
+    r = rows(result(u, b[(b["stock_id"] != "YAF") | (b["date"] >= DAYS[-4])]))["YAF"]
+    assert r["to"] is None and r["vol"] is None
+    r = rows(result(u, b[(b["stock_id"] != "YAF") | (b["date"] >= DAYS[-16])]))["YAF"]
+    c = b[b["stock_id"] == "YAF"]["close"].to_numpy()[-16:]
+    assert r["to"] == pytest.approx(c.mean() * 2e6 / 1e8, abs=0.006)  # 只平均上市之後的
+
+
 def test_new_listing_has_no_200_day_average_and_no_year_high(market):
     u, b = market
     r = rows(result(u, b[(b["stock_id"] != "YAF") | (b["date"] >= DAYS[-60])]))["YAF"]
@@ -158,6 +200,31 @@ def test_treasury_rates_stop_at_the_session():
     from twswing.web import us_market
     got = us_market.fetch_rates(DAY, lambda url: RATES)
     assert got["dates"] == ["2026-12-15", "2026-12-16"] and got["y2"] == [None, 3.5] and got["y10"][-1] == 4.1
+
+
+def test_old_treasury_file_is_not_used():
+    """今年那份回了維護頁：只剩比較早的日子，不能蓋掉上次存的。"""
+    from twswing.web import us_market
+    with pytest.raises(ValueError):
+        us_market.fetch_rates("2027-03-10", lambda url: RATES if "/2026/" in url else "<html>維護中</html>")
+    with pytest.raises(ValueError):
+        us_market.fetch_rates("2026-12-18", lambda url: RATES, {"dates": ["2026-12-18"]})
+
+
+def test_cut_off_history_counts_as_missing():
+    from twswing.web import us_market
+    full = bars(["AAA", "BBB"])
+    cut = full[(full["stock_id"] != "AAA") | (full["date"] >= DAYS[-3])]
+    got = us_market.fetch_bars(["AAA", "BBB"], DAYS[0], DAY, lambda ids, s: cut[cut["stock_id"].isin(ids)], lambda s: None,
+                               {"AAA": len(DAYS), "BBB": len(DAYS)})
+    assert set(got["stock_id"]) == {"BBB"}
+
+
+def test_list_changes_that_look_wrong_are_refused():
+    u = universe()
+    assert uni.sane(u, u)
+    swap = {"能源": "公用事業", "公用事業": "能源"}
+    assert not uni.sane([{**x, "ind": swap.get(x["ind"], x["ind"])} for x in u], u)
 
 
 def test_missing_tickers_are_asked_again():
@@ -204,6 +271,18 @@ def site(tmp_path, monkeypatch, market):
     return e, run, TestClient(api.app), extra
 
 
+def db_counts(e):
+    from twswing.web import db
+    return db.get_kv(e, "us_market_bars", {})
+
+
+def test_late_index_is_said(site):
+    e, run, web, data = site
+    assert run(data[(data["stock_id"] != "^GSPC") | (data["date"] < DAY)]) == 0
+    d = web.get("/api/us/dashboard").json()
+    assert d["indexes"]["^GSPC"]["date"] < DAY and any("標普 500" in n for n in d["fresh"]["notes"])
+
+
 def test_run_and_pages(site, capsys):
     e, run, web, _ = site
     assert web.get("/api/us/dashboard").status_code == 404
@@ -227,6 +306,7 @@ def test_run_and_pages(site, capsys):
     assert web.get("/api/stock/YAB").status_code == 404
 
     h = web.get("/api/holdings").json()[0]
+    assert db_counts(e)["YAB"] > 400
     assert h["market"] == "us" and h["close_date"] == DAY and h["close"] > 0
 
 

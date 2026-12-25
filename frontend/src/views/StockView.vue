@@ -31,7 +31,7 @@
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
             <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
-          <p class="quote"><b class="price num">{{ N(lastBar.raw, 2) }}</b>
+          <p class="quote"><b class="price num">NT${{ N(lastBar.raw, 2) }}</b>
             <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <span class="muted">{{ md(D.date) }} 收盤<template v-if="D.ind && D.ind !== '未分類'">・{{ D.ind }}</template></span></p>
         </header>

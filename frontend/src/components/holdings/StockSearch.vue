@@ -20,14 +20,14 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { NButton, NInput, useDialog } from "naive-ui";
 import { api, price } from "../../api.js";
 import { ask } from "../../ask.js";
-import { sharesText } from "../../holdings.js";
+import { isUs, sharesText } from "../../holdings.js";
 import { codeLike, keepMatching, resolveStock } from "../../stocks.js";
 
 const props = defineProps({ modelValue: { type: String, default: "" }, label: { type: String, default: "股票" }, held: { type: Function, required: true } });
 const emit = defineEmits(["update:modelValue", "pick"]);
 const dialog = useDialog();
 const items = ref([]), looked = ref(false), bad = ref(""), busy = ref(false);
-const hint = (s) => { const h = props.held(s); return h ? `已經有 ${sharesText(h.shares)}` : s.close == null ? "沒有收盤價" : `收盤 ${price(s.close)}`; };
+const hint = (s) => { const h = props.held(s); return h ? `已經有 ${sharesText(h.shares)}` : s.close == null ? "沒有收盤價" : `收盤 ${isUs(s.stock_id) ? "US$" : "NT$"}${price(s.close)}`; };
 
 let timer, seq = 0;
 function typed(v) { emit("update:modelValue", v.trimStart()); look(v, 200); }
