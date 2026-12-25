@@ -23,11 +23,11 @@
         <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ expo.times == null ? "—" : `${N(expo.times, 2)} 倍` }}</div>
           <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）</template></div></div>
         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
-          <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估</div></div>
+          <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(volW) }}</div></div>
         <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? P(top3) : "—" }}</div>
           <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
         <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ P(above50) }}</div>
-          <div class="d">照市值算，有多少部位還在上升趨勢</div></div>
+          <div class="d">照市值算，有多少部位還在上升趨勢{{ lacking(above50W) }}</div></div>
       </div>
 
       <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
@@ -95,6 +95,7 @@ import { getScreener } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import { amounts, gapsText, lookThrough, marketExposure, moneyIn, signedMoney } from "../holdings.js";
+import { weighted } from "../exposure.js";
 import { revenueWaiting } from "../freshness.js";
 import { loadSettings, settings } from "../settings.js";
 const md = (s) => (s ? `${Number(String(s).slice(5, 7))}/${Number(String(s).slice(8, 10))}` : "—");
@@ -158,8 +159,9 @@ const isEtf = (x) => /^00/.test(String(x.id));
 const hasEtf = computed(() => tw.value.some(isEtf));
 const allEtf = computed(() => tw.value.every(isEtf));
 const total = computed(() => tw.value.reduce((s, x) => s + x.value, 0));
-const wsum = (k) => (tw.value.some((x) => x.w && x[k] != null) ? tw.value.reduce((s, x) => s + (x[k] ?? 0) * (x.w || 0), 0) / 100 : null);
-const vol = computed(() => wsum("vol"));
+const volW = computed(() => weighted(tw.value, (x) => x.vol));
+const vol = computed(() => volW.value.v);
+const lacking = (x) => (x.missing.length ? `（${x.missing.join("、")} 資料不夠，沒算進去）` : "");
 const revWait = computed(() => revenueWaiting(tw.value, scr.value?.rev_month, scr.value?.rev_coverage));
 const pnl = computed(() => (tw.value.some((x) => x.pnl != null) ? tw.value.reduce((s, x) => s + (x.pnl ?? 0), 0) : null));
 const missing = computed(() => holdings.value.filter((h) => h.market !== "us" && h.close == null).map((h) => h.stock_id));
@@ -180,7 +182,8 @@ const pnlPct = computed(() => {
 const byW = computed(() => tw.value.map((x) => x.w || 0).sort((a, b) => b - a));
 const top1 = computed(() => byW.value[0] || 0);
 const top3 = computed(() => byW.value.slice(0, 3).reduce((s, w) => s + w, 0));
-const above50 = computed(() => (tw.value.some((x) => x.w && x.d50 != null) ? tw.value.reduce((s, x) => s + (x.d50 > 0 ? x.w || 0 : 0), 0) : null));
+const above50W = computed(() => weighted(tw.value, (x) => (x.d50 == null ? null : x.d50 > 0 ? 100 : 0)));
+const above50 = computed(() => above50W.value.v);
 const sectors = computed(() => {
   const m = new Map();
   for (const x of tw.value) if (x.w) m.set(x.ind || "未分類", (m.get(x.ind || "未分類") || 0) + x.w);

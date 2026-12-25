@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { flowGapText, revenueNote, revenueWaiting } from "../src/freshness.js";
 import { metricsNow } from "../src/metrics.js";
+import { weighted } from "../src/exposure.js";
 
 const read = (p) => readFileSync(new URL(`../src/views/${p}.vue`, import.meta.url), "utf-8");
 
@@ -63,4 +64,18 @@ test("全部欄位都空的一列，只會出現在「全部」", () => {
   assert.deepEqual(presets.filter((p) => p.f({ id: "1101", ...row, d50: null })).map((p) => p.k), ["all"]);
   assert.deepEqual(presets.filter((p) => p.f({ id: "1101", ...row, d50: 5 })).map((p) => p.k), ["all"]); // 上市不滿一年、在 50 日線上
   assert.ok(presets.find((p) => p.k === "high").f({ ...row, h52: -2, d50: 5 }));
+});
+
+// ---------- 部位分析的加權平均 ----------
+test("缺數字的持股不當成 0：只除以有數字的權重，並說出缺哪幾檔", () => {
+  const rows = [{ id: "1101", w: 60, vol: 30, d50: 2 }, { id: "1102", w: 40, vol: 20, d50: -1 }];
+  const above = (x) => (x.d50 == null ? null : x.d50 > 0 ? 100 : 0);
+  assert.deepEqual(weighted(rows, (x) => x.vol), { v: 26, missing: [] });
+  assert.deepEqual(weighted(rows, above), { v: 60, missing: [] });
+  const gap = [...rows, { id: "1103", w: 100, vol: null }, { id: "1104", w: null }]; // 1104 沒有收盤價，別處已經寫了
+  assert.deepEqual(weighted(gap, (x) => x.vol), { v: 26, missing: ["1103"] });
+  assert.deepEqual(weighted(gap, above), { v: 60, missing: ["1103"] });
+  assert.deepEqual(weighted([{ id: "1103", w: 100 }], above), { v: null, missing: ["1103"] });
+  assert.deepEqual(weighted([], above), { v: null, missing: [] });
+  assert.doesNotMatch(read("ExposureView"), /x\[k\] \?\? 0/);
 });
