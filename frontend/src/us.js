@@ -93,3 +93,27 @@ export function finText(fin) {
     : `每股${q.eps < 0 ? "虧損" : "盈餘"} ${N(Math.abs(q.eps), 2)} 美元${fin.eps_ly == null ? "" : `，去年同季 ${usd(fin.eps_ly)}`}`;
   return [rev, eps];
 }
+
+// 模擬帳戶的一句話：規則現在贏還是輸給一直抱 QQQ（百分點）
+export function usPaperLine(rule, hold) {
+  if (!rule || !hold) return "";
+  if (rule.curve.length < 2) return "剛開始，還沒有買賣，下一個交易日收盤後才有得比。";
+  const x = (rule.return - hold.return) * 100;
+  return Math.abs(x) < 0.05 ? "到現在兩邊差不多。" : `到現在，照規則比一直抱 QQQ ${x > 0 ? "多賺" : "少賺"} ${N(Math.abs(x), 1)} 個百分點。`;
+}
+
+// 本益比。算不準的寫原因，不給數字
+const PE_WHY = { 沒財報: "沒有財報資料", 外幣: "這家不用美元記帳，每股盈餘換算不確定", 太舊: "最近一季的財報太舊", 缺季: "近四季的每股盈餘不齊", 剛分割: "最近做過股票分割，每股盈餘可能還沒跟著改", 沒收盤: "沒有收盤價" };
+export function peText(p) {
+  if (!p) return [];
+  if (p.why === "虧損") return [`本益比：近四季合計每股虧損 ${N(Math.abs(p.eps4), 2)} 美元，算不出來`];
+  if (p.pe == null) return [`本益比：${PE_WHY[p.why] || "資料不夠"}，先不算`];
+  const s = p.sector, out = [`本益比 ${N(p.pe, 1)} 倍（近四季每股盈餘合計 ${N(p.eps4, 2)} 美元）`];
+  if (s?.median != null) {
+    const x = (p.pe / s.median - 1) * 100;
+    out.push(`同類股中位數 ${N(s.median, 1)} 倍，這檔${Math.abs(x) < 5 ? "差不多" : `${x > 0 ? "高" : "低"} ${N(Math.abs(x), 0)}%`}`);
+  }
+  return out;
+}
+// 選股表那一格：有數字寫數字，沒有就寫為什麼
+export const peCell = (v, r) => (v != null ? N(v, 1) : r.pw || "—");

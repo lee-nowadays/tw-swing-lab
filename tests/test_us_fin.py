@@ -90,8 +90,45 @@ def test_screener_gets_the_latest_quarter(tmp_path):
     db.set_kv(e, "us_screener", {"date": "2026-12-24", "cols": ["id", "c"], "data": [["AAA", 1.0], ["OLD", 2.0], ["ETF", 3.0]]})
     s = us_fin.summarize(raw())
     old = us_fin.summarize(raw(ends=["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"]))
-    assert us_pages.screener(e)["data"][0] == ["AAA", 1.0, None, None, None]  # 還沒抓過季報也打得開
+    assert us_pages.screener(e)["data"][0] == ["AAA", 1.0, None, None, None, None, "沒財報"]  # 還沒抓過季報也打得開
     db.set_kv(e, "us_fin", {"at": "x", "by": {"AAA": s, "OLD": old}})
     r = us_pages.screener(e)
-    assert r["cols"] == ["id", "c", "ry", "eps", "qe"]
-    assert r["data"] == [["AAA", 1.0, 50.0, 1.5, "2026-10-31"], ["OLD", 2.0, None, None, None], ["ETF", 3.0, None, None, None]]
+    assert r["cols"] == ["id", "c", "ry", "eps", "qe", "pe", "pw"]
+    assert r["data"] == [["AAA", 1.0, 50.0, 1.5, "2026-10-31", 0.2, ""], ["OLD", 2.0, None, None, None, None, "太舊"],
+                         ["ETF", 3.0, None, None, None, None, "沒財報"]]
+
+
+# ---------- 本益比 ----------
+
+def test_pe_uses_the_last_four_quarters():
+    p = us_pages.pe(us_fin.summarize(raw()), 102.0, "2026-12-24")
+    assert p == {"pe": 20.0, "why": "", "eps4": 5.1}  # 1.1＋1.2＋1.3＋1.5
+
+
+def test_pe_says_why_when_it_cannot_be_trusted():
+    def why(r, day="2026-12-24"):
+        return us_pages.pe(r and us_fin.summarize(r), 100.0, day)["why"]
+    assert why(None) == "沒財報"
+    assert why(raw(ccy="TWD")) == "外幣"
+    assert why(raw(), "2027-04-30") == "太舊"
+    assert why(raw(eps=(1.0, 1.1, None, 1.3, 1.5))) == "缺季"
+    assert why(raw(eps=(None, 1.1, 1.2, 1.3, 1.5))) == ""  # 去年同季不在近四季裡
+    lost = us_pages.pe(us_fin.summarize(raw(eps=(1, 0.1, 0.1, -2.0, 0.5))), 100.0, "2026-12-24")
+    assert lost["why"] == "虧損" and lost["pe"] is None and lost["eps4"] == -1.3
+
+
+def test_pe_and_splits():
+    f = us_fin.summarize(raw())
+
+    def why(cut):
+        return us_pages.pe(f, 100.0, "2026-12-24", cut)["why"]
+    assert why([["2026-11-20", 10.0]]) == "剛分割"  # 季底之後才分割：每股盈餘改了沒不知道
+    assert why([["2026-06-10", 1.25]]) == "剛分割"  # 小比例分割，股數看不出來
+    assert why([["2026-06-10", 10.0]]) == ""  # 大比例的 us_fin 已經用股數檢查過
+    assert why([["2025-12-01", 1.25]]) == ""  # 最舊那一季之前
+
+
+def test_sector_median_skips_losers_and_etfs():
+    rows = [{"ind": "金融", "pe": x, "etf": False} for x in (10, 12, 14, 16, 100, None)] + [{"ind": "金融", "pe": 1, "etf": True}]
+    assert us_pages.sector_pe(rows, "金融") == {"n": 5, "median": 14}
+    assert us_pages.sector_pe(rows[:4], "金融") == {"n": 4, "median": None}
