@@ -92,12 +92,40 @@ def liquid_ids(engine, day: str, n: int = 250) -> list[str]:
     return [s for s in df["stock_id"] if s not in (MARKET_ID, *ETF_IDS)]
 
 
+def store_actions(engine, data: DayData) -> None:
+    """除權息、減資、分割：同一檔同一天只留一筆。kind 是主鍵的一部分，只用 upsert 的話，第一次沒抓到除權息表記成
+    reference、補抓後又記 dividend，兩筆都會留著，還原和模擬帳戶就算兩次。
+
+    - 交易所或 FinMind 明列的（dividend、split…）取代那檔那天原本的
+    - reference 是用參考價推的，那天已經有明列的就不存
+    - 那天的資料都抓齊了，這次沒再推出來的 reference 拿掉（只限這次有行情的股票）"""
+    ca = db.corporate_actions
+    new = data.actions if data.actions.empty else data.actions.drop_duplicates(["stock_id", "date", "kind"], keep="last")
+    rows = [] if new.empty else [{k: (None if pd.isna(v) else v) for k, v in r.items()}
+                                 for r in new[[c.name for c in ca.columns]].to_dict("records")]
+    key = lambda r: (r["stock_id"], r["date"])  # noqa: E731
+    quoted = set(data.prices["stock_id"]) if data.source == "exchange" and not data.missing else set()
+    with engine.begin() as conn:
+        old = [dict(r) for r in conn.execute(
+            select(ca).where(ca.c.date.in_({data.day, *(r["date"] for r in rows)}))).mappings()]
+        listed_new = {key(r) for r in rows if r["kind"] != "reference"}
+        listed = listed_new | {key(r) for r in old if r["kind"] != "reference"}
+        inferred = {key(r) for r in rows if r["kind"] == "reference"}
+        for r in old:
+            if key(r) in listed_new or (r["kind"] == "reference" and (
+                    key(r) in inferred or (r["date"] == data.day and r["stock_id"] in quoted))):
+                conn.execute(ca.delete().where(ca.c.stock_id == r["stock_id"], ca.c.date == r["date"],
+                                               ca.c.kind == r["kind"]))
+        rows = [r for r in rows if r["kind"] != "reference" or key(r) not in listed]
+        if rows:
+            conn.execute(ca.insert(), rows)
+
+
 def store_day(engine, data: DayData) -> None:
     db.upsert(engine, db.prices, data.prices)
     if not data.institutional.empty:
         db.upsert(engine, db.institutional, data.institutional)
-    if not data.actions.empty:
-        db.upsert(engine, db.corporate_actions, data.actions)
+    store_actions(engine, data)
     if not data.revenue.empty:
         db.upsert(engine, db.month_revenue, data.revenue)
     if not data.indices.empty:

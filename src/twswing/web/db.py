@@ -351,7 +351,14 @@ def sync_mirror(src: Engine, mirror: Engine, since: str, refetch_since: str | No
             start = max(refetch_since, since)
         if t is month_revenue and have is None:
             start = str(int(since[:4]) - 2) + since[4:]
+        if t is corporate_actions:
+            # 除權息會被換掉或拿掉（補抓後 reference 換成 dividend、人工刪掉記錯的），鏡像只補新的會一直留著舊的。
+            # 兩年也才幾千筆，每次整張重抓
+            start = since
         df = read_df(src, select(t).where(t.c.date >= start))
+        if t is corporate_actions:
+            with mirror.begin() as conn:
+                conn.execute(delete(t))
         upsert(mirror, t, df)
     upsert(mirror, stocks, read_df(src, select(stocks)))
     prune(mirror, since)
