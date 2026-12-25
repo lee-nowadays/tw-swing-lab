@@ -84,7 +84,7 @@ const todayTaipei = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().s
 async function freshnessSummary(env) {
   try {
     const f = await backend(env, "/api/freshness");
-    return { last_run: f.last_run ?? null, prices: f.datasets?.prices ?? null, incomplete_days: f.incomplete_days ?? [], notes: f.notes ?? [] };
+    return { last_run: f.last_run ?? null, prices: f.datasets?.prices ?? null, complete: f.complete ?? null, missing_days: f.missing_days ?? [], incomplete_days: f.incomplete_days ?? [], notes: f.notes ?? [] };
   } catch (e) {
     return { error: String(e.message ?? e) };
   }

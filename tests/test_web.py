@@ -604,15 +604,25 @@ def test_account_failure_does_not_stop_update(engine, tmp_path, monkeypatch):
     assert set(ups.values()) == {"2026-12-17"}  # 10 組組合照樣往前
 
 
-def test_freshness_api(client, engine):
+def test_freshness_api(client, engine, monkeypatch):
     h = {"X-Api-Key": "secret"}
     assert client.get("/api/freshness").status_code == 401
     db.set_kv(engine, "freshness", None)
     f = client.get("/api/freshness", headers=h).json()
     assert f["stale"] and f["expected"] and set(f["datasets"]) == set(api.DATASETS)
-    daily.save_freshness(engine, set(), {}, [], [])
+    from datetime import datetime, timedelta, timezone
+    done = datetime(2026, 12, 16, 21, 0, tzinfo=timezone(timedelta(hours=8)))
+    daily.save_freshness(engine, set(), {}, [], [], now=done)
+    monkeypatch.setattr(api, "expected_tw_day", lambda hol: "2026-12-16")
     f = client.get("/api/freshness", headers=h).json()
     assert f["datasets"]["prices"]["date"] == "2026-12-16" and f["complete"] is True
+    assert not f["stale"] and f["missing_days"] == [] and f["notes"] == []
+    # 12/25 凌晨：隔天的更新整天沒跑，存著的 complete 還是 True，但不能看起來是好的
+    monkeypatch.setattr(api, "expected_tw_day", lambda hol: "2026-12-18")
+    late = client.get("/api/freshness", headers=h).json()
+    assert late["stale"] and late["complete"] is False and late["incomplete_days"] == []
+    assert late["missing_days"] == ["2026-12-17", "2026-12-18"] and "2026-12-18" in late["notes"][0]
+    assert db.get_kv(engine, "freshness")["complete"] is True  # 只改回覆，不改資料庫
     assert f["datasets"]["institutional"]["rows"] > 0 and f["datasets"]["us"] is None
 
 

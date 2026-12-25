@@ -639,9 +639,10 @@ def build_freshness(engine, holidays: set[str], pending: dict, notes: list[str],
         dashboard_date = ((old.get("datasets") or {}).get("dashboard") or {}).get("date")
     us = _scalar(engine, select(func.max(db.us_daily.c.date)))
     lr = last_run or db.get_kv(engine, "last_run", {}) or {}
+    expected = expected_tw_day(holidays, now)
     return {
-        "expected": expected_tw_day(holidays, now),
-        "complete": prices is not None and prices["date"] not in pending,
+        "expected": expected,
+        "complete": prices is not None and prices["date"] not in pending and prices["date"] >= expected,
         "incomplete_days": sorted(pending),
         "last_run": {k: lr.get(k) for k in ("date", "at", "source", "rows")} if lr else None,
         "notes": list(notes),

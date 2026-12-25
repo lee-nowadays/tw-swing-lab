@@ -15,7 +15,7 @@ import os
 from datetime import date
 
 from twswing.web import db, push
-from twswing.web.daily import already_done, tw_holidays, update_attention
+from twswing.web.daily import already_done, last_market_day, tw_holidays, update_attention
 from twswing.web.trading_calendar import session_day, tw_open
 
 
@@ -28,9 +28,13 @@ def check(engine, today: str, final: bool = False, sender=None) -> dict:
     out = {"need": True, "why": "今天還沒有完整的資料"}
     if final:
         md = f"{int(today[5:7])}/{int(today[8:10])}"
-        out["push"] = push.notify(engine, f"missing:{today}",
-                                  [f"{md} 的台股資料到現在還沒進來，網站上顯示的是上一個交易日的數字。明天會再補抓。"],
-                                  "今天的資料還沒更新", sender=sender)
+        if (last_market_day(engine) or "") >= today:  # 行情有進來，只是有一部分沒跑完：不要說成沒進來
+            out["why"] = "行情有了，還有一部分沒跑完"
+            text, title = f"{md} 的台股行情已經進來，但有一部分沒跑完，可能有些數字還是前一天的。", "今天的更新沒有全部跑完"
+        else:
+            text = f"{md} 的台股資料到現在還沒進來，網站上顯示的是上一個交易日的數字。明天會再補抓。"
+            title = "今天的資料還沒更新"
+        out["push"] = push.notify(engine, f"missing:{today}", [text], title, sender=sender)
     return out
 
 
