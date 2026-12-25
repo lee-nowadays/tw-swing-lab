@@ -1,0 +1,24 @@
+name: 試抓美股
+on:
+  push:
+    branches: [try/us-market-data]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DATABASE_URL: sqlite:///data/try.sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e ".[web,us]"
+      - run: python tryout/probe.py
+      # 價格是 Yahoo 的，公開 repo 的檔案誰都能下載，所以加密
+      - run: |
+          cp data/try.sqlite out/ && tar czf out.tgz out
+          openssl cms -encrypt -binary -aes-256-cbc -in out.tgz -outform DER -out out.cms tryout/k.crt
+      - uses: actions/upload-artifact@v4
+        with: { name: try-us, path: out.cms, retention-days: 3 }

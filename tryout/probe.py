@@ -1,0 +1,21 @@
+"""試抓：在 GitHub 的機器上用暫存的 SQLite 跑一次美股市場頁，看抓不抓得齊、要多久。不碰正式資料庫。"""
+import json, os, sys, time
+from pathlib import Path
+from twswing.web import db, us_market, us_daily, us_pages
+from twswing.data import us_universe as uni
+out = Path("out"); out.mkdir(exist_ok=True)
+e = db.get_engine(os.environ["DATABASE_URL"]); db.init_db(e)
+rows, note = uni.fetch(us_market.get_text, [])
+print("名單", len(rows), sum(x["sp"] for x in rows), sum(x["nd"] for x in rows), note, sorted({x["ind"] for x in rows}), [x["id"] for x in rows if x["ind"] == "未分類"])
+if not rows:
+    for k, u in uni.WIKI.items():
+        try:
+            t = us_market.get_text(u); p = uni.parse_table(t); print(k, len(t), len(p), p[:2])
+        except Exception as x: print(k, repr(x))
+print("daily", us_daily.run(e))
+t = time.time(); print("market", us_market.run(e), round(time.time() - t), "秒")
+d, s = us_pages.dashboard(e), us_pages.screener(e)
+print("沒抓到", d["missing"], "可疑", d["suspect"], "kb", len(json.dumps(d)) // 1024, len(json.dumps(s)) // 1024, d["fresh"])
+json.dump(rows, open(out / "universe.json", "w"), ensure_ascii=False)
+from sqlalchemy import select
+json.dump({"dashboard": d, "screener": s, "series": us_pages.series(e, [x[0] for x in s["data"]])}, open(out / "us.json", "w"), ensure_ascii=False)
