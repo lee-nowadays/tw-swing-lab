@@ -20,3 +20,9 @@ test("找股票：字改了，清單只留還符合的（打完整代號馬上�
   assert.deepEqual(ids(keepMatching([S("631", null)], "50")), []);
   assert.match(read("components/StockPicker.vue"), /items\.value = keepMatching\(items\.value, t\)/);
 });
+
+test("個股頁：讀不到選股表有「再試一次」，換頁回來也會再抓", () => {
+  const stock = read("views/StockView.vue");
+  assert.match(stock, /scrErr \}\} <NButton size="small" @click="loadSide">再試一次/);
+  assert.match(stock, /vwatch\(id, loadSide\)/);
+});

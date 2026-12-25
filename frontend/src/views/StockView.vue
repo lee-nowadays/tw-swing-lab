@@ -12,7 +12,7 @@
         <WatchGroups />
         <template v-if="!watch.loaded" />
         <Loading v-else-if="!scr && !scrErr" />
-        <p v-else-if="scrErr" class="error">{{ scrErr }}</p>
+        <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
         <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
         <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
       </div>
@@ -233,12 +233,19 @@ vwatch(id, load);
 
 const scr = ref(null);
 const scrErr = ref("");
+let heldOk = false;
+// 選股表和持股：只抓還沒抓到的。換一檔、回到自選股都會再試，不然後端剛好在睡，要離開這一頁才會好
+function loadSide() {
+  scrErr.value = "";
+  if (!scr.value) getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
+  if (!heldOk) api.get("/holdings").then((r) => { held.value = r; heldOk = true; }).catch(() => {});
+}
+vwatch(id, loadSide);
 onMounted(() => {
   load();
   loadSettings();
-  api.get("/holdings").then((r) => (held.value = r)).catch(() => {});
   loadWatch().catch(() => {});
-  getScreener().then((s) => (scr.value = s)).catch((e) => (scrErr.value = `讀不到選股表：${e.message}`));
+  loadSide();
 });
 
 const watched = computed(() => watch.ids.includes(id.value));
