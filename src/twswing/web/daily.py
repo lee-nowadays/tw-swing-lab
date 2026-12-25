@@ -508,6 +508,9 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
                 holidays.add(d)
             continue
         reasons = incomplete_reasons(data, rows_on(engine, last_market_day(engine, before=d)))
+        # 先標成沒收齊再寫：寫到一半斷掉的話，加權指數已經有這天，下次不會當成漏跑，要靠這個標記重抓
+        pending[d] = ["寫到一半"]
+        db.set_kv(engine, "incomplete_days", {"days": pending})
         store_day(engine, data)
         if reasons:
             pending[d] = reasons
