@@ -99,7 +99,7 @@ export function usPaperLine(rule, hold) {
   if (!rule || !hold) return "";
   if (rule.curve.length < 2) return "剛開始，還沒有買賣，下一個交易日收盤後才有得比。";
   const x = (rule.return - hold.return) * 100;
-  return Math.abs(x) < 0.05 ? "到現在兩邊差不多。" : `到現在，照規則比一直抱 QQQ ${x > 0 ? "多賺" : "少賺"} ${N(Math.abs(x), 1)} 個百分點。`;
+  return Math.abs(x) < 0.05 ? "到現在兩邊差不多。" : `到現在，照規則的報酬比一直抱 QQQ ${x > 0 ? "多" : "少"} ${N(Math.abs(x), 1)} 個百分點。`;
 }
 
 // 本益比。算不準的寫原因，不給數字
