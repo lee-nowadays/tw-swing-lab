@@ -255,7 +255,7 @@ const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
 const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
 // 數字的來源（後端 siteinfo.number_sources）
-const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。");
+const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。");
 const ledgerNote = computed(() => ledgerNoteOf(acc.value));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));

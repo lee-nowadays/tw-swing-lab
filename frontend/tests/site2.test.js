@@ -22,26 +22,26 @@ const VIEWS = readdirSync(new URL("frontend/src/views/", root)).filter((f) => f.
 
 // 和後端 forwardsite.forward_view 佔位的樣子一樣（tests/test_r7_batch2.py 釘住後端那邊）
 const API = {
-  source: "placeholder", start_text: "1 月開始每天檢查", intro: "前瞻檢查：……", disclosure: "期滿……",
+  source: "placeholder", start_text: "自動檢查還沒接上", intro: "前瞻檢查：……", disclosure: "期滿……",
   checks: [{ key: "trades", title: "交易次數夠不夠", text: "期滿時要有至少 30 筆……" }, { key: "x", title: "", text: "" }],
   experiments: [
     { id: "breakout", name: "新高突破", market: "tw", since: "2026-12-18", until: "2027-12-17", months: 12, basis: "兩位代定延長成 12 個月（B1）",
-      days_done: 1, days_left: 259, exact: false, state: "waiting", state_text: "1 月開始每天檢查", needs_user: false, plain: "新高突破（模擬，不是真錢）：……", trades: null },
+      days_done: 1, days_left: 259, exact: false, state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, plain: "新高突破（模擬，不是真錢）：……", trades: null },
     { id: "qld_vol", name: "QLD 波動度版", market: "us", since: "2026-12-18", until: "2027-06-17", months: 6, basis: "",
       days_done: 40, days_left: 80, exact: true, state: "needs_user", state_text: "碰到條件，等你決定", needs_user: true, plain: "", trades: { done: 3, need: 30 } },
   ],
-  rules: [{ id: "etf", name: "ETF 換檔規則", state: "waiting", state_text: "1 月開始每天檢查", needs_user: false, text: "ETF 換檔規則：……網站不對你的真錢做任何買賣建議。" }],
+  rules: [{ id: "etf", name: "ETF 換檔規則", state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, text: "ETF 換檔規則：……網站不對你的真錢做任何買賣建議。" }],
   needs_user: 1,
 };
 
-test("前瞻檢查頁：期限、還剩幾個交易日、狀態；佔位時寫 1 月開始每天檢查", () => {
+test("前瞻檢查頁：期限、還剩幾個交易日、狀態；佔位時寫 自動檢查還沒接上", () => {
   const p = forwardPage(API);
   assert.equal(p.placeholder, true);
-  assert.equal(p.startText, "1 月開始每天檢查");
+  assert.equal(p.startText, "自動檢查還沒接上");
   const [b, q] = p.experiments;
   assert.equal(b.period, "12/18 起，到 2027/12/17（12 個月）");
   assert.equal(b.progress, "已經過 1 個交易日，還有 259 個交易日（還不知道明年的國定假日，先照平日算）");
-  assert.equal(b.chip, "1 月開始每天檢查");
+  assert.equal(b.chip, "自動檢查還沒接上");
   assert.equal(b.needsUser, false);
   assert.equal(b.market, "台股");
   assert.equal(q.period, "12/18 起，到 2027/06/17（6 個月）");
@@ -109,7 +109,7 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
   assert.equal(all.count, 3);
   assert.equal(all.headline, "今天有 3 件事要你看");
   assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/paper#forward"]]);
-  assert.equal(all.items[2].text, "前瞻檢查有 2 項碰到條件，點進去看");
+  assert.equal(all.items[2].text, "前瞻檢查有 2 項等你看");
   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
   for (const t of [none, all]) {
     const s = JSON.stringify(t);

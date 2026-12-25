@@ -398,7 +398,7 @@ def test_forward_api(client):
     f = client.get("/api/forward", headers={"x-api-key": "secret"}).json()
     assert [x["id"] for x in f["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     assert {x["until"] for x in f["experiments"]} == {"2027-12-17", "2027-06-17"}
-    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "1 月開始每天檢查"
+    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "自動檢查還沒接上"
 
 
 def test_paper_restart_and_main(client, engine):
