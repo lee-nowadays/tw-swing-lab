@@ -19,3 +19,9 @@ print("沒抓到", d["missing"], "可疑", d["suspect"], "kb", len(json.dumps(d)
 json.dump(rows, open(out / "universe.json", "w"), ensure_ascii=False)
 from sqlalchemy import select
 json.dump({"dashboard": d, "screener": s, "series": us_pages.series(e, [x[0] for x in s["data"]])}, open(out / "us.json", "w"), ensure_ascii=False)
+
+import csv
+with open("out/us_universe.csv", "w", encoding="utf-8", newline="") as f:
+    f.write("# 成分股名單：維基百科「List of S&P 500 companies」「List of NASDAQ-100 companies」（CC BY-SA 4.0），由 twswing.data.us_universe 整理\n")
+    w = csv.writer(f); w.writerow(["id", "en", "ind", "sp", "nd"])
+    for r in sorted(rows, key=lambda r: r["id"]): w.writerow([r["id"], r["en"], r["ind"], int(r["sp"]), int(r["nd"])])

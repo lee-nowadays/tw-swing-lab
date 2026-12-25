@@ -3,7 +3,7 @@ on:
   push:
     branches: [try/us-market-data]
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -14,11 +14,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -e ".[web,us]"
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q -e ".[web,us,dev]"
+      - run: cd frontend && npm ci --no-audit --no-fund
+      - run: cd frontend && npm test 2>&1 | grep -E "^not ok|^    not ok|^# (tests|pass|fail)|error:|expected|actual" | head -80
       - run: python tryout/probe.py
-      # 價格是 Yahoo 的，公開 repo 的檔案誰都能下載，所以加密
-      - run: |
-          cp data/try.sqlite out/ && tar czf out.tgz out
-          openssl cms -encrypt -binary -aes-256-cbc -in out.tgz -outform DER -out out.cms tryout/k.crt
-      - uses: actions/upload-artifact@v4
-        with: { name: try-us, path: out.cms, retention-days: 3 }
+      - run: cp out/us_universe.csv data/ && python -m pytest -q tests/test_us_market.py tests/test_us_web.py tests/test_web.py 2>&1 | tail -30
+        if: always()
+      - run: python tryout/seed.py
+      - run: bash tryout/preview.sh
+      - run: node tryout/shots.mjs
+      # 價格是 Yahoo 的，公開 repo 誰都能下載，所以加密；放在暫時的分支上，用完就刪
+      - if: always()
+        run: |
+          tar czf out.tgz out
+          openssl cms -encrypt -binary -aes-256-cbc -in out.tgz -outform DER -out /tmp/out.cms tryout/k.crt
+          mkdir /tmp/o && cd /tmp/o && git init -q && cp /tmp/out.cms . && git add out.cms
+          git -c user.name=try -c user.email=try@users.noreply.github.com commit -qm "試抓結果（加密，暫時）"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/try/us-market-out
