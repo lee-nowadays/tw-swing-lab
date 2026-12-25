@@ -106,7 +106,9 @@
         <NInputNumber :value="capital === '' ? null : Number(capital)" :show-button="false" :min="0" clearable
           :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'"
           :format="fmtMoney" :parse="parseMoney" :input-props="{ inputmode: 'numeric', 'aria-label': '台股本金' }"
-          @update:value="(v) => (capital = v == null ? '' : v)"><template #prefix>NT$</template></NInputNumber>
+          @update:value="(v) => (capital = v == null ? '' : v)"
+          @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
+        <span v-if="capBad" class="error bad">看不懂，沒有改</span>
       </label>
       <div class="plans">
         <strong class="legend">網站算數字用的配法（不是給你的比例建議）</strong>
@@ -231,6 +233,7 @@ const forwardNeeds = ref(0);
 
 // 本金存在網站上（settings.js），換裝置也一樣；只用來算風險那幾句
 const capital = computed({ get: () => settings.capital ?? "", set: (v) => { settings.capital = v === "" || v == null ? null : Number(v); } });
+const capBad = ref(false); // 離開欄位時看不懂：數字放回原本的，要說一聲
 const feeDiscount = computed({ get: () => settings.fee_discount ?? "", set: (v) => { const x = normDiscount(v); if (x) settings.fee_discount = x; } });
 // 配法唯讀：網站上不能再選（比例 1 月由使用者選，問卷第 5 題）
 const plan = computed(() => planKey(settings.plan));
@@ -456,6 +459,7 @@ const markets = computed(() => {
 .money { display: grid; gap: 10px; }
 .capital { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-body); }
 .capital > .muted { flex-basis: 100%; font-size: var(--fs-small); }
+.capital > .bad { flex-basis: 100%; font-size: var(--fs-small); }
 .capital > span:first-child { width: 5em; flex: none; }
 .capital input { flex: 1; min-width: 0; max-width: 220px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); }

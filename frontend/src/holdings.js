@@ -9,6 +9,7 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
 export { FEE_RATE } from "./fees.js";
 import { fee as feeOf, sellTax } from "./fees.js";
 import { shortDay } from "./dates.js";
+import { cleanNumber, numberProblem } from "./fields.js";
 export function sellCost(stockId, shares, px, discount = 0.6) {
   if (isUs(stockId) || !(shares > 0) || !(px > 0)) return 0;
   const gross = shares * px;
@@ -107,9 +108,10 @@ export function marketExposure(list) {
 
 // 金額輸入框：顯示千分位（50,000），打字時可以有逗號
 export const fmtMoney = (v) => (v == null ? "" : Math.round(v).toLocaleString("en-US"));
+// 空白是 null（清掉）；看不懂的（100萬、-5）是 NaN，欄位會放回原本的數字，不能當成清掉
 export const parseMoney = (s) => {
-  const x = Number(String(s || "").replace(/[,\s，元]/g, ""));
-  return s === "" || Number.isNaN(x) ? null : x;
+  const t = cleanNumber(s);
+  return numberProblem(t) ? NaN : t ? Number(t) : null;
 };
 
 // ETF 成分透視（估算，後端 /api/etf-lookthrough）：rows＝[{ id, name, value }]（台股，市值），
