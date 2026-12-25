@@ -140,20 +140,25 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
         tn = panel.trust_net * px
         dealer = _wide_inst(inst, "dealer_net", panel.dates).reindex(columns=panel.foreign_net.columns) * px
         cover = panel.foreign_net.notna().sum(axis=1)
+        gap = inst_gap(panel.foreign_net)  # 沒收齊的日子：當天的數字空白，排行和連買天數只算收齊的日子
+        fnf, tnf = fn[~gap], tn[~gap]
         out["flows"] = {
             "coverage": series(cover, 0),
-            "foreign": series(fn.sum(axis=1) / 1e8, 2),
-            "trust": series(tn.sum(axis=1) / 1e8, 2),
-            "dealer": series(dealer.sum(axis=1) / 1e8, 2),
+            "foreign": series((fn.sum(axis=1) / 1e8).mask(gap), 2),
+            "trust": series((tn.sum(axis=1) / 1e8).mask(gap), 2),
+            "dealer": series((dealer.sum(axis=1) / 1e8).mask(gap), 2),
         }
         full = cover >= 0.8 * cover.max()
         full_days = [str(d) for d in cover.index[full]]
         out["flows"]["full_since"] = full_days[0] if full_days else None
         last = panel.dates[-1]
-        f5 = fn.iloc[-5:].sum()
-        t5 = tn.iloc[-5:].sum()
-        tstreak = _streak(panel.trust_net)
-        fstreak = _streak(panel.foreign_net)
+        f1, t1 = fn.loc[last], tn.loc[last]
+        if gap.iloc[-1]:
+            f1, t1 = f1 * np.nan, t1 * np.nan
+        f5 = fnf.iloc[-5:].sum()
+        t5 = tnf.iloc[-5:].sum()
+        ts = _streak(panel.trust_net[~gap]).iloc[-1]
+        fs = _streak(panel.foreign_net[~gap]).iloc[-1]
 
         def top(s, k=10, asc=False):
             s = s.dropna()
@@ -161,26 +166,30 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
             s = s.sort_values(ascending=asc).head(k)
             return [{"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "v": r(v / 1e8, 2),
                      "ret": r(ret[i].iloc[-1] * 100, 2) if i in ret else None} for i, v in s.items()]
-        out["flows"]["top_foreign_buy_1d"] = top(fn.loc[last])
-        out["flows"]["top_foreign_sell_1d"] = top(fn.loc[last], asc=True)
+        out["flows"]["top_foreign_buy_1d"] = top(f1)
+        out["flows"]["top_foreign_sell_1d"] = top(f1, asc=True)
         out["flows"]["top_foreign_buy_5d"] = top(f5)
         out["flows"]["top_foreign_sell_5d"] = top(f5, asc=True)
         out["flows"]["top_trust_buy_5d"] = top(t5)
         out["flows"]["top_trust_sell_5d"] = top(t5, asc=True)
-        ts = tstreak.loc[last]
         cand = ts[(ts >= 3)].index
         streaks = sorted(((i, int(ts[i]), t5.get(i, np.nan)) for i in cand if i in common),
                          key=lambda x: (-x[1], -(x[2] if pd.notna(x[2]) else 0)))[:12]
         out["flows"]["trust_streaks"] = [{"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "days": d,
                                           "v5": r(v / 1e8, 2)} for i, d, v in streaks]
-        out["flows"]["foreign_streak_count"] = {"buy3": int((fstreak.loc[last] >= 3).sum()),
-                                                "sell3": int((fstreak.loc[last] <= -3).sum())}
-        by_ind = pd.DataFrame({"f1": fn.loc[last], "t1": tn.loc[last], "f5": f5, "t5": t5})
+        out["flows"]["foreign_streak_count"] = {"buy3": int((fs >= 3).sum()),
+                                                "sell3": int((fs <= -3).sum())}
+        by_ind = pd.DataFrame({"f1": f1, "t1": t1, "f5": f5, "t5": t5})
         by_ind = by_ind[by_ind.index.isin(common)]
         by_ind["ind"] = [ind.get(i, "未分類") for i in by_ind.index]
         out["flows_by_ind"] = {k: {c: r(v / 1e8, 2) for c, v in row.items()}
                                for k, row in by_ind.groupby("ind")[["f1", "t1", "f5", "t5"]].sum().iterrows()}
-        out["flows"]["foreign_pct_turnover"] = series(fn.sum(axis=1) / panel.turnover.sum(axis=1) * 100, 2)
+        if gap.iloc[-1]:
+            for row in out["flows_by_ind"].values():
+                row["f1"] = row["t1"] = None
+        out["flows"]["foreign_pct_turnover"] = series(
+            # 加權指數那列有時帶著全市場成交值（備援來源），不能再加一次
+            (fn.sum(axis=1) / panel.turnover.drop(columns="TAIEX", errors="ignore").sum(axis=1) * 100).mask(gap), 2)
 
     # ---------- 類股 ----------
     last_i = -1
@@ -377,6 +386,18 @@ def _wide_inst(inst, col, dates):
     i = inst.copy()
     i["stock_id"] = i["stock_id"].astype(str)
     return i.pivot(index="date", columns="stock_id", values=col).reindex(dates).astype(float)
+
+
+def inst_gap(net: pd.DataFrame) -> pd.Series:
+    """每天三大法人是不是沒收齊（整天沒有，或少一個市場）：True 的日子不能當成買賣 0。
+
+    跟前 5 天比，也跟「開始有全市場資料」之後的正常家數比（連續好幾天都少也看得出來）。
+    再早以前本來就只有一部分股票，照常顯示（網頁用灰底標出來），所以不能只跟歷史最多的那天比。"""
+    n = net.notna().sum(axis=1)
+    if not n.any():
+        return n > 0
+    since_full = (n >= 0.8 * n.max()).cummax()
+    return (n == 0) | (n < 0.8 * n.shift(1).rolling(5, min_periods=1).max()) | (since_full & (n < 0.8 * n.max()))
 
 
 def _streak(net: pd.DataFrame) -> pd.DataFrame:

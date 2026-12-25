@@ -11,7 +11,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from twswing.web.dashboard import _rev_cov, _streak, display_industry, high_52w, r, revenue_metrics
+from twswing.web.dashboard import _rev_cov, _streak, display_industry, high_52w, inst_gap, r, revenue_metrics
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
 BETA_DAYS = 120
@@ -96,9 +96,10 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
 
     flows = {}
     if panel.foreign_net is not None:
-        px = panel.raw_close.reindex(columns=cols)
-        fsh = panel.foreign_net.reindex(columns=cols)
-        tsh = panel.trust_net.reindex(columns=cols)
+        ok = ~inst_gap(panel.foreign_net)  # 法人沒收齊的日子跳過，連買天數才不會歸零
+        px = panel.raw_close.reindex(columns=cols)[ok]
+        fsh = panel.foreign_net.reindex(columns=cols)[ok]
+        tsh = panel.trust_net.reindex(columns=cols)[ok]
         fv, tv = fsh * px, tsh * px
         flows = {"f5": fv.iloc[-5:].sum(min_count=1), "f20": fv.iloc[-20:].sum(min_count=1),
                  "t5": tv.iloc[-5:].sum(min_count=1), "t20": tv.iloc[-20:].sum(min_count=1),

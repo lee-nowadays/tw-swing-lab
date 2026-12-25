@@ -41,6 +41,65 @@ def full():
     return comp(buys())
 
 
+# ---------- 三大法人那天沒收齊 ----------
+
+@pytest.mark.parametrize("some", [0, 30])
+def test_inst_missing_last_day_is_blank_not_zero(full, some):
+    """最後一天整天沒有、或只收到六成（少一個市場）：那天空白，連買天數不歸零、排行用收齊的日子算。"""
+    i = buys()
+    f0 = full["flows"]
+    out = comp(i[(i.date != D[-1]) | i.stock_id.isin(IDS[:some])])
+    f = out["flows"]
+    for k in ("foreign", "trust", "dealer", "foreign_pct_turnover"):
+        assert f[k][-1] is None, k
+        assert f[k][:-1] == f0[k][:-1], k
+    assert f["coverage"][-1] == some and f["full_since"] == f0["full_since"]
+    assert f0["trust_streaks"][0]["days"] == len(D) and f["trust_streaks"][0]["days"] == len(D) - 1
+    assert f["foreign_streak_count"]["buy3"] == len(IDS)
+    assert len(f["top_foreign_buy_5d"]) == 10
+    assert f["top_foreign_buy_1d"] == [] and all(v["f1"] is None and v["f5"] > 0 for v in out["flows_by_ind"].values())
+    assert {x["fs"] for x in screener_rows(out["_screener"])} == {60}
+
+
+def test_inst_missing_middle_day_does_not_reset_streak():
+    i = buys()
+    out = comp(i[i.date != D[-3]])
+    f = out["flows"]
+    assert f["foreign"][-3] is None and f["foreign"][-1] > 0
+    assert f["trust_streaks"][0]["days"] == len(D) - 1
+    assert {x["ts"] for x in screener_rows(out["_screener"])} == {60}
+
+
+def test_stock_without_row_on_full_day_still_breaks_streak(full):
+    """收齊的那天沒有這一檔，是真的沒有法人買賣：照舊算 0，連買中斷。"""
+    i = buys()
+    out = comp(i[~((i.stock_id == IDS[0]) & (i.date == D[-1]))])
+    assert out["flows"]["foreign"][-1] is not None
+    rows = {x["id"]: x for x in screener_rows(out["_screener"])}
+    assert rows[IDS[0]]["ts"] == 0 and rows[IDS[1]]["ts"] == 60
+
+
+def test_older_history_with_fewer_stocks_is_kept():
+    """早期只有一部分股票（網頁用灰底標出來）：全部照舊顯示，不能被當成沒收齊清掉。"""
+    i = buys()
+    f = comp(i[(i.date >= D[-20]) | i.stock_id.isin(IDS[:20])])["flows"]
+    assert f["full_since"] == D[-20] and None not in f["foreign"]
+
+
+def test_partial_days_in_a_row_stay_blank():
+    """連續好幾天只收到一部分，也不能因為「前幾天也這麼少」就當成正常。"""
+    i = buys()
+    f = comp(i[(i.date < D[-8]) | i.stock_id.isin(IDS[:30])])["flows"]
+    assert f["foreign"][-8:] == [None] * 8 and f["foreign"][-9] is not None
+
+
+def test_foreign_share_ignores_index_turnover(full):
+    """備援來源的加權指數那列帶著全市場成交值：不能再加一次，占比才不會少一半。"""
+    f = comp(buys(), taiex(turnover=50 * 10**9))["flows"]
+    assert f["foreign_pct_turnover"] == full["flows"]["foreign_pct_turnover"]
+    assert f["foreign_pct_turnover"][-1] == pytest.approx(f["foreign"][-1] / 500 * 100, abs=0.02)
+
+
 # ---------- 融資融券、借券少一個市場 ----------
 
 def test_credit_day_missing_one_market_is_fetched_again(tmp_path, monkeypatch):

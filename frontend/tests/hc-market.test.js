@@ -6,6 +6,17 @@ import { flowGapText, revenueNote, revenueWaiting } from "../src/freshness.js";
 
 const read = (p) => readFileSync(new URL(`../src/views/${p}.vue`, import.meta.url), "utf-8");
 
+// ---------- 三大法人 ----------
+test("三大法人今天沒收齊：說哪天，數字用今天那格（空的），不拿前一天的當今天", () => {
+  const dates = ["2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"];
+  assert.equal(flowGapText(dates, [1, 2, 3, 4, 5, 6]), "");
+  assert.match(flowGapText(dates, [1, 2, 3, 4, 5, null]), /^12\/17 的三大法人/);
+  assert.match(flowGapText(dates, [1, 2, 3, null, 5, null]), /^12\/15、12\/17 的三大法人/);
+  assert.equal(flowGapText(dates, [null, 2, 3, 4, 5, 6]), ""); // 不在近 5 日裡
+  assert.equal(flowGapText(dates, undefined), "");
+  assert.doesNotMatch(read("MarketView"), /last\(F\.(foreign|trust|dealer)/);
+});
+
 // ---------- 月營收公布中 ----------
 const pub = { month: "2026-11", reported: 24, expected: 159, deadline: "2026-12-10", complete: null, status: "publishing" };
 test("月營收公布中和沒收齊都要先說一聲，收齊了不說", () => {
