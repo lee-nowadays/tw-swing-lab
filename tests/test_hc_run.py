@@ -257,10 +257,11 @@ def test_gap_filled_before_today_is_published(site):
 
 # ---------- 推播：和上次說過的比 ----------
 
-def test_first_run_adopts_state_silently(site):
+def test_first_run_compares_with_the_stored_day(site):
+    """還沒有「上次說過的」：和資料庫存著的最後一天比，剛上新版的第一晚有變也要說。"""
     db.set_kv(site.e, "push_told_tw", None)
     site.state = {"2026-12-17": ("red", "0050"), "2026-12-18": ("yellow", "00631L")}
-    assert site.run("2026-12-18T19:00:00") == (0, [])
+    assert site.run("2026-12-18T19:00:00") == (0, ["12/18 收盤：\n台股大盤從「偏強」變成「普通」。"])
     assert site.kv("push_told_tw") == {"date": "2026-12-18", "light": "yellow", "etf_target": "00631L"}
     site.state["2026-12-21"] = ("green", "00631L")
     assert site.run("2026-12-21T19:00:00")[1] == ["12/21 收盤：\n台股大盤從「普通」變成「偏強」。"]
@@ -342,7 +343,7 @@ def test_holiday_run_tells_what_was_computed_after_midnight(site):
 
 
 def test_us_change_is_told_once_even_when_late(site, monkeypatch):
-    """美股：變的那天來源還沒有資料，隔天一次補兩天也要說；沒送到就下次再說；第一次不推。"""
+    """美股：變的那天來源還沒有資料，隔天一次補兩天也要說；沒送到就下次再說；全新的資料庫第一次不推。"""
     from twswing.web import us_daily
     rows = []
     monkeypatch.setattr(us_daily, "fetch", lambda e, s, f=None: (pd.DataFrame({"x": [1]}), "測試", []))

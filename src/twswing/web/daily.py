@@ -406,6 +406,27 @@ def _market_on(engine, day: str | None) -> dict | None:
     return row
 
 
+def _adopt_told(engine) -> None:
+    """還沒有「上次說過的」（剛上這個做法）：抓新資料之前，從資料庫存著的最後一天接起來，今天有變才說得出來。
+    最後那天自己就有變、又還沒推過（那天沒收齊、沒送到），從它的前一天接。更早的變動不補。"""
+    try:
+        if db.get_kv(engine, push.TOLD_TW):
+            return
+        md = db.market_daily
+        days = db.read_df(engine, select(md.c.date).order_by(md.c.date.desc()).limit(2))["date"]
+        rows = [_market_on(engine, d) for d in days]
+        if not rows:
+            return
+        base, old = rows[0], rows[-1]
+        if (push.tw_changes(old, base) and push.subs(engine)
+                and f"tw:{base['date']}" not in (db.get_kv(engine, push.SENT_KEY) or [])):
+            base = old
+        target = (base["detail"] or {}).get("etf_target") or (old["detail"] or {}).get("etf_target")
+        db.set_kv(engine, push.TOLD_TW, {"date": base["date"], "light": base["light"], "etf_target": target})
+    except Exception as err:  # noqa: BLE001
+        print(f"推播的狀態沒接上：{err}", flush=True)
+
+
 def _push(engine, pending: dict) -> None:
     """最新那天的燈號、ETF 規則和上次說過的不一樣就推播（資料沒收齊先不說）；推播失敗只印出來，不讓每日更新變紅。
 
@@ -567,6 +588,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     manual = day is not None
     today = (now.astimezone(TZ).date().isoformat() if now else today_taipei())
     target = day or session_day(now)
+    _adopt_told(engine)
     if not manual and not force and already_done(engine, target):
         print(f"{target} 已經完整更新過，這次不用再跑")
         clear_error(engine)

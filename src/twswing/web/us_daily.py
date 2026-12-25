@@ -20,6 +20,7 @@ import re
 import argparse
 import contextlib
 import io
+import json
 import sys
 import traceback
 from datetime import date, datetime, timedelta, timezone
@@ -300,6 +301,23 @@ def compute_and_store(engine) -> dict:
 
 # ---------- 主流程 ----------
 
+def adopt_told(engine) -> None:
+    """推播要和「上次說過的」比；剛上這個做法、還沒有時，存新資料之前從資料庫最後一天接起來。
+    最後那天自己就有變、又還沒推過，從變之前接。更早的變動不補。"""
+    from twswing.web import push  # noqa: PLC0415
+    if db.get_kv(engine, push.TOLD_US):
+        return
+    t = db.us_daily
+    df = db.read_df(engine, select(t.c.date, t.c.on, t.c.detail).order_by(t.c.date.desc()).limit(1))
+    if df.empty:
+        return
+    day, on, detail = df.iloc[0]
+    detail = json.loads(detail) if isinstance(detail, str) else detail or {}
+    untold = (bool(detail.get("changed")) and bool(push.subs(engine))
+              and f"us:{day}" not in (db.get_kv(engine, push.SENT_KEY) or []))
+    db.set_kv(engine, push.TOLD_US, {"date": day, "on": bool(on) != untold})
+
+
 def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     engine = engine or db.get_engine()
     db.init_db(engine)
@@ -311,6 +329,10 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
         db.set_kv(engine, "us_last_check", {"date": session, "status": "no_data", "notes": notes})
         print(f"抓不到美股資料（{session}），資料庫維持原樣")
         return 1
+    try:
+        adopt_told(engine)
+    except Exception as err:  # noqa: BLE001
+        print(f"推播的狀態沒接上：{err}", flush=True)
     store(engine, df, session)
     last = compute_and_store(engine)
     db.prune_us(engine, (date.fromisoformat(session) - timedelta(days=KEEP_DAYS)).isoformat())
@@ -319,7 +341,8 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
     try:
         from twswing.web import push  # noqa: PLC0415
 
-        # 和上次說過的比，不看那天有沒有變：資料晚一天才來、或上次沒送到，都還補得到。第一次只記下狀態、不推
+        # 和上次說過的比，不看那天有沒有變：資料晚一天才來、或上次沒送到，都還補得到。
+        # 全新的資料庫（連一天都沒有）只記下狀態、不推
         told = db.get_kv(engine, push.TOLD_US) or {"on": last["on"]}
         lines = push.us_changes({"on": last["on"], "detail": {"changed": last["on"] != told["on"]}})
         r = push.tell(engine, push.TOLD_US, {"date": last["date"], "on": last["on"]}, lines, f"us:{last['date']}",

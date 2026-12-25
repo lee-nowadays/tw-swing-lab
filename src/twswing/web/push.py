@@ -4,7 +4,8 @@
 - 通知只寫規則的狀態，不寫買賣（協調者裁定 12/21：網站不對你的真錢做任何買賣建議）。
 - 同一天同一件事只推一次（kv「push_sent」），每日更新重跑不會重推。
 - 規則有沒有變，是和「上次說過的狀態」比（kv「push_told_tw」「push_told_us」），不是和前一天比：
-  變的那天沒跑、過了午夜才跑、或那次沒送到，下一次白天的更新會補說。
+  變的那天沒跑、過了午夜才跑、或那次每支手機都沒送到，下一次白天的更新會補說。
+  有一支送到就算說過：另一支那次剛好收不到的話，不會再單獨補推給它。
 - 推不到（手機取消通知、換手機）回 404／410 的訂閱會自動刪掉。
 """
 
@@ -167,7 +168,7 @@ def notify(engine, key: str, lines: list[str], title: str, sender=None) -> dict 
 
 def tell(engine, told_key: str, state: dict, lines: list[str], key: str, title: str) -> dict | None:
     """lines＝state 和上次說過的比，有變的那幾句。說到了、沒變、或沒人訂閱，就把 state 記成說過；
-    全部都沒送到就不記，下一次更新再說。"""
+    每支手機都沒送到才不記，下一次更新再說（有一支送到就算說過）。"""
     r = notify(engine, key, lines, title)
     if not lines or (r and r["sent"]) or not subs(engine):
         db.set_kv(engine, told_key, state)
