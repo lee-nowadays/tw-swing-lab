@@ -1,4 +1,4 @@
-// 分割還沒登記的提醒、今天頁的停損價。代號、價格都是編的
+// 分割還沒登記的提醒、今天頁的停損價、均價那格的提示。代號、價格都是編的
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -71,4 +71,12 @@ test("總額：照樣加總，但說哪一檔的分割還沒登記", async () =>
 
 test("持倉讀不到時，不能說今天沒有要你看的事", () => {
   assert.match(read("todo.js"), /\n  if \(h\.status !== "fulfilled"\) return null/);
+});
+
+test("均價那格說明已含買進手續費；買了那格是成交價，不能這樣說", async () => {
+  const { AVG_HINT, avgHint } = await import("../src/record.js");
+  assert.equal(AVG_HINT, "照券商的均價填，已含買進手續費");
+  assert.deepEqual(["have", "match", "transfer_in", "buy", "sell", "split"].filter((k) => avgHint(k, "1199")), ["have", "match", "transfer_in"]);
+  assert.equal(avgHint("have", "QQQ"), "");
+  assert.match(read("components/holdings/RecordForm.vue"), /avgHint\(kind, id\)/);
 });

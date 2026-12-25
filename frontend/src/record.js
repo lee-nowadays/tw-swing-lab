@@ -76,6 +76,10 @@ export function recentDays(today, lastClose) {
     ...(known && weekday !== yesterday ? [["上一個交易日", weekday]] : [])];
 }
 
+// 均價那格下面的提示（使用者 12/25：填的是券商的均價，已含買進手續費）。買了、賣了填的是成交價，不能這樣說
+export const AVG_HINT = "照券商的均價填，已含買進手續費";
+export const avgHint = (kind, id) => (["have", "match", "transfer_in"].includes(kind) && !isUs(id) ? AVG_HINT : "");
+
 // 要看一下的事：分割還沒登記、碰到自己設的停損價、均價沒填、沒有收盤價
 export const NO_COST = "均價還沒填，賺賠沒算";
 export const stopText = (h) => `已到你設的停損價 ${price(h.stop)}（收盤\u00a0${price(h.close)}）`;
