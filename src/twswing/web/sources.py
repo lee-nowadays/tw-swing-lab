@@ -397,6 +397,11 @@ def same_day(payload: dict, ymd: str) -> dict:
     return payload
 
 
+def tpex_quotes(day: str, http: Http) -> pd.DataFrame:
+    url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={day.replace('-', '/')}&type=EW&id=&response=json"
+    return parse_tpex_quotes(same_day(http.json(url), day.replace("-", "")), day)
+
+
 def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:
     """prev_close、prev_day 見 actions_from_ref。上櫃行情或法人沒抓到時記在 missing（那天算不完整）。"""
     http = http or Http()
@@ -423,8 +428,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     except Exception as exc:  # noqa: BLE001
         notes.append(f"加權指數開高低沒抓到：{exc}")
     try:
-        tpex = parse_tpex_quotes(same_day(http.json(
-            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), ymd), day)
+        tpex = tpex_quotes(day, http)
     except Exception as exc:  # noqa: BLE001
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")
@@ -556,6 +560,24 @@ def fetch_finmind(day: str, stock_ids: list[str], client: FinMindClient, inst_id
         actions=pd.concat(acts, ignore_index=True) if acts else pd.DataFrame(),
         source="finmind", notes=notes,
     )
+
+
+def traded_elsewhere(day: str, client: FinMindClient, http: Http | None = None) -> bool | None:
+    """證交所隔天還是說 day 沒有行情時，再問別的來源（FinMind 的加權指數、櫃買中心的行情，各一次請求）。
+    有一個有行情＝那天有開市；有回應、都沒有行情才算休市；一個都問不到回 None，不能下結論。"""
+    def finmind():
+        df = client.fetch("TaiwanStockPrice", data_id="TAIEX", start_date=day, end_date=day)
+        return not df.empty and (df["date"].astype(str).str[:10] == day).any()
+
+    said_no = False
+    for ask in (finmind, lambda: not tpex_quotes(day, http or Http()).empty):
+        try:
+            if ask():
+                return True
+            said_no = True
+        except Exception as exc:  # noqa: BLE001
+            print(f"再確認 {day} 有沒有開市時有一個來源問不到：{exc}", flush=True)
+    return False if said_no else None
 
 
 def previous_weekdays(day: str, n: int = 7) -> list[str]:

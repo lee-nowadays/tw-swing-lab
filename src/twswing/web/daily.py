@@ -38,15 +38,19 @@ from twswing.sim.paper import actions_by_date, catch_up_days, daily_contexts, ru
 from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web import push
-from twswing.web.sources import DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage
+from twswing.web.sources import (
+    DayData, Http, fetch_exchange, fetch_finmind, incomplete_reasons, revenue_coverage, traded_elsewhere,
+)
 from twswing.web.trading_calendar import (
     expected_tw_day, fetch_tw_holidays, next_tw_day, plan_days, prev_tw_day, saved_holidays, session_day,
+    tw_open,
 )
 
 TZ = ZoneInfo("Asia/Taipei")
 KEEP_DAYS = 760  # 資料庫留多少天（日曆天）的日K：200 日均線 + 52 週高點都夠用
 WINDOW_DAYS = 600  # 算訊號讀入多少天
 MAX_STOCK_PICKS = 5
+UNSURE = "交易所沒有這天的行情，還不確定是不是休市"  # 不完整的原因：之後幾天每次都再問，問清楚才算
 RESULTS_PATH = Path(__file__).resolve().parents[3] / "results" / "backtest.json"
 MARKET_DIR = Path(__file__).resolve().parents[3] / "data" / "market"
 
@@ -182,6 +186,19 @@ def mark_closed(engine, day: str) -> None:
     saved = db.get_kv(engine, "tw_holidays", {}) or {}
     saved = saved if isinstance(saved, dict) else {}
     db.set_kv(engine, "tw_holidays", {**saved, "days": sorted(set(saved.get("days", [])) | {day})})
+
+
+def unmark_closed(engine, day: str) -> None:
+    """這天抓到行情了：之前記成休市是錯的，拿掉。"""
+    saved = db.get_kv(engine, "tw_holidays", {}) or {}
+    if isinstance(saved, dict) and day in saved.get("days", []):
+        db.set_kv(engine, "tw_holidays", {**saved, "days": [d for d in saved["days"] if d != day]})
+
+
+def other_source_open(day: str) -> bool | None:
+    """證交所以外的來源說 day 有沒有開市（None＝問不到）。只問一次，問不到不空等。"""
+    client = FinMindClient(os.environ.get("FINMIND_TOKEN"), backoff_402=(), sleep=lambda s: None)
+    return traded_elsewhere(day, client)
 
 
 def seen_empty_before(engine, day: str, today: str) -> bool:
@@ -392,13 +409,15 @@ def _market_on(engine, day: str | None) -> dict | None:
 def _push(engine, pending: dict) -> None:
     """最新那天的燈號、ETF 規則和上次說過的不一樣就推播（資料沒收齊先不說）；推播失敗只印出來，不讓每日更新變紅。
 
-    還沒有「上次說過的」（第一次用這個做法）：只記下現在的狀態，不推。"""
+    最新那天沒收齊：看最近一天「它和之前都處理完」的。平常那天早就說過了；某份資料一直抓不到、每天都不齊的時候，
+    晚幾天也還說得到。資料庫裡一天都沒有的話（全新的網站）只記下現在的狀態，不推。"""
     try:
-        day = last_market_day(engine)
+        newest = last_market_day(engine)
+        day = newest if newest not in pending else last_market_day(engine, before=min(pending))
         market = _market_on(engine, day)
-        if market is None or day in pending:
-            return
         told = db.get_kv(engine, push.TOLD_TW) or {}
+        if market is None or (day != newest and told.get("date", "") >= day):
+            return
         # 那天算不出 ETF 規則就留著上次的，之後才比得出有沒有變
         target = (market["detail"] or {}).get("etf_target") or told.get("etf_target")
         lines = push.tw_changes({"light": told["light"], "detail": {"etf_target": told.get("etf_target")}},
@@ -535,13 +554,15 @@ def update_attention(engine, holidays: set[str], http=None) -> None:
 
 
 def run(day: str | None = None, source: str = "auto", engine=None, force: bool = False, fetch=None,
-        side_jobs: bool = True, now: datetime | None = None) -> int:
+        side_jobs: bool = True, now: datetime | None = None, elsewhere=None) -> int:
     """day 沒給＝今天（排程；過了午夜才跑到的還是算前一天，見 session_day）：已經完整跑過就直接結束。
     回傳 exit code：後段步驟有錯是 1（燈號等已存好）。
 
-    fetch、side_jobs、now 給測試用：fetch 取代抓資料，side_jobs=False 不抓籌碼、不算儀表板。"""
+    fetch、side_jobs、now、elsewhere 給測試用：fetch 取代抓資料，side_jobs=False 不抓籌碼、不算儀表板，
+    elsewhere 取代「再問別的來源那天有沒有開市」（給了 fetch、沒給 elsewhere 就當作別的來源也說沒有）。"""
     engine = engine or db.get_engine()
     db.init_db(engine)
+    elsewhere = elsewhere or (other_source_open if fetch is None else lambda d: False)
     fetch = fetch or fetch_day
     manual = day is not None
     today = (now.astimezone(TZ).date().isoformat() if now else today_taipei())
@@ -565,11 +586,29 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
 
     errors: list[str] = []
     done: list[tuple[str, DayData, dict]] = []
+    if dropped:
+        # 放棄重抓的那幾天先補算。同一份資料每天都少的話，後面永遠還有沒收齊的日子，只等「全部收齊」帳戶會一直停著
+        upto = last_market_day(engine, before=min([*pending, *days], default=None))
+        try:
+            if upto:
+                compute_and_store(engine, upto, errors=errors)
+        except Exception:  # noqa: BLE001
+            print(f"{upto} 補算失敗：{traceback.format_exc()}", flush=True)
+            errors.append(f"{upto} 補算失敗：{_last_line()}")
+    closed: list[str] = []  # 看起來是臨時休市，等後面的日子有行情（交易所是正常的）才記
+
+    def confirm_closed() -> None:
+        for c in closed:
+            mark_closed(engine, c)
+            holidays.add(c)
+            pending.pop(c, None)
+        closed.clear()
     no_market = False  # 交易所正常回應，但 target 這天沒有行情
     answered = True  # 交易所每次都有正常回應（沒有改用備援還抓到空的）
     for d in days:
         try:
-            data = fetch(engine, d, source, prev_tw_day(d, holidays))
+            prev = prev_tw_day(d, holidays | set(closed))
+            data = fetch(engine, d, source, prev)
         except Exception:  # noqa: BLE001 抓不到這天：前面已經算好的天數照存，新鮮度也照寫（12/22 卡住一小時被取消、什麼都沒存）
             print(f"{d} 抓資料失敗：{traceback.format_exc()}", flush=True)
             errors.append(f"{d} 抓資料失敗：{_last_line()}")
@@ -579,17 +618,43 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             no_market = data.source == "exchange" and d == target
             answered = answered and data.source == "exchange"
             # 當天晚上也要看（先記下日期）：隔天的行情存好以後就不會再回頭抓這天，等過去了才看就永遠記不到。
-            # 用 session_day：過了午夜才跑到的還算同一個晚上，同一晚抓到兩次空的不算「隔天再抓」
+            # 用 session_day：過了午夜才跑到的還算同一個晚上，同一晚抓到兩次空的不算「隔天再抓」。
+            # 資料庫已經有這天的行情（當天晚一點就抓到了）就不是休市
             night = session_day(now)
-            if data.source == "exchange" and d <= night and d not in pending and seen_empty_before(engine, d, night):
-                mark_closed(engine, d)  # 過去的平日、隔天再抓還是沒行情：颱風假等臨時休市
-                holidays.add(d)
-            continue
+            if (data.source == "exchange" and d <= night and not rows_on(engine, d)
+                    and (pending.get(d) == [UNSURE] or (d not in pending and seen_empty_before(engine, d, night)))):
+                traded = elsewhere(d)
+                if traded is False:  # 過去的平日、隔天再抓還是沒行情，別的來源也沒有：颱風假等臨時休市
+                    closed.append(d)
+                    if (last_market_day(engine) or "") > d:
+                        confirm_closed()
+                    continue
+                pending[d] = [UNSURE]
+                if traded and source == "auto":  # 有開市，只是證交所給空的：先用 FinMind 的，之後幾天再重抓
+                    try:
+                        data = fetch(engine, d, "finmind", prev)
+                    except Exception:  # noqa: BLE001
+                        print(f"{d} 改用 FinMind 也失敗：{traceback.format_exc()}", flush=True)
+            elif d < target and d not in pending and not rows_on(engine, d):
+                pending[d] = [UNSURE]  # 過去的平日第一次看到是空的：後面的行情一存就不會再回頭抓，先留著下次再問
+            if data.empty:
+                continue
+        confirm_closed()
+        if d in holidays:
+            unmark_closed(engine, d)
+            holidays.discard(d)
         reasons = incomplete_reasons(data, rows_on(engine, last_market_day(engine, before=d)))
         # 先標成沒收齊再寫：寫到一半斷掉的話，加權指數已經有這天，下次不會當成漏跑，要靠這個標記重抓
         pending[d] = ["寫到一半"]
         db.set_kv(engine, "incomplete_days", {"days": pending})
-        store_day(engine, data)
+        try:
+            store_day(engine, data)
+        except Exception:  # noqa: BLE001 補舊的那天存不進去：留著下次再試，不擋今天的
+            if d == target:
+                raise
+            print(f"{d} 沒存成功：{traceback.format_exc()}", flush=True)
+            errors.append(f"{d} 沒存成功：{_last_line()}")
+            continue
         if reasons:
             pending[d] = reasons
             notes.append(f"{d} 資料不完整：{'、'.join(reasons)}")
@@ -654,14 +719,16 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
     except Exception:  # noqa: BLE001
         print(f"清舊資料或回測結果沒更新：{traceback.format_exc()}", flush=True)
         errors.append(f"清舊資料或回測結果沒更新：{_last_line()}")
+    # 休市日那次把最新那個交易日補好，也算全部跑完
+    reached = day == target or (day == newest and not tw_open(date.fromisoformat(target), holidays))
     all_notes = [*notes, *data.notes, *errors]
     last_run = {"date": day, "source": data.source, "notes": all_notes,
                 "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "rows": len(data.prices),
                 "days": [d for d, _, _ in done], "errors": errors, "incomplete_days": sorted(pending),
-                "complete": day == target and not pending and not errors}
+                "complete": reached and not pending and not errors}
     save_freshness(engine, holidays, pending, all_notes, errors, now, last_run if day == newest else None,
                    dashboard_date)
-    last_run["complete"] = day == target and not pending and not errors
+    last_run["complete"] = reached and not pending and not errors
     if day == newest:
         db.set_kv(engine, "last_run", last_run)
     elif not errors:
