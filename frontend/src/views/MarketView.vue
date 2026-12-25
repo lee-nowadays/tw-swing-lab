@@ -160,7 +160,7 @@
             <div class="v">{{ N(last(C.margin_amt), 0) }}</div>
             <div class="d">5 天 <span :class="cls(dlt(C.margin_amt, 5))">{{ S(dlt(C.margin_amt, 5), 0) }}</span> 億・20 天 <span :class="cls(dlt(C.margin_amt, 20))">{{ S(dlt(C.margin_amt, 20), 0) }}</span> 億</div>
             <div v-if="dlt(C.margin_amt, 20) == null" class="d">20 天變化：{{ accum(C.margin_amt, 21) || "那天沒資料" }}</div></div>
-          <div v-if="C.sbl_total" class="tile"><div class="k">借券賣出餘額（萬張）</div>
+          <div v-if="C.sbl_total" class="tile"><div class="k">借券賣出餘額（萬張）<template v-if="C.sbl_total.date && C.sbl_total.date !== C.sbl_total.dates.at(-1)">・{{ C.sbl_total.date.slice(5) }} 的</template></div>
             <div class="v">{{ N(last(C.sbl_total.v), 0) }}</div>
             <div class="d">5 天 {{ S(dlt(C.sbl_total.v, 5), 1) }}・20 天 {{ S(dlt(C.sbl_total.v, 20), 1) }} 萬張</div>
             <div v-if="dlt(C.sbl_total.v, 20) == null" class="d">20 天變化：{{ accum(C.sbl_total.v, 21) || "那天沒資料" }}</div></div>

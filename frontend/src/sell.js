@@ -1,5 +1,6 @@
 // 「我賣了」：今天頁和持倉頁共用同一套：記賣出、記換檔賣得的錢、把賺賠算進本金、刪掉記錯的。
 import { api, money } from "./api.js";
+import { moneyIn } from "./holdings.js";
 import { loadSettings, saveNow, settings } from "./settings.js";
 import { todayTaipei } from "./when.js";
 
@@ -52,7 +53,7 @@ export async function recordSale({ holdingId, stockId, shares, price, soldOn, he
   });
   const us = r.market === "us";
   const unit = us ? "US$" : "NT$";
-  let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${unit}${money(Math.abs(r.pnl))}${us ? "" : "（已扣手續費和證交稅）"}`;
+  let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${moneyIn(Math.abs(r.pnl), unit)}${us ? "" : "（已扣手續費和證交稅）"}`;
   if (r.left) text += `。還剩 ${money(r.left)} 股`;
   return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
 }
