@@ -2449,6 +2449,16 @@ def test_s6_resolution_after_asof_not_used():
                             actions=[{"date": d, "sid": "0050"}])
 
 
+def test_s6_judgement_refuses_resolution_before_detection():
+    """L-j（A-codereview5 A4）：解決事件直接寫進事件檔、解決日早於錯誤的偵測日 → 判定時也要拒絕，不只產生那一步。"""
+    reg = make_reg()
+    win, d, mas, after, resp = _s6_case(reg)
+    ok = _s6_resolve(mas, reg, resp, after[10])
+    i = win.days.index(mas[0]["detected_on"])
+    with pytest.raises(fw.ForwardError, match="早於錯誤的偵測日"):
+        _s6_verdict(reg, mas + [dict(ok, detected_on=win.days[i - 1])], resp, 45)
+
+
 def test_s6_resolution_after_f_stays_final_undetermined():
     """3.3：T_end 後第 20 個交易日（F）仍未解決 → 最終無法判定、建議移除；之後才解決，asof＝T_end＋45 也不翻成 pass，
     只在 notes／dropped 列出提醒。F 以前解決的照算（對照組 → pass）。"""
