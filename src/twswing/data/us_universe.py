@@ -125,7 +125,7 @@ def _rows(rows: list[list[str]]) -> list[dict]:
     def col(*words):
         return next((i for w in words for i, h in enumerate(head) if w in h), None)
 
-    sid, name, ind = col("ticker", "symbol"), col("company", "security"), col("gics sector", "sector", "industry")
+    sid, name, ind = col("ticker", "symbol"), col("company", "security"), col("gics sector", "icb industry")  # 不找單獨的 sector：「ICB Subsector」是更細的分類
     if None in (sid, name, ind):
         return []
     out = {}
