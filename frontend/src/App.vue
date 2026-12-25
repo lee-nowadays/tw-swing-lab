@@ -5,6 +5,7 @@
   <NGlobalStyle />
   <NDialogProvider><NMessageProvider>
   <main>
+    <MarketBar />
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
     <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
     <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字{{ savedText ? `（${savedText}）` : "" }}，網站後端正在醒來，好了會自動更新。</p>
@@ -14,15 +15,15 @@
     <RouterView :key="freshKey" />
   </main>
   <nav class="tabs" aria-label="頁面">
-    <RouterLink to="/" exact-active-class="on">
+    <RouterLink :to="homeOf(market.cur)" :class="{ on: route.path === homeOf(market.cur) }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 16l4-5 3 3 5-7" /></svg>
       <span>市場</span>
     </RouterLink>
-    <RouterLink to="/screen" active-class="on">
+    <RouterLink :to="screenOf(market.cur)" :class="{ on: route.path === screenOf(market.cur) }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>
       <span>選股</span>
     </RouterLink>
-    <RouterLink to="/stock" :class="{ on: route.path.startsWith('/stock') }">
+    <RouterLink :to="stockOf(market.cur)" :class="{ on: route.path.startsWith(stockOf(market.cur)) }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>
       <span>個股</span>
     </RouterLink>
@@ -42,6 +43,8 @@ import { forgetOld, live, markAsleep, resetCaches, retryOld } from "./api.js";
 import { editing } from "./fields.js";
 import { saveNow, settings } from "./settings.js";
 import { useRoute } from "vue-router";
+import MarketBar from "./components/MarketBar.vue";
+import { homeOf, market, screenOf, stockOf } from "./market.js";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,

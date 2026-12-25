@@ -262,6 +262,7 @@
 
     <!-- 美股 -->
     <section v-if="tab === 'us'">
+      <p class="muted">美股前一晚對台股的影響。指數、類股、個股都在<RouterLink to="/us">美股市場</RouterLink>。</p>
       <template v-if="U">
         <div class="tiles">
           <div class="tile"><div class="k">QQQ 前一晚</div><div class="v" :class="cls(U.QQQ.ret1)">{{ S(U.QQQ.ret1, 2) }}%</div><div class="d">距 200 日線 {{ S(U.QQQ.dist200, 1) }}%</div></div>
@@ -328,7 +329,7 @@ import StaleNote from "../components/StaleNote.vue";
 
 const route = useRoute();
 const router = useRouter();
-const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "美股"], ["about", "說明"]];
+const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "隔夜美股"], ["about", "說明"]];
 const tab = computed(() => (tabs.some((t) => t[0] === route.query.tab) ? route.query.tab : "ov"));
 const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
 

@@ -1,6 +1,7 @@
 <template>
   <MeTabs />
-  <Loading v-if="loading" />
+  <OnlyTw v-if="market.us" title="模擬帳戶">模擬帳戶現在只跑台股的規則，還沒有美股的帳戶。</OnlyTw>
+  <Loading v-else-if="loading" />
   <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
@@ -200,6 +201,8 @@ import { ask } from "../ask.js";
 const dialog = useDialog();
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import OnlyTw from "../components/OnlyTw.vue";
+import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import LineChart from "../components/LineChart.vue";

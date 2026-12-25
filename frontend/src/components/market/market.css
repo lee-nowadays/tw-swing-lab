@@ -1,7 +1,7 @@
 /* 儀表板、選股、個股、我的：共用的版面（外層加 class="mk"） */
 .mk { --c1: #257de0; --c2: #f47230; --c3: #00b894; --c5: #6a4ce2; }
 :root[data-theme="dark"] .mk { --c1: #338ced; --c2: #e76624; --c3: #00a888; --c5: #9887ef; }
-.mk .seg { position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; overflow-x: auto; margin: 4px -4px 12px; padding: 6px 4px;
+.mk .seg { position: sticky; top: var(--mkt-h); z-index: 4; display: flex; gap: 2px; overflow-x: auto; margin: 4px -4px 12px; padding: 6px 4px;
   background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
 .mk .seg button { border: 0; background: none; color: var(--muted); padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
 .mk .seg button[aria-selected="true"] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }

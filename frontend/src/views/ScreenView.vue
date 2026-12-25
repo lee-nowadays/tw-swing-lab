@@ -8,7 +8,7 @@
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
-    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? watch.ids.length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
+    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
     <WatchGroups v-if="preset === 'watch'" />
     <p v-if="current.why" class="why">{{ current.why }}</p>
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
@@ -34,7 +34,7 @@
           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
       <p v-if="preset === 'watch' && !watch.loaded" />
-      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !watch.ids.length ? "還沒有自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有台股自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
       <p v-if="view === 'flow' && instLag(fresh, S0.date)" class="muted small">{{ instLag(fresh, S0.date) }}</p>
@@ -62,7 +62,7 @@ import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls } from "../components/market/fmt.js";
-import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
+import { getScreener, hereIds, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, getFreshness, instLag, revenueNote } from "../freshness.js";
 import Terms from "../components/Terms.vue";
 

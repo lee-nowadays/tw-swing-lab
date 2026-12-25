@@ -7,12 +7,12 @@
       <Loading v-if="loading && !loaded" />
       <div v-else-if="error" class="card error" role="alert">讀不到持倉：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
       <template v-if="loaded">
-        <div v-if="!rows.length" class="card"><p><b>還沒有持股</b></p><p class="muted">照券商的庫存，一檔一檔登記。</p></div>
+        <div v-if="!here.length" class="card"><p><b>還沒有{{ market.us ? "美股" : "台股" }}持股</b></p><p class="muted">照券商的庫存，一檔一檔登記。</p></div>
         <template v-else>
-          <!-- 總額：台股、美股分開，不加在一起 -->
-          <section class="card totals" :class="{ pair: totalCards.length > 1 }" aria-label="總額">
+          <!-- 總額：只看現在切到的那一邊，台股、美股不加在一起 -->
+          <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
-              <div class="stat big full"><i>{{ t.market === "us" ? "美股" : "台股" }} {{ t.n }} 檔　市值</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
+              <div class="stat big full"><i>{{ t.n }} 檔　市值</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
               <div class="stat"><i>賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
@@ -47,13 +47,14 @@
               <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記</button>
             </div>
           </section>
-          <p class="foot"><template v-if="closeDays(rows)">收盤是 {{ closeDays(rows) }} 的。</template>賺賠已扣賣出的手續費（{{ discountZhe(settings.fee_discount || 1) }} 折）和稅。</p>
+          <p class="foot"><template v-if="closeDays(here)">收盤是 {{ closeDays(here) }} 的。</template>{{ market.us ? "賺賠是美元，沒算匯率，也沒扣賣出的手續費。" : `賺賠已扣賣出的手續費（${discountZhe(settings.fee_discount || 1)} 折）和稅。` }}</p>
         </template>
+        <button v-if="there.length" type="button" class="otherside" @click="setMarket(market.us ? 'tw' : 'us')">{{ market.us ? "台股" : "美股" }}還有 {{ new Set(there.map((h) => h.stock_id)).size }} 檔，切過去看 →</button>
 
         <!-- 最近記的：明細和賣出排在一起 -->
-        <section v-if="feed.length || unread" aria-label="最近記的">
+        <section v-if="feed.length || unread || (onlySales && all.length)" aria-label="最近記的">
           <div class="feedhead"><h2>最近記的</h2>
-            <div v-if="trades.length" class="opts"><button v-for="[name, on] in [['全部', false], ['賣出', true]]" :key="name" type="button" class="opt" :aria-pressed="onlySales === on" @click="onlySales = on; showAll = false">{{ name }}</button></div>
+            <div v-if="sold.length" class="opts"><button v-for="[name, on] in [['全部', false], ['賣出', true]]" :key="name" type="button" class="opt" :aria-pressed="onlySales === on" @click="onlySales = on; showAll = false">{{ name }}</button></div>
           </div>
           <p v-if="onlySales && realized" class="foot">賣出一共 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b>（{{ realized.note }}）</p>
           <p v-if="unread" class="foot error">有些紀錄讀不到。<NButton text type="primary" @click="load">再試一次</NButton></p>
@@ -110,6 +111,7 @@ import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { LATE, TAKING, capitalBack, changeCapital, draft, drafts, dropDrafts, filled, flow, halfKind, keyOf, start } from "../flow.js";
 import { closeDays, gapsText, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { market, marketOf, only, setMarket } from "../market.js";
 import { useWide } from "../media.js";
 import { costText, doneText, label, records, stockLine, todos } from "../record.js";
 import { delHolding, failText, putStop } from "../sell.js";
@@ -120,26 +122,29 @@ const route = useRoute(), router = useRouter(), dialog = useDialog();
 const wide = useWide();
 const book = useBook();
 const { rows, trades, loading, loaded, error, load } = book;
+// 這一頁只列現在切到的那一邊；記一筆不分，兩邊都能記
+const here = computed(() => only(rows.value, market.cur)), there = computed(() => only(rows.value, market.us ? "tw" : "us"));
+const sold = computed(() => only(trades.value, market.cur));
 provide("book", book);
 
 // ── 看的部分 ──────────────
 const totalCards = computed(() => {
-  const t = totals(rows.value, settings.fee_discount);
-  return ["tw", "us"].filter((m) => t[m]).map((m) => ({ ...t[m], unit: m === "us" ? "US$" : "NT$" }));
+  const t = totals(here.value, settings.fee_discount)[market.cur];
+  return t ? [{ ...t, unit: market.us ? "US$" : "NT$" }] : [];
 });
-const lines = computed(() => rows.value.map((h) => ({ h, a: stockLine(h, settings.fee_discount) })));
-const look = computed(() => rows.value.flatMap((h) => todos(h).map((x) => ({ ...x, h }))));
+const lines = computed(() => here.value.map((h) => ({ h, a: stockLine(h, settings.fee_discount) })));
+const look = computed(() => here.value.flatMap((h) => todos(h).map((x) => ({ ...x, h }))));
 const olds = computed(() => new Set(oldCloses(rows.value).map((h) => h.id)));
 const oldText = (h) => `收盤是 ${shortDay(h.close_date)} 的，之後沒有新的`;
 const notes = (h) => [...todos(h).map((x) => x.text), ...(olds.value.has(h.id) ? [oldText(h)] : [])];
 
 const FEW = 5; // 最近記的先列幾筆
 const showAll = ref(false), onlySales = ref(false);
-const all = computed(() => (book.settled.value ? records(rows.value, book.logs, trades.value) : []));
-const feed = computed(() => (onlySales.value && trades.value.length ? all.value.filter((x) => x.t) : all.value));
+const all = computed(() => (book.settled.value ? records(rows.value, book.logs, trades.value).filter((x) => marketOf(x.t || x.h) === market.cur) : []));
+const feed = computed(() => (onlySales.value && sold.value.length ? all.value.filter((x) => x.t) : all.value));
 const shown = computed(() => (showAll.value ? feed.value : feed.value.slice(0, FEW)));
 const unread = computed(() => book.settled.value && (book.tradesErr.value || Object.keys(book.logErrs).length > 0));
-const realized = computed(() => realizedTotal(trades.value));
+const realized = computed(() => realizedTotal(sold.value));
 
 // ── 回報 ──────────────
 const said = ref(null);
@@ -185,6 +190,8 @@ function record(x) {
 // 還在存就把面板關掉：結果寫在下面那一條
 const shut = () => !wide.value && !flowOpen.value;
 watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`記好了：${label(d.stock)}　${doneText(d)}`); });
+// 記的是另一邊的股票：跟著切過去，才看得到剛記的
+watch(() => flow.done || flow.added, (d) => { if (d?.stock) setMarket(marketOf(d.stock)); });
 watch(() => flow.err, (t) => { if (t && shut()) say(t); });
 async function recordFrom(kind) {
   const stock = stockOpen.value;

@@ -1,8 +1,10 @@
 import { createApp } from "vue";
-import { createRouter, createWebHistory } from "vue-router";
+import { START_LOCATION, createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import "./style.css";
 import { setupPwa } from "./pwa.js";
+import { market, marketOfPath, setMarket, stockLink } from "./market.js";
+import { isUs } from "./holdings.js";
 import "./components/market/market.css";
 
 // 每一頁分開載入（Naive UI 換上之後整包變大，先只載入打開的那一頁）
@@ -12,6 +14,9 @@ const router = createRouter({
     { path: "/", component: () => import("./views/MarketView.vue") },
     { path: "/screen", component: () => import("./views/ScreenView.vue") },
     { path: "/stock/:id?", component: () => import("./views/StockView.vue") },
+    { path: "/us", component: () => import("./views/UsMarketView.vue") },
+    { path: "/us/screen", component: () => import("./views/UsScreenView.vue") },
+    { path: "/us/stock/:id?", component: () => import("./views/UsStockView.vue") },
     // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
     { path: "/today", component: () => import("./views/TodayView.vue") },
     { path: "/paper", component: () => import("./views/PaperView.vue") },
@@ -24,6 +29,15 @@ const router = createRouter({
   ],
   scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
 });
+
+// 台股、美股的開關跟著網址走。打開網站的第一頁（主畫面圖示都是 /）回到上次看的那一邊
+router.beforeEach((to, from) => {
+  if (from === START_LOCATION && to.path === "/" && !to.fullPath.includes("?") && market.us) return "/us";
+  const id = String(to.params.id || "");
+  if (id && isUs(id) !== to.path.startsWith("/us/")) return stockLink(id); // 代號是另一邊的：轉到那一邊的個股頁
+  return true;
+});
+router.afterEach((to, from, failure) => { const m = marketOfPath(to.path); if (m && !failure) setMarket(m); });
 
 // 換新版後，還開著的舊畫面點沒開過的頁：檔名已經變了，抓不到就整頁重新打開那一頁（一分鐘內只試一次，免得一直重來）
 router.onError(async (e, to) => {

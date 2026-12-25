@@ -6,9 +6,9 @@
   </div>
   <div v-else class="wg">
     <!-- 組多的時候用可以左右滑的那種，不然手機右邊的組跑到畫面外 -->
-    <TabBar v-if="many" :value="String(watch.cur)" :tabs="watch.lists.map((l, i) => [String(i), l.name, l.ids.length])" @update:value="(v) => pickList(Number(v))" />
+    <TabBar v-if="many" :value="String(watch.cur)" :tabs="watch.lists.map((l, i) => [String(i), l.name, hereIds(l.ids).length])" @update:value="(v) => pickList(Number(v))" />
     <NTabs v-else :value="watch.cur" type="segment" size="small" animated @update:value="pickList">
-      <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ l.ids.length }}</span></NTab>
+      <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ hereIds(l.ids).length }}</span></NTab>
     </NTabs>
     <div class="ops">
       <span class="muted">☆ 會加到這一組</span>
@@ -16,7 +16,7 @@
       <NButton text size="small" @click="openEdit('rename')">改名</NButton>
       <NPopconfirm v-if="watch.lists.length > 1" style="max-width: min(280px, calc(100vw - 32px))" positive-text="刪掉" negative-text="取消" @positive-click="run(() => removeList(watch.cur))">
         <template #trigger><NButton text size="small" class="delgrp">刪掉這組</NButton></template>
-        刪掉「{{ watch.name }}」這組（{{ watch.ids.length }} 檔）？股票本身不受影響。
+        刪掉「{{ watch.name }}」這組（台股、美股一共 {{ watch.ids.length }} 檔）？股票本身不受影響。
       </NPopconfirm>
     </div>
     <div v-if="editing" class="edit">
@@ -34,7 +34,7 @@ import { computed, nextTick, ref } from "vue";
 import { NButton, NInput, NPopconfirm, NTab, NTabs } from "naive-ui";
 import Loading from "./Loading.vue";
 import TabBar from "./market/TabBar.vue";
-import { addList, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
+import { addList, hereIds, loadWatch, pickList, removeList, renameList, watch } from "./market/data.js";
 
 const many = computed(() => watch.lists.length > 3 || watch.lists.reduce((n, l) => n + l.name.length, 0) > 12);
 const err = ref("");
