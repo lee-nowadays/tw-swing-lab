@@ -22,7 +22,7 @@ for (const [dev, w, h, mobile] of [["phone", 390, 844, true], ["small", 320, 640
   for (const [name, m, url, js] of pages) {
     where = `${dev}/${name}`;
     await cmd("Page.navigate", { url: "about:blank" }); await zz(50);
-    await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/#/` }); await zz(150);
+    await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/#/today` }); await zz(500);
     await ev(`localStorage.setItem('market','${m}');${name.includes('nous') ? "localStorage.setItem('noUs','1')" : "localStorage.removeItem('noUs')"}`);
     await cmd("Page.navigate", { url: "about:blank" }); await zz(50);
     await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/#${url}` }); await zz(1600);
