@@ -152,7 +152,7 @@ def seen_empty_before(engine, day: str, today: str) -> bool:
     """這個平日在「今天以前」的某一次執行也抓到沒行情，才當休市。
 
     只抓到一次空的（交易所維護、暫時異常）不記：記錯成休市，下一天的「上一個交易日」就會算錯，
-    參考價比對會把幾乎每檔都記成除權息。第一次只記下日期，隔天再抓還是空的才算。"""
+    參考價比對會把幾乎每檔都記成除權息。第一次只記下日期（當天晚上抓到空的就記），隔天再抓還是空的才算。"""
     seen = db.get_kv(engine, "empty_days", {}) or {}
     seen = seen if isinstance(seen, dict) else {}
     first = seen.get(day)
@@ -494,6 +494,7 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
 
     errors: list[str] = []
     done: list[tuple[str, DayData, dict]] = []
+    no_market = False  # 交易所正常回應，但 target 這天沒有行情
     for d in days:
         try:
             data = fetch(engine, d, source, prev_tw_day(d, holidays))
@@ -503,7 +504,11 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             break
         if data.empty:
             print(f"{d} 沒有交易資料（休市或還沒公布）：{'；'.join(data.notes)}", flush=True)
-            if data.source == "exchange" and d < today and d not in pending and seen_empty_before(engine, d, today):
+            no_market = data.source == "exchange" and d == target
+            # 當天晚上也要看（先記下日期）：隔天的行情存好以後就不會再回頭抓這天，等過去了才看就永遠記不到。
+            # 用 session_day：過了午夜才跑到的還算同一個晚上，同一晚抓到兩次空的不算「隔天再抓」
+            night = session_day(now)
+            if data.source == "exchange" and d <= night and d not in pending and seen_empty_before(engine, d, night):
                 mark_closed(engine, d)  # 過去的平日、隔天再抓還是沒行情：颱風假等臨時休市
                 holidays.add(d)
             continue
@@ -526,10 +531,10 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
         print(f"{d}：{market['light']} 分數 {market['score']}，資料來源 {data.source}，{len(data.prices)} 檔", flush=True)
     db.set_kv(engine, "incomplete_days", {"days": pending})
 
+    if days and not (done and done[-1][0] == target):  # 保險流程看這個：no_data＝交易所有回應、沒有行情，和抓失敗分開
+        db.set_kv(engine, "last_check", {"date": target, "status": "no_data" if no_market else "failed", "notes": notes})
     if not done:
-        if days:
-            db.set_kv(engine, "last_check", {"date": target, "status": "no_data", "notes": notes})
-        else:
+        if not days:
             print(f"{target} 不是交易日，資料到 {last_market_day(engine)}", flush=True)
         save_freshness(engine, holidays, pending, notes, errors, now)
         if side_jobs:

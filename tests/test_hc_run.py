@@ -117,3 +117,49 @@ def test_half_written_day_is_fetched_again(site, monkeypatch):
     inst = db.read_df(site.e, select(db.institutional.c.date))["date"]
     assert "2026-12-18" in set(inst) and daily.get_incomplete(site.e) == {}
     assert site.kv("last_run")["complete"] is True
+
+
+# ---------- 臨時休市（颱風假） ----------
+
+def test_sudden_closed_day_is_remembered_the_next_trading_day(site):
+    """週五颱風假、當晚跑三次都是空的；週一再看一次還是空的就記成休市，週一的「上一個交易日」是週四。"""
+    site.closed = {"2026-12-18"}
+    for t in ("18:30", "19:30", "21:30"):
+        assert site.run(f"2026-12-18T{t}:00") == (0, [])
+    site.run("2026-12-19T01:30:00")  # 過了午夜才跑到的還算同一晚
+    assert "2026-12-18" not in daily.tw_holidays(site.e)  # 當晚還不能確定
+    site.calls.clear()
+    site.run("2026-12-21T18:30:00")
+    assert site.calls == [("2026-12-18", "2026-12-17"), ("2026-12-21", "2026-12-17")]
+    assert "2026-12-18" in daily.tw_holidays(site.e)
+
+
+def test_not_published_yet_is_not_a_closed_day(site):
+    site.closed = {"2026-12-18"}
+    site.run("2026-12-18T18:30:00")
+    site.closed = set()
+    site.run("2026-12-18T19:30:00")
+    site.run("2026-12-21T18:30:00")
+    assert "2026-12-18" not in daily.tw_holidays(site.e)
+    assert site.calls[-1] == ("2026-12-21", "2026-12-18")
+
+
+def test_guard_says_maybe_closed_only_when_exchange_answered_empty(site):
+    site.closed = {"2026-12-18"}
+    site.run("2026-12-18T21:30:00")
+    r = guard.check(site.e, "2026-12-18", final=True)
+    assert r["need"] and r["push"]["sent"] == 1
+    assert "可能是臨時休市" in site.sent[-1] and "也可能還沒公布" in site.sent[-1] and "12/18" in site.sent[-1]
+    # 交易所連不上：不是休市，照舊說還沒進來
+    site.closed, site.down = set(), {"2026-12-21"}
+    assert site.run("2026-12-21T21:30:00")[0] == 1
+    guard.check(site.e, "2026-12-21", final=True)
+    assert "還沒進來" in site.sent[-1] and "休市" not in site.sent[-1]
+
+
+def test_guard_maybe_closed_when_an_earlier_day_was_filled(site):
+    """前一天漏跑、今天臨時休市：同一次補了前一天，今天還是要說可能休市。"""
+    site.closed = {"2026-12-21"}
+    site.run("2026-12-21T21:30:00")
+    guard.check(site.e, "2026-12-21", final=True)
+    assert "可能是臨時休市" in site.sent[-1]
