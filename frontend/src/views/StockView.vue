@@ -290,7 +290,7 @@ const moreLabel = computed(() => {
 const rets = computed(() => [["1 週", M.value.r5], ["1 個月", M.value.r20], ["3 個月", M.value.r60], ["半年", M.value.r120]]
   .map(([k, v]) => ({ k, v })));
 // 狀態一行：趨勢、離一年高點、（個股）營收年增、（近 60 天）策略選過
-// 離均線多遠：用圖上同一組還原價和均線算（選股表的 d200 有時候缺，例如分割過的 00631L；圖和數字要一致）
+// 離均線多遠：用圖上同一組還原價和均線算（圖和數字要一致）
 const dist = (k, fallback) => {
   const b = D.value?.bars?.at(-1);
   return b && b.c != null && b[k] ? (b.c / b[k] - 1) * 100 : fallback;

@@ -89,3 +89,32 @@ def test_us_distance_matches_the_rule():
     assert q["dist200"] == pytest.approx(rule["dist"] * 100, abs=0.011)
     assert q["close"][-1] == rule["qqq"] and q["ma200"][-1] == rule["ma200"]
     assert q["ret5"] == round((adj[-1] / adj[-6] - 1) * 100, 2)  # 報酬照舊用含息的
+
+
+# ---------- 選股表的均線只算有成交的日子 ----------
+
+def test_screener_average_survives_a_halt(full, tmp_path):
+    halted = IDS[3]
+    p = FS[~((FS.stock_id == halted) & FS.date.isin(D[-60:-56]))]
+    rows = {x["id"]: x for x in screener_rows(comp(None, prices=p)["_screener"])}
+    c = p[p.stock_id == halted]["close"].to_numpy()
+    for n in (20, 50, 200):
+        assert rows[halted][f"d{n}"] == round((c[-1] / c[-n:].mean() - 1) * 100, 1), n
+    before = {x["id"]: x for x in screener_rows(full["_screener"])}
+    for i in IDS:
+        if i != halted:
+            assert [rows[i][k] for k in ("d20", "d50", "d200")] == [before[i][k] for k in ("d20", "d50", "d200")]
+    # 和個股頁自己的均線一致
+    e = db.get_engine(f"sqlite:///{tmp_path / 's.sqlite'}")
+    db.init_db(e)
+    db.upsert(e, db.prices, pd.concat([taiex(), p[p.stock_id == halted]])[
+        ["stock_id", "date", "open", "high", "low", "close", "volume", "turnover"]].to_dict("records"))
+    b = stock_detail(e, halted, None)["bars"][-1]
+    assert rows[halted]["d200"] == round((b["c"] / b["ma200"] - 1) * 100, 1)
+
+
+def test_screener_average_needs_enough_days():
+    new = IDS[4]
+    p = FS[(FS.stock_id != new) | (FS.date >= D[-49])]
+    x = next(x for x in screener_rows(comp(None, prices=p)["_screener"]) if x["id"] == new)
+    assert x["d20"] is not None and x["d50"] is None and x["d200"] is None

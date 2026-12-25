@@ -79,7 +79,10 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     to20 = TO.iloc[-20:].mean()
     liquid = to20 >= LIQUID
     hi = high_52w(C).iloc[-1]  # 和首頁 52 週新高同一個口徑：上市不滿 250 個交易日的是空的
-    ma = {n: C.rolling(n, min_periods=n).mean().iloc[-1] for n in (20, 50, 200)}
+    # 均線只算有成交的日子（和個股頁同一個算法）：停牌、分割停止交易那幾天跳過，不會讓之後 200 天都算不出來
+    closes = {i: C[i].dropna().to_numpy() for i in cols}
+    ma = {n: pd.Series({i: v[-n:].mean() if len(v) >= n else np.nan for i, v in closes.items()}, dtype=float)
+          for n in (20, 50, 200)}
     dret = C / C.shift(1) - 1
     lr = np.log(C / C.shift(1))
     vol20 = lr.iloc[-20:].std() * np.sqrt(252)
