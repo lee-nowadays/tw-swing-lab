@@ -1544,10 +1544,25 @@ def _day_start(d: str) -> datetime:
     return datetime.fromisoformat(str(d)[:10]).replace(tzinfo=_TPE)
 
 
+def _c11_day(e: Mapping, key: str) -> str:
+    """錯誤事件、error_resolved 的日期只收 YYYY-MM-DD：這裡的先後、在不在窗內都是比字串，別的寫法
+    （斜線、沒有分隔、帶時間）會靜靜比錯、把未解決的錯誤漏掉，所以直接報錯。"""
+    s = str(e.get(key, ""))
+    try:
+        ok = date.fromisoformat(s).isoformat() == s
+    except ValueError:
+        ok = False
+    if not ok:
+        raise ForwardError(f"事件 {_eid(e)[:12]}（{e.get('kind')}）的 {key} 要寫成 YYYY-MM-DD，現在是 {s!r}")
+    return s
+
+
 def _detected(e: Mapping) -> str:
     d = e.get("detected_on")
     if not d:
         raise ForwardError(f"事件 {_eid(e)[:12]}（{e.get('kind')}）沒有 detected_on：判不了判定當天是不是已經知道（S6）")
+    if e.get("kind") in C11_ERROR_KINDS or e.get("kind") == RESOLVED_KIND:
+        return _c11_day(e, "detected_on")
     return str(d)
 
 
@@ -1695,7 +1710,7 @@ def c11_cutoff(calendar: Iterable[str], win_end: str, asof: str, grace: int) -> 
 
 
 def _c11_mine(e: Mapping, exp_id: str, win: Window) -> bool:
-    return e.get("strategy") in (exp_id, "all") and _in_window(e.get("trigger_date", ""), win)
+    return e.get("strategy") in (exp_id, "all") and _in_window(_c11_day(e, "trigger_date"), win)
 
 
 def c11_late_events(events: Sequence[Mapping], exp_id: str, win: Window, cutoff: str, asof: str) -> list[Mapping]:

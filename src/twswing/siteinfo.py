@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from twswing.sim.engine import R5_FIXES
 from twswing.sim.policy import q1_mode
 from twswing.sitenames import label
 
@@ -147,12 +148,10 @@ def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: 
 
 # ---------- 美股區（第七輪審查 M5、第 13 項） ----------
 
-# 研究中、1 月才跑的（還不是模擬實驗，沒有期限、沒有數字）
-RESEARCH = {
-    "u1": {"market": "us", "text": "1 月跑：幾種美股 ETF 照過去一段時間的漲跌換著拿。"},
-    "s4": {"market": "tw", "text": "1 月跑：挑月營收成長一個月比一個月快的股票。"},
-}
-QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績 1 月起用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
+# 研究中、還沒有結論的（還不是模擬實驗，沒有期限、沒有數字）：{id: {"market": "tw"／"us", "text": 一句話}}。
+# 美股輪動（u1）、營收加速（s4）都跑完了，結論是移除（archive/research-2026-12/results），現在沒有研究中的。
+RESEARCH: dict[str, dict] = {}
+QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績要用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
 
 
 def research_rows(market: str) -> list[dict]:
@@ -226,11 +225,9 @@ def etf_rule_state(target: str | None, data_date: str | None) -> dict:
 
 
 def backtest_engine(bt: dict | None) -> str:
-    """回測結果是哪一版算法算的：結果檔有 engine_fixes 而且不是修正前那一版才算 fixed，其他都當 legacy。"""
-    fx = (bt or {}).get("engine_fixes")
-    if isinstance(fx, dict) and fx.get("name") and fx.get("name") != "legacy":
-        return "fixed"
-    return "legacy"
+    """回測結果是哪一版算法算的：結果檔的 engine_fixes（research/backtest.py 寫的 Fixes.to_dict()）和修正版全開一樣
+    才算 fixed；沒有這一欄、只開一部分、看不懂的都當 legacy。"""
+    return "fixed" if (bt or {}).get("engine_fixes") == R5_FIXES.to_dict() else "legacy"
 
 
 def number_sources(bt: dict | None) -> dict:
@@ -238,10 +235,10 @@ def number_sources(bt: dict | None) -> dict:
     legacy = backtest_engine(bt) == "legacy"
     return {
         "backtest": {"engine": "legacy" if legacy else "fixed",
-                     "text": ("回測數字是用修正前的算法算的，1 月重新驗證後更新。" if legacy
+                     "text": ("回測數字是用修正前的算法算的，重新驗證過才會更新。" if legacy
                               else "回測數字是用修正後的算法算的。")},
         "portfolios": {"text": "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。"},
-        "paper": {"text": "模擬實驗的正式成績看前瞻檢查（1 月起才有），這裡的帳戶只用來對帳。"},
+        "paper": {"text": "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。"},
     }
 
 

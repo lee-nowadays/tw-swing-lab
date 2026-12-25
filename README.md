@@ -15,9 +15,9 @@
 |---|---|---|
 | 大盤強弱 | 加權趨勢（200／50 日線）、普通股站上 200 日線的比例與其動能、成交值 5,000 萬以上個股多頭排列的比例，合成 0～100 分 | `analysis/regime.py` |
 | ETF 換檔規則 | 在 2015–2021 年找報酬最高的規則，2022 年後驗證；目前是「加權站上 200 日線（上下 2% 緩衝）拿 00631L，跌破換 0050」 | `analysis/etf.py` |
-| 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、6 個月期限）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著，法人之後用同參數重驗）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
+| 個股型態 | 現在只算新高突破（模擬實驗，2026-12-18 登記、12 個月期限，到 2027-12-17）；VCP、上升趨勢拉回、相對強勢動能、月營收新高、法人連續買超第三輪移除（程式留著；法人 12/23 用同參數重驗過，還是沒過）。只看日均成交值 5,000 萬以上 | `analysis/patterns.py`、`status.py` |
 
-回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在下載完整資料後自動跑）。
+回測與參數：`python -m twswing.research.backtest --db data/twswing.sqlite`，結果在 `results/backtest.json`，選好的參數在 `config/strategy.json`（GitHub Actions「回測」會在手動下載完整資料後自動跑；main 上只算不存，網站的回測數字先凍結，要換見 [docs/revalidate-2027-01.md](docs/revalidate-2027-01.md)）。
 
 舊的策略模擬交易系統已在 2026-12-17 停止，規則與結果記錄在 [archive/STRATEGY_RECORD.md](archive/STRATEGY_RECORD.md)。
 

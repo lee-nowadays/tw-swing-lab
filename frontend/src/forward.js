@@ -4,8 +4,8 @@
 const slash = (d) => (d ? d.replace(/-/g, "/") : "—");
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
 
-// 狀態 → 顏色（chip 的 class）：needs_user 用醒目的顏色，其他都是灰的
-const TONE = { needs_user: "warn", pass: "on", fail: "muted", undetermined: "muted", checking: "muted", waiting: "muted" };
+// 狀態 → 顏色（chip 的 class）：needs_user、期限過了還沒判定用醒目的顏色，其他都是灰的
+const TONE = { needs_user: "warn", expired: "warn", pass: "on", fail: "muted", undetermined: "muted", checking: "muted", waiting: "muted" };
 
 export function experimentCard(x) {
   const period = `${md(x.since)} 起，到 ${slash(x.until)}${x.months ? `（${x.months} 個月）` : ""}`;
@@ -28,7 +28,7 @@ export function ruleCard(r) {
 export function forwardPage(api) {
   if (!api || !Array.isArray(api.experiments)) return null;
   return {
-    intro: api.intro || "", disclosure: api.disclosure || "", startText: api.start_text || "1 月開始每天檢查",
+    intro: api.intro || "", disclosure: api.disclosure || "", startText: api.start_text || "自動檢查還沒接上",
     placeholder: api.source !== "file",
     experiments: api.experiments.map(experimentCard),
     rules: (api.rules || []).map(ruleCard),

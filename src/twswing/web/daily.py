@@ -497,7 +497,8 @@ def update_holidays(engine, today: date, http=None) -> None:
         print(n, flush=True)
     if not days:
         return
-    keep = (today - timedelta(days=60)).isoformat()
+    # 留一年多：前瞻檢查要從登記日起數交易日；明年的表出來後，今年的休市日證交所就查不到了
+    keep = (today - timedelta(days=400)).isoformat()
     old = {d for d in saved.get("days", []) if d >= keep}
     db.set_kv(engine, "tw_holidays", {"days": sorted(old | days), "fetched": today.isoformat()})
 

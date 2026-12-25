@@ -390,7 +390,7 @@ def test_paper_api(client):
     assert acc["stocks"]["experiment"]["until"] == "2027-12-17" and acc["half"]["experiment"] is None
     assert acc["half"]["ledger"]["text"] == "從開始那天起就是修正後的算法和成本。"
     pf = client.get("/api/portfolios", headers=h).json()
-    assert [r["id"] for r in pf["research"]] == ["s4"] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
+    assert pf["research"] == [] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
 
 
 def test_forward_api(client):
@@ -398,7 +398,7 @@ def test_forward_api(client):
     f = client.get("/api/forward", headers={"x-api-key": "secret"}).json()
     assert [x["id"] for x in f["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     assert {x["until"] for x in f["experiments"]} == {"2027-12-17", "2027-06-17"}
-    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "1 月開始每天檢查"
+    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "自動檢查還沒接上"
 
 
 def test_paper_restart_and_main(client, engine):

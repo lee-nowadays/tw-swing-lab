@@ -237,7 +237,7 @@ const plan = computed(() => planKey(settings.plan));
 const planNow = computed(() => planInfo(settings.plan, data.value?.plan_names || {}, settings.plan_note));
 const months = (days) => Math.round(days / 30.4);
 // 現況配法的回測數字（plans.json）：標明是修正前的算法
-const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。");
+const backtestSource = computed(() => data.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，重新驗證過才會更新。");
 const ruleMismatch = computed(() => !!(data.value?.core?.rule_id && PLAN_STATS.rule_id && data.value.core.rule_id !== PLAN_STATS.rule_id));
 // 沒填本金就用持倉的成本合計（每天投錢，手填的本金很快就對不上；獨立審查 a/d-11）
 const costSum = computed(() => totals(twHold.value).tw?.costAmt || 0);

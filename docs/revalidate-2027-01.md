@@ -20,4 +20,9 @@ main 上的回測結果（`results/backtest.json`）和策略設定（`config/st
 4. 「站得住」：把分支的 `results/backtest.json`、`config/strategy.json`、`results/allocations.json`、`frontend/src/plans.json` 併進 main，網站數字換成新的。
    「要人看」：先不併，把比較表拿出來討論。
 
+## 換數字之前要先決定、一起改的
+
+- 要不要改用修正後的算法：重跑預設還是用修正前的算法（`src/twswing/sim/engine.py` 的 `DEFAULT_FIXES`）。改用修正後的，個股策略的歷史數字會變，ETF 規則不變。原本說等 `r5_recheck` 的結論再換，但那支程式 12/23 已經拿掉、不會再有結論，所以要直接決定。要換的話在第 2 步執行前改；網站「回測數字是用哪一版算法算的」那句會照結果檔自動換。
+- `tests/test_r5_regression.py` 會拿 `results/backtest.json` 一字不差地核對，用的資料只到 12/17；換成新的結果檔時這支測試要同一次一起改，不然會紅。
+
 模擬帳戶、前瞻檢查、每日更新都不受影響；只有網站上回測相關的數字會換。
