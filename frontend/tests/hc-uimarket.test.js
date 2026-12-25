@@ -26,3 +26,10 @@ test("個股頁：讀不到選股表有「再試一次」，換頁回來也會�
   assert.match(stock, /scrErr \}\} <NButton size="small" @click="loadSide">再試一次/);
   assert.match(stock, /vwatch\(id, loadSide\)/);
 });
+
+test("選股：篩選記在瀏覽紀錄，按返回還在；換篩選時指定的股票照舊清掉", () => {
+  const screen = read("views/ScreenView.vue");
+  assert.match(screen, /const kept = history\.state\?\.filters;/);
+  assert.match(screen, /filters: \{ picks: \[\.\.\.picks\.value\], inds: \[\.\.\.inds\.value\]/); // 要複製一份：Vue 的陣列存不進瀏覽紀錄
+  assert.match(screen, /vwatch\(preset, \(\) => \{ picks\.value = \[\]; \}\)/);
+});

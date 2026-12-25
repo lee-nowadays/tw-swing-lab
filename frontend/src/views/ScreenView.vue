@@ -112,13 +112,20 @@ function setQ(x) {
   router.replace({ query: next });
 }
 
-const picks = ref([]);
-const inds = ref(route.query.ind ? [String(route.query.ind)] : []);
-const liquidOnly = ref(true);
+// 篩選也記在這一筆瀏覽紀錄（和 SortTable 的 remember 一樣）：點進個股再按返回，才會是剛才那張表
+const kept = history.state?.filters;
+const picks = ref(kept?.picks || []);
+const inds = ref(kept?.inds || (route.query.ind ? [String(route.query.ind)] : []));
+const liquidOnly = ref(kept?.liquidOnly ?? true);
 // 從 ETF 個股頁點「看其他 ETF」過來時要含 ETF，不然整張表是空的
-const withEtf = ref(!!route.query.etf);
+const withEtf = ref(kept?.withEtf ?? !!route.query.etf);
 // 指定的股票只在那個篩選有效：帶到別的篩選，會被當成符合那邊的條件
 vwatch(preset, () => { picks.value = []; });
+// 再點一次「選股」是新的一筆紀錄，畫面上的篩選還在，所以換網址也要記；離開這一頁時不記（那時已經是別頁的紀錄）
+vwatch([picks, inds, liquidOnly, withEtf, () => route.fullPath], () => {
+  if (route.path !== "/screen") return;
+  history.replaceState({ ...history.state, filters: { picks: [...picks.value], inds: [...inds.value], liquidOnly: liquidOnly.value, withEtf: withEtf.value } }, "");
+});
 
 const indOptions = computed(() => industries.value.map((g) => ({ label: g, value: g })));
 const industries = computed(() => [...new Set(S0.value.rows.filter((r) => withEtf.value || !r.etf).map((r) => r.ind))].sort((a, b) => a.localeCompare(b, "zh-TW")));
