@@ -155,7 +155,7 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
             "trust": series((tn.sum(axis=1) / 1e8).mask(gap), 2),
             "dealer": series((dealer.sum(axis=1) / 1e8).mask(gap), 2),
         }
-        full = cover >= 0.8 * cover.max()
+        full = cover >= 0.8 * full_count(cover)
         full_days = [str(d) for d in cover.index[full]]
         out["flows"]["full_since"] = full_days[0] if full_days else None
         last = panel.dates[-1]
@@ -395,16 +395,24 @@ def _wide_inst(inst, col, dates):
     return i.pivot(index="date", columns="stock_id", values=col).reindex(dates).astype(float)
 
 
+def full_count(n: pd.Series) -> float:
+    """每天的家數裡，「收齊的一天」大約幾家：至少三天到過的家數。只看最多的那天的話，
+    哪天來源多給了一批，之後正常的日子全部會被當成沒收齊。"""
+    return n.nlargest(3).iloc[-1]
+
+
 def inst_gap(net: pd.DataFrame) -> pd.Series:
     """每天三大法人是不是沒收齊（整天沒有，或少一個市場）：True 的日子不能當成買賣 0。
 
     跟前 5 天比，也跟「開始有全市場資料」之後的正常家數比（連續好幾天都少也看得出來）。
-    再早以前本來就只有一部分股票，照常顯示（網頁用灰底標出來），所以不能只跟歷史最多的那天比。"""
+    再早以前本來就只有一部分股票，照常顯示（網頁用灰底標出來），所以不能只跟歷史最多的家數比。"""
     n = net.notna().sum(axis=1)
     if not n.any():
         return n > 0
-    since_full = (n >= 0.8 * n.max()).cummax()
-    return (n == 0) | (n < 0.8 * n.shift(1).rolling(5, min_periods=1).max()) | (since_full & (n < 0.8 * n.max()))
+    usual = full_count(n)
+    since_full = (n >= 0.8 * usual).cummax()
+    before = n.shift(1).rolling(5, min_periods=1).max().clip(upper=usual)
+    return (n == 0) | (n < 0.8 * before) | (since_full & (n < 0.8 * usual))
 
 
 def _streak(net: pd.DataFrame) -> pd.DataFrame:

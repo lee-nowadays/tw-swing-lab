@@ -443,7 +443,10 @@ def market_view(credit: pd.DataFrame, chips: dict[str, dict], panel, names: dict
             L.loc[~L0.notna().any(axis=1)] = np.nan  # 整天沒抓到的日子維持空的，圖會斷開
             cnt = L0.notna().sum(axis=1)  # 用補之前的家數，不然少一個市場也看不出來
             tot = L.sum(axis=1).where(cnt >= cnt.max() * 0.8)  # 少一個市場（上櫃沒抓到）的日子不畫
-            out["sbl_total"] = {"dates": [str(i) for i in tot.index[-days:]],
+            has = tot.dropna()
+            # date：最後有數字的那天，可能比 credit_date 早（當天少一個市場就不畫）
+            out["sbl_total"] = {"date": str(has.index[-1]) if len(has) else None,
+                                "dates": [str(i) for i in tot.index[-days:]],
                                 "v": [r(v / 1e4, 1) if pd.notna(v) else None for v in tot.iloc[-days:]]}  # 張 → 萬張
         common = set(panel.stocks()) if panel is not None else set(m.index)
 
