@@ -237,7 +237,7 @@ def number_sources(bt: dict | None) -> dict:
     legacy = backtest_engine(bt) == "legacy"
     return {
         "backtest": {"engine": "legacy" if legacy else "fixed",
-                     "text": ("回測數字是用修正前的算法算的，1 月重新驗證後更新。" if legacy
+                     "text": ("回測數字是用修正前的算法算的，重新驗證過才會更新。" if legacy
                               else "回測數字是用修正後的算法算的。")},
         "portfolios": {"text": "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。"},
         "paper": {"text": "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。"},

@@ -218,7 +218,7 @@ const usResearch = computed(() => us.value?.research || []);
 const biases = computed(() => d.value?.backtest_meta?.known_biases || []);
 // 三套數字的來源（後端 siteinfo.number_sources）：回測＝修正前的算法；對照組合＝只供對照，不是實驗成績
 const src = computed(() => ({
-  backtest: d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，1 月重新驗證後更新。",
+  backtest: d.value?.sources?.backtest?.text || "回測數字是用修正前的算法算的，重新驗證過才會更新。",
   portfolios: d.value?.sources?.portfolios?.text || "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。",
 }));
 // 「七成照規則、三成 0050」：模擬帳戶拿掉了，回測數字（plans.json）留成核心加衛星旁邊的對照線
