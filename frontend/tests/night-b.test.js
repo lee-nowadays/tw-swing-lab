@@ -50,7 +50,7 @@ test("下單步驟：沒有「照網站新的卡片再下單」", async () => {
 });
 
 test("分頁、導覽、打錯網址", () => {
-  assert.match(read("App.vue"), /on: route\.path\.startsWith\('\/stock'\)/);
+  assert.match(read("App.vue"), /on: route\.path\.startsWith\(stockOf\(market\.cur\)\)/);
   assert.match(read("main.js"), /\{ path: "\/:other\(\.\*\)\*", redirect: "\/" \}/);
   assert.doesNotMatch(read("pwa.js"), /position:fixed/);
   assert.doesNotMatch(read("components/PushCard.vue"), /燈號/);

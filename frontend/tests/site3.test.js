@@ -66,18 +66,18 @@ test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
   assert.match(today.slice(today.indexOf("function markRegistered")), /ask\(dialog, registerDoneConfirm\(/);
 });
 
-test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫清楚、美股代號不打個股 API", () => {
+test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫清楚、美股代號轉到美股個股頁", () => {
   const css = read("style.css"), today = read("views/TodayView.vue"), app = read("App.vue"), hold = read("views/HoldingsView.vue");
   assert.match(css, /html, body \{ margin: 0; overflow-x: clip; \}/);
   assert.match(css, /\.chip \{[^}]*white-space: normal/);
   assert.match(today, /\.mword \{ flex: 1; min-width: 0; white-space: normal; \}/);
   assert.doesNotMatch(app, /route\.path === "\/today" \? ""/);
   assert.doesNotMatch(app, /"\/exposure"/);
-  assert.match(read("components/MeTabs.vue"), /position: sticky; top: 0/);
+  assert.match(read("components/MeTabs.vue"), /position: sticky; top: var\(--mkt-h\)/);
   assert.doesNotMatch(hold, /1 張 = 1000/);
   assert.match(read("components/holdings/RecordForm.vue"), /placeholder="例如 12000"/);
   assert.match(hold, /sharesText\(h\.shares\)/); // 12/22 使用者：直接用股數就好
-  assert.match(read("views/StockView.vue"), /usId/);
+  assert.match(read("main.js"), /isUs\(id\) !== to\.path\.startsWith\("\/us\/"\)\) return stockLink\(id\)/);
   const r = (n) => (today.match(new RegExp(n, "g")) || []).length;
   assert.equal(r("不是對你真錢的建議"), 0);
 });
