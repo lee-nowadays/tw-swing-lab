@@ -497,6 +497,25 @@ class SellIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
+def snapshot(conn, h) -> dict:
+    """全部賣掉之前先把備註和明細存在賣出紀錄上，刪掉那筆紀錄時才放得回來。"""
+    en = db.holding_entries
+    rows = conn.execute(select(en).where(en.c.holding_id == h["id"]).order_by(en.c.id)).mappings().all()
+    iso = lambda v: v.isoformat() if isinstance(v, datetime) else v  # noqa: E731
+    return {"note": h["note"], "created_at": iso(h["created_at"]),
+            "entries": [{k: iso(v) for k, v in r.items() if k not in ("id", "holding_id")} for r in rows]}
+
+
+def saved_entries(conn, t) -> list[dict]:
+    """全部賣掉時存下的明細。裡面更早的部分賣出，紀錄已經先刪掉的，
+    那些股數另外放回過了，這份明細就對不起來：不用它，照沒有明細的放回一列。"""
+    entries = (t["snapshot"] or {}).get("entries") or []
+    sold = {x["trade_id"] for x in entries if x["trade_id"] is not None}
+    have = set(conn.execute(select(db.trades.c.id).where(db.trades.c.id.in_(sold))
+                            .where(db.trades.c.stock_id == t["stock_id"])).scalars()) if sold else set()
+    return entries if sold == have else []
+
+
 def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> float | None:
     """賣的那天的均價（之後才加買、調整的不算）；那天股數不夠賣就擋下來。那天的均價算不出來才用現在登記的。"""
     try:
@@ -531,7 +550,7 @@ def sell_holding(hid: int, body: SellIn):
             stock_id=h["stock_id"], shares=body.shares, cost=cost, price=body.price, bought_on=h["bought_on"],
             sold_on=day, fees=round(fees, 2),
             pnl=None if pnl is None else round(pnl, 2), note=body.note, stop=h["stop"],
-            created_at=datetime.now(timezone.utc)))
+            snapshot=None if left else snapshot(conn, h), created_at=datetime.now(timezone.utc)))
         tid = res.inserted_primary_key[0]
         if rows:
             # 有明細的持倉：賣出也記一筆，剩幾股、均價照明細重算。日期填在對帳之前的，對帳的數字已經是賣完的，不再扣一次
@@ -554,7 +573,7 @@ def sell_holding(hid: int, body: SellIn):
 @app.get("/api/trades", dependencies=[Depends(check_key)])
 def list_trades():
     t = db.read_df(engine(), select(db.trades).order_by(db.trades.c.id.desc()))
-    out = records(t.drop(columns=["created_at"], errors="ignore"))
+    out = records(t.drop(columns=["created_at", "snapshot"], errors="ignore"))
     for r in out:
         r["market"] = "us" if db.is_us(r["stock_id"]) else "tw"
     return out
@@ -563,7 +582,8 @@ def list_trades():
 def sold_from(conn, t) -> dict | None:
     """這筆賣出原本是從哪一列持倉賣的；認不出來回 None（刪紀錄時就另外放一列，不亂併）。
     有明細的看賣出那筆的 trade_id。沒有明細的：代號、買進日、均價都一樣；均價之後改過的，
-    要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。"""
+    要賣出之前就在、而且只有一列符合才算（同一天之後另外登記的不算）。
+    全部賣掉的（有 snapshot）原本那列已經移出：只併回一模一樣、沒有明細的，不猜別列。"""
     e = conn.execute(select(db.holding_entries.c.holding_id).where(db.holding_entries.c.trade_id == t["id"])).first()
     if e is not None:
         return conn.execute(select(db.holdings).where(db.holdings.c.id == e.holding_id).with_for_update()).mappings().first()
@@ -571,6 +591,8 @@ def sold_from(conn, t) -> dict | None:
                         .where(db.holdings.c.bought_on == t["bought_on"])
                         .order_by(db.holdings.c.id).with_for_update()).mappings().all()
     exact = [h for h in rows if h["cost"] == t["cost"]]
+    if t["snapshot"] is not None:
+        return next((h for h in exact if not has_entries(conn, h["id"])), None)
     if exact:
         return exact[0]
     older = [h for h in rows if h["created_at"] and t["created_at"] and h["created_at"] <= t["created_at"]]
@@ -586,12 +608,19 @@ def delete_trade(tid: int):
             t = conn.execute(select(db.trades).where(db.trades.c.id == tid).with_for_update()).mappings().first()
             if t is None:
                 raise HTTPException(404, "找不到這筆賣出紀錄")
-            h = sold_from(conn, t)
+            entries = saved_entries(conn, t)
+            h = None if entries else sold_from(conn, t)
             restored = t["shares"]
             if h is None:
-                conn.execute(db.holdings.insert().values(
+                # 全部賣掉的：備註、登記時間、明細照賣掉之前的放回來。股數和均價就是當時那一列的，不用重算
+                snap = t["snapshot"] or {"note": t["note"], "created_at": None}
+                when = lambda v: datetime.fromisoformat(v) if v else datetime.now(timezone.utc)  # noqa: E731
+                res = conn.execute(db.holdings.insert().values(
                     stock_id=t["stock_id"], shares=t["shares"], cost=t["cost"], bought_on=t["bought_on"],
-                    stop=t["stop"], note=t["note"], created_at=datetime.now(timezone.utc)))
+                    stop=t["stop"], note=snap["note"], created_at=when(snap["created_at"])))
+                if entries:
+                    conn.execute(db.holding_entries.insert(), [
+                        {**x, "holding_id": res.inserted_primary_key[0], "created_at": when(x["created_at"])} for x in entries])
             elif has_entries(conn, h["id"]):
                 gone = conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid)).rowcount
                 if not gone:
