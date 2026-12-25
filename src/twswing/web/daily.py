@@ -264,6 +264,13 @@ def summary_text(light: str, row, target: str, picks: list[dict], stocks_follow_
     if not stocks_follow_light:
         # 燈號只管 ETF，個股另外看自己的條件
         # 只寫規則的狀態，不寫 0050／00631L 要怎麼動（協調者裁定：不對真錢做買賣建議）
+        px, ma = (row.get("taiex"), row.get("ma_long")) if row is not None else (None, None)
+        dist = px / ma - 1 if px and ma else None
+        # 規則要超過 200 日線上下 2% 才換，在中間時指數可能已經在線的另一邊：照實寫在哪一邊
+        if dist is not None and ((target == "0050" and dist >= 0) or (target == "00631L" and dist < 0)):
+            side, state = ("上", "保守") if dist >= 0 else ("下", "積極")
+            return (f"加權指數在 200 日線{side} {abs(dist):.1%}，還沒超過 2%，"
+                    f"ETF 換檔規則先維持{state}狀態（規則的做法是拿 {target}）。")
         if target == "0050":
             return "加權指數在 200 日線下，ETF 換檔規則是保守狀態（規則的做法是拿 0050）。"
         if target == "00631L":

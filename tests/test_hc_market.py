@@ -216,3 +216,20 @@ def test_failed_dashboard_part_shows_in_run_result(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(db, "get_engine", lambda *a: e)
     capsys.readouterr()
     assert dashboard.main([]) == 1 and "選股表" in capsys.readouterr().out
+
+
+# ---------- 大盤摘要：在緩衝帶裡要寫真正在哪一邊 ----------
+
+def test_summary_says_which_side_inside_the_band():
+    def t(target, taiex, ma=100.0):
+        return daily.summary_text("green", None if taiex is None else {"taiex": taiex, "ma_long": ma}, target, [], False)
+    s = t("0050", 101.0)
+    assert "在 200 日線上 1.0%" in s and "200 日線下" not in s and "保守狀態" in s and "2%" in s
+    s = t("00631L", 98.5)
+    assert "在 200 日線下 1.5%" in s and "200 日線上，" not in s and "積極狀態" in s and "2%" in s
+    # 沒有不一致、或沒有數字：跟以前一樣
+    low, high = t("0050", None), t("00631L", None)
+    assert low == "加權指數在 200 日線下，ETF 換檔規則是保守狀態（規則的做法是拿 0050）。"
+    assert high == "加權指數在 200 日線上，ETF 換檔規則是積極狀態（規則的做法是拿 00631L）。"
+    assert t("0050", 95.0) == t("0050", 99.0) == t("0050", float("nan")) == t("0050", 95.0, None) == low
+    assert t("00631L", 105.0) == t("00631L", 101.0) == high
