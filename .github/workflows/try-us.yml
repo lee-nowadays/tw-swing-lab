@@ -25,7 +25,7 @@ jobs:
       - run: python tryout/seed.py
       - run: bash tryout/preview.sh
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
-      - run: node tryout/shots.mjs
+      - run: for d in phone small desktop; do node tryout/shots.mjs $d & done; wait
       # 價格是 Yahoo 的，公開 repo 誰都能下載，所以加密；放在暫時的分支上，用完就刪
       - if: always()
         run: |
