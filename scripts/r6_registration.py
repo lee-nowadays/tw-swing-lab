@@ -409,6 +409,8 @@ KNOWN_BIASES = [
     "judge_lock（判定程式）和資料修正造成的翻盤，spec-v3 2.3 還留了一個例外：兩個 AI 審查角色都簽、寫進 known_biases，就可以不取較嚴的那版。"
     "r_lock 沒有這個例外（增補 M3）。",
     "D1 延長成 12 個月是對實驗有利的放寬，在前瞻開始之後才定。",
+    "網站的 ETF 換檔規則在前瞻開始之後決定改成減碼版（12/25 從 72 個設定挑的），core_satellite 沒有跟著換；決定不換之前算過一次"
+    "「七成換成減碼版」的回測（月底淨值：最大跌幅 45.7%→44.1%、年化 29.6%→25.8%，行情到 2026-12-16），所以不換也是看過回測才選的。",
     "sources.qld_vol 的第二來源是 12/25 才指名的；指名前拿 2026-09-04～10-20 的 32 個交易日比過（T0 以前），兩家開盤價一分不差。",
     "T0 台股：status.py 登記 12-19 00:44（台北）晚於 12/18 收盤；收盤訊號登記時已知（不影響報酬）。",
     "breakout、core_satellite 共用交易；QLD 和 QQQ 200 日線那條規則（qqq_200ma）共用訊號；同期 3 個實驗。",
@@ -500,7 +502,8 @@ def draft_experiments(values: dict) -> dict:
                     "t_end": "2027-06-17", "months": 6, "benchmarks": ["QQQ"], "report_only": ["0050（台幣）", "vs qqq_200ma"]},
         "etf": {**tw_common, **e["etf"], "etf_type": True, "e9_type": "etf", "kind": "live", "single_live": True,
                 "t_end": "2027-06-18", "benchmarks": ["0050"], "ledger": "「全部跟規則」帳戶重放",
-                "note": "每個月底看落後條件，碰到只報告；kind＝live 是規則的狀態，不代表使用者的持股"},
+                "note": "原本的 ETF 換檔規則（T0 快照）：網站決定改成減碼版，核心加衛星那七成還照這條。每個月底看落後條件，碰到只報告；"
+                        "kind＝live 是 T0 那天的狀態，不代表使用者的持股。減碼版不在登記裡"},
         "qqq_200ma": {**us_common, **e["qqq_200ma"], "etf_type": False, "e9_type": "etf", "kind": "live",
                       "single_live": True, "t_end": "2027-06-17", "benchmarks": ["QQQ"],
                       "note": "只報告、不產生正式事件（T-decisions-v3 B6）：這是網站每天照算的規則，不代表使用者有照做"},

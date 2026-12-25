@@ -5,11 +5,11 @@
   "registered_at": null,
   "spec_sha256": {
     "docs/r6/spec-v3.md": "4ac492b053449bd4a8700a9f6a8de2de8a7e6c4b2ce7b3f540c1737dae5f1479",
-    "docs/r6/spec-v3-addendum.md": "28b950dfbac1e14b5e2a6bd937f0e0b28926e52ec8ddfdfd00091a6c59d5d593"
+    "docs/r6/spec-v3-addendum.md": "95593fb09a18d7ec0e89fcd0a97e55b9a9c9c58d230baf00dd945d2f8061ebdc"
   },
   "plain_page": {
     "file": "docs/r6/rules-plain.md",
-    "sha256": "3f5f4c2eaa3e9a5d1f9779bc0d523f4edea0e8a54b5b3776b204ccdf32552924",
+    "sha256": "2b56aaa1e82f272532607083685b9ee50ad3497ac1e9aba52374d2278e1c7a73",
     "note": "登記前給使用者看的白話版；和規格不一樣的地方以規格為準"
   },
   "known_market_cutoff": {
@@ -199,7 +199,7 @@
         "0050"
       ],
       "ledger": "「全部跟規則」帳戶重放",
-      "note": "每個月底看落後條件，碰到只報告；kind＝live 是規則的狀態，不代表使用者的持股"
+      "note": "原本的 ETF 換檔規則（T0 快照）：網站決定改成減碼版，核心加衛星那七成還照這條。每個月底看落後條件，碰到只報告；kind＝live 是 T0 那天的狀態，不代表使用者的持股。減碼版不在登記裡"
     },
     "qqq_200ma": {
       "market": "us",
@@ -554,7 +554,7 @@
     "commit": null,
     "files": {
       "src/twswing/web/paper.py": "f3e27f0e1b4dc57293cc116c2283fd4ba2ac58e2d7f0959fea2e61eac626322d",
-      "src/twswing/web/daily.py": "5891c751402318617b860b99bbc8b626f0bdf5fe1bfa68c48eafa1d2c8382e43"
+      "src/twswing/web/daily.py": "abb04035e4b00ea9be8f354b7ce4b388ad69c7fd119478fb9deb817842dce232"
     }
   },
   "judge_lock": {
@@ -963,6 +963,7 @@
     "r_lock 的引擎在 T0 之後改過兩批：12/20～21 的第五輪修正（成本、除權息入帳、下市出場、個股均線只算有成交的日子，會影響進出場），和 12/25 健檢的兩處（換檔時舊的那檔停牌或鎖跌停沒賣掉就先不買；分割或減資後剩不到 1 股折成現金）。12/25 那次改的時候前瞻已過 4 個交易日。",
     "judge_lock（判定程式）和資料修正造成的翻盤，spec-v3 2.3 還留了一個例外：兩個 AI 審查角色都簽、寫進 known_biases，就可以不取較嚴的那版。r_lock 沒有這個例外（增補 M3）。",
     "D1 延長成 12 個月是對實驗有利的放寬，在前瞻開始之後才定。",
+    "網站的 ETF 換檔規則在前瞻開始之後決定改成減碼版（12/25 從 72 個設定挑的），core_satellite 沒有跟著換；決定不換之前算過一次「七成換成減碼版」的回測（月底淨值：最大跌幅 45.7%→44.1%、年化 29.6%→25.8%，行情到 2026-12-16），所以不換也是看過回測才選的。",
     "sources.qld_vol 的第二來源是 12/25 才指名的；指名前拿 2026-09-04～10-20 的 32 個交易日比過（T0 以前），兩家開盤價一分不差。",
     "T0 台股：status.py 登記 12-19 00:44（台北）晚於 12/18 收盤；收盤訊號登記時已知（不影響報酬）。",
     "breakout、core_satellite 共用交易；QLD 和 QQQ 200 日線那條規則（qqq_200ma）共用訊號；同期 3 個實驗。",
