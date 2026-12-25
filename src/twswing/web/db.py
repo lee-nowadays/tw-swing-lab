@@ -247,8 +247,10 @@ def get_engine(url: str | None = None) -> Engine:
         url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
-    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2) if "postgresql" in url \
-        else create_engine(url)
+    if "postgresql" not in url:
+        return create_engine(url)
+    # 連線沒有回應時最多等 10 秒就算失敗：不設的話會一直等，網站第一次連線卡住，後面的請求全部跟著卡
+    return create_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2, connect_args={"connect_timeout": 10})
 
 
 def init_db(engine: Engine) -> None:
@@ -270,6 +272,7 @@ def add_missing_columns(engine: Engine) -> None:
     """表已經存在時 create_all 不會加新欄位，這裡補上（只加可以是空值的新欄位，不改舊資料）。"""
     insp = inspect(engine)
     have_tables = set(insp.get_table_names())
+    once = "IF NOT EXISTS " if engine.dialect.name == "postgresql" else ""  # 網站和每日更新同時啟動，兩邊都會來加
     with engine.begin() as conn:
         for table in metadata.sorted_tables:
             if table.name not in have_tables:
@@ -278,7 +281,7 @@ def add_missing_columns(engine: Engine) -> None:
             for col in table.columns:
                 if col.name not in have and not col.primary_key:
                     kind = col.type.compile(dialect=engine.dialect)
-                    conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {kind}')
+                    conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN {once}"{col.name}" {kind}')
 
 
 def _insert(engine: Engine, table: Table):

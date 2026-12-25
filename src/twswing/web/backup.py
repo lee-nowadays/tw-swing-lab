@@ -27,6 +27,7 @@ def _rows(engine, table) -> list[dict]:
 
 
 def export(engine) -> dict:
+    db.init_db(engine)  # 剛上新版、網站還沒打開過時，新欄位還沒補，直接讀會失敗
     out = {"exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tables": {}, "kv": {}}
     for name in USER_TABLES:
         out["tables"][name] = _rows(engine, getattr(db, name))
