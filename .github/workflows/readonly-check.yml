@@ -18,5 +18,5 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          python scripts/check_corporate_actions.py --since 2026-12-18
+          python scripts/check_corporate_actions.py --since 2026-12-16
           python scripts/check_entries.py
