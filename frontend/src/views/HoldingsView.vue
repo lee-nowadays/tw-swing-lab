@@ -366,6 +366,11 @@ const openId = ref(null);
 .head1 .chev { grid-column: 2; grid-row: 1 / span 2; }
 .head1 .miss { grid-column: 1 / -1; }
 .chev { color: var(--muted); font-size: var(--fs-small); }
+/* 很窄的手機（或放大顯示）：賺賠自己一行，七位數才不會被切掉、壓到箭頭 */
+@media (max-width: 374px) {
+  .head1 .facts { grid-template-columns: repeat(3, minmax(max-content, 1fr)); }
+  .head1 .pl { grid-column: 1 / -1; min-width: 0; }
+}
 @media (min-width: 760px) {
   .head1 { grid-template-columns: minmax(180px, 2fr) 1fr 1fr 1fr 1.3fr 1.6fr 14px; gap: 2px 16px; min-height: 44px; }
   .head1 .top, .head1 .facts { display: contents; }
