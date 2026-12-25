@@ -176,3 +176,37 @@ def test_wrong_shape_from_side_source_keeps_the_day(url, bad, missing):
 def test_wrong_shape_from_main_source_still_falls_back():
     with pytest.raises(Exception):
         s.fetch_exchange(DAY, {}, Http(over={"MI_INDEX": []}))
+
+
+NEXT = "2026-12-17"  # 固定檔都是 12/16 的內容：問 12/17 卻回 12/16
+
+
+def redated(name, ymd="20261217"):
+    return {**ts.load(name), "date": ymd}
+
+
+def test_quotes_of_another_day_are_not_stored():
+    with pytest.raises(RuntimeError, match="20261216"):
+        s.fetch_exchange(NEXT, {}, Http())
+
+
+def test_side_sources_of_another_day_count_as_missing():
+    d = s.fetch_exchange(NEXT, {}, Http(over={"MI_INDEX": redated("twse_quotes_rwd")}))
+    assert d.missing == ["上櫃行情", "上市法人", "上櫃法人"]
+    assert "3105" not in set(d.prices["stock_id"]) and d.institutional.empty
+    good = {"MI_INDEX": "twse_quotes_rwd", "otc": "tpex_quotes", "T86": "twse_insti", "dailyTrade": "tpex_insti"}
+    d = s.fetch_exchange(NEXT, {}, Http(over={k: redated(v) for k, v in good.items()}))
+    assert d.missing == [] and set(d.prices["date"]) == {NEXT} == set(d.institutional["date"])
+
+
+@pytest.mark.parametrize("date", [None, "", "115/12/17", "20261217~20261217"])
+def test_other_date_formats_are_not_judged(date):
+    over = {"MI_INDEX": redated("twse_quotes_rwd", date), "otc": redated("tpex_quotes", date),
+            "T86": redated("twse_insti", date), "dailyTrade": redated("tpex_insti", date)}
+    assert s.fetch_exchange(NEXT, {}, Http(over=over)).missing == []
+
+
+def test_closed_day_with_another_date_is_still_no_data():
+    """休市那天沒有行情、只有日期：照舊當成沒有資料，不能變成失敗去用 FinMind。"""
+    d = s.fetch_exchange(NEXT, {}, Http(over={"MI_INDEX": {"stat": "很抱歉，沒有符合條件的資料!", "date": "20261216"}}))
+    assert d.empty and d.source == "exchange"

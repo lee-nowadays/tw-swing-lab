@@ -389,6 +389,14 @@ def price_jumps(prices: pd.DataFrame, prev_close: dict, actions: pd.DataFrame | 
     return sorted(out, key=lambda x: -abs(x["change"]))
 
 
+def same_day(payload: dict, ymd: str) -> dict:
+    """回應自己寫的日期（8 位數）和要的那天不同就當作沒抓到：不然別天的資料會存成這天的。沒寫日期的不管。"""
+    got = str(payload.get("date") or "")
+    if re.fullmatch(r"\d{8}", got) and got != ymd:
+        raise RuntimeError(f"要 {ymd} 的資料，回的是 {got}")
+    return payload
+
+
 def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:
     """prev_close、prev_day 見 actions_from_ref。上櫃行情或法人沒抓到時記在 missing（那天算不完整）。"""
     http = http or Http()
@@ -398,6 +406,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     twse = parse_twse_quotes(mi_index, day)
     if twse.empty or "TAIEX" not in set(twse["stock_id"]):
         return DayData(day, pd.DataFrame(), source="exchange", notes=["上市行情沒有資料（休市或還沒公布）"])
+    same_day(mi_index, ymd)
     # 下面每個來源各自抓、各自解析；格式變了（不只是連不上）也只少那一份，不能讓整天的好資料改用 FinMind
     notes, missing = [], []
     try:
@@ -414,8 +423,8 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
     except Exception as exc:  # noqa: BLE001
         notes.append(f"加權指數開高低沒抓到：{exc}")
     try:
-        tpex = parse_tpex_quotes(http.json(
-            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), day)
+        tpex = parse_tpex_quotes(same_day(http.json(
+            f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={slash}&type=EW&id=&response=json"), ymd), day)
     except Exception as exc:  # noqa: BLE001
         tpex = pd.DataFrame()
         notes.append(f"上櫃行情失敗：{exc}")
@@ -432,7 +441,7 @@ def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_da
          parse_tpex_institutional),
     ):
         try:
-            part = parser(http.json(url), day)
+            part = parser(same_day(http.json(url), ymd), day)
         except Exception as exc:  # noqa: BLE001
             notes.append(f"法人資料失敗：{exc}")
             part = pd.DataFrame()
