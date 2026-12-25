@@ -102,7 +102,8 @@ def test_no_answer_from_others_means_ask_again(site):
     site.closed, site.other = {"2026-12-18"}, lambda d: None
     site.run("2026-12-18T18:30:00")
     site.run("2026-12-21T18:30:00")
-    assert site.closed_days == [] and daily.get_incomplete(site.e) == {"2026-12-18": [NO]}
+    assert site.closed_days == [] and daily.get_incomplete(site.e)["2026-12-18"] == [NO]
+    assert "減資、分割還沒比對" in daily.get_incomplete(site.e)["2026-12-21"][0]  # 上一天還沒定下來，這天也要再抓
     site.other = lambda d: False
     site.run("2026-12-21T19:30:00")
     assert site.closed_days == ["2026-12-18"] and daily.get_incomplete(site.e) == {}
@@ -113,7 +114,8 @@ def test_empty_day_first_seen_too_late_is_asked_again(site):
     """週五那晚沒跑成，週一才第一次看到週五是空的：週一的存好以後也還要再問，不能就這樣漏掉。"""
     site.closed = {"2026-12-18"}
     site.run("2026-12-21T18:30:00")
-    assert site.closed_days == [] and daily.get_incomplete(site.e) == {"2026-12-18": [NO]}
+    assert site.closed_days == [] and daily.get_incomplete(site.e)["2026-12-18"] == [NO]
+    assert "減資、分割還沒比對" in daily.get_incomplete(site.e)["2026-12-21"][0]  # 上一天還沒定下來，這天也要再抓
     site.closed = set()
     site.run("2026-12-21T19:30:00")
     assert daily.rows_on(site.e, "2026-12-18") and daily.already_done(site.e, "2026-12-21")

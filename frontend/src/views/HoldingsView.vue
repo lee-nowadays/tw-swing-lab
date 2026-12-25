@@ -396,6 +396,7 @@ const openId = ref(null);
 .line1 strong { font-size: var(--fs-title); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .trade { cursor: default; }
+.trade .name { white-space: normal; } /* 賣出價不能被切掉 */
 .trade .del { margin-left: 12px; }
 .small { font-size: var(--fs-small); margin-top: 4px; }
 .head1 .stop { color: var(--warn); }

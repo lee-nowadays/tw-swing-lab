@@ -666,6 +666,9 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             unmark_closed(engine, d)
             holidays.discard(d)
         reasons = incomplete_reasons(data, rows_on(engine, last_market_day(engine, before=d)))
+        if prev in pending and (rows_on(engine, prev) or 0) < 0.9 * len(data.prices):
+            # 減資、分割是和上一個交易日的收盤比出來的：上一天還沒補齊就比不出來，等它補好這天也要再抓一次
+            reasons.append("上一個交易日的行情還沒補齊，減資、分割還沒比對")
         # 先標成沒收齊再寫：寫到一半斷掉的話，加權指數已經有這天，下次不會當成漏跑，要靠這個標記重抓
         pending[d] = ["寫到一半"]
         db.set_kv(engine, "incomplete_days", {"days": pending})
@@ -682,9 +685,10 @@ def run(day: str | None = None, source: str = "auto", engine=None, force: bool =
             notes.append(f"{d} 資料不完整：{'、'.join(reasons)}")
         else:
             pending.pop(d, None)
-        db.set_kv(engine, "incomplete_days", {"days": pending})
         hold = sorted(x for x in pending if x <= d)
         market = compute_and_store(engine, d, step_accounts=not hold, errors=errors, refetch_since=days[0])
+        # 算完（本機那份也同步了）才寫收齊：中途斷掉的話下次再抓一次，不然本機會一直留著重抓以前的數字
+        db.set_kv(engine, "incomplete_days", {"days": pending})
         if hold and not reasons:
             notes.append(f"{d}：{'、'.join(hold)} 資料還沒補齊，模擬帳戶和模擬組合先不往前跑")
         done.append((d, data, market))

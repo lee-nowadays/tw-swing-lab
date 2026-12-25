@@ -288,7 +288,7 @@ async function doSell() {
   await run("", { ...s, date: s.sold_on }, async () => {
     need(s.shares > 0, "賣了幾股要填");
     need(s.price > 0, "成交價要填");
-    const r = await recordSale({ holdingId: props.holding.id, stockId: props.holding.stock_id, shares: s.shares, price: s.price, soldOn: s.sold_on, held: props.holding.shares });
+    const r = await recordSale({ holdingId: props.holding.id, stockId: props.holding.stock_id, shares: s.shares, price: s.price, soldOn: s.sold_on, held: props.holding.shares, oldCost: props.holding.cost_known === false });
     sell.value = newSell();
     emit("sold", r);
     if (r.left) await readEntries(); // 已經記好了：明細讀不到只在那一塊說，不能說「沒存成功」

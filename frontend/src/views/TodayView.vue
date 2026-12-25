@@ -136,7 +136,7 @@
         <strong>風險總覽（台股，照你登記的持股算）</strong>
         <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
         <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍，連續大跌時會少得比這更多。</p>
-        <p v-if="exposure.unreal != null || trades" class="plan"><template v-if="exposure.unreal != null">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span></template><template v-if="trades">{{ exposure.unreal != null ? "；" : "" }}已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
+        <p v-if="exposure.unreal != null || exposure.realized != null" class="plan"><template v-if="exposure.unreal != null">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span></template><template v-if="exposure.realized != null">{{ exposure.unreal != null ? "；" : "" }}已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
       </div>
       <!-- 回測配法的跌幅：是網站假設的配法，不是你手上的持股（獨立審查 b/e-1：以前和上面那段放在一起，看起來互相矛盾） -->
       <details class="caution plan">
@@ -355,7 +355,8 @@ const exposure = computed(() => {
   const { value, exposure: beta } = marketExposure(rows);
   const t = totals(rows, settings.fee_discount).tw;
   const unreal = t?.ret == null ? null : t.pnl; // 都沒填均價：不知道賺賠，不是賺 0
-  const realized = sum((trades.value || []).filter((t) => t.market !== "us" && t.pnl != null).map((t) => t.pnl));
+  const sold = (trades.value || []).filter((t) => t.market !== "us" && t.pnl != null);
+  const realized = sold.length ? sum(sold.map((t) => t.pnl)) : null; // 沒賣過、只賣過美股、都不知道賺賠：不寫「賺 0」
   return { value, beta, unreal, realized, ratio: cap.value > 0 ? beta / cap.value : null };
 });
 const dateText = (s) => (s.length === 7 ? `${s.slice(0, 4)} 年 ${Number(s.slice(5, 7))} 月` : `${s.slice(0, 4)}/${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`);

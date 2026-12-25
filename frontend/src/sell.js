@@ -40,7 +40,7 @@ export async function matchShares(id, shares, cost) {
 
 // 第七輪起網站不對 0050／00631L 出換檔、調回的單，賣出只記賺賠（不讀 settings.core_swap）
 // held：賣之前有幾股。回傳 { text, pnl, market, left }
-export async function recordSale({ holdingId, stockId, shares, price, soldOn, held }) {
+export async function recordSale({ holdingId, stockId, shares, price, soldOn, held, oldCost = false }) {
   const day = soldOn || todayTaipei();
   // 賣出日期在對帳之前的，存好了股數也不會變：靠「多了一筆一樣的賣出紀錄」認，所以送之前先記下有哪幾筆
   const had = await readNow("/trades").then((x) => new Set(x.map((t) => t.id)), () => null);
@@ -54,6 +54,7 @@ export async function recordSale({ holdingId, stockId, shares, price, soldOn, he
   const us = r.market === "us";
   const unit = us ? "US$" : "NT$";
   let text = r.pnl == null ? "記好了" : `記好了：這筆${r.pnl >= 0 ? "賺" : "賠"} ${moneyIn(Math.abs(r.pnl), unit)}${us ? "" : "（已扣手續費和證交稅）"}`;
+  if (oldCost && r.pnl != null) text += "。有轉入沒填均價，這個賺賠是用舊均價估的";
   if (r.left) text += `。還剩 ${money(r.left)} 股`;
   return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
 }

@@ -38,6 +38,7 @@ KEEP_DAYS = 760
 HISTORY_DAYS = 260  # 每次重算並存最近多少個交易日的燈號（給細節頁的走勢圖）
 BAND = 0.01
 RESCALED = 0.01  # 同一天的收盤和資料庫差超過 1%：股票分割後，來源把以前的價格都改過了
+WAIT_SESSIONS = 5  # 等第一個來源最多幾個交易日；再久就照備援的存（真的大跌、或只有備援有的代號，不能一直沒有價格）
 JUMP = (0.6, 1.7)  # 備援來源一天跌超過四成、漲超過七成：多半是分割但以前的價格沒跟著改
 TARGET_VOL = 0.30
 BASE = {
@@ -142,7 +143,7 @@ def fetch(engine, session: str, fetchers=None) -> tuple[pd.DataFrame, str, list[
         if has_qqq:
             got = set(df["stock_id"])
             df = refetch_rescaled(engine, df, fn, start, session, backup=i > 0)
-            held = got - set(df["stock_id"])  # 分割後整段沒抓到、這次先不存的：也不能拿別的來源的來接
+            held = {t for t in got - set(df["stock_id"]) if not waited(engine, t, session)}  # 分割後整段沒抓到、這次先不存的：也不能拿別的來源的來接
             return fill_missing(engine, df, fetchers[i + 1:], tickers, start, session, notes, held), name, notes
         notes.append(f"{name} 還沒有 {session} 的 QQQ")
         if best[0].empty and not df.empty:
@@ -167,10 +168,20 @@ def one_scale(df: pd.DataFrame, old: pd.DataFrame) -> pd.DataFrame:
                 g = g[g["date"] > bad[-1]]
         if both:
             move = px[px.index >= both[-1]].pct_change().dropna() + 1
-            if ((move < JUMP[0]) | (move > JUMP[1])).any():
+            jumped = move.index[(move < JUMP[0]) | (move > JUMP[1])]
+            # QQQ、SPY 要算規則、一天也不會真的跌四成：一直等。其他的新價格已經連續幾天就不再等
+            if len(jumped) and (t in ("QQQ", "SPY") or (px.index >= jumped[-1]).sum() < WAIT_SESSIONS):
                 continue
         keep.append(g)
     return pd.concat(keep, ignore_index=True) if keep else df.iloc[0:0]
+
+
+def waited(engine, t: str, session: str) -> bool:
+    """這一檔已經 WAIT_SESSIONS 個交易日沒有新價格了（QQQ、SPY 不算，見 one_scale）。"""
+    p = db.us_prices
+    last = db.read_df(engine, select(func.max(p.c.date).label("d")).where(p.c.stock_id == t))["d"].iloc[0]
+    days = pd.bdate_range(last, session)[1:] if last else []
+    return t not in ("QQQ", "SPY") and sum(nyse_open(d.strftime("%Y-%m-%d")) for d in days) >= WAIT_SESSIONS
 
 
 def refetch_rescaled(engine, df: pd.DataFrame, fn, start: str, session: str, backup: bool = False) -> pd.DataFrame:
@@ -226,7 +237,7 @@ def fill_missing(engine, df: pd.DataFrame, others, tickers: list[str], start: st
         got = set(ask) - set(lacking(more))
         if got:
             more = refetch_rescaled(engine, more[more["stock_id"].isin(got)], fn, start, session, backup=True)
-            held = held | (got - set(more["stock_id"]))
+            held = set(held) | (got - set(more["stock_id"]))
             df = pd.concat([df[~df["stock_id"].isin(got)], more], ignore_index=True)
             missing = lacking(df)
     base = [t for t in missing if t in BASE]

@@ -399,7 +399,14 @@ def same_day(payload: dict, ymd: str) -> dict:
 
 def tpex_quotes(day: str, http: Http) -> pd.DataFrame:
     url = f"https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date={day.replace('-', '/')}&type=EW&id=&response=json"
-    return parse_tpex_quotes(same_day(http.json(url), day.replace("-", "")), day)
+    payload = same_day(http.json(url), day.replace("-", ""))
+    out = parse_tpex_quotes(payload, day)
+    tables = payload.get("tables")
+    if out.empty and (not payload.get("date") or not isinstance(tables, list)
+                      or any(isinstance(t, dict) and t.get("data") for t in tables)):
+        # 沒有行情要是「回了那天的表、裡面是空的」；錯誤訊息或換了格式讀不出來不算，不然會被當成那天休市
+        raise RuntimeError("櫃買中心的行情讀不出來")
+    return out
 
 
 def fetch_exchange(day: str, prev_close: dict, http: Http | None = None, prev_day: str | None = None) -> DayData:

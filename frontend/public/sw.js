@@ -10,7 +10,7 @@ const PAGES = "tsl-pages-v3";
 const ASSETS = "tsl-assets-v3";
 const VERSION = "v4"; // v4：清掉以前多存的、用不到的那些
 const API = `tsl-api-${VERSION}`;
-const MAX_ASSETS = 60;
+const MAX_ASSETS = 300; // 舊版的檔案也在裡面：太小會把新舊兩版共用的（最早存的）先刪掉，離線時那一頁就空白
 
 self.addEventListener("install", () => self.skipWaiting());
 

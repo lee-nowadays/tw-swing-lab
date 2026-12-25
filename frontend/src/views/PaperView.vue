@@ -198,7 +198,7 @@ import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
@@ -295,6 +295,7 @@ async function choose(id) {
 const setupOpen = ref(false);
 // 設定填到一半時 App 不自動重畫
 trackEditing(setupOpen);
+watch(setupOpen, () => { capBad.value = false; });
 const foldOpen = ref(false);
 const startOn = ref(null);
 const capNum = ref(null);
@@ -344,7 +345,10 @@ onMounted(() => {
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl tr { cursor: pointer; }
-.late { font-size: var(--fs-micro); white-space: nowrap; }
+/* 手機：欄距小一點、「才開始」可以換行；很窄的不列金額（本金都一樣，看報酬就好），不然最右邊的「比 0050」會跑出卡片被切掉 */
+@media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } .stbl .late { white-space: normal; } }
+@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2) { display: none; } }
+.late { font-size: var(--fs-micro); }
 .stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }
