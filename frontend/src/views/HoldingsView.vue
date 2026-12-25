@@ -184,16 +184,25 @@ async function takePnl(yes) {
   pnlDone.value = null;
   if (!yes || !x) { msg.value = "本金不變。"; return; }
   const ok = await addPnl(x.market, x.undo ? -x.pnl : x.pnl);
+  if (ok === null) { pnlDone.value ??= x; msg.value = `本金沒有改：${settings.error}`; return; } // 問題留著，可以再按一次
   msg.value = ok ? "本金改好了。" : LATE;
 }
+// 問之前先重讀本金：問題裡寫的「從多少變成多少」才會是現在的。讀的時候又記了別筆，就只問後面那筆
+let asks = 0;
+async function askPnl(x) {
+  pnlDone.value = null;
+  const n = ++asks;
+  await loadSettings(true);
+  if (n === asks) pnlDone.value = x;
+}
 async function onChanged() { msg.value = ""; await load(); }
-async function onSold(r) { pnlDone.value = { pnl: r.pnl, market: r.market }; if (!r.left) openId.value = null; sayTop(r.text); await load(); }
+async function onSold(r) { askPnl({ pnl: r.pnl, market: r.market }); if (!r.left) openId.value = null; sayTop(r.text); await load(); }
 async function onRemoved() { openId.value = null; sayTop("移出了。"); await load(); }
 async function removeTrade(t) {
   if (!(await ask(dialog, `刪掉 ${t.stock_id} ${shortDay(t.sold_on)} 這筆賣出紀錄？賣掉的 ${money(t.shares)} 股會放回持倉。`, { yes: "刪掉", danger: true }))) return;
   try {
     const r = await undoSale(t);
-    pnlDone.value = { pnl: r.pnl, market: r.market, undo: true };
+    askPnl({ pnl: r.pnl, market: r.market, undo: true });
     sayTop(r.text);
   } catch (e) { sayTop(`沒刪成功：${e.message}`); }
   await load();

@@ -86,11 +86,11 @@ const localEdits = Object.fromEntries([...dirty].map((k) => [k, settings[k]]));
 settings.unsaved = dirty.size > 0;
 
 let loading = null;
-// fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）
+// fresh：重新讀一次（換到這個分頁、或另一台裝置可能改過）。回傳有沒有讀到
 export function loadSettings(fresh = false) {
   if (fresh) loading = null;
-  loading ??= api.getNow("/settings").then((s) => apply(s, true))
-    .catch((e) => { settings.error = e.message; loading = null; });
+  loading ??= api.getNow("/settings").then((s) => { apply(s, true); return true; })
+    .catch((e) => { settings.error = e.message; loading = null; return false; });
   return loading;
 }
 

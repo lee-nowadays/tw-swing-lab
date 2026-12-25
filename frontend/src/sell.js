@@ -1,6 +1,6 @@
 // 「我賣了」：今天頁和持倉頁共用同一套：記賣出、記換檔賣得的錢、把賺賠算進本金、刪掉記錯的。
 import { api, money } from "./api.js";
-import { saveNow, settings } from "./settings.js";
+import { loadSettings, saveNow, settings } from "./settings.js";
 import { todayTaipei } from "./when.js";
 
 // 存檔送出去之後失敗（502、斷線）：後端可能已經存好，只是回應丟掉，照著再按一次就變兩份。
@@ -55,8 +55,10 @@ export async function recordSale({ holdingId, stockId, shares, price, soldOn, he
   return { text, pnl: r.pnl, market: us ? "us" : "tw", left: r.left };
 }
 
-// 賺賠算進本金（使用者按「算進去」才改）；回傳有沒有存到網站上
-export function addPnl(market, pnl) {
+// 賺賠算進本金（使用者按「算進去」才改）。先重讀：另一台可能改過本金，加在畫面上那個舊的會把它蓋掉。
+// true＝存到了（或沒填本金，不用改）；false＝改了但還沒存到網站上；null＝讀不到網站上的，沒有改
+export async function addPnl(market, pnl) {
+  if (!(await loadSettings(true))) return null;
   const key = market === "us" ? "capital_us" : "capital";
   const cap = Number(settings[key]);
   if (!(cap > 0 && pnl)) return true;
