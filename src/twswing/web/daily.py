@@ -313,14 +313,20 @@ def step_portfolios(engine, ctx: Context, day: str, ctx_for=None) -> None:
             curve = pd.concat([c for c in parts if len(c)]) if any(len(c) for c in parts) else pd.Series(dtype=float)
         else:
             curve, trades = run_portfolio(d.id, ctx, states, start=started, actions=actions)
-        db.upsert(engine, db.portfolios, [{
-            "id": d.id, "name": d.name, "description": d.description, "started_on": started,
-            "state": {"sleeves": [s.to_dict() for s in states]}, "updated_on": day,
-        }])
-        db.upsert(engine, db.portfolio_equity,
-                  [{"portfolio_id": d.id, "date": k, "equity": round(float(v), 2)} for k, v in curve.items()])
-        if trades:
-            with engine.begin() as conn:
+        # 狀態、淨值、成交一起寫（同 paper.save_account）：分開寫的話，狀態存好、成交沒存就斷線，那天的成交會永遠少掉。
+        # 上次更新之後的成交先刪再寫，同一段重跑不會重複
+        since = row["updated_on"] if row is not None else None
+        old = db.portfolio_trades.delete().where(db.portfolio_trades.c.portfolio_id == d.id)
+        with engine.begin() as conn:
+            paper_account._upsert(conn, engine, db.portfolios, [{
+                "id": d.id, "name": d.name, "description": d.description, "started_on": started,
+                "state": {"sleeves": [s.to_dict() for s in states]}, "updated_on": day,
+            }])
+            paper_account._upsert(conn, engine, db.portfolio_equity,
+                                  [{"portfolio_id": d.id, "date": k, "equity": round(float(v), 2)}
+                                   for k, v in curve.items()])
+            conn.execute(old.where(db.portfolio_trades.c.date > since) if since else old)
+            if trades:
                 conn.execute(db.portfolio_trades.insert(), [
                     {"portfolio_id": d.id, "date": t.date, "stock_id": t.sid, "side": t.side, "shares": t.shares,
                      "price": round(t.price, 4), "reason": t.reason, "pnl": None if t.pnl is None else round(t.pnl),
