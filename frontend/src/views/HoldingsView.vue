@@ -204,7 +204,10 @@ async function removeTrade(t) {
     const r = await undoSale(t);
     askPnl({ pnl: r.pnl, market: r.market, undo: true });
     sayTop(r.text);
-  } catch (e) { sayTop(`沒刪成功：${e.message}`); }
+  } catch (e) {
+    if (e.unsure) pnlDone.value = null; // 可能已經刪了：那筆的賺賠先不要再問要不要算進本金
+    sayTop(failText(e, "沒刪成功"));
+  }
   await load();
 }
 

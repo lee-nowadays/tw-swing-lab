@@ -113,7 +113,7 @@ import { api, money, price } from "../api.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { isUs, moneyIn, sharesText } from "../holdings.js";
-import { buyProblem, failText, readNow, recordSale, sendOnce } from "../sell.js";
+import { buyProblem, delEntry, delHolding, failText, putEntry, putStop, readNow, recordSale, sendOnce } from "../sell.js";
 import { todayTaipei } from "../when.js";
 
 const props = defineProps({ holding: { type: Object, required: true } });
@@ -247,8 +247,7 @@ const saveStop = () => run("stop", { stop: stopDraft.value }, async () => {
   // 股數、均價要用最新的：畫面可能是幾天前的，拿來一起存會把別台改的蓋回舊的
   const h = (await readNow("/holdings")).find((x) => x.id === props.holding.id);
   need(h, "這一檔已經不在持倉了");
-  await api.put(`/holdings/${h.id}`, { stock_id: h.stock_id, shares: h.shares, cost: h.cost ?? null,
-    bought_on: h.bought_on || null, stop: stopDraft.value ?? null, note: h.note || "" });
+  await putStop(h, stopDraft.value ?? null);
   ok.value = "停損價存好了";
   emit("changed");
 });
@@ -263,7 +262,7 @@ const saveEdit = (e) => run("edit", draft.value, async () => {
   need(draft.value.date, "日期要填");
   if (e.kind === "buy") need(!buyProblem(draft.value), buyProblem(draft.value));
   const was = sum.value ? nowText(sum.value) : "";
-  take(await api.put(`${path}/${e.id}`, draft.value));
+  take(await putEntry(path, e.id, draft.value));
   editId.value = null;
   where.value = "";
   const now = nowText(sum.value);
@@ -274,7 +273,7 @@ const saveEdit = (e) => run("edit", draft.value, async () => {
 async function del(e) {
   if (!(await ask(dialog, `刪掉 ${shortDay(e.date)} 這筆「${KIND_NAME[e.kind]}」？股數和均價會照剩下的明細重算。`, { yes: "刪掉", danger: true }))) return;
   await run("edit", {}, async () => {
-    take(await api.del(`${path}/${e.id}`));
+    take(await delEntry(path, e.id));
     editId.value = null;
     where.value = "";
     ok.value = `刪掉了${sum.value ? `：${nowText(sum.value)}` : ""}`;
@@ -298,7 +297,7 @@ async function doSell() {
 async function remove() {
   const h = props.holding;
   if (!(await ask(dialog, `把 ${h.stock_id} ${h.name || ""}和它的明細移出持倉？只在登記錯的時候用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
-  await run("", {}, async () => { await api.del(`/holdings/${h.id}`); delete drafts[h.id]; emit("removed"); });
+  await run("", {}, async () => { await delHolding(h.id); delete drafts[h.id]; emit("removed"); });
 }
 </script>
 

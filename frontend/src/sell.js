@@ -18,7 +18,7 @@ export async function sendOnce(send, check) {
     return got;
   }
 }
-export const failText = (e) => (e.unsure ? e.message : `沒存成功：${e.message}`);
+export const failText = (e, head = "沒存成功") => (e.unsure ? e.message : `${head}：${e.message}`);
 // 一定要最新的：網址每次不同，api.js 和 service worker 才不會拿上次存的那份來回
 export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
 
@@ -68,9 +68,30 @@ export async function addPnl(market, pnl) {
 
 // 刪掉記錯的賣出紀錄：新版網站會把股數放回持倉（換檔賣了多少是看賣出紀錄算的，會跟著變）
 export async function undoSale(t) {
-  const r = await api.del(`/trades/${t.id}`);
+  const r = await sendOnce(() => api.del(`/trades/${t.id}`), async () =>
+    !(await readNow("/trades")).some((x) => x.id === t.id) && { lost: true });
+  const done = { pnl: t.pnl, market: t.market === "us" ? "us" : "tw" };
+  if (r.lost) return { text: "刪好了，股數看下面的持倉。", ...done }; // 沒收到回應，不知道放回幾股
   const restored = "pnl" in r; // 舊版網站只回 {ok}，不會放回持倉
   const back = r.restored ?? t.shares; // 賣出之後又對過帳的，股數以對帳為準
   const text = restored ? (back ? `刪好了，${money(back)} 股放回持倉。` : "刪好了。之後改過股數，持倉不變。") : `刪好了。持倉沒有自動加回去，要的話自己在上面「＋ 加入」補回 ${money(t.shares)} 股。`;
-  return { text, pnl: t.pnl, market: t.market === "us" ? "us" : "tw" };
+  return { text, ...done };
 }
+
+// 改、刪一筆明細（path＝這一檔的明細），存停損價，移出：回應丟掉時一樣先重讀
+export const putEntry = (path, id, body) => sendOnce(() => api.put(`${path}/${id}`, body), async () => {
+  const r = await readNow(path);
+  const e = r.entries.find((x) => x.id === id);
+  return e && Object.keys(body).every((k) => (k === "date" ? String(e.date).slice(0, 10) : e[k] ?? null) === (body[k] ?? null)) && r;
+});
+export const delEntry = (path, id) => sendOnce(() => api.del(`${path}/${id}`), async () => {
+  const r = await readNow(path);
+  return !r.entries.some((x) => x.id === id) && r;
+});
+// h：剛重讀的那一列（股數、均價照它的，只改停損價）
+export const putStop = (h, stop) => sendOnce(() => api.put(`/holdings/${h.id}`, { stock_id: h.stock_id, shares: h.shares, cost: h.cost ?? null,
+  bought_on: h.bought_on || null, stop, note: h.note || "" }), async () => {
+  const now = (await readNow("/holdings")).find((x) => x.id === h.id);
+  return now && (now.stop ?? null) === stop;
+});
+export const delHolding = (id) => sendOnce(() => api.del(`/holdings/${id}`), async () => !(await readNow("/holdings")).some((x) => x.id === id));
