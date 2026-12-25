@@ -21,7 +21,7 @@ jobs:
       - run: cd frontend && npm ci --no-audit --no-fund
       - run: cd frontend && npm test 2>&1 | grep -E "^not ok|^    not ok|^# (tests|pass|fail)|error:|expected|actual" | head -80
       - run: python tryout/probe.py
-      - run: cp out/us_universe.csv data/ && python -m pytest -q tests/test_us_market.py tests/test_us_web.py tests/test_us_fin.py 2>&1 | tail -30
+      - run: cp out/us_universe.csv data/ && python -m pytest -q tests/test_us_market.py tests/test_us_web.py tests/test_us_fin.py tests/test_us_paper.py 2>&1 | tail -30
         if: always()
       - run: python tryout/seed.py
       - run: bash tryout/preview.sh

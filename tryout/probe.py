@@ -47,10 +47,35 @@ print("外幣", {t: v["ccy"] for t, v in by.items() if v["ccy"] != "USD"})
 print("EPS 被清掉", {t: [q["end"] for q, r in zip(sorted((q for q in raws[t]["q"] if q["rev"] is not None or q["eps"] is not None), key=lambda q: q["end"])[-5:], by[t]["q"]) if r["eps"] is None and q["eps"] is not None] for t in by if by[t]["ccy"] == "USD" and any(r["eps"] is None and q["eps"] is not None for q, r in zip(sorted((q for q in raws[t]["q"] if q["rev"] is not None or q["eps"] is not None), key=lambda q: q["end"])[-5:], by[t]["q"]))})
 print("年增最多最少", sorted(((v["yoy"], t) for t, v in by.items() if v["yoy"] is not None))[:8], sorted(((v["yoy"], t) for t, v in by.items() if v["yoy"] is not None))[-14:])
 print("季底最舊", sorted((v["q"][-1]["end"], t) for t, v in by.items())[:14])
-def ccy(t):
+def ccy_unused(t):
     try: return t, (yf.Ticker(t).info or {}).get("financialCurrency")
     except Exception: return t, "err"
-with ThreadPoolExecutor(4) as ex: print("標普裡不是美元", [x for x in ex.map(ccy, sp) if x[1] != "USD"])
 for t in ("NVDA", "AAPL", "MSFT", "JPM", "WMT", "COST", "NKE", "MU", "TSLA", "TSM"): print(t, json.dumps(by.get(t)))
 print("fin kb", len(json.dumps(by)) // 1024)
 json.dump({"raw": raws, "by": by}, open(out / "fin.json", "w"))
+
+# 模擬帳戶、本益比：對帳用
+from twswing.web import us_paper as up
+book = up.step(e)
+print("PAPER 資料", len(book["rows"]), book["rows"][0]["d"], book["rows"][-1]["d"], "股息", book["divs"], "kb", len(json.dumps(book)) // 1024)
+up.set_config(e, 30000, max("2026-01-02", book["rows"][0]["d"]))
+v = up.view(e)
+for k in ("rule", "hold"):
+    r = v[k]; print("PAPER", k, {x: r[x] for x in ("started_on", "date", "equity", "return", "mdd", "cash", "position", "order", "fees_total", "dividends_total")}); print("PAPER", k, [(t["date"], t["side"], t["shares"], round(t["price"], 2), round(t["fee"], 2)) for t in r["trades"][:14]])
+S = us_pages.screener(e); R = [dict(zip(S["cols"], x)) for x in S["data"]]
+import collections
+print("PE 原因", collections.Counter(x["pw"] for x in R))
+print("PE 剛分割", [(x["id"], db.get_kv(e, "us_splits")[x["id"]]) for x in R if x["pw"] == "剛分割"])
+print("PE 缺季", [x["id"] for x in R if x["pw"] == "缺季"])
+q = sorted((x["pe"], x["id"]) for x in R if x["pe"] is not None); print("PE 最低", q[:12], "最高", q[-12:])
+print("PE 類股", {i: us_pages.sector_pe(R, i) for i in sorted({x["ind"] for x in R if not x["etf"]})})
+info = {}
+def tr(t):
+    try: return t, (yf.Ticker(t).info or {}).get("trailingPE")
+    except Exception: return t, None
+with ThreadPoolExecutor(4) as ex: info = dict(ex.map(tr, [x["id"] for x in R if not x["etf"]]))
+mine = {x["id"]: x["pe"] for x in R if x["pe"]}
+both = [(t, mine[t], round(info[t], 1)) for t in mine if isinstance(info.get(t), (int, float))]
+off = [x for x in both if abs(x[1] / x[2] - 1) > .05]
+print("PE 和 Yahoo 自己的比：", len(both), "差 5% 以上", len(off), off)
+json.dump({"book": book, "view": v, "screener": R, "yahoo": info}, open(out / "paper.json", "w"))
