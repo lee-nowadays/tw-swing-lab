@@ -117,3 +117,17 @@ export function peText(p) {
 }
 // 選股表那一格：有數字寫數字，沒有就寫為什麼
 export const peCell = (v, r) => (v != null ? N(v, 1) + (r.pw || "") : r.pw || "—");
+
+// 下次財報日：多數是 Yahoo 照往年估的
+export function nextText(x) {
+  if (!x?.day) return "";
+  return x.est ? `下次財報大約 ${md(x.day)}（Yahoo 估的，可能會變）` : `下次財報 ${md(x.day)}（Yahoo 標示已確認，還是可能改）`;
+}
+// 放空餘額底下那行小字
+export function shortText(x) {
+  if (!x) return "";
+  const parts = [x.pct == null ? `${N(x.n / 1e4, 0)} 萬股` : "占流通股", `${md(x.date)} 結算`];
+  if (x.chg != null) parts.push(Math.abs(x.chg) < 0.5 ? "和上次差不多" : `比上次${x.chg > 0 ? "多" : "少"} ${N(Math.abs(x.chg), 0)}%`);
+  if (x.days > 0) parts.push(`照平常的量要 ${N(x.days, 1)} 天才買得回來`);
+  return parts.join("・");
+}

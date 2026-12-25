@@ -9,6 +9,7 @@ from sqlalchemy import or_, func, select
 
 from twswing.analysis import us_board
 from twswing.data import us_universe as uni
+from twswing.data.us_soon import short_view
 from twswing.web import db
 from twswing.web.stockpage import screener_rows
 from twswing.web.trading_calendar import expected_us_day
@@ -78,6 +79,25 @@ def recent(fin: dict | None, day: str, close: float | None = None, splits: list 
     return {"ry": fin["yoy"], "eps": fin["q"][-1]["eps"], "qe": fin["q"][-1]["end"], **out}
 
 
+def soon(e, day: str) -> dict[str, dict]:
+    """下次財報日（過了的不給）、最近一次的放空餘額。"""
+    d = db.get_kv(e, "us_soon", None) or {}
+    info, short = d.get("info") or {}, d.get("short") or {"date": None, "rows": {}}
+    out = {}
+    for t in {*info, *short["rows"]}:
+        i = info.get(t) or {}
+        s = short_view(short["rows"].get(t), i.get("float"))
+        out[t] = {"next": {"day": i["day"], "est": i["est"]} if (i.get("day") or "") >= day else None,
+                  "short": {**s, "date": short["date"]} if s else None}
+    return out
+
+
+def fx(e) -> dict | None:
+    """美元兌台幣：市場頁那份，美股持倉換成台幣用。"""
+    x = ((db.get_kv(e, "us_dashboard", None) or {}).get("indexes") or {}).get("TWD=X")
+    return {"rate": x["close"], "date": x["date"]} if x and x.get("close") else None
+
+
 def sector_pe(rows: list[dict], ind: str) -> dict:
     """同類股本益比的中位數：只算有數字的個股（虧損、資料不全的不算）。"""
     v = sorted(x["pe"] for x in rows if x["ind"] == ind and not x.get("etf") and x["pe"] is not None)
@@ -89,9 +109,14 @@ def screener(e) -> dict | None:
     if not s:
         return None
     by, cut, i, c = fins(e), db.get_kv(e, "us_splits", None) or {}, s["cols"].index("id"), s["cols"].index("c")
-    data = [[*r, *("" if r[i] in uni.ETFS and k == "pw" else v for k, v in recent(by.get(r[i]), s["date"], r[c], cut.get(r[i])).items())]
+    near = soon(e, s["date"])
+
+    def ahead(t):
+        x = near.get(t) or {"next": None, "short": None}
+        return [*((x["next"]["day"], x["next"]["est"]) if x["next"] else (None, None)), x["short"]["pct"] if x["short"] else None]
+    data = [[*r, *("" if r[i] in uni.ETFS and k == "pw" else v for k, v in recent(by.get(r[i]), s["date"], r[c], cut.get(r[i])).items()), *ahead(r[i])]
             for r in s["data"]]
-    return {**s, "cols": [*s["cols"], "ry", "eps", "qe", "pe", "pw"], "data": data, "fresh": fresh(e, s["date"])}
+    return {**s, "cols": [*s["cols"], "ry", "eps", "qe", "pe", "pw", "nd_day", "nd_est", "sp"], "data": data, "fresh": fresh(e, s["date"])}
 
 
 def series(e, ids: list[str]) -> dict[str, dict]:
@@ -128,7 +153,7 @@ def stock(e, sid: str) -> dict | None:
     adr = next((a for a in dash.get("adr") or [] if a["id"] == sid), None) if dash.get("date") == day else None
     return {"id": sid, "name": name, "en": "" if en == name else en, "ind": ind, "date": day, "bars": bars, "metrics": me, "peers": peers,
             "etf": sid in uni.ETFS, "lev": uni.ETFS[sid][2] if sid in uni.ETFS else None, "adr": adr, "adr_like": sid in uni.ADRS, "held_back": sid in (dash.get("suspect") or []),
-            "pe": worth, "fin": {**by[sid], "old": old_quarter(by[sid], day)} if sid in by else None, "fresh": fresh(e, day)}
+            "pe": worth, "soon": soon(e, day).get(sid), "fin": {**by[sid], "old": old_quarter(by[sid], day)} if sid in by else None, "fresh": fresh(e, day)}
 
 
 def last_closes(e, ids: list[str]) -> dict[str, dict]:

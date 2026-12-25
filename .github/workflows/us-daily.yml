@@ -65,3 +65,9 @@ jobs:
         if: ${{ !cancelled() && !inputs.recompute }}
         shell: bash
         run: python -m twswing.web.us_paper | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 下次財報日期（Yahoo）和放空餘額（FINRA 官方檔，每月兩次）
+      - name: 美股財報日期和放空餘額
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_soon | tee -a "$GITHUB_STEP_SUMMARY"

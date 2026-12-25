@@ -90,11 +90,11 @@ def test_screener_gets_the_latest_quarter(tmp_path):
     db.set_kv(e, "us_screener", {"date": "2026-12-24", "cols": ["id", "c"], "data": [["AAA", 1.0], ["OLD", 2.0], ["ETF", 3.0]]})
     s = us_fin.summarize(raw())
     old = us_fin.summarize(raw(ends=["2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30"]))
-    assert us_pages.screener(e)["data"][0] == ["AAA", 1.0, None, None, None, None, "沒財報"]  # 還沒抓過季報也打得開
+    assert us_pages.screener(e)["data"][0] == ["AAA", 1.0, None, None, None, None, "沒財報", None, None, None]  # 還沒抓過季報也打得開
     db.set_kv(e, "us_fin", {"at": "x", "by": {"AAA": s, "OLD": old}})
     r = us_pages.screener(e)
-    assert r["cols"] == ["id", "c", "ry", "eps", "qe", "pe", "pw"]
-    assert r["data"] == [["AAA", 1.0, 50.0, 1.5, "2026-10-31", 0.2, ""], ["OLD", 2.0, None, None, None, None, "太舊"],
+    assert r["cols"] == ["id", "c", "ry", "eps", "qe", "pe", "pw", "nd_day", "nd_est", "sp"]
+    assert [x[:-3] for x in r["data"]] == [["AAA", 1.0, 50.0, 1.5, "2026-10-31", 0.2, ""], ["OLD", 2.0, None, None, None, None, "太舊"],
                          ["ETF", 3.0, None, None, None, None, "沒財報"]]
 
 

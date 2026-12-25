@@ -19,6 +19,20 @@
             </div>
           </section>
 
+          <!-- 台股、美股加在一起：有美股才有這張 -->
+          <section v-if="both" class="card both" aria-label="台股加美股">
+            <template v-if="both.rate">
+              <div class="stat"><i>{{ both.tw ? "台股＋美股　換成台幣" : "美股　換成台幣" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
+              <template v-if="both.tw">
+                <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
+                <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
+              </template>
+              <p class="muted">用 {{ shortDay(both.date) }} 的匯率，1 美元換 {{ both.rate.toFixed(2) }} 台幣。只算登記的持股，沒算現金{{ both.missing.length ? `；${both.missing.join("、")} 缺價未計` : "" }}。</p>
+              <p class="muted">美股的台幣賺賠沒有列：要用買進那天的匯率才算得準，網站沒有記。</p>
+            </template>
+            <p v-else class="muted">讀不到美元匯率，先不把美股換成台幣加在一起。</p>
+          </section>
+
           <!-- 要看一下的事 -->
           <section v-if="look.length" class="todo" aria-label="要看一下">
             <div v-for="x in look" :key="`${x.h.id}${x.kind}`">
@@ -106,13 +120,13 @@ import RecordFlow from "../components/holdings/RecordFlow.vue";
 import SaleCard from "../components/holdings/SaleCard.vue";
 import Sheet from "../components/holdings/Sheet.vue";
 import StockPanel from "../components/holdings/StockPanel.vue";
-import { pct, price, sign } from "../api.js";
+import { api, pct, price, sign } from "../api.js";
 import { ask } from "../ask.js";
 import { useBook } from "../book.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { LATE, TAKING, capitalBack, changeCapital, draft, drafts, dropDrafts, filled, flow, halfKind, keyOf, start } from "../flow.js";
-import { closeDays, gapsText, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { closeDays, gapsText, inTwd, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { market, marketOf, only, setMarket } from "../market.js";
 import { splitAct, splitNote, splitShort } from "../look.js";
 import { useWide } from "../media.js";
@@ -135,6 +149,12 @@ const totalCards = computed(() => {
   const t = totals(here.value, settings.fee_discount)[market.cur];
   return t ? [{ ...t, unit: market.us ? "US$" : "NT$" }] : [];
 });
+// 美元匯率：有登記美股才去讀
+const fx = ref(null), fxDone = ref(false);
+const both = computed(() => (fxDone.value ? inTwd(rows.value, fx.value) : null));
+watch(() => rows.value.some((h) => marketOf(h) === "us"), (has) => {
+  if (has && !fx.value) api.get("/us/fx").then((x) => { fx.value = x; }).catch(() => {}).finally(() => { fxDone.value = true; });
+}, { immediate: true });
 const lines = computed(() => here.value.map((h) => ({ h, a: stockLine(h, settings.fee_discount) })));
 const look = computed(() => here.value.flatMap((h) => todos(h).map((x) => ({ ...x, h }))));
 const olds = computed(() => new Set(oldCloses(rows.value).map((h) => h.id)));
