@@ -269,7 +269,7 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     # ---------- 月營收 ----------
     if revenue is not None and not revenue.empty:
         try:
-            out["revenue"] = revenue_view(revenue, stocks, ind, panel, C)
+            out["revenue"] = revenue_shown(revenue, stocks, ind, panel, C)
         except Exception as ex:  # noqa: BLE001
             out["revenue_error"] = repr(ex)
 
@@ -525,6 +525,26 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
         if len(ex_tsmc) else None,
         "tsmc": rows(df.loc[["2330"]]) if "2330" in df.index else [],
     }
+
+
+def before_month(revenue: pd.DataFrame, ym: int) -> pd.DataFrame:
+    """比 ym（年月）早的營收：公布期間，還沒公布的公司先看這裡面最新的一個月。"""
+    return revenue[revenue["revenue_year"] * 100 + revenue["revenue_month"] < ym]
+
+
+def revenue_shown(revenue, stocks, ind, panel, C) -> dict:
+    """市場頁的月營收。公布期間（次月 10 日前還沒收齊）比例、中位數、排行、創高名單整份留在上個月：早公布的那幾家
+    不能代表全部，也不能兩個月混在一起。新的月份收了幾家放 pending；台積電是單一公司，公布了就用新的，標出月份。"""
+    new = revenue_view(revenue, stocks, ind, panel, C)
+    old = before_month(revenue, new["latest_month"])
+    if new.get("status") != "publishing" or old.empty:
+        return new
+    out = revenue_view(old, stocks, ind, panel, C)
+    out["pending"] = {k: new[k] for k in ("latest_month", "reported", "reported_common", "prev_reported", "expected",
+                                          "deadline", "status", "complete")}
+    out["tsmc_month"] = new["latest_month"] if new["tsmc"] else out["latest_month"]
+    out["tsmc"] = new["tsmc"] or out["tsmc"]
+    return out
 
 
 def us_view(us, taiex, panel) -> dict:

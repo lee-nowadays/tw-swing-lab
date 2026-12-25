@@ -169,7 +169,7 @@ import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import Legend from "../components/market/Legend.js";
 import Few from "../components/market/Few.vue";
-import { accumText, getFreshness, instLag, pctHead } from "../freshness.js";
+import { accumText, getFreshness, instLag, pctHead, priorTag } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, groupsOf, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
@@ -317,7 +317,7 @@ const trend = computed(() => {
   }
   if (m.h52 != null) bits.push(m.h52 > -3 ? "接近一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
   const r = revLatest.value;
-  if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${+r.ym.slice(5, 7)} 月）`);
+  if (!isEtf.value && m.ry != null && r) bits.push(`月營收年增 ${S(m.ry, 1)}%（${m.rvm ? m.rvm % 100 : +r.ym.slice(5, 7)} 月）`);
   const p = D.value?.picks?.[0];
   if (p && D.value.date && (new Date(D.value.date) - new Date(p.date)) / 864e5 <= 60) bits.push(`策略 ${md(p.date)} 選過，停損 ${N(p.stop, 2)}`);
   return { word, bits };
@@ -367,7 +367,7 @@ const peerCols = [
   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
-  { h: "營收年增 %", g: (r) => r.ry, f: (v) => S(v, 1), c: cls },
+  { h: "營收年增 %", g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
   { h: "外資 5 日", g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
 ];
 

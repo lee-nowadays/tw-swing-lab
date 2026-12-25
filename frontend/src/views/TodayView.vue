@@ -29,8 +29,9 @@
       </div>
     </div>
     <div v-if="otherTodos.length" class="card list todo1">
-      <RouterLink v-for="x in otherTodos" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
+      <RouterLink v-for="x in otherTodos" :key="x.key" :to="x.to" class="item todo">{{ x.text }}<b v-if="x.act" class="act">　{{ x.act }}</b> →</RouterLink>
     </div>
+    <p v-if="usTodos" class="card">美股那邊有 {{ usTodos }} 件事要你看。<button type="button" class="link" @click="setMarket('us')">切到美股</button></p>
     <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
@@ -207,9 +208,10 @@ import { api, getToday, money, pct, price, sign } from "../api.js";
 import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
 import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
+import { holdingTodos } from "../look.js";
 import InvestBox from "../components/InvestBox.vue";
 import UsToday from "../components/UsToday.vue";
-import { market } from "../market.js";
+import { market, only, setMarket } from "../market.js";
 import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
@@ -309,6 +311,7 @@ const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, 
 const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
 const register = computed(() => registerKind.value !== null);
 // 登記持股那件事已經有自己的卡（有按鈕），清單裡就不再列一次
+const usTodos = computed(() => holdingTodos(only(holdings.value, "us")).length);
 const otherTodos = computed(() => todo.value.items.filter((x) => !(register.value && x.key === "register")));
 function markRegistered() {
   ask(dialog, registerDoneConfirm(twHold.value.length), { yes: "都登記完了" }).then((ok) => { if (ok) settings.holdings_done = true; });
@@ -317,6 +320,7 @@ function markRegistered() {
 const todo = computed(() => todayTodo({
   ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, legacyNote: planNow.value.legacyNote,
   forwardNeeds: forwardNeeds.value, paused: !!data.value?.notice, stale: twStale.value,
+  mine: holdingTodos(twHold.value), // 美股的列在美股那一邊（UsToday），這裡只說有幾件
 }));
 
 // ---------- 個股候選（只列出來，不是買進建議） ----------
@@ -398,6 +402,8 @@ const markets = computed(() => {
 /* 「更多」裡面不再一層一層畫框（設計審查 r12-3）：第二層改淡底、不畫邊 */
 .more .card { background: var(--card-2); border: 0; box-shadow: none; border-radius: var(--r-inner); }
 .more[open] > summary { margin-bottom: 8px; }
+.link { border: 0; background: none; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.todo .act { color: var(--accent); white-space: nowrap; }
 .mine { display: grid; gap: 6px; color: var(--text); }
 .mine .small { margin-left: 8px; }
 /* 唯一要你動手的事：左邊一條藍色（設計審查 4） */

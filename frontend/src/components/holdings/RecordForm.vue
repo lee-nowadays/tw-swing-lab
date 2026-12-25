@@ -12,6 +12,8 @@
       <NumField v-if="k.amount" v-model="v.amount" class="full" :label="`${k.amount}${usd}`" :unit="usd ? '' : '元'" :min="0.01" :must="must(v.amount)" />
     </div>
 
+    <p v-if="avgHint(kind, id)" class="muted hint">{{ avgHint(kind, id) }}</p>
+
     <!-- 照券商改、股數變少：先問是不是賣掉了，賣掉的記成賣出 -->
     <div v-if="gone" class="less">
       <p :class="{ warn: tried && !v.why }">少了 {{ sharesText(gone) }}，是賣掉了嗎？{{ tried && !v.why ? "先選一個" : "" }}</p>
@@ -52,7 +54,7 @@ import { ask } from "../../ask.js";
 import { capitalOffer, draft, drafts, openDraft, flow, keyOf, noteCapital, start, write } from "../../flow.js";
 import { isUs, sharesText } from "../../holdings.js";
 import { sharesOn } from "../../ledger.js";
-import { ASK, changes, dividendRows, nowRows, recentDays } from "../../record.js";
+import { ASK, avgHint, changes, dividendRows, nowRows, recentDays } from "../../record.js";
 import { failText } from "../../sell.js";
 import { todayTaipei } from "../../when.js";
 

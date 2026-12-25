@@ -10,6 +10,10 @@
     <p v-if="stale" class="stale-line">{{ stale }}</p>
     <p v-if="twTodo" class="card row">台股那邊有 {{ twTodo }} 件事要你看。<button type="button" class="link" @click="setMarket('tw')">切到台股</button></p>
 
+    <div v-if="todos.length" class="card list todo1">
+      <RouterLink v-for="x in todos" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
+    </div>
+
     <RouterLink v-if="total" to="/holdings" class="card mine">
       <span class="muted">你的美股持倉・{{ total.n }} 檔</span>
       <span class="money-big"><span class="cur">US$</span>{{ total.priced ? N(total.value, 2) : "—" }}</span>
@@ -55,10 +59,11 @@ import Terms from "./Terms.vue";
 import { getUsScreener } from "./market/data.js";
 import { N, md } from "./market/fmt.js";
 import { api, getToday, pct, price, sign } from "../api.js";
-import { gapsText, signedMoney, stopHit, totals } from "../holdings.js";
+import { gapsText, signedMoney, totals } from "../holdings.js";
+import { holdingTodos } from "../look.js";
 import { only, setMarket, stockLink } from "../market.js";
 import { loadSettings, settings } from "../settings.js";
-import { QQQ_FAMILY, badgeCount, holdingRuleCards, usRuleCard } from "../site.js";
+import { QQQ_FAMILY, holdingRuleCards, usRuleCard } from "../site.js";
 import { loadTodo } from "../todo.js";
 import { placeText, spDay, usHeadline, usStaleText } from "../us.js";
 import { usSession } from "../when.js";
@@ -72,24 +77,25 @@ async function load(fresh = false) {
   loading.value = false;
   api.get("/us/dashboard").then((d) => { board.value = d; }).catch(() => {});
   getUsScreener().then((s) => { scr.value = s; }).catch(() => {});
-  loadTodo().then((t) => { twTodo.value = t ? badgeCount(t) : 0; }).catch(() => {});
+  loadTodo().then((t) => { twTodo.value = t ? t.items.filter((x) => !x.us).length : 0; }).catch(() => {});
 }
 onMounted(() => load());
 
 const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed); });
-const headline = computed(() => (!T.value.us ? "美股資料還沒更新" : T.value.us.detail?.changed ? "QQQ 規則今天換了狀態" : "QQQ 規則沒有變化"));
+// 美股持倉裡要看一下的（碰到自己設的停損價）
+const todos = computed(() => holdingTodos(only(holdings.value, "us")));
+const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "美股資料還沒更新" : T.value.us.detail?.changed ? "QQQ 規則今天換了狀態" : "QQQ 規則沒有變化"));
 const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays));
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });
 const notes = computed(() => [...new Set([...(T.value.us?.health?.notes || []), ...(board.value?.fresh?.notes || [])])]);
-// QQQ、QLD、TQQQ 看回測過的 QQQ 規則；其他美股沒有回測過的規則，只寫收盤在均線的哪一邊、有沒有到自己設的停損價
+// QQQ、QLD、TQQQ 看回測過的 QQQ 規則；其他美股沒有回測過的規則，只寫收盤在均線的哪一邊
 const mine = computed(() => {
   const rules = holdingRuleCards(T.value.holding_rules, T.value.alerts), seen = new Map();
   for (const h of only(holdings.value, "us")) {
     const id = String(h.stock_id).toUpperCase(), s = scr.value?.byId.get(id);
     const x = seen.get(id) || { stock_id: id, name: h.name, close: h.close, lines: QQQ_FAMILY.has(id)
       ? (rules.find((r) => r.stock_id === id)?.lines || []).map((l) => l.replace(/（[^（）]*已移除）/, "")) : [placeText(s?.d50, s?.d200)] };
-    if (stopHit(h)) x.lines = [...x.lines, `到了你設的停損價 US$${price(h.stop)}`];
     seen.set(id, x);
   }
   return [...seen.values()];
@@ -99,6 +105,7 @@ const B = computed(() => { const d = board.value; return d ? `${usHeadline(spDay
 </script>
 
 <style scoped>
+.todo1 { border-left: 3px solid var(--accent); }
 .verdict { padding: 8px 4px 4px; }
 .verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
 .dates { margin: 6px 0 10px; }

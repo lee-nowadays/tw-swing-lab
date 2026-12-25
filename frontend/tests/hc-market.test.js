@@ -26,7 +26,7 @@ test("月營收公布中和沒收齊都要先說一聲，收齊了不說", () =>
   assert.match(revenueNote({ ...pub, complete: false, status: "incomplete" }), /還沒收齊/);
   assert.equal(revenueNote({ ...pub, complete: true, status: "complete" }), "");
   assert.equal(revenueNote(null), "");
-  assert.match(read("ScreenView"), /revenueNote\(/);
+  assert.match(read("ScreenView"), /revenueCaveat\(/); // 裡面用 revenueNote
   assert.match(read("MarketView"), /revenueNote\(/);
 });
 
