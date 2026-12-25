@@ -13,8 +13,9 @@
         <template v-if="!watch.loaded" />
         <Loading v-else-if="!scr && !scrErr" />
         <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
-        <p v-else-if="!watchRows.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
-        <SortTable v-else :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
+        <p v-else-if="!watch.ids.length" class="muted">還沒有自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+        <SortTable v-else-if="watchRows.length" :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
+        <WatchMissing :by-id="scr?.byId" />
       </div>
     </template>
 
@@ -172,6 +173,7 @@ import { getScreener, groupsOf, loadWatch, toggleWatch, watch } from "../compone
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
+import WatchMissing from "../components/market/WatchMissing.vue";
 import StockPicker from "../components/StockPicker.vue";
 import { amounts, sharesText, signedMoney } from "../holdings.js";
 import { loadSettings, settings } from "../settings.js";

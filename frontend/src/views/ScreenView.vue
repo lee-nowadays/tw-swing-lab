@@ -38,6 +38,7 @@
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
       <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
+      <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']">
       <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距一年高點、均線都用還原權值的價格；距一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
@@ -58,6 +59,7 @@ import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
+import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls } from "../components/market/fmt.js";
 import { getScreener, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, revenueText } from "../freshness.js";

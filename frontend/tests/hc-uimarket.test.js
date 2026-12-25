@@ -21,6 +21,15 @@ test("找股票：字改了，清單只留還符合的（打完整代號馬上�
   assert.match(read("components/StockPicker.vue"), /items\.value = keepMatching\(items\.value, t\)/);
 });
 
+test("自選股：選股表裡沒有的那幾檔要列出來，順序照自選", async () => {
+  const { missingIds } = await import("../src/components/market/missing.js");
+  const byId = new Map([["2330", {}], ["0050", {}]]);
+  assert.deepEqual(missingIds(["1434", "2330", "9999", "0050"], byId), ["1434", "9999"]);
+  assert.deepEqual(missingIds(["2330"], byId), []);
+  assert.deepEqual(missingIds(["2330"], undefined), []); // 選股表還沒載入：還不知道，不能說沒有數字
+  for (const v of ["ScreenView", "StockView"]) assert.match(read(`views/${v}.vue`), /<WatchMissing /, v);
+});
+
 test("個股頁：讀不到選股表有「再試一次」，換頁回來也會再抓", () => {
   const stock = read("views/StockView.vue");
   assert.match(stock, /scrErr \}\} <NButton size="small" @click="loadSide">再試一次/);
