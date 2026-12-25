@@ -371,6 +371,33 @@ def test_send_retries_only_temporary_errors(site):
         assert push.send(site.e, "t", "b") == want, codes
 
 
+# ---------- 推播的簽章 ----------
+
+def test_signature_header_is_the_current_standard(site, monkeypatch):
+    """簽章照 RFC 8292：Authorization 裡同時有簽章和公鑰。"""
+    pywebpush = pytest.importorskip("pywebpush")
+    from types import SimpleNamespace
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    monkeypatch.undo()
+    got = {}
+
+    def post(*a, headers=None, **k):
+        got.update(headers)
+        return SimpleNamespace(status_code=201, text="", headers={}, reason="")
+    monkeypatch.setattr(pywebpush.requests, "post", post)
+    monkeypatch.setattr(pywebpush.requests.Session, "post", post)
+    pub = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    v = push.vapid(site.e)
+    sub = {"endpoint": "https://push.example.com/x", "keys": {"p256dh": push._b64(pub), "auth": push._b64(b"a" * 16)}}
+    assert push._send_one(sub, {"title": "t"}, v) == 201
+    auth = {k.lower(): x for k, x in got.items()}
+    assert auth["authorization"].startswith("vapid t=") and v["public"] in auth["authorization"]
+    assert "crypto-key" not in auth
+
+
 # ---------- 流程檔 ----------
 
 def test_piped_python_steps_fail_when_python_fails():
