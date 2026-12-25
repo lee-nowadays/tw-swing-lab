@@ -60,6 +60,19 @@
           <LineBars v-if="lines" :dates="dates" :height="100" zero :series="[{ n: '成交值（億美元）', type: 'bar', c: 'var(--muted)', v: col('to') }]" :tfmt="(v) => N(v, 2)" />
         </div>
 
+        <div v-if="D.fin" class="card">
+          <div class="chead"><h3>季財報<span class="muted small">（{{ quarterText(D.fin.q.at(-1).end) }}）</span></h3></div>
+          <p v-for="x in finText(D.fin)" :key="x" class="finline">{{ x }}</p>
+          <table class="fin">
+            <thead><tr><th>季別</th><th>營收（億{{ ccyText(D.fin.ccy) }}）</th><th v-if="D.fin.ccy === 'USD'" class="r">每股盈餘</th></tr></thead>
+            <tbody><tr v-for="x in [...D.fin.q].reverse()" :key="x.end">
+              <td>{{ quarterText(x.end) }}</td>
+              <td><span class="bar"><i :style="{ width: `${finWidth(x.rev)}%` }" /></span><span class="num">{{ inYi(x.rev) }}</span></td>
+              <td v-if="D.fin.ccy === 'USD'" class="r num">{{ N(x.eps, 2) }}</td></tr></tbody>
+          </table>
+          <p class="muted small finnote">Yahoo 整理的公司季報，新的一季公布後通常隔一兩天更新；缺的寫「—」。{{ D.fin.ccy === "USD" ? "每股盈餘是美元，含股票選擇權稀釋。" : `這家用${ccyText(D.fin.ccy)}記帳，每股盈餘換算不確定，先不列。` }}</p>
+        </div>
+
         <details class="card morebox" @toggle="more = $event.target.open">
           <summary>看更多數字：{{ isEtf ? "波動、相對標普 500" : "波動、相對標普 500、同類股" }}</summary>
           <div v-if="M" class="tiles">
@@ -74,7 +87,7 @@
           <section v-if="D.peers.length > 1" class="sec"><h3>{{ isEtf ? "同一類 ETF" : "同類股" }}：{{ D.ind }}</h3>
             <p class="why">日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/us/screen', query: { ind: D.ind } }">在選股表看全部</RouterLink></p>
             <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" :limit="peerLimit" /></section>
-          <p class="muted small">美股個股頁還沒有財報、法人和內部人買賣。漲跌顏色照台股習慣：紅漲綠跌。</p>
+          <p class="muted small">美股個股頁還沒有法人和內部人買賣。漲跌顏色照台股習慣：紅漲綠跌。</p>
           <Terms :keys="['Beta', 'RS', '200 日線']" />
         </details>
       </template>
@@ -102,7 +115,7 @@ import { N, S, cls, md } from "../components/market/fmt.js";
 import { moneyIn, ofStock, sharesText, signedMoney } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 import { stockLink } from "../market.js";
-import { adrText, leverText, usBetaText, usRsText, usTrend } from "../us.js";
+import { adrText, ccyText, finText, inYi, leverText, quarterText, usBetaText, usRsText, usTrend } from "../us.js";
 
 const message = useMessage(), route = useRoute(), router = useRouter();
 const id = computed(() => String(route.params.id || "").toUpperCase());
@@ -160,6 +173,7 @@ const mine = computed(() => {
   const rows = held.value.filter((h) => String(h.stock_id).toUpperCase() === id.value);
   return rows.length && D.value ? ofStock(rows, last.value.c) : null;
 });
+const finWidth = (v) => { const top = Math.max(...D.value.fin.q.map((x) => x.rev || 0)); return top > 0 && v > 0 ? Math.round((v / top) * 100) : 0; };
 const legend = computed(() => (lines.value ? [["收盤", "var(--text)"], ["20 日線", "var(--c2)"], ["50 日線", "var(--c1)"], ["200 日線", "var(--c5)"]] : [["收盤", "var(--text)"], ["200 日線", "var(--c5)"]]));
 const chart = computed(() => [{ n: "收盤", c: "var(--text)", v: col("c"), sw: 1.6 },
   ...(lines.value ? [{ n: "20 日線", c: "var(--c2)", v: col("ma20"), sw: 1.4 }, { n: "50 日線", c: "var(--c1)", v: col("ma50"), sw: 1.4 }] : []),
@@ -169,7 +183,7 @@ const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls });
 const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
   { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
-  { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+  { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, pc("ry", "季營收年增 %"),
 ];
 const peerLimit = computed(() => { const me = D.value.peers.find((r) => r.id === D.value.id); return me ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (me.to ?? 0)).length) : 12; });
 const watchRows = computed(() => (scr.value ? hereIds().map((x) => scr.value.byId.get(x)).filter(Boolean) : []));

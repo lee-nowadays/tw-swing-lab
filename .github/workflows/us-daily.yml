@@ -53,3 +53,9 @@ jobs:
         if: ${{ !cancelled() && !inputs.recompute }}
         shell: bash
         run: python -m twswing.web.us_market | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # 各公司最近幾季的營收和每股盈餘。失敗也不影響上面兩步，個股頁留著上一次的
+      - name: 美股季報
+        if: ${{ !cancelled() && !inputs.recompute }}
+        shell: bash
+        run: python -m twswing.web.us_fin | tee -a "$GITHUB_STEP_SUMMARY"

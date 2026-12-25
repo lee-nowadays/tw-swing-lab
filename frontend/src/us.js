@@ -69,3 +69,27 @@ export function placeText(d50, d200) {
 }
 // 標普 500 那天漲跌：指數還沒更新到那天，就用同一天的 SPY，不拿前一天的指數當今天的
 export const spDay = (d) => (d?.indexes?.["^GSPC"]?.date === d?.date ? d?.indexes["^GSPC"].ret1 : d?.lines?.SPY?.ret1) ?? null;
+
+// 季財報。季底在月初幾天的（52 週制，例如 11/1）算前一個月
+export function quarterText(end) {
+  if (!end) return "";
+  let [y, m, d] = end.split("-").map(Number);
+  if (d <= 7 && (m -= 1) === 0) { m = 12; y -= 1; }
+  const s = m - 2;
+  return `${s > 0 ? y : y - 1}/${s > 0 ? s : s + 12}～${m} 月`;
+}
+const CCY = { USD: "美元", TWD: "台幣", EUR: "歐元", GBP: "英鎊", CNY: "人民幣", JPY: "日圓", CAD: "加幣", CHF: "瑞士法郎", KRW: "韓元" };
+export const ccyText = (c) => CCY[c] || c;
+export const inYi = (v) => (v == null ? "—" : N(v / 1e8, Math.abs(v) >= 1e10 ? 0 : 1)); // 元 → 億元
+// 最近一季兩句話：營收和去年同季比、每股盈餘和去年同季比。沒有的就說沒有，不猜
+export function finText(fin) {
+  const q = fin?.q?.at(-1);
+  if (!q) return [];
+  const rev = q.rev == null ? "營收：Yahoo 沒有這一季的數字"
+    : `營收 ${inYi(q.rev)} 億${ccyText(fin.ccy)}${fin.yoy == null ? "，沒有去年同季可以比" : Math.abs(fin.yoy) < 0.05 ? "，和去年同季差不多" : `，比去年同季${fin.yoy > 0 ? "多" : "少"} ${N(Math.abs(fin.yoy), 1)}%`}`;
+  if (fin.ccy !== "USD") return [rev];
+  const usd = (v) => `${v < 0 ? "−" : ""}${N(Math.abs(v), 2)} 美元`;
+  const eps = q.eps == null ? "每股盈餘：這一季沒有可用的數字"
+    : `每股${q.eps < 0 ? "虧損" : "盈餘"} ${N(Math.abs(q.eps), 2)} 美元${fin.eps_ly == null ? "" : `，去年同季 ${usd(fin.eps_ly)}`}`;
+  return [rev, eps];
+}

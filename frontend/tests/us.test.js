@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, finText, inYi, quarterText, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -91,4 +91,22 @@ test("碰到停損價：美股的列在美股那一邊", () => {
 test("換另一邊的網址要等那一頁打開才換幣別", () => {
   const bar = readFileSync(new URL("../src/components/MarketBar.vue", import.meta.url), "utf-8");
   assert.ok(bar.indexOf("if (!to) { setMarket(m)") > 0 && bar.match(/setMarket\(/g).length === 1);
+});
+
+test("季別：季底落在下個月初的算前一個月，跨年寫開始那一年", () => {
+  assert.equal(quarterText("2026-10-31"), "2026/8～10 月");
+  assert.equal(quarterText("2026-11-01"), "2026/8～10 月");
+  assert.equal(quarterText("2026-01-31"), "2025/11～1 月");
+  assert.equal(quarterText("2027-01-02"), "2026/10～12 月");
+  assert.equal(quarterText(null), "");
+});
+
+test("季財報的兩句話：沒有的說沒有，虧損寫虧損，外幣只說營收", () => {
+  const f = (q, x = {}) => finText({ ccy: "USD", q: [q], yoy: null, eps_ly: null, ...x });
+  assert.deepEqual(f({ rev: 115844e6, eps: 2.7 }, { yoy: 103.2, eps_ly: 1.3 }), ["營收 1,158 億美元，比去年同季多 103.2%", "每股盈餘 2.70 美元，去年同季 1.30 美元"]);
+  assert.deepEqual(f({ rev: 5e9, eps: -0.4 }, { yoy: -3, eps_ly: -0.1 }), ["營收 50.0 億美元，比去年同季少 3.0%", "每股虧損 0.40 美元，去年同季 −0.10 美元"]);
+  assert.deepEqual(f({ rev: null, eps: null }), ["營收：Yahoo 沒有這一季的數字", "每股盈餘：這一季沒有可用的數字"]);
+  assert.deepEqual(f({ rev: 1e12, eps: null }, { ccy: "TWD", yoy: 30 }), ["營收 10,000 億台幣，比去年同季多 30.0%"]);
+  assert.deepEqual(finText(null), []);
+  assert.equal(inYi(null), "—");
 });
