@@ -126,12 +126,22 @@ def test_sudden_closed_day_is_remembered_the_next_trading_day(site):
     site.closed = {"2026-12-18"}
     for t in ("18:30", "19:30", "21:30"):
         assert site.run(f"2026-12-18T{t}:00") == (0, [])
-    site.run("2026-12-19T01:30:00")  # 過了午夜才跑到的還算同一晚
     assert "2026-12-18" not in daily.tw_holidays(site.e)  # 當晚還不能確定
     site.calls.clear()
     site.run("2026-12-21T18:30:00")
     assert site.calls == [("2026-12-18", "2026-12-17"), ("2026-12-21", "2026-12-17")]
     assert "2026-12-18" in daily.tw_holidays(site.e)
+
+
+def test_two_empty_answers_in_one_night_are_not_enough(site):
+    """當晚一次、過了午夜又一次，還算同一個晚上：可能只是交易所晚公布，不能記成休市。"""
+    site.closed = {"2026-12-18"}
+    site.run("2026-12-18T21:30:00")
+    site.run("2026-12-19T01:30:00")
+    assert "2026-12-18" not in daily.tw_holidays(site.e)
+    site.closed = set()
+    site.run("2026-12-21T18:30:00")
+    assert site.calls[-2:] == [("2026-12-18", "2026-12-17"), ("2026-12-21", "2026-12-18")]
 
 
 def test_not_published_yet_is_not_a_closed_day(site):
