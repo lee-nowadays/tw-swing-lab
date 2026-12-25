@@ -163,3 +163,18 @@ def test_guard_maybe_closed_when_an_earlier_day_was_filled(site):
     site.run("2026-12-21T21:30:00")
     guard.check(site.e, "2026-12-21", final=True)
     assert "可能是臨時休市" in site.sent[-1]
+
+
+# ---------- 休市日之後的下一個交易日 ----------
+
+@pytest.mark.parametrize("now, data, closed", [
+    ("2026-12-26T10:00:00", "2026-12-24", "2026-12-25"),
+    ("2027-01-02T10:00:00", "2026-12-31", "2027-01-01"),
+])
+def test_calendar_still_lists_the_holiday_just_passed(site, monkeypatch, now, data, closed):
+    db.set_kv(site.e, "tw_holidays", {"days": ["2027-01-01"], "fetched": "2026-12-18"})
+    client(site, monkeypatch, now)
+    hol = daily.tw_holidays(site.e)
+    cal = api.calendar_info(hol)
+    assert closed in cal["tw_holidays"] and closed in cal["us_holidays"]
+    assert next_tw_day(data, set(cal["tw_holidays"])) == next_tw_day(data, hol)

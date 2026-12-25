@@ -209,12 +209,14 @@ def tw_holidays(e) -> set[str]:
 
 
 def calendar_info(holidays: set[str]) -> dict:
-    """前端算「下一個能下單的日子」用：未來幾個月的台股、美股休市日。台股抓不到時 tw_known 是 False。"""
+    """前端算「下一個能下單的日子」用：過去兩個月到未來幾個月的台股、美股休市日。台股抓不到時 tw_known 是 False。
+    要帶過去的：前端從資料那天往後數，剛過的休市日不在表上就會被當成下一個交易日（12/26 會寫成 12/25 開盤）。"""
     today_ = datetime.now(TAIPEI).date()
+    start = today_ - timedelta(days=60)
     # 證交所通常 12 月才公布明年的休市日；只有今年的資料算不完整
     known = any(d.startswith(str(today_.year)) for d in holidays)
-    return {"tw_holidays": upcoming(holidays, today_), "tw_known": known,
-            "us_holidays": upcoming(us_holidays_around(today_), today_)}
+    return {"tw_holidays": upcoming(holidays, start, 180), "tw_known": known,
+            "us_holidays": upcoming(us_holidays_around(start), start, 180)}
 
 
 def run_health(last_run: dict, last_error: dict | None) -> dict:
