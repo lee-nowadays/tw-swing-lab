@@ -60,7 +60,7 @@ test("以前就連上的：照樣讀得到持倉，沒有記帳的工具，也�
 });
 
 test("從零開始用講的登記：資產頁和今天頁的數字都對", async () => {
-  await say({ kind: "have", stock: "0050", shares: 1000, price: 80, date: DAY }, { kind: "cash", bank: "甲銀行", amount: 100000, new: true },
+  await say({ kind: "have", stock: "0050", shares: 1000, price: 80, date: "2025-12-01" }, { kind: "cash", bank: "甲銀行", amount: 100000, new: true },
     { kind: "cash", bank: "乙銀行", ccy: "USD", amount: 1000, new: true }, { kind: "loan", bank: "丙銀行", amount: 60000, rate: 3, monthly: 5000, end: "2029-05", new: true });
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.debt, s.x.net, s.x.exposure], [100000, 130000, 60000, 170000, 100000]);
