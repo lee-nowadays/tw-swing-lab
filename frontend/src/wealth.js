@@ -67,7 +67,7 @@ export function crash(w, x) {
 }
 
 // 曝險上限白話：大盤跌三成時最多賠掉淨資產的幾 %
-export const lineMeans = (max) => (max > 0 ? `等於大盤跌 30% 時，大約賠掉淨資產的 ${N(max * 0.3, 1)}%` : "");
+export const lineMeans = (max) => (max > 0 ? `設 ${N(max, 1)}%，等於大盤跌 30% 時最多大約賠掉淨資產的 ${N(max * 0.3, 1)}%` : "");
 
 const over = (now, max) => now - max > 0.05, under = (now, min) => min - now > 0.05;
 // 三條風險線。state：over 超過、ok 在線內、unset 沒設、wait 還不能比（text 說缺什麼）、na 用不到
@@ -85,7 +85,7 @@ export function lines(w, set) {
   add("exposure_max", "實際曝險上限", s.exposure_max, ratio, debtWait || nothing, broke || (ratio != null && over(ratio, s.exposure_max)),
     broke ? `負債比資產多，曝險算不出是淨資產的幾 %，一定超過你設的 ${N(s.exposure_max, 1)}%` : `實際曝險是淨資產的 ${N(ratio, 1)}%，超過你設的上限 ${N(s.exposure_max, 1)}%`,
     broke ? "負債比資產多" : ratio == null ? "—" : `${N(ratio, 1)}%`);
-  add("cash_min", "現金最少占", s.cash_min, share, wait || nothing, share != null && under(share, s.cash_min),
+  add("cash_min", "現金最少占總資產", s.cash_min, share, wait || nothing, share != null && under(share, s.cash_min),
     `現金占總資產 ${N(share, 1)}%，低於你設的 ${N(s.cash_min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);
   const m = w.months, monthsWait = debtWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
   if (w.loansKnown && !w.owes) out.push({ key: "months_min", name: "現金最少夠付信貸", limit: s.months_min ?? null, state: "na", now: null, nowText: "沒有信貸", text: "" });
@@ -105,9 +105,9 @@ export function ruleMatch(holdings, target, date = null) {
   if (target === "0050") {
     if (!has("00631L")) return { state: "ok", text: `${head}；你登記的也沒有 00631L。` };
     const v = sum("00631L");
-    return { state: "off", text: `${head}；你登記的還有 00631L${v ? `，市值 ${moneyIn(v)}` : ""}。` };
+    return { state: "off", short: "規則現在拿 0050，你登記的還有 00631L", text: `${head}；你登記的還有 00631L${v ? `，市值 ${moneyIn(v)}` : ""}。` };
   }
-  return has("00631L") ? { state: "ok", text: `${head}；你登記的有 00631L。` } : { state: "off", text: `${head}；你登記的只有 0050，沒有 00631L。` };
+  return has("00631L") ? { state: "ok", text: `${head}；你登記的有 00631L。` } : { state: "off", short: "規則現在拿 00631L，你登記的只有 0050", text: `${head}；你登記的只有 0050，沒有 00631L。` };
 }
 
 // 要提醒的事：超過你自己設的線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份
@@ -115,7 +115,7 @@ export function warnings({ holdings, data, target = null, date = null }) {
   const out = [];
   if (data) for (const l of lines(wealth(holdings, data), data.lines)) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
   const r = ruleMatch(holdings, target, date);
-  if (r.state === "off") out.push({ key: "rule-off", to: "/money", text: r.text.replace(/。$/, "") });
+  if (r.state === "off") out.push({ key: "rule-off", to: "/money", text: `跟 ETF 換檔規則不一致：${r.short}` });
   return out;
 }
 

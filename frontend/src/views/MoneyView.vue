@@ -72,7 +72,7 @@
         <div v-for="l in checks" :key="l.key" class="setline">
           <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
           <div><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
-            <span v-if="l.state === 'over'" class="warn small">　{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">　在線內</span>
+            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span>
             <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p></div>
         </div>
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
@@ -143,7 +143,7 @@ const levered = computed(() => [...new Map(w.value.items.filter((x) => x.lev !==
 const closes = computed(() => closeDays(holdings.value));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
 const minus = (x) => (x < 0 ? "−" : "");
-const loanText = (c) => [c.rate != null && `年利率 ${N(c.rate, 2)}%`, c.monthly > 0 && `每月還 ${moneyIn(c.monthly)}`, c.end && `還到 ${monthText(c.end)}`].filter(Boolean).join("・");
+const loanText = (c) => [c.rate != null && `年利率 ${c.rate}%`, c.monthly > 0 && `每月還 ${moneyIn(c.monthly)}`, c.end && `還到 ${monthText(c.end)}`].filter(Boolean).join("・");
 
 // ── 存 ──────────────
 const edit = ref(null), busy = ref(false), formErr = ref(""), lineErr = ref(""), fillErr = ref("");
@@ -192,7 +192,7 @@ trackEditing(() => !!edit.value || (!!data.value && changed.value));
 .stack { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 4px; }
 .stack i { display: block; height: 100%; min-width: 2px; }
 i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { background: var(--c3); }
-.alloc { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.alloc { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 520px; }
 .alloc li { display: grid; grid-template-columns: 10px 3em 1fr 3.5em; gap: 8px; align-items: center; }
 .alloc li > i { width: 10px; height: 10px; border-radius: 3px; }
 .alloc li > :nth-child(n + 3) { text-align: right; }
@@ -204,7 +204,7 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .wealth .foot { margin: -4px 4px 12px; }
 .setlines { display: grid; gap: 14px; }
 .setline { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: 4px 14px; align-items: end; }
-.setline > div:last-child { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 4px; }
+.setline > div:last-child { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 10px; }
 .setline p { flex-basis: 100%; }
 .setlines > .n-button { justify-self: start; min-width: 140px; }
 </style>

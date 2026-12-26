@@ -43,7 +43,7 @@ test("風險線：沒設不比，超過才提醒，剛好等於不算超過", ()
   assert.deepEqual(by({ exposure_max: 120, cash_min: 40, months_min: 30 }), { exposure_max: "over", cash_min: "over", months_min: "over" });
   const t = lines(w, { exposure_max: 120, cash_min: 40, months_min: 30 }).map((l) => l.text);
   assert.deepEqual(t, ["實際曝險是淨資產的 130%，超過你設的上限 120%", "現金占總資產 36.1%，低於你設的 40%", "現金夠付 26 個月的信貸，低於你設的 30 個月"]);
-  assert.equal(lineMeans(120), "等於大盤跌 30% 時，大約賠掉淨資產的 36%");
+  assert.equal(lineMeans(120), "設 120%，等於大盤跌 30% 時最多大約賠掉淨資產的 36%");
 });
 
 test("還沒填、讀不到匯率、沒填月付：不比，也說缺什麼", () => {
@@ -78,6 +78,7 @@ test("跟 ETF 換檔規則比：只看有沒有，不比占幾成；只講事實
   assert.equal(ruleMatch([a, b], null).state, "wait");
   const all = warnings({ holdings: H, data: { ...D, lines: { exposure_max: 100 } }, target: "0050", date: day });
   assert.deepEqual(all.map((x) => x.key), ["line-exposure_max", "rule-off"]);
+  assert.equal(all[1].text, "跟 ETF 換檔規則不一致：規則現在拿 0050，你登記的還有 00631L");
   assert.doesNotMatch(JSON.stringify(all), /買|賣|換成|應該|建議/);
   assert.deepEqual(warnings({ holdings: H, data: null, target: "00631L" }), []); // 金額讀不到：只比規則
 });
