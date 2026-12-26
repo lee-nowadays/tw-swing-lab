@@ -404,7 +404,7 @@ prev[o2[1:][same]] = o2[:-1][same]
 Xp = np.where((prev >= 0)[:, None], X1[np.maximum(prev, 0)], np.nan)
 X2 = np.column_stack([Xp[:, :-1], D["on"], mko[D["di"]], dow[D["di"]], np.log(D["adv20"])]).astype(np.float32)
 yr = YEAR[D["di"]]
-ML = {}
+ML, PRED = {}, {}
 for nm, X in (("M1 機器學習 當天資料", X1), ("M2 機器學習 只用昨天＋開盤", X2)):
     pred = np.full(M, np.nan)
     for Y in range(2018, int(YEAR[-1]) + 1):
@@ -417,6 +417,7 @@ for nm, X in (("M1 機器學習 當天資料", X1), ("M2 機器學習 只用昨�
                                           l2_regularization=1.0, random_state=0, early_stopping=False)
         m.fit(X[tr], y[tr])
         pred[te] = m.predict(X[te])
+    PRED[nm[:2]] = pred
     ic = pd.DataFrame({"d": D["di"], "p": pred, "y": y})[np.isfinite(pred)]
     ics = ic.groupby("d").apply(lambda g: g.p.rank().corr(g.y.rank()), include_groups=False)
     ML[nm] = {"rank_ic": round(float(ics.mean()), 4), "days": int(len(ics))}
