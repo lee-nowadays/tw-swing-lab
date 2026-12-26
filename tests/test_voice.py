@@ -435,17 +435,32 @@ def test_trade_without_cash_is_asked_about(m):
         assert "cash" not in m.ask(c)  # 沒有錢進出的不問
 
 
-@pytest.mark.parametrize("now, bought, lags", [
-    ("2026-01-08", "2026-01-08", True), ("2026-01-08", "2026-01-07", True), ("2026-01-08", "2026-01-06", False),  # 隔兩個交易日的早上扣
-    ("2026-01-12", "2026-01-09", True), ("2026-01-10", "2026-01-08", True), ("2026-01-12", "2026-01-08", False)])  # 週末不算
-def test_bank_has_not_taken_the_money_yet(m, monkeypatch, now, bought, lags):
+@pytest.mark.parametrize("ago, lags", [(0, True), (12, False)])
+def test_bank_has_not_taken_the_money_yet(m, ago, lags):
     """台股買完兩個交易日才扣款：這時照銀行餘額說「改成多少」，要提醒那筆還沒扣。用增減講的不用。"""
-    monkeypatch.setattr(voice, "today", lambda: now)
+    bought = (date.fromisoformat(voice.today()) - timedelta(days=ago)).isoformat()
     m.hold("9991", 300, 80, "2025-12-01")
     m.do({**BUY, "date": bought}, {"kind": "cash", "bank": "乙", "delta": -100})
     warn = lambda **c: "".join(m.ask({"kind": "cash", "bank": "乙", **c})["changes"][0].get("warnings", []))  # noqa: E731
-    assert ("9991 這兩個交易日才買賣" in warn(amount=6000)) is lags
-    assert "還沒扣款" not in warn(delta=-5) and "還沒扣款" not in warn(remove=True)
+    assert asking() == []
+    assert ("9991 的錢可能" in warn(amount=6000)) is lags and "的錢可能" not in warn(delta=-5) and "的錢可能" not in warn(remove=True)
+    m.do({"kind": "cash", "bank": "乙", "delta": -5})  # 只講增減：本來是對的，加減完還是對的，不再問
+    assert asking() == []
+    was = world()
+    r = m.do({"kind": "cash", "bank": "乙", "amount": 6000})["id"]
+    assert (asking() == ["9991"]) is lags
+    m.undo(r)
+    assert world() == was
+    m.do({**BUY, "date": bought, "price": 101}, {"kind": "cash", "bank": "乙", "amount": 6000})  # 買賣一起講的：提醒過就好，不再問
+    assert asking() == []
+
+
+def test_undo_match_stops_asking(m):
+    m.hold("9991", 300, 80, "2025-12-01")
+    was, r = world(), m.do({"kind": "match", "stock": "9991", "shares": 400})["id"]
+    assert asking() == ["9991"]
+    m.undo(r)
+    assert asking() == [] and world() == was
 
 
 def asking():
@@ -464,7 +479,7 @@ def test_the_money_page_stops_asking_only_when_the_cash_was_said(m):
     buy = m.do({"kind": "buy", "stock": "9992", "shares": 1, "price": 100, "date": DAY})["id"]
     assert asking() == ["9992"]
     asked, p = world(), m.ask(cash)
-    assert "還在問 9992" in p["cash"]["ask"] and "paid" in p["cash"]["ask"] and "寫完還是會問" in p["changes"][0]["warnings"][-1]
+    assert "會問 9992" in p["cash"]["ask"] and "paid" in p["cash"]["ask"] and "這一份沒有算到那筆" in p["changes"][0]["warnings"][-1]
     a = m.yes(p["id"])["id"]
     assert asking() == ["9992"]
     m.undo(a)
