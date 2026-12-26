@@ -47,11 +47,51 @@ function tradeFees(id, shares, cost, px, discount) {
   return (cost ? fee(cost * shares) : 0) + fee(px * shares) + px * shares * taxRate(id);
 }
 
+// ── 和分割的先後順序：和後端 web/split_order.py 同一套，說明看那邊；兩邊跑同一份例子（tests/fixtures/split-order-cases.json）──
+const md = (d) => d.replaceAll("-", "/"), KNOWN = ["match", "cost_adjust"];
+const later = (a, b) => (dayOf(a.date).localeCompare(dayOf(b.date)) || a.id - b.id) > 0;
+const heldBefore = (rows, s) => { try { return derive(rows.filter((x) => x.kind === "open" || dayOf(x.date) < dayOf(s.date))).shares; } catch { return null; } };
+const soldText = (split, sold) => `${md(sold)} 的賣出比分割先記，賺賠是用分割前的均價算的。先到賣出紀錄刪掉那筆，記好 ${md(split)} 的分割，再記賣出`;
+function problems(rows) {
+  const out = {}, known = rows.filter((x) => KNOWN.includes(x.kind));
+  for (const s of rows.filter((x) => x.kind === "split")) {
+    const d = dayOf(s.date);
+    for (const x of rows.filter((y) => y.id < s.id)) {
+      const on = dayOf(x.date), key = `${x.id}-${s.id}`;
+      if (x.kind === "split" && on === d) out[key] = `${md(d)} 已經記過分割了`;
+      else if (x.kind === "split" && on > d && !known.some((k) => later(k, s) && later(x, k))) out[key] = `${md(on)} 已經記過另一次分割。先刪掉那筆，照日期先記 ${md(d)} 的，再記 ${md(on)} 的`;
+      else if (KNOWN.includes(x.kind) && on === d) out[key] = `${md(d)} 已經照券商改過，那就是分割後的數字，不用再記分割。股數或均價不對，再照券商改一次`;
+      else if (x.kind === "sell" && on >= d && !known.some((k) => dayOf(k.date) >= d && later(x, k))) out[key] = soldText(d, on);
+    }
+  }
+  return out;
+}
+// 回傳 { rows, scaled }：scaled＝跟著重算的分割是哪幾天
+function ordered(old, entries) {
+  const had = problems(old), rows = entries.map((x) => ({ ...x })), scaled = [];
+  for (const [k, text] of Object.entries(problems(rows))) need(k in had, text);
+  for (const s of rows.filter((x) => x.kind === "split").sort((a, b) => (later(a, b) ? 1 : -1))) {
+    const o = old.find((x) => x.id === s.id);
+    if (!o || dayOf(o.date) !== dayOf(s.date) || o.shares !== s.shares) continue; // 這次就是在改這筆分割：照填的
+    const a = heldBefore(old, o), b = heldBefore(rows, s);
+    if (a == null || b == null || a === b) continue;
+    if (a > 0 && b > 0 && (a + o.shares) % a === 0) { s.shares = b * (o.shares / a); scaled.push(dayOf(s.date)); }
+    else need(rows.some((x) => x.kind === "match" && later(x, s)), `這筆在 ${md(dayOf(s.date))} 的分割之前，會變成幾股算不準。先刪掉那筆分割，記好這筆，再把分割記回來`);
+  }
+  return { rows, scaled };
+}
+export const scaledText = (days) => `${days.map(md).join("、")} 的分割也照著重算了`;
+// 分割還沒登記就要記賣出（h.split 是後端比對的，web/splits.py）
+const splitFirst = (h, date) => {
+  const s = h.split;
+  need(!s || dayOf(date) < s.date, s && `${md(s.date)} 的${s.up ? "分割" : "分割或減資"}還沒登記。先${s.up ? "記「分割」" : "「照券商改」"}，再記賣出，均價和賺賠才會對`);
+};
+
 const NEW = Number.MAX_SAFE_INTEGER; // 還沒存的那筆：同一天的排最後
-const withRows = (h, entries) => {
-  const r = derive(entries);
+const withRows = (h, entries, old) => {
+  const { rows, scaled } = ordered(old, entries), r = derive(rows);
   need(r.shares > 0, "這樣算出來沒有股數了；全部賣掉請記「賣了」");
-  return { h: { ...h, shares: r.shares, cost: round4(r.cost) }, entries: r.rows, dividends: r.dividends };
+  return { h: { ...h, shares: r.shares, cost: round4(r.cost) }, entries: r.rows, dividends: r.dividends, scaled };
 };
 
 function leftAfter(entries, date, shares) {
@@ -64,13 +104,15 @@ function leftAfter(entries, date, shares) {
 export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
   const { kind, shares, price = null, amount = null, date } = act;
   if (!h) return { h: { shares, cost: price, bought_on: date }, entries: [], dividends: 0 };
-  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? { ...e, ...act.body } : e)));
-  if (kind === "drop") return withRows(h, entries.filter((e) => e.id !== act.id));
+  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? { ...e, ...act.body } : e)), entries);
+  if (kind === "drop") return withRows(h, entries.filter((e) => e.id !== act.id), entries);
   if (kind === "sell") {
     need(shares <= h.shares, `最多只有 ${sharesText(h.shares)}`);
+    splitFirst(h, date);
     const left = h.shares - shares;
     // 剛好等於現在的股數、日期卻在照券商改之前：現在的數字已經是賣完剩下的，不是賣光（api.py matched_after）
-    const all = !left && !leftAfter(entries, date, shares);
+    const early = entries.some((e) => e.kind === "split" && dayOf(e.date) > date); // 日期在分割之前，股數卻剛好是分割後的：不是賣光
+    const all = !left && !early && !leftAfter(entries, date, shares);
     let cost = h.cost;
     if (!all && entries.length) { // 賣的那天的均價：之後才加買、調整的不算
       const then = derive(entries.filter((e) => e.kind === "open" || dayOf(e.date) <= date));
@@ -81,19 +123,19 @@ export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
     const sale = { fees, pnl: cost ? (price - cost) * shares - fees : null, market: isUs(h.stock_id) ? "us" : "tw" };
     if (all) return { h: null, entries: [], dividends: 0, sale };
     if (!entries.length) return { h: { ...h, shares: left }, entries, dividends: 0, sale };
-    return { ...withRows(h, [...entries, { id: NEW, kind, date, shares, price }]), sale };
+    return { ...withRows(h, [...entries, { id: NEW, kind, date, shares, price }], entries), sale };
   }
   if (kind === "match") {
     if (!entries.length) return { h: { ...h, shares, cost: price, bought_on: date === undefined ? h.bought_on : date }, entries, dividends: 0 };
     need(price != null, "這一檔有明細，均價要填");
     const now = derive(entries), last = now.rows.at(-1), day = [today, dayOf(last.date)].sort().at(-1);
-    if (now.shares === shares && now.cost_known && round4(now.cost) === round4(price)) return withRows(h, entries);
+    if (now.shares === shares && now.cost_known && round4(now.cost) === round4(price)) return withRows(h, entries, entries);
     // 今天已經改過一次就改那一筆
     const again = ["cost_adjust", "match"].includes(last.kind) && dayOf(last.date) === day;
-    return withRows(h, [...(again ? entries.filter((e) => e.id !== last.id) : entries), { id: NEW, kind, date: day, shares, price }]);
+    return withRows(h, [...(again ? entries.filter((e) => e.id !== last.id) : entries), { id: NEW, kind, date: day, shares, price }], entries);
   }
   const base = entries.length ? entries : [{ id: 0, kind: "open", date: [dayOf(h.bought_on) || date, date].sort()[0], shares: h.shares, price: h.cost }];
-  return withRows(h, [...base, { id: NEW, kind, date, shares, price, amount }]);
+  return withRows(h, [...base, { id: NEW, kind, date, shares, price, amount }], entries);
 }
 
 // 分割那天之前有幾股（之後才買的不算）

@@ -361,6 +361,9 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     before = view(conn, hid)
     if row and hid in api.split_due(api.engine()) and c.kind != "match":
         notes.append("這一檔有分割或減資還沒登記，股數可能是舊的")
+    if row and c.kind in ("buy", "sell", "stock_dividend") and (
+            cut := next((str(x["date"])[:10] for x in api.entry_rows(conn, hid) if x["kind"] == "split" and str(x["date"])[:10] > c.date), None)):
+        notes.append(f"這筆在 {cut} 的分割之前，分割多出來的股數也照著重算")
     if row and not c.again and c.kind in ("buy", "sell", "stock_dividend"):
         notes.append(alike(conn, c, row))
     lots = f"（{c.shares // 1000:,} 張）" if c.shares and not db.is_us(sid) and c.shares % 1000 == 0 else ""

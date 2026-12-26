@@ -42,7 +42,7 @@ from twswing.web import ledger
 from twswing.web import money
 from twswing.web import push
 from twswing.web import us_pages, us_paper
-from twswing.web import splits
+from twswing.web import split_order, splits
 from twswing.web import voice
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
@@ -630,9 +630,12 @@ def sell_holding(hid: int, body: SellIn):
         us = db.is_us(h["stock_id"])
         day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
-        rows = entry_rows(conn, hid)
+        rows = old = entry_rows(conn, hid)
+        if ev := splits.waiting(conn, h, rows, day):
+            raise HTTPException(422, splits.first(ev))
         cost = known_cost(rows, h["cost"])
-        if not left and not matched_after(rows, day, body.shares):
+        early = any(x["kind"] == "split" and str(x["date"])[:10] > day for x in rows)  # 日期在分割之前，股數卻剛好是分割後的：不是全部賣掉
+        if not left and not early and not matched_after(rows, day, body.shares):
             rows = []  # 真的全部賣掉
         if rows:
             cost = cost_on(rows, day, body.shares, cost)
@@ -650,7 +653,9 @@ def sell_holding(hid: int, body: SellIn):
                 holding_id=hid, kind="sell", date=day, shares=body.shares, price=body.price, trade_id=tid,
                 created_at=datetime.now(timezone.utc)))
             try:
-                left = apply_entries(conn, hid)["shares"]
+                left = save_entries(conn, hid, old)["shares"]
+            except split_order.SplitOrder as err:
+                raise HTTPException(422, str(err)) from err
             except ValueError as err:
                 raise HTTPException(422, f"{day} 賣 {body.shares} 股，和之後的明細對不起來，日期或股數再看一下") from err
         elif left:
@@ -720,7 +725,8 @@ def delete_trade(tid: int):
                     conn.execute(db.holding_entries.insert(), [
                         {**x, "holding_id": res.inserted_primary_key[0], "created_at": when(x["created_at"])} for x in entries])
             elif has_entries(conn, h["id"]):
-                broken = uneven(entry_rows(conn, h["id"]))
+                old = entry_rows(conn, h["id"])
+                broken = uneven(old)
                 gone = conn.execute(delete(db.holding_entries).where(db.holding_entries.c.trade_id == tid)).rowcount
                 if not gone:
                     # 賣的時候還沒有明細，之後才加：開帳記的是賣完剩下的股數，把賣掉的加回開帳
@@ -728,7 +734,7 @@ def delete_trade(tid: int):
                     conn.execute(update(en).where(en.c.holding_id == h["id"]).where(en.c.kind == "open")
                                  .values(shares=en.c.shares + t["shares"]))
                 try:
-                    restored = apply_entries(conn, h["id"])["shares"] - h["shares"]
+                    restored = save_entries(conn, h["id"], old)["shares"] - h["shares"]
                 except ValueError:
                     if not broken:
                         raise
@@ -793,6 +799,13 @@ def apply_entries(conn, hid: int) -> dict:
     return r
 
 
+def save_entries(conn, hid: int, old: list[dict]) -> dict:
+    """明細改好之後：先看和分割的先後順序（split_order.py），再重算寫回。old＝改之前的明細。"""
+    for eid, n in split_order.check(old, entry_rows(conn, hid)).items():
+        conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(shares=n))
+    return apply_entries(conn, hid)
+
+
 @app.get("/api/holdings/{hid}/entries", dependencies=[Depends(check_key)])
 def list_entries(hid: int):
     with engine().begin() as conn:
@@ -823,10 +836,13 @@ def add_entry(hid: int, body: EntryIn):
             h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
             if h is None:
                 raise HTTPException(404, "找不到這筆持倉")
-            if not has_entries(conn, hid):
+            old = entry_rows(conn, hid)
+            if body.kind == "split" and (sold := splits.sold_since(conn, h, old, body.date)):
+                raise split_order.SplitOrder(split_order.sold_text(body.date, sold))
+            if not old:
                 open_book(conn, h, body.date, now)
             conn.execute(db.holding_entries.insert().values(holding_id=hid, **body.model_dump(), created_at=now))
-            apply_entries(conn, hid)
+            save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)
@@ -912,8 +928,9 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
                 raise HTTPException(404, "找不到這筆明細")
             if row["kind"] == "sell":
                 raise HTTPException(422, "賣出的明細要從「賣出紀錄」改")
+            old = entry_rows(conn, hid)
             conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(**body.model_dump()))
-            apply_entries(conn, hid)
+            save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)
@@ -931,9 +948,10 @@ def delete_entry(hid: int, eid: int):
                 raise HTTPException(404, "找不到這筆明細")
             if row["kind"] == "sell":
                 raise HTTPException(422, "賣出的明細要從「賣出紀錄」刪")
+            old = entry_rows(conn, hid)
             conn.execute(delete(db.holding_entries).where(db.holding_entries.c.id == eid))
             if has_entries(conn, hid):
-                apply_entries(conn, hid)
+                save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
     return list_entries(hid)

@@ -123,3 +123,38 @@ def due(conn) -> dict[int, dict]:
         if found:
             out[r["id"]] = found
     return out
+
+
+def waiting(conn, h, rows: list[dict], day: str) -> dict | None:
+    """要記 day 的賣出：那天已經分割（減資）了、明細到那天為止卻還是之前的股數和均價？回傳那一次。
+    只看到那天為止：後來才照券商改的，那天的均價還是舊的。"""
+    if db.is_us(h["stock_id"]):
+        return None
+    a, p = db.corporate_actions, db.prices
+    get = lambda q: [dict(r) for r in conn.execute(q).mappings()]  # noqa: E731
+    acts = get(select(a).where(a.c.stock_id == h["stock_id"]).where(a.c.date <= day))
+    if all(x["kind"] == "dividend" for x in acts):
+        return None
+    closes = {r["date"]: r["close"] for r in get(select(p.c.date, p.c.close).where(p.c.stock_id == h["stock_id"]).where(p.c.close > 0))}
+    try:
+        return check(h, [x for x in rows if x["kind"] == "open" or str(x["date"])[:10] <= day], [], events(acts, closes), closes)
+    except Exception:  # noqa: BLE001 和 api.split_due 一樣：算不出來就當沒有，不能讓賣出記不了
+        return None
+
+
+def first(ev: dict) -> str:
+    """有分割還沒登記就要記賣出：說先做什麼。"""
+    d = ev["date"].replace("-", "/")
+    if ev["up"]:
+        return f"{d} 一股變 {ev['up']} 股，還沒登記。先記「分割」（日期 {d}），再記這筆賣出，均價和賺賠才會對"
+    return f"{d} 股數變過（分割或減資），還沒登記。先「照券商改」成變動之後、賣出之前的股數和均價，再點那筆紀錄把日期改成 {d}，最後記這筆賣出，賺賠才會對"
+
+
+def sold_since(conn, h, rows: list[dict], day: str) -> str | None:
+    """day 那天或之後賣過、但明細裡沒有那筆（賣的時候還沒有明細；整檔賣光的是另一批，不算）：回傳賣出日期。不知道分割前有幾股，賺賠也是舊均價算的。"""
+    if any(x["kind"] in ("match", "cost_adjust") and str(x["date"])[:10] >= day for x in rows):
+        return None
+    t, listed = db.trades.c, {x["trade_id"] for x in rows}
+    bought = str(h["bought_on"] or "")[:10]
+    got = conn.execute(select(t.id, t.bought_on, t.sold_on).where(t.stock_id == h["stock_id"]).where(t.sold_on >= day).where(t.snapshot.is_(None)).order_by(t.sold_on)).all()
+    return next((str(r.sold_on)[:10] for r in got if r.id not in listed and str(r.bought_on or "")[:10] == bought), None)

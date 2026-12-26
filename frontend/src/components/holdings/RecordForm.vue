@@ -53,7 +53,7 @@ import { price } from "../../api.js";
 import { ask } from "../../ask.js";
 import { capitalOffer, draft, drafts, openDraft, flow, keyOf, noteCapital, start, write } from "../../flow.js";
 import { isUs, sharesText } from "../../holdings.js";
-import { sharesOn } from "../../ledger.js";
+import { scaledText, sharesOn } from "../../ledger.js";
 import { ASK, avgHint, changes, dividendRows, nowRows, recentDays } from "../../record.js";
 import { failText } from "../../sell.js";
 import { todayTaipei } from "../../when.js";
@@ -108,12 +108,15 @@ function guess(n) {
 const asSnap = (r) => ({ shares: r.h?.shares || 0, cost: r.h?.cost ?? null, dividends: r.dividends });
 const preview = computed(() => {
   if (!ready.value) return null;
-  try { const r = guess(values()); return { after: asSnap(r), sale: r.sale }; } catch (e) { return { error: e.message }; }
+  try { const r = guess(values()); return { after: asSnap(r), sale: r.sale, scaled: r.scaled }; } catch (e) { return { error: e.message }; }
 });
 const box = computed(() => {
   const p = preview.value;
   if (p?.error) return { notes: [{ text: p.error, warn: true }] };
-  if (p) return changes(props.kind, id, before.value, p.after, values(), p.sale);
+  if (p) {
+    const x = changes(props.kind, id, before.value, p.after, values(), p.sale);
+    return p.scaled?.length ? { ...x, notes: [...x.notes, { text: scaledText(p.scaled) }] } : x;
+  }
   return { rows: props.kind === "cash_dividend" ? dividendRows(id, before.value) : nowRows(before.value) };
 });
 

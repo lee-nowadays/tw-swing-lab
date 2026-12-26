@@ -29,7 +29,7 @@ import NumField from "../NumField.vue";
 import NowBox from "./NowBox.vue";
 import { ask } from "../../ask.js";
 import { isUs } from "../../holdings.js";
-import { dayOf } from "../../ledger.js";
+import { dayOf, scaledText } from "../../ledger.js";
 import { ASK, changes, day, dividendRows, label, nowRows, nowText, same } from "../../record.js";
 import { buyProblem, delEntry, failText, putEntry } from "../../sell.js";
 
@@ -50,11 +50,12 @@ const body = () => ({ date: v.date, shares: split ? v.shares - base : v.shares, 
 const before = book.snap(h), was = book.logs[h.id].entries; // was：存到一半斷線、明細重讀不到時還有得算
 const preview = computed(() => {
   if (!ready.value) return null;
-  try { const r = book.tryIt({ h, entries: book.logs[h.id]?.entries || was }, { kind: "edit", id: x.id, body: body() }); return { shares: r.h.shares, cost: r.h.cost, dividends: r.dividends }; } catch (e) { return { error: e.message }; }
+  try { const r = book.tryIt({ h, entries: book.logs[h.id]?.entries || was }, { kind: "edit", id: x.id, body: body() }); return { shares: r.h.shares, cost: r.h.cost, dividends: r.dividends, scaled: r.scaled }; } catch (e) { return { error: e.message }; }
 });
 const box = computed(() => {
   const p = preview.value, cash = x.kind === "cash_dividend";
   if (p?.error) return { notes: [{ text: p.error, warn: true }] };
+  if (p?.scaled?.length) { const y = changes("edit", h.stock_id, before, p, {}); return { ...y, notes: [...y.notes, { text: scaledText(p.scaled) }] }; }
   return p ? changes(cash ? x.kind : "edit", h.stock_id, before, p, {}) : { rows: cash ? dividendRows(h.stock_id, before) : nowRows(before) };
 });
 async function run(fn, text, head) {
