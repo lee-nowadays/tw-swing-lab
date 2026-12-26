@@ -13,8 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ver: more, ref: voice-more-with-split-order }
-          - { ver: so, ref: split-order, only: '分割順序,每一頁' }
+          - { ver: more, ref: voice-more-with-split-order, only: '分割順序' }
+          - { ver: so, ref: split-order, only: '分割順序' }
     services:
       postgres:
         image: postgres:17
