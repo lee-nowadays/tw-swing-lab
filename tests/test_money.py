@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
 from twswing.web import api, backup, db, money
+from twswing.web.trading_calendar import prev_tw_day
 
 ON = "2026-01-05"
 CASH = {"bank": "甲銀行", "ccy": "TWD", "amount": 100000, "on": ON}
@@ -170,7 +171,7 @@ def test_asks_about_cash_after_trades_the_same_day(c):
     """早上填好現金、同一天記買賣：要問現金改了沒。改別家銀行不算數，要自己說改好了。"""
     hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2026-01-02"}).json()["id"]
     x = c.put("/api/money", json={"cash": [{**CASH, "on": today()}], "loans": [], "rev": 0}).json()
-    assert x["unsettled"] is None and ask(c) is None  # 第一次填的就是現在的數字；本來就有的持股不問
+    assert x["unsettled"] is None and ask(c) is None  # 本來就有的持股不問
     assert c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": today(), "shares": 10, "price": 60}).status_code == 200
     first = ask(c)
     assert first["day"] == today() and first["stocks"] == ["0050"]
@@ -219,3 +220,66 @@ def test_chart_waits_until_cash_is_settled(c):
     r = c.put("/api/money", json={"cash": [{**CASH, "amount": 99000, "on": today()}], "loans": [], "rev": 1, "settled": ask(c)["upto"]})
     assert r.json()["unsettled"] is None
     assert len(c.put("/api/money/log", json={**DAY, "rev": 2}).json()["days"]) == 1
+
+
+def ago(n):
+    """n 個交易日以前。"""
+    day = today()
+    for _ in range(n):
+        day = prev_tw_day(day, api.tw_holidays(api._engine))
+    return day
+
+
+def cash_now(c, amount=100000, **more):
+    x = c.get("/api/money").json()
+    r = c.put("/api/money", json={"cash": [{**CASH, "amount": amount, "on": today()}], "loans": [], "rev": x["rev"], **more})
+    assert r.status_code == 200, r.text
+    return r.json()["unsettled"]
+
+
+def test_bought_but_not_paid_yet(c):
+    """台股兩個交易日後才扣款：昨天買、今天照銀行餘額填現金，要問；扣完了才填的不問。"""
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2025-01-02"}).json()["id"]
+    buy = {"kind": "buy", "shares": 10, "price": 60}
+    c.post(f"/api/holdings/{hid}/entries", json={**buy, "date": ago(4)})
+    assert cash_now(c) is None
+    c.post(f"/api/holdings/{hid}/entries", json={**buy, "date": ago(1)})
+    x = ask(c)
+    assert x["stocks"] == ["0050"] and x["day"] == ago(1) and x["due"] >= today()
+    c.post("/api/money/settled", json={"upto": x["upto"]})
+    assert ask(c) is None
+    assert cash_now(c, 200000)["day"] == ago(1)  # 說過改好了，但錢還沒扣又改現金：可能是照銀行餘額填的，再問一次
+    assert cash_now(c, 150000, settled=ask(c)["upto"]) is None
+    x = c.get("/api/money").json()
+    assert c.put("/api/money", json={"cash": x["cash"], "loans": [LOAN], "rev": x["rev"]}).json()["unsettled"] is None  # 只改信貸不用再問
+
+
+def test_first_fill_right_after_buying(c):
+    c.post("/api/holdings", json={"stock_id": "2330", "shares": 1, "cost": 1000, "bought_on": ago(1), "bought": True})
+    c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 100, "bought_on": ago(5), "bought": True})
+    assert cash_now(c)["stocks"] == ["2330"]
+
+
+def test_matching_shares_asks_but_cost_only_does_not(c):
+    """只用「照券商改」把股數改多，現金一樣沒扣：也要問。只改均價、其他不是買賣的明細不問。"""
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2025-01-02"}).json()["id"]
+    assert cash_now(c) is None
+    assert c.put(f"/api/holdings/{hid}/match", json={"shares": 100, "cost": 51}).status_code == 200
+    assert ask(c) is None
+    assert c.put(f"/api/holdings/{hid}/match", json={"shares": 150, "cost": 51}).status_code == 200  # 還沒有明細的
+    x = ask(c)
+    assert x["stocks"] == ["0050"]
+    c.post("/api/money/settled", json={"upto": x["upto"]})
+    for e in ({"kind": "cash_dividend", "amount": 5}, {"kind": "stock_dividend", "shares": 3}):
+        assert c.post(f"/api/holdings/{hid}/entries", json={**e, "date": today()}).status_code == 200
+    assert ask(c) is None
+    assert c.put(f"/api/holdings/{hid}/match", json={"shares": 200, "cost": 52}).status_code == 200  # 有明細的
+    assert ask(c)["stocks"] == ["0050"]
+
+
+def test_future_time_does_not_silence_later_trades(c):
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2025-01-02"}).json()["id"]
+    cash_now(c)
+    c.post("/api/money/settled", json={"upto": "2099-01-01T00:00:00Z"})
+    c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": today(), "shares": 10, "price": 60})
+    assert ask(c)["stocks"] == ["0050"]

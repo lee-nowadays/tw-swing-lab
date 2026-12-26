@@ -14,6 +14,7 @@ test("原本多少、會變成多少，一行一個", () => {
   assert.deepEqual(show({ before: null, after: { left: 1000, monthly: 0, end: "2030-01" } }), ["還剩本金 沒有→1,000", "每月還 沒有→0", "還到 沒有→2030-01"]);
   assert.deepEqual(show({ before: { amount: 5 }, after: null }), ["金額 5→拿掉"]);
   assert.deepEqual(show({ before: { shares: 2, avg_cost: 1 }, after: { shares: 0, avg_cost: null }, realized: { pnl: 1234.5, fees: 1 } }).at(-1), "這筆賺賠 →+1,234.5");
+  assert.deepEqual(show({ before: { shares: 2, avg_cost: 1 }, after: { shares: 0, avg_cost: null } }), ["股數 2→0"]);
 });
 
 test("金額不留在手機；按的時候只送編號", async () => {

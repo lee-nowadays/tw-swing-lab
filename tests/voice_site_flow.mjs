@@ -38,7 +38,7 @@ async function look() {
   const x = wealth.wealth(holdings, data);
   await store.noteDay(holdings, data);
   const log = await store.getLog();
-  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.planLines(t.core.target)).map((l) => [l.key, l.state])),
+  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.planLines(t.core.target, false, x.owes)).map((l) => [l.key, l.state])),
     alerts: todo.riskTodos(holdings, data, t).map((a) => a.key), ask: wealth.askText(data) };
 }
 
