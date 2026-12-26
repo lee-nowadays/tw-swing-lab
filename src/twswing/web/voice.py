@@ -560,7 +560,8 @@ def undo_money(conn, m: dict) -> None:
 
 
 def undo_last_buy(conn, was: str, then: str) -> None:
-    """買新的一檔時記的「最近買進日」（資產頁提醒現金沒改用的）：後來沒有別的買進才放回去。"""
+    """買新的一檔時記的「最近買進日」（資產頁提醒現金沒改用的）：後來沒有別的買進才放回去。
+    還有別檔是同一天買的就留著：分不出那檔是買的還是本來就有的，寧可多提醒一次。"""
     e = Tx(conn)
     other = conn.execute(select(db.holdings.c.id).where(db.holdings.c.bought_on == then).limit(1)).first()
     if was != then and money.last_buy(e) == then and not other:
@@ -721,7 +722,7 @@ def confirm(body: ConfirmIn, later: BackgroundTasks):
             raise bad("準備好之後，網站上的數字又變了，這次沒有寫。請重新準備一次，再唸一遍", 409)
         conn.execute(update(voice_changes).where(v.id == r["id"]).values(status="done", done_at=time.time(), snap=snap))
     later.add_task(tell, e, r["id"], shown, r["job"].get("undo"))
-    return {"saved": True, "id": r["id"], "changes": out(shown)}
+    return {"saved": True, "id": r["id"], "changes": out(r["shown"])}
 
 
 def tell(e, rid: int, shown: list[dict], undone: int | None = None) -> None:
