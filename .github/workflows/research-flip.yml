@@ -26,6 +26,7 @@ jobs:
         include:
           - {script: research_flip/flip.py, out: research_flip/results.json}
           - {script: research_flip/check/recalc.py, out: research_flip/check/results.json}
+          - {script: research_flip/check/recalc2.py, out: research_flip/check/results2.json}
           - {script: research_flip/followup.py, out: research_flip/results_followup.json}
     steps:
       - uses: actions/checkout@v4
