@@ -379,7 +379,7 @@ def test_all_or_nothing(m):
 ])
 @pytest.mark.parametrize("with_lines", [False, True])
 def test_undo_puts_everything_back(m, changes, with_lines):
-    hid = m.hold("9991", 300, 80)
+    hid = m.hold("9991", 300, 80, "2025-12-01")
     if with_lines:
         m.c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": DAY, "shares": 100, "price": 90})
     was, r = world(), m.do(*changes)
