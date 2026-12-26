@@ -109,6 +109,7 @@ test("金額是舊的：超過一個月，或之後又記過買賣", () => {
   assert.match(staleText(D, "2026-02-06"), /有現金還是 (2026\/)?1\/5 填的；有信貸還是 (2026\/)?1\/5 填的，之後還掉的沒扣/);
   const ask = (stocks) => ({ ...D, lines: {}, unsettled: { day: "2026-01-05", stocks, upto: "x" } });
   assert.match(askText(ask(["0050", "2330"])), /1\/5 記過 0050、2330 的買賣，現金跟著改了嗎？/);
+  assert.match(askText({ unsettled: { ...ask(["0050"]).unsettled, due: "2026-01-07" } }), /錢可能 1\/7 才扣或入帳/);
   assert.match(askText(ask(["1", "2", "3", "4"])), /1、2、3 等 4 檔/);
   assert.equal(askText({ ...D, unsettled: null }), "");
   assert.equal(warnings({ holdings: H, data: ask(["0050"]), target: "00631L" })[0].key, "cash-ask"); // 同一天記的也要問，排最前面
@@ -149,4 +150,18 @@ test("存到一半斷線再按一次：網站上已經有了就不再記一筆",
   const v = read("views/MoneyView.vue"), put = v.slice(v.indexOf("async function put("), v.indexOf("function open("));
   assert.match(put, /sameData\(data\.value\[k\], change\[k\]\)\)\) return "";/);
   assert.ok(put.indexOf("fill(was)") < put.indexOf("sameData"));
+});
+
+test("記完買賣：現金那份馬上重讀，不用等重新整理", async () => {
+  const { api } = await import("../src/api.js"), { getMoney, moneyRev } = await import("../src/moneystore.js");
+  const real = globalThis.fetch, got = [];
+  globalThis.fetch = async (url, o) => { got.push(`${o.method} ${String(url).split("?")[0]}`); return new Response("{}", { status: 200, headers: { "content-type": "application/json" } }); };
+  try {
+    await getMoney(true); await getMoney();
+    const n = moneyRev.n;
+    await api.post("/holdings/1/sell", { shares: 1 });
+    await getMoney();
+    assert.deepEqual(got, ["GET /api/money", "POST /api/holdings/1/sell", "GET /api/money"]);
+    assert.equal(moneyRev.n, n + 1);
+  } finally { globalThis.fetch = real; }
 });

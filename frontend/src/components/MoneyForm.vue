@@ -7,7 +7,7 @@
     <template v-if="!loan">
       <div class="f"><span>幣別</span><div class="opts"><button v-for="[k, n] in [['TWD', '台幣'], ['USD', '美元']]" :key="k" type="button" class="opt" :aria-pressed="x.ccy === k" @click="x.ccy = k">{{ n }}</button></div></div>
       <NumField v-model="x.amount" label="金額" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.amount) }}{{ x.ccy === "USD" ? "美元" : "元" }}</template></NumField>
-      <p class="muted">其他外幣先算成台幣再填。</p>
+      <p class="muted">剛買賣的股票，錢要兩個交易日後才扣或入帳，先自己加減。其他外幣先算成台幣再填。</p>
     </template>
     <template v-else>
       <NumField v-model="x.left" label="還剩多少本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>

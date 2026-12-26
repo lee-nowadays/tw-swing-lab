@@ -116,7 +116,7 @@ export function askText(d) {
   const a = d?.unsettled;
   if (!a) return "";
   const some = a.stocks.slice(0, 3).join("、") + (a.stocks.length > 3 ? ` 等 ${a.stocks.length} 檔` : "");
-  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？沒改的話，淨資產和曝險都不準`;
+  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？${a.due ? `錢可能 ${shortDay(a.due)} 才扣或入帳，照銀行餘額填的話，要先自己加減` : "沒改的話，淨資產和曝險都不準"}`;
 }
 
 // 填的日子太舊：在線內也不能太放心
