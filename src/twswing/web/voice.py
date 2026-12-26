@@ -72,6 +72,7 @@ def site():
 
 STOCK_KINDS = ("buy", "sell", "match", "cash_dividend", "stock_dividend", "have")
 MONEY_KINDS = ("cash", "loan")
+TOTALS = ("shares", "amount", "left")  # before、after 裡面會影響總資產的
 # 每一種：一定要有的、可以有的
 FIELDS = {
     "buy": ({"stock", "shares", "price"}, {"date"}),
@@ -608,6 +609,14 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     conn.execute(update(voice_changes).where(voice_changes.c.id == target).values(status="undone"))
     shown = [{"kind": x["kind"], "what": f"復原：{x['what']}", "brief": f"復原：{x['brief']}", "before": x["after"], "after": x["before"], "warnings": []}
              for x in reversed(r["shown"])]
+    # 淨資產的變化圖：寫錯到復原之間記的總數是用錯的數字算的，一起拿掉（配息這種不影響總數的不用）
+    since = datetime.fromtimestamp(r["done_at"], TAIPEI).date().isoformat()
+    wrong = [d["day"] for d in money.log(Tx(conn)) if d["day"] >= since]
+    if wrong and any(x["before"] is None or x["after"] is None or {k: v for k, v in x["before"].items() if k in TOTALS} != {k: v for k, v in x["after"].items() if k in TOTALS}
+                     for x in shown):
+        money.forget_since(Tx(conn), since)
+        if wrong != [today()]:  # 只有今天的話，下次打開網站就會重記，不用說
+            shown[0]["warnings"].append(f"淨資產變化圖從 {since} 起的 {len(wrong)} 筆是用這筆記錯的數字算的，會一起拿掉，拿掉就找不回來")
     return {"undo": target}, shown, None
 
 
@@ -615,6 +624,8 @@ def run(conn, job: dict):
     token = IN_TX.set(Tx(conn))
     try:
         job, shown, snap = run_undo(conn, job["undo"]) if "undo" in job else run_changes(conn, job["changes"])
+    except money.Stale:  # 第一次填、兩邊同時存：那一列剛剛才有，鎖不到
+        raise bad("剛剛有別的地方也在改現金或信貸，這次沒有寫。請重新準備一次", 409) from None
     finally:
         IN_TX.reset(token)
     return job, json.loads(json.dumps(shown)), snap

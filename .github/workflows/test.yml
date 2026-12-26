@@ -61,7 +61,7 @@ jobs:
       - name: 用講的記一筆，在 Postgres 上再跑一次
         env:
           TEST_PG_URL: postgresql://postgres:only-for-tests@localhost:5432/postgres
-        run: python -m pytest -q tests/test_voice.py tests/test_voice_site.py
+        run: python -m pytest -q tests/test_voice.py tests/test_voice_site.py tests/test_money.py
 
   # 網頁：單元測試，再實際建置一次（和 Cloudflare Pages 上線用的一樣）。有幾個測試會讀 src/ 和 docs/，所以整個 repo 都要在
   frontend:
