@@ -33,9 +33,9 @@ async function look() {
   const { api, store, wealth, todo } = page, today = taipei();
   const [holdings, data, t] = [await api.api.getNow("/holdings"), await store.getMoney(true), await api.api.getNow("/today")];
   const x = wealth.wealth(holdings, data);
-  if (store.noteDay) await store.noteDay(holdings, data);
-  const log = store.getLog ? await store.getLog() : [];
-  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines).map((l) => [l.key, l.state])),
+  await store.noteDay(holdings, data);
+  const log = await store.getLog();
+  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.planLines(t.core.target)).map((l) => [l.key, l.state])),
     alerts: todo.riskTodos(holdings, data, t).map((a) => a.key), stale: wealth.staleText(data, today) };
 }
 
@@ -62,14 +62,11 @@ test("以前就連上的：照樣讀得到持倉，沒有記帳的工具，也�
 test("從零開始用講的登記：資產頁和今天頁的數字都對", async () => {
   await say({ kind: "have", stock: "0050", shares: 1000, price: 80, date: DAY }, { kind: "cash", bank: "甲銀行", amount: 100000, new: true },
     { kind: "cash", bank: "乙銀行", ccy: "USD", amount: 1000, new: true }, { kind: "loan", bank: "丙銀行", amount: 60000, rate: 3, monthly: 5000, end: "2029-05", new: true });
-  // 風險線在網站上設（或網站照策略給的）；用網頁自己的存檔
-  const now = await page.store.getMoney(true);
-  await page.store.saveMoney(now, { lines: { ...now.lines, exposure_max: 80, cash_min: 40, months_min: 12 } });
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.debt, s.x.net, s.x.exposure], [100000, 130000, 60000, 170000, 100000]);
-  assert.deepEqual(s.lines, { exposure_max: "ok", cash_min: "ok", months_min: "ok" });
+  assert.deepEqual(s.lines, { exposure_max: "ok", cash_min: "unset", months_min: "ok" }); // 照策略訂的：現在保守，上限 100%
   assert.deepEqual([s.alerts, s.stale], [[], ""]);
-  if (s.today) assert.deepEqual([s.today.tw, s.today.cash, s.today.debt, s.today.exposure], [100000, 130000, 60000, 100000]);
+  assert.deepEqual([s.today.tw, s.today.cash, s.today.debt, s.today.exposure], [100000, 130000, 60000, 100000]);
 });
 
 test("用講的買正二、同時扣現金：曝險、提醒、今天那一筆都跟著變；復原後兩邊一樣", async () => {
@@ -78,10 +75,10 @@ test("用講的買正二、同時扣現金：曝險、提醒、今天那一筆�
     { kind: "cash", bank: "甲", delta: -50000 });
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.net, s.x.exposure], [150000, 80000, 170000, 200000]);
-  assert.deepEqual([s.lines.exposure_max, s.lines.cash_min], ["over", "over"]);
-  assert.deepEqual(s.alerts, ["line-exposure_max", "line-cash_min", "rule-off"]); // 規則現在拿 0050
+  assert.equal(s.lines.exposure_max, "over"); // 117.6%
+  assert.deepEqual(s.alerts, ["line-exposure_max", "rule-off"]); // 規則現在拿 0050
   assert.equal(s.stale, ""); // 現金一起改了，不會說現金沒更新
-  if (s.today) assert.deepEqual([s.today.tw, s.today.cash, s.today.exposure], [150000, 80000, 200000]);
+  assert.deepEqual([s.today.tw, s.today.cash, s.today.exposure], [150000, 80000, 200000]);
   await undo(id);
   const back = await look();
   const plain = ({ data, ...x }) => ({ ...x, data: { ...data, rev: 0 } }); // 版本號會往前，內容要一樣
@@ -105,9 +102,9 @@ test("只講買賣、沒講現金：資產頁會說現金還沒改；補講現�
 
 test("用講的賣掉一部分、改信貸：網站的股數、賣出紀錄、夠付幾個月都對", async () => {
   const id = await say({ kind: "sell", stock: "0050", shares: 400, price: 100, date: DAY }, { kind: "cash", bank: "甲銀行", delta: 40000 },
-    { kind: "loan", bank: "丙", amount: 200000, monthly: 20000 });
+    { kind: "loan", bank: "丙", amount: 200000, monthly: 40000 });
   const s = await look(), trades = await page.api.api.getNow("/trades");
-  assert.deepEqual([s.holdings[0].shares, s.x.cash, s.x.debt, s.x.months], [600, 170000, 200000, 8.5]);
+  assert.deepEqual([s.holdings[0].shares, s.x.cash, s.x.debt, s.x.months], [600, 170000, 200000, 4.25]);
   assert.equal(s.lines.months_min, "over");
   assert.equal(trades.length, 1);
   await undo(id);
@@ -149,11 +146,14 @@ test("不同家的改動不互相影響：網站改了別家之後，用講的�
   assert.deepEqual((await page.store.getMoney(true)).cash.map((c) => c.amount), [6000, 777]);
 });
 
-test("用講的改金額，風險線和其他設定一個都不少", async () => {
+test("用講的改金額，你自己改過的風險線和其他設定一個都不少", async () => {
+  const now0 = await page.store.getMoney(true);
+  await page.store.saveMoney(now0, { lines: { ...now0.lines, exposure_max: 90 } });
   const { cash: a, rev: r1, ...was } = await page.store.getMoney(true);
   await say({ kind: "cash", bank: "甲銀行", amount: 6001 });
   const { cash: b, rev: r2, ...now } = await page.store.getMoney(true);
   assert.deepEqual(now, was);
+  assert.deepEqual(now.lines, { exposure_max: 90, cash_min: null, months_min: null }); // 沒改過的留空＝照策略
   assert.ok(r2 > r1);
 });
 

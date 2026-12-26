@@ -1,7 +1,7 @@
 // 第七輪網站審查的前端判斷，全部是純函式（不 import api.js、不碰畫面），用 node --test 測。
 // .vue 只呼叫這裡，判斷不寫在 .vue 裡（.vue 本機沒辦法 build、沒辦法測）。
 //
-// 協調者裁定（12/21）：網站不對使用者的真錢做任何買賣或比例建議。
+// 協調者裁定（12/21）：網站不對使用者的真錢做任何買賣或比例建議。使用者 12/26 放寬一塊：資產頁的風險線由網站照策略直接訂（wealth.js planLines），買賣照舊不說。
 // - 登記的 0050／00631L 不出任何買賣卡（規則轉出場、換檔回滾、0050 缺口分批買、1 月調回都不出）；
 //   改成一塊「ETF 換檔規則現在的狀態」資訊卡（etfRuleCard）。今天頁的賣出卡和買進卡最後都經過 dropRealMoneyEtf。
 // - 持倉沒登記完（只看台股，ETF＋個股）：先登記，不出買單；按「台股都登記完了」之前都算沒登記完。
@@ -14,7 +14,7 @@
 export const HEADER_SHORT = "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。";
 // 以下三句和 config/site_notice.json 的 decisions 一字不差（site.test.js 核對）
 export const FALLBACK_HEADER = "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。";
-export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣或比例建議；模擬裡的停損線，你的真錢都沒有設。";
+export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險線是照規則幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
 export const FALLBACK_A3 = "這題管的是你的真錢，我們沒有替你答，等你回來。";
 
 // API 帶的 decisions（siteinfo.site_texts）→ 畫面用的；讀不到（舊後端、設定檔壞掉）就用內建的頁首、第 1 題、真錢三句
@@ -227,7 +227,7 @@ export function planInfo(plan, names = {}, planNote = null) {
     legacy,
     parts: parts.filter((p) => p.share > 0),
     current: `網站算數字用的配法：${name}${legacy ? "（你之前在網站選的）" : ""}。`,
-    later: "這只是網站算數字用的假設，不是給你真錢的比例建議；比例 1 月由你選。",
+    later: "這是網站算數字用的假設，資產頁的曝險上限也照它算；不是叫你照這個比例買，比例 1 月由你選。",
     legacyNote: legacy && planNote !== LEGACY_SEEN
       ? `你之前在網站選的配法是「${name}」。這個選項已經拿掉；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
       : "",

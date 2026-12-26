@@ -1,4 +1,4 @@
-<!-- 資產（使用者 12/26）：台股、美股、各家銀行的現金、信貸放在一起，算淨資產和實際曝險，再和你自己設的風險線、規則的狀態比。
+<!-- 資產（使用者 12/26）：台股、美股、各家銀行的現金、信貸放在一起，算淨資產和實際曝險，再和照策略訂的風險線、規則的狀態比。
      只講事實，不說該買賣什麼；金額自己填，不連銀行。 -->
 <template>
   <MeTabs />
@@ -57,20 +57,24 @@
     <p class="muted foot">自己填，不連銀行，也不用填帳號。金額只存在這個要登入的網站，沒有放進每天的備份。</p>
 
     <section class="card">
-      <h3>我的風險線</h3>
-      <p class="muted">數字你自己定，超過了今天頁也會提醒。不填就不比。</p>
-      <form class="setlines" @submit.prevent="saveLines">
-        <div v-for="l in checks" :key="l.key" class="setline">
-          <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
-          <div class="is"><span v-if="l.wait" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b></template>
-            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span></div>
-          <div class="more">
-            <p v-if="roomText(w, l)" class="small" :class="l.state === 'over' ? 'warn' : 'muted'">{{ roomText(w, l) }}</p>
-            <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p>
-            <p v-if="l.key === 'cash_min' && form.cash_min > 0 && w.owes" class="muted small">借來的錢也算在現金裡</p></div>
-        </div>
+      <h3>風險線</h3>
+      <p class="muted">照策略訂好的，拿來對照，不是叫你買賣。在線內不代表安全，這裡也沒有停損線。</p>
+      <div v-for="l in checks" :key="l.key" class="setline">
+        <div class="rowhead"><span>{{ l.name }}</span><b class="num">{{ l.limit == null ? (l.state === "wait" ? "—" : "不訂") : `${N(l.limit, 1)}${l.key === "months_min" ? " 個月" : "%"}` }}</b></div>
+        <p v-if="l.limit != null || l.state === 'wait'"><span v-if="l.wait || l.state === 'na'" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
+          <span :class="l.state === 'over' ? 'warn' : 'muted'">{{ l.state === "ok" ? "，在線內" : l.key === "exposure_max" ? "，超過" : "，不夠" }}</span></template></p>
+        <p v-if="roomText(w, l)" class="small" :class="l.state === 'over' ? 'warn' : 'muted'">{{ roomText(w, l) }}</p>
+        <p v-if="l.mine" class="muted small">這是你改的{{ plan[l.key] ? `，照策略是 ${plan[l.key]}${l.key === "months_min" ? " 個月" : "%"}` : "" }}。</p>
+        <details><summary>為什麼是這個數字</summary>
+          <p v-for="t in planWhy(l.key, target, plan)" :key="t" class="muted small">{{ t }}</p>
+          <p v-if="l.key === 'exposure_max' && l.limit" class="muted small">{{ lineMeans(l.limit) }}。</p>
+          <p v-if="l.key !== 'exposure_max' && w.owes" class="muted small">借來的錢也算在現金裡。</p></details>
+      </div>
+      <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
+      <form v-else class="setlines" @submit.prevent="saveLines">
+        <NumField v-for="l in checks" :key="l.key" v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" :placeholder="plan[l.key] ? `空白就照策略：${plan[l.key]}` : '空白就不訂'" :max="MAX[l.key]" />
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
-        <div v-if="changed" class="acts"><NButton type="primary" attr-type="submit" :loading="busy">存風險線</NButton><span class="warn small">改了還沒存</span></div>
+        <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒存</span></div>
       </form>
     </section>
 
@@ -100,7 +104,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { NButton, useDialog } from "naive-ui";
 import "../components/holdings/holdings.css";
 import Loading from "../components/Loading.vue";
@@ -118,9 +122,9 @@ import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
-import { dropDay, getLog, getMoney, noteDay, saveMoney } from "../moneystore.js";
+import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, crash, isOld, lineMeans, lines, linesText, missingText, monthText, parts, pctText, roomText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
+import { DROPS, crash, isOld, lineMeans, lines, linesText, missingText, monthText, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
@@ -144,6 +148,18 @@ async function load() {
   record();
 }
 onMounted(load);
+// 剛在別的 App 用講的記完、切回來：安靜地重讀一次。正在填的時候不換，存的時候版本不對會擋下來
+async function peek() {
+  if (document.visibilityState !== "visible" || !data.value || edit.value || edits.value || busy.value) return;
+  const [m, h] = await Promise.allSettled([getMoney(true), api.getNow("/holdings")]);
+  if (m.status !== "fulfilled" || h.status !== "fulfilled" || edit.value || edits.value || busy.value) return;
+  if (m.value.rev === data.value.rev && sameData(h.value, holdings.value)) return;
+  holdings.value = h.value; data.value = m.value;
+  moneyRev.n += 1; // 紅點跟著重算
+  fill(); record();
+}
+onMounted(() => document.addEventListener("visibilitychange", peek));
+onUnmounted(() => document.removeEventListener("visibilitychange", peek));
 
 // 淨資產的變化：先記今天這筆，再把整份讀回來畫；讀不到只有這一塊說讀不到
 const log = ref(null), logErr = ref(""), why = computed(() => dayRow(w.value, data.value, today).why || "");
@@ -159,7 +175,7 @@ async function drop(day) {
 const target = computed(() => now.value?.core?.target ?? now.value?.detail?.etf_target ?? null);
 const w = computed(() => wealth(holdings.value, data.value)), alloc = computed(() => parts(w.value)), missing = computed(() => missingText(w.value));
 const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKnown && "信貸"].filter(Boolean).join("和"));
-const checks = computed(() => lines(w.value, data.value.lines)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
+const plan = computed(() => planLines(target.value, flip.value)), checks = computed(() => lines(w.value, data.value.lines, plan.value)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
 const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
 const rule = computed(() => ruleMatch(holdings.value, target.value, flip.value ? now.value.date : ""));
 const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value }));
@@ -219,10 +235,12 @@ async function none(kind) { const bad = await put({ [kind]: [] }); fillErr.value
 async function saveLines() {
   lineErr.value = "";
   const v = { ...form };
-  if (Object.values(v).some((x) => Number.isNaN(x) || x === 0)) { lineErr.value = "數字要大於 0；不想設就清空"; return; }
+  if (Object.values(v).some((x) => Number.isNaN(x) || x === 0)) { lineErr.value = "數字要大於 0；要照策略就清空"; return; }
   lineErr.value = await put({ lines: v });
-  if (!lineErr.value) fill();
+  if (!lineErr.value) { fill(); edits.value = false; }
 }
+const edits = ref(false);
+function noEdits() { lineErr.value = ""; fill(); edits.value = false; }
 trackEditing(() => !!edit.value || (!!data.value && changed.value));
 </script>
 
@@ -249,8 +267,8 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .wealth .foot { margin: -4px 4px 12px; }
 .wealth .all { margin: -4px 4px 12px; }
 .setlines { display: grid; gap: 14px; }
-.setline { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: 4px 14px; align-items: end; }
-.setline > .is { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 10px; }
-.setline > .more { grid-column: 1 / -1; }
+.setline { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+.setline summary { color: var(--accent); font-size: var(--fs-small); min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.setline details p { margin-bottom: 6px; max-width: 60em; }
 .setlines .n-button { min-width: 140px; }
 </style>

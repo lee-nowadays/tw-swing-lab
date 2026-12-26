@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bankProblem, crash, isOld, lineMeans, lines, linesText, loanGuess, missingText, parseMonth, parts, pctText, roomText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
+import { bankProblem, crash, isOld, lineMeans, lines, linesText, loanGuess, missingText, parseMonth, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
 import { changeText, dayRow, netOf, series } from "../src/wealthlog.js";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
@@ -43,8 +43,8 @@ test("風險線：沒設不比，超過才提醒，剛好等於不算超過", ()
   assert.deepEqual(by({ exposure_max: 195, cash_min: 30, months_min: 26 }), { exposure_max: "ok", cash_min: "ok", months_min: "ok" });
   assert.deepEqual(by({ exposure_max: 120, cash_min: 40, months_min: 30 }), { exposure_max: "over", cash_min: "over", months_min: "over" });
   const t = lines(w, { exposure_max: 120, cash_min: 40, months_min: 30 }).map((l) => l.text);
-  assert.deepEqual(t, ["實際曝險是淨資產的 195%，超過你設的上限 120%", "現金占總資產 36.1%，低於你設的 40%", "現金夠付 26 個月的信貸，低於你設的 30 個月"]);
-  assert.equal(lineMeans(120), "設 120%：大盤跌 30%，淨資產大約少 36%");
+  assert.deepEqual(t, ["實際曝險是淨資產的 195%，超過你改的上限 120%", "現金占總資產 36.1%，低於你改的 40%", "現金夠付 26 個月的信貸，低於你改的 30 個月"]);
+  assert.equal(lineMeans(120), "押到 120%：大盤跌 30%，淨資產大約少 36%");
 });
 
 test("還沒填、讀不到匯率、沒填月付：不比，也說缺什麼", () => {
@@ -64,7 +64,7 @@ test("負債比資產多：有設上限就提醒，不會除出怪數字", () =>
   assert.equal(w.ratio, null);
   const l = lines(w, { exposure_max: 500 })[0];
   assert.equal(l.state, "over");
-  assert.match(l.text, /淨資產是負的，還有 NT\$390,000 跟著大盤漲跌，超過你設的曝險上限 500%/);
+  assert.match(l.text, /淨資產是負的，還有 NT\$390,000 跟著大盤漲跌，超過你改的上限 500%/);
   assert.equal(crash(w, 0.1).share, null);
 });
 
@@ -87,9 +87,8 @@ test("有股票沒算進去：不能說在線內，設了線的要說這次沒�
   const w = warnings({ holdings: h, data: d, target: "0050" });
   assert.equal(w[0].text, "2 條風險線這次沒比：00631L 還沒有收盤價，先不比");
   assert.deepEqual(lines(wealth([H[0], { ...H[1], split: { up: 22 } }], d), d.lines).map((l) => l.state), ["wait", "wait", "unset"]);
-  assert.deepEqual(warnings({ holdings: h, data: { ...D, lines: {} }, target: null }), []); // 沒設線就不吵
-  assert.match(linesText(lines(wealth(H, D), { exposure_max: 120, cash_min: 10 })), /你設的 2 條風險線：1 條超過、1 條在線內/);
-  assert.equal(linesText(lines(wealth(H, D), {})), "還沒設風險線");
+  assert.match(linesText(lines(wealth(H, D), { exposure_max: 120, cash_min: 10 })), /^2 條風險線：1 條超過、1 條在線內/);
+  assert.equal(linesText(lines(wealth(H, D), {})), "沒有風險線可以比");
 });
 
 test("股票缺價不影響「現金夠付幾個月」；美元現金沒匯率才影響", () => {
@@ -200,4 +199,34 @@ test("淨資產的變化：沒記的日子留空，跟大約一個月前比，�
   assert.match(changeText(days.slice(0, 2)).head, /1\/1 多 NT\$20/);
   assert.match(changeText(days, "2026-02-09").head, /^2\/5 比 1\/4 多/);
   assert.deepEqual(series([]).v, []);
+});
+
+test("風險線照策略訂：保守 100%、積極 150%，剛換那天還用換之前的；付信貸 6 個月；現金占比不訂", () => {
+  const d = { ...D, lines: {} }, w = wealth(H, d), at = (t, flip) => lines(w, {}, planLines(t, flip));
+  assert.deepEqual(at("0050").map((l) => [l.limit, l.state, l.mine]), [[100, "over", false], [null, "unset", false], [6, "ok", false]]);
+  assert.deepEqual(at("00631L").map((l) => [l.limit, l.state]), [[150, "ok"], [null, "unset"], [6, "ok"]]);
+  assert.equal(at("0050", true)[0].limit, 150);
+  assert.match(planWhy("exposure_max", "0050", planLines("0050", true))[0], /下一個交易日上限再改成 100%/);
+  assert.equal(at("0050")[0].text, "實際曝險是淨資產的 130%，超過照策略訂的上限 100%");
+  assert.deepEqual(at(null).map((l) => l.state), ["wait", "unset", "ok"]); // 讀不到規則：不拿舊的來比
+  assert.match(at(null)[0].nowText, /讀不到 ETF 換檔規則/);
+  // 你自己改過的優先
+  const own = lines(w, { exposure_max: 140, cash_min: 10 }, planLines("0050"));
+  assert.deepEqual(own.map((l) => [l.limit, l.mine, l.state]), [[140, true, "ok"], [10, true, "ok"], [6, false, "ok"]]);
+  assert.match(roomText(w, at("00631L")[0]), /^$|規則沒換的話|都還在線內/);
+});
+
+test("風險線的理由：數字和研究結果一樣，不寫保證、不叫人買賣", () => {
+  const p = JSON.parse(readFileSync(new URL("../../results/allocations.json", import.meta.url), "utf-8")).plans, t = (x) => (Math.abs(x) * 100).toFixed(1);
+  const all = ["0050", "00631L", null].flatMap((k) => ["exposure_max", "cash_min", "months_min"].flatMap((n) => planWhy(n, k, planLines(k)))).join("");
+  for (const x of [p.half.all.cagr, p.half.all.max_drawdown, p.all.all.cagr, p.all.all.max_drawdown]) assert.ok(all.includes(`${t(x)}%`), t(x));
+  assert.match(all, /不保證以後/);
+  assert.doesNotMatch(all, /建議|應該|該賣|該買|要賣|要買|安全/);
+});
+
+test("還沒填現金和信貸的人，不每天提醒他來填；填了一半才說缺什麼", () => {
+  const go = (d) => warnings({ holdings: [H[0]], data: { ...D, lines: {}, ...d }, target: "0050" }).map((x) => x.text);
+  assert.deepEqual(go({ cash: null, loans: null }), []);
+  assert.match(go({ loans: null })[0], /2 條風險線這次沒比：先填信貸/);
+  assert.match(linesText(lines(wealth(H, { ...D, cash: null, loans: null }), {}, planLines("0050"))), /^風險線還沒比：先填現金才能比$/);
 });

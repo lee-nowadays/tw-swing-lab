@@ -403,6 +403,33 @@ def test_undo_cash_keeps_other_banks(m):
     assert [c["amount"] for c in m.c.get("/api/money").json()["cash"]] == [100000, 60, 7000]
 
 
+def test_undo_drops_the_wrong_days_from_the_chart(m, monkeypatch):
+    """淨資產變化圖：記錯到復原之間的那幾天拿掉，之前的留著；而且先說清楚。不影響總數的（配息）不動。"""
+    m.hold("9991", 300, 80)
+    now = voice.today()
+    days = lambda: [d["day"] for d in m.c.get("/api/money/log").json()["days"]]  # noqa: E731
+    body = lambda: money.DayIn(tw=1, us=0, cash=1, debt=0, exposure=1, rev=money.saved(api._engine)["rev"])  # noqa: E731
+    div = m.do({"kind": "cash_dividend", "stock": "9991", "amount": 5, "date": DAY})["id"]
+    bad = m.do({"kind": "cash", "bank": "乙", "amount": 1})["id"]
+    for d in ("2026-01-01", now, "2099-01-01"):
+        money.note_day(api._engine, d, body())
+    m.undo(div)
+    assert days() == ["2026-01-01", now, "2099-01-01"]
+    p = m.c.post("/api/voice/prepare-undo", json={"id": bad, "areas": BOTH}).json()
+    assert f"從 {now} 起的 2 筆" in "".join(p["changes"][0]["warnings"]) and len(days()) == 3  # 還沒說對，什麼都沒動
+    m.yes(p["code"])
+    assert days() == ["2026-01-01"]
+
+
+def test_first_save_at_the_same_moment(s, monkeypatch):
+    """第一次填、網站剛好也在存：說沒有寫，不是當掉。"""
+    def late(e, body):
+        raise money.Stale
+    p = s.ask({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})
+    monkeypatch.setattr(money, "write", late)
+    assert "沒有寫" in s.yes(p["code"], 409)
+
+
 def test_confirm_after_undo_does_not_write_again(s):
     s.hold("9991", 300, 80)
     p = s.ask(BUY)

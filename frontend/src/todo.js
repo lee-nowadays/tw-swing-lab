@@ -16,7 +16,7 @@ export function getForward(fresh = false) {
 
 // 後端在睡時持倉先用上次存的，金額沒有存在手機上：這時最多等 4 秒，不讓整張卡卡住（醒來後 api-fresh 會重算）
 const soon = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => { if (live.waking) ok(null); }, 4000))]);
-// 超過你自己設的風險線、和 ETF 換檔規則不一樣（資產頁同一套）；今天頁也用這個
+// 超過風險線、和 ETF 換檔規則不一樣（資產頁同一套）；今天頁也用這個
 export const riskTodos = (holdings, data, today) => warnings({ holdings, data, target: today?.core?.target ?? today?.detail?.etf_target ?? null,
   date: today?.date, flip: !!today?.date && (today?.core?.switches_30d || []).at(-1)?.date === today.date });
 
