@@ -1,0 +1,992 @@
+{
+  "registration_branch": "forward-registration",
+  "registered_at": "2026-12-26T11:10:59+08:00",
+  "spec_sha256": {
+    "docs/r6/spec-v3.md": "4ac492b053449bd4a8700a9f6a8de2de8a7e6c4b2ce7b3f540c1737dae5f1479",
+    "docs/r6/spec-v3-addendum.md": "28b950dfbac1e14b5e2a6bd937f0e0b28926e52ec8ddfdfd00091a6c59d5d593"
+  },
+  "plain_page": {
+    "file": "docs/r6/rules-plain.md",
+    "sha256": "3f5f4c2eaa3e9a5d1f9779bc0d523f4edea0e8a54b5b3776b204ccdf32552924",
+    "note": "登記前給使用者看的白話版；和規格不一樣的地方以規格為準"
+  },
+  "known_market_cutoff": {
+    "tw": "2026-12-24",
+    "us": "2026-12-24",
+    "forward_days_elapsed": {
+      "tw": 4,
+      "us": 4
+    },
+    "note": "登記 commit 當下最後已收盤交易日；這段行情登記時已公開"
+  },
+  "local_data_through": {
+    "tw": "2026-12-16",
+    "us": "2026-12-15",
+    "us_note": "us_prices.csv 沒有 QQQ、QLD（只有 TSM、指數）；價格檔 sha 1 月下載時記",
+    "note": "這是 repo 裡那份小資料的截止日（12/16 停止更新），不是登記時已知的行情；已知的行情看 known_market_cutoff"
+  },
+  "known_state": {
+    "label": "粗估；資料只到 12-16、不得算 T0 之後",
+    "source": "本機 data/market/prices.csv、corporate_actions.csv（到 2026-12-16）",
+    "method": "R 同一支重放器（forward_replay.run_tw_replay：T0 commit 的設定快照直建、PAPER_COSTS、R5 修正全開、逐日 ctx_for、除權息入帳）從 2016-08-29 收盤現金跑「全部跟規則」帳戶和一直拿 0050；excess_roll6＝(規則淨值(m)/規則淨值(m₆)−1)−(0050 淨值(m)/0050 淨值(m₆)−1)；從高點跌幅＝收盤淨值÷起跑以來最高−1",
+    "etf_rule_excess_roll6": {
+      "2026-11-30": -0.21986843544721146,
+      "m6": "2026-05-29",
+      "rule_ret_6m": -0.2887662599860997,
+      "hold0050_ret_6m": -0.06889782453888826,
+      "cutoff_month": "無法算（本機資料到 2026-12-16；不得為此下載 12 月資料，L5）"
+    },
+    "drawdown_from_peak": {
+      "rule": {
+        "2026-11-30": -0.3727785301449609,
+        "2026-12-16": -0.4399922413588274
+      },
+      "hold0050": {
+        "2026-11-30": -0.15510925163553824,
+        "2026-12-16": -0.23741211985031363
+      },
+      "peak_since": "2016-08-29"
+    }
+  },
+  "experiments": {
+    "breakout": {
+      "market": "tw",
+      "currency": "TWD",
+      "trade_def": "U1 metrics.trade：買進成交到全部賣出成交",
+      "t0": "2026-12-18",
+      "capital_twd": 1000000,
+      "costs": {
+        "commission_rate": 0.001425,
+        "commission_discount": 1.0,
+        "min_commission": 20,
+        "stock_tax": 0.003,
+        "etf_tax": 0.001,
+        "slippage": 0.001,
+        "odd_lot_extra": 0.002,
+        "board_lot": 1000,
+        "odd_lot_separate_order": true
+      },
+      "engine_fixes": {
+        "delist_exit": true,
+        "ma_traded_days": true,
+        "cash_floor": true
+      },
+      "etf_type": false,
+      "e9_type": "non_etf",
+      "kind": "paper",
+      "t_end": "2027-12-17",
+      "months": 12,
+      "benchmarks": [
+        "0050"
+      ],
+      "ledger": "核心加衛星「個股」那份（30%、最多 5 檔）"
+    },
+    "core_satellite": {
+      "market": "tw",
+      "currency": "TWD",
+      "trade_def": "U1 metrics.trade：買進成交到全部賣出成交",
+      "t0": "2026-12-18",
+      "capital_twd": 1000000,
+      "costs": {
+        "commission_rate": 0.001425,
+        "commission_discount": 1.0,
+        "min_commission": 20,
+        "stock_tax": 0.003,
+        "etf_tax": 0.001,
+        "slippage": 0.001,
+        "odd_lot_extra": 0.002,
+        "board_lot": 1000,
+        "odd_lot_separate_order": true
+      },
+      "engine_fixes": {
+        "delist_exit": true,
+        "ma_traded_days": true,
+        "cash_floor": true
+      },
+      "etf_type": false,
+      "e9_type": "non_etf",
+      "kind": "paper",
+      "t_end": "2027-12-17",
+      "months": 12,
+      "benchmarks": [
+        "0050",
+        "comp"
+      ],
+      "linked_to": "breakout",
+      "core_weight": 0.7,
+      "ledger": "整個帳戶；交易只算個股那份",
+      "comp": "nav_comp＝0.7·nav_all/nav_all(T0)＋0.3·nav_0050/nav_0050(T0)（rebalance＝none，不再平衡）"
+    },
+    "qld_vol": {
+      "market": "us",
+      "currency": "USD",
+      "trade_def": "部位 0→>0→0 為一筆",
+      "t0": "2026-12-18",
+      "capital_twd": 1000000,
+      "costs": {
+        "commission_rate": 0.0025,
+        "min_commission_usd": 15.0,
+        "slippage": 0.0005,
+        "fx": 0.001,
+        "dividend_withholding": 0.3,
+        "cash_interest_share": 0.7
+      },
+      "units": "whole",
+      "rf_max_gap_trading_days": 5,
+      "costs_report_only": {
+        "e4": {
+          "commission_rate": 0.002,
+          "min_commission_usd": 0.0,
+          "slippage": 0.0,
+          "fx": 0.001,
+          "dividend_withholding": 0.3,
+          "cash_interest_share": 0.7
+        },
+        "site": {
+          "commission_rate": 0.0005,
+          "min_commission_usd": 0.0,
+          "slippage": 0.0,
+          "fx": 0.001,
+          "dividend_withholding": 0.3,
+          "cash_interest_share": 0.7
+        },
+        "note": "e4＝E4 美股每邊 0.2%（全放手續費率、無最低、不另加滑價）；site＝U1 costs.site（網站 us_backtest 口徑）；兩組都只報告，判定用 costs（U1 base）"
+      },
+      "etf_type": false,
+      "e9_type": "etf",
+      "kind": "paper",
+      "costs_note": "判定用 costs（U1 base）；costs_report_only 的 e4、site 只報告，登記時寫死",
+      "t_end": "2027-06-17",
+      "months": 6,
+      "benchmarks": [
+        "QQQ"
+      ],
+      "report_only": [
+        "0050（台幣）",
+        "vs qqq_200ma"
+      ]
+    },
+    "etf": {
+      "market": "tw",
+      "currency": "TWD",
+      "trade_def": "U1 metrics.trade：買進成交到全部賣出成交",
+      "t0": "2026-12-18",
+      "capital_twd": 1000000,
+      "costs": {
+        "commission_rate": 0.001425,
+        "commission_discount": 1.0,
+        "min_commission": 20,
+        "stock_tax": 0.003,
+        "etf_tax": 0.001,
+        "slippage": 0.001,
+        "odd_lot_extra": 0.002,
+        "board_lot": 1000,
+        "odd_lot_separate_order": true
+      },
+      "engine_fixes": {
+        "delist_exit": true,
+        "ma_traded_days": true,
+        "cash_floor": true
+      },
+      "etf_type": true,
+      "e9_type": "etf",
+      "kind": "live",
+      "single_live": true,
+      "t_end": "2027-06-18",
+      "benchmarks": [
+        "0050"
+      ],
+      "ledger": "「全部跟規則」帳戶重放",
+      "note": "每個月底看落後條件，碰到只報告；kind＝live 是規則的狀態，不代表使用者的持股"
+    },
+    "qqq_200ma": {
+      "market": "us",
+      "currency": "USD",
+      "trade_def": "部位 0→>0→0 為一筆",
+      "t0": "2026-12-18",
+      "capital_twd": 1000000,
+      "costs": {
+        "commission_rate": 0.0025,
+        "min_commission_usd": 15.0,
+        "slippage": 0.0005,
+        "fx": 0.001,
+        "dividend_withholding": 0.3,
+        "cash_interest_share": 0.7
+      },
+      "units": "whole",
+      "rf_max_gap_trading_days": 5,
+      "costs_report_only": {
+        "e4": {
+          "commission_rate": 0.002,
+          "min_commission_usd": 0.0,
+          "slippage": 0.0,
+          "fx": 0.001,
+          "dividend_withholding": 0.3,
+          "cash_interest_share": 0.7
+        },
+        "site": {
+          "commission_rate": 0.0005,
+          "min_commission_usd": 0.0,
+          "slippage": 0.0,
+          "fx": 0.001,
+          "dividend_withholding": 0.3,
+          "cash_interest_share": 0.7
+        },
+        "note": "e4＝E4 美股每邊 0.2%（全放手續費率、無最低、不另加滑價）；site＝U1 costs.site（網站 us_backtest 口徑）；兩組都只報告，判定用 costs（U1 base）"
+      },
+      "etf_type": false,
+      "e9_type": "etf",
+      "kind": "live",
+      "single_live": true,
+      "t_end": "2027-06-17",
+      "benchmarks": [
+        "QQQ"
+      ],
+      "note": "只報告、不產生正式事件（T-decisions-v3 B6）：這是網站每天照算的規則，不代表使用者有照做"
+    }
+  },
+  "config_snapshot": {
+    "breakout": {
+      "values": {
+        "core_weight": 0.7,
+        "etf_rule": {
+          "band": 0.02,
+          "fast": 0,
+          "kind": "ma",
+          "n": 200,
+          "off": "0050",
+          "on": "00631L",
+          "threshold": 60
+        },
+        "kept": [
+          "breakout"
+        ],
+        "max_positions": 5,
+        "patterns": {
+          "breakout": {
+            "max_stop": 0.1,
+            "opts": {
+              "n": 60,
+              "vol": 1.5
+            },
+            "pattern": "breakout",
+            "trail_ma": 50
+          }
+        },
+        "rebalance": "none",
+        "regime": {
+          "green_at": 60,
+          "long_ma": 200,
+          "mid_ma": 50,
+          "min_liquidity": 50000000,
+          "red_below": 40
+        },
+        "removed_patterns_t0": [
+          "institutional",
+          "momentum",
+          "pullback",
+          "revenue",
+          "vcp"
+        ],
+        "skip_if_stop_capped": false,
+        "stocks_follow_light": false,
+        "stop_mode": "close",
+        "universe_top_n": 250
+      },
+      "lock_keys": [
+        "regime",
+        "etf_rule",
+        "patterns",
+        "kept",
+        "max_positions",
+        "core_weight",
+        "stocks_follow_light",
+        "universe_top_n",
+        "stop_mode",
+        "rebalance",
+        "skip_if_stop_capped",
+        "removed_patterns_t0"
+      ],
+      "sha256": "e84b70dd2456e32870d3f772ec6ae1fcf19e81fb173098c14f1174aa69c75f96"
+    },
+    "core_satellite": {
+      "values": {
+        "core_weight": 0.7,
+        "etf_rule": {
+          "band": 0.02,
+          "fast": 0,
+          "kind": "ma",
+          "n": 200,
+          "off": "0050",
+          "on": "00631L",
+          "threshold": 60
+        },
+        "kept": [
+          "breakout"
+        ],
+        "max_positions": 5,
+        "patterns": {
+          "breakout": {
+            "max_stop": 0.1,
+            "opts": {
+              "n": 60,
+              "vol": 1.5
+            },
+            "pattern": "breakout",
+            "trail_ma": 50
+          }
+        },
+        "rebalance": "none",
+        "regime": {
+          "green_at": 60,
+          "long_ma": 200,
+          "mid_ma": 50,
+          "min_liquidity": 50000000,
+          "red_below": 40
+        },
+        "removed_patterns_t0": [
+          "institutional",
+          "momentum",
+          "pullback",
+          "revenue",
+          "vcp"
+        ],
+        "skip_if_stop_capped": false,
+        "stocks_follow_light": false,
+        "stop_mode": "close",
+        "universe_top_n": 250
+      },
+      "lock_keys": [
+        "regime",
+        "etf_rule",
+        "patterns",
+        "kept",
+        "max_positions",
+        "core_weight",
+        "stocks_follow_light",
+        "universe_top_n",
+        "stop_mode",
+        "rebalance",
+        "skip_if_stop_capped",
+        "removed_patterns_t0"
+      ],
+      "sha256": "e84b70dd2456e32870d3f772ec6ae1fcf19e81fb173098c14f1174aa69c75f96"
+    },
+    "etf": {
+      "values": {
+        "core_weight": 0.7,
+        "etf_rule": {
+          "band": 0.02,
+          "fast": 0,
+          "kind": "ma",
+          "n": 200,
+          "off": "0050",
+          "on": "00631L",
+          "threshold": 60
+        },
+        "kept": [
+          "breakout"
+        ],
+        "max_positions": 5,
+        "patterns": {
+          "breakout": {
+            "max_stop": 0.1,
+            "opts": {
+              "n": 60,
+              "vol": 1.5
+            },
+            "pattern": "breakout",
+            "trail_ma": 50
+          }
+        },
+        "rebalance": "none",
+        "regime": {
+          "green_at": 60,
+          "long_ma": 200,
+          "mid_ma": 50,
+          "min_liquidity": 50000000,
+          "red_below": 40
+        },
+        "removed_patterns_t0": [
+          "institutional",
+          "momentum",
+          "pullback",
+          "revenue",
+          "vcp"
+        ],
+        "skip_if_stop_capped": false,
+        "stocks_follow_light": false,
+        "stop_mode": "close",
+        "universe_top_n": 250
+      },
+      "lock_keys": [
+        "regime",
+        "etf_rule",
+        "patterns",
+        "kept",
+        "max_positions",
+        "core_weight",
+        "stocks_follow_light",
+        "universe_top_n",
+        "stop_mode",
+        "rebalance",
+        "skip_if_stop_capped",
+        "removed_patterns_t0"
+      ],
+      "sha256": "e84b70dd2456e32870d3f772ec6ae1fcf19e81fb173098c14f1174aa69c75f96"
+    },
+    "qld_vol": {
+      "values": {
+        "asset": "QLD",
+        "signal_asset": "QQQ",
+        "rule": "vol_target",
+        "leverage": 2,
+        "TARGET_VOL": 0.3,
+        "BAND": 0.01,
+        "steps": [
+          0.0,
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        "signal_window_days": 760,
+        "signal_source": "src/twswing/web/us_daily.py vol_target／band_trend（forward_replay 逐字抄、測試核對 AST）"
+      },
+      "lock_keys": [
+        "BAND",
+        "TARGET_VOL",
+        "asset",
+        "leverage",
+        "rule",
+        "signal_asset",
+        "signal_source",
+        "signal_window_days",
+        "steps"
+      ],
+      "sha256": "52f4f1ff88e5e31b98d1ebdf3c04a86e2813b21afd6f91c4e9c2c8692f878c3a"
+    },
+    "qqq_200ma": {
+      "values": {
+        "asset": "QQQ",
+        "signal_asset": "QQQ",
+        "rule": "band_trend",
+        "n": 200,
+        "BAND": 0.01,
+        "signal_window_days": 760,
+        "signal_source": "src/twswing/web/us_daily.py band_trend（forward_replay 逐字抄、測試核對 AST）"
+      },
+      "lock_keys": [
+        "BAND",
+        "asset",
+        "n",
+        "rule",
+        "signal_asset",
+        "signal_source",
+        "signal_window_days"
+      ],
+      "sha256": "4937ff513c7e2ac4df0a9d90005f83c6646187ca4bb08e80a4f2f3e7d1e96eb6"
+    }
+  },
+  "config_snapshot_source": {
+    "commit": "3720b257abaaa908b5481fe6f605d163ba7df126",
+    "files": {
+      "config/strategy.json": "3e5184c0319fd592202dfd67f879858dd48cbdd25fbfb00d0f45bb18f2171623",
+      "src/twswing/status.py": "bdf0fe843ddb6a4f148e20d53eb3bf7b23e50bd38cf46ed54b655edcaf7af079"
+    },
+    "same_as_worktree": true,
+    "strategy_json_non_meta_same": true,
+    "status_removed_same": true,
+    "meta_changed_since_t0": [
+      "backtest_at"
+    ],
+    "note": "T0 那個 commit 和現在工作區的快照內容相同（strategy.json 只差 meta：backtest_at；status.py 移除清單相同）"
+  },
+  "replay": {
+    "tw_window_days": 600,
+    "us_signal_window_days": 760,
+    "tw_window_note": "和網站 web/daily.py WINDOW_DAYS 一樣（每天讀 600 日曆天日K）；重放器自己讀這個值（S4）",
+    "us_note": "和網站美股資料庫留的天數 KEEP_DAYS 一樣；要等於美股快照的 signal_window_days"
+  },
+  "base_check": {
+    "must_contain": [
+      "b0df7bde",
+      "467d63fb"
+    ],
+    "how": "每個是 r_lock.commit 的祖先，而且它們加的每一行程式在 r_lock.commit 那版都還在、拿掉的沒有回來（擋 revert）；三份鎖的 files sha＝各自 commit 裡的檔；QLD 重放器＝r_lock.files 的 src/twswing/forward_replay.py；三份鎖的 commit 在 forward-registration 分支上",
+    "old_ids": {
+      "b0df7bde": "57f7308",
+      "467d63fb": "aa001b9",
+      "3720b257": "1ae71d3"
+    },
+    "old_ids_note": "2026-12-23 改寫過 git 歷史，規格和審查紀錄裡寫的是舊編號；對照表 archive/research-2026-12/commit-map.tsv"
+  },
+  "r_lock": {
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
+    "closure_entry": "scripts/r6_closure_probe.py:probe",
+    "files": {
+      "src/twswing/__init__.py": "29e9c2c2dab745c4aecef1bb471efc0341a116f9a01202ee2ecaddd00650b959",
+      "src/twswing/analysis/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "src/twswing/analysis/etf.py": "7672bc6df417206f0f616f3507b2c8fe4cc6aabeecd86031d9714c5077f4141f",
+      "src/twswing/analysis/panel.py": "b4f28ec915ae3126ea05201d35c431c01d7fef23b25ea6329448fc3a4fec2bcb",
+      "src/twswing/analysis/patterns.py": "eaf2ec74e436eefb8acde6137d0f6bab0cdc4bc540b33611bbcf4f8265413467",
+      "src/twswing/analysis/regime.py": "92af0f623e533863d0896ea3a21beace241338a34d520473ad62e8497fb73c80",
+      "src/twswing/data/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "src/twswing/data/adjust.py": "3d3045246d83cbe5c26be99e2a08e33bb309882a5b998a1e6cc70e93b080079d",
+      "src/twswing/forward_replay.py": "db52cd838a6b4b8f18a8437e5939f103c5199314c24986c20cbf2eac3201de3b",
+      "src/twswing/sim/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "src/twswing/sim/engine.py": "d4b66775358fc4d4e292d56ae5e5261d0e08fb9725676eae05b4975e9c972cff",
+      "src/twswing/sim/paper.py": "b2d9e44e340ec80d72e20909d20976f4a7bd356fed863da172f41593a9fb2dbc",
+      "src/twswing/sim/portfolios.py": "5c09893037be48a8d88a7f497cecfc663bca57bd97b85b278d42b277a0005b96",
+      "src/twswing/sim/stock_strategy.py": "b9d3a095cbc8fff1e29ad15e18d4e19b2b003b6e709da6896104d32781e553b0",
+      "src/twswing/status.py": "577c7da27e3148642c44f1f2008e67e08a0252db8b4b16addbd7a7edf4c0ca89"
+    },
+    "ref_ledger_sha": null,
+    "env": {
+      "python": "3.12.16",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2"
+    }
+  },
+  "web_lock": {
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
+    "files": {
+      "src/twswing/web/paper.py": "f3e27f0e1b4dc57293cc116c2283fd4ba2ac58e2d7f0959fea2e61eac626322d",
+      "src/twswing/web/daily.py": "abb04035e4b00ea9be8f354b7ce4b388ad69c7fd119478fb9deb817842dce232"
+    }
+  },
+  "judge_lock": {
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
+    "files": {
+      "src/twswing/forward.py": "b55480aa5baa63770323c116a34d7824ec21d454977df21b1941c4f3ac0d890f"
+    }
+  },
+  "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+  },
+  "e10": {
+    "dd_rule": "MDD_bt＝3.1 方法 A 同長度窗中最深一窗（D9）",
+    "single_live_no_dd_line": "account_policy demotion.single_live_strategy"
+  },
+  "distribution": {
+    "method": "A",
+    "step": 21,
+    "q": 10,
+    "percentile_method": "linear",
+    "cutoff": {
+      "tw": "2026-12-18",
+      "us": "2026-12-18"
+    },
+    "window_months": {
+      "breakout": 12,
+      "core_satellite": 12,
+      "qld_vol": 6
+    },
+    "periods": {
+      "tw": [
+        "2015-01-05",
+        "2026-12-18"
+      ],
+      "qld_vol": [
+        "2006-07",
+        "2026-12-18"
+      ]
+    },
+    "qld_year_segments": [
+      [
+        "2006",
+        "2009"
+      ],
+      [
+        "2010",
+        "2021"
+      ],
+      [
+        "2022",
+        null
+      ]
+    ],
+    "dist_sha": null
+  },
+  "oc": {
+    "seed_trade": 20261218,
+    "seed_boot": 20261219,
+    "n_paths": 20000,
+    "b": 2000,
+    "pf_targets": [
+      1.0,
+      1.1,
+      1.3,
+      "backtest"
+    ],
+    "min_trades_grid": [
+      1,
+      5,
+      10,
+      15
+    ],
+    "shift_tol": 1e-06,
+    "ci_level": 0.9,
+    "oc_sha": null
+  },
+  "sources": {
+    "breakout": {
+      "official_open": [
+        "twse",
+        "tpex",
+        "finmind"
+      ],
+      "same_source": [
+        "finmind"
+      ],
+      "official_open_note": "上市證交所、上櫃櫃買公開行情 → FinMind（模擬價也來自 FinMind）",
+      "odd_lot": "盤中零股日行情開盤（第一次撮合）"
+    },
+    "core_satellite": {
+      "official_open": [
+        "twse",
+        "tpex",
+        "finmind"
+      ],
+      "same_source": [
+        "finmind"
+      ],
+      "official_open_note": "上市證交所、上櫃櫃買公開行情 → FinMind（模擬價也來自 FinMind）",
+      "odd_lot": "盤中零股日行情開盤（第一次撮合）"
+    },
+    "etf": {
+      "official_open": [
+        "twse",
+        "finmind"
+      ],
+      "same_source": [
+        "finmind"
+      ],
+      "official_open_note": "證交所公開行情 → FinMind；etf 的 e9_type＝etf，FinMind 和模擬價同源不算已驗"
+    },
+    "qld_vol": {
+      "official_open": [
+        "stockanalysis"
+      ],
+      "same_source": [
+        "yfinance",
+        "finmind"
+      ],
+      "official_open_note": "StockAnalysis 網站的歷史股價頁（QLD：https://stockanalysis.com/etf/qld/history），取 Open 欄。那一頁寫的資料提供者是 S&P Global Market Intelligence，網站的資料說明寫開盤、收盤來自 Nasdaq UTP 的合併報價；模擬價用的 Yahoo Finance，美股歷史價由 Commodity Systems, Inc. 提供（Yahoo 說明頁 SLN2310），兩家不同。FinMind 的美股欄位和 Yahoo 一樣、沒寫來源，證明不了不同源，不算第二來源",
+      "how": "每筆成交日各取一個開盤價，連同查詢時間和頁面存檔；頁上的價格還原過分割，窗內有分割就先換回當天實際價。拿不到就照 N2 標未驗，不換別家",
+      "chosen": "D8 留到登記前指名、當時沒定；2026-12-25 查證後選這家，使用者的答覆見 user_answers.sources_us",
+      "checked_before_registration": "2026-09-04～2026-10-20（T0 以前）32 個交易日，QLD 開盤價和 Yahoo Finance 每天都一樣（2026-12-25 核對，看的是兩家網頁的存檔副本）"
+    },
+    "qqq_200ma": {
+      "official_open": [
+        "stockanalysis"
+      ],
+      "same_source": [
+        "yfinance",
+        "finmind"
+      ],
+      "official_open_note": "StockAnalysis 網站的歷史股價頁（QLD：https://stockanalysis.com/etf/qld/history），取 Open 欄。那一頁寫的資料提供者是 S&P Global Market Intelligence，網站的資料說明寫開盤、收盤來自 Nasdaq UTP 的合併報價；模擬價用的 Yahoo Finance，美股歷史價由 Commodity Systems, Inc. 提供（Yahoo 說明頁 SLN2310），兩家不同。FinMind 的美股欄位和 Yahoo 一樣、沒寫來源，證明不了不同源，不算第二來源",
+      "how": "每筆成交日各取一個開盤價，連同查詢時間和頁面存檔；頁上的價格還原過分割，窗內有分割就先換回當天實際價。拿不到就照 N2 標未驗，不換別家",
+      "chosen": "D8 留到登記前指名、當時沒定；2026-12-25 查證後選這家，使用者的答覆見 user_answers.sources_us",
+      "checked_before_registration": "2026-09-04～2026-10-20（T0 以前）32 個交易日，QLD 開盤價和 Yahoo Finance 每天都一樣（2026-12-25 核對，看的是兩家網頁的存檔副本）",
+      "note": "同 qld_vol，換成 QQQ 那一頁；這條規則只報告"
+    }
+  },
+  "c11": {
+    "error_kinds": [
+      "data_gap",
+      "missing_action_suspect",
+      "replay_error"
+    ],
+    "resolutions": {
+      "data_gap": [
+        "nav_filled"
+      ],
+      "missing_action_suspect": [
+        "action_present",
+        "confirmed_none"
+      ],
+      "replay_error": [
+        "r_fixed"
+      ]
+    },
+    "action_sources": [
+      "twse",
+      "finmind"
+    ],
+    "resolved_by": "error_resolved 事件（values.resolves＝原 event_id、reason、evidence），只由 forward.resolution_event 依條件產生；判定時用核過 C2 的那本帳重核，不成立 → 拒絕。同鍵更正（supersedes）不算解決",
+    "conditions": {
+      "nav_filled": "判定用的 R 淨值（ledgers.locked）在那天有值",
+      "action_present": "R 帳本的除權息有 (那天, 那支)",
+      "confirmed_none": "c11.action_sources 裡 2 個不同來源都查過、結果沒有；每筆附 queried_at（錯誤偵測日以後、解決日以內）、response_file、response_sha256，判定時重算回應檔 sha（M-m）",
+      "r_fixed": "修正照 M3 r_fix_ok 合格（不合格照兩版取較嚴，這筆不算解決）；first_use_time 由事件檔算（該策略最早的 e9_verdict／two_version_verdict 的 detected_on 當天 00:00 台北），給的只核對（M-n）"
+    },
+    "dates": "錯誤事件、error_resolved 的 trigger_date、detected_on 都要寫成 YYYY-MM-DD；缺或格式不對 → 拒絕判定（M-o）",
+    "cutoff": "C11 只看 detected_on ≤ min(asof, F) 的事件（錯誤、error_resolved、同鍵更正都一樣），F＝T_end 後第 undetermined_grace_days 個交易日；asof ≥ F 以 F 那天為準，F 仍未解決 → 最終 undetermined、建議移除，之後才解決不翻成 pass（要恢復重走新的恢復窗）；F 之後的錯誤或解決只列報告提醒、不改定案（S6）",
+    "unresolved": "C11 無法判定（不是不過）→ E9 undetermined，原因不是策略本身；T_end 後 20 交易日仍未解決照 3.3",
+    "note": "reconcile_mismatch 不算（2.2、D10），追查出是 R 本身錯（附在鎖定版失敗的測試）才記 replay_error；data_revised 不算（2.3 兩版取較嚴）；fingerprint_change、code_change、backfill、two_version_verdict 是作業紀錄；兩位已簽（A-codereview5）"
+  },
+  "reconcile": {
+    "tol_daily": 0.0005,
+    "share_tol": {
+      "board": 1000,
+      "odd": 1
+    },
+    "known_causes": [
+      "dividend_late",
+      "data_source",
+      "capital_change"
+    ],
+    "note": "除權息資料晚到、資料源差異、改本金；網站跑未修正引擎造成的差異不得排除（M2）"
+  },
+  "decisions": {
+    "D1": {
+      "q": "6 個月到不了 30 筆",
+      "adopted": "breakout、core_satellite 固定 12 個月到 2027-12-17，不提早結束、不再延；C3 還是 30 筆；分布用 12 個月窗。qld_vol 不看筆數，還是 6 個月",
+      "unsigned": "照共識 6 個月",
+      "status": "對實驗有利的放寬，兩位簽（T-decisions-v3 B1）；使用者的答覆見 user_answers.D1",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D2": {
+      "q": "E10-PF 最少幾筆才判",
+      "adopted": "min_trades＝5（{1,5,10,15} 只在 3.2 揭露）",
+      "unsigned": 1,
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D3": {
+      "q": "回測分布做法",
+      "adopted": "方法 A（從現金起跑、全期、21 日步長）",
+      "unsigned": "A、B 取較嚴",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D4": {
+      "q": "美股基準",
+      "adopted": "QQQ；0050 台幣只報告",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D5": {
+      "q": "實際下單落後定義",
+      "adopted": "(a)(b) 任一觸發",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D6": {
+      "q": "基準負時「一半」",
+      "adopted": "U1 ratio_rule",
+      "unsigned": "照字面",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D7": {
+      "q": "ETF 型全窗 0 曝險",
+      "adopted": "不過；E11 後重測",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D8": {
+      "q": "QLD 分類",
+      "adopted": "account_policy 加 e9_type；qld_vol、qqq_200ma＝etf；etf_type 不動。C4 第二來源登記前指名（sources.qld_vol）",
+      "unsigned": "非 ETF 型、C3 適用",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D9": {
+      "q": "breakout 跌幅線形同虛設",
+      "adopted": "MDD_bt 用 3.1 方法 A 同長度窗最深一窗",
+      "unsigned": "原文＋「不可能觸發」",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D10": {
+      "q": "網站帳戶在 E9 的角色",
+      "adopted": "績效只用 R；即時運行改列晉升前置條件（95%、連續 60 日）；etf 退回後半額恢復前同樣適用（不適用熔斷恢復）",
+      "unsigned": "C0 是 E9 必要",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D11": {
+      "q": "core_satellite 基準",
+      "adopted": "C6～C8 對 0050 和 comp 都要過；E10 落後任一觸發",
+      "unsigned": "只比 0050",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D12": {
+      "q": "C4 定義",
+      "adopted": "等價檢定版＋N2 三段",
+      "unsigned": "U1 原文＋N2 三段",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    "D13": {
+      "q": "QLD 成本",
+      "adopted": "U1 base 判定，E4／site 只報告",
+      "unsigned": "E4 每邊 0.2%",
+      "status": "兩位簽",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    }
+  },
+  "user_answers": {
+    "registration": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    },
+    "D1": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    },
+    "sources_us": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    }
+  },
+  "deviations": [
+    {
+      "what": "D10 加一句：etf 退回後半額恢復前同樣要滿足 2.2 即時運行",
+      "direction": "較嚴",
+      "vs": "adv3 2.3（已簽）",
+      "note": "只管 E10 降級後的恢復；不適用熔斷恢復（留給 account_policy 1 月檢討）",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "what": "美股 R 是 t 收盤算、t+1 原始開盤直接成交（不掛限價、不算交割天數）",
+      "direction": "不定",
+      "vs": "U1 主版本（限價單 ±1%、交割 T+1～T+3、期間現金不計息）",
+      "note": "spec-v3 2.1 已定；U1 的 ideal 敏感度就是這個做法",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "what": "QLD（qld_vol）整股：floor(比例×淨值÷(開盤×(1＋滑價)))，付不起往下減",
+      "direction": "較嚴（取整、最低手續費）",
+      "vs": "U1 qqq_200 基準可分割單位；U1 主版本本身也是整股 floor",
+      "note": "A-codereview2 判斷點同意；tests 有付不起往下減的測試",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "what": "另加 qqq_200ma 重放：同一支美股重放器、U1 base 成本、整股",
+      "direction": "較嚴（比 U1 qqq_200 基準）",
+      "vs": "U1 qqq_200 基準（每邊 0.05%、可分割）",
+      "note": "規格 1 節有 qqq_200ma；更貼近真錢",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    },
+    {
+      "what": "DTB3 缺值沿用前一筆有值的，最多 5 個交易日；超過、或整條沒有值 → 拒絕重放",
+      "direction": "不定",
+      "vs": "U1 data.rf_fallback（缺值逐日用 ^IRX 補、max_gap_trading_days＝5）",
+      "note": "R 不另下載 ^IRX；上限照 U1；A-codereview2 判斷點 3 有條件同意",
+      "signed_by": [
+        "交易員（AI 審查角色）",
+        "分析師（AI 審查角色）"
+      ],
+      "date": "2026-12-21"
+    }
+  ],
+  "known_biases": [
+    "登記時前瞻已過幾個交易日，寫在 known_market_cutoff.forward_days_elapsed；那幾天的行情已公開，網站的模擬帳戶也已經照它跑、大家都看得到賺賠。",
+    "三個實驗的規則值（config_snapshot）是 T0 那天的，之後沒動過；門檻是 12/21 簽的，那時只過了 1 個交易日。但登記檔晚到這一天才 commit：中間沒有「不能改」的保證，只有 git 紀錄可以查。",
+    "r_lock 的引擎在 T0 之後改過兩批：12/20～21 的第五輪修正（成本、除權息入帳、下市出場、個股均線只算有成交的日子，會影響進出場），和 12/25 健檢的兩處（換檔時舊的那檔停牌或鎖跌停沒賣掉就先不買；分割或減資後剩不到 1 股折成現金）。12/25 那次改的時候前瞻已過 4 個交易日。",
+    "judge_lock（判定程式）和資料修正造成的翻盤，spec-v3 2.3 還留了一個例外：兩個 AI 審查角色都簽、寫進 known_biases，就可以不取較嚴的那版。r_lock 沒有這個例外（增補 M3）。",
+    "D1 延長成 12 個月是對實驗有利的放寬，在前瞻開始之後才定。",
+    "sources.qld_vol 的第二來源是 12/25 才指名的；指名前拿 2026-09-04～10-20 的 32 個交易日比過（T0 以前），兩家開盤價一分不差。",
+    "T0 台股：status.py 登記 12-19 00:44（台北）晚於 12/18 收盤；收盤訊號登記時已知（不影響報酬）。",
+    "breakout、core_satellite 共用交易；QLD 和 QQQ 200 日線那條規則（qqq_200ma）共用訊號；同期 3 個實驗。",
+    "breakout E10 跌幅線要等 1 月算出同長度窗最深跌幅（D9）才知道碰不碰得到；線深過 −100% 就標「不可能觸發」。qld_vol 只有 6 個月：落後條件 (a) 只有 2027-05-28 那個月底一次機會，(b) 在窗內不會成立。",
+    "E10-PF 在 min_trades＝5 時對 etf 實質不判（D2）。",
+    "QLD e9_type＝etf：免 30 筆，對 QLD 有利（D8）；美股第二來源到時候拿不到 → 最多 undetermined。",
+    "3.2 H0 帳戶層級是近似（不重算複利、不改持倉）。",
+    "網站每日更新 12/22 恢復（第一次成功是台北 12/23 凌晨），比規格寫的 1 月早，修正版引擎同一天上線；L0（即時運行的起點）1 月接線時照執行紀錄定，補跑的天數不算即時。網站帳戶可以自己選開始日，和 R 的起點不一定相同，只影響談真錢前的對帳，不影響判定。",
+    "QLD 分布含 2008（P10 較鬆，分年段已揭露）。",
+    "status.py 在 R 的 import 閉包內，但 R 不讀它的移除清單（快照直建）；改狀態不影響 R 由 ledger_sha 重跑驗證。",
+    "本規格依賴的漏除權息修正（b0df7bde、467d63fb；改寫歷史前 57f7308、aa001b9）：r_lock.commit 必須含它們（基底檢查）。",
+    "R 的美股訊號函式是 web/us_daily.py 的逐字複製（us_daily 在模組層 import sqlalchemy，R 不能 import）；測試核對 AST 一字不差，us_daily 之後改了不影響 R，只讓那個測試失敗。"
+  ],
+  "amendments": [],
+  "draft_sha256": "e72f834a3cac73652f7f8d0857c6699647a561fed5cab841ddbd919da2632bdb"
+}

@@ -10,7 +10,7 @@
 - `docs/`：各輪的登記說明、引擎修正紀錄。
 
 研究程式（`src/twswing/research/r3*.py`、`r4_*.py`、`r5_*.py`、`staging.py`、`scripts/r6_*.py`）
-和只核對這幾輪的測試，都已從 main 拿掉；要看原始碼，到 git 歷史裡封存這個 commit 的前一個 commit 找。
+和只核對這幾輪的測試，都已從 main 拿掉（`scripts/r6_registration.py`、`r6_closure_probe.py` 12/25 為了正式登記又放回來）；要看原始碼，到 git 歷史裡封存這個 commit 的前一個 commit 找。
 
 ## 各輪在測什麼
 
