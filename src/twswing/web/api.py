@@ -43,7 +43,7 @@ from twswing.web import money
 from twswing.web import push
 from twswing.web import us_pages, us_paper
 from twswing.web import splits
-from twswing.web import voice
+from twswing.web import look, voice
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
     us_holidays_around,
@@ -87,6 +87,7 @@ def check_key(x_api_key: str | None = Header(default=None)):
 
 
 app.include_router(voice.router, dependencies=[Depends(check_key)])
+app.include_router(look.router, dependencies=[Depends(check_key)])
 
 
 def records(df: pd.DataFrame) -> list[dict]:

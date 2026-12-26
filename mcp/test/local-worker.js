@@ -16,9 +16,9 @@ export const ready = !!tools;
 const SRC = process.env.MCP_SRC || fileURLToPath(new URL("../src/index.js", import.meta.url));
 export const BASE = "http://localhost:18937";
 
-// edit：先改原始碼再打包（用來做出舊格式的連線）
+// edit：先改原始碼再打包（用來做出舊格式的連線、只開某幾組的樣子）；mcp/src 每個檔都會經過
 export async function build(edit, file = SRC) {
-  const plugin = { name: "edit", setup(b) { b.onLoad({ filter: /mcp\/src\/index\.js$/ }, (a) => ({ contents: edit(readFileSync(a.path, "utf-8")), loader: "js" })); } };
+  const plugin = { name: "edit", setup(b) { b.onLoad({ filter: /mcp\/src\/\w+\.js$/ }, (a) => ({ contents: edit(readFileSync(a.path, "utf-8")), loader: "js" })); } };
   const out = await tools.esbuild.build({
     entryPoints: [file], bundle: true, format: "esm", write: false, platform: "node", target: "es2022", logLevel: "error",
     conditions: ["workerd", "worker", "browser", "import"], mainFields: ["module", "main"], external: ["cloudflare:*", "node:*"],
@@ -48,7 +48,7 @@ export async function start({ script, password = "alpha-old", details = true, si
     }
     if (u.pathname === "/api/today") return J({ ready: true });
     if (u.pathname === "/api/freshness") return J({ last_run: world.lastRun, incomplete_days: [], notes: [] });
-    if (u.pathname.startsWith("/api/voice/")) {
+    if (/^\/api\/(voice|look)\//.test(u.pathname)) {
       const text = await request.text();
       const got = { method: request.method, path: u.pathname + u.search, key: request.headers.get("x-api-key"), body: text ? JSON.parse(text) : null };
       world.voice.push(got);

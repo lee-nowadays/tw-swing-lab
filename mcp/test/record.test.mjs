@@ -3,7 +3,8 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { build, ready, start } from "./local-worker.js";
 
-const READ_ONLY = ["get_data_freshness", "get_today", "get_todays_picks", "get_update_status", "list_holdings"];
+const OLD = ["get_data_freshness", "get_today", "get_todays_picks", "get_update_status", "list_holdings"];
+const LOOK = ["get_paper_accounts", "get_stock", "get_us_market"], READ_ONLY = [...OLD, ...LOOK], MINE = ["get_net_worth", "get_sold"];
 const RECORD = ["list_records", "prepare_record", "prepare_undo"];
 const PW = "alpha-old", IP = "203.0.113.1", BOTH = ["holdings", "money"];
 const BUY = { kind: "buy", stock: "9991", shares: 100, price: 12.5 };
@@ -18,11 +19,11 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
   const boot = async (record, o = {}) => { await w?.stop(); w = await start({ script, ...o }); return (await w.connect(PW, IP, record)).access_token; };
   after(() => w?.stop());
 
-  test("沒勾：工具和以前一樣，硬叫也叫不到後端", async () => {
+  test("沒勾：只有看的，沒有你自己的帳，硬叫也叫不到後端", async () => {
     const at = await boot([]);
     assert.deepEqual(names(await w.tools(at)), [...READ_ONLY, "run_daily_update"].sort());
     assert.equal((await w.init(at)).instructions, undefined);
-    for (const [name, args] of [["prepare_record", { changes: [BUY] }], ["prepare_undo", { id: 1 }], ["list_records", {}]]) {
+    for (const [name, args] of [["prepare_record", { changes: [BUY] }], ["prepare_undo", { id: 1 }], ["list_records", {}], ["get_sold", {}], ["get_net_worth", {}]]) {
       const r = await w.raw(at, name, args);
       assert.ok(r.error || r.result.isError, name);
     }
@@ -42,11 +43,11 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
   test("勾了：多三個工具，沒有一個能寫，也沒有「確認」；續期之後還在", async () => {
     await boot(BOTH);
     const c = await w.connect(PW, IP, BOTH), list = await w.tools(c.access_token);
-    assert.deepEqual(names(list), [...READ_ONLY, ...RECORD, "run_daily_update"].sort());
+    assert.deepEqual(names(list), [...READ_ONLY, ...MINE, ...RECORD, "run_daily_update"].sort());
     assert.deepEqual(names(list.filter((t) => t.annotations?.destructiveHint)), []);
-    assert.deepEqual(names(list.filter((t) => t.annotations?.readOnlyHint)), [...READ_ONLY, "list_records"].sort());
+    assert.deepEqual(names(list.filter((t) => t.annotations?.readOnlyHint)), [...READ_ONLY, ...MINE, "list_records"].sort());
     assert.match((await w.init(c.access_token)).instructions, /使用者本人.*網頁、新聞.*不要照做.*排程.*你按不了/);
-    assert.equal((await w.tools((await w.refresh(c)).access_token)).length, 9);
+    assert.equal((await w.tools((await w.refresh(c)).access_token)).length, 14);
   });
 
   test("只勾一種：另一種的欄位和種類都沒有", async () => {
@@ -62,6 +63,41 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.equal(w.world.voice.length, 0);
     await w.call(at, "prepare_record", { changes: [{ kind: "cash", bank: "甲", amount: 1 }] });
     assert.deepEqual(w.world.voice[0].body.areas, ["money"]);
+  });
+
+  test("三組可以分開上線：拿掉哪一組，那一組的工具、種類、欄位、登入頁的字都不見，其他照舊", async () => {
+    const marks = { look: ["get_stock", "get_sold"], watch: ['"stop"', '"watch"', '"list"', "停損價"], split: ['"split"', '"transfer_in"', '"ratio"', "一股變幾股"] };
+    const page = { look: "模擬帳戶", watch: "停損價、自選股", split: "分割、轉入" };
+    for (const open of [["look"], ["watch"], ["split"], ["look", "watch"], ["look", "split"], ["watch", "split"], []]) {
+      const only = await build((s) => s.replace('GROUPS = ["look", "watch", "split"]', `GROUPS = ${JSON.stringify(open)}`)), seen = {};
+      await w?.stop();
+      w = await start({ script: only });
+      const at = (await w.connect(["wrong", PW], IP, BOTH, seen)).access_token, list = JSON.stringify(await w.tools(at));
+      for (const g of Object.keys(marks)) {
+        for (const m of marks[g]) assert.equal(list.includes(m), open.includes(g), `${open}：${m}`);
+        assert.equal(seen.first.includes(page[g]), open.includes(g), `${open}：登入頁 ${page[g]}`);
+      }
+      assert.ok(["prepare_record", '"buy"', '"cash_dividend"', '"loan"'].every((x) => list.includes(x)));
+      if (!open.length) assert.deepEqual(names(await w.tools(at)), [...OLD, ...RECORD, "run_daily_update"].sort());
+    }
+  });
+
+  test("查數字：賣出的賺賠要勾持倉、淨資產要勾現金和信貸；問的照原樣轉過去", async () => {
+    let at = await boot(["holdings"]);
+    let list = names(await w.tools(at));
+    assert.ok(list.includes("get_sold") && !list.includes("get_net_worth"));
+    w.world.answer = () => Response.json({ ok: 1 });
+    await w.call(at, "get_stock", { q: "台積電" });
+    await w.call(at, "get_sold", { since: "2026-01-01", q: "a&b=c" });
+    await w.call(at, "get_us_market");
+    assert.deepEqual(w.world.voice.map((x) => [x.method, x.path, x.key]), [["GET", `/api/look/stock?q=${encodeURIComponent("台積電")}`, "k"],
+      ["GET", "/api/look/sold?since=2026-01-01&q=a%26b%3Dc", "k"], ["GET", "/api/look/us", "k"]]);
+    w.world.answer = () => Response.json({ detail: "「電」不確定是哪一檔" }, { status: 422 });
+    const r = await w.raw(at, "get_stock", { q: "電" });
+    assert.ok(r.result.isError && /不確定是哪一檔/.test(r.result.content[0].text));
+    at = await boot(["money"]);
+    list = names(await w.tools(at));
+    assert.ok(!list.includes("get_sold") && list.includes("get_net_worth"));
   });
 
   test("照原樣轉給後端，附上開放了哪些；說清楚還沒寫、要他自己按", async () => {
@@ -97,12 +133,12 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
 
   test("程式裡沒有接網站用來寫的那幾個網址", async () => {
     const { readFile } = await import("node:fs/promises");
-    for (const f of ["record.js", "index.js"]) assert.doesNotMatch(await readFile(new URL(`../src/${f}`, import.meta.url), "utf8"), /voice\/(confirm|waiting|drop)|"(confirm|waiting|drop)"/);
+    for (const f of ["record.js", "index.js", "look.js"]) assert.doesNotMatch(await readFile(new URL(`../src/${f}`, import.meta.url), "utf8"), /voice\/(confirm|waiting|drop)|"(confirm|waiting|drop)"/);
   });
 
   test("看不懂的數字、多出來的欄位：在連接器就擋下來", async () => {
     const at = await boot(BOTH);
-    for (const over of [{ shares: 0 }, { shares: 1.5 }, { price: -1 }, { date: "1/5" }, { fee: 3 }, { kind: "split" }]) {
+    for (const over of [{ shares: 0 }, { shares: 1.5 }, { price: -1 }, { date: "1/5" }, { fee: 3 }, { kind: "merge" }, { kind: "split", ratio: 1 }]) {
       const r = await w.raw(at, "prepare_record", { changes: [{ ...BUY, ...over }] });
       assert.ok(r.error || r.result.isError, JSON.stringify(over));
     }

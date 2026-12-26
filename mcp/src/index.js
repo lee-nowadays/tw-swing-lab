@@ -11,7 +11,8 @@ import { env as workerEnv } from "cloudflare:workers";
 import { z } from "zod";
 import { loginGuard } from "./guard.js";
 import { buildPicks, unavailable } from "./picks.js";
-import { AREAS, RULES, opened, registerRecord } from "./record.js";
+import { registerLook } from "./look.js";
+import { AREAS, GROUPS, RULES, opened, registerRecord } from "./record.js";
 
 const SCOPE = "tsl";
 const JOB_KEY = "tsl:last-job";
@@ -123,6 +124,7 @@ function createServer() {
   const areas = opened(getMcpAuthContext()?.props);
   const server = new McpServer({ name: "tw-swing-lab", version: "1.1.0" }, areas.length ? { instructions: RULES } : undefined);
   if (areas.length) registerRecord(server, areas, (path, init) => site(env, path, init));
+  if (GROUPS.includes("look")) registerLook(server, areas, (path) => site(env, path));
 
   server.registerTool(
     "get_today",
@@ -238,8 +240,8 @@ const mcpHandler = createMcpHandler(createServer);
 // ---------- 登入頁（/authorize）：輸入網站密碼後同意連接 ----------
 
 const LABEL = {
-  holdings: "持倉：買進、賣出、照券商改、配息、配股",
-  money: "各家銀行的現金和信貸。勾了，Claude 就查得到每一家的金額，改的時候會出現在你和它的對話裡",
+  holdings: `持倉：買進、賣出、照券商改、配息、配股${GROUPS.includes("split") ? "、分割、轉入" : ""}${GROUPS.includes("watch") ? "、停損價、自選股" : ""}${GROUPS.includes("look") ? "。也查得到賣出的賺賠" : ""}`,
+  money: `各家銀行的現金和信貸。勾了，Claude 就查得到每一家的金額，改的時候會出現在你和它的對話裡${GROUPS.includes("look") ? "，也查得到淨資產的變化" : ""}`,
 };
 
 function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {
@@ -255,7 +257,7 @@ button.no{background:#e5e7eb;color:#222;margin-left:8px}.err{color:#c0392b}
 fieldset{border:1px solid #ccc;border-radius:8px;margin:14px 0 0;padding:8px 12px}label{display:flex;gap:8px;margin:8px 0;align-items:flex-start}
 input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color:#555;font-size:14px;margin:4px 0}</style></head><body>
 <h1>連接台股每日買點</h1>${who}${where}${local}
-<p>連上後可以查燈號、看持倉、跑每日更新。</p>
+<p>連上後可以查燈號、${GROUPS.includes("look") ? "查股票、看模擬帳戶、" : ""}看持倉、跑每日更新。</p>
 <form method="post"><input type="hidden" name="handle" value="${escape(handle)}">
 <input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
 ${message ? `<p class="err">${escape(message)}</p>` : ""}
