@@ -45,7 +45,7 @@ export function wealth(holdings, d) {
   const interest = owed.reduce((s, x) => s + (x.left * (x.rate || 0)) / 100, 0), noRate = owed.filter((x) => x.rate == null).map((x) => x.bank);
   const exposure = items.reduce((s, x) => s + x.value * x.lev, 0);
   return { tw, us, cash, assets, debt, net, items, exposure, rate, fxDate: d?.fx?.date || null, needFx, lost: [...new Set(lost)], split: [...new Set(split)],
-    cashKnown: d?.cash != null, loansKnown: d?.loans != null, owes: owed.length > 0, monthly, noMonthly, interest, noRate,
+    cashKnown: d?.cash != null, loansKnown: d?.loans != null, filled: d?.cash != null && d?.loans != null, owes: owed.length > 0, monthly, noMonthly, interest, noRate,
     ratio: net > 0 ? exposure / net : null, cashShare: assets > 0 ? cash / assets : null,
     months: owed.length && monthly > 0 && !noMonthly.length ? cash / monthly : null };
 }
@@ -66,56 +66,85 @@ export function crash(w, x) {
   return { x, loss, left: w.net - loss, share: w.net > 0 ? loss / w.net : null };
 }
 
-// 曝險上限白話：大盤跌三成時最多賠掉淨資產的幾 %
-export const lineMeans = (max) => (max > 0 ? `設 ${N(max, 1)}%，等於大盤跌 30% 時最多大約賠掉淨資產的 ${N(max * 0.3, 1)}%` : "");
+// 曝險上限白話：大盤跌三成時大約賠掉淨資產的幾 %
+export const lineMeans = (max) => (max > 0 ? `設 ${N(max, 1)}%：大盤跌 30%，淨資產大約少 ${N(max * 0.3, 1)}%` : "");
+// 大到沒有意義的百分比（淨資產快歸零）不寫一長串
+export const pctText = (x, d = 1) => (x == null ? "—" : x > 9.99 ? "超過 999%" : `${N(x * 100, d)}%`);
 
 const over = (now, max) => now - max > 0.05, under = (now, min) => min - now > 0.05;
 // 三條風險線。state：over 超過、ok 在線內、unset 沒設、wait 還不能比（text 說缺什麼）、na 用不到
 export function lines(w, set) {
-  const s = set || {}, wait = w.needFx ? "讀不到美元匯率，先不比" : !w.cashKnown ? "先填現金才能比" : "";
+  // 有股票沒算進去時不能說「在線內」：少算一檔正二，曝險會低很多
+  const s = set || {}, wait = !w.cashKnown ? "先填現金才能比" : w.needFx ? "讀不到美元匯率，先不比"
+    : w.lost.length ? `${w.lost.join("、")} 還沒有收盤價，先不比` : w.split.length ? `${w.split.join("、")} 的分割還沒登記，先不比` : "";
   const debtWait = wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "");
   const ratio = w.ratio == null ? null : w.ratio * 100, share = w.cashShare == null ? null : w.cashShare * 100;
   const out = [];
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     const state = limit == null ? "unset" : waitText ? "wait" : bad ? "over" : "ok";
-    out.push({ key, name, limit: limit ?? null, state, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? waitText : "" });
+    out.push({ key, name, limit: limit ?? null, state, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
   };
   const broke = w.net <= 0 && w.exposure > 0;
   const nothing = w.assets > 0 ? "" : "還沒有資產可以比";
   add("exposure_max", "實際曝險上限", s.exposure_max, ratio, debtWait || nothing, broke || (ratio != null && over(ratio, s.exposure_max)),
-    broke ? `負債比資產多，曝險算不出是淨資產的幾 %，一定超過你設的 ${N(s.exposure_max, 1)}%` : `實際曝險是淨資產的 ${N(ratio, 1)}%，超過你設的上限 ${N(s.exposure_max, 1)}%`,
-    broke ? "負債比資產多" : ratio == null ? "—" : `${N(ratio, 1)}%`);
+    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}，還有 ${moneyIn(w.exposure)} 跟著大盤漲跌，超過你設的曝險上限 ${N(s.exposure_max, 1)}%` : `實際曝險是淨資產的 ${pctText(w.ratio)}，超過你設的上限 ${N(s.exposure_max, 1)}%`,
+    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}` : pctText(w.ratio));
   add("cash_min", "現金最少占總資產", s.cash_min, share, wait || nothing, share != null && under(share, s.cash_min),
     `現金占總資產 ${N(share, 1)}%，低於你設的 ${N(s.cash_min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);
   const m = w.months, monthsWait = debtWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
   if (w.loansKnown && !w.owes) out.push({ key: "months_min", name: "現金最少夠付信貸", limit: s.months_min ?? null, state: "na", now: null, nowText: "沒有信貸", text: "" });
-  else add("months_min", "現金最少夠付信貸", s.months_min, m, monthsWait, m != null && under(m, s.months_min),
-    `現金夠付 ${N(m, 1)} 個月的信貸，低於你設的 ${N(s.months_min, 1)} 個月`, m == null ? "—" : `${N(m, 1)} 個月`);
+  else {
+    const clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
+    add("months_min", "現金最少夠付信貸", s.months_min, m, debtWait || (clear ? "" : monthsWait), !clear && m != null && under(m, s.months_min),
+      `現金夠付 ${N(m, 1)} 個月的信貸，低於你設的 ${N(s.months_min, 1)} 個月`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
+  }
   return out;
 }
 
+// 一行說完風險線現在怎樣
+export function linesText(list) {
+  const n = (k) => list.filter((l) => l.state === k).length, set = list.filter((l) => ["over", "ok", "wait"].includes(l.state)).length;
+  if (!set) return "還沒設風險線";
+  if (n("ok") === set) return `你設的 ${set} 條風險線都在線內`;
+  return `你設的 ${set} 條風險線：${[["over", "條超過"], ["wait", "條沒比"], ["ok", "條在線內"]].filter(([k]) => n(k)).map(([k, t]) => `${n(k)} ${t}`).join("、")}`;
+}
+
+// 填的日子太舊、或之後又記過買賣：在線內也不能太放心
+export function staleText(d, today) {
+  const cash = (d?.cash || []).filter((c) => c.amount).map((c) => c.on).sort(), loans = (d?.loans || []).filter((c) => c.left).map((c) => c.on).sort();
+  const old = (day) => (Date.parse(today) - Date.parse(day)) / 864e5 > OLD_DAYS, out = [];
+  if (cash.length && d.last_trade && d.last_trade > cash.at(-1) && d.last_trade <= today) out.push(`${shortDay(d.last_trade)} 記過買賣，現金還是 ${shortDay(cash.at(-1))} 填的`);
+  else if (cash.length && old(cash[0])) out.push(`有現金還是 ${shortDay(cash[0])} 填的`);
+  if (loans.length && old(loans[0])) out.push(`有信貸還是 ${shortDay(loans[0])} 填的，之後還掉的沒扣`);
+  return out.join("；");
+}
+
 // 登記的 0050、00631L 和 ETF 換檔規則現在的狀態一不一樣。target＝規則現在拿哪一檔。
-// 規則沒有說要放多少錢，所以積極時只看有沒有 00631L，不比占幾成
-export function ruleMatch(holdings, target, date = null) {
-  const sum = (id) => (holdings || []).filter((h) => h.stock_id === id).reduce((a, h) => a + (Number(h.shares) || 0) * (h.close == null ? 0 : Number(h.close)), 0);
-  const has = (id) => (holdings || []).some((h) => h.stock_id === id && h.shares > 0);
-  if (target !== "0050" && target !== "00631L") return { state: "wait", text: "讀不到規則現在的狀態。" };
-  const word = target === "0050" ? "保守" : "積極", head = `規則${date ? `（${shortDay(date)} 收盤）` : ""}是${word}狀態，做法是拿 ${target}`;
-  if (!has("0050") && !has("00631L")) return { state: "na", text: `${head}；你沒有登記 0050 或 00631L。` };
-  if (target === "0050") {
-    if (!has("00631L")) return { state: "ok", text: `${head}；你登記的也沒有 00631L。` };
-    const v = sum("00631L");
-    return { state: "off", short: "規則現在拿 0050，你登記的還有 00631L", text: `${head}；你登記的還有 00631L${v ? `，市值 ${moneyIn(v)}` : ""}。` };
-  }
-  return has("00631L") ? { state: "ok", text: `${head}；你登記的有 00631L。` } : { state: "off", short: "規則現在拿 00631L，你登記的只有 0050", text: `${head}；你登記的只有 0050，沒有 00631L。` };
+// flipped：規則剛換的那天
+export function ruleMatch(holdings, target, flipped = "") {
+  const mine = (id) => (holdings || []).filter((h) => h.stock_id === id && h.shares > 0);
+  const sum = (id) => moneyIn(mine(id).reduce((a, h) => a + Number(h.shares) * Number(h.close || 0), 0));
+  if (target !== "0050" && target !== "00631L") return { state: "wait", text: "讀不到 ETF 換檔規則現在的狀態" };
+  const now = `規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在拿 ${target}`, base = mine("0050").length > 0, twice = mine("00631L").length > 0;
+  if (!base && !twice) return { state: "na", text: `ETF 換檔${now}，你沒有登記 0050 或 00631L` };
+  if (target === "0050") return twice ? { state: "off", text: `跟 ETF 換檔規則不一致：${now}，你登記的還有 00631L` }
+    : { state: "ok", text: `跟 ETF 換檔規則一致：${now}，你登記的也是` };
+  if (!twice) return { state: "off", text: `跟 ETF 換檔規則不一致：${now}，你登記的只有 0050` };
+  // 兩檔都有：規則只說拿哪一檔、沒說放多少，不能說「一致」
+  if (base) return { state: "both", text: `ETF 換檔${now}，你兩檔都有（00631L ${sum("00631L")}、0050 ${sum("0050")}）；規則沒說各放多少，這裡不比` };
+  return { state: "ok", text: `跟 ETF 換檔規則一致：${now}，你登記的也是` };
 }
 
 // 要提醒的事：超過你自己設的線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份
-export function warnings({ holdings, data, target = null, date = null }) {
+// flip：規則就是最新這天換的
+export function warnings({ holdings, data, target = null, date = null, flip = false }) {
   const out = [];
-  if (data) for (const l of lines(wealth(holdings, data), data.lines)) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
-  const r = ruleMatch(holdings, target, date);
-  if (r.state === "off") out.push({ key: "rule-off", to: "/money", text: `跟 ETF 換檔規則不一致：${r.short}` });
+  // 設了線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
+  const list = data ? lines(wealth(holdings, data), data.lines) : [], waits = list.filter((l) => l.state === "wait" && l.limit != null);
+  if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
+  for (const l of list) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
+  const r = ruleMatch(holdings, target, flip ? date : "");
+  if (r.state === "off") out.push({ key: "rule-off", to: "/money", text: r.text });
   return out;
 }
 
@@ -141,6 +170,10 @@ export function parseMonth(text) {
 }
 export const monthText = (s) => (s ? `${s.slice(0, 4)}/${Number(s.slice(5, 7))}` : "");
 
+// 兩份內容一不一樣（欄位順序、空白和 null 不算不同）
+const plain = (x) => JSON.stringify(x ?? null, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter((n) => v[n] != null).map((n) => [n, v[n]])) : v));
+export const sameData = (a, b) => plain(a) === plain(b);
+
 // 銀行那格：只要名字。看起來像帳號的不收
 export function bankProblem(s) {
   const t = String(s || "").trim();
@@ -149,9 +182,5 @@ export function bankProblem(s) {
   return t.length > 20 ? "太長了，20 個字以內" : "";
 }
 
-// 填了超過一個月：信貸會越還越少，提醒重看一次
-export function oldText(x, today, loan = false) {
-  const days = (Date.parse(today) - Date.parse(x.on)) / 864e5;
-  if (!(days > OLD_DAYS)) return "";
-  return loan ? `${shortDay(x.on)} 填的，之後還掉的還沒扣` : `${shortDay(x.on)} 填的`;
-}
+// 填了超過一個月，要重看一次
+export const isOld = (x, today) => (Date.parse(today) - Date.parse(x.on)) / 864e5 > OLD_DAYS;

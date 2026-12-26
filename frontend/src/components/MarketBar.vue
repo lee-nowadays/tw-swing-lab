@@ -1,10 +1,14 @@
 <!-- 台股／美股的開關：每一頁最上面都有，旁邊寫清楚現在的金額是哪一種錢 -->
 <template>
   <div class="mktbar" :class="market.cur">
+    <!-- 資產頁台股美股加在一起看：不放開關，免得按了美股以為下面是美元 -->
+    <span v-if="route.path === '/money'" class="note">台股、美股、現金一起看，都折合新台幣</span>
+    <template v-else>
     <div class="sw" role="group" aria-label="看台股還是美股">
       <button v-for="[k, name] in MARKETS" :key="k" type="button" :aria-pressed="market.cur === k" @click="go(k)">{{ name }}</button>
     </div>
     <span class="note" role="status">{{ note || moneyNote(market.cur) }}</span>
+    </template>
   </div>
 </template>
 

@@ -993,7 +993,7 @@ def write_money(body: money.MoneyIn):
     try:
         return money.write(engine(), body)
     except money.Stale:
-        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。已經換成最新的，請再改一次") from None
+        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。最新的已經讀進來，看一下再按一次存") from None
 
 
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])

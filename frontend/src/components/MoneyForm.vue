@@ -11,11 +11,11 @@
     </template>
     <template v-else>
       <NumField v-model="x.left" label="還剩多少本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>
-      <NumField v-model="x.monthly" label="每月還多少" :max="1e12"><template #suffix>{{ near(x.monthly) }}元</template></NumField>
+      <NumField v-model="x.monthly" label="每月還多少" :max="1e12" placeholder="沒填就算不出夠付幾個月"><template #suffix>{{ near(x.monthly) }}元</template></NumField>
       <div class="two">
         <NumField v-model="x.rate" label="年利率" unit="%" :max="100" placeholder="可以不填" />
         <label class="f"><span :class="{ warn: endBad }">還到哪個月{{ endBad ? "：看不懂" : "" }}</span>
-          <NInput v-model:value="endText" placeholder="例如 2029/5" :status="endBad ? 'error' : undefined" :input-props="{ 'aria-label': '還到哪個月', autocomplete: 'off', enterkeyhint: 'done' }" /></label>
+          <NInput v-model:value="endText" placeholder="可以不填" :status="endBad ? 'error' : undefined" :input-props="{ 'aria-label': '還到哪個月', autocomplete: 'off', enterkeyhint: 'done' }" /></label>
       </div>
     </template>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
@@ -35,11 +35,16 @@ import { bankProblem, monthText, parseMonth, wan } from "../wealth.js";
 
 const props = defineProps({ loan: Boolean, row: { type: Object, default: null }, busy: Boolean, err: { type: String, default: "" } });
 const emit = defineEmits(["save", "remove"]);
+const odd = (v) => Number.isNaN(v), none = (v) => v == null || odd(v);
 const x = reactive({ bank: "", ccy: "TWD", amount: null, left: null, rate: null, monthly: null, ...(props.row || {}) });
 const endText = ref(monthText(props.row?.end)), tried = ref(false);
 const bankBad = computed(() => bankProblem(x.bank)), endBad = computed(() => tried.value && parseMonth(endText.value) === "");
+// 改過還沒存：關掉之前先問（頁面用 ref 讀）
+const same = (a, b) => (a ?? null) === (b ?? null) || (odd(a) && odd(b));
+const was = { bank: "", ccy: "TWD", amount: null, left: null, rate: null, monthly: null, ...(props.row || {}) };
+const dirty = () => Object.keys(was).some((k) => !same(x[k], was[k])) || endText.value !== monthText(props.row?.end);
+defineExpose({ dirty });
 const near = (v) => (v >= 1e4 ? `約 ${wan(v)}\u3000` : "");
-const odd = (v) => Number.isNaN(v), none = (v) => v == null || odd(v);
 function save() {
   tried.value = true;
   const end = parseMonth(endText.value);

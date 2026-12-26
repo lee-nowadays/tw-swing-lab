@@ -6,9 +6,12 @@
   <Loading v-if="loading && !data" />
   <div v-else-if="error" class="card error" role="alert">{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk wealth">
-    <!-- 要提醒的：超過自己設的線、和規則不一樣 -->
-    <section v-if="warns.length" class="alertbox" aria-label="提醒">
-      <p v-for="x in warns" :key="x.key">{{ x.text }}</p>
+    <!-- 一打開先看到結果：風險線、規則、金額是不是舊的。沒事也寫一行，不然分不出是沒事還是沒比 -->
+    <section class="card now" aria-label="現在的狀態">
+      <p v-for="x in alerts" :key="x.key" class="warn"><b>{{ x.text }}</b></p>
+      <p v-if="!lineAlert"><span>{{ linesText(checks) }}</span></p>
+      <p v-if="rule.state !== 'off'"><span>{{ rule.text }}</span></p>
+      <p v-if="stale" class="warn"><span>{{ stale }}</span></p>
     </section>
 
     <section class="card" aria-label="淨資產">
@@ -29,8 +32,8 @@
         <p v-if="!data.cash" class="muted">還沒填。活存、定存、外幣都算，一家一筆。</p>
         <p v-else-if="!data.cash.length" class="muted">你說沒有現金。</p>
         <button v-for="(c, i) in data.cash || []" :key="i" type="button" class="line" :aria-label="`改 ${c.bank}`" @click="open('cash', i)">
-          <span>{{ c.bank }}<i v-if="oldText(c, today)" class="muted">{{ oldText(c, today) }}</i></span>
-          <span class="num r">{{ moneyIn(c.amount, c.ccy === "USD" ? "US$" : "NT$") }}<i v-if="c.ccy === 'USD' && w.rate" class="muted">約 {{ moneyIn(c.amount * w.rate) }}</i></span>
+          <span>{{ c.bank }}<i :class="isOld(c, today) ? 'warn' : 'muted'">{{ shortDay(c.on) }} 填的</i></span>
+          <span class="num r">{{ moneyIn(c.amount, c.ccy === "USD" ? "US$" : "NT$") }}<i v-if="c.ccy === 'USD' && w.rate" class="muted">約 {{ moneyIn(c.amount * w.rate) }}</i></span><span class="chev" aria-hidden="true">改</span>
         </button>
         <div class="acts"><NButton @click="open('cash')">加一筆現金</NButton><NButton v-if="!data.cash" quaternary :disabled="busy" @click="none('cash')">沒有</NButton></div>
       </section>
@@ -39,8 +42,8 @@
         <p v-if="!data.loans" class="muted">還沒填。一筆信貸記一筆，填現在還剩的本金。</p>
         <p v-else-if="!data.loans.length" class="muted">沒有信貸。</p>
         <button v-for="(c, i) in data.loans || []" :key="i" type="button" class="line" :aria-label="`改 ${c.bank}`" @click="open('loans', i)">
-          <span>{{ c.bank }}<i class="muted">{{ loanText(c) }}</i><i v-if="oldText(c, today, true)" class="warn">{{ oldText(c, today, true) }}</i></span>
-          <span class="num r">{{ moneyIn(c.left) }}</span>
+          <span>{{ c.bank }}<i class="muted">{{ loanText(c) }}</i><i :class="isOld(c, today) ? 'warn' : 'muted'">{{ shortDay(c.on) }} 填的</i></span>
+          <span class="num r">{{ moneyIn(c.left) }}</span><span class="chev" aria-hidden="true">改</span>
         </button>
         <p v-if="w.owes && (w.monthly || w.interest)" class="muted small num">{{ [w.monthly && `每月一共還 ${moneyIn(w.monthly)}`, w.interest && `一年利息大約 ${moneyIn(w.interest)}`].filter(Boolean).join("，") }}{{ w.noRate.length && w.interest ? `（${w.noRate.join("、")} 沒填利率，沒算）` : "" }}。</p>
         <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" quaternary :disabled="busy" @click="none('loans')">沒有</NButton></div>
@@ -49,47 +52,43 @@
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
     <p class="muted foot">自己填，不連銀行，也不用填帳號。金額只存在這個要登入的網站，沒有放進每天的備份。</p>
 
+    <section class="card">
+      <h3>我的風險線</h3>
+      <p class="muted">數字你自己定，超過了今天頁也會提醒。不填就不比。</p>
+      <form class="setlines" @submit.prevent="saveLines">
+        <div v-for="l in checks" :key="l.key" class="setline">
+          <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
+          <div><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
+            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span>
+            <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p>
+            <p v-if="l.key === 'cash_min' && form.cash_min > 0 && w.owes" class="muted small">借來的錢也算在現金裡</p></div>
+        </div>
+        <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
+        <div v-if="changed" class="acts"><NButton type="primary" attr-type="submit" :loading="busy">存風險線</NButton><span class="warn small">改了還沒存</span></div>
+      </form>
+    </section>
+
     <div class="tiles">
-      <div class="tile"><div class="k">實際曝險（跟淨資產比）</div><div class="v">{{ w.ratio == null ? "—" : `${N(w.ratio * 100, 0)}%` }}</div>
-        <div class="d">{{ w.net > 0 ? "" : "負債比資產多，算不出幾 %。" }}等於有 {{ moneyIn(w.exposure) }} 跟著大盤漲跌{{ levered.length ? `（${levered.join("、")}）` : "" }}</div></div>
-      <div class="tile"><div class="k">現金夠付幾個月信貸</div><div class="v">{{ !w.owes ? "—" : w.months == null ? "—" : `${N(w.months, 1)} 個月` }}</div>
-        <div class="d">{{ !w.loansKnown ? "先填信貸" : !w.owes ? "沒有信貸" : !w.cashKnown ? "先填現金" : w.months == null ? `${w.noMonthly.join("、")} 沒填每月還多少` : "只算還信貸，沒算生活費" }}</div></div>
+      <div class="tile"><div class="k">實際曝險（跟淨資產比）</div><div class="v">{{ w.filled ? pctText(w.ratio, 0) : "—" }}</div>
+        <div class="d">{{ !w.filled ? "先填現金和信貸才算得準。" : w.net > 0 ? "" : w.net < 0 ? "負債比資產多，算不出幾 %。" : "淨資產是 0，算不出幾 %。" }}等於有 {{ moneyIn(w.exposure) }} 跟著大盤漲跌{{ levered.length ? `（${levered.join("、")}）` : "" }}</div></div>
+      <div class="tile"><div class="k">現金夠付幾個月信貸</div><div class="v">{{ !w.owes || !w.cashKnown ? "—" : w.cash >= w.debt ? "夠全部還清" : w.months == null ? "—" : `${N(w.months, 1)} 個月` }}</div>
+        <div class="d">{{ !w.loansKnown ? "先填信貸" : !w.owes ? "沒有信貸" : !w.cashKnown ? "先填現金" : w.cash < w.debt && w.months == null && w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少` : "只算還信貸，沒算生活費" }}</div></div>
     </div>
 
     <section v-if="w.items.length" class="card">
       <h3>大盤再跌，大約少多少</h3>
       <table>
         <thead><tr><th>大盤跌</th><th>大約少</th><th>占淨資產</th><th>淨資產剩</th></tr></thead>
-        <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ moneyIn(c.loss) }}</td><td class="num">{{ c.share == null ? "—" : `${N(c.share * 100, 0)}%` }}</td><td class="num" :class="{ warn: c.left < 0 }">{{ minus(c.left) }}{{ moneyIn(Math.abs(c.left)) }}</td></tr></tbody>
+        <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ c.loss < 0 ? "多 " : "" }}{{ moneyIn(Math.abs(c.loss)) }}</td><td class="num">{{ !w.filled || c.loss < 0 ? "—" : pctText(c.share, 0) }}</td><td class="num" :class="{ warn: w.filled && c.left < 0 }">{{ w.filled ? `${minus(c.left)}${moneyIn(Math.abs(c.left))}` : "—" }}</td></tr></tbody>
       </table>
-      <p class="muted small">從現在算起的粗估：台股美股一起跌，個股當成跟大盤跌一樣多，槓桿 ETF 直接乘倍數（跌很深時會跟實際差比較多）。現金不變，信貸也不會變少。</p>
+      <p class="muted small">從現在算起的粗估：台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。槓桿 ETF 直接乘倍數：一路跌會比這裡少一點，來回震盪可能比這裡多。</p>
     </section>
 
-    <section class="card">
-      <h3>我的風險線</h3>
-      <p class="muted">數字你自己定，超過了這裡和今天頁會提醒。不填就不比。</p>
-      <form class="setlines" @submit.prevent="saveLines">
-        <div v-for="l in checks" :key="l.key" class="setline">
-          <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
-          <div><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
-            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span>
-            <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p></div>
-        </div>
-        <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
-        <NButton v-if="changed" type="primary" attr-type="submit" :loading="busy">存風險線</NButton>
-      </form>
-    </section>
-
-    <section class="card">
-      <h3>跟 ETF 換檔規則一樣嗎</h3>
-      <p><b :class="{ warn: rule.state === 'off' }">{{ { ok: "一致", off: "不一致", na: "沒有可以比的", wait: "還不知道" }[rule.state] }}</b></p>
-      <p class="muted">{{ rule.text }}</p>
-    </section>
-    <Terms :keys="['曝險']" />
+    <Terms :keys="['淨資產', '曝險']" />
   </div>
 
-  <Sheet v-if="edit" :title="`${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="edit = null">
-    <MoneyForm :loan="edit.kind === 'loans'" :row="edit.row" :busy="busy" :err="formErr" @save="saveRow" @remove="removeRow" />
+  <Sheet v-if="edit" :title="`${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
+    <MoneyForm ref="formEl" :loan="edit.kind === 'loans'" :row="edit.row" :busy="busy" :err="formErr" @save="saveRow" @remove="removeRow" />
   </Sheet>
 </template>
 
@@ -112,13 +111,15 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { getMoney, saveMoney } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, crash, lineMeans, lines, missingText, monthText, oldText, parts, ruleMatch, warnings, wealth } from "../wealth.js";
+import { DROPS, crash, isOld, lineMeans, lines, linesText, missingText, monthText, parts, pctText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
 const dialog = useDialog(), wide = useWide(), today = todayTaipei();
 const data = ref(null), holdings = ref([]), now = ref(null), loading = ref(true), error = ref("");
 const form = reactive({ exposure_max: null, cash_min: null, months_min: null });
-const fill = () => Object.assign(form, data.value.lines);
+// 風險線欄位換成網站上的；was 有給的話，只換你沒動過的那幾格（別台改的收進來，你打到一半的留著）
+const eq = (a, b) => Object.is(a ?? null, b ?? null);
+const fill = (was = null) => { for (const k of Object.keys(form)) if (!was || eq(form[k], was[k])) form[k] = data.value.lines[k] ?? null; };
 
 async function load() {
   loading.value = true;
@@ -137,8 +138,10 @@ const target = computed(() => now.value?.core?.target ?? now.value?.detail?.etf_
 const w = computed(() => wealth(holdings.value, data.value)), alloc = computed(() => parts(w.value)), missing = computed(() => missingText(w.value));
 const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKnown && "信貸"].filter(Boolean).join("和"));
 const checks = computed(() => lines(w.value, data.value.lines)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
-const rule = computed(() => ruleMatch(holdings.value, target.value, now.value?.date));
-const warns = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date }));
+const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
+const rule = computed(() => ruleMatch(holdings.value, target.value, flip.value ? now.value.date : ""));
+const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value }));
+const lineAlert = computed(() => alerts.value.some((x) => x.key.startsWith("line-"))), stale = computed(() => staleText(data.value, today));
 const levered = computed(() => [...new Map(w.value.items.filter((x) => x.lev !== 1).map((x) => [x.id, x.lev]))].map(([id, l]) => `${id} 算 ${l < 0 ? `反向 ${-l}` : l} 倍`));
 const closes = computed(() => closeDays(holdings.value));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
@@ -147,17 +150,25 @@ const loanText = (c) => [c.rate != null && `年利率 ${c.rate}%`, c.monthly > 0
 
 // ── 存 ──────────────
 const edit = ref(null), busy = ref(false), formErr = ref(""), lineErr = ref(""), fillErr = ref("");
-const changed = computed(() => Object.keys(form).some((k) => !Object.is(form[k] ?? null, data.value.lines[k] ?? null)));
+const changed = computed(() => Object.keys(form).some((k) => !eq(form[k], data.value.lines[k])));
 async function put(change) {
   if (busy.value) return "還在存，等一下";
   busy.value = true;
   try { data.value = await saveMoney(data.value, change); return ""; }
   catch (e) {
-    if (e.status === 409) { try { data.value = await getMoney(true); if (!("lines" in change)) fill(); } catch { /* 下面照樣說沒存到 */ } }
+    if (e.status !== 409) return e.message;
+    const was = data.value.lines;
+    try { data.value = await getMoney(true); } catch { return e.message; }
+    // 上一次其實有存到、只是回應斷掉：網站上已經是這次要存的樣子，不要再記一筆
+    if (Object.keys(change).every((k) => sameData(data.value[k], change[k]))) return "";
+    fill(was);
     return e.message;
   } finally { busy.value = false; }
 }
 function open(kind, i = null) { formErr.value = ""; edit.value = { kind, i, row: i == null ? null : data.value[kind][i] }; }
+// 打到一半不小心碰到外面：先問
+const formEl = ref(null);
+async function shut() { if (!formEl.value?.dirty() || (await ask(dialog, "打的還沒存，要關掉嗎？", { yes: "關掉", no: "繼續填" }))) edit.value = null; }
 // 別台剛改過時清單已經換了：用原本那一筆去找，不用第幾個
 const at = (list) => list.findIndex((x) => JSON.stringify(x) === JSON.stringify(edit.value.row));
 async function change(fn) {
@@ -187,8 +198,7 @@ trackEditing(() => !!edit.value || (!!data.value && changed.value));
 .wealth .card { display: grid; gap: 8px; align-content: start; }
 .wealth .warn { color: var(--warn); }
 .wealth .small { font-size: var(--fs-small); line-height: 18px; }
-.alertbox { display: grid; gap: 6px; margin-bottom: 12px; padding: 12px 14px; border-radius: var(--r-card); color: var(--warn); font-weight: 600;
-  background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+.wealth .now { gap: 6px; }
 .stack { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; margin-top: 4px; }
 .stack i { display: block; height: 100%; min-width: 2px; }
 i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { background: var(--c3); }
@@ -199,12 +209,14 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .rowhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .wealth .line { display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; align-items: center; }
 .wealth .line i { display: block; font-style: normal; font-size: var(--fs-small); line-height: 18px; }
+.wealth .line > span:first-child { flex: 1; min-width: 0; }
 .line .r { text-align: right; white-space: nowrap; }
-.acts { display: flex; gap: 8px; margin-top: 4px; }
+.line .chev { color: var(--accent); font-size: var(--fs-small); }
+.acts { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .wealth .foot { margin: -4px 4px 12px; }
 .setlines { display: grid; gap: 14px; }
 .setline { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: 4px 14px; align-items: end; }
 .setline > div:last-child { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 10px; }
 .setline p { flex-basis: 100%; }
-.setlines > .n-button { justify-self: start; min-width: 140px; }
+.setlines .n-button { min-width: 140px; }
 </style>

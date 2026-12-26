@@ -53,9 +53,9 @@ def test_rejects(c, bad):
 
 
 def test_leverage_of_held_us_etfs(c):
-    for sid in ("TQQQ", "VOO", "0050"):
+    for sid in ("TQQQ", "VOO", "0050", "SOXS", "TSLL"):
         assert c.post("/api/holdings", json={"stock_id": sid, "shares": 1, "cost": 1}).status_code == 200
-    assert c.get("/api/money").json()["lev"] == {"TQQQ": 3}
+    assert c.get("/api/money").json()["lev"] == {"TQQQ": 3, "SOXS": -3, "TSLL": 2}
 
 
 def test_needs_key(c, monkeypatch):
@@ -70,3 +70,13 @@ def test_never_in_the_public_backup(c):
     out = backup.export(api._engine)
     assert "money" not in out["kv"] and "settings" in out["kv"]
     assert "1234567" not in json.dumps(out) and "甲銀行" not in json.dumps(out, ensure_ascii=False)
+
+
+def test_last_trade_day(c):
+    """登記原本就有的不算；記了買進、賣出才算，用來提醒現金可能不對了。"""
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2026-01-02"}).json()["id"]
+    assert c.get("/api/money").json()["last_trade"] is None
+    assert c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": "2026-02-03", "shares": 10, "price": 60}).status_code == 200
+    assert c.get("/api/money").json()["last_trade"] == "2026-02-03"
+    assert c.post(f"/api/holdings/{hid}/sell", json={"shares": 5, "price": 70, "sold_on": "2026-03-04"}).status_code == 200
+    assert c.get("/api/money").json()["last_trade"] == "2026-03-04"

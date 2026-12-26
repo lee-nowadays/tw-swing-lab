@@ -127,7 +127,7 @@ export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
 
 // 只列要你看、要你決定的事；網站不對你的真錢出買賣卡，所以這裡不會有「買幾檔、賣幾檔」。
 export function todayTodo({ ready = true, registerKind = null, legacyNote = "", forwardNeeds = 0, paused = false,
-  stale = false, mine = [] } = {}) {
+  stale = false, mine = [], riskUnread = false } = {}) {
   const items = [];
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
@@ -138,6 +138,7 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;
   else if (!ready) headline = "還沒有資料";
+  else if (riskUnread) headline = "讀不到現金和信貸，風險線這次沒比"; // 不能說沒事
   else if (paused) headline = "今天沒有要你看的事（資料更新暫停到 1 月）";
   else if (stale) headline = "資料沒有更新；今天沒有要你看的事";
   else headline = "今天沒有要你看的事";
