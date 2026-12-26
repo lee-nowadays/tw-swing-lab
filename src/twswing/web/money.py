@@ -1,23 +1,27 @@
-"""資產頁：你自己填的各家銀行現金、信貸和風險線（使用者 12/26 要的）。
+"""資產頁：各家銀行現金、信貸和風險線（使用者 12/26 要的）。金額你自己填，或用講的記（voice.py）。
 
 存在 kv "money"，只有登入後的網站讀得到。金額是你的私人資料：
-- 不放進每天的備份（backup.PRIVATE_KV）：repo 是公開的，備份雖然加密，還是誰都能下載。
-- 連接器、推播、每日更新都不讀這一份。
+- 連同每天的總數（money_log）都不放進每天的備份（backup.PRIVATE_KV）：repo 是公開的，備份雖然加密，還是誰都能下載。
+- 連接器只有登入時勾了「現金和信貸」才讀寫（voice.py）；推播、每日更新不讀這一份。
 三段都是 None＝還沒填；空的清單＝你說沒有。
 """
 
 from __future__ import annotations
 
+import json
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from twswing.data import us_universe as uni
 from twswing.web import db, us_pages
 
 KEY = "money"
 BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天（只有日期；那條路不會寫買進明細）
+LOG_KEY = "money_log"  # 每天一筆總數，畫淨資產的變化用；你打開網站時記，每日更新不碰
+LOG_MAX = 1500
 MAX = 1e12
 # 選股表沒收、但你可能登記的美股槓桿、反向 ETF：一天漲跌是指數的幾倍（名目倍數）
 MORE_LEV = {"SPXL": 3, "TNA": 3, "TECL": 3, "FAS": 3, "LABU": 3, "NVDL": 2, "TSLL": 2, "QID": -2, "SDS": -2, "PSQ": -1, "SH": -1,
@@ -54,7 +58,7 @@ class LoanIn(BaseModel):
 
 
 class LinesIn(BaseModel):
-    """風險線：都由你自己填，沒填就不比、不提醒。"""
+    """風險線：照策略訂的數字在前端 wealth.js planLine（跟著規則狀態變）；這裡只存你自己改過的，None＝照策略。"""
     exposure_max: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)  # 實際曝險最多是淨資產的幾 %
     cash_min: float | None = Field(default=None, gt=0, le=100, allow_inf_nan=False)  # 現金最少占總資產幾 %
     months_min: float | None = Field(default=None, gt=0, le=600, allow_inf_nan=False)  # 現金最少夠付幾個月信貸
@@ -67,15 +71,41 @@ class MoneyIn(BaseModel):
     rev: int = Field(default=0, ge=0)  # 你改的是哪一版：跟網站上的不一樣就不存，免得蓋掉別台裝置剛改的
 
 
+class DayIn(BaseModel):
+    """那天打開網站時的總數（台幣）。前端算好才送：跟資產頁同一套算法，缺資料時不送。"""
+    tw: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+    us: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+    cash: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+    debt: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+    rev: int = Field(ge=0)  # 用哪一版的現金和信貸算的
+    exposure: float = Field(ge=-MAX * 3, le=MAX * 3, allow_inf_nan=False)
+
+
 class Stale(Exception):
     """別台裝置剛改過。"""
 
 
-def saved(e) -> dict:
-    x = db.get_kv(e, KEY, None)
+def _tidy(x) -> dict:
     x = x if isinstance(x, dict) else {}
     return {"cash": x.get("cash"), "loans": x.get("loans"), "lines": {**LinesIn().model_dump(), **(x.get("lines") or {})},
             "rev": x.get("rev") or 0}
+
+
+def saved(e) -> dict:
+    return _tidy(db.get_kv(e, KEY, None))
+
+
+@contextmanager
+def _held(e, key: str):
+    """鎖住這一份再讀，寫完才放開：網站存檔和用講的同時來，後面那個會看到前面寫好的。
+    先放一列空的，不然第一次存的時候沒有東西可以鎖。e 可以是資料庫引擎，也可以是 voice.Tx（同一個交易）。"""
+    kv = db.kv
+    now = datetime.now(timezone.utc)
+    with e.begin() as conn:
+        conn.execute(db._insert(e, kv).values(key=key, value={}, updated_at=now).on_conflict_do_nothing(index_elements=["key"]))
+        x = conn.execute(select(kv.c.value).where(kv.c.key == key).with_for_update()).scalar()
+        yield (json.loads(x) if isinstance(x, str) else x), lambda v: conn.execute(
+            update(kv).where(kv.c.key == key).values(value=v, updated_at=now))
 
 
 def read(e, held: list[str]) -> dict:
@@ -102,8 +132,39 @@ def last_buy(e) -> str:
 
 
 def write(e, body: MoneyIn) -> dict:
-    now = saved(e)
-    if body.rev != now["rev"]:
-        raise Stale
-    db.set_kv(e, KEY, {**body.model_dump(), "rev": now["rev"] + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    """讀版本和寫入在同一個交易裡；版本不對丟 Stale。"""
+    with _held(e, KEY) as (x, put):
+        rev = _tidy(x)["rev"]
+        if body.rev != rev:
+            raise Stale
+        put({**body.model_dump(), "rev": rev + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     return saved(e)
+
+
+def log(e) -> list[dict]:
+    return (db.get_kv(e, LOG_KEY, None) or {}).get("days") or []
+
+
+def note_day(e, day: str, body: DayIn) -> list[dict]:
+    """同一天再打開就換成最新的，一天只留一筆。送來的是舊的那一版（別的地方剛改過）就不記，那一頁重讀之後會再送。"""
+    row = {"day": day, **{k: round(v) for k, v in body.model_dump(exclude={"rev"}).items()}}
+    with _held(e, LOG_KEY) as (x, put):
+        days = (x or {}).get("days") or []
+        if body.rev == saved(e)["rev"] and row not in days:
+            days = sorted([d for d in days if d["day"] != day] + [row], key=lambda d: d["day"])[-LOG_MAX:]
+            put({"days": days})
+    return days
+
+
+def drop_day(e, day: str) -> list[dict]:
+    """那天填錯了（例如多打一個 0）：刪掉那一筆。"""
+    with _held(e, LOG_KEY) as (x, put):
+        days = [d for d in (x or {}).get("days") or [] if d["day"] != day]
+        put({"days": days})
+    return days
+
+
+def forget_since(e, day: str) -> None:
+    """用講的記錯又復原：那天起記的總數是用錯的金額算的，拿掉。下次打開網站會重記今天這筆。"""
+    with _held(e, LOG_KEY) as (x, put):
+        put({"days": [d for d in (x or {}).get("days") or [] if d["day"] < day]})

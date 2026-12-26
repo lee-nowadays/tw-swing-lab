@@ -27,11 +27,11 @@ test("內建的頁首、第 1 題、真錢三句和 config/site_notice.json 一�
   assert.equal(HEADER_SHORT, "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。");
 });
 
-test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），只寫「不做任何買賣或比例建議」", () => {
+test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），只寫「不做任何買賣建議」；12/26 起風險線照規則訂", () => {
   for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
     assert.equal(line, FALLBACK_MONEY);
     assert.doesNotMatch(line, /00631L|你說過/);
-    assert.match(line, /不對你的真錢做任何買賣或比例建議/);
+    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險線是照規則幫你訂的，只拿來對照，不保證/);
     assert.doesNotMatch(line, /建議維持|建議改/);
   }
   const api = { short: "s", header: "h", money: "m", items: [{ key: "a1", title: "t", text: "x", label: "l" }] };
@@ -160,13 +160,13 @@ test("持倉登記：登記到一半（只登了 0050）不算登記完，不出
 
 // ---------- 配法（網站算數字用的） ----------
 
-test("配法：唯讀，寫明只是網站算數字的假設、不是給你真錢的比例建議", () => {
+test("配法：唯讀，寫明只是網站算數字的假設、不是叫你照著買", () => {
   const p = planInfo("half", {});
   assert.equal(p.key, "half");
   assert.equal(p.legacy, false);
   assert.equal(p.legacyNote, "");
   assert.equal(p.current, "網站算數字用的配法：一半照 ETF 換檔規則、一半一直拿 0050。");  // 舊後端沒帶名字也不會顯示 half
-  assert.match(p.later, /不是給你真錢的比例建議/);
+  assert.match(p.later, /不是叫你照這個比例買/);
   assert.match(p.later, /比例 1 月由你選/);
   assert.deepEqual(p.parts.map((x) => [x.bucket, x.share]), [["長期", 0.5], ["量化", 0.5]]);
   assert.doesNotMatch(JSON.stringify(p), /建議維持|建議改|（建議）/);

@@ -1,11 +1,14 @@
 """資產頁：現金、信貸、風險線存讀，和不進公開的備份。金額都是編的。"""
 
 import json
+import os
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 
-from twswing.web import api, backup, db
+from twswing.web import api, backup, db, money
 
 ON = "2026-01-05"
 CASH = {"bank": "甲銀行", "ccy": "TWD", "amount": 100000, "on": ON}
@@ -89,3 +92,66 @@ def test_buying_a_new_stock_counts_as_a_trade(c):
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
     c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 1, "bought_on": "2026-02-01", "bought": True})
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
+
+
+DAY = {"rev": 0, "tw": 100000.4, "us": 0, "cash": 50000, "debt": 60000, "exposure": 150000}
+
+
+def test_one_row_a_day_latest_wins(c, monkeypatch):
+    assert c.get("/api/money/log").json() == {"days": []}
+    c.put("/api/money/log", json=DAY)
+    days = c.put("/api/money/log", json={**DAY, "cash": 70000}).json()["days"]
+    assert len(days) == 1 and days[0]["cash"] == 70000 and days[0]["tw"] == 100000
+    db.set_kv(api._engine, "money_log", {"days": [{**days[0], "day": "2026-01-05"}, days[0]]})
+    assert [x["day"] for x in c.put("/api/money/log", json=DAY).json()["days"]] == ["2026-01-05", days[0]["day"]]
+    assert len(c.delete("/api/money/log/2026-01-05").json()["days"]) == 1
+    assert c.put("/api/money/log", json={**DAY, "cash": -1}).status_code == 422
+    assert c.get("/api/money").json()["rev"] == 0  # 記總數不會動到你填的那一份
+
+
+def test_log_keeps_the_newest(c, monkeypatch):
+    monkeypatch.setattr(money, "LOG_MAX", 2)
+    db.set_kv(api._engine, "money_log", {"days": [{"day": "2026-01-05"}, {"day": "2026-01-06"}]})
+    assert [x["day"] for x in money.note_day(api._engine, "2026-01-07", money.DayIn(**DAY))] == ["2026-01-06", "2026-01-07"]
+
+
+def test_log_private(c, monkeypatch):
+    c.put("/api/money/log", json={**DAY, "cash": 7654321})
+    assert "7654321" not in json.dumps(backup.export(api._engine))
+    monkeypatch.setenv("API_KEY", "k")
+    assert {c.get("/api/money/log").status_code, c.put("/api/money/log", json=DAY).status_code, c.delete("/api/money/log/2026-01-05").status_code} == {401}
+
+
+def test_log_ignores_old_version_and_forgets_after_undo(c):
+    """別的地方（另一台、用講的）剛改過，舊畫面送來的總數不記；復原時把記錯那天起的拿掉。"""
+    c.put("/api/money", json={"cash": [CASH], "loans": [], "rev": 0})
+    assert c.put("/api/money/log", json=DAY).json()["days"] == []
+    assert len(c.put("/api/money/log", json={**DAY, "rev": 1}).json()["days"]) == 1
+    db.set_kv(api._engine, "money_log", {"days": [{"day": "2026-01-05"}, {"day": "2026-01-06"}, {"day": "2026-01-08"}]})
+    money.forget_since(api._engine, "2026-01-06")
+    assert c.get("/api/money/log").json()["days"] == [{"day": "2026-01-05"}]
+
+
+def test_same_moment_only_one_wins(tmp_path):
+    """兩邊拿同一版同時存：一個成功、一個被擋，不會兩個都說存好了（TEST_PG_URL 有給就用 Postgres 測）。"""
+    url = os.environ.get("TEST_PG_URL") or f"sqlite:///{tmp_path / 'r.sqlite'}"
+    e = db.get_engine(url)
+    db.init_db(e)
+    with e.begin() as conn:
+        conn.execute(delete(db.kv).where(db.kv.c.key == "money"))
+    for rev in range(5):  # 第一次還沒有那一列，也要擋得住
+        go, got = threading.Barrier(4), []
+
+        def one(n, rev=rev, go=go, got=got):
+            go.wait()
+            try:
+                money.write(e, money.MoneyIn(cash=[{**CASH, "amount": n}], rev=rev))
+                got.append(n)
+            except money.Stale:
+                pass
+
+        ts = [threading.Thread(target=one, args=(n,)) for n in range(1, 5)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        x = money.saved(e)
+        assert len(got) == 1 and x["rev"] == rev + 1 and x["cash"][0]["amount"] == got[0]

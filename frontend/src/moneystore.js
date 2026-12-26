@@ -1,7 +1,10 @@
 // 資產頁填的現金、信貸、風險線：資產頁、今天頁、紅點共用一份。
 // 網址帶 t：這些金額不留在手機的離線存檔裡（sw.js 看到 t 就不存），也不存 localStorage。
 import { reactive } from "vue";
-import { api, onFresh } from "./api.js";
+import { api, live, onFresh } from "./api.js";
+import { todayTaipei } from "./when.js";
+import { dayRow } from "./wealthlog.js";
+import { wealth } from "./wealth.js";
 
 let promise = null;
 onFresh(() => { promise = null; });
@@ -16,3 +19,16 @@ export async function saveMoney(now, change) {
   try { return { ...now, ...(await api.put("/money", body)) }; }
   finally { promise = null; moneyRev.n += 1; }
 }
+
+// 淨資產的變化：打開網站時順手記今天的總數（同樣的數字不重送；rev 舊了＝別的地方或用講的剛改過，後端不收）。畫面上是上次存的舊數字時不記；記不到就算了，下次打開再記
+let sent = "", sending = null;
+export function noteDay(holdings, data) {
+  if (live.waking || live.savedAt || !data || !holdings) return Promise.resolve();
+  const day = todayTaipei(), { row } = dayRow(wealth(holdings, data), data, day), key = row && day + data.rev + JSON.stringify(row);
+  if (!row || key === sent) return sending || Promise.resolve();
+  sent = key;
+  sending = api.put("/money/log", { ...row, rev: data.rev }).catch(() => { sent = ""; });
+  return sending;
+}
+export const getLog = () => api.getNow(`/money/log?t=${Date.now()}`).then((x) => x.days);
+export const dropDay = (day) => api.del(`/money/log/${day}`).then((x) => x.days);

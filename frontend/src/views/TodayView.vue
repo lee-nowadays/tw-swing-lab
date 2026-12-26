@@ -110,7 +110,7 @@
         <span v-if="capBad" class="error bad">看不懂，沒有改</span>
       </label>
       <div class="plans">
-        <strong class="legend">網站算數字用的配法（不是給你的比例建議）</strong>
+        <strong class="legend">網站算數字用的配法（不是叫你照著買）</strong>
         <div v-for="x in planNow.parts" :key="x.text" class="planopt">
           <span class="chip">{{ x.bucket }}</span>
           <span>{{ Math.round(x.share * 100) }}%：{{ x.text }}</span>
@@ -176,7 +176,7 @@
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
         <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
         <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
-        <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；這不是給你真錢的比例建議。</dd>
+        <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算，資產頁的風險線也照它算；不是叫你照這個比例買。</dd>
         <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
         <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿前瞻檢查過了才會開始談要不要用真錢。</dd>
@@ -221,7 +221,7 @@ import { getForward, riskTodos } from "../todo.js";
 import { getMoney } from "../moneystore.js";
 import PLAN_STATS from "../plans.json";
 
-// 協調者裁定（12/21；第二批擴大）：網站不對你的真錢做任何買賣或比例建議。
+// 協調者裁定（12/21；第二批擴大）：網站不對你的真錢做任何買賣或比例建議（12/26 起資產頁的風險線除外）。
 // 0050／00631L、QQQ／QLD／TQQQ、你登記的個股都不出買賣卡，只寫「規則現在的狀態」；照規則算出的個股候選也只列出來，
 // 不給股數、沒有買進按鈕。判斷都在 site.js（有 node 測試），這裡只呼叫。
 
