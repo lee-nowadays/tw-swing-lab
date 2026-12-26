@@ -56,7 +56,7 @@ after(() => w?.stop());
 
 test("以前就連上的：照樣讀得到持倉，沒有記帳的工具，也看不到金額", async () => {
   const names = (await w.tools(old.access_token)).map((t) => t.name);
-  assert.ok(names.includes("list_holdings") && !names.some((n) => /record|undo/.test(n)));
+  assert.ok(names.includes("list_holdings") && !names.some((n) => /record|undo|sold|worth/.test(n)));
   assert.deepEqual(await w.call(old.access_token, "list_holdings"), []);
   const r = await w.raw(old.access_token, "prepare_record", { changes: [{ kind: "cash", bank: "甲", amount: 1 }] });
   assert.ok(r.error || r.result.isError);
@@ -139,6 +139,29 @@ test("用講的賣掉一部分、改信貸：網站的股數、賣出紀錄、�
   assert.equal(trades.length, 1);
   await undo(id);
   assert.equal((await page.api.api.getNow("/trades")).length, 0);
+});
+
+test("停損價、自選股、分割、轉入：按了網站才有，復原回原樣", async () => {
+  const { api } = page.api, lists = () => api.getNow("/watchlists").then((r) => r.lists), was = await look(), watching = await lists();
+  const id = await say({ kind: "split", stock: "0050", ratio: 2, date: DAY }, { kind: "transfer_in", stock: "9991", shares: 30, price: 20, date: DAY },
+    { kind: "stop", stock: "五零", price: 40 }, { kind: "watch", stock: "正二" });
+  const s = await look(), h = Object.fromEntries(s.holdings.map((x) => [x.stock_id, x]));
+  assert.deepEqual([h["0050"].shares, h["0050"].stop, h["9991"].shares], [2000, 40, 30]);
+  assert.ok((await lists())[0].ids.includes("00631L"));
+  assert.equal(s.ask, ""); // 分割、轉入沒有錢進出
+  await undo(id);
+  assert.deepEqual([(await look()).holdings, await lists()], [was.holdings, watching]);
+});
+
+test("查數字：和網站上的一樣，不會改到東西", async () => {
+  const s = await look(), x = await call("get_stock", { q: "五零" }), worth = await call("get_net_worth");
+  assert.deepEqual([x.stock, x.close], ["0050 元大台灣50", 100]);
+  assert.equal(worth.latest.net, Math.round(s.x.net));
+  assert.equal((await call("get_sold")).count, 0);
+  assert.match((await call("get_paper_accounts")).note, /假錢/);
+  const names = (await w.tools(old.access_token)).map((t) => t.name);
+  assert.ok(names.includes("get_stock") && !names.includes("get_sold") && !names.includes("get_net_worth")); // 舊連線看不到自己的賺賠和資產
+  assert.deepEqual((await look()).data, s.data);
 });
 
 test("準備好還沒按，網站上先改了：用講的那筆不寫，網站改的留著", async () => {

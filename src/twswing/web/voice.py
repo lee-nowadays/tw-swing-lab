@@ -71,7 +71,7 @@ def site():
 
 # ---------- 收到的內容 ----------
 
-STOCK_KINDS = ("buy", "sell", "match", "cash_dividend", "stock_dividend", "have")
+STOCK_KINDS = ("buy", "sell", "match", "cash_dividend", "stock_dividend", "have", "split", "transfer_in", "stop", "watch")
 MONEY_KINDS = ("cash", "loan")
 TOTALS = ("shares", "amount", "left")  # before、after 裡面會影響總資產的
 # 每一種：一定要有的、可以有的
@@ -82,11 +82,15 @@ FIELDS = {
     "cash_dividend": ({"stock", "amount"}, {"date"}),
     "stock_dividend": ({"stock", "shares"}, {"date"}),
     "have": ({"stock", "shares"}, {"price", "date"}),
+    "split": ({"stock"}, {"shares", "ratio", "date"}),
+    "transfer_in": ({"stock", "shares"}, {"price", "date"}),
+    "stop": ({"stock"}, {"price", "remove"}),
+    "watch": ({"stock"}, {"list", "remove"}),
     "cash": ({"bank"}, {"amount", "delta", "ccy", "new", "remove", "paid"}),
     "loan": ({"bank"}, {"amount", "rate", "monthly", "end", "new", "remove"}),
 }
 ZH = {"stock": "哪一檔", "shares": "股數", "price": "價格", "amount": "金額", "date": "日期", "bank": "哪一家銀行", "delta": "增減多少",
-      "ccy": "幣別", "new": "新的一家", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月"}
+      "ccy": "幣別", "new": "新的一家", "ratio": "一股變幾股", "list": "哪一組自選", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月"}
 
 
 class Change(BaseModel):
@@ -95,6 +99,8 @@ class Change(BaseModel):
     stock: str | None = Field(default=None, min_length=1, max_length=40)
     shares: int | None = Field(default=None, gt=0, le=1_000_000_000)
     price: float | None = Field(default=None, gt=0, le=10_000_000, allow_inf_nan=False)
+    ratio: float | None = Field(default=None, gt=1, le=100, allow_inf_nan=False)  # 分割：一股變幾股
+    list: str | None = Field(default=None, min_length=1, max_length=20)  # 自選股的哪一組
     amount: float | None = Field(default=None, ge=0, le=money.MAX, allow_inf_nan=False)
     delta: float | None = Field(default=None, ge=-money.MAX, le=money.MAX, allow_inf_nan=False)
     date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -139,6 +145,10 @@ def check_fields(c: Change) -> None:
         raise bad(f"這一種用不到：{'、'.join(ZH[k] for k in ZH if k in extra)}")
     if c.kind == "match" and c.shares is None and c.price is None:
         raise bad("照券商改要有股數或均價")
+    if c.kind == "split" and len(got & {"shares", "ratio"}) != 1:
+        raise bad("分割要說一股變幾股，或分割後一共幾股，兩種選一種")
+    if c.kind == "stop" and len(got & {"price", "remove"}) != 1:
+        raise bad("停損價要說設多少，或拿掉")
     if c.kind == "cash" and len(got & {"amount", "delta", "remove"}) != 1:
         raise bad("現金要說改成多少、增減多少，或拿掉，三種選一種")
     if c.kind == "loan":
@@ -177,10 +187,10 @@ def far(a: float | None, b: float | None, times: float) -> bool:
 
 # ---------- 哪一檔 ----------
 
-def held(conn) -> list[dict]:
-    """登記的每一列，鎖住：試算到寫完之間別人不能改。"""
-    h = db.holdings
-    return [dict(r) for r in conn.execute(select(h).order_by(h.c.id).with_for_update()).mappings()]
+def held(conn, lock: bool = True) -> list[dict]:
+    """登記的每一列，鎖住：試算到寫完之間別人不能改。只是查的（look.py）不用鎖。"""
+    q = select(db.holdings).order_by(db.holdings.c.id)
+    return [dict(r) for r in conn.execute(q.with_for_update() if lock else q).mappings()]
 
 
 def name_of(conn, sid: str) -> str:
@@ -299,6 +309,8 @@ def recorded(conn, c: Change, sid: str, row: dict | None) -> bool:
         return False
     if c.kind == "buy":
         return any((str(d)[:10], n, px) == (c.date, c.shares, c.price) for d, n, px in buys(conn, row))
+    if c.kind == "split":  # 說的是分割後一共幾股，明細存的是多出來的：同一天有一次就算記過了
+        return any(x["kind"] == "split" and str(x["date"])[:10] == c.date for x in site().entry_rows(conn, row["id"]))
     key = "amount" if c.kind == "cash_dividend" else "shares"
     return any(x["kind"] == c.kind and str(x["date"])[:10] == c.date and x[key] == c.model_dump()[key] for x in site().entry_rows(conn, row["id"]))
 
@@ -330,6 +342,32 @@ def view(conn, hid: int | None) -> dict:
     return {"shares": r["shares"], "avg_cost": site().known_cost(site().entry_rows(conn, hid), r["cost"])}
 
 
+def split_base(conn, row: dict, day: str, label: str) -> tuple[int, int]:
+    """(分割前有幾股, 那天收盤時有幾股)。開盤就是分割後的價位，那天買的、轉入的都是新股數，不能再乘；和 splits.py 同一個算法。
+    已經處理過的、寫進去均價或賺賠會錯的都擋下來，說清楚要怎麼記。"""
+    rows, bought, t = site().entry_rows(conn, row["id"]), str(row["bought_on"] or "")[:10], db.trades.c
+    on = lambda x: str(x["date"] or "")[:10]  # noqa: E731
+    fix = "現在的股數不對，就說「照券商改成幾股、均價多少」"
+    if any(x["kind"] == "match" and on(x) >= day or x["kind"] == "cost_adjust" and on(x) == day for x in rows):
+        raise bad(f"{label} 在 {day} 分割那天或之後已經照券商改過，不用再記分割。{fix}")
+    if any(x["kind"] == "split" and on(x) >= day for x in rows):
+        raise bad(f"{label} 在 {day} 或之後已經記過分割了。{fix}")
+    listed = {x["trade_id"] for x in rows}
+    sold = conn.execute(select(t.id, t.bought_on).where(t.stock_id == row["stock_id"]).where(t.sold_on >= day)).all()
+    if any(i in listed for i, _ in sold):
+        raise bad(f"{label} 在 {day} 分割那天或之後已經記過賣出，那筆的賺賠是用分割前的均價算的。先把那筆賣出復原（或到賣出紀錄刪掉），記好分割再記賣出，才會對")
+    if any(str(b or "")[:10] == bought for _, b in sold):  # 賣的時候還沒有明細
+        raise bad(f"{label} 在 {day} 分割那天或之後賣過，那筆的賺賠是用分割前的均價算的。先把那筆賣出復原（或到賣出紀錄刪掉），記好分割再記賣出，才會對")
+    new = bool(bought) and bought >= day  # 登記的買進日期就在分割那天或之後：原本那些也是新股數
+    if not rows:
+        return (0 if new else row["shares"]), row["shares"]
+    try:
+        was = ledger.derive([x for x in rows if (not new if x["kind"] == "open" else on(x) < day)])["shares"]
+        return was, ledger.derive([x for x in rows if x["kind"] == "open" or on(x) <= day])["shares"]
+    except ValueError:
+        raise bad(f"{label} 的明細對不起來，算不出分割前有幾股。{fix}") from None
+
+
 def dividends(conn, hid: int) -> float:
     return ledger.derive(site().entry_rows(conn, hid))["dividends"]
 
@@ -338,7 +376,11 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     api = site()
     rows, sid = held(conn), c.stock
     row = the_row(rows, sid)
-    if c.kind not in ("match", "have"):
+    if c.kind == "split" and row and not c.date:
+        c.date = (site().split_due(api.engine()).get(row["id"]) or {}).get("date")  # 網站看到的那一次
+        if not c.date:
+            raise bad("分割是哪一天？網站沒有看到這一檔最近有分割，要說日期")
+    if c.kind not in ("match", "have", "split"):
         c.date = c.date or today()
     if c.date and c.date > today():
         raise bad(f"{c.date} 還沒到，日期再看一下")
@@ -350,7 +392,7 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     label = f"{sid} {name_of(conn, sid)}".strip()
     if c.kind == "have" and row:
         raise bad(f"{label} 已經登記了 {row['shares']:,} 股。加買用「買進」，數字不對用「照券商改」")
-    if c.kind not in ("buy", "have") and row is None:
+    if c.kind not in ("buy", "have", "transfer_in") and row is None:
         mine = "、".join(dict.fromkeys(r["stock_id"] for r in rows)) or "沒有"
         raise bad(f"持倉裡沒有 {label}。現在登記的有：{mine}")
     if not c.again and recorded(conn, c, sid, row):
@@ -359,9 +401,9 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     unit = "美元" if db.is_us(sid) else "元"
     hid, notes, extra = row["id"] if row else None, [guess], {}
     before = view(conn, hid)
-    if row and hid in api.split_due(api.engine()) and c.kind != "match":
+    if row and hid in api.split_due(api.engine()) and c.kind not in ("match", "split"):
         notes.append("這一檔有分割或減資還沒登記，股數可能是舊的")
-    if row and c.kind in ("buy", "sell", "stock_dividend") and (
+    if row and c.kind in ("buy", "sell", "transfer_in", "stock_dividend") and (
             cut := next((str(x["date"])[:10] for x in api.entry_rows(conn, hid) if x["kind"] == "split" and str(x["date"])[:10] > c.date), None)):
         notes.append(f"這筆在 {cut} 的分割之前，分割多出來的股數也照著重算")
     if row and not c.again and c.kind in ("buy", "sell", "stock_dividend"):
@@ -376,9 +418,14 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
             notes.append(f"這次買的是原本 {row['shares']:,} 股的 10 倍以上，看一下是張還是股")
     if c.kind == "buy" and row:
         api.add_entry(hid, api.EntryIn(kind="buy", date=c.date, shares=c.shares, price=c.price))
-    elif c.kind in ("buy", "have"):  # 新的一檔：和網站「記一筆」一樣直接登記
-        if c.kind == "have":
-            what = f"登記 {label} {c.shares:,} 股{lots}，均價{f' {num(c.price)} {unit}' if c.price else '先不填'}，買進日期{f' {c.date}' if c.date else '先不填'}"
+    elif c.kind == "transfer_in" and row:
+        what = f"轉入 {label} {c.shares:,} 股{lots}，{f'均價 {num(c.price)} {unit}' if c.price else '沒有均價'}，日期 {c.date}"
+        api.add_entry(hid, api.EntryIn(kind="transfer_in", date=c.date, shares=c.shares, price=c.price))
+        if c.price is None:
+            notes.append("沒說轉入的均價：這一檔的均價和賺賠會先算不出來，之後用「照券商改」補上均價就好")
+    elif c.kind in ("buy", "have", "transfer_in"):  # 新的一檔：和網站「記一筆」一樣直接登記
+        if c.kind != "buy":
+            what = f"{'轉入' if c.kind == 'transfer_in' else '登記'} {label} {c.shares:,} 股{lots}，均價{f' {num(c.price)} {unit}' if c.price else '先不填'}，買進日期{f' {c.date}' if c.date else '先不填'}"
         hid = api.add_holding(api.NewHoldingIn(stock_id=sid, shares=c.shares, cost=c.price, bought_on=c.date, note="", bought=c.kind == "buy"))["id"]
     elif c.kind == "sell":
         r = api.sell_holding(hid, api.SellIn(shares=c.shares, price=c.price, sold_on=c.date))
@@ -396,6 +443,9 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
             notes.append("股數變多了：如果是新買的，改記「買進」比較好，買的錢才知道要扣多少")
         if far(shares, before["shares"], 3) or far(cost, before["avg_cost"], 3):
             notes.append("和原本差三倍以上")
+    elif c.kind == "split":
+        what, more = split(conn, c, row, label)
+        notes += more
     elif c.kind == "stock_dividend":
         what = f"{label} 配股 {c.shares:,} 股，日期 {c.date}"
         api.add_entry(hid, api.EntryIn(kind="stock_dividend", date=c.date, shares=c.shares))
@@ -410,6 +460,106 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     if c.kind != "match" and after == before:
         notes.append("後來照券商改過，現在的股數和均價不會變")
     return {**item(c, what, what, before, after, notes), **extra}
+
+
+def split(conn, c: Change, row: dict, label: str) -> tuple[str, list]:
+    """分割：明細存的是多出來的股數，和網站一樣。併股、減資網站也不記成分割，用照券商改。
+    說的「一共幾股」是分割那天收盤時的，那天買的也算在裡面，和網站「記一筆」那格同一個意思。"""
+    api, notes = site(), []
+    was, then = split_base(conn, row, c.date, label)
+    if was <= 0:
+        raise bad(f"{label} 是 {c.date} 當天或之後才買的，已經是分割後的股數，不用記分割。登記的買進日期不對的話，先到網站上改")
+    same = then - was  # 那天買的、轉入的、配到的
+    to = c.shares - same if c.shares else int(round(was * c.ratio, 6))
+    if to <= was:
+        more = f"，那天又加了 {same:,} 股" if same else ""
+        raise bad(f"{c.date} 分割前有 {was:,} 股{more}，分割後不會變少或一樣。股數變少的（併股、減資）用「照券商改」")
+    due = api.split_due(api.engine()).get(row["id"])
+    if c.ratio and abs(was * c.ratio - to) > 1e-6:
+        notes.append(f"照一股變 {num(c.ratio)} 股算是 {num(was * c.ratio)} 股，不到一股的先不算，跟券商對一下")
+    if c.shares and same and to % was:
+        notes.append(f"扣掉那天加的 {same:,} 股，剛好不是一股變幾股的整數，看一下你說的 {c.shares:,} 股有沒有把那天的算進去")
+    if due and due["date"] == c.date and due.get("shares") and due["shares"] != to + same:
+        notes.append(f"網站照行情算的是分割後 {due['shares']:,} 股，跟券商對一下")
+    elif not due:
+        notes.append("美股的分割網站沒辦法核對，跟券商對一下" if db.is_us(row["stock_id"]) else "網站沒有看到這一檔有還沒登記的分割，日期和股數再看一下")
+    elif due["date"] != c.date:
+        notes.append(f"網站看到的分割是 {due['date']}，日期再看一下")
+    if row["shares"] > then:
+        notes.append(f"{c.date} 之後加的 {row['shares'] - then:,} 股是新股數，不用乘，照加")
+    if row["stop"]:
+        notes.append(f"停損價 {num(row['stop'])} 還是分割前的，記得一起改")
+    api.add_entry(row["id"], api.EntryIn(kind="split", date=c.date, shares=to - was))
+    times = f"（一股變 {num(to / was)} 股）" if to % was == 0 else ""
+    extra = f"，加上那天加的 {same:,} 股，一共 {to + same:,} 股" if same else ""
+    return f"{label} 分割：{was:,} 股變成 {to:,} 股{times}{extra}，日期 {c.date}", notes
+
+
+# ---------- 停損價、自選股 ----------
+
+def do_stop(conn, c: Change, guess: str | None = None) -> dict:
+    """停損價只是提醒，網站不會自動賣。其他欄位照原樣帶回去。"""
+    api, rows, sid = site(), held(conn), c.stock
+    row, label = the_row(rows, sid), f"{sid} {name_of(conn, sid)}".strip()
+    if row is None:
+        raise bad(f"持倉裡沒有 {label}，停損價要先有登記才能設")
+    if c.remove and row["stop"] is None:
+        raise bad(f"{label} 本來就沒有設停損價")
+    if c.price is not None and c.price == row["stop"]:
+        raise bad(f"{label} 的停損價本來就是 {num(c.price)}")
+    unit, notes = "美元" if db.is_us(sid) else "元", [guess]
+    if c.price is not None and (bar := bar_on(conn, sid, today())):
+        if c.price >= bar[3]:
+            notes.append(f"比最近的收盤 {num(bar[3])}（{bar[0]}）還高，寫進去之後網站馬上會說到了")
+        elif c.price < bar[3] * 0.5:
+            notes.append(f"不到最近收盤 {num(bar[3])}（{bar[0]}）的一半，看一下位數")
+    if row["id"] in api.split_due(api.engine()):
+        notes.append("這一檔有分割或減資還沒登記，價位可能是舊的")
+    api.edit_holding(row["id"], api.HoldingIn(**{k: row[k] for k in ("stock_id", "shares", "cost", "bought_on", "note")}, stop=c.price))
+    what = f"拿掉 {label} 的停損價" if c.remove else f"{label} 的停損價設成 {num(c.price)} {unit}（只是提醒，不會自動賣）"
+    return item(c, what, what, {"stop": row["stop"]}, {"stop": c.price}, notes)
+
+
+def do_watch(conn, c: Change, guess: str | None = None) -> tuple[dict, dict]:
+    api, e, sid = site(), Tx(conn), c.stock
+    conn.execute(select(db.kv.c.key).where(db.kv.c.key == "watchlists").with_for_update()).first()
+    lists, label = api.read_lists(e), f"{sid} {name_of(conn, sid)}".strip()
+    every = "、".join(f"「{x['name']}」" for x in lists)
+    if c.list:
+        found = [x for x in lists if flat(x["name"]) == flat(c.list)] or [x for x in lists if flat(c.list) in flat(x["name"])]
+        if len(found) != 1:
+            raise bad(f"{'好幾組都像' if found else '沒有'}「{c.list}」{'' if found else '這一組自選'}。現在有：{every}。要開新的一組先到網站上加")
+    else:
+        found = [x for x in lists if sid in x["ids"]] if c.remove else lists
+        if c.remove and not found:
+            raise bad(f"自選股裡沒有 {label}")
+        if len(found) != 1:
+            raise bad(f"{'它在好幾組裡' if c.remove else '自選股有好幾組'}，要說哪一組：{'、'.join('「' + x['name'] + '」' for x in found)}")
+    group = found[0]
+    c.list, has = group["name"], sid in group["ids"]
+    if has != bool(c.remove):
+        raise bad(f"「{c.list}」裡{'本來就有' if has else '沒有'} {label}")
+    at = group["ids"].index(sid) if has else len(group["ids"])
+    if not has and at >= 200:
+        raise bad(f"「{c.list}」已經有 200 檔，滿了")
+    group["ids"] = [x for x in group["ids"] if x != sid] + ([] if has else [sid])
+    api.write_watchlists(api.WatchlistsIn(lists=lists))
+    what = f"把 {label} 從自選股「{c.list}」拿掉" if has else f"把 {label} 加到自選股「{c.list}」"
+    return item(c, what, what, {"watch": "有" if has else "沒有"}, {"watch": "沒有" if has else "有"}, [guess]), {"list": c.list, "id": sid, "at": at, "had": has}
+
+
+def undo_watch(conn, w: dict) -> None:
+    api, e = site(), Tx(conn)
+    conn.execute(select(db.kv.c.key).where(db.kv.c.key == "watchlists").with_for_update()).first()
+    lists = api.read_lists(e)
+    group = next((x for x in lists if x["name"] == w["list"]), None)
+    if group is None or (w["id"] in group["ids"]) == w["had"]:
+        raise bad(f"自選股「{w['list']}」裡的 {w['id']} {CHANGED}", 409)
+    if w["had"]:
+        group["ids"].insert(w["at"], w["id"])
+    else:
+        group["ids"].remove(w["id"])
+    api.write_watchlists(api.WatchlistsIn(lists=lists))
 
 
 def item(c: Change, what: str, brief: str, before, after, notes: list) -> dict:
@@ -608,7 +758,7 @@ def undo_last_buy(conn, was: str, then: str) -> None:
 
 def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
     """照順序做完整份。回傳（補齊的內容、給你看的、復原要用的）。任何一項不行就整份不做。"""
-    todo, shown, moneys, guess = [Change(**c) for c in changes], [], [], {}
+    todo, shown, moneys, watched, guess = [Change(**c) for c in changes], [], [], [], {}
 
     def each(do) -> None:
         for n, c in enumerate(todo, 1):
@@ -627,8 +777,12 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
             c.stock, guess[id(c)] = find_stock(conn, c.stock, rows)
 
     def do(c: Change) -> None:
-        if c.stock:
-            shown.append(do_stock(conn, c, guess[id(c)]))
+        if c.kind == "watch":
+            x, w = do_watch(conn, c, guess[id(c)])
+            shown.append(x)
+            watched.append(w)
+        elif c.stock:
+            shown.append((do_stop if c.kind == "stop" else do_stock)(conn, c, guess[id(c)]))
         else:
             x, m = do_money(conn, c)
             shown.append(x)
@@ -636,7 +790,7 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
 
     rows = held(conn)
     each(look)
-    sids = sorted({c.stock for c in todo if c.stock})
+    sids = sorted({c.stock for c in todo if c.stock and c.kind != "watch"})  # 自選股不動持倉，復原時也不用比
     tx = Tx(conn)
     before, bought, mark, asking = stock_state(conn, sids), money.last_buy(tx), marks(tx), money.unsettled(tx)
     top = conn.execute(select(func.max(db.trades.c.id))).scalar() or 0
@@ -644,7 +798,7 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
     left = cash_done(tx, todo, shown, asking)
     new = conn.execute(select(db.trades.c.id).where(db.trades.c.id > top, db.trades.c.stock_id.in_(sids))).scalars().all()
     snap = {"stocks": {"ids": sids, "before": before, "after": stock_state(conn, sids), "sales": sales(conn, new)} if sids else None,
-            "money": moneys, "last_buy": [bought, money.last_buy(tx)], "marks": [mark, marks(tx)], "left": left,
+            "money": moneys, "watch": watched, "last_buy": [bought, money.last_buy(tx)], "marks": [mark, marks(tx)], "left": left,
             "chart": next((d for d in money.log(Tx(conn)) if d["day"] == today()), None)}  # 今天那筆總數：還是用寫之前的數字算的
     return {"changes": [c.model_dump(exclude_none=True) for c in todo]}, shown, snap
 
@@ -719,6 +873,8 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     asking, now = money.unsettled(tx), marks(tx)
     if r["snap"]["stocks"]:
         undo_stocks(conn, r["snap"]["stocks"])
+    for w in reversed(r["snap"].get("watch") or []):
+        undo_watch(conn, w)
     for m in reversed(r["snap"]["money"]):
         undo_money(conn, m)
     undo_last_buy(conn, *r["snap"]["last_buy"])
