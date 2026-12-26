@@ -1,0 +1,73 @@
+name: 隔日沖研究（研究分支用）
+
+# 只在推到 research/overnight-flip、改到 research_flip/ 時跑。不呼叫 FinMind（不佔額度）。
+# 下載加密研究資料庫 Artifact、解密、跑回測，只把彙總數字存回分支。結果檔已存在就略過；要重跑就刪掉結果檔再推。
+on:
+  push:
+    branches: [research/overnight-flip]
+    paths: [research_flip/**, .github/workflows/research-flip.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: research-flip
+  cancel-in-progress: false
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/research/overnight-flip'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {script: research_flip/flip.py, out: research_flip/results.json}
+          - {script: research_flip/check/recalc.py, out: research_flip/check/results.json}
+          - {script: research_flip/followup.py, out: research_flip/results_followup.json}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 檢查要不要跑
+        id: chk
+        run: |
+          if [ -f "${{ matrix.out }}" ] || [ ! -f "${{ matrix.script }}" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "略過"; fi
+      - name: 安裝
+        if: steps.chk.outputs.skip != '1'
+        run: pip install pandas numpy scikit-learn
+      - name: 下載並解密研究資料庫
+        if: steps.chk.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          RUN_ID=$(tr -d '[:space:]' < research_flip/research_run_id.txt)
+          case "$RUN_ID" in ''|*[!0-9]*) echo "run id 不是數字"; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/rdb"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D "$RUNNER_TEMP/rdb"
+          bash scripts/open_db_artifact.sh "$RUNNER_TEMP/rdb"
+      - name: 跑
+        if: steps.chk.outputs.skip != '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          python -I ${{ matrix.script }} "$RUNNER_TEMP/rdb/twswing.sqlite" "$GITHUB_WORKSPACE" ${{ matrix.out }} 2>&1 | tail -200 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: 存回分支（只有彙總數字）
+        if: always() && steps.chk.outputs.skip != '1'
+        run: |
+          rm -rf "$RUNNER_TEMP/rdb"
+          f=${{ matrix.out }}
+          [ -f "$f" ] || { echo "沒有結果"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "隔日沖研究結果：$f（Actions）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin research/overnight-flip && git push origin HEAD:research/overnight-flip && exit 0
+            sleep $((i*7))
+          done
+          exit 1
