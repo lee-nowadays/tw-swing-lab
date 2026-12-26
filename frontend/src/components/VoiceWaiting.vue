@@ -12,7 +12,6 @@
         <span v-for="w in x.warnings" :key="w" class="error">{{ w }}</span>
       </li>
     </ul>
-    <p v-if="job.no_cash" class="error">這一份沒有改現金。買賣的錢從哪一家進出，要記得一起改，不然淨資產會不對。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="btns">
       <n-button type="primary" :loading="busy" :disabled="!ready" @click="press(true)">{{ job.undo ? "復原" : "寫進去" }}</n-button>
@@ -27,7 +26,6 @@ import { NButton } from "naive-ui";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { resetCaches } from "../api.js";
 import { editing } from "../fields.js";
-import { moneyRev } from "../moneystore.js";
 import { changeLines, dropIt, getWaiting, writeIt } from "../say.js";
 
 const EVERY = 20 * 1000, LOOK_FOR = 10 * 60 * 1000; // 打開或切回來之後看十分鐘，之後等下次切回來，不一直吵後端
@@ -60,7 +58,7 @@ async function press(yes) {
     if (yes) await writeIt(id); else await dropIt(id);
     job.value = null;
     done.value = !yes ? "好，沒有動。" : undo ? "復原好了。" : `寫好了，是第 ${id} 筆。記錯了就跟 Claude 說「復原第 ${id} 筆」。`;
-    if (yes) { resetCaches(); moneyRev.n += 1; window.dispatchEvent(new Event("api-fresh")); }
+    if (yes) { resetCaches(); window.dispatchEvent(new Event("api-fresh")); }
   } catch (e) {
     if (e.status >= 400 && e.status < 500) { job.value = null; done.value = e.message; } // 作廢、過期、數字又變了：後端說了沒寫
     else error.value = yes ? `${e.message}。不確定有沒有寫到，再按一次就好，不會寫兩次。` : `${e.message}，再按一次。`;

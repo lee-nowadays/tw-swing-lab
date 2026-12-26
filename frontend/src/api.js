@@ -6,7 +6,7 @@ function fail(text, status, down = false) { return Object.assign(new Error(text)
 const NO_NET = "連不上網站";
 const NO_BACKEND = "網站後端沒回應，等一下再試";
 
-// 持倉或賣出紀錄改好了：資產頁的提醒要重讀（moneystore.js）
+// 持倉或賣出紀錄改好了（用講的寫進去也算）：資產頁的提醒要重讀（moneystore.js）
 const traded = [];
 export const onTrade = (fn) => traded.push(fn);
 
@@ -36,7 +36,7 @@ async function request(method, path, body) {
     // 5xx：後端自己寫的中文說明才照用，其他（502、Internal Server Error）看不懂
     throw fail(/[\u4e00-\u9fff]/.test(msg) ? msg : NO_BACKEND, resp.status, resp.status >= 502);
   }
-  if (method !== "GET" && /^\/(holdings|trades)\b/.test(path)) traded.forEach((fn) => fn());
+  if (method !== "GET" && /^\/(holdings|trades|voice\/confirm)\b/.test(path)) traded.forEach((fn) => fn());
   let data;
   try { data = await resp.json(); } catch { throw fail(NO_BACKEND, resp.status, true); }
   return { data, at: resp.headers.get("x-offline") ? Date.parse(resp.headers.get("date")) || 1 : 0 };

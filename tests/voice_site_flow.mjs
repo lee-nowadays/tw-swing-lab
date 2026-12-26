@@ -39,7 +39,7 @@ async function look() {
   await store.noteDay(holdings, data);
   const log = await store.getLog();
   return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.planLines(t.core.target)).map((l) => [l.key, l.state])),
-    alerts: todo.riskTodos(holdings, data, t).map((a) => a.key), stale: wealth.staleText(data, today) };
+    alerts: todo.riskTodos(holdings, data, t).map((a) => a.key), ask: wealth.askText(data) };
 }
 
 before(async () => {
@@ -82,7 +82,7 @@ test("從零開始用講的登記：資產頁和今天頁的數字都對", async
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.debt, s.x.net, s.x.exposure], [100000, 130000, 60000, 170000, 100000]);
   assert.deepEqual(s.lines, { exposure_max: "ok", cash_min: "unset", months_min: "ok" }); // 照策略訂的：現在保守，上限 100%
-  assert.deepEqual([s.alerts, s.stale], [[], ""]);
+  assert.deepEqual([s.alerts, s.ask], [[], ""]);
   assert.deepEqual([s.today.tw, s.today.cash, s.today.debt, s.today.exposure], [100000, 130000, 60000, 100000]);
 });
 
@@ -94,7 +94,7 @@ test("用講的買正二、同時扣現金：曝險、提醒、今天那一筆�
   assert.deepEqual([s.x.tw, s.x.cash, s.x.net, s.x.exposure], [150000, 80000, 170000, 200000]);
   assert.equal(s.lines.exposure_max, "over"); // 117.6%
   assert.deepEqual(s.alerts, ["line-exposure_max", "rule-off"]); // 規則現在拿 0050
-  assert.equal(s.stale, ""); // 現金一起改了，不會說現金沒更新
+  assert.equal(s.ask, ""); // 現金一起改了，不會再問
   assert.deepEqual([s.today.tw, s.today.cash, s.today.exposure], [150000, 80000, 200000]);
   await undo(id);
   const back = await look();
@@ -102,18 +102,31 @@ test("用講的買正二、同時扣現金：曝險、提醒、今天那一筆�
   assert.deepEqual(plain(back), plain(was));
 });
 
-test("只講買賣、沒講現金：資產頁會說現金還沒改；補講現金就不說了", async () => {
-  // 把現金改成比較早填的
+test("只講買賣、沒講現金：資產頁會問，那天的總數先不記；補講是那筆的錢才不問", async () => {
+  // 把現金改成比較早填的（買賣日期比填現金早的不用問）
   const now = await page.store.getMoney(true), keep = now.cash;
   await page.store.saveMoney(now, { cash: now.cash.map((c) => ({ ...c, on: "2026-01-02" })) });
+  const was = await look();
   const id = await say({ kind: "buy", stock: "9991", shares: 100, price: 20, date: DAY }); // 沒登記過的一檔
-  assert.match((await look()).stale, /記過買賣，現金還是/);
+  let s = await look();
+  assert.match(s.ask, /記過 9991 的買賣，現金跟著改了嗎/);
+  assert.ok(s.alerts.includes("cash-ask"));
+  assert.deepEqual(s.today, was.today);
   const more = await say({ kind: "buy", stock: "0050", shares: 10, price: 100, date: DAY });
-  assert.match((await look()).stale, /記過買賣，現金還是/);
-  const paid = await say({ kind: "cash", bank: "甲銀行", delta: -3000 });
-  assert.doesNotMatch((await look()).stale, /記過買賣/);
-  for (const x of [paid, more, id]) await undo(x);
-  assert.doesNotMatch((await look()).stale, /記過買賣/);
+  assert.match((await look()).ask, /0050、9991/);
+  const other = await say({ kind: "cash", bank: "乙銀行", ccy: "USD", amount: 999 }); // 沒說是那筆的錢
+  assert.match((await look()).ask, /0050、9991/);
+  const paid = await say({ kind: "cash", bank: "甲銀行", delta: -3000, paid: true });
+  s = await look();
+  assert.equal(s.ask, "");
+  assert.equal(s.today.cash, s.x.cash); // 又開始記了
+  for (const x of [paid, other, more, id]) await undo(x);
+  assert.equal((await look()).ask, "");
+  // 不用講的，在網頁上按「現金改好了」也一樣
+  const again = await say({ kind: "buy", stock: "9991", shares: 100, price: 20, date: DAY });
+  await page.store.settleCash((await page.store.getMoney(true)).unsettled);
+  assert.equal((await look()).ask, "");
+  await undo(again);
   await page.store.saveMoney(await page.store.getMoney(true), { cash: keep });
 });
 

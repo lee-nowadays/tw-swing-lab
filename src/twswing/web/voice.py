@@ -82,11 +82,11 @@ FIELDS = {
     "cash_dividend": ({"stock", "amount"}, {"date"}),
     "stock_dividend": ({"stock", "shares"}, {"date"}),
     "have": ({"stock", "shares"}, {"price", "date"}),
-    "cash": ({"bank"}, {"amount", "delta", "ccy", "new", "remove"}),
+    "cash": ({"bank"}, {"amount", "delta", "ccy", "new", "remove", "paid"}),
     "loan": ({"bank"}, {"amount", "rate", "monthly", "end", "new", "remove"}),
 }
 ZH = {"stock": "哪一檔", "shares": "股數", "price": "價格", "amount": "金額", "date": "日期", "bank": "哪一家銀行", "delta": "增減多少",
-      "ccy": "幣別", "new": "新的一家", "remove": "拿掉", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月"}
+      "ccy": "幣別", "new": "新的一家", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月"}
 
 
 class Change(BaseModel):
@@ -105,6 +105,7 @@ class Change(BaseModel):
     end: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     new: bool | None = None  # 網站上還沒有的銀行
     remove: bool | None = None
+    paid: bool | None = None  # 網站還在問的那幾筆買賣，錢已經算在這次的現金裡
     again: bool = False  # 看起來記過了，但真的又有一筆一樣的
 
 
@@ -594,7 +595,7 @@ def undo_last_buy(conn, was: str, then: str) -> None:
     e = Tx(conn)
     other = conn.execute(select(db.holdings.c.id).where(db.holdings.c.bought_on == then).limit(1)).first()
     if was != then and money.last_buy(e) == then and not other:
-        db.set_kv(e, money.BUY_KEY, {"day": was})
+        money.set_last_buy(e, was)
 
 
 # ---------- 整份做一遍 ----------
@@ -630,14 +631,46 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
     rows = held(conn)
     each(look)
     sids = sorted({c.stock for c in todo if c.stock})
-    before, bought = stock_state(conn, sids), money.last_buy(Tx(conn))
+    tx = Tx(conn)
+    before, bought, mark, asking = stock_state(conn, sids), money.last_buy(tx), settled_at(tx), money.unsettled(tx)
     top = conn.execute(select(func.max(db.trades.c.id))).scalar() or 0
     each(do)
+    left = cash_done(tx, todo, shown, asking)
     new = conn.execute(select(db.trades.c.id).where(db.trades.c.id > top, db.trades.c.stock_id.in_(sids))).scalars().all()
     snap = {"stocks": {"ids": sids, "before": before, "after": stock_state(conn, sids), "sales": sales(conn, new)} if sids else None,
-            "money": moneys, "last_buy": [bought, money.last_buy(Tx(conn))],
+            "money": moneys, "last_buy": [bought, money.last_buy(tx)], "settled": [mark, settled_at(tx)], "left": left,
             "chart": next((d for d in money.log(Tx(conn)) if d["day"] == today()), None)}  # 今天那筆總數：還是用寫之前的數字算的
     return {"changes": [c.model_dump(exclude_none=True) for c in todo]}, shown, snap
+
+
+def settled_at(e) -> str:
+    return (db.get_kv(e, money.ASK_KEY, None) or {}).get("at") or ""
+
+
+def names(asking: dict) -> str:
+    return "、".join(asking["stocks"][:3]) + (f" 等 {len(asking['stocks'])} 檔" if len(asking["stocks"]) > 3 else "")
+
+
+def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> list[str]:
+    """買賣的錢有沒有跟著改（資產頁記過買賣就會問）。買賣和現金一起講的就不用再問；
+    但之前就有別筆還沒問完的，不能跟著一起算問過，要他說那筆也算在裡面（paid）。回傳還在問的那幾檔。"""
+    kinds, note = {c.kind for c in todo}, shown[-1]["warnings"].append
+    if money.saved(e)["cash"] is None:
+        return []
+    if "cash" not in kinds:
+        if kinds & {"buy", "sell"}:
+            note("這一份沒有改現金，淨資產會先不準。寫進去之後，資產頁會問到你把現金改好為止")
+        return []
+    if was and not any(c.paid for c in todo):
+        if money.unsettled(e):
+            note(f"資產頁還在問 {names(was)} 之前的買賣現金改了沒，這一份沒有算到，寫完還是會問")
+            return was["stocks"]
+        return []
+    if was:
+        note(f"寫進去之後，資產頁就不再問 {names(was)} 的買賣現金改了沒")
+    if was or kinds & {"buy", "sell"}:
+        money.settle(e)
+    return []
 
 
 def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
@@ -648,14 +681,21 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
         raise bad("這一筆已經復原過了", 409)
     if not r["snap"]:
         raise bad("復原的那一筆不能再復原，要改回去就重新說一次", 409)
+    tx, sids = Tx(conn), (r["snap"]["stocks"] or {}).get("ids") or []
+    asking, kinds = money.unsettled(tx), {x["kind"] for x in r["shown"]}
     if r["snap"]["stocks"]:
         undo_stocks(conn, r["snap"]["stocks"])
     for m in reversed(r["snap"]["money"]):
         undo_money(conn, m)
     undo_last_buy(conn, *r["snap"]["last_buy"])
+    mark, then = r["snap"]["settled"]
+    if mark != then == settled_at(tx):  # 這一份寫的時候順便算問過了：放回去，後來又說改好了的不動
+        db.set_kv(tx, money.ASK_KEY, {"at": mark})
     conn.execute(update(voice_changes).where(voice_changes.c.id == target).values(status="undone"))
     shown = [{"kind": x["kind"], "what": f"復原：{x['what']}", "brief": f"復原：{x['brief']}", "before": x["after"], "after": x["before"], "warnings": []}
              for x in reversed(r["shown"])]
+    if kinds & {"buy", "sell"} and "cash" not in kinds and money.saved(tx)["cash"] and not set(sids) <= set((asking or {}).get("stocks") or []):
+        shown[0]["warnings"].append("現金不會跟著變回去。之前為了這筆買賣改過現金的話，要另外改回來")
     # 淨資產的變化圖：寫錯到復原之間記的總數是用錯的數字算的，一起拿掉（配息這種不影響總數的不用）
     since = datetime.fromtimestamp(r["done_at"], TAIPEI).date().isoformat()
     wrong = [d["day"] for d in money.log(Tx(conn)) if d["day"] >= since]
@@ -693,27 +733,25 @@ def out(shown: list[dict]) -> list[dict]:
     return [{k: v for k, v in x.items() if k not in ("kind", "brief") and (k != "warnings" or v)} for x in shown]
 
 
-def no_cash(changes: list[dict]) -> bool:
-    """記了買賣、沒有一起改現金：股票多了、錢沒少，淨資產會看起來變多。"""
-    kinds = {c["kind"] for c in changes}
-    return bool(kinds & {"buy", "sell"}) and "cash" not in kinds
-
-
-def ask_cash(conn, job: dict, areas: list[str]) -> dict | None:
-    """只講買賣時，給 Claude 順便問的：哪一家、大概多少。還沒填過現金的不用問。"""
-    rows = money.saved(Tx(conn))["cash"]
-    if not no_cash(job.get("changes") or []) or not rows:
+def ask_cash(conn, changes: list[dict], left: list[str], areas: list[str]) -> dict | None:
+    """錢有進出、沒講現金時，給 Claude 順便問的：哪一家、大概多少。還沒填過現金的不用問。
+    配息資產頁不會問，但錢一樣會進銀行，也順便問；照券商改、配股、改登記的數字沒有錢進出，不問。"""
+    rows, kinds = money.saved(Tx(conn))["cash"], {c["kind"] for c in changes}
+    if left:
+        return {"ask": f"資產頁還在問 {'、'.join(left)} 之前的買賣現金改了沒。問他：這次說的金額，是不是已經把那幾筆的錢算進去了？是的話，現金那一項帶 paid 重新準備；不是或不確定就照這份"}
+    if not rows or "cash" in kinds or not kinds & {"buy", "sell", "cash_dividend"}:
         return None
     if "money" not in areas:
         return {"ask": "這筆沒有一起改現金，這條連線也沒開放現金。跟他說：記得到資產頁把那家銀行的現金改掉"}
     about: dict[str, float] = {}
-    for c in job["changes"]:
-        if c["kind"] in ("buy", "sell"):
+    for c in changes:
+        if c["kind"] in ("buy", "sell", "cash_dividend"):
             ccy = "USD" if db.is_us(c["stock"]) else "TWD"
-            about[ccy] = round(about.get(ccy, 0) + c["shares"] * c["price"] * (-1 if c["kind"] == "buy" else 1), 2)
-    return {"ask": "這筆沒有一起改現金。順便問他：買的錢從哪一家銀行扣（賣的錢進哪一家）？他說了，就把買賣和現金放在同一份重新準備；他說不用改，就照這份",
+            cash = c["amount"] if c["kind"] == "cash_dividend" else c["shares"] * c["price"] * (-1 if c["kind"] == "buy" else 1)
+            about[ccy] = round(about.get(ccy, 0) + cash, 2)
+    return {"ask": "這筆沒有一起改現金。順便問他：錢從哪一家銀行扣，或進哪一家？他說了，就把原本這幾項和現金放在同一份重新準備；他說不用改，就照這份",
             "banks": list(dict.fromkeys(r["bank"] + ("（美元）" if r["ccy"] == "USD" else "") for r in rows)),
-            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅；他說實際扣多少就用他說的"}
+            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅；他說實際多少就用他說的"}
 
 
 def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
@@ -727,10 +765,10 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
     with e.connect() as conn:
         tx = conn.begin()
         try:
-            job, shown, _ = run(conn, job)
+            job, shown, snap = run(conn, job)
         finally:
             tx.rollback()  # 只是試算，什麼都不留
-        cash = ask_cash(conn, job, areas)
+        cash = ask_cash(conn, job["changes"], snap["left"], areas) if snap else None
     allow(shown, areas)
     with e.begin() as conn:
         was = conn.execute(select(v.id, v.at).where(v.status == "pending").with_for_update()).all()
@@ -810,11 +848,9 @@ def waiting():
         if conn.execute(select(v.id).where(too_old()).limit(1)).first():  # 之後都沒再用講的記，到期的也要刪掉
             conn.execute(delete(voice_changes).where(too_old()))
         r = conn.execute(select(voice_changes).where(v.status == "pending").order_by(v.id.desc()).limit(1)).mappings().first()
-        cash = money.saved(Tx(conn))["cash"]
     if r is None or not fresh(r["at"]):
         return {"waiting": None}
-    return {"waiting": {"id": r["id"], "seconds": round(CODE_MINUTES * 60 - (time.time() - r["at"])), "undo": "undo" in r["job"], "changes": out(r["shown"]),
-                        "no_cash": bool(cash) and no_cash(r["job"].get("changes") or [])}}
+    return {"waiting": {"id": r["id"], "seconds": round(CODE_MINUTES * 60 - (time.time() - r["at"])), "undo": "undo" in r["job"], "changes": out(r["shown"])}}
 
 
 @router.post("/confirm")
@@ -831,7 +867,7 @@ def confirm(body: PressIn):
         if not fresh(r["at"]):
             raise bad(f"超過 {CODE_MINUTES} 分鐘了，沒有寫。要記就再說一次", 409)
         _, shown, snap = run(conn, r["job"])
-        seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized")} for x in rows]  # noqa: E731
+        seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized", "warnings")} for x in rows]  # noqa: E731
         if seen(shown) != seen(r["shown"]):
             raise bad("準備好之後，網站上的數字又變了，這次沒有寫。跟 Claude 再說一次", 409)
         conn.execute(update(voice_changes).where(v.id == r["id"]).values(status="done", done_at=time.time(), snap=snap))

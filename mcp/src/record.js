@@ -34,6 +34,7 @@ const change = (areas) => z.object({
     end: z.string().regex(/^\d{4}-\d{2}$/).optional(),
     new: z.boolean().optional().describe("網站上還沒有的銀行；工具說找不到、使用者也說是新的才給"),
     remove: z.boolean().optional(),
+    paid: z.boolean().optional().describe("只給 cash：資產頁還在問的那幾筆買賣，使用者說錢已經算在這次的現金裡才給"),
   } : {}),
   amount: z.number().min(0).optional(),
   again: z.boolean().optional().describe("工具說可能記過了，使用者說真的又有一筆一樣的才給"),

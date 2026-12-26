@@ -24,7 +24,7 @@ def world(*skip):
     drop = ("created_at", *skip)
     out = {t.name: [{k: v for k, v in r.items() if k not in drop} for r in rows(t)] for t in (db.holdings, db.holding_entries, db.trades)}
     m = db.get_kv(api._engine, "money", {}) or {}
-    out["last_trade"] = money.last_trade(api._engine)
+    out["last_trade"], out["unsettled"] = money.last_trade(api._engine), money.unsettled(api._engine)
     return {**out, "cash": m.get("cash"), "loans": m.get("loans"), "lines": m.get("lines")}
 
 
@@ -413,19 +413,66 @@ def test_trade_without_cash_is_asked_about(m):
     """只講買賣：給 Claude 銀行名字和大概的錢去問，網站上也寫。一起講了、沒填過現金、復原的都不問。"""
     m.hold("9991", 300, 80)
     p = m.ask(BUY, {**SELL, "shares": 50})
-    assert p["cash"]["about"] == {"TWD": -4800} and p["cash"]["banks"] == ["甲銀行", "甲銀行（美元）", "乙商業銀行"] and m.waiting()["no_cash"] is True
+    assert p["cash"]["about"] == {"TWD": -4800} and p["cash"]["banks"] == ["甲銀行", "甲銀行（美元）", "乙商業銀行"]
+    assert "這一份沒有改現金" in m.waiting()["changes"][-1]["warnings"][-1]
     d = m.ask(BUY, areas=["holdings"])["cash"]
     assert set(d) == {"ask"} and "甲銀行" not in d["ask"]  # 沒開放現金的連線不給銀行名字
     p = m.ask(BUY, {"kind": "cash", "bank": "乙", "delta": -5000})
-    assert "cash" not in p and m.waiting()["no_cash"] is False
-    assert "cash" not in m.ask({"kind": "match", "stock": "9991", "shares": 299})
-    rid = m.do(BUY)["id"]
-    m.c.post("/api/voice/prepare-undo", json={"id": rid, "areas": BOTH})
-    assert m.waiting()["no_cash"] is False and m.waiting()["undo"] is True
+    assert "cash" not in p and "現金" not in str([x.get("warnings") for x in p["changes"]])
+    d = {"kind": "cash_dividend", "stock": "9991", "amount": 50, "date": DAY}  # 配息：資產頁不問，但順便問錢進哪一家
+    p = m.ask(d)
+    assert p["cash"]["about"] == {"TWD": 50} and "warnings" not in p["changes"][0]
+    for c in ({"kind": "match", "stock": "9991", "shares": 299}, {"kind": "stock_dividend", "stock": "9991", "shares": 9, "date": DAY}):
+        assert "cash" not in m.ask(c)  # 沒有錢進出的不問
+
+
+def asking():
+    return (money.unsettled(api._engine) or {}).get("stocks", [])
+
+
+def test_the_money_page_stops_asking_only_when_the_cash_was_said(m):
+    """買賣和現金一起講的不再問；只講買賣的會問，補講那筆的錢（paid）才停；別家銀行改了不算。復原之後問題也照原樣回來。"""
+    m.hold("9991", 300, 80)
+    cash = {"kind": "cash", "bank": "乙", "delta": -100}
+    was = world()
+    both = m.do(BUY, cash)["id"]
+    assert asking() == []
+    m.undo(both)
+    assert world() == was
+    buy = m.do({"kind": "buy", "stock": "9992", "shares": 1, "price": 100, "date": DAY})["id"]
+    assert asking() == ["9992"]
+    asked, p = world(), m.ask(cash)
+    assert "還在問 9992" in p["cash"]["ask"] and "paid" in p["cash"]["ask"] and "寫完還是會問" in p["changes"][0]["warnings"][-1]
+    a = m.yes(p["id"])["id"]
+    assert asking() == ["9992"]
+    m.undo(a)
+    p = m.ask({**cash, "paid": True})
+    assert "cash" not in p and "就不再問 9992" in p["changes"][0]["warnings"][-1]
+    b = m.yes(p["id"])["id"]
+    assert asking() == []
+    # 現金已經另外改過，再復原買賣：先說現金不會跟著變回去
+    u = m.c.post("/api/voice/prepare-undo", json={"id": buy, "areas": BOTH}).json()
+    assert "現金不會跟著變回去" in u["changes"][0]["warnings"][0] and m.waiting()["undo"] is True
+    m.undo(b)
+    assert world() == asked and asking() == ["9992"]  # 又開始問了
+    u = m.c.post("/api/voice/prepare-undo", json={"id": buy, "areas": BOTH}).json()
+    assert "warnings" not in u["changes"][0]
+    m.yes(u["id"])
+    assert world() == was
+
+
+def test_trade_on_the_site_after_you_saw_the_card(m):
+    """準備好之後，又在網站上記了別的買賣：「不再問」會連那筆一起算，所以不寫，重講一次。"""
+    hid = m.hold("9991", 300, 80)
+    m.do({"kind": "buy", "stock": "9992", "shares": 1, "price": 100, "date": DAY})
+    p = m.ask({"kind": "cash", "bank": "乙", "delta": -100, "paid": True})
+    m.c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": DAY, "shares": 5, "price": 100})
+    assert "沒有寫" in m.yes(p["id"], 409) and asking() == ["9991", "9992"]
 
 
 def test_no_cash_filled_yet_is_not_asked(s):
-    assert "cash" not in s.ask({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY}) and s.waiting()["no_cash"] is False
+    assert "cash" not in s.ask({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY})
+    assert "warnings" not in s.waiting()["changes"][0]
 
 
 def test_loan(m):
