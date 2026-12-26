@@ -23,8 +23,8 @@ DAY = "2026-01-05"
 
 def seed(e):
     db.upsert(e, db.stocks, [{"stock_id": k, "name": n} for k, n in (("0050", "元大台灣50"), ("00631L", "元大台灣50正2"), ("9991", "測試甲"))])
-    db.upsert(e, db.prices, [{"stock_id": k, "date": DAY, "open": c, "high": c * 1.05, "low": c * 0.95, "close": c}
-                             for k, c in (("0050", 100.0), ("00631L", 50.0), ("9991", 20.0))])
+    db.upsert(e, db.prices, [{"stock_id": k, "date": DAY, "open": c, "high": c * 1.05, "low": c * 0.95, "close": c, "volume": 1000, "turnover": 1000}
+                             for k, c in (("0050", 100.0), ("00631L", 50.0), ("9991", 20.0), ("TAIEX", 20000.0))])
     db.upsert(e, db.market_daily, [{"date": DAY, "light": "red", "score": 1.0, "exposure": 0.0, "stock_exposure": 0.0, "etf_on": False,
                                     "detail": {"etf_target": "0050"}}])
     db.set_kv(e, "us_dashboard", {"date": DAY, "indexes": {"TWD=X": {"close": 30.0, "date": DAY}}})

@@ -69,7 +69,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     const marks = { look: ["get_stock", "get_sold"], watch: ['"stop"', '"watch"', '"list"', "停損價"], split: ['"split"', '"transfer_in"', '"ratio"', "一股變幾股"] };
     const page = { look: "模擬帳戶", watch: "停損價、自選股", split: "分割、轉入" };
     for (const open of [["look"], ["watch"], ["split"], ["look", "watch"], ["look", "split"], ["watch", "split"], []]) {
-      const only = await build((s) => s.replace('GROUPS = ["look", "watch", "split"]', `GROUPS = ${JSON.stringify(open)}`)), seen = {};
+      const only = await build((s) => s.replace('GROUPS = ["look", "watch", "split"]', `GROUPS = ${JSON.stringify(open)}`), { which: "record" }), seen = {};
       await w?.stop();
       w = await start({ script: only });
       const at = (await w.connect(["wrong", PW], IP, BOTH, seen)).access_token, list = JSON.stringify(await w.tools(at));

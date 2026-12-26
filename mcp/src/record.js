@@ -33,7 +33,7 @@ const change = (areas) => z.object({
     ...(on("split") ? { ratio: z.number().gt(1).max(100).optional().describe("只給 split：一股變幾股") } : {}),
     ...(on("watch") ? { list: z.string().max(20).optional().describe("只給 watch：哪一組自選股") } : {}),
     ...(on("watch") ? { remove: z.boolean().optional() } : {}),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("成交那天 YYYY-MM-DD；使用者沒說就不給，會當今天"),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("成交那天 YYYY-MM-DD；使用者沒說就不給，會當今天（分割是網站自己找）"),
   } : {}),
   ...(areas.includes("money") ? {
     bank: z.string().max(20).optional().describe("銀行名字，不要帳號"),

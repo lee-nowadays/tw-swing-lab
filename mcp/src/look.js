@@ -6,8 +6,8 @@ const READ = { readOnlyHint: true };
 const DAY = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional();
 
 export function registerLook(server, areas, site) {
-  const tool = (name, title, description, inputSchema, path) => server.registerTool(name, { title, annotations: READ, description: `${description}唯讀。`, ...(inputSchema && { inputSchema }) }, async (args) => {
-    const ask = Object.entries(args ?? {}).filter(([, v]) => v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  const tool = (name, title, description, inputSchema, path) => server.registerTool(name, { title, annotations: READ, description: `${description}唯讀。`, ...(inputSchema && { inputSchema }) }, async (args) => { // 沒有參數的工具，第一個拿到的是連線資訊，不能轉過去
+    const ask = Object.entries(inputSchema ? args : {}).filter(([, v]) => v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
     try {
       const resp = await site(`/api/look/${path}${ask && `?${ask}`}`), data = await resp.json().catch(() => null);
       if (resp.ok && data) return { content: [{ type: "text", text: JSON.stringify(data, null, 1) }] };
