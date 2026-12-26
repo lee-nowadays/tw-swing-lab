@@ -109,6 +109,7 @@ test("金額是舊的：超過一個月，或之後又記過買賣", () => {
   assert.match(staleText(D, "2026-02-06"), /有現金還是 (2026\/)?1\/5 填的；有信貸還是 (2026\/)?1\/5 填的，之後還掉的沒扣/);
   const ask = (stocks) => ({ ...D, lines: {}, unsettled: { day: "2026-01-05", stocks, upto: "x" } });
   assert.match(askText(ask(["0050", "2330"])), /1\/5 記過 0050、2330 的買賣，現金跟著改了嗎？/);
+  assert.match(askText({ unsettled: { ...ask(["0050"]).unsettled, due: "2026-01-07" } }), /錢可能 1\/7 才扣或入帳/);
   assert.match(askText(ask(["1", "2", "3", "4"])), /1、2、3 等 4 檔/);
   assert.equal(askText({ ...D, unsettled: null }), "");
   assert.equal(warnings({ holdings: H, data: ask(["0050"]), target: "00631L" })[0].key, "cash-ask"); // 同一天記的也要問，排最前面
@@ -219,9 +220,9 @@ test("風險線照策略訂：保守 100%、積極 150%，剛換那天還用換�
 
 test("風險線的理由：數字和研究結果一樣，不寫保證、不叫人買賣", () => {
   const p = JSON.parse(readFileSync(new URL("../../results/allocations.json", import.meta.url), "utf-8")).plans, t = (x) => (Math.abs(x) * 100).toFixed(1);
-  const all = ["0050", "00631L", null].flatMap((k) => ["exposure_max", "cash_min", "months_min"].flatMap((n) => planWhy(n, k, planLines(k)))).join("");
+  const all = ["0050", "00631L", null].flatMap((k) => ["exposure_max", "cash_min", "months_min"].flatMap((n) => [...planWhy(n, k, planLines(k)), ...planWhy(n, k, planLines(k, false, true))])).join("");
   for (const x of [p.half.all.cagr, p.half.all.max_drawdown, p.all.all.cagr, p.all.all.max_drawdown]) assert.ok(all.includes(`${t(x)}%`), t(x));
-  for (const x of ["64.7%", "55.8%", "大約 60%", "2008", "每個月調回一次", "39.8%", "借錢買 0050"]) assert.ok(all.includes(x), x);
+  for (const x of ["64.7%", "55.8%", "60.6%", "84%", "大約 70%", "38 個月", "2008", "每個月調回一次", "39.8%", "借錢買 0050"]) assert.ok(all.includes(x), x);
   assert.match(all, /不保證以後/);
   assert.doesNotMatch(all, /建議|應該|該賣|該買|要賣|要買|安全/);
 });
@@ -247,4 +248,33 @@ test("變化圖：畫面上是上次存的舊數字、後端還在睡時不記�
     await noteDay(H, { ...d, unsettled: { day: on, stocks: ["0050"], upto: "x" } });
     assert.equal(got.length, 1);
   } finally { globalThis.fetch = real; live.savedAt = null; live.waking = false; }
+});
+
+test("記完買賣：現金那份馬上重讀，不用等重新整理", async () => {
+  const { api } = await import("../src/api.js"), { getMoney, moneyRev } = await import("../src/moneystore.js");
+  const real = globalThis.fetch, got = [];
+  globalThis.fetch = async (url, o) => { got.push(`${o.method} ${String(url).split("?")[0]}`); return new Response("{}", { status: 200, headers: { "content-type": "application/json" } }); };
+  try {
+    await getMoney(true); await getMoney();
+    const n = moneyRev.n;
+    await api.post("/holdings/1/sell", { shares: 1 });
+    await getMoney();
+    assert.deepEqual(got, ["GET /api/money", "POST /api/holdings/1/sell", "GET /api/money"]);
+    assert.equal(moneyRev.n, n + 1);
+  } finally { globalThis.fetch = real; }
+});
+
+test("有信貸：規則積極、讀不到規則時上限也是 100%；還清了、沒有信貸才是 150%", () => {
+  const cap = (loans, target, flip) => { const w = wealth(H, { ...D, loans }); return lines(w, {}, planLines(target, flip, w.owes))[0]; };
+  for (const [t, f] of [["00631L", false], ["0050", true], ["0050", false], [null, false]]) assert.deepEqual([cap(D.loans, t, f).limit, cap(D.loans, t, f).state], [100, "over"]);
+  assert.equal(cap([], "00631L").limit, 150);
+  assert.equal(cap([{ ...D.loans[0], left: 0 }], "00631L").limit, 150);
+  assert.match(planWhy("exposure_max", "00631L", planLines("00631L", false, true))[0], /你有信貸，所以先用 100%/);
+  assert.match(warnings({ holdings: H, data: { ...D, lines: {} }, target: "00631L" }).map((x) => x.text).join(), /超過暫定的上限 100%/);
+});
+
+test("資產頁：照策略的數字旁邊要寫暫定；風險線、提醒都有把信貸算進去", () => {
+  const v = read("views/MoneyView.vue");
+  assert.match(v, /!l\.mine && l\.limit != null" class="muted small">（暫定）/);
+  assert.match(v, /planLines\(target\.value, flip\.value, w\.value\.owes\)/);
 });

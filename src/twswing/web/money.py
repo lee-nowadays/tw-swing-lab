@@ -17,9 +17,10 @@ from sqlalchemy import func, select, update
 
 from twswing.data import us_universe as uni
 from twswing.web import db, us_pages
+from twswing.web.trading_calendar import TAIPEI, next_tw_day, saved_holidays
 
 KEY = "money"
-BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天（只有日期；那條路不會寫買進明細）
+BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天；buys＝沒寫進明細的買賣，只有日期和代號
 LOG_KEY = "money_log"  # 每天一筆總數，畫淨資產的變化用；你打開網站時記，每日更新不碰
 LOG_MAX = 1500
 ASK_KEY = "money_settled"  # 你說「現金改好了」是什麼時候：之後才記進網站的買賣還要再問
@@ -125,11 +126,16 @@ def last_trade(e) -> str | None:
     return max((str(d)[:10] for d in days if d), default=None)
 
 
-def note_buy(e, day: str, stock: str, hid: int) -> None:
-    """hid 是那一列持倉的編號：後來刪掉、復原了，就不用再問現金。"""
+def note_trade(e, stock: str, hid: int, day: str | None = None) -> None:
+    """有些買賣沒有寫進明細（新的一檔、照券商改股數）：另外記著，才問得到現金。hid 是那一列持倉的編號，後來刪掉、復原了就不用再問。"""
     x = db.get_kv(e, BUY_KEY, None) or {}
-    buys = [*(x.get("buys") or []), {"day": str(day)[:10], "at": _now(), "stock": stock, "hid": hid}][-20:]
-    db.set_kv(e, BUY_KEY, {"day": max(str(day)[:10], last_buy(e)), "buys": buys})  # 包成物件：kv 直接存一個字串，讀回來會壞
+    buys = [*(x.get("buys") or []), {"day": str(day or _today())[:10], "at": _now(), "stock": stock, "hid": hid}][-20:]
+    db.set_kv(e, BUY_KEY, {"day": "", **x, "buys": buys})  # 包成物件：kv 直接存一個字串，讀回來會壞
+
+
+def note_buy(e, day: str, stock: str, hid: int) -> None:
+    note_trade(e, stock, hid, day)
+    set_last_buy(e, max(str(day)[:10], last_buy(e)))
 
 
 def last_buy(e) -> str:
@@ -151,41 +157,68 @@ def _now() -> str:
     return _iso(datetime.now(timezone.utc))
 
 
-def unsettled(e) -> dict | None:
-    """記過買賣、還沒說現金跟著改了：最近哪一天、哪幾檔。upto 按「改好了」時帶回來，中間又記的那筆才不會一起算問過。
+def _today() -> str:
+    return datetime.now(TAIPEI).date().isoformat()
 
-    只問買賣日期不早於現金最早填的那天：更早的，填的時候已經是買完賣完的數字。同一天分不出先後，所以也問。
-    改了某一家不算數：可能是別家的錢。你說改好了、或整份一次更新才算。"""
-    cash = saved(e)["cash"]
+
+def _pays(day: str, stock: str, closed: set[str]) -> str:
+    """買賣的錢哪一天才扣款、入帳：台股是兩個交易日後，美股也抓兩個上班日。"""
+    try:
+        for _ in range(2):
+            day = next_tw_day(day, set() if db.is_us(stock) else closed)
+    except ValueError:  # 日期寫法怪的
+        pass
+    return day
+
+
+def unsettled(e) -> dict | None:
+    """記過買賣、現金可能還沒跟著改：最近哪一天、哪幾檔。due＝錢最晚哪天才扣或入帳（過了就是 None）。
+
+    扣款日早於填現金那天的不問：填的時候銀行餘額已經是扣完的。其他的兩種情況要問：
+    - 上次說「現金改好了」之後才記進網站的買賣。改了某一家不算數，可能是別家的錢。
+    - 說過之後又改了現金，但錢還沒扣：這時照銀行餘額填，會把還沒扣的錢多算一次。
+    upto 按「改好了」時帶回來，中間又記的那筆才不會一起算問過。"""
+    x = db.get_kv(e, KEY, None) or {}
+    cash = x.get("cash")
     if cash is None:
         return None
-    first, mark = min((c["on"] for c in cash), default=""), (db.get_kv(e, ASK_KEY, None) or {}).get("at") or ""
+    ok = db.get_kv(e, ASK_KEY, None) or {}
+    first, mark, edited = min((c["on"] for c in cash), default=""), ok.get("at") or "", x.get("cash_at") or ""
+    again = datetime.fromisoformat(edited).astimezone(TAIPEI).date().isoformat() if edited > (ok.get("cash") or "") else "9999"
     h, n, t = db.holdings.c, db.holding_entries.c, db.trades.c
     with e.connect() as conn:
         have = set(conn.execute(select(h.id)).scalars())
         rows = [*conn.execute(select(t.sold_on, t.created_at, t.stock_id)),
                 *conn.execute(select(n.date, n.created_at, h.stock_id).where(n.kind == "buy", n.holding_id == h.id))]
     rows += [(b["day"], b["at"], b["stock"]) for b in (db.get_kv(e, BUY_KEY, None) or {}).get("buys") or [] if b["hid"] in have]
-    new = [(str(day)[:10], _iso(at), sid) for day, at, sid in rows if day and at and str(day)[:10] >= first and _iso(at) > mark]
+    closed, new = saved_holidays(db.get_kv(e, "tw_holidays", {})), []
+    for day, at, sid in rows:
+        if day and at:
+            day, at = str(day)[:10], _iso(at)
+            pay = _pays(day, sid, closed)
+            if (at > mark and pay >= first) or pay >= again:
+                new.append((day, at, sid, pay))
     if not new:
         return None
-    return {"day": max(x[0] for x in new), "stocks": sorted({x[2] for x in new}), "upto": max(x[1] for x in new)}
+    due = max(x[3] for x in new)
+    return {"day": max(x[0] for x in new), "stocks": sorted({x[2] for x in new}), "upto": max(x[1] for x in new), "due": due if due >= _today() else None}
 
 
 def settle(e, upto=None) -> None:
     """現金跟著買賣改好了。沒給時間就是到現在為止。"""
-    was = (db.get_kv(e, ASK_KEY, None) or {}).get("at") or ""
-    db.set_kv(e, ASK_KEY, {"at": max(was, min(_iso(upto), _now()) if upto else _now())})
+    was, now = (db.get_kv(e, ASK_KEY, None) or {}).get("at") or "", _now()
+    db.set_kv(e, ASK_KEY, {"at": max(was, min(_iso(upto), now) if upto else now), "cash": now})
 
 
 def write(e, body: MoneyIn) -> dict:
     """讀版本和寫入在同一個交易裡；版本不對丟 Stale。"""
     with _held(e, KEY) as (x, put):
-        now = _tidy(x)
+        now, new = _tidy(x), body.model_dump(exclude={"settled"})
         if body.rev != now["rev"]:
             raise Stale
-        put({**body.model_dump(exclude={"settled"}), "rev": now["rev"] + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    if body.settled or (now["cash"] is None and body.cash is not None):  # 第一次填：填的就是現在的數字
+        put({**new, "cash_at": (x or {}).get("cash_at") if new["cash"] == now["cash"] else _now(), "rev": now["rev"] + 1,
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    if body.settled:
         settle(e, body.settled)
     return {**saved(e), "unsettled": unsettled(e)}
 
