@@ -47,6 +47,7 @@ import MarketBar from "./components/MarketBar.vue";
 import { homeOf, market, screenOf, stockOf } from "./market.js";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
+import { moneyRev } from "./moneystore.js";
 import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
   datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark, tagDark, internalSelectionDark,
   tabsDark, zhTW, commonDark } from "naive-ui";
@@ -68,7 +69,7 @@ async function countTodo() {
 onMounted(countTodo);
 onMounted(() => window.addEventListener("api-fresh", countTodo));
 // 按了「台股都登記完了」「知道了」紅點馬上跟著變（以前要重新整理）
-watch(() => [settings.holdings_done, settings.plan_note], countTodo);
+watch(() => [settings.holdings_done, settings.plan_note, moneyRev.n], countTodo);
 
 // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
 const freshKey = ref(0);

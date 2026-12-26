@@ -23,6 +23,7 @@ const router = createRouter({
     // 前瞻檢查併進模擬帳戶頁最下面（使用者 12/22：看不出前瞻有什麼用）；舊網址轉過去
     { path: "/forward", redirect: { path: "/paper", hash: "#forward" } },
     { path: "/holdings", component: () => import("./views/HoldingsView.vue") },
+    { path: "/money", component: () => import("./views/MoneyView.vue") }, // 資產：現金、信貸、風險線（使用者 12/26）
     { path: "/exposure", component: () => import("./views/ExposureView.vue") },
     { path: "/details", component: () => import("./views/DetailsView.vue") },
     { path: "/:other(.*)*", redirect: "/" }, // 打錯網址：以前是空白頁

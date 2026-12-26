@@ -18,6 +18,7 @@ from sqlalchemy import DateTime, func, select
 from twswing.web import db
 
 USER_TABLES = ("holdings", "holding_entries", "trades")
+PRIVATE_KV = ("money",)  # 資產頁的現金和信貸：備份檔放在公開的 repo，加密了也不放（不見了要自己重填）
 KV_MAX_BYTES = 200_000  # 大的 kv（回測、儀表板、選股表）是算出來的，不備份
 
 
@@ -32,6 +33,8 @@ def export(engine) -> dict:
     for name in USER_TABLES:
         out["tables"][name] = _rows(engine, getattr(db, name))
     for r in _rows(engine, db.kv):
+        if r["key"] in PRIVATE_KV:
+            continue
         if len(json.dumps(r.get("value"), ensure_ascii=False)) <= KV_MAX_BYTES:
             out["kv"][r["key"]] = r.get("value")
     return out

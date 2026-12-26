@@ -217,7 +217,8 @@ import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
   LEGACY_SEEN, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, twUpdateLine, worstText } from "../site.js";
-import { getForward } from "../todo.js";
+import { getForward, riskTodos } from "../todo.js";
+import { getMoney } from "../moneystore.js";
 import PLAN_STATS from "../plans.json";
 
 // 協調者裁定（12/21；第二批擴大）：網站不對你的真錢做任何買賣或比例建議。
@@ -233,6 +234,7 @@ const open = ref("");
 const trades = ref(null); // 還沒讀到是 null
 const tradesFailed = ref("");
 const forwardNeeds = ref(0);
+const mine = ref(null); // 資產頁填的現金、信貸、風險線；讀不到就只比規則
 
 // 本金存在網站上（settings.js），換裝置也一樣；只用來算風險那幾句
 const capital = computed({ get: () => settings.capital ?? "", set: (v) => { settings.capital = v === "" || v == null ? null : Number(v); } });
@@ -265,6 +267,7 @@ async function load(fresh = false) {
   loadedAt = Date.now();
   loading.value = false;
   // 前瞻檢查碰到條件、等你決定的件數（讀不到就當 0，不影響這頁）
+  getMoney(fresh).then((m) => { mine.value = m; }).catch(() => {});
   getForward(fresh).then((f) => (forwardNeeds.value = f?.needs_user || 0)).catch(() => {});
 }
 // 手機分頁常常開著好幾天：回到這頁時超過 30 分鐘就重抓，過期警告才會跟著更新
@@ -320,7 +323,7 @@ function markRegistered() {
 const todo = computed(() => todayTodo({
   ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, legacyNote: planNow.value.legacyNote,
   forwardNeeds: forwardNeeds.value, paused: !!data.value?.notice, stale: twStale.value,
-  mine: holdingTodos(twHold.value), // 美股的列在美股那一邊（UsToday），這裡只說有幾件
+  mine: [...holdingTodos(twHold.value), ...riskTodos(holdings.value, mine.value, data.value)], // 美股的列在美股那一邊（UsToday），這裡只說有幾件
 }));
 
 // ---------- 個股候選（只列出來，不是買進建議） ----------

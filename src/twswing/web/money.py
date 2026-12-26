@@ -1,0 +1,87 @@
+"""資產頁：你自己填的各家銀行現金、信貸和風險線（使用者 12/26 要的）。
+
+存在 kv "money"，只有登入後的網站讀得到。金額是你的私人資料：
+- 不放進每天的備份（backup.PRIVATE_KV）：repo 是公開的，備份雖然加密，還是誰都能下載。
+- 連接器、推播、每日更新都不讀這一份。
+三段都是 None＝還沒填；空的清單＝你說沒有。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, Field, field_validator
+
+from twswing.data import us_universe as uni
+from twswing.web import db, us_pages
+
+KEY = "money"
+MAX = 1e12
+
+
+def _name(v: str) -> str:
+    v = v.strip()
+    if not v:
+        raise ValueError("要寫哪一家銀行")
+    if sum(c.isdigit() for c in v) >= 6:
+        raise ValueError("看起來像帳號：這裡只要銀行名字，不要填帳號")
+    return v
+
+
+class CashIn(BaseModel):
+    bank: str = Field(max_length=20)
+    ccy: str = Field(default="TWD", pattern="^(TWD|USD)$")
+    amount: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+    on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")  # 哪一天填的
+
+    _bank = field_validator("bank")(_name)
+
+
+class LoanIn(BaseModel):
+    bank: str = Field(max_length=20)
+    left: float = Field(ge=0, le=MAX, allow_inf_nan=False)  # 還剩多少本金
+    rate: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)  # 年利率 %
+    monthly: float | None = Field(default=None, ge=0, le=MAX, allow_inf_nan=False)  # 每月還多少
+    end: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")  # 還到哪個月
+    on: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    _bank = field_validator("bank")(_name)
+
+
+class LinesIn(BaseModel):
+    """風險線：都由你自己填，沒填就不比、不提醒。"""
+    exposure_max: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)  # 實際曝險最多是淨資產的幾 %
+    cash_min: float | None = Field(default=None, gt=0, le=100, allow_inf_nan=False)  # 現金最少占總資產幾 %
+    months_min: float | None = Field(default=None, gt=0, le=600, allow_inf_nan=False)  # 現金最少夠付幾個月信貸
+
+
+class MoneyIn(BaseModel):
+    cash: list[CashIn] | None = Field(default=None, max_length=40)
+    loans: list[LoanIn] | None = Field(default=None, max_length=40)
+    lines: LinesIn = Field(default_factory=LinesIn)
+    rev: int = Field(default=0, ge=0)  # 你改的是哪一版：跟網站上的不一樣就不存，免得蓋掉別台裝置剛改的
+
+
+class Stale(Exception):
+    """別台裝置剛改過。"""
+
+
+def saved(e) -> dict:
+    x = db.get_kv(e, KEY, None)
+    x = x if isinstance(x, dict) else {}
+    return {"cash": x.get("cash"), "loans": x.get("loans"), "lines": {**LinesIn().model_dump(), **(x.get("lines") or {})},
+            "rev": x.get("rev") or 0}
+
+
+def read(e, held: list[str]) -> dict:
+    """填的內容，加上算總額要用的：美元匯率、登記的美股裡有哪幾檔是槓桿 ETF。"""
+    lev = {s: uni.ETFS[s][2] for s in held if s in uni.ETFS and uni.ETFS[s][2] not in (None, 1)}
+    return {**saved(e), "fx": us_pages.fx(e), "lev": lev}
+
+
+def write(e, body: MoneyIn) -> dict:
+    now = saved(e)
+    if body.rev != now["rev"]:
+        raise Stale
+    db.set_kv(e, KEY, {**body.model_dump(), "rev": now["rev"] + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    return saved(e)

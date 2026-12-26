@@ -39,6 +39,7 @@ from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
+from twswing.web import money
 from twswing.web import push
 from twswing.web import us_pages, us_paper
 from twswing.web import splits
@@ -976,6 +977,23 @@ def write_settings(body: SettingsIn):
     e = engine()
     db.set_kv(e, "settings", body.model_dump())
     return get_settings(e)
+
+
+# ---------- 資產頁：各家銀行的現金、信貸、風險線 ----------
+
+@app.get("/api/money", dependencies=[Depends(check_key)])
+def read_money():
+    e = engine()
+    held = db.read_df(e, select(db.holdings.c.stock_id))
+    return money.read(e, sorted(set(held["stock_id"])))
+
+
+@app.put("/api/money", dependencies=[Depends(check_key)])
+def write_money(body: money.MoneyIn):
+    try:
+        return money.write(engine(), body)
+    except money.Stale:
+        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。已經換成最新的，請再改一次") from None
 
 
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])

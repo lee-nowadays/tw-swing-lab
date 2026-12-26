@@ -26,7 +26,7 @@ test("除了 settings.js 留欄位，前端沒有地方讀 core_swap、rebal、s
 test("會碰到真錢持股的畫面沒有買賣字眼", () => {
   const bad = /換成|可以買|加碼|叫你拿去買|換檔中|該賣|補回去買|不用再買|不用動|實際在用|實際下單/;
   for (const f of ["record.js", "flow.js", "components/holdings/RecordFlow.vue", "components/holdings/RecordForm.vue", "components/holdings/StockPanel.vue", "views/TodayView.vue", "views/HoldingsView.vue", "views/ForwardView.vue", "App.vue",
-    "site.js", "sell.js", "components/MeTabs.vue", "todo.js"]) {
+    "site.js", "sell.js", "components/MeTabs.vue", "todo.js", "wealth.js", "views/MoneyView.vue", "components/MoneyForm.vue"]) {
     assert.doesNotMatch(code(read(f)), bad, f);
   }
 });
@@ -36,7 +36,7 @@ test("市場首頁（今天卡）沒有叫你動或不動真錢的話", () => {
 });
 
 test("「我的」每一頁都有 MeTabs（頁首短句）", () => {
-  for (const v of ["TodayView", "HoldingsView", "ExposureView", "DetailsView", "PaperView"]) {
+  for (const v of ["TodayView", "HoldingsView", "MoneyView", "ExposureView", "DetailsView", "PaperView"]) {
     assert.match(read(`views/${v}.vue`), /<MeTabs\s*\/>/, v);
   }
 });

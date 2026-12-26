@@ -88,8 +88,8 @@ test("ForwardView.vue 只呼叫 forward.js、沒有自己算數字", () => {
 
 test("「我的」預設到今天，MeTabs 第一個是今天，前瞻檢查也在裡面", () => {
   assert.equal(ME_HOME, "/today");
-  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/exposure", "/details"]);
-  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機五個分頁才放得下
+  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/money", "/exposure", "/details"]);
+  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機六個分頁才放得下
   const app = read("frontend/src/App.vue");
   assert.match(app, /<RouterLink :to="ME_HOME"/);
   assert.ok(!app.includes('to="/paper"'));

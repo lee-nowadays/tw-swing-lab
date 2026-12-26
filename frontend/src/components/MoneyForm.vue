@@ -1,0 +1,58 @@
+<!-- 資產頁：加一筆、改一筆現金或信貸。只填銀行名字和金額，沒有帳號欄位 -->
+<template>
+  <form class="mform" @submit.prevent="save">
+    <label class="f"><span :class="{ warn: tried && bankBad }">銀行{{ tried && bankBad ? `：${bankBad}` : "" }}</span>
+      <NInput v-model:value="x.bank" :maxlength="20" :placeholder="loan ? '例如 國泰信貸' : '例如 國泰活存'" :status="tried && bankBad ? 'error' : undefined"
+        :input-props="{ 'aria-label': '銀行', autocomplete: 'off', enterkeyhint: 'next' }" /></label>
+    <template v-if="!loan">
+      <div class="f"><span>幣別</span><div class="opts"><button v-for="[k, n] in [['TWD', '台幣'], ['USD', '美元']]" :key="k" type="button" class="opt" :aria-pressed="x.ccy === k" @click="x.ccy = k">{{ n }}</button></div></div>
+      <NumField v-model="x.amount" label="金額" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.amount) }}{{ x.ccy === "USD" ? "美元" : "元" }}</template></NumField>
+      <p class="muted">其他外幣先算成台幣再填。</p>
+    </template>
+    <template v-else>
+      <NumField v-model="x.left" label="還剩多少本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>
+      <NumField v-model="x.monthly" label="每月還多少" :max="1e12"><template #suffix>{{ near(x.monthly) }}元</template></NumField>
+      <div class="two">
+        <NumField v-model="x.rate" label="年利率" unit="%" :max="100" placeholder="可以不填" />
+        <label class="f"><span :class="{ warn: endBad }">還到哪個月{{ endBad ? "：看不懂" : "" }}</span>
+          <NInput v-model:value="endText" placeholder="例如 2029/5" :status="endBad ? 'error' : undefined" :input-props="{ 'aria-label': '還到哪個月', autocomplete: 'off', enterkeyhint: 'done' }" /></label>
+      </div>
+    </template>
+    <p v-if="err" class="error" role="alert">{{ err }}</p>
+    <div class="ends">
+      <NButton v-if="row" quaternary :disabled="busy" @click="$emit('remove')">刪掉這筆</NButton>
+      <NButton type="primary" attr-type="submit" :loading="busy">存</NButton>
+    </div>
+  </form>
+</template>
+
+<script setup>
+import { computed, reactive, ref } from "vue";
+import { NButton, NInput } from "naive-ui";
+import NumField from "./NumField.vue";
+import { todayTaipei } from "../when.js";
+import { bankProblem, monthText, parseMonth, wan } from "../wealth.js";
+
+const props = defineProps({ loan: Boolean, row: { type: Object, default: null }, busy: Boolean, err: { type: String, default: "" } });
+const emit = defineEmits(["save", "remove"]);
+const x = reactive({ bank: "", ccy: "TWD", amount: null, left: null, rate: null, monthly: null, ...(props.row || {}) });
+const endText = ref(monthText(props.row?.end)), tried = ref(false);
+const bankBad = computed(() => bankProblem(x.bank)), endBad = computed(() => tried.value && parseMonth(endText.value) === "");
+const near = (v) => (v >= 1e4 ? `約 ${wan(v)}\u3000` : "");
+const odd = (v) => Number.isNaN(v), none = (v) => v == null || odd(v);
+function save() {
+  tried.value = true;
+  const end = parseMonth(endText.value);
+  if (bankBad.value || (props.loan ? none(x.left) || odd(x.rate) || odd(x.monthly) || end === "" : none(x.amount))) return;
+  const bank = x.bank.trim(), on = todayTaipei();
+  emit("save", props.loan ? { bank, left: x.left, rate: x.rate, monthly: x.monthly, end, on } : { bank, ccy: x.ccy, amount: x.amount, on });
+}
+</script>
+
+<style scoped>
+.mform { display: grid; gap: 14px; }
+.mform .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.warn { color: var(--warn); }
+.ends { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.ends .n-button { height: 48px; }
+</style>

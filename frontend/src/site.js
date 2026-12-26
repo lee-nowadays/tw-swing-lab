@@ -144,10 +144,10 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   return { count: n, items, headline };
 }
 
-// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）。名字短一點，390 寬五個剛好放得下
+// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）。名字短一點，390 寬六個剛好放得下
 export const ME_HOME = "/today";
 export const ME_TABS = [
-  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"],
+  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"], ["/money", "資產"],
   ["/exposure", "部位分析"], ["/details", "策略回測"],
 ];
 

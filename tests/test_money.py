@@ -1,0 +1,72 @@
+"""資產頁：現金、信貸、風險線存讀，和不進公開的備份。金額都是編的。"""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from twswing.web import api, backup, db
+
+ON = "2026-01-05"
+CASH = {"bank": "甲銀行", "ccy": "TWD", "amount": 100000, "on": ON}
+LOAN = {"bank": "丙銀行", "left": 60000, "rate": 3, "monthly": 5000, "end": "2029-05", "on": ON}
+
+
+@pytest.fixture()
+def c(tmp_path, monkeypatch):
+    e = db.get_engine(f"sqlite:///{tmp_path / 'm.sqlite'}")
+    db.init_db(e)
+    monkeypatch.setattr(api, "_engine", e)
+    monkeypatch.delenv("API_KEY", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    return TestClient(api.app)
+
+
+def test_empty_then_save_and_read_back(c):
+    x = c.get("/api/money").json()
+    assert x["cash"] is None and x["loans"] is None and x["rev"] == 0 and x["fx"] is None and x["lev"] == {}
+    assert set(x["lines"].values()) == {None}  # 風險線不幫你填
+    r = c.put("/api/money", json={"cash": [CASH], "loans": [], "lines": {"cash_min": 10}, "rev": 0})
+    assert r.status_code == 200, r.text
+    x = c.get("/api/money").json()
+    assert x["cash"] == [CASH] and x["loans"] == [] and x["rev"] == 1
+    assert x["lines"] == {"exposure_max": None, "cash_min": 10, "months_min": None}
+    r = c.put("/api/money", json={"cash": [CASH], "loans": [LOAN], "rev": 1})
+    assert r.status_code == 200 and c.get("/api/money").json()["loans"] == [LOAN]
+
+
+def test_other_device_changed_first(c):
+    assert c.put("/api/money", json={"cash": [CASH], "rev": 0}).status_code == 200
+    r = c.put("/api/money", json={"cash": [], "rev": 0})
+    assert r.status_code == 409 and "沒有存" in r.json()["detail"]
+    assert c.get("/api/money").json()["cash"] == [CASH]
+
+
+@pytest.mark.parametrize("bad", [
+    {"cash": [{**CASH, "bank": "甲銀行 012-3456"}]}, {"cash": [{**CASH, "bank": "０１２３４５"}]}, {"cash": [{**CASH, "bank": "  "}]},
+    {"cash": [{**CASH, "amount": -1}]}, {"cash": [{**CASH, "ccy": "JPY"}]}, {"loans": [{**LOAN, "end": "2029-13"}]},
+    {"loans": [{**LOAN, "left": None}]}, {"lines": {"exposure_max": 0}}, {"lines": {"cash_min": 101}},
+])
+def test_rejects(c, bad):
+    assert c.put("/api/money", json={**bad, "rev": 0}).status_code == 422
+    assert c.get("/api/money").json()["rev"] == 0
+
+
+def test_leverage_of_held_us_etfs(c):
+    for sid in ("TQQQ", "VOO", "0050"):
+        assert c.post("/api/holdings", json={"stock_id": sid, "shares": 1, "cost": 1}).status_code == 200
+    assert c.get("/api/money").json()["lev"] == {"TQQQ": 3}
+
+
+def test_needs_key(c, monkeypatch):
+    monkeypatch.setenv("API_KEY", "k")
+    assert c.get("/api/money").status_code == 401 and c.put("/api/money", json={}).status_code == 401
+
+
+def test_never_in_the_public_backup(c):
+    """備份檔放在公開的 repo（加密），現金、信貸不放進去；持倉照舊。"""
+    c.put("/api/money", json={"cash": [{**CASH, "amount": 1234567}], "loans": [LOAN], "rev": 0})
+    db.set_kv(api._engine, "settings", {"fee_discount": 0.28})
+    out = backup.export(api._engine)
+    assert "money" not in out["kv"] and "settings" in out["kv"]
+    assert "1234567" not in json.dumps(out) and "甲銀行" not in json.dumps(out, ensure_ascii=False)

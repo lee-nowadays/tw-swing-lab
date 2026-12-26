@@ -9,7 +9,7 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from "vue";
 import { ME_TABS } from "../site.js";
-// 「我的」底下的分頁（site.js ME_TABS）：今天放第一個，接著模擬帳戶、持倉、部位分析、策略回測
+// 「我的」底下的分頁（site.js ME_TABS）：今天放第一個，接著模擬帳戶、持倉、資產、部位分析、策略回測
 const tabs = ME_TABS;
 // 放不下時：選中的那個捲進畫面；右邊還有才淡出（以前固定淡出，最後一個選中也看不清楚）
 const bar = ref(null);
@@ -37,5 +37,7 @@ onUnmounted(() => window.removeEventListener("resize", measure));
 /* 第一個分頁的字和頁面標題對齊（設計審查 r12-11） */
 .metabs { padding: 0 12px 0 16px; }
 .metabs a:first-child { padding-left: 4px; }
+/* 手機六個分頁要放得下 390 寬 */
+@media (max-width: 480px) { .metabs { gap: 0; } .metabs a { padding: 0 7px; } }
 @media (min-width: 900px) { .mebar { margin: 0 -24px 16px; } .metabs { padding-left: 24px; } }
 </style>
