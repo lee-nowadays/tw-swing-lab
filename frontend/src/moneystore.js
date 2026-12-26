@@ -20,14 +20,14 @@ export async function saveMoney(now, change) {
   finally { promise = null; moneyRev.n += 1; }
 }
 
-// 淨資產的變化：打開網站時順手記今天的總數（同樣的數字不重送）。畫面上是上次存的舊數字時不記；記不到就算了，下次打開再記
+// 淨資產的變化：打開網站時順手記今天的總數（同樣的數字不重送；rev 舊了＝別的地方或用講的剛改過，後端不收）。畫面上是上次存的舊數字時不記；記不到就算了，下次打開再記
 let sent = "", sending = null;
 export function noteDay(holdings, data) {
   if (live.waking || live.savedAt || !data || !holdings) return Promise.resolve();
-  const day = todayTaipei(), { row } = dayRow(wealth(holdings, data), data, day), key = row && day + JSON.stringify(row);
+  const day = todayTaipei(), { row } = dayRow(wealth(holdings, data), data, day), key = row && day + data.rev + JSON.stringify(row);
   if (!row || key === sent) return sending || Promise.resolve();
   sent = key;
-  sending = api.put("/money/log", row).catch(() => { sent = ""; });
+  sending = api.put("/money/log", { ...row, rev: data.rev }).catch(() => { sent = ""; });
   return sending;
 }
 export const getLog = () => api.getNow(`/money/log?t=${Date.now()}`).then((x) => x.days);
