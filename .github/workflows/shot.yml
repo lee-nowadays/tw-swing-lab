@@ -1,0 +1,43 @@
+name: 暫時按一遍（假資料）
+on:
+  push:
+    branches: [voice-more-shot]
+permissions:
+  contents: read
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: only-for-tests }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:only-for-tests@localhost:5432/postgres
+      API_KEY: k
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q -e ".[web,us,dev]" playwright requests
+      - run: cd frontend && npm ci --no-audit --no-fund && npm run build | tail -2
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - run: python chk/seed.py
+      - run: |
+          (uvicorn twswing.web.api:app --port 8001 --log-level warning > /tmp/api.log 2>&1 &)
+          cat > /tmp/gate.mjs <<'J'
+          // 代替 Cloudflare Pages：給網頁檔、把 /api 轉給後端並帶上 API_KEY
+          import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+          const root = path.resolve("frontend/dist"), T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+          http.createServer(async (q, r) => {
+            if (q.url.startsWith("/api")) { const b = []; for await (const x of q) b.push(x); const a = await fetch("http://127.0.0.1:8001" + q.url, { method: q.method, headers: { "x-api-key": "k", ...(q.headers["content-type"] ? { "content-type": q.headers["content-type"] } : {}) }, body: ["GET", "HEAD"].includes(q.method) ? undefined : Buffer.concat(b) }); r.writeHead(a.status, { "content-type": a.headers.get("content-type") || "application/json", "cache-control": "no-store" }); r.end(Buffer.from(await a.arrayBuffer())); return; }
+            let f = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, "index.html"); r.writeHead(200, { "content-type": T[path.extname(f)] || "text/plain" }); r.end(fs.readFileSync(f));
+          }).listen(8080);
+          J
+          (node /tmp/gate.mjs > /tmp/gate.log 2>&1 &)
+          for i in $(seq 40); do curl -sf -H "X-Api-Key: k" http://127.0.0.1:8001/api/health > /dev/null && break; sleep 1; done
+          python chk/press.py; x=$?; tail -n 30 /tmp/api.log; exit $x
