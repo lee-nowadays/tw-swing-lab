@@ -1007,6 +1007,21 @@ def write_money(body: money.MoneyIn):
         raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。最新的已經讀進來，看一下再按一次存") from None
 
 
+@app.get("/api/money/log", dependencies=[Depends(check_key)])
+def read_money_log():
+    return {"days": money.log(engine())}
+
+
+@app.put("/api/money/log", dependencies=[Depends(check_key)])
+def write_money_log(body: money.DayIn):
+    return {"days": money.note_day(engine(), datetime.now(TAIPEI).date().isoformat(), body)}
+
+
+@app.delete("/api/money/log/{day}", dependencies=[Depends(check_key)])
+def drop_money_log(day: str):
+    return {"days": money.drop_day(engine(), day)}
+
+
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])
 def delete_holding(hid: int):
     with engine().begin() as conn:

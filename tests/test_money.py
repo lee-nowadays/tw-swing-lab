@@ -5,7 +5,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from twswing.web import api, backup, db
+from twswing.web import api, backup, db, money
 
 ON = "2026-01-05"
 CASH = {"bank": "甲銀行", "ccy": "TWD", "amount": 100000, "on": ON}
@@ -89,3 +89,31 @@ def test_buying_a_new_stock_counts_as_a_trade(c):
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
     c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 1, "bought_on": "2026-02-01", "bought": True})
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
+
+
+DAY = {"tw": 100000.4, "us": 0, "cash": 50000, "debt": 60000, "exposure": 150000}
+
+
+def test_one_row_a_day_latest_wins(c, monkeypatch):
+    assert c.get("/api/money/log").json() == {"days": []}
+    c.put("/api/money/log", json=DAY)
+    days = c.put("/api/money/log", json={**DAY, "cash": 70000}).json()["days"]
+    assert len(days) == 1 and days[0]["cash"] == 70000 and days[0]["tw"] == 100000
+    db.set_kv(api._engine, "money_log", {"days": [{**days[0], "day": "2026-01-05"}, days[0]]})
+    assert [x["day"] for x in c.put("/api/money/log", json=DAY).json()["days"]] == ["2026-01-05", days[0]["day"]]
+    assert len(c.delete("/api/money/log/2026-01-05").json()["days"]) == 1
+    assert c.put("/api/money/log", json={**DAY, "cash": -1}).status_code == 422
+    assert c.get("/api/money").json()["rev"] == 0  # 記總數不會動到你填的那一份
+
+
+def test_log_keeps_the_newest(c, monkeypatch):
+    monkeypatch.setattr(money, "LOG_MAX", 2)
+    db.set_kv(api._engine, "money_log", {"days": [{"day": "2026-01-05"}, {"day": "2026-01-06"}]})
+    assert [x["day"] for x in money.note_day(api._engine, "2026-01-07", money.DayIn(**DAY))] == ["2026-01-06", "2026-01-07"]
+
+
+def test_log_private(c, monkeypatch):
+    c.put("/api/money/log", json={**DAY, "cash": 7654321})
+    assert "7654321" not in json.dumps(backup.export(api._engine))
+    monkeypatch.setenv("API_KEY", "k")
+    assert {c.get("/api/money/log").status_code, c.put("/api/money/log", json=DAY).status_code, c.delete("/api/money/log/2026-01-05").status_code} == {401}

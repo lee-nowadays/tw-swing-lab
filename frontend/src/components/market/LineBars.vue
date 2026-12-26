@@ -54,6 +54,7 @@ const props = defineProps({
   lo: Number, hi: Number,
   zero: Boolean, // 一定要包含 0
   refs: { type: Array, default: () => [] },
+  join: Boolean, // 中間沒資料的日子直接連過去（不是每天都有的紀錄），滑過去只停在有資料的那幾天
   shadeTo: Number, // 這一天以前塗灰（資料不完整）
   yfmt: Function, tfmt: Function, extra: Function, xfmt: Function,
 });
@@ -101,7 +102,7 @@ const xTicks = computed(() => {
 const path = (vals) => {
   let d = "", pen = false;
   vals.forEach((v, i) => {
-    if (v == null) { pen = false; return; }
+    if (v == null) { if (!props.join) pen = false; return; }
     d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
     pen = true;
   });
@@ -113,9 +114,11 @@ function move(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const px = ((e.clientX - r.left) * W.value) / r.width;
   hover.value = Math.max(0, Math.min(n.value - 1, Math.round(((px - m.l) / iw.value) * (n.value - 1))));
+  if (props.join) hover.value = nearest(props.series[0].v, hover.value);
   const left = e.clientX - r.left, right = left > r.width / 2;
   tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
 }
+const nearest = (v, i) => { for (let k = 0; k < v.length; k++) { if (v[i - k] != null) return i - k; if (v[i + k] != null) return i + k; } return null; };
 const leave = () => (hover.value = null);
 useTapAway(box, leave);
 </script>

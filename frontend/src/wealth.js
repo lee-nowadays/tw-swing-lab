@@ -103,6 +103,35 @@ export function lines(w, set) {
   return out;
 }
 
+// 大盤漲跌 x 之後的樣子：每一檔照倍數乘（跟大跌試算同一個算法），現金和信貸不變
+function moved(w, x) {
+  let exposure = 0, stock = 0;
+  for (const h of w.items) { const v = h.value * Math.max(0, 1 + h.lev * x); stock += v; exposure += v * h.lev; }
+  const assets = stock + w.cash, net = assets - w.debt;
+  return { ratio: net > 0 ? exposure / net : exposure > 0 ? Infinity : 0, cashShare: assets > 0 ? w.cash / assets : 1 };
+}
+// 離線還有多遠：在線內＝大盤大約再跌或再漲幾 % 會碰到；超過了＝差多少錢。只算，不說該怎麼做
+const FAR = 50;
+export function roomText(w, l) {
+  if (l.limit == null) return "";
+  if (l.state === "over") {
+    const gap = l.key === "exposure_max" ? (w.net > 0 ? w.exposure - (l.limit / 100) * w.net : 0)
+      : l.key === "cash_min" ? (l.limit / 100) * w.assets - w.cash : Math.min(l.limit * w.monthly, w.debt) - w.cash;
+    return gap >= 1 ? `${l.key === "exposure_max" ? "比上限多" : "還差"} ${moneyIn(gap)}` : "";
+  }
+  if (l.state !== "ok" || l.key === "months_min" || !w.items.length) return "";
+  const hit = (s) => {
+    for (let k = 1; k <= FAR; k += 1) {
+      const m = moved(w, (s * k) / 100);
+      if (l.key === "exposure_max" ? over(m.ratio * 100, l.limit) : under(m.cashShare * 100, l.limit)) return k;
+    }
+    return 0;
+  };
+  const down = hit(-1), up = hit(1), say = l.key === "exposure_max" ? "會超過" : "會不夠";
+  if (!down && !up) return `大盤漲跌 ${FAR}% 以內都還在線內`;
+  return `大盤${[down && `再跌大約 ${down}%`, up && `再漲大約 ${up}%`].filter(Boolean).join("，或")}，就${say}`;
+}
+
 // 一行說完風險線現在怎樣
 export function linesText(list) {
   const n = (k) => list.filter((l) => l.state === k).length, set = list.filter((l) => ["over", "ok", "wait"].includes(l.state)).length;
@@ -157,6 +186,17 @@ export function missingText(w) {
   if (w.lost.length) out.push(`${w.lost.join("、")} 還沒有收盤價，沒算進去`);
   if (w.split.length) out.push(`${w.split.join("、")} 的分割或減資還沒登記，數字不準`);
   return out.join("；");
+}
+
+// 照每月還款估現在大約剩多少本金（從填的那天起，滿一個月算還一次）。沒填利率、月付，或還不滿一個月就不估
+export function loanGuess(c, today) {
+  if (c.rate == null || !(c.monthly > 0) || !(c.left > 0)) return null;
+  const [y, m, d] = c.on.split("-").map(Number), [Y, M, D] = today.split("-").map(Number);
+  const n = (Y - y) * 12 + M - m - (D < d ? 1 : 0), r = c.rate / 1200;
+  if (n < 1) return null;
+  let left = c.left;
+  for (let i = 0; i < Math.min(n, 600) && left > 0; i += 1) left = left * (1 + r) - c.monthly;
+  return left < c.left ? Math.max(0, Math.round(left)) : null;
 }
 
 // 還到哪個月：2029/5、2029-05、202905、118/5（民國）都認得。空白 null、看不懂 ""

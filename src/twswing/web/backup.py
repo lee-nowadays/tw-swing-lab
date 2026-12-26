@@ -18,7 +18,7 @@ from sqlalchemy import DateTime, func, select
 from twswing.web import db
 
 USER_TABLES = ("holdings", "holding_entries", "trades")
-PRIVATE_KV = ("money",)  # 資產頁的現金和信貸：備份檔放在公開的 repo，加密了也不放（不見了要自己重填）
+PRIVATE_KV = ("money", "money_log")  # 資產頁的現金、信貸和每天的總數：備份檔放在公開的 repo，加密了也不放（不見了要自己重填）
 KV_MAX_BYTES = 200_000  # 大的 kv（回測、儀表板、選股表）是算出來的，不備份
 
 
