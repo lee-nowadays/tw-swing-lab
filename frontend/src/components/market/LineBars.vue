@@ -108,7 +108,7 @@ const path = (vals) => {
   });
   return d;
 };
-const isolated = (vals) => vals.map((v, i) => (v != null && vals[i - 1] == null && vals[i + 1] == null ? i : -1)).filter((i) => i >= 0);
+const isolated = (vals) => vals.map((v, i) => (v != null && (props.join && vals.filter((x) => x != null).length <= 40 || vals[i - 1] == null && vals[i + 1] == null) ? i : -1)).filter((i) => i >= 0);
 const color = (s, v) => (typeof s.c === "function" ? s.c(v) : s.c);
 function move(e) {
   const r = e.currentTarget.getBoundingClientRect();

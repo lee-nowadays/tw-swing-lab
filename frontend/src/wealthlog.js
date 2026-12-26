@@ -27,11 +27,12 @@ export function series(days) {
 }
 
 // 最新一筆跟大約一個月前比（還沒記滿一個月就跟第一筆比）；分成股票、現金、信貸各差多少
-export function changeText(days) {
+export function changeText(days, today = days.at(-1)?.day) {
   if (days.length < 2) return null;
   const now = days.at(-1), far = iso(Date.parse(now.day) - 30 * DAY);
   const was = [...days].reverse().find((x) => x.day <= far) || days[0], net = netOf(now) - netOf(was);
   const stock = now.tw + now.us - was.tw - was.us, cash = now.cash - was.cash, debt = now.debt - was.debt;
   const bits = [stock && `股票 ${signedIn(stock)}`, cash && `現金 ${signedIn(cash)}`, debt && `信貸${debt < 0 ? "少欠" : "多欠"} ${moneyIn(Math.abs(debt))}`].filter(Boolean);
-  return { net, head: net ? `比 ${shortDay(was.day)} ${net > 0 ? "多" : "少"} ${moneyIn(Math.abs(net))}` : `跟 ${shortDay(was.day)} 一樣`, parts: bits.join("、") };
+  const last = now.day === today ? "" : `${shortDay(now.day)} `; // 今天沒記到：說是哪一天的
+  return { net, head: last + (net ? `比 ${shortDay(was.day)} ${net > 0 ? "多" : "少"} ${moneyIn(Math.abs(net))}` : `跟 ${shortDay(was.day)} 一樣`), parts: bits.join("、") };
 }

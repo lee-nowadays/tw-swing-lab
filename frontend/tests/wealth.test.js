@@ -198,5 +198,6 @@ test("淨資產的變化：沒記的日子留空，跟大約一個月前比，�
   assert.equal(c.parts, "股票 +NT$10、現金 −NT$10、信貸少欠 NT$10");
   assert.equal(changeText(days.slice(0, 1)), null);
   assert.match(changeText(days.slice(0, 2)).head, /1\/1 多 NT\$20/);
+  assert.match(changeText(days, "2026-02-09").head, /^2\/5 比 1\/4 多/);
   assert.deepEqual(series([]).v, []);
 });

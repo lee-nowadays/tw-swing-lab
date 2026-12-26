@@ -62,8 +62,9 @@
       <form class="setlines" @submit.prevent="saveLines">
         <div v-for="l in checks" :key="l.key" class="setline">
           <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
-          <div><span v-if="l.wait" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b></template>
-            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span>
+          <div class="is"><span v-if="l.wait" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b></template>
+            <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span></div>
+          <div class="more">
             <p v-if="roomText(w, l)" class="small" :class="l.state === 'over' ? 'warn' : 'muted'">{{ roomText(w, l) }}</p>
             <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p>
             <p v-if="l.key === 'cash_min' && form.cash_min > 0 && w.owes" class="muted small">借來的錢也算在現金裡</p></div>
@@ -249,7 +250,7 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .wealth .all { margin: -4px 4px 12px; }
 .setlines { display: grid; gap: 14px; }
 .setline { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr); gap: 4px 14px; align-items: end; }
-.setline > div:last-child { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 10px; }
-.setline p { flex-basis: 100%; }
+.setline > .is { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 10px; }
+.setline > .more { grid-column: 1 / -1; }
 .setlines .n-button { min-width: 140px; }
 </style>

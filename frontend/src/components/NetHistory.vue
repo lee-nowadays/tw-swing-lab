@@ -30,7 +30,7 @@ import { changeText, netOf, series } from "../wealthlog.js";
 const props = defineProps({ days: { type: Array, required: true }, today: { type: String, required: true }, why: { type: String, default: "" }, err: { type: String, default: "" } });
 defineEmits(["drop"]);
 const open = ref(false), more = ref(10), shown = computed(() => [...props.days].reverse().slice(0, more.value));
-const s = computed(() => series(props.days)), diff = computed(() => changeText(props.days));
+const s = computed(() => series(props.days)), diff = computed(() => changeText(props.days, props.today));
 const line = computed(() => [{ n: "淨資產", c: "var(--accent)", v: s.value.v }]);
 // 幾乎沒變時不要把小小的起伏放大成大跌：上下至少留淨資產的 5%
 const box = computed(() => {
