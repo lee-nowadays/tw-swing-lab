@@ -58,6 +58,9 @@ test("股數算不準的不猜：說算不準、開照券商改", async () => {
   assert.match(say({ kind: "reference", after: 400 }), /可能是減資或併股/);
   assert.match(say({ down: 10, after: 2000 }), /^在 6\/18 十股併成一股.*零頭會換成現金，剩幾股這裡算不準$/);
   assert.match(say({ up: 4, sold: true }), /一股變四股.*之後又賣過，剩幾股這裡算不準$/);
+  const early = { ...S, sale: `${Y}-06-19` }; // 白天先記了賣出，晚上才看到分割
+  assert.match(splitText({ ...H, split: early }), /6\/19 的賣出比分割先記了，要先刪掉那筆$/);
+  for (const x of [early, { ...early, sold: true, shares: null }]) assert.match(splitNote({ ...H, split: x }), /先到賣出紀錄刪掉那筆，回來記分割，再記賣出。$/);
   assert.match(splitNote({ ...H, split: { ...S, kind: "capital_reduction", up: null, shares: null, before: 10, after: 14 } }), /減資少掉的不是賣掉，問到時選「原本登記錯」/);
 });
 

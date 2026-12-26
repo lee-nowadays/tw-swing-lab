@@ -54,6 +54,13 @@ class Site:
         assert r.status_code == 200, r.text
         return r.json()
 
+    def sell_before_we_know(self, hid, day=ago(10)):
+        """白天就記了賣出，網站晚上才有那天分割的資料"""
+        self.clear_acts()
+        r = self.c.post(f"/api/holdings/{hid}/sell", json={"shares": 400, "price": 48, "sold_on": day})
+        assert r.status_code == 200, r.text
+        self.act("split", 200.0, 50.0)
+
     def match(self, hid, **kw):
         r = self.c.put(f"/api/holdings/{hid}/match", json=kw)
         assert r.status_code == 200, r.text
@@ -234,17 +241,27 @@ def test_reference_with_a_whole_ratio_is_a_split(s):
 def test_sold_after_the_split_without_entries(s):
     """沒有明細、分割之後又賣過：分割前有幾股只能用猜的"""
     hid = s.hold()
-    s.c.post(f"/api/holdings/{hid}/sell", json={"shares": 400, "price": 48, "sold_on": ago(10)})
-    assert (s.split(hid)["sold"], s.split(hid)["shares"]) == (True, None)
+    s.sell_before_we_know(hid)
+    assert (s.split(hid)["sold"], s.split(hid)["shares"], s.split(hid)["sale"]) == (True, None, ago(10))
 
 
-def test_sale_kept_in_the_entries_is_fine(s):
-    hid = s.hold()
-    s.entry(hid, "cash_dividend", ago(50), amount=10)
-    s.c.post(f"/api/holdings/{hid}/sell", json={"shares": 400, "price": 48, "sold_on": ago(10)})
-    assert s.split(hid)["shares"] == 4000
+@pytest.mark.parametrize("with_entry", [True, False])
+@pytest.mark.parametrize("day", [D, ago(10)])
+def test_sold_first_then_the_site_notices_the_split(s, with_entry, day):
+    """最容易碰到的：分割後先記了賣出，晚上網站才提醒。直接記分割會擋（均價、賺賠會錯，12/26）；照說的刪掉、記分割、再記賣出就對。"""
+    hid = s.hold(cost=200.0)
+    if with_entry:
+        s.entry(hid, "cash_dividend", ago(50), amount=10)
+    s.sell_before_we_know(hid, day)
+    was = s.row(hid)
+    assert was["split"]["sale"] == day
+    r = s.c.post(f"/api/holdings/{hid}/entries", json={"kind": "split", "date": D, "shares": 3000})
+    assert r.status_code == 422 and "先到賣出紀錄刪掉那筆" in r.json()["detail"] and s.row(hid) == was
+    s.c.delete(f"/api/trades/{s.c.get('/api/trades').json()[0]['id']}")
+    assert (s.split(hid)["shares"], s.split(hid)["sale"]) == (4000, None)
     s.entry(hid, "split", D, shares=3000)
-    assert (s.split(hid), s.row(hid)["shares"]) == (None, 3600)
+    r = s.c.post(f"/api/holdings/{hid}/sell", json={"shares": 400, "price": 48, "sold_on": day}).json()
+    assert (s.split(hid), s.row(hid)["shares"], s.row(hid)["cost"]) == (None, 3600, 50) and r["pnl"] + r["fees"] == pytest.approx(-800)
 
 
 # ---------- 其他 ----------

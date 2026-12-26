@@ -96,9 +96,11 @@ def check(h: dict, entries: list[dict], sales: list[dict], evs: list[dict], clos
             continue
         # 之後賣過、但明細裡沒有那筆：不知道分割前有幾股
         listed = {x["trade_id"] for x in entries}
-        sold = any(t["id"] not in listed and str(t["bought_on"] or "")[:10] == bought and str(t["sold_on"] or "")[:10] >= day
-                   for t in sales)
-        return {**ev, "sold": sold, "shares": then + before * (ev["up"] - 1) if ev["up"] and not sold else None}
+        missed = [str(t["sold_on"])[:10] for t in sales if t["id"] not in listed and str(t["bought_on"] or "")[:10] == bought and str(t["sold_on"] or "")[:10] >= day]
+        sold = bool(missed)
+        # sale：那天起最早的一筆賣出，比分割先記了（賺賠是舊均價算的，split_order.py）
+        first = min(missed + [str(x["date"])[:10] for x in entries if x["kind"] == "sell" and str(x["date"])[:10] >= day], default=None)
+        return {**ev, "sold": sold, "sale": first, "shares": then + before * (ev["up"] - 1) if ev["up"] and not sold else None}
     return None
 
 
