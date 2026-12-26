@@ -45,8 +45,8 @@ with sync_playwright() as pw:
     p.route("**/api/voice/confirm", drop); p.get_by_role("button", name="寫進去").click(); p.wait_for_timeout(1500); t = text(p); shot(p, "5-cut"); say("再按一次就好，不會寫兩次" in t, "回應斷掉：叫他再按一次", t[:200])
     b = p.get_by_role("button", name="寫進去"); b.is_visible() and b.click(); p.wait_for_timeout(1500); say(cash()[("乙銀行", "TWD")] == 8000 and "寫好了" in text(p), "再按一次：只寫一次", cash())
     A("POST", "/voice/prepare-undo", json={"id": got["id"], "areas": ["holdings", "money"]}); wake(p); shot(p, "6-undo"); p.get_by_role("button", name="復原", exact=True).click(); p.wait_for_timeout(1500); say(cash()[("乙銀行", "TWD")] == 7500 and "復原好了" in text(p), "復原")
-    p.goto(WEB + "/money"); p.wait_for_timeout(1500); p.get_by_role("button", name="改 甲銀行").click(); p.get_by_label("金額", exact=True).last.fill("123"); prep({"kind": "cash", "bank": "乙", "amount": 9000}); wake(p); p.get_by_role("button", name="寫進去").click(); p.wait_for_timeout(2000)
-    say(p.get_by_label("金額", exact=True).last.input_value().replace(",", "") == "123", "表單填到一半：按了也不會被清掉"); shot(p, "7-form")
+    p.goto(WEB + "/money"); p.wait_for_timeout(1500); p.get_by_role("button", name="改 甲銀行").click(); p.get_by_label("金額", exact=True).last.fill("123"); rid = prep({"kind": "cash", "bank": "乙", "amount": 9000})["id"]; wake(p); A("POST", "/voice/confirm", json={"id": rid}); wake(p)  # 表單開著（蓋在上面），在另一台按了
+    say(p.get_by_label("金額", exact=True).last.input_value().replace(",", "") == "123", "表單填到一半：跳出來、寫進去都不會清掉"); shot(p, "7-form")
     p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1500); say(cash()[("乙銀行", "TWD")] == 9000, "那張舊表單存檔不會蓋掉剛寫的", cash())
     big = [{**BUY, "shares": 1000, "price": 999}, {"kind": "sell", "stock": "正二", "shares": 5000, "price": 41, "date": "2026-12-24"}, {"kind": "cash", "bank": "甲", "amount": 5}, {"kind": "loan", "bank": "很長名字的測試商業銀行", "amount": 500000, "rate": 2.5, "monthly": 9000, "end": "2031-05", "new": True}]
     prep(*big)
