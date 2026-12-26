@@ -21,8 +21,10 @@ with sync_playwright() as pw:
     def text(p): return p.inner_text("main") if p.query_selector("main") else p.inner_text("body")
     def shot(p, n, full=True): p.screenshot(path=str(OUT / f"{n}.png"), full_page=full)
     def fill(p, label, v): p.get_by_label(label, exact=True).last.fill(str(v))
+    ONLY = os.environ.get("ONLY", "").split(",") if os.environ.get("ONLY") else None
     def step(name):
         def deco(f):
+            if ONLY and name not in ONLY: return f
             try: f()
             except Exception as x: say(False, f"{name}：走不下去", repr(x)[:300]); shot(p, f"fail-{name}", False)
             return f
@@ -146,7 +148,7 @@ with sync_playwright() as pw:
         prep(BUY); wake(); p.wait_for_timeout(1100); prep({**BUY, "shares": 777}); yes().click(); p.wait_for_timeout(1200); say(snap() == was, "看著前一份時換成新的：按下去不會寫到新的"); wake(); say("777" in card(), "再跳出來的是新的那份"); p.wait_for_timeout(1100); no().click(); p.wait_for_timeout(600)
         prep(BUY); wake(); p.wait_for_timeout(1100); cut = {"n": 0}
         def drop(route): cut["n"] += 1; route.fetch() if cut["n"] == 1 else None; route.abort() if cut["n"] == 1 else route.continue_()
-        p.route("**/api/voice/confirm", drop); yes().click(); p.wait_for_timeout(1300); say("不確定有沒有寫到" in card(), "寫到一半斷線：有講"); yes().click(); p.wait_for_timeout(1500); p.unroute("**/api/voice/confirm"); say(snap()[0]["0050"] == 3100, "再按一次：還是只寫一次"); go(p, "/money"); say("現金跟著改了嗎" in text(p), "只講買進沒講現金：資產頁會問")
+        p.route("**/api/voice/confirm", drop); yes().click(); p.wait_for_timeout(1300); say("不確定有沒有寫到" in card(), "寫到一半斷線：有講"); print("DBG 斷線後", snap()[0]["0050"], A("GET", "/voice/log?areas=holdings,money").json()["latest"], card()[:60].replace("\n", "/")); yes().click(); p.wait_for_timeout(1500); print("DBG 再按後", snap()[0]["0050"], A("GET", "/voice/log?areas=holdings,money").json()["latest"], "呼叫次數", cut, text(p)[:120].replace("\n", "/")); p.unroute("**/api/voice/confirm"); say(snap()[0]["0050"] == 3100, "再按一次：還是只寫一次"); go(p, "/money"); say("現金跟著改了嗎" in text(p), "只講買進沒講現金：資產頁會問")
         last = A("GET", "/voice/log?areas=holdings,money").json()["latest"]["id"]; r = A("POST", "/voice/prepare-undo", json={"id": last, "areas": B}).json(); wake(); p.wait_for_timeout(1100); yes().click(); p.wait_for_timeout(1500); say(snap() == was, "斷線那筆也能復原")
         prep(CASH); k = ctx(1280, 860); q = page(k); go(q, "/us"); q.wait_for_timeout(1300); shot(q, "13d-desktop", False); say(q.locator("section.say").count() == 1 and q.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth") <= 1, "電腦、美股頁也看得到卡片"); q.locator("section.say").get_by_role("button", name="不要").click(); q.wait_for_timeout(500); k.close()
     @step("負的、缺價")

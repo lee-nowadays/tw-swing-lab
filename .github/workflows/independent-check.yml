@@ -23,6 +23,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:only-for-tests@localhost:5432/postgres
       API_KEY: k
+      ONLY: 填現金信貸,回應斷掉再按一次,用講的
     steps:
       - uses: actions/checkout@v4
         with: { path: chk }
