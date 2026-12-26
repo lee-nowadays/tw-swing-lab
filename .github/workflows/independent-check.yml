@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ver: voice, ref: voice-record }
+          - { ver: more, ref: voice-more }
     services:
       postgres:
         image: postgres:17
@@ -23,14 +23,13 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:only-for-tests@localhost:5432/postgres
       API_KEY: k
-      ONLY: 空白,填現金信貸,回應斷掉再按一次,用講的
     steps:
       - uses: actions/checkout@v4
         with: { path: chk }
       - uses: actions/checkout@v4
         with: { path: site, ref: "${{ matrix.ref }}" }
       - uses: actions/checkout@v4
-        with: { path: oldsite, ref: c204bd1c8e28ef9b6fcdf8fd3a665a632624b07d }
+        with: { path: oldsite, ref: main }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4

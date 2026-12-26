@@ -69,12 +69,12 @@ with sync_playwright() as pw:
         buy(); go(p, "/money"); p.route("**/api/money/settled", lambda x: x.abort()); p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200); t = text(p); say(ASKT in t and "連不上" in t, "按的時候斷線：講沒存到、還在問", t[:200]); p.unroute("**/api/money/settled"); drop()
     @step("新舊版混著")
     def _():
-        if VER not in ("cash", "voice"): return
+        if VER not in ("cash", "voice", "more"): return
         ASKT = "現金跟著改了嗎"; hid = next(x["id"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 28800))
         A("POST", f"/holdings/{hid}/entries", json={"kind": "buy", "date": day, "shares": 10, "price": 100})
         k = ctx(); q = page(k); n0 = len(errs)
         for port, who in ((8081, "舊頁面配新後端"), (8082, "新頁面配舊後端")):
-            q.goto(f"http://127.0.0.1:{port}/money"); q.wait_for_selector(".mk, .card"); q.wait_for_timeout(1800); t = q.inner_text("main"); say("淨資產" in t and "NaN" not in t and "undefined" not in t and ASKT not in t, who + "：頁面正常、不問", t[:120])
+            q.goto(f"http://127.0.0.1:{port}/money"); q.wait_for_selector(".mk, .card"); q.wait_for_timeout(1800); t = q.inner_text("main"); say("淨資產" in t and "NaN" not in t and "undefined" not in t and (ASKT in t) == (VER == "more"), who + "：頁面正常", t[:120])
             q.get_by_role("button", name="改 甲銀行").click(); fill(q, "金額", 300500 + port); q.get_by_role("button", name="存", exact=True).click(); q.wait_for_timeout(1200); m = A("GET", "/money").json(); say(m["cash"][0]["amount"] == 300500 + port and len(m["cash"]) == 2 and m["loans"][0]["monthly"] == 5000, who + "：改現金存得到、別的沒動", m["cash"]); say(bool(m["unsettled"]), who + "：存過之後，新版還是會問")
             q.goto(f"http://127.0.0.1:{port}/holdings"); q.wait_for_timeout(1500); q.goto(f"http://127.0.0.1:{port}/today"); q.wait_for_timeout(1500)
         say(len(errs) == n0, "混著用沒有程式錯誤", errs[n0:][:3]); k.close()
@@ -128,7 +128,7 @@ with sync_playwright() as pw:
         m = A("GET", "/money").json(); say(m["cash"][0]["amount"] == 123456 and m["loans"][0]["left"] == 200000 and m["loans"][0]["monthly"] == 5000, "一次更新：改的改、沒改的都留著", m["cash"][:1])
     @step("用講的")
     def _():
-        if VER != "voice": return
+        if VER not in ("voice", "more"): return
         from sqlalchemy import update
         from twswing.web import db, voice
         B = ["holdings", "money"]; prep = lambda *ch: A("POST", "/voice/prepare", json={"changes": list(ch), "areas": B}).json()
@@ -151,6 +151,21 @@ with sync_playwright() as pw:
         p.route("**/api/voice/confirm", drop); yes().click(); p.wait_for_timeout(1300); say("不確定有沒有寫到" in card(), "寫到一半斷線：有講"); print("DBG 斷線後", snap()[0]["0050"], A("GET", "/voice/log?areas=holdings,money").json()["latest"], card()[:60].replace("\n", "/")); yes().click(); p.wait_for_timeout(1500); print("DBG 再按後", snap()[0]["0050"], A("GET", "/voice/log?areas=holdings,money").json()["latest"], "呼叫次數", cut, text(p)[:120].replace("\n", "/")); p.unroute("**/api/voice/confirm"); say(snap()[0]["0050"] == 3100, "再按一次：還是只寫一次"); go(p, "/money"); say("現金跟著改了嗎" in text(p), "只講買進沒講現金：資產頁會問")
         last = A("GET", "/voice/log?areas=holdings,money").json()["latest"]["id"]; r = A("POST", "/voice/prepare-undo", json={"id": last, "areas": B}).json(); wake(); p.wait_for_timeout(1100); yes().click(); p.wait_for_timeout(1500); say(snap() == was, "斷線那筆也能復原")
         prep(CASH); k = ctx(1280, 860); q = page(k); go(q, "/us"); q.wait_for_timeout(1300); shot(q, "13d-desktop", False); say(q.locator("section.say").count() == 1 and q.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth") <= 1, "電腦、美股頁也看得到卡片"); q.locator("section.say").get_by_role("button", name="不要").click(); q.wait_for_timeout(500); k.close()
+    @step("三組新的")
+    def _():
+        if VER != "more": return
+        B = ["holdings", "money"]; prep = lambda *ch: A("POST", "/voice/prepare", json={"changes": list(ch), "areas": B}).json()
+        card = lambda: p.inner_text("section.say") if p.query_selector("section.say") else ""
+        yes = lambda: (p.wait_for_timeout(1100), p.locator("section.say").get_by_role("button", name=re.compile("寫進去|復原")).click(), p.wait_for_timeout(1600))
+        wake = lambda: (p.evaluate("window.dispatchEvent(new Event('focus'))"), p.wait_for_timeout(700)); H = lambda s: next(x for x in A("GET", "/holdings").json() if x["stock_id"] == s)
+        def undo(r): A("POST", "/voice/prepare-undo", json={"id": r["id"], "areas": B}); wake(); yes()
+        go(p, "/holdings"); w0 = H("0050"); r = prep({"kind": "stop", "stock": "0050", "price": 105}); wake(); t = card(); shot(p, "20-stop", False); say(all(x in t for x in ("停損價設成 105", "不會自動賣", "沒設 → 105", "還高")), "停損卡片：寫只是提醒、原本沒設", t.replace("\n", " / ")); say(H("0050")["stop"] is None, "停損沒按不寫"); yes(); say(H("0050")["stop"] == 105 and H("0050")["shares"] == w0["shares"], "停損寫好、股數沒動")
+        go(p, "/today"); say("已到你設的停損價 105" in text(p), "今天頁提醒到停損價"); undo(r); say(H("0050")["stop"] is None, "停損復原")
+        go(p, "/screen"); shot(p, "21-screen", False); L = lambda: A("GET", "/watchlists").json()["lists"]; l0 = L(); p.evaluate("window.__w = 1"); p.locator('a[href="/screen"], a').first
+        r = prep({"kind": "watch", "stock": "00631L"}); wake(); t = card(); say("加到自選股" in t and "沒有 → 有" in t, "自選卡片", t.replace("\n", " / ")); yes(); say("00631L" in L()[0]["ids"], "自選寫好", L()); go(p, "/stock/00631L"); shot(p, "22-watch", False); say("★" in text(p) or "已在" in text(p) or "自選" in text(p), "個股頁看得到自選"); undo(r); say(L() == l0, "自選復原", L())
+        h = H("0050"); go(p, "/holdings"); r = prep({"kind": "split", "stock": "0050", "ratio": 4, "date": "2026-12-24"}); wake(); t = card(); shot(p, "23-split", False); say(f"{h['shares']:,} → {h['shares'] * 4:,}" in t and "一股變 4 股" in t and "跟" in t, "分割卡片", t.replace("\n", " / ")); yes(); x = H("0050"); say(x["shares"] == h["shares"] * 4 and abs(x["cost"] * 4 - h["cost"]) < .01, "分割寫好：股數乘 4、均價除 4", (h["shares"], h["cost"], x["shares"], x["cost"])); undo(r); x = H("0050"); say((x["shares"], x["cost"]) == (h["shares"], h["cost"]), "分割復原")
+        v = H("VOO"); r = prep({"kind": "transfer_in", "stock": "VOO", "shares": 5}); wake(); t = card(); shot(p, "24-transfer", False); say("先算不出來" in t, "轉入沒均價：卡片有講", t.replace("\n", " / ")); yes(); x = H("VOO"); say(x["shares"] == v["shares"] + 5 and x["cost"] is None, "轉入寫好"); go(p, "/holdings"); say("NaN" not in text(p), "均價不知道時持倉頁沒怪字"); go(p, "/money"); say("NaN" not in text(p), "資產頁也沒有"); undo(r); x = H("VOO"); say((x["shares"], x["cost"]) == (v["shares"], v["cost"]), "轉入復原")
+        for q in ("stock?q=0050", "us", "paper", "sold", "worth"): r = A("GET", "/look/" + q); say(r.ok, "查 " + q, r.text[:160])
     @step("負的、缺價")
     def _():
         m = A("GET", "/money").json(); was = {k: m[k] for k in ("cash", "loans", "lines")}
