@@ -8,11 +8,12 @@
   <div v-else class="mk wealth">
     <!-- 一打開先看到結果：風險線、規則、金額是不是舊的。沒事也寫一行，不然分不出是沒事還是沒比 -->
     <section class="card now" aria-label="現在的狀態">
-      <p v-for="x in alerts" :key="x.key" class="warn"><b>{{ x.text }}</b></p>
+      <template v-for="x in alerts" :key="x.key"><p class="warn"><b>{{ x.text }}</b></p>
+        <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><NButton v-if="count" quaternary @click="openAll">一次更新金額</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
       <p v-if="!lineAlert"><span>{{ linesText(checks) }}</span></p>
       <p v-if="rule.state !== 'off'"><span>{{ rule.text }}</span></p>
       <p v-if="stale" class="warn"><span>{{ stale }}</span></p>
-      <div v-if="stale" class="acts"><NButton @click="openAll">一次更新金額</NButton></div>
+      <div v-if="stale && !data.unsettled" class="acts"><NButton @click="openAll">一次更新金額</NButton></div>
     </section>
 
     <section class="card" aria-label="淨資產">
@@ -53,14 +54,14 @@
       </section>
     </div>
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
-    <div v-if="count && !stale" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
+    <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
     <p class="muted foot">自己填，不連銀行，也不用填帳號。金額只存在這個要登入的網站，沒有放進每天的備份。</p>
 
     <section class="card">
       <h3>風險線</h3>
-      <p class="muted">照策略訂好的，拿來對照，不是叫你買賣。在線內不代表安全，這裡也沒有停損線。</p>
+      <p class="muted">照策略訂的，數字是暫定的，等你填好現金和信貸再重新評估。拿來對照，不是叫你買賣。在線內不代表安全，這裡也沒有停損線。</p>
       <div v-for="l in checks" :key="l.key" class="setline">
-        <div class="rowhead"><span>{{ l.name }}</span><b class="num">{{ l.limit == null ? (l.state === "wait" ? "—" : "不訂") : `${Number(l.limit.toFixed(1))}${l.key === "months_min" ? " 個月" : "%"}` }}</b></div>
+        <div class="rowhead"><span>{{ l.name }}</span><b class="num">{{ l.limit == null ? (l.state === "wait" ? "—" : "不訂") : `${Number(l.limit.toFixed(1))}${l.key === "months_min" ? " 個月" : "%"}` }}<span v-if="!l.mine && l.limit != null" class="muted small">（暫定）</span></b></div>
         <p v-if="l.limit != null || l.state === 'wait'"><span v-if="l.wait || l.state === 'na'" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
           <span :class="l.state === 'over' ? 'warn' : 'muted'">{{ l.state === "ok" ? "，在線內" : l.key === "exposure_max" ? "，超過" : "，不夠" }}</span></template></p>
         <p v-if="roomText(w, l)" class="small" :class="l.state === 'over' ? 'warn' : 'muted'">{{ roomText(w, l) }}</p>
@@ -122,7 +123,7 @@ import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
-import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney } from "../moneystore.js";
+import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
 import { DROPS, crash, isOld, lineMeans, lines, linesText, missingText, monthText, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
@@ -199,7 +200,7 @@ async function put(change) {
     try { data.value = await getMoney(true); } catch { return e.message; }
     fill(was);
     // 上一次其實有存到、只是回應斷掉：網站上已經是這次要存的樣子，不要再記一筆
-    if (Object.keys(change).every((k) => sameData(data.value[k], change[k]))) return "";
+    if (Object.keys(change).every((k) => k === "settled" || sameData(data.value[k], change[k]))) return "";
     return e.message;
   } finally { busy.value = false; }
 }
@@ -230,7 +231,14 @@ async function removeRow() {
 // 一次更新：沒改的也算今天看過，日期都換成今天
 const count = computed(() => (data.value.cash?.length || 0) + (data.value.loans?.length || 0));
 function openAll() { formErr.value = ""; edit.value = { kind: "all" }; }
-async function saveAll(x) { formErr.value = await put(x); if (!formErr.value) edit.value = null; }
+async function saveAll(x) { formErr.value = await put({ ...x, ...(data.value.unsettled && { settled: data.value.unsettled.upto }) }); if (!formErr.value) edit.value = null; }
+// 買賣的錢已經反映在現金裡了：不再問
+const asking = ref(false), askErr = ref("");
+async function settled() {
+  asking.value = true; askErr.value = "";
+  try { data.value = await settleCash(data.value.unsettled); record(); } catch (e) { askErr.value = e.message; }
+  asking.value = false;
+}
 async function none(kind) { const bad = await put({ [kind]: [] }); fillErr.value = bad; }
 async function saveLines() {
   lineErr.value = "";

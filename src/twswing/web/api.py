@@ -530,7 +530,7 @@ def add_holding(body: NewHoldingIn):
     with e.begin() as conn:
         res = conn.execute(db.holdings.insert().values(**body.normalized(), created_at=datetime.now(timezone.utc)))
     if body.bought:
-        money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat())
+        money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat(), body.normalized()["stock_id"], res.inserted_primary_key[0])
     return {"id": res.inserted_primary_key[0]}
 
 
@@ -1014,12 +1014,25 @@ def read_money_log():
 
 @app.put("/api/money/log", dependencies=[Depends(check_key)])
 def write_money_log(body: money.DayIn):
+    if money.unsettled(engine()):  # 記過買賣、現金還沒跟著改：總數是錯的，先不記
+        return {"days": money.log(engine())}
     return {"days": money.note_day(engine(), datetime.now(TAIPEI).date().isoformat(), body)}
 
 
 @app.delete("/api/money/log/{day}", dependencies=[Depends(check_key)])
 def drop_money_log(day: str):
     return {"days": money.drop_day(engine(), day)}
+
+
+class SettledIn(BaseModel):
+    upto: datetime
+
+
+@app.post("/api/money/settled", dependencies=[Depends(check_key)])
+def settle_money(body: SettledIn):
+    """按了「現金改好了」。金額不動，也不會跳一版。"""
+    money.settle(engine(), body.upto)
+    return read_money()
 
 
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])
