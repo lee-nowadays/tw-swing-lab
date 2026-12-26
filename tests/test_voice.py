@@ -593,6 +593,18 @@ def test_log_has_no_cash_amounts(m):
     assert not any(n in t for n in ("4321", "4,321", "54,321", "7000", "7,000"))
 
 
+def test_old_records_go_away_even_if_you_never_speak_again(m):
+    """90 天到了，打開網站就會刪；拿掉的銀行不會一直留在紀錄裡。"""
+    m.do({"kind": "cash", "bank": "乙", "remove": True})
+    age = lambda days: update(voice.voice_changes).values(at=voice.time.time() - days * 86400)  # noqa: E731
+    with api._engine.begin() as conn:
+        conn.execute(age(89))
+    assert m.waiting() is None and len(rows(voice.voice_changes)) == 1
+    with api._engine.begin() as conn:
+        conn.execute(age(91))
+    assert m.waiting() is None and rows(voice.voice_changes) == []
+
+
 def test_never_in_the_public_backup(m):
     m.do({"kind": "cash", "bank": "乙", "amount": 7654321})
     t = json.dumps(backup.export(api._engine), ensure_ascii=False)

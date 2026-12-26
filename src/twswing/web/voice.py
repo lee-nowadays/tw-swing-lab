@@ -720,7 +720,7 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
     e, now = site().engine(), time.time()
     v = voice_changes.c
     with e.begin() as conn:
-        conn.execute(delete(voice_changes).where((v.status.not_in(("done", "undone")) & (v.at < now - 86400)) | (v.at < now - KEEP_DAYS * 86400)))
+        conn.execute(delete(voice_changes).where(too_old()))
         # 復原另外算：記到用完次數時，還是要能復原
         if sum(("undo" in x) == ("undo" in job) for x in conn.execute(select(v.job).where(v.at > now - 86400)).scalars()) >= MAX_A_DAY:
             raise bad("一天之內準備太多次了，先到網站上記", 429)
@@ -744,6 +744,12 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
         later.add_task(tell, e, shown)
     return {"id": rid, "minutes": CODE_MINUTES, "saved": False, "changes": out(shown), "phone": phone,
             **({"replaced": True} if any(fresh(x.at) for x in was) else {}), **({"cash": cash} if cash else {})}
+
+
+def too_old():
+    """沒寫的放一天，寫了的放 90 天（復原要用）。"""
+    v, now = voice_changes.c, time.time()
+    return (v.status.not_in(("done", "undone")) & (v.at < now - 86400)) | (v.at < now - KEEP_DAYS * 86400)
 
 
 def fresh(at: float) -> bool:
@@ -800,7 +806,9 @@ def log(areas: str = "", limit: int = 10):
 def waiting():
     """現在等你按的那一份，沒有就是 null。"""
     v = voice_changes.c
-    with site().engine().connect() as conn:
+    with site().engine().begin() as conn:
+        if conn.execute(select(v.id).where(too_old()).limit(1)).first():  # 之後都沒再用講的記，到期的也要刪掉
+            conn.execute(delete(voice_changes).where(too_old()))
         r = conn.execute(select(voice_changes).where(v.status == "pending").order_by(v.id.desc()).limit(1)).mappings().first()
         cash = money.saved(Tx(conn))["cash"]
     if r is None or not fresh(r["at"]):
