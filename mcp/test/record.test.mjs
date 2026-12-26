@@ -113,6 +113,6 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.ok(seen.first.includes('value="money"') && !seen.first.includes(" checked"));
     assert.match(seen.last, /value="money" checked/);
     assert.doesNotMatch(seen.last, /value="holdings" checked/);
-    assert.match(seen.first, /金額會出現在你和 Claude 的對話裡/);
+    assert.match(seen.first, /查得到每一家的金額/);
   });
 });

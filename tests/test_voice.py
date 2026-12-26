@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from hc_holdings_helper import fresh_url
-from twswing.web import api, backup, db, push, voice
+from twswing.web import api, backup, db, money, push, voice
 
 BOTH = ["holdings", "money"]
 DAY = "2026-01-05"  # 週一
@@ -24,6 +24,7 @@ def world(*skip):
     drop = ("created_at", *skip)
     out = {t.name: [{k: v for k, v in r.items() if k not in drop} for r in rows(t)] for t in (db.holdings, db.holding_entries, db.trades)}
     m = db.get_kv(api._engine, "money", {}) or {}
+    out["last_trade"] = money.last_trade(api._engine)
     return {**out, "cash": m.get("cash"), "loans": m.get("loans"), "lines": m.get("lines")}
 
 
@@ -203,6 +204,33 @@ def test_stock_by_name(s):
     assert "找不到" in s.ask({**BUY, "stock": "沒這檔"}, status=422)
 
 
+def test_exact_name_beats_the_one_you_hold(s):
+    """手上只有「測試乙二」，說「測試乙」：是另一檔，不能記到手上那檔。只有一部分像的才用手上的，而且要說出來。"""
+    s.hold("9993", 10, 100)
+    assert s.ask({**BUY, "stock": "測試乙"})["changes"][0]["what"].startswith("買進 9992")
+    x = s.ask({"kind": "cash_dividend", "stock": "乙二", "amount": 5, "date": DAY})["changes"][0]
+    assert x["what"].startswith("9993") and "你說的是「乙二」，對到的是 9993 測試乙二" in x["warnings"]
+
+
+def test_registered_on_the_site_then_said_it(s):
+    """網站上先登記過（均價含手續費、日期沒填），又講一次：提醒，不擋。隔很久買一樣的股數不提醒。"""
+    warn = lambda **o: "".join(s.ask({**BUY, **o})["changes"][0].get("warnings", []))  # noqa: E731
+    s.hold("9991", 100, 100.2, None)
+    assert "很像的（沒填日期，100 股" in warn()
+    hid = s.hold("9992", 100, 100.2, "2026-01-02")
+    assert "很像的" in warn(stock="9992") and "很像的" not in warn(stock="9992", date="2026-01-12") and "很像的" not in warn(stock="9992", shares=99)
+    s.c.post(f"/api/holdings/{hid}/sell", json={"shares": 40, "price": 100, "sold_on": DAY})
+    assert "很像的" in warn(stock="9992")  # 賣掉一部分之後
+
+
+def test_us_price_is_checked_against_that_day(s):
+    db.upsert(api._engine, db.us_series, [{"stock_id": "ZZZZ", "date": DAY, "close": 200.0,
+                                           "data": {"d": ["2025-06-02", DAY], "c": [50.0, 200.0], "v": [1, 1]}}])
+    warn = lambda day, px: "".join(s.ask({"kind": "buy", "stock": "ZZZZ", "shares": 1, "price": px, "date": day})["changes"][0].get("warnings", []))  # noqa: E731
+    assert warn(DAY, 201) == "" and "差很多" in warn(DAY, 51)
+    assert "差很多" not in warn("2025-06-03", 51) and "沒辦法" in warn("2025-09-01", 51)
+
+
 @pytest.mark.parametrize("bad, text", [
     ({"kind": "sell", "stock": "9992", "shares": 1, "price": 1}, "持倉裡沒有 9992"),
     ({**SELL, "shares": 301}, "300"),
@@ -277,6 +305,18 @@ def test_cash_unclear(m):
     assert "10 倍以上" in "".join(m.ask({"kind": "cash", "bank": "乙", "amount": 700})["changes"][0]["warnings"])
 
 
+@pytest.mark.parametrize("have, said", [("現金", "台新"), ("台灣銀行", "台灣企銀"), ("台新銀行", "台新證券"), ("永豐銀行", "永豐金證券")])
+def test_another_bank_is_not_that_bank(s, have, said):
+    s.do({"kind": "cash", "bank": have, "amount": 5, "new": True})
+    assert f"沒有「{said}」的現金。現在有：{have}" in s.ask({"kind": "cash", "bank": said, "amount": 9}, status=422)
+
+
+def test_short_bank_names(s):
+    s.do({"kind": "cash", "bank": "國泰世華銀行", "amount": 5, "new": True}, {"kind": "cash", "bank": "臺灣銀行", "amount": 5, "new": True})
+    assert s.ask({"kind": "cash", "bank": "國泰", "amount": 6})["changes"][0]["warnings"] == ["你說的是「國泰」，對到的是「國泰世華銀行」"]
+    assert "warnings" not in s.ask({"kind": "cash", "bank": "台灣銀行", "amount": 6})["changes"][0]
+
+
 def test_loan(m):
     r = m.do({"kind": "loan", "bank": "丙", "amount": 55000})["changes"][0]
     assert r["before"] == {"left": 60000} and r["after"] == {"left": 55000}  # 只給有改的那幾格
@@ -284,14 +324,17 @@ def test_loan(m):
     m.do({"kind": "loan", "bank": "丙", "rate": 2.5})
     x = m.c.get("/api/money").json()["loans"]
     assert (x[0]["left"], x[0]["rate"], x[0]["monthly"], x[0]["end"]) == (55000, 2.5, 5000, "2029-05") and x[1]["bank"] == "丁銀行"
+    assert "小數點" in "".join(m.ask({"kind": "loan", "bank": "丙", "rate": 25})["changes"][0]["warnings"])
     m.do({"kind": "loan", "bank": "丁", "remove": True})
     assert len(m.c.get("/api/money").json()["loans"]) == 1
 
 
 def test_first_bank_ever(s):
-    s.do({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})
+    rid = s.do({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})["id"]
     x = s.c.get("/api/money").json()
     assert x["cash"][0]["ccy"] == "TWD" and x["loans"] is None  # 信貸還是「沒填」，不是「沒有」
+    s.undo(rid)
+    assert s.c.get("/api/money").json()["cash"] is None  # 復原也是回到「沒填」
 
 
 # ---------- 一次說好幾件 ----------
@@ -401,8 +444,10 @@ def test_phone_hears_about_it_without_numbers(m, monkeypatch):
     monkeypatch.setattr(push, "subs", lambda e: [{"endpoint": "https://push.example/1", "keys": {}}])
     monkeypatch.setattr(push, "send", lambda e, title, body, url="/": sent.append(title + body))
     m.hold("9991", 300, 80)
-    m.do(BUY, {"kind": "cash", "bank": "乙", "amount": 4321})
+    rid = m.do(BUY, {"kind": "cash", "bank": "乙", "amount": 4321})["id"]
     assert len(sent) == 1 and "持倉、資產頁" in sent[0] and not any(x in sent[0] for x in ("4321", "4,321", "乙", "9991", "100"))
+    m.undo(rid)
+    assert f"第 {rid} 筆復原了" in sent[1] and "跟 Claude 說" not in sent[1]  # 復原的那筆不能再復原，不要叫人去做
 
 
 def test_push_failure_does_not_matter(s, monkeypatch):
@@ -420,6 +465,8 @@ def test_needs_key(s, monkeypatch):
 def test_daily_limit(s, monkeypatch):
     monkeypatch.setattr(voice, "MAX_A_DAY", 2)
     s.hold("9991", 300, 80)
-    s.ask(BUY)
-    s.ask(BUY)
-    assert "太多次" in s.ask(BUY, status=429)
+    rid = s.do(BUY)["id"]
+    s.ask({**BUY, "shares": 5})
+    assert "太多次" in s.ask({**BUY, "shares": 6}, status=429)
+    s.undo(rid)  # 次數用完也要能復原
+    assert s.held()["9991"][0] == 300

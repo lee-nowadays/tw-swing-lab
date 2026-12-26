@@ -239,7 +239,7 @@ const mcpHandler = createMcpHandler(createServer);
 
 const LABEL = {
   holdings: "持倉：買進、賣出、照券商改、配息、配股",
-  money: "各家銀行的現金和信貸。改的那一家，原本和改完的金額會出現在你和 Claude 的對話裡",
+  money: "各家銀行的現金和信貸。勾了，Claude 就查得到每一家的金額，改的時候會出現在你和它的對話裡",
 };
 
 function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {
@@ -260,7 +260,7 @@ input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color
 <input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
 ${message ? `<p class="err">${escape(message)}</p>` : ""}
 <fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
-<p class="note">不勾就只能看，不能改。勾了，Claude 每次會先唸給你聽，你說對才寫。</p></fieldset>
+<p class="note">不勾就只能看持倉，不能改。勾了，Claude 要先唸給你聽、你說對才寫，但網站沒辦法確認它真的唸了。</p></fieldset>
 <button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
 </form></body></html>`;
 }
@@ -307,6 +307,7 @@ const authHandler = {
           metadata: {},
           scope: [SCOPE],
           props: { userId: "owner", pw: await passwordMark(env), record },
+          revokeExistingGrants: true, // 重新連接以這次勾的為準，舊的那條（可能有勾）不留
         });
         approved.headers.set("location", redirectTo);
         return new Response(null, { status: 302, headers: approved.headers });
