@@ -34,7 +34,7 @@ const J = (x, status = 200) => Response.json(x, { status });
 // site：接真的網站後端（tests/test_voice_site.py 開的），不給就用假的
 export async function start({ script, password = "alpha-old", details = true, site }) {
   const dir = mkdtempSync(join(tmpdir(), "tsl-mcp-"));
-  const world = { runs: [], dispatched: 0, lastRun: { date: taipei(), complete: true }, nextId: 100, voice: [], answer: () => J({ saved: false, code: "abc123" }) };
+  const world = { runs: [], dispatched: 0, lastRun: { date: taipei(), complete: true }, nextId: 100, voice: [], answer: () => J({ saved: false, id: 7, minutes: 15, changes: [] }) };
   world.addRun = (at, conclusion) => {
     const id = world.nextId++;
     world.runs.push({ id, created_at: iso(at), run_started_at: iso(at), updated_at: iso(at), status: "completed", conclusion, html_url: `u/${id}` });

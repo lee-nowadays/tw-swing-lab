@@ -12,6 +12,7 @@
     <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
     <p v-else-if="live.failed" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
+    <VoiceWaiting />
     <RouterView :key="freshKey" />
   </main>
   <nav class="tabs" aria-label="頁面">
@@ -44,6 +45,7 @@ import { editing } from "./fields.js";
 import { saveNow, settings } from "./settings.js";
 import { useRoute } from "vue-router";
 import MarketBar from "./components/MarketBar.vue";
+import VoiceWaiting from "./components/VoiceWaiting.vue";
 import { homeOf, market, screenOf, stockOf } from "./market.js";
 import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";

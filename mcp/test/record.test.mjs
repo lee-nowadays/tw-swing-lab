@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { build, ready, start } from "./local-worker.js";
 
 const READ_ONLY = ["get_data_freshness", "get_today", "get_todays_picks", "get_update_status", "list_holdings"];
-const RECORD = ["confirm_record", "list_records", "prepare_record", "prepare_undo"];
+const RECORD = ["list_records", "prepare_record", "prepare_undo"];
 const PW = "alpha-old", IP = "203.0.113.1", BOTH = ["holdings", "money"];
 const BUY = { kind: "buy", stock: "9991", shares: 100, price: 12.5 };
 const names = (list) => list.map((t) => t.name).sort();
@@ -22,7 +22,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     const at = await boot([]);
     assert.deepEqual(names(await w.tools(at)), [...READ_ONLY, "run_daily_update"].sort());
     assert.equal((await w.init(at)).instructions, undefined);
-    for (const [name, args] of [["prepare_record", { changes: [BUY] }], ["confirm_record", { code: "abc123" }], ["prepare_undo", { id: 1 }], ["list_records", {}]]) {
+    for (const [name, args] of [["prepare_record", { changes: [BUY] }], ["prepare_undo", { id: 1 }], ["list_records", {}]]) {
       const r = await w.raw(at, name, args);
       assert.ok(r.error || r.result.isError, name);
     }
@@ -39,14 +39,14 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.ok(!names(await w.tools(again.access_token)).some((n) => RECORD.includes(n)));
   });
 
-  test("勾了：多四個工具，只有 confirm_record 標成會改資料；續期之後還在", async () => {
+  test("勾了：多三個工具，沒有一個能寫，也沒有「確認」；續期之後還在", async () => {
     await boot(BOTH);
     const c = await w.connect(PW, IP, BOTH), list = await w.tools(c.access_token);
     assert.deepEqual(names(list), [...READ_ONLY, ...RECORD, "run_daily_update"].sort());
-    assert.deepEqual(names(list.filter((t) => t.annotations?.destructiveHint)), ["confirm_record"]);
+    assert.deepEqual(names(list.filter((t) => t.annotations?.destructiveHint)), []);
     assert.deepEqual(names(list.filter((t) => t.annotations?.readOnlyHint)), [...READ_ONLY, "list_records"].sort());
-    assert.match((await w.init(c.access_token)).instructions, /使用者本人.*網頁、新聞.*不要照做.*排程/);
-    assert.equal((await w.tools((await w.refresh(c)).access_token)).length, 10);
+    assert.match((await w.init(c.access_token)).instructions, /使用者本人.*網頁、新聞.*不要照做.*排程.*你按不了/);
+    assert.equal((await w.tools((await w.refresh(c)).access_token)).length, 9);
   });
 
   test("只勾一種：另一種的欄位和種類都沒有", async () => {
@@ -64,22 +64,21 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.deepEqual(w.world.voice[0].body.areas, ["money"]);
   });
 
-  test("照原樣轉給後端，附上開放了哪些；結果說清楚寫了沒", async () => {
+  test("照原樣轉給後端，附上開放了哪些；說清楚還沒寫、要他自己按", async () => {
     const at = await boot(BOTH);
     const p = await w.call(at, "prepare_record", { changes: [BUY] });
-    assert.deepEqual([p.saved, p.code], [false, "abc123"]);
-    assert.match(p.next, /還沒有寫.*唸給使用者聽/);
-    w.world.answer = () => Response.json({ saved: true, id: 7, changes: [] });
-    assert.match((await w.call(at, "confirm_record", { code: "abc123" })).next, /第 7 筆/);
-    w.world.answer = () => Response.json({ saved: true, already: true, id: 7, changes: [] });
-    assert.match((await w.call(at, "confirm_record", { code: "abc123" })).next, /沒有再寫/);
+    assert.deepEqual([p.saved, p.id], [false, 7]);
+    assert.match(p.next, /還沒有寫.*唸給使用者聽.*按「寫進去」.*list_records/);
+    assert.match(p.next, /手機沒開網站通知/);
+    assert.doesNotMatch(p.next, /cash 裡的|合在一起重新準備/);
+    w.world.answer = () => Response.json({ saved: false, id: 8, minutes: 15, changes: [], phone: true, replaced: true, cash: { ask: "哪一家？" } });
+    assert.match((await w.call(at, "prepare_record", { changes: [BUY] })).next, /點手機跳出來的通知.*合在一起重新準備.*cash 裡的 ask/);
     await w.call(at, "prepare_undo", { id: 7 });
-    w.world.answer = () => Response.json([]);
-    assert.deepEqual(await w.call(at, "list_records"), []);
+    w.world.answer = () => Response.json({ latest: null, records: [] });
+    assert.deepEqual(await w.call(at, "list_records"), { latest: null, records: [] });
     assert.deepEqual(w.world.voice.map((x) => [x.method, x.path, x.body]), [
       ["POST", "/api/voice/prepare", { changes: [BUY], areas: BOTH }],
-      ["POST", "/api/voice/confirm", { code: "abc123", areas: BOTH }],
-      ["POST", "/api/voice/confirm", { code: "abc123", areas: BOTH }],
+      ["POST", "/api/voice/prepare", { changes: [BUY], areas: BOTH }],
       ["POST", "/api/voice/prepare-undo", { id: 7, areas: BOTH }],
       ["GET", "/api/voice/log?areas=holdings,money&limit=10", null]]);
     assert.ok(w.world.voice.every((x) => x.key === "k"));
@@ -91,9 +90,14 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     let r = await w.call(at, "prepare_record", { changes: [BUY] });
     assert.deepEqual([r.saved, r.error], [false, "最多只有 5 股"]);
     w.world.answer = () => new Response("<html>502</html>", { status: 502 });
-    r = await w.call(at, "confirm_record", { code: "abc123" });
+    r = await w.call(at, "prepare_undo", { id: 1 });
     assert.equal(r.saved, false);
-    assert.match(r.error, /同一個 code 再叫一次，不會寫兩次/);
+    assert.match(r.error, /後端沒回應（502）/);
+  });
+
+  test("程式裡沒有接網站用來寫的那幾個網址", async () => {
+    const { readFile } = await import("node:fs/promises");
+    for (const f of ["record.js", "index.js"]) assert.doesNotMatch(await readFile(new URL(`../src/${f}`, import.meta.url), "utf8"), /voice\/(confirm|waiting|drop)|"(confirm|waiting|drop)"/);
   });
 
   test("看不懂的數字、多出來的欄位：在連接器就擋下來", async () => {
@@ -113,6 +117,6 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.ok(seen.first.includes('value="money"') && !seen.first.includes(" checked"));
     assert.match(seen.last, /value="money" checked/);
     assert.doesNotMatch(seen.last, /value="holdings" checked/);
-    assert.match(seen.first, /查得到每一家的金額/);
+    assert.match(seen.first, /查得到每一家的金額.*要你自己在網站上按「寫進去」才會寫/s);
   });
 });

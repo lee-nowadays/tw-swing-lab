@@ -1,4 +1,4 @@
-"""用講的記一筆（voice.py）：先試算、確認才寫、不會寫兩次、可以復原。股票、銀行、數字都是編的。"""
+"""用講的記一筆（voice.py）：先試算、在網站上按了才寫、不會寫兩次、可以復原。股票、銀行、數字都是編的。"""
 
 import json
 from datetime import date, timedelta
@@ -37,21 +37,30 @@ class Site:
         assert r.status_code == status, r.text
         return r.json() if status == 200 else r.json()["detail"]
 
-    def yes(self, code, status=200, areas=BOTH):
-        r = self.c.post("/api/voice/confirm", json={"code": code, "areas": areas})
+    def yes(self, rid, status=200):
+        """在網站上按「寫進去」。"""
+        r = self.c.post("/api/voice/confirm", json={"id": rid})
         assert r.status_code == status, r.text
         return r.json() if status == 200 else r.json()["detail"]
 
     def do(self, *changes):
         p = self.ask(*changes)
-        r = self.yes(p["code"])
-        assert r["changes"] == p["changes"]  # 唸的和寫的一樣
+        w = self.waiting()
+        assert (w["id"], w["changes"]) == (p["id"], p["changes"])  # 網站給你看的，和 Claude 拿到的一樣
+        r = self.yes(p["id"])
+        assert r["changes"] == p["changes"] and self.waiting() is None
         return r
+
+    def waiting(self):
+        return self.c.get("/api/voice/waiting").json()["waiting"]
+
+    def log(self, areas="holdings,money"):
+        return self.c.get(f"/api/voice/log?areas={areas}").json()
 
     def undo(self, rid, status=200):
         r = self.c.post("/api/voice/prepare-undo", json={"id": rid, "areas": BOTH})
         assert r.status_code == status, r.text
-        return self.yes(r.json()["code"]) if status == 200 else r.json()["detail"]
+        return self.yes(r.json()["id"]) if status == 200 else r.json()["detail"]
 
     def hold(self, sid, shares, cost, day=DAY):
         return self.c.post("/api/holdings", json={"stock_id": sid, "shares": shares, "cost": cost, "bought_on": day}).json()["id"]
@@ -81,7 +90,7 @@ BUY = {"kind": "buy", "stock": "9991", "shares": 100, "price": 100, "date": DAY}
 SELL = {**BUY, "kind": "sell", "price": 104}
 
 
-# ---------- 先試算，確認才寫 ----------
+# ---------- 先試算，按了才寫 ----------
 
 def test_prepare_changes_nothing(s):
     s.hold("9991", 300, 80)
@@ -90,7 +99,7 @@ def test_prepare_changes_nothing(s):
     s.ask(BUY, SELL, {"kind": "match", "stock": "9991", "shares": 7, "price": 1}, {"kind": "buy", "stock": "9992", "shares": 1, "price": 100, "date": DAY},
           {"kind": "cash", "bank": "甲", "amount": 1}, {"kind": "loan", "bank": "丙銀行", "amount": 9, "new": True})
     assert world() == was
-    assert s.c.get("/api/voice/log?areas=holdings,money").json() == []
+    assert s.log()["records"] == [] and s.log()["latest"]["state"] == "還在等他到網站上按"
 
 
 def test_buy_more_says_before_and_after(s):
@@ -99,25 +108,53 @@ def test_buy_more_says_before_and_after(s):
     x = p["changes"][0]
     assert p["saved"] is False and "買進 9991 測試甲 100 股，每股 100 元，共 10,000 元" in x["what"]
     assert x["before"] == {"shares": 300, "avg_cost": 80} and x["after"] == {"shares": 400, "avg_cost": 85} and "warnings" not in x
-    assert s.yes(p["code"])["saved"] is True
+    assert s.yes(p["id"])["saved"] is True
     assert s.held() == {"9991": (400, 85)}
 
 
-def test_same_code_twice_writes_once(s):
+def test_pressing_twice_writes_once(s):
     s.hold("9991", 300, 80)
     p = s.ask(BUY)
-    first, again = s.yes(p["code"]), s.yes(p["code"])
+    first, again = s.yes(p["id"]), s.yes(p["id"])
     assert again["already"] is True and again["id"] == first["id"]
     assert s.held()["9991"][0] == 400
 
 
-def test_wrong_or_old_code(s):
+def test_no_such_one_or_too_late(s):
     s.hold("9991", 300, 80)
-    assert "沒有這個確認碼" in s.yes("abcdef", 404)
+    assert "作廢" in s.yes(12345, 409)
     p = s.ask(BUY)
     with api._engine.begin() as conn:
         conn.execute(update(voice.voice_changes).values(at=voice.voice_changes.c.at - voice.CODE_MINUTES * 60 - 1))
-    assert "沒有寫" in s.yes(p["code"], 409) and s.held()["9991"][0] == 300
+    assert s.waiting() is None and "作廢了，沒有寫" in s.log()["latest"]["state"]
+    assert "沒有寫" in s.yes(p["id"], 409) and s.held()["9991"][0] == 300
+
+
+def test_only_the_newest_one_waits(s):
+    """講錯了重講一次：前一份作廢，按不到，不會兩份都寫。"""
+    s.hold("9991", 300, 80)
+    a, b = s.ask(BUY), s.ask({**BUY, "shares": 10})
+    assert "replaced" not in a and b["replaced"] is True and s.waiting()["id"] == b["id"]
+    assert "作廢" in s.yes(a["id"], 409) and s.held()["9991"][0] == 300
+    s.yes(b["id"])
+    assert s.held()["9991"][0] == 310 and "replaced" not in s.ask({**BUY, "shares": 20})
+
+
+def test_saying_no_on_the_site(s):
+    s.hold("9991", 300, 80)
+    p, drop = s.ask(BUY), lambda i: s.c.post("/api/voice/drop", json={"id": i}).json()["dropped"]
+    assert drop(p["id"]) is True and s.waiting() is None and "按了「不要」" in s.log()["latest"]["state"]
+    assert "作廢" in s.yes(p["id"], 409) and s.held()["9991"][0] == 300
+    rid = s.do(BUY)["id"]
+    assert drop(rid) is False and s.log()["records"][0]["id"] == rid  # 寫好了的不受影響
+
+
+def test_no_code_goes_back_to_claude(s):
+    """Claude 拿到的東西裡沒有確認碼：寫進去只有網站那個按鈕。"""
+    s.hold("9991", 300, 80)
+    p = s.ask(BUY)
+    assert set(p) == {"id", "minutes", "saved", "changes", "phone"} and p["saved"] is False
+    assert s.c.post("/api/voice/confirm", json={"code": "abcdef", "areas": BOTH}).status_code == 422
 
 
 def test_changed_on_the_site_after_prepare(s):
@@ -125,7 +162,7 @@ def test_changed_on_the_site_after_prepare(s):
     p = s.ask(BUY)
     s.c.put(f"/api/holdings/{hid}/match", json={"shares": 500, "cost": 80})
     was = world()
-    assert "沒有寫" in s.yes(p["code"], 409)
+    assert "沒有寫" in s.yes(p["id"], 409)
     assert world() == was
 
 
@@ -202,6 +239,33 @@ def test_stock_by_name(s):
     assert "買進 9992" in s.ask({**BUY, "stock": "測試乙"})["changes"][0]["what"]  # 名字完全一樣的優先
     assert "9992 測試乙、9993 測試乙二" in s.ask({**BUY, "stock": "試乙"}, status=422)
     assert "找不到" in s.ask({**BUY, "stock": "沒這檔"}, status=422)
+
+
+@pytest.fixture()
+def etf(s):
+    db.upsert(api._engine, db.stocks, [{"stock_id": k, "name": n} for k, n in (("0050", "元大台灣50"), ("00631L", "元大台灣50正2"), ("00675L", "富邦臺灣加權正2"),
+                                                                              ("00981A", "主動統一台股增長"), ("2050", "三一測試"))])
+    return s
+
+
+@pytest.mark.parametrize("said, sid", [("五零", "0050"), ("五十", "0050"), ("零零五零", "0050"), ("〇〇五〇", "0050"), ("台灣五十", "0050"), ("臺灣50", "0050"),
+                                       ("正二", "00631L"), ("五零正二", "00631L"), ("台灣五十正二", "00631L"), ("零零九八一a", "00981A"), ("三一測試", "2050")])
+def test_spoken_names(etf, said, sid):
+    """口語的叫法。不是代號或全名的，要說出來對到哪一檔。"""
+    x = etf.ask({**BUY, "stock": said})["changes"][0]
+    assert x["what"].startswith(f"買進 {sid} ")
+    loose = said not in ("零零五零", "〇〇五〇", "零零九八一a", "三一測試")
+    assert any("對到的是" in w for w in x["warnings"]) == loose
+
+
+def test_spoken_leveraged_one_prefers_what_you_hold(etf):
+    """手上只有別家的正二：先看手上的；手上兩檔都有就問，不猜。說「五零」不會記到名字裡有 50 的正二。"""
+    etf.hold("00675L", 10, 100)
+    assert etf.ask({**BUY, "stock": "正二"})["changes"][0]["what"].startswith("買進 00675L")
+    etf.hold("00631L", 10, 100)
+    assert "00675L 富邦臺灣加權正2" in etf.ask({**BUY, "stock": "正二"}, status=422)
+    assert etf.ask({**BUY, "stock": "五零"})["changes"][0]["what"].startswith("買進 0050")
+    assert etf.ask({**BUY, "stock": "五零正二"})["changes"][0]["what"].startswith("買進 00631L")
 
 
 def test_exact_name_beats_the_one_you_hold(s):
@@ -334,6 +398,36 @@ def test_currency_not_said(s):
     assert [(c["ccy"], c["amount"]) for c in s.c.get("/api/money").json()["cash"]] == [("USD", 5000), ("TWD", 30000)]
 
 
+def test_to_zero_and_from_zero(m):
+    """改成 0 和從 0 改上去，沒有倍數可以比，也要說。"""
+    warn = lambda *c: "".join(m.ask(*c)["changes"][-1].get("warnings", []))  # noqa: E731
+    zero = {"kind": "cash", "bank": "乙", "amount": 0}
+    assert "原本是 7,000，這次變成 0" in warn(zero) and "變成 0" in warn({"kind": "cash", "bank": "乙", "delta": -7000})
+    m.do(zero)
+    assert "原本是 0" in warn({"kind": "cash", "bank": "乙", "amount": 7000}) and warn(zero) == ""
+    assert "還剩的本金原本是 60,000，這次變成 0" in warn({"kind": "loan", "bank": "丙", "amount": 0})
+    assert "每月還的原本是 5,000" in warn({"kind": "loan", "bank": "丙", "monthly": 0}) and warn({"kind": "loan", "bank": "丙", "amount": 55000}) == ""
+
+
+def test_trade_without_cash_is_asked_about(m):
+    """只講買賣：給 Claude 銀行名字和大概的錢去問，網站上也寫。一起講了、沒填過現金、復原的都不問。"""
+    m.hold("9991", 300, 80)
+    p = m.ask(BUY, {**SELL, "shares": 50})
+    assert p["cash"]["about"] == {"TWD": -4800} and p["cash"]["banks"] == ["甲銀行", "甲銀行（美元）", "乙商業銀行"] and m.waiting()["no_cash"] is True
+    d = m.ask(BUY, areas=["holdings"])["cash"]
+    assert set(d) == {"ask"} and "甲銀行" not in d["ask"]  # 沒開放現金的連線不給銀行名字
+    p = m.ask(BUY, {"kind": "cash", "bank": "乙", "delta": -5000})
+    assert "cash" not in p and m.waiting()["no_cash"] is False
+    assert "cash" not in m.ask({"kind": "match", "stock": "9991", "shares": 299})
+    rid = m.do(BUY)["id"]
+    m.c.post("/api/voice/prepare-undo", json={"id": rid, "areas": BOTH})
+    assert m.waiting()["no_cash"] is False and m.waiting()["undo"] is True
+
+
+def test_no_cash_filled_yet_is_not_asked(s):
+    assert "cash" not in s.ask({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY}) and s.waiting()["no_cash"] is False
+
+
 def test_loan(m):
     r = m.do({"kind": "loan", "bank": "丙", "amount": 55000})["changes"][0]
     assert r["before"] == {"left": 60000} and r["after"] == {"left": 55000}  # 只給有改的那幾格
@@ -362,7 +456,7 @@ def test_all_or_nothing(m):
     assert m.ask(BUY, {**SELL, "shares": 999}, status=422).startswith("第 2 項：")
     p = m.ask(BUY, {"kind": "cash", "bank": "乙", "delta": -5000})
     assert len(p["changes"]) == 2 and world() == was
-    rid = m.yes(p["code"])["id"]
+    rid = m.yes(p["id"])["id"]
     assert m.held()["9991"][0] == 400 and m.c.get("/api/money").json()["cash"][2]["amount"] == 2000
     m.undo(rid)
     assert world() == was
@@ -387,7 +481,7 @@ def test_undo_puts_everything_back(m, changes, with_lines):
     back = m.undo(r["id"])
     assert world() == was and back["changes"][0]["what"].startswith("復原：")
     assert "已經復原過" in m.undo(r["id"], 409) and "不能再復原" in m.undo(back["id"], 409)
-    log = m.c.get("/api/voice/log?areas=holdings,money").json()
+    log = m.log()["records"]
     assert [(x["undone"], x["can_undo"]) for x in log] == [(False, False), (True, False)]
 
 
@@ -437,7 +531,7 @@ def test_undo_drops_the_wrong_days_from_the_chart(m, monkeypatch):
     assert log() == [("2026-01-01", 1), (now, 3), ("2099-01-01", 4)]
     p = m.c.post("/api/voice/prepare-undo", json={"id": bad, "areas": BOTH}).json()
     assert "從 2099-01-01 起的 1 筆" in "".join(p["changes"][0]["warnings"]) and len(log()) == 3  # 還沒說對，什麼都沒動
-    m.yes(p["code"])
+    m.yes(p["id"])
     assert log() == [("2026-01-01", 1), (now, 2)]
 
 
@@ -466,14 +560,14 @@ def test_first_save_at_the_same_moment(s, monkeypatch):
         raise money.Stale
     p = s.ask({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})
     monkeypatch.setattr(money, "write", late)
-    assert "沒有寫" in s.yes(p["code"], 409)
+    assert "沒有寫" in s.yes(p["id"], 409)
 
 
 def test_confirm_after_undo_does_not_write_again(s):
     s.hold("9991", 300, 80)
     p = s.ask(BUY)
-    s.undo(s.yes(p["code"])["id"])
-    assert "復原了" in s.yes(p["code"], 409) and s.held()["9991"][0] == 300
+    s.undo(s.yes(p["id"])["id"])
+    assert "復原了" in s.yes(p["id"], 409) and s.held()["9991"][0] == 300
 
 
 # ---------- 權限、隱私 ----------
@@ -486,15 +580,15 @@ def test_only_what_the_connection_opened(m):
     assert "9991" not in m.ask({**SELL, "stock": "x"}, status=403, areas=["money"])
     m.ask(BUY, status=403, areas=[])
     p = m.ask({"kind": "cash", "bank": "乙", "amount": 1})
-    m.yes(p["code"], 403, areas=["holdings"])
-    rid = m.yes(p["code"])["id"]
+    assert m.log("holdings") == {"latest": None, "records": []}
+    rid = m.yes(p["id"])["id"]
     r = m.c.post("/api/voice/prepare-undo", json={"id": rid, "areas": ["holdings"]})
-    assert r.status_code == 403 and m.c.get("/api/voice/log?areas=holdings").json() == []
+    assert r.status_code == 403 and m.log("holdings")["records"] == []
 
 
 def test_log_has_no_cash_amounts(m):
     m.do({"kind": "cash", "bank": "乙", "amount": 4321}, {"kind": "loan", "bank": "丙", "amount": 54321})
-    t = json.dumps(m.c.get("/api/voice/log?areas=holdings,money").json(), ensure_ascii=False)
+    t = json.dumps(m.log(), ensure_ascii=False)
     assert "改 乙商業銀行 的台幣現金" in t and "改 丙銀行 的信貸" in t
     assert not any(n in t for n in ("4321", "4,321", "54,321", "7000", "7,000"))
 
@@ -510,21 +604,22 @@ def test_phone_hears_about_it_without_numbers(m, monkeypatch):
     monkeypatch.setattr(push, "subs", lambda e: [{"endpoint": "https://push.example/1", "keys": {}}])
     monkeypatch.setattr(push, "send", lambda e, title, body, url="/": sent.append(title + body))
     m.hold("9991", 300, 80)
-    rid = m.do(BUY, {"kind": "cash", "bank": "乙", "amount": 4321})["id"]
-    assert len(sent) == 1 and "持倉、資產頁" in sent[0] and not any(x in sent[0] for x in ("4321", "4,321", "乙", "9991", "100"))
-    m.undo(rid)
-    assert f"第 {rid} 筆復原了" in sent[1] and "跟 Claude 說" not in sent[1]  # 復原的那筆不能再復原，不要叫人去做
+    p = m.ask(BUY, {"kind": "cash", "bank": "乙", "amount": 4321})
+    assert p["phone"] is True and len(sent) == 1 and "要改持倉、資產頁" in sent[0] and "不要" in sent[0] and not any(x in sent[0] for x in ("4321", "4,321", "乙", "9991", "100"))
+    m.yes(p["id"])
+    assert len(sent) == 1  # 自己按的，不用再通知一次
 
 
 def test_push_failure_does_not_matter(s, monkeypatch):
     monkeypatch.setattr(push, "subs", lambda e: 1 / 0)
-    s.do({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY})
+    assert s.ask({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY})["phone"] is False
+    s.yes(s.waiting()["id"])
     assert s.held()["9991"] == (1, 100)
 
 
 def test_needs_key(s, monkeypatch):
     monkeypatch.setenv("API_KEY", "k")
-    for method, path in (("post", "prepare"), ("post", "prepare-undo"), ("post", "confirm"), ("get", "log")):
+    for method, path in (("post", "prepare"), ("post", "prepare-undo"), ("post", "confirm"), ("post", "drop"), ("get", "log"), ("get", "waiting")):
         assert getattr(s.c, method)(f"/api/voice/{path}").status_code == 401
 
 
@@ -534,5 +629,5 @@ def test_daily_limit(s, monkeypatch):
     rid = s.do(BUY)["id"]
     s.ask({**BUY, "shares": 5})
     assert "太多次" in s.ask({**BUY, "shares": 6}, status=429)
-    s.undo(rid)  # 次數用完也要能復原
+    s.undo(rid)  # 次數用完也要能復原，復原另外算
     assert s.held()["9991"][0] == 300

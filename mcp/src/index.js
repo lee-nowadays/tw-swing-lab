@@ -260,7 +260,7 @@ input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color
 <input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
 ${message ? `<p class="err">${escape(message)}</p>` : ""}
 <fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
-<p class="note">不勾就只能看持倉，不能改。勾了，Claude 要先唸給你聽、你說對才寫，但網站沒辦法確認它真的唸了。</p></fieldset>
+<p class="note">不勾就只能看持倉，不能改。勾了，Claude 也只能先準備好，要你自己在網站上按「寫進去」才會寫。</p></fieldset>
 <button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
 </form></body></html>`;
 }

@@ -16,17 +16,20 @@ globalThis.window = Object.assign(new EventTarget(), { location: { reload() { th
 let w, at, old, page;
 const call = (name, args) => w.call(at, name, args);
 const prepare = async (...changes) => { const p = await call("prepare_record", { changes }); assert.equal(p.saved, false); return p; };
-async function say(...changes) { // 講一次、聽完、說對
+const press = (id) => page.say.writeIt(id); // 在網站上按「寫進去」：網頁自己的程式，不經過連接器
+async function say(...changes) { // 講一次、在網站上看到同一份、按下去
   const p = await prepare(...changes);
-  assert.ok(p.code, p.error);
-  const r = await call("confirm_record", { code: p.code });
-  assert.equal(r.saved, true, r.error);
-  assert.deepEqual(r.changes, p.changes);
+  assert.ok(p.id, p.error);
+  const w = await page.say.getWaiting();
+  assert.deepEqual([w.id, w.changes], [p.id, p.changes]);
+  const r = await press(w.id);
+  assert.deepEqual([r.saved, r.changes], [true, p.changes]);
+  const { latest } = await call("list_records");
+  assert.deepEqual([latest.id, latest.state], [p.id, "寫好了"]); // 他說按好了，Claude 這樣看有沒有寫進去
   return r.id;
 }
 async function undo(id) {
-  const r = await call("confirm_record", { code: (await call("prepare_undo", { id })).code });
-  assert.equal(r.saved, true, r.error);
+  assert.equal((await press((await call("prepare_undo", { id })).id)).saved, true);
 }
 // 打開網站看到的：資產頁的總數、風險線、今天頁的提醒、淨資產那張圖今天這一筆
 async function look() {
@@ -46,8 +49,8 @@ before(async () => {
   old = await w.connect(PW); // 這次上線以前就連上的
   await w.redeploy(script);
   at = (await w.connect(PW, "203.0.113.5", BOTH)).access_token;
-  const [api, store, wealth, todo] = await Promise.all(["api", "moneystore", "wealth", "todo"].map((f) => import(`../frontend/src/${f}.js`)));
-  page = { api, store, wealth, todo };
+  const [api, store, wealth, todo, say] = await Promise.all(["api", "moneystore", "wealth", "todo", "say"].map((f) => import(`../frontend/src/${f}.js`)));
+  page = { api, store, wealth, todo, say };
 });
 after(() => w?.stop());
 
@@ -55,8 +58,22 @@ test("以前就連上的：照樣讀得到持倉，沒有記帳的工具，也�
   const names = (await w.tools(old.access_token)).map((t) => t.name);
   assert.ok(names.includes("list_holdings") && !names.some((n) => /record|undo/.test(n)));
   assert.deepEqual(await w.call(old.access_token, "list_holdings"), []);
-  const r = await w.raw(old.access_token, "confirm_record", { code: "abcdef" });
+  const r = await w.raw(old.access_token, "prepare_record", { changes: [{ kind: "cash", bank: "甲", amount: 1 }] });
   assert.ok(r.error || r.result.isError);
+});
+
+test("Claude 自己寫不進去：沒有確認的工具，硬叫、講得再像也不行", async () => {
+  const p = await prepare({ kind: "cash", bank: "騙人銀行", amount: 1, new: true });
+  assert.ok(!(await w.tools(at)).some((t) => /confirm/.test(t.name)));
+  for (const args of [{ id: p.id }, { code: String(p.id) }]) {
+    const r = await w.raw(at, "confirm_record", args);
+    assert.ok(r.error || r.result.isError);
+  }
+  assert.equal((await page.store.getMoney(true)).cash, null);
+  await page.say.dropIt(p.id); // 他在網站上按「不要」
+  assert.equal(await page.say.getWaiting(), null);
+  assert.match((await call("list_records")).latest.state, /按了「不要」，沒有寫/);
+  await assert.rejects(press(p.id), /作廢/);
 });
 
 test("從零開始用講的登記：資產頁和今天頁的數字都對", async () => {
@@ -111,19 +128,16 @@ test("用講的賣掉一部分、改信貸：網站的股數、賣出紀錄、�
   assert.equal((await page.api.api.getNow("/trades")).length, 0);
 });
 
-test("聽完還沒說對，網站上先改了：用講的那筆不寫，網站改的留著", async () => {
+test("準備好還沒按，網站上先改了：用講的那筆不寫，網站改的留著", async () => {
   let p = await prepare({ kind: "cash", bank: "甲銀行", amount: 1 });
   const now = await page.store.getMoney(true);
   await page.store.saveMoney(now, { cash: now.cash.map((c, i) => (i ? c : { ...c, amount: 123456 })) });
-  let r = await call("confirm_record", { code: p.code });
-  assert.equal(r.saved, false);
-  assert.match(r.error, /網站上的數字又變了，這次沒有寫/);
+  await assert.rejects(press(p.id), /網站上的數字又變了，這次沒有寫/);
   assert.equal((await look()).data.cash[0].amount, 123456);
   p = await prepare({ kind: "buy", stock: "0050", shares: 5, price: 100, date: DAY });
   const h = (await look()).holdings[0];
   await page.api.api.put(`/holdings/${h.id}/match`, { shares: 1200, cost: 81 });
-  r = await call("confirm_record", { code: p.code });
-  assert.equal(r.saved, false);
+  await assert.rejects(press(p.id), /沒有寫/);
   assert.equal((await look()).holdings[0].shares, 1200);
 });
 
@@ -138,7 +152,7 @@ test("不同家的改動不互相影響：網站改了別家之後，用講的�
   const p = await prepare({ kind: "cash", bank: "乙", amount: 888 });
   let now = await page.store.getMoney(true);
   await page.store.saveMoney(now, { cash: now.cash.map((c, i) => (i ? c : { ...c, amount: 5000 })) });
-  const { id } = await call("confirm_record", { code: p.code });
+  const { id } = await press(p.id);
   now = await page.store.getMoney(true);
   assert.deepEqual(now.cash.map((c) => c.amount), [5000, 888]);
   await page.store.saveMoney(now, { cash: now.cash.map((c, i) => (i ? c : { ...c, amount: 6000 })) });
@@ -166,17 +180,17 @@ test("同時存：網站改甲銀行、用講的改乙銀行，兩邊都要在",
         catch (e) { assert.equal(e.status, 409); }
       }
     };
-    const { code } = await prepare({ kind: "cash", bank: "乙", amount: 1000 + n });
-    const [, r] = await Promise.all([Promise.all([web(), web()]), call("confirm_record", { code })]);
-    assert.equal(r.saved, true, r.error);
+    const { id } = await prepare({ kind: "cash", bank: "乙", amount: 1000 + n });
+    const [, r] = await Promise.all([Promise.all([web(), web()]), press(id)]);
+    assert.equal(r.saved, true);
     assert.deepEqual((await page.store.getMoney(true)).cash.map((c) => c.amount), [10000 + n, 1000 + n], `第 ${n} 次`);
   }
 });
 
-test("同時按兩次確認：只寫一次", { skip: process.env.AT_ONCE ? false : "要 Postgres" }, async () => {
+test("同時按好幾次：只寫一次", { skip: process.env.AT_ONCE ? false : "要 Postgres" }, async () => {
   const had = (await look()).holdings[0].shares;
-  const { code } = await prepare({ kind: "buy", stock: "0050", shares: 3, price: 100, date: DAY });
-  const both = await Promise.all([1, 2, 3].map(() => call("confirm_record", { code })));
+  const { id } = await prepare({ kind: "buy", stock: "0050", shares: 3, price: 100, date: DAY });
+  const both = await Promise.all([1, 2, 3].map(() => press(id)));
   assert.ok(both.every((r) => r.saved) && both.filter((r) => !r.already).length === 1);
   assert.equal((await look()).holdings[0].shares, had + 3);
 });

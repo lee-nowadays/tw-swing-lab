@@ -55,9 +55,9 @@ let waiting = 0;
 let anyFresh = false;
 const old = new Map(); // 畫面上現在是舊數字的那幾個 → 那份的時間
 
-// 這次開著的時候改過的東西，改之前存的那份就不能再拿來頂（賣出會同時改持倉和賣出紀錄）
+// 這次開著的時候改過的東西，改之前存的那份就不能再拿來頂（賣出會同時改持倉和賣出紀錄；用講的寫進去也會改持倉）
 const touched = {};
-const root = (p) => p.split(/[/?]/)[1].replace("trades", "holdings");
+const root = (p) => p.split(/[/?]/)[1].replace(/^(trades|voice)$/, "holdings");
 const stillGood = (p, at) => at > (touched[root(p)] || 0);
 
 function save(p, data) {
