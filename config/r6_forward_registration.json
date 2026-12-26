@@ -1,8 +1,6 @@
 {
-  "draft": true,
-  "draft_note": "草稿，還沒生效：使用者看過規則、說可以之後，用 scripts/r6_registration.py finalize 填登記時間、已過幾個交易日、三份鎖的 commit，寫成 config/r6_forward_registration.json 和 config/r6_reg.sha256（同一個單獨 commit）",
   "registration_branch": "forward-registration",
-  "registered_at": null,
+  "registered_at": "2026-12-26T11:10:59+08:00",
   "spec_sha256": {
     "docs/r6/spec-v3.md": "4ac492b053449bd4a8700a9f6a8de2de8a7e6c4b2ce7b3f540c1737dae5f1479",
     "docs/r6/spec-v3-addendum.md": "28b950dfbac1e14b5e2a6bd937f0e0b28926e52ec8ddfdfd00091a6c59d5d593"
@@ -13,11 +11,11 @@
     "note": "登記前給使用者看的白話版；和規格不一樣的地方以規格為準"
   },
   "known_market_cutoff": {
-    "tw": null,
-    "us": null,
+    "tw": "2026-12-24",
+    "us": "2026-12-24",
     "forward_days_elapsed": {
-      "tw": null,
-      "us": null
+      "tw": 4,
+      "us": 4
     },
     "note": "登記 commit 當下最後已收盤交易日；這段行情登記時已公開"
   },
@@ -524,7 +522,7 @@
     "old_ids_note": "2026-12-23 改寫過 git 歷史，規格和審查紀錄裡寫的是舊編號；對照表 archive/research-2026-12/commit-map.tsv"
   },
   "r_lock": {
-    "commit": null,
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
     "closure_entry": "scripts/r6_closure_probe.py:probe",
     "files": {
       "src/twswing/__init__.py": "29e9c2c2dab745c4aecef1bb471efc0341a116f9a01202ee2ecaddd00650b959",
@@ -551,14 +549,14 @@
     }
   },
   "web_lock": {
-    "commit": null,
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
     "files": {
       "src/twswing/web/paper.py": "f3e27f0e1b4dc57293cc116c2283fd4ba2ac58e2d7f0959fea2e61eac626322d",
       "src/twswing/web/daily.py": "abb04035e4b00ea9be8f354b7ce4b388ad69c7fd119478fb9deb817842dce232"
     }
   },
   "judge_lock": {
-    "commit": null,
+    "commit": "22b5e950857c135fc7e167392d4cdf8793dff3a3",
     "files": {
       "src/twswing/forward.py": "b55480aa5baa63770323c116a34d7824ec21d454977df21b1941c4f3ac0d890f"
     }
@@ -899,7 +897,20 @@
       "date": "2026-12-21"
     }
   },
-  "user_answers": {},
+  "user_answers": {
+    "registration": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    },
+    "D1": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    },
+    "sources_us": {
+      "answer": "同意",
+      "date": "2026-12-26"
+    }
+  },
   "deviations": [
     {
       "what": "D10 加一句：etf 退回後半額恢復前同樣要滿足 2.2 即時運行",
@@ -976,5 +987,6 @@
     "本規格依賴的漏除權息修正（b0df7bde、467d63fb；改寫歷史前 57f7308、aa001b9）：r_lock.commit 必須含它們（基底檢查）。",
     "R 的美股訊號函式是 web/us_daily.py 的逐字複製（us_daily 在模組層 import sqlalchemy，R 不能 import）；測試核對 AST 一字不差，us_daily 之後改了不影響 R，只讓那個測試失敗。"
   ],
-  "amendments": []
+  "amendments": [],
+  "draft_sha256": "e72f834a3cac73652f7f8d0857c6699647a561fed5cab841ddbd919da2632bdb"
 }
