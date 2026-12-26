@@ -33,7 +33,7 @@ const J = (x, status = 200) => Response.json(x, { status });
 
 export async function start({ script, password = "alpha-old", details = true }) {
   const dir = mkdtempSync(join(tmpdir(), "tsl-mcp-"));
-  const world = { runs: [], dispatched: 0, lastRun: { date: taipei(), complete: true }, nextId: 100 };
+  const world = { runs: [], dispatched: 0, lastRun: { date: taipei(), complete: true }, nextId: 100, voice: [], answer: () => J({ saved: false, code: "abc123" }) };
   world.addRun = (at, conclusion) => {
     const id = world.nextId++;
     world.runs.push({ id, created_at: iso(at), run_started_at: iso(at), updated_at: iso(at), status: "completed", conclusion, html_url: `u/${id}` });
@@ -43,6 +43,12 @@ export async function start({ script, password = "alpha-old", details = true }) 
     const u = new URL(request.url);
     if (u.pathname === "/api/today") return J({ ready: true });
     if (u.pathname === "/api/freshness") return J({ last_run: world.lastRun, incomplete_days: [], notes: [] });
+    if (u.pathname.startsWith("/api/voice/")) {
+      const text = await request.text();
+      const got = { method: request.method, path: u.pathname + u.search, key: request.headers.get("x-api-key"), body: text ? JSON.parse(text) : null };
+      world.voice.push(got);
+      return world.answer(got);
+    }
     if (u.pathname.endsWith("/dispatches")) {
       world.dispatched += 1;
       const body = JSON.parse(await request.text());
@@ -70,17 +76,19 @@ export async function start({ script, password = "alpha-old", details = true }) 
   const form = (o, headers = {}) => ({ method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(o).toString() });
 
   // 照 Claude 的順序走一遍 OAuth：登記、開登入頁、輸入密碼、換 token
-  async function connect(pw, ip = "203.0.113.1") {
+  // record：登入頁勾了哪幾個；seen 收下看到的登入頁
+  async function connect(pw, ip = "203.0.113.1", record = [], seen = {}) {
     const reg = await (await f("/oauth/register", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ client_name: "c", redirect_uris: ["https://client.example/cb"], token_endpoint_auth_method: "none" }) })).json();
     const verifier = "b".repeat(64);
     const challenge = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
     const page = await f("/authorize?" + new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: "https://client.example/cb",
       code_challenge: challenge, code_challenge_method: "S256", scope: "tsl", state: "s", resource: `${BASE}/mcp` }));
-    const handle = (await page.text()).match(/name="handle" value="([^"]+)"/)[1];
+    seen.first = await page.text();
+    const handle = seen.first.match(/name="handle" value="([^"]+)"/)[1];
     const cookie = page.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
-    const login = (password) => f("/authorize", form({ decision: "approve", password, handle }, { cookie, "cf-connecting-ip": ip }));
-    for (const wrong of [].concat(pw).slice(0, -1)) await (await login(wrong)).text(); // 前面幾個是打錯的
+    const login = (password) => f("/authorize", form([["decision", "approve"], ["password", password], ["handle", handle], ...record.map((x) => ["record", x])], { cookie, "cf-connecting-ip": ip }));
+    for (const wrong of [].concat(pw).slice(0, -1)) seen.last = await (await login(wrong)).text(); // 前面幾個是打錯的
     const ok = await login([].concat(pw).at(-1));
     if (ok.status !== 302) return { status: ok.status };
     const t = await (await f("/oauth/token", form({ grant_type: "authorization_code", code: new URL(ok.headers.get("location")).searchParams.get("code"),
@@ -98,6 +106,8 @@ export async function start({ script, password = "alpha-old", details = true }) 
     tryLogin: async (password, ip) => { const r = await f("/authorize", form({ decision: "approve", password, handle: "x" }, { "cf-connecting-ip": ip })); await r.text(); return r.status; },
     tools: async (token) => (await body(await rpc(token, "tools/list", {}))).result.tools,
     call: async (token, name, args = {}) => JSON.parse((await body(await rpc(token, "tools/call", { name, arguments: args }))).result.content[0].text),
+    raw: async (token, name, args = {}) => body(await rpc(token, "tools/call", { name, arguments: args })),
+    init: async (token) => (await body(await rpc(token, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } }))).result,
     refresh: async (c) => ({ client: c.client, ...(await (await f("/oauth/token", form({ grant_type: "refresh_token", refresh_token: c.refresh_token, client_id: c.client }))).json()) }),
     grants: async () => { const k = await kv(); return Promise.all((await k.list({ prefix: "grant:" })).keys.map(async (g) => JSON.parse(await k.get(g.name)))); },
     redeploy: (code, pw = password, vars = {}) => mf.setOptions(options(code, pw, vars)),

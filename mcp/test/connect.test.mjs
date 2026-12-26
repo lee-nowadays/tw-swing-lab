@@ -13,7 +13,7 @@ describe("連接器", { skip: ready ? false : "mcp/ 沒有 npm install" }, () =>
     now = await build();
     // 舊格式的連線（沒有記號）
     legacy = await build((s) => {
-      const out = s.replace('props: { userId: "owner", pw: await passwordMark(env) }', 'props: { userId: "owner" }');
+      const out = s.replace('props: { userId: "owner", pw: await passwordMark(env), record }', 'props: { userId: "owner" }');
       assert.notEqual(out, s);
       return out;
     });

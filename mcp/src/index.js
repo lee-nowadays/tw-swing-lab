@@ -1,15 +1,17 @@
-// tw-swing-lab 的 MCP 連接器：讓 Claude（包括每天的雲端排程）查燈號、看持倉、跑每日更新。
+// tw-swing-lab 的 MCP 連接器：讓 Claude（包括每天的雲端排程）查燈號、看持倉、跑每日更新，也可以用講的記一筆（record.js）。
 // - 登入：OAuth，登入頁輸入網站同一組密碼（SITE_PASSWORD）。
+// - 記一筆：登入頁勾了才有那幾個工具；沒勾、或以前就連上的，只能看。
 // - 讀資料：轉給 Render 上的後端（API_ORIGIN + API_KEY），和網站走同一條路。
 // - 每日更新：按 GitHub Actions 的「每日更新」（workflow_dispatch），最近一次記在 KV（tsl: 開頭）。
 //   今天的資料已經完整時不再重跑（除非 force）。
 import { OAuthProvider, AuthorizationError, OAuthError } from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/server";
-import { createMcpHandler } from "agents/mcp/server";
+import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { env as workerEnv } from "cloudflare:workers";
 import { z } from "zod";
 import { loginGuard } from "./guard.js";
 import { buildPicks, unavailable } from "./picks.js";
+import { AREAS, RULES, opened, registerRecord } from "./record.js";
 
 const SCOPE = "tsl";
 const JOB_KEY = "tsl:last-job";
@@ -52,9 +54,11 @@ async function stillAllowed(env, props, mark) {
 }
 
 // 讀網站後端（和 Cloudflare Pages 的 /api 轉送一樣帶 API_KEY）。Render 免費版睡著時要等約一分鐘。
+const site = (env, path, init = {}) => fetch(env.API_ORIGIN.replace(/\/$/, "") + path, { ...init, headers: { "X-Api-Key": env.API_KEY, ...init.headers } });
+
 async function backend(env, path, timeoutMs) {
   const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
-  const resp = await fetch(env.API_ORIGIN.replace(/\/$/, "") + path, { headers: { "X-Api-Key": env.API_KEY }, signal });
+  const resp = await site(env, path, { signal });
   const body = await resp.text();
   if (!resp.ok) throw new Error(`後端回 ${resp.status}：${body.slice(0, 300)}`);
   return JSON.parse(body);
@@ -112,13 +116,17 @@ async function freshnessSummary(env) {
 
 // ---------- MCP 工具 ----------
 
+const READ = { readOnlyHint: true }; // Claude 的設定頁照這個把「只能看」和「會改」的分開
+
 function createServer() {
   const env = workerEnv;
-  const server = new McpServer({ name: "tw-swing-lab", version: "1.0.0" });
+  const areas = opened(getMcpAuthContext()?.props);
+  const server = new McpServer({ name: "tw-swing-lab", version: "1.1.0" }, areas.length ? { instructions: RULES } : undefined);
+  if (areas.length) registerRecord(server, areas, (path, init) => site(env, path, init));
 
   server.registerTool(
     "get_today",
-    { description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）；也含你登記的持股代號和損益%（規則現在的狀態）。唯讀。" },
+    { annotations: READ, description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）；也含你登記的持股代號和損益%（規則現在的狀態）。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/today")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -127,6 +135,7 @@ function createServer() {
   server.registerTool(
     "get_todays_picks",
     {
+      annotations: READ,
       description:
         "網站自己照規則算的今日個股候選（最多 5 檔），給盤前信用。唯讀，不含持倉。" +
         "只有 status 是 ok 時 picks 才有股票；no_picks＝沒有符合的，closed＝今天休市，stale＝資料過期，" +
@@ -145,7 +154,7 @@ function createServer() {
 
   server.registerTool(
     "get_data_freshness",
-    { description: "網站資料更新到哪一天：行情、法人、月營收、籌碼各到哪天，最後一次每日更新的時間，還有沒補齊的日期。唯讀。" },
+    { annotations: READ, description: "網站資料更新到哪一天：行情、法人、月營收、籌碼各到哪天，最後一次每日更新的時間，還有沒補齊的日期。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/freshness")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -153,7 +162,7 @@ function createServer() {
 
   server.registerTool(
     "list_holdings",
-    { description: "目前的持倉（網站「持倉」頁的內容）和該賣出的提醒。唯讀。" },
+    { annotations: READ, description: "目前的持倉（網站「持倉」頁的內容）和該賣出的提醒。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/holdings")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -196,6 +205,7 @@ function createServer() {
   server.registerTool(
     "get_update_status",
     {
+      annotations: READ,
       description: "最近一次每日更新跑到哪裡。wait_seconds 給 1～50 時會在這段時間內每 10 秒看一次，跑完就馬上回。跑完時一起附上資料更新到哪天。",
       inputSchema: { wait_seconds: z.number().int().min(0).max(50).optional() },
     },
@@ -227,21 +237,30 @@ const mcpHandler = createMcpHandler(createServer);
 
 // ---------- 登入頁（/authorize）：輸入網站密碼後同意連接 ----------
 
-function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message }) {
+const LABEL = {
+  holdings: "持倉：買進、賣出、照券商改、配息、配股",
+  money: "各家銀行的現金和信貸。改的那一家，原本和改完的金額會出現在你和 Claude 的對話裡",
+};
+
+function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {
   const who = clientName ? `<p><strong>${escape(clientName)}</strong> 想連到你的台股每日買點${clientDomain ? `（${escape(clientDomain)}）` : "（名稱是它自己填的，沒有驗證）"}。</p>` : "";
   const where = redirectHost ? `<p>授權會送到 <strong>${escape(redirectHost)}</strong>。</p>` : "";
   const local = loopback ? "<p><strong>這會把授權送到你電腦上的程式。</strong>只有你剛剛自己從那個程式開始連接時才繼續。</p>" : "";
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>連接台股每日買點</title>
 <style>body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;max-width:420px;margin:40px auto;padding:0 16px;color:#222}
-input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
+input[type=password]{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
 button{margin-top:12px;padding:10px 16px;font-size:16px;border:0;border-radius:8px;background:#1d4ed8;color:#fff}
-button.no{background:#e5e7eb;color:#222;margin-left:8px}.err{color:#c0392b}</style></head><body>
+button.no{background:#e5e7eb;color:#222;margin-left:8px}.err{color:#c0392b}
+fieldset{border:1px solid #ccc;border-radius:8px;margin:14px 0 0;padding:8px 12px}label{display:flex;gap:8px;margin:8px 0;align-items:flex-start}
+input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color:#555;font-size:14px;margin:4px 0}</style></head><body>
 <h1>連接台股每日買點</h1>${who}${where}${local}
 <p>連上後可以查燈號、看持倉、跑每日更新。</p>
 <form method="post"><input type="hidden" name="handle" value="${escape(handle)}">
 <input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
 ${message ? `<p class="err">${escape(message)}</p>` : ""}
+<fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
+<p class="note">不勾就只能看，不能改。勾了，Claude 每次會先唸給你聽，你說對才寫。</p></fieldset>
 <button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
 </form></body></html>`;
 }
@@ -273,11 +292,12 @@ const authHandler = {
           const denied = await oauth.denyConsent(request, handle);
           return new Response(null, { status: 302, headers: denied.headers });
         }
+        const record = AREAS.filter((a) => form.getAll("record").includes(a));
         const ip = request.headers.get("cf-connecting-ip");
         if (!guard.take(ip)) return html("<p>試太多次了。等 15 分鐘或換個網路，再回 Claude 重新按一次連接。</p>", new Headers(), 429);
         if (!(await passwordOk(String(form.get("password") || ""), env.SITE_PASSWORD))) {
           await sleep(1500); // 拖慢亂猜
-          return html(loginPage({ handle, message: "密碼不對，再試一次。" }), new Headers(), 401);
+          return html(loginPage({ handle, record, message: "密碼不對，再試一次。" }), new Headers(), 401);
         }
         guard.clear(ip);
         const approved = await oauth.approveConsent(request, handle, { scope: [SCOPE] });
@@ -286,7 +306,7 @@ const authHandler = {
           userId: "owner",
           metadata: {},
           scope: [SCOPE],
-          props: { userId: "owner", pw: await passwordMark(env) },
+          props: { userId: "owner", pw: await passwordMark(env), record },
         });
         approved.headers.set("location", redirectTo);
         return new Response(null, { status: 302, headers: approved.headers });

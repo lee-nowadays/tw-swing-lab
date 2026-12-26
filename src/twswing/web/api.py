@@ -43,6 +43,7 @@ from twswing.web import money
 from twswing.web import push
 from twswing.web import us_pages, us_paper
 from twswing.web import splits
+from twswing.web import voice
 from twswing.web.trading_calendar import (
     TAIPEI, expected_tw_day, expected_us_day, next_tw_day, saved_holidays, tw_days_between, upcoming,
     us_holidays_around,
@@ -64,6 +65,8 @@ _engine_lock = threading.Lock()
 
 def engine():
     global _engine
+    if (tx := voice.IN_TX.get()) is not None:  # 用講的記一筆：試算和寫入都在它自己的交易裡叫下面的函式（voice.py）
+        return tx
     if _engine is None:
         with _engine_lock:
             if _engine is None:
@@ -81,6 +84,9 @@ def check_key(x_api_key: str | None = Header(default=None)):
         raise HTTPException(503, "伺服器還沒設定 API_KEY")
     if expected and not (x_api_key and hmac.compare_digest(x_api_key, expected)):
         raise HTTPException(401, "需要 API key")
+
+
+app.include_router(voice.router, dependencies=[Depends(check_key)])
 
 
 def records(df: pd.DataFrame) -> list[dict]:
