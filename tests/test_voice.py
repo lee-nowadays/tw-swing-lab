@@ -652,9 +652,95 @@ def test_split_uses_the_shares_of_that_day(s):
     hid = s.hold("9991", 100, 80, "2025-12-01")
     s.c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": "2026-01-08", "shares": 50, "price": 20})
     x = s.ask({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY})["changes"][0]
-    assert "100 股變成 400 股" in x["what"] and x["after"]["shares"] == 450
+    assert "100 股變成 400 股" in x["what"] and x["after"]["shares"] == 450 and "之後加的 50 股" in "".join(x["warnings"])
     x = s.ask({"kind": "split", "stock": "9991", "ratio": 1.01, "date": "2026-01-09"})["changes"][0]
     assert "150 股變成 151 股" in x["what"] and "不到一股的先不算" in "".join(x["warnings"])
+
+
+def line(s, hid, kind, day, shares, price=None):
+    r = s.c.post(f"/api/holdings/{hid}/entries", json={"kind": kind, "date": day, "shares": shares, "price": price})
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("how", [{"ratio": 4}, {"shares": 1370}])
+def test_split_does_not_multiply_what_came_in_that_day(s, how):
+    """分割那天開盤就是新價位：那天買的、轉入的、配到的照加；前一天的要乘，後一天的不乘。手算 300×4＋100＋50＋20＝1,370。"""
+    hid = s.hold("9991", 200, 100, "2025-12-01")
+    line(s, hid, "buy", "2026-01-02", 100, 100)
+    for kind, n, px in (("buy", 60, 25), ("buy", 40, 25), ("transfer_in", 50, 25), ("stock_dividend", 20, None)):
+        line(s, hid, kind, DAY, n, px)
+    line(s, hid, "buy", "2026-01-08", 7, 25)
+    x = s.do({"kind": "split", "stock": "9991", "date": DAY, **how})["changes"][0]
+    assert "300 股變成 1,200 股（一股變 4 股），加上那天加的 170 股，一共 1,370 股" in x["what"]
+    assert (x["before"]["shares"], x["after"]["shares"]) == (477, 1377)
+    assert s.held()["9991"] == (1377, round((30000 + 157 * 25) / 1377, 4))
+
+
+def test_split_total_that_forgot_that_day(s):
+    """說的「一共」忘了算那天買的：會問，不會默默記。"""
+    hid = s.hold("9991", 300, 100, "2025-12-01")
+    line(s, hid, "buy", DAY, 100, 25)
+    ask = lambda **k: s.ask({"kind": "split", "stock": "9991", "date": DAY, **k})["changes"][0]  # noqa: E731
+    assert "有沒有把那天的算進去" in "".join(ask(shares=1200)["warnings"])
+    assert "算進去" not in "".join(ask(shares=1300)["warnings"])
+    assert "分割前有 300 股，那天又加了 100 股" in s.ask({"kind": "split", "stock": "9991", "date": DAY, "shares": 400}, status=422)
+
+
+def test_split_same_day_agrees_with_the_reminder(s):
+    """網站的提醒（splits.py）和用講的算出一樣的股數；記完就不再提醒。"""
+    db.upsert(api._engine, db.corporate_actions, [{"stock_id": "9991", "date": DAY, "kind": "split", "before_price": 400.0, "after_price": 100.0}])
+    db.upsert(api._engine, db.prices, [{"stock_id": "9991", "date": "2025-12-01", "open": 400.0, "high": 401.0, "low": 399.0, "close": 400.0}])
+    hid = s.hold("9991", 300, 400, "2025-12-01")
+    line(s, hid, "buy", DAY, 100, 100)
+    assert api.split_due(api._engine)[hid]["shares"] == 1300
+    x = s.do({"kind": "split", "stock": "9991", "ratio": 4})["changes"][0]
+    assert x["after"] == {"shares": 1300, "avg_cost": 100} and "warnings" not in x and api.split_due(api._engine) == {}
+
+
+@pytest.mark.parametrize("day", [DAY, "2026-01-08"])
+def test_split_after_a_sale_is_already_recorded(s, day):
+    """分割那天或之後的賣出先記了，那筆是用分割前的均價算賺賠：擋下來，照說的順序重記就會對。"""
+    hid = s.hold("9991", 300, 100, "2025-12-01")
+    line(s, hid, "buy", "2026-01-02", 100, 100)
+    r = s.do({"kind": "sell", "stock": "9991", "shares": 100, "price": 30, "date": day})["id"]
+    was = world()
+    assert "先把那筆賣出復原" in s.ask({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY}, status=422) and world() == was
+    s.undo(r)
+    s.do({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY})
+    x = s.do({"kind": "sell", "stock": "9991", "shares": 100, "price": 30, "date": day})["changes"][0]
+    assert s.held()["9991"] == (1500, 25) and x["realized"]["pnl"] == round(500 - x["realized"]["fees"], 2)
+
+
+def test_split_after_a_sale_without_lines(s):
+    s.hold("9991", 300, 100, "2025-12-01")
+    s.do({"kind": "sell", "stock": "9991", "shares": 100, "price": 30, "date": DAY})
+    assert "算不出分割前有幾股" in s.ask({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY}, status=422)
+    assert "200 股變成 800 股" in s.ask({"kind": "split", "stock": "9991", "ratio": 4, "date": "2026-01-08"})["changes"][0]["what"]  # 分割前賣的不影響
+
+
+def test_late_buy_from_before_the_split(s):
+    """分割記完才補講分割前的買進：網站不會把那筆也乘上去，要說出來。"""
+    s.hold("9991", 300, 100, "2025-12-01")
+    s.do({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY})
+    warn = lambda day: "".join(s.ask({"kind": "buy", "stock": "9991", "shares": 100, "price": 100, "date": day})["changes"][0].get("warnings", []))  # noqa: E731
+    assert "這筆在分割前" in warn("2026-01-02") and "分割前" not in warn(DAY)
+
+
+def test_split_already_taken_care_of(s):
+    """照券商改過、記過分割、分割後才買的：不用再記，也不會跳出一張看不懂的卡片。"""
+    no = lambda sid="9991", **k: s.ask({"kind": "split", "stock": sid, "ratio": 4, "date": DAY, **k}, status=422)  # noqa: E731
+    hid = s.hold("9991", 300, 100, "2025-12-01")
+    line(s, hid, "buy", "2026-01-02", 100, 100)
+    s.do({"kind": "match", "stock": "9991", "shares": 1600, "price": 25})
+    assert "已經照券商改過，不用再記分割" in no() and "已經照券商改過" in s.ask({"kind": "split", "stock": "9991", "shares": 6400, "date": DAY}, status=422)
+    s.hold("9992", 300, 100)
+    assert "已經是分割後的股數" in no("9992")
+    line(s, s.hold("9993", 300, 100, "2025-12-01"), "split", "2026-01-08", 900)
+    assert "已經記過分割" in no("9993") and "已經記過分割" in no("9993", date="2026-01-08", again=True)
+    # 分割前照券商改過的，照樣可以記
+    with api._engine.begin() as conn:
+        conn.execute(db.holding_entries.update().where(db.holding_entries.c.kind == "match").values(date="2026-01-03", shares=500))
+    assert "500 股變成 2,000 股" in s.ask({"kind": "split", "stock": "9991", "ratio": 4, "date": DAY})["changes"][0]["what"]
 
 
 def test_split_the_site_already_noticed(s):

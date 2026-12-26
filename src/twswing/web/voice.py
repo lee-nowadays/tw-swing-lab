@@ -342,10 +342,30 @@ def view(conn, hid: int | None) -> dict:
     return {"shares": r["shares"], "avg_cost": site().known_cost(site().entry_rows(conn, hid), r["cost"])}
 
 
-def shares_on(conn, row: dict, day: str) -> int:
-    """那天有幾股：和網站「記一筆」的分割同一個算法（開帳那筆一律算）。"""
-    rows = site().entry_rows(conn, row["id"])
-    return ledger.derive([x for x in rows if x["kind"] == "open" or str(x["date"] or "")[:10] <= day])["shares"] if rows else row["shares"]
+def split_base(conn, row: dict, day: str, label: str) -> tuple[int, int]:
+    """(分割前有幾股, 那天收盤時有幾股)。開盤就是分割後的價位，那天買的、轉入的都是新股數，不能再乘；和 splits.py 同一個算法。
+    已經處理過的、寫進去均價或賺賠會錯的都擋下來，說清楚要怎麼記。"""
+    rows, bought, t = site().entry_rows(conn, row["id"]), str(row["bought_on"] or "")[:10], db.trades.c
+    on = lambda x: str(x["date"] or "")[:10]  # noqa: E731
+    fix = "現在的股數不對，就說「照券商改成幾股、均價多少」"
+    if any(x["kind"] == "match" and on(x) >= day or x["kind"] == "cost_adjust" and on(x) == day for x in rows):
+        raise bad(f"{label} 在 {day} 分割那天或之後已經照券商改過，不用再記分割。{fix}")
+    if any(x["kind"] == "split" and on(x) >= day for x in rows):
+        raise bad(f"{label} 在 {day} 或之後已經記過分割了。{fix}")
+    listed = {x["trade_id"] for x in rows}
+    sold = conn.execute(select(t.id, t.bought_on).where(t.stock_id == row["stock_id"]).where(t.sold_on >= day)).all()
+    if any(i in listed for i, _ in sold):
+        raise bad(f"{label} 在 {day} 分割那天或之後已經記過賣出，那筆的賺賠是用分割前的均價算的。先把那筆賣出復原（或到賣出紀錄刪掉），記好分割再記賣出，才會對")
+    if any(str(b or "")[:10] == bought for _, b in sold):  # 賣的時候還沒有明細
+        raise bad(f"{label} 在 {day} 分割那天或之後賣過，算不出分割前有幾股。{fix}")
+    new = bool(bought) and bought >= day  # 登記的買進日期就在分割那天或之後：原本那些也是新股數
+    if not rows:
+        return (0 if new else row["shares"]), row["shares"]
+    try:
+        was = ledger.derive([x for x in rows if (not new if x["kind"] == "open" else on(x) < day)])["shares"]
+        return was, ledger.derive([x for x in rows if x["kind"] == "open" or on(x) <= day])["shares"]
+    except ValueError:
+        raise bad(f"{label} 的明細對不起來，算不出分割前有幾股。{fix}") from None
 
 
 def dividends(conn, hid: int) -> float:
@@ -383,6 +403,9 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     before = view(conn, hid)
     if row and hid in api.split_due(api.engine()) and c.kind not in ("match", "split"):
         notes.append("這一檔有分割或減資還沒登記，股數可能是舊的")
+    if row and c.kind in ("buy", "sell", "transfer_in", "stock_dividend") and (
+            cut := next((str(x["date"])[:10] for x in api.entry_rows(conn, hid) if x["kind"] == "split" and str(x["date"])[:10] > c.date), None)):
+        notes.append(f"{cut} 記過分割，這筆在分割前：股數和賺賠不會照著換算，記完要用「照券商改」對一次")
     if row and not c.again and c.kind in ("buy", "sell", "stock_dividend"):
         notes.append(alike(conn, c, row))
     lots = f"（{c.shares // 1000:,} 張）" if c.shares and not db.is_us(sid) and c.shares % 1000 == 0 else ""
@@ -440,24 +463,36 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
 
 
 def split(conn, c: Change, row: dict, label: str) -> tuple[str, list]:
-    """分割：明細存的是多出來的股數，和網站一樣。併股、減資網站也不記成分割，用照券商改。"""
-    api, notes, was = site(), [], shares_on(conn, row, c.date)
-    total = c.shares or int(round(was * c.ratio, 6))
-    if total <= was:
-        raise bad(f"{c.date} 那天有 {was:,} 股，分割後不會變少或一樣。股數變少的（併股、減資）用「照券商改」")
+    """分割：明細存的是多出來的股數，和網站一樣。併股、減資網站也不記成分割，用照券商改。
+    說的「一共幾股」是分割那天收盤時的，那天買的也算在裡面，和網站「記一筆」那格同一個意思。"""
+    api, notes = site(), []
+    was, then = split_base(conn, row, c.date, label)
+    if was <= 0:
+        raise bad(f"{label} 是 {c.date} 當天或之後才買的，已經是分割後的股數，不用記分割")
+    same = then - was  # 那天買的、轉入的、配到的
+    to = c.shares - same if c.shares else int(round(was * c.ratio, 6))
+    if to <= was:
+        more = f"，那天又加了 {same:,} 股" if same else ""
+        raise bad(f"{c.date} 分割前有 {was:,} 股{more}，分割後不會變少或一樣。股數變少的（併股、減資）用「照券商改」")
     due = api.split_due(api.engine()).get(row["id"])
-    if c.ratio and abs(was * c.ratio - total) > 1e-6:
+    if c.ratio and abs(was * c.ratio - to) > 1e-6:
         notes.append(f"照一股變 {num(c.ratio)} 股算是 {num(was * c.ratio)} 股，不到一股的先不算，跟券商對一下")
-    if due and due["date"] == c.date and due.get("shares") and due["shares"] != total:
+    if c.shares and same and to % was:
+        notes.append(f"扣掉那天加的 {same:,} 股，剛好不是一股變幾股的整數，看一下你說的 {c.shares:,} 股有沒有把那天的算進去")
+    if due and due["date"] == c.date and due.get("shares") and due["shares"] != to + same:
         notes.append(f"網站照行情算的是分割後 {due['shares']:,} 股，跟券商對一下")
     elif not due:
         notes.append("美股的分割網站沒辦法核對，跟券商對一下" if db.is_us(row["stock_id"]) else "網站沒有看到這一檔有還沒登記的分割，日期和股數再看一下")
     elif due["date"] != c.date:
         notes.append(f"網站看到的分割是 {due['date']}，日期再看一下")
+    if row["shares"] > then:
+        notes.append(f"{c.date} 之後加的 {row['shares'] - then:,} 股是新股數，不用乘，照加")
     if row["stop"]:
         notes.append(f"停損價 {num(row['stop'])} 還是分割前的，記得一起改")
-    api.add_entry(row["id"], api.EntryIn(kind="split", date=c.date, shares=total - was))
-    return f"{label} 分割：{was:,} 股變成 {total:,} 股{f'（一股變 {num(total / was)} 股）' if total % was == 0 else ''}，日期 {c.date}", notes
+    api.add_entry(row["id"], api.EntryIn(kind="split", date=c.date, shares=to - was))
+    times = f"（一股變 {num(to / was)} 股）" if to % was == 0 else ""
+    extra = f"，加上那天加的 {same:,} 股，一共 {to + same:,} 股" if same else ""
+    return f"{label} 分割：{was:,} 股變成 {to:,} 股{times}{extra}，日期 {c.date}", notes
 
 
 # ---------- 停損價、自選股 ----------
