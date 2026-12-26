@@ -31,7 +31,8 @@ export const taipei = () => new Date(Date.now() + 8 * 3600e3).toISOString().slic
 const iso = (ms) => new Date(ms).toISOString().slice(0, 19) + "Z";
 const J = (x, status = 200) => Response.json(x, { status });
 
-export async function start({ script, password = "alpha-old", details = true }) {
+// site：接真的網站後端（tests/test_voice_site.py 開的），不給就用假的
+export async function start({ script, password = "alpha-old", details = true, site }) {
   const dir = mkdtempSync(join(tmpdir(), "tsl-mcp-"));
   const world = { runs: [], dispatched: 0, lastRun: { date: taipei(), complete: true }, nextId: 100, voice: [], answer: () => J({ saved: false, code: "abc123" }) };
   world.addRun = (at, conclusion) => {
@@ -41,6 +42,10 @@ export async function start({ script, password = "alpha-old", details = true }) 
   };
   async function outbound(request) {
     const u = new URL(request.url);
+    if (site && u.hostname === "backend.example") {
+      const body = request.method === "GET" ? undefined : await request.text();
+      return fetch(site + u.pathname + u.search, { method: request.method, body, headers: { "x-api-key": request.headers.get("x-api-key"), "content-type": "application/json" } });
+    }
     if (u.pathname === "/api/today") return J({ ready: true });
     if (u.pathname === "/api/freshness") return J({ last_run: world.lastRun, incomplete_days: [], notes: [] });
     if (u.pathname.startsWith("/api/voice/")) {

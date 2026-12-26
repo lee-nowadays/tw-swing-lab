@@ -385,8 +385,8 @@ def lock_money(conn) -> dict:
 
 
 def save_money(conn, now: dict, field: str, rows: list[dict] | None) -> None:
-    body = money.MoneyIn(**{**{k: now[k] for k in ("cash", "loans", "lines", "rev")}, field: rows})
-    money.write(Tx(conn), body)
+    # 整份原樣帶回去、只換這一段：資產頁以後多存別的欄位也不會被洗掉
+    money.write(Tx(conn), money.MoneyIn(**{**now, field: rows}))
 
 
 def find_bank(rows: list[dict], c: Change) -> int | None:
