@@ -111,12 +111,19 @@ export function linesText(list) {
   return `你設的 ${set} 條風險線：${[["over", "條超過"], ["wait", "條沒比"], ["ok", "條在線內"]].filter(([k]) => n(k)).map(([k, t]) => `${n(k)} ${t}`).join("、")}`;
 }
 
-// 填的日子太舊、或之後又記過買賣：在線內也不能太放心
+// 記過買賣，還沒說現金跟著改了（後端 money.unsettled）：買了沒扣，淨資產和占比看起來都會比真的好
+export function askText(d) {
+  const a = d?.unsettled;
+  if (!a) return "";
+  const some = a.stocks.slice(0, 3).join("、") + (a.stocks.length > 3 ? ` 等 ${a.stocks.length} 檔` : "");
+  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？沒改的話，淨資產和曝險都不準`;
+}
+
+// 填的日子太舊：在線內也不能太放心
 export function staleText(d, today) {
   const cash = (d?.cash || []).filter((c) => c.amount).map((c) => c.on).sort(), loans = (d?.loans || []).filter((c) => c.left).map((c) => c.on).sort();
   const old = (day) => (Date.parse(today) - Date.parse(day)) / 864e5 > OLD_DAYS, out = [];
-  if (cash.length && d.last_trade && d.last_trade > cash.at(-1) && d.last_trade <= today) out.push(`${shortDay(d.last_trade)} 記過買賣，現金還是 ${shortDay(cash.at(-1))} 填的`);
-  else if (cash.length && old(cash[0])) out.push(`有現金還是 ${shortDay(cash[0])} 填的`);
+  if (cash.length && old(cash[0])) out.push(`有現金還是 ${shortDay(cash[0])} 填的`);
   if (loans.length && old(loans[0])) out.push(`有信貸還是 ${shortDay(loans[0])} 填的，之後還掉的沒扣`);
   return out.join("；");
 }
@@ -140,7 +147,8 @@ export function ruleMatch(holdings, target, flipped = "") {
 // 要提醒的事：超過你自己設的線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份
 // flip：規則就是最新這天換的
 export function warnings({ holdings, data, target = null, date = null, flip = false }) {
-  const out = [];
+  const out = [], ask = askText(data);
+  if (ask) out.push({ key: "cash-ask", to: "/money", text: ask });
   // 設了線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
   const list = data ? lines(wealth(holdings, data), data.lines) : [], waits = list.filter((l) => l.state === "wait" && l.limit != null);
   if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });

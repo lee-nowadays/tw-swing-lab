@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { bankProblem, crash, isOld, lineMeans, lines, linesText, missingText, parseMonth, parts, pctText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
+import { askText, bankProblem, crash, isOld, lineMeans, lines, linesText, missingText, parseMonth, parts, pctText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
 const H = [
@@ -107,9 +107,11 @@ test("現金夠把信貸全部還清：不用比幾個月", () => {
 test("金額是舊的：超過一個月，或之後又記過買賣", () => {
   assert.equal(staleText(D, "2026-02-05"), "");
   assert.match(staleText(D, "2026-02-06"), /有現金還是 (2026\/)?1\/5 填的；有信貸還是 (2026\/)?1\/5 填的，之後還掉的沒扣/);
-  assert.match(staleText({ ...D, last_trade: "2026-01-10" }, "2026-01-11"), /1\/10 記過買賣，現金還是 (2026\/)?1\/5 填的/);
-  assert.equal(staleText({ ...D, last_trade: "2026-01-05" }, "2026-01-11"), "");
-  assert.equal(staleText({ cash: [], loans: [], last_trade: "2026-01-10" }, "2026-01-11"), "");
+  const ask = (stocks) => ({ ...D, lines: {}, unsettled: { day: "2026-01-05", stocks, upto: "x" } });
+  assert.match(askText(ask(["0050", "2330"])), /1\/5 記過 0050、2330 的買賣，現金跟著改了嗎？/);
+  assert.match(askText(ask(["1", "2", "3", "4"])), /1、2、3 等 4 檔/);
+  assert.equal(askText({ ...D, unsettled: null }), "");
+  assert.equal(warnings({ holdings: H, data: ask(["0050"]), target: "00631L" })[0].key, "cash-ask"); // 同一天記的也要問，排最前面
 });
 
 test("一樣的內容：順序、空白不算；大到沒意義的百分比不寫一長串", () => {

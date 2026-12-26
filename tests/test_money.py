@@ -1,11 +1,12 @@
 """資產頁：現金、信貸、風險線存讀，和不進公開的備份。金額都是編的。"""
 
 import json
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
-from twswing.web import api, backup, db
+from twswing.web import api, backup, db, money
 
 ON = "2026-01-05"
 CASH = {"bank": "甲銀行", "ccy": "TWD", "amount": 100000, "on": ON}
@@ -89,3 +90,56 @@ def test_buying_a_new_stock_counts_as_a_trade(c):
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
     c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 1, "bought_on": "2026-02-01", "bought": True})
     assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
+
+
+def ask(c):
+    return c.get("/api/money").json()["unsettled"]
+
+
+def today():
+    return datetime.now(api.TAIPEI).date().isoformat()
+
+
+def test_asks_about_cash_after_trades_the_same_day(c):
+    """早上填好現金、同一天記買賣：要問現金改了沒。改別家銀行不算數，要自己說改好了。"""
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2026-01-02"}).json()["id"]
+    x = c.put("/api/money", json={"cash": [{**CASH, "on": today()}], "loans": [], "rev": 0}).json()
+    assert x["unsettled"] is None and ask(c) is None  # 第一次填的就是現在的數字；本來就有的持股不問
+    assert c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": today(), "shares": 10, "price": 60}).status_code == 200
+    first = ask(c)
+    assert first["day"] == today() and first["stocks"] == ["0050"]
+    x = c.put("/api/money", json={"cash": [{**CASH, "on": today()}, {**CASH, "bank": "乙銀行", "on": today()}], "loans": [], "rev": 1}).json()
+    assert x["unsettled"] == first
+    assert c.post(f"/api/holdings/{hid}/sell", json={"shares": 5, "price": 70, "sold_on": today()}).status_code == 200
+    assert c.post("/api/money/settled", json={"upto": first["upto"]}).json()["unsettled"]["upto"] > first["upto"]  # 中間又記的那筆還要問
+    assert c.post("/api/money/settled", json={"upto": ask(c)["upto"]}).json()["unsettled"] is None
+    assert c.get("/api/money").json()["rev"] == 2 and c.get("/api/money").json()["cash"][1]["bank"] == "乙銀行"
+
+
+def test_asks_for_new_stock_and_forgets_when_removed(c):
+    c.put("/api/money", json={"cash": [{**CASH, "on": today()}], "rev": 0})
+    hid = c.post("/api/holdings", json={"stock_id": "2330", "shares": 1, "cost": 1000, "bought_on": today(), "bought": True}).json()["id"]
+    assert ask(c)["stocks"] == ["2330"]
+    c.delete(f"/api/holdings/{hid}")
+    assert ask(c) is None
+
+
+def test_old_trades_and_no_cash_are_not_asked(c):
+    hid = c.post("/api/holdings", json={"stock_id": "0050", "shares": 100, "cost": 50, "bought_on": "2025-01-02"}).json()["id"]
+    buy = {"kind": "buy", "shares": 10, "price": 60}
+    c.post(f"/api/holdings/{hid}/entries", json={**buy, "date": "2025-12-01"})
+    assert ask(c) is None  # 還沒填現金
+    c.put("/api/money", json={"cash": [CASH], "rev": 0})
+    c.post(f"/api/holdings/{hid}/entries", json={**buy, "date": "2025-12-05"})  # 補登填現金之前買的
+    assert ask(c) is None
+    c.post(f"/api/holdings/{hid}/entries", json={**buy, "date": ON})
+    assert ask(c)["day"] == ON
+    x = c.put("/api/money", json={"cash": [CASH], "rev": 1, "settled": ask(c)["upto"]}).json()
+    assert x["unsettled"] is None and "settled" not in x
+
+
+def test_undo_keeps_other_questions(c):
+    c.put("/api/money", json={"cash": [{**CASH, "on": today()}], "rev": 0})
+    c.post("/api/holdings", json={"stock_id": "2330", "shares": 1, "cost": 1000, "bought_on": today(), "bought": True})
+    money.set_last_buy(api._engine, "2026-01-01")
+    assert money.last_buy(api._engine) == "2026-01-01" and ask(c)["stocks"] == ["2330"]

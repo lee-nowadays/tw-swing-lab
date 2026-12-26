@@ -530,7 +530,7 @@ def add_holding(body: NewHoldingIn):
     with e.begin() as conn:
         res = conn.execute(db.holdings.insert().values(**body.normalized(), created_at=datetime.now(timezone.utc)))
     if body.bought:
-        money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat())
+        money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat(), body.normalized()["stock_id"], res.inserted_primary_key[0])
     return {"id": res.inserted_primary_key[0]}
 
 
@@ -1005,6 +1005,17 @@ def write_money(body: money.MoneyIn):
         return money.write(engine(), body)
     except money.Stale:
         raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。最新的已經讀進來，看一下再按一次存") from None
+
+
+class SettledIn(BaseModel):
+    upto: datetime
+
+
+@app.post("/api/money/settled", dependencies=[Depends(check_key)])
+def settle_money(body: SettledIn):
+    """按了「現金改好了」。金額不動，也不會跳一版。"""
+    money.settle(engine(), body.upto)
+    return read_money()
 
 
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])

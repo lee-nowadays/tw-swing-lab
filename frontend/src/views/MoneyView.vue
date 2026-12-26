@@ -8,7 +8,8 @@
   <div v-else class="mk wealth">
     <!-- 一打開先看到結果：風險線、規則、金額是不是舊的。沒事也寫一行，不然分不出是沒事還是沒比 -->
     <section class="card now" aria-label="現在的狀態">
-      <p v-for="x in alerts" :key="x.key" class="warn"><b>{{ x.text }}</b></p>
+      <template v-for="x in alerts" :key="x.key"><p class="warn"><b>{{ x.text }}</b></p>
+        <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
       <p v-if="!lineAlert"><span>{{ linesText(checks) }}</span></p>
       <p v-if="rule.state !== 'off'"><span>{{ rule.text }}</span></p>
       <p v-if="stale" class="warn"><span>{{ stale }}</span></p>
@@ -109,7 +110,7 @@ import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
-import { getMoney, saveMoney } from "../moneystore.js";
+import { getMoney, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
 import { DROPS, crash, isOld, lineMeans, lines, linesText, missingText, monthText, parts, pctText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
 
@@ -188,6 +189,13 @@ const saveRow = (x) => change((list, i) => {
 });
 async function removeRow() {
   if (await ask(dialog, `刪掉 ${edit.value.row.bank} 這一筆？`, { yes: "刪掉", danger: true })) change((list, i) => list.splice(i, 1));
+}
+// 買賣的錢已經反映在現金裡了：不再問
+const asking = ref(false), askErr = ref("");
+async function settled() {
+  asking.value = true; askErr.value = "";
+  try { data.value = await settleCash(data.value.unsettled); } catch (e) { askErr.value = e.message; }
+  asking.value = false;
 }
 async function none(kind) { const bad = await put({ [kind]: [] }); fillErr.value = bad; }
 async function saveLines() {
