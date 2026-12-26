@@ -189,9 +189,12 @@ def find_stock(conn, said: str, rows: list[dict]) -> tuple[str, str | None]:
     只有一部分像的，手上剛好只有一檔才用，而且一定要說出來；不只一檔就問，不猜。"""
     q = flat(said)
     mine = {r["stock_id"]: name_of(conn, r["stock_id"]) for r in rows}
-    if q in mine or known(conn, q):
+    if q in mine:
         return q, None
-    found = site().search_stocks(q)
+    if known(conn, q):  # GIS 是美股，也可能是手上的 GIS-業成
+        also = [f"{k} {n}" for k, n in mine.items() if q in flat(n)]
+        return q, f"你手上的 {'、'.join(also)} 名字裡也有「{said.strip()}」" if also else None
+    found = site().search_stocks(q) or site().search_stocks(said)  # 存的名字有空白、寫「臺」的
     same = list(dict.fromkeys([k for k, n in mine.items() if flat(n) == q] + [x["stock_id"] for x in found if flat(x["name"] or "") == q]))
     if len(same) == 1:
         return same[0], None
@@ -271,10 +274,17 @@ def recorded(conn, c: Change, sid: str, row: dict | None) -> bool:
 
 
 def alike(conn, c: Change, row: dict) -> str | None:
-    """很像但不完全一樣的：網站上先登記過（均價含手續費、日期沒填或差幾天），又講一次。只提醒，不擋。"""
+    """很像但不完全一樣的：網站上先記過（均價含手續費、日期沒填或差幾天），又講一次。只提醒，不擋。"""
+    t = db.trades.c
+    if c.kind == "buy":
+        had = buys(conn, row)
+    elif c.kind == "sell":
+        had = conn.execute(select(t.sold_on, t.shares, t.price).where(t.stock_id == row["stock_id"])).all()
+    else:
+        had = [(x["date"], x["shares"], None) for x in site().entry_rows(conn, row["id"]) if x["kind"] == c.kind]
     day = date.fromisoformat(c.date)
     week = {(day + timedelta(days=k)).isoformat() for k in range(-7, 8)}
-    for d, n, px in buys(conn, row):
+    for d, n, px in had:
         near = not d or str(d)[:10] in week
         if near and n == c.shares and (px is None or abs(px / c.price - 1) <= 0.01):
             return f"已經有一筆很像的（{str(d)[:10] if d else '沒填日期'}，{n:,} 股{f'，每股 {num(px)}' if px else ''}），看一下是不是同一筆"
@@ -321,6 +331,8 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     before = view(conn, hid)
     if row and hid in api.split_due(api.engine()) and c.kind != "match":
         notes.append("這一檔有分割或減資還沒登記，股數可能是舊的")
+    if row and not c.again and c.kind in ("buy", "sell", "stock_dividend"):
+        notes.append(alike(conn, c, row))
     lots = f"（{c.shares // 1000:,} 張）" if c.shares and not db.is_us(sid) and c.shares % 1000 == 0 else ""
 
     if c.kind in ("buy", "sell"):
@@ -329,8 +341,6 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
         notes += [price_note(conn, sid, c.date, c.price), day_note(sid, c.date)]
         if c.kind == "buy" and row and c.shares >= 10 * row["shares"]:
             notes.append(f"這次買的是原本 {row['shares']:,} 股的 10 倍以上，看一下是張還是股")
-        if c.kind == "buy" and row and not c.again:
-            notes.append(alike(conn, c, row))
     if c.kind == "buy" and row:
         api.add_entry(hid, api.EntryIn(kind="buy", date=c.date, shares=c.shares, price=c.price))
     elif c.kind in ("buy", "have"):  # 新的一檔：和網站「記一筆」一樣直接登記
@@ -413,9 +423,13 @@ def do_money(conn, c: Change) -> tuple[dict, dict]:
     now = lock_money(conn)
     field = "cash" if c.kind == "cash" else "loans"
     rows = list(now[field] or [])
+    if c.kind == "cash" and c.new:
+        c.ccy = c.ccy or "TWD"
     i = find_bank(rows, c)
     old = rows[i] if i is not None else None
     notes: list[str] = []
+    if old and old.get("ccy") == "USD" and c.ccy is None:
+        notes.append(f"沒說是台幣還是美元，對到的是 {old['bank']} 的美元現金")
     if old and bank_key(old["bank"]) != bank_key(c.bank):
         notes.append(f"你說的是「{c.bank.strip()}」，對到的是「{old['bank']}」")
     if old is None and c.remove:
@@ -470,7 +484,7 @@ def do_money(conn, c: Change) -> tuple[dict, dict]:
     stored = None if new is None else kept[-1 if i is None else i]
     c.new = c.new if old is None else None
     return item(c, what, brief, before, after, notes), {"field": field, "before": old, "after": stored, "at": len(rows) - 1 if i is None else i,
-                                                       "unset": now[field] is None}
+                                                       "none": now[field] == []}
 
 
 def done_today(conn) -> list[dict]:
@@ -498,7 +512,7 @@ def stock_state(conn, sids: list[str]) -> dict:
 
 def sales(conn, ids: list[int]) -> list[dict]:
     t = db.trades
-    return plain(conn.execute(select(t).where(t.c.id.in_(ids)).order_by(t.c.id)).mappings().all())
+    return plain(conn.execute(select(t).where(t.c.id.in_(ids)).order_by(t.c.id).with_for_update()).mappings().all())
 
 
 def same_rows(a: list[dict], b: list[dict]) -> bool:
@@ -517,9 +531,10 @@ CHANGED = "之後又在別的地方改過，直接復原會把後來改的蓋掉
 
 
 def undo_stocks(conn, s: dict) -> None:
+    sold = sales(conn, [t["id"] for t in s["sales"]])  # 先鎖賣出紀錄再鎖持倉，和網站刪賣出紀錄同一個順序
     now = stock_state(conn, s["ids"])
     if not (same_rows(now["holdings"], s["after"]["holdings"]) and same_rows(now["entries"], s["after"]["entries"])
-            and same_rows(sales(conn, [t["id"] for t in s["sales"]]), s["sales"])):
+            and same_rows(sold, s["sales"])):
         raise bad(f"{'、'.join(s['ids'])} {CHANGED}", 409)
     hids = [r["id"] for r in now["holdings"]]
     conn.execute(delete(db.holding_entries).where(db.holding_entries.c.holding_id.in_(hids)))
@@ -541,13 +556,14 @@ def undo_money(conn, m: dict) -> None:
         if not hit:
             raise bad(f"{m['after']['bank']} {CHANGED}", 409)
         rows[hit[0]:hit[0] + 1] = [m["before"]] if m["before"] else []
-    save_money(conn, now, m["field"], None if m["unset"] and not rows else rows)  # 原本是「還沒填」就回到沒填，不是「沒有」
+    save_money(conn, now, m["field"], rows or ([] if m["none"] else None))  # 一家都不剩：本來就說「沒有」的才是「沒有」，不然回到「還沒填」
 
 
 def undo_last_buy(conn, was: str, then: str) -> None:
     """買新的一檔時記的「最近買進日」（資產頁提醒現金沒改用的）：後來沒有別的買進才放回去。"""
     e = Tx(conn)
-    if was != then and money.last_buy(e) == then:
+    other = conn.execute(select(db.holdings.c.id).where(db.holdings.c.bought_on == then).limit(1)).first()
+    if was != then and money.last_buy(e) == then and not other:
         db.set_kv(e, money.BUY_KEY, {"day": was})
 
 
@@ -589,7 +605,8 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
     each(do)
     new = conn.execute(select(db.trades.c.id).where(db.trades.c.id > top, db.trades.c.stock_id.in_(sids))).scalars().all()
     snap = {"stocks": {"ids": sids, "before": before, "after": stock_state(conn, sids), "sales": sales(conn, new)} if sids else None,
-            "money": moneys, "last_buy": [bought, money.last_buy(Tx(conn))]}
+            "money": moneys, "last_buy": [bought, money.last_buy(Tx(conn))],
+            "chart": next((d for d in money.log(Tx(conn)) if d["day"] == today()), None)}  # 今天那筆總數：還是用寫之前的數字算的
     return {"changes": [c.model_dump(exclude_none=True) for c in todo]}, shown, snap
 
 
@@ -615,8 +632,10 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     if wrong and any(x["before"] is None or x["after"] is None or {k: v for k, v in x["before"].items() if k in TOTALS} != {k: v for k, v in x["after"].items() if k in TOTALS}
                      for x in shown):
         money.forget_since(Tx(conn), since)
-        if wrong != [today()]:  # 只有今天的話，下次打開網站就會重記，不用說
-            shown[0]["warnings"].append(f"淨資產變化圖從 {since} 起的 {len(wrong)} 筆是用這筆記錯的數字算的，會一起拿掉，拿掉就找不回來")
+        if good := r["snap"]["chart"]:  # 寫之前就記好的那筆是對的，放回去
+            money.note_day(Tx(conn), good["day"], money.DayIn(**good, rev=money.saved(Tx(conn))["rev"]))
+        if gone := [d for d in wrong if d != today() and not (good and d == good["day"])]:  # 今天的下次打開網站就會重記，不用說
+            shown[0]["warnings"].append(f"淨資產變化圖從 {gone[0]} 起的 {len(gone)} 筆，是用這筆還沒復原的數字算的，會一起拿掉，拿掉就找不回來")
     return {"undo": target}, shown, None
 
 
