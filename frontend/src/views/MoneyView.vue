@@ -50,8 +50,8 @@
     <p class="muted foot">自己填，不連銀行，也不用填帳號。金額只存在這個要登入的網站，沒有放進每天的備份。</p>
 
     <div class="tiles">
-      <div class="tile"><div class="k">實際曝險</div><div class="v">{{ w.ratio == null ? "—" : `${N(w.ratio * 100, 0)}%` }}</div>
-        <div class="d">{{ w.net > 0 ? `占淨資產。` : "負債比資產多，算不出占幾 %。" }}漲跌等於押了 {{ moneyIn(w.exposure) }}{{ levered.length ? `，${levered.join("、")}` : "" }}</div></div>
+      <div class="tile"><div class="k">實際曝險（跟淨資產比）</div><div class="v">{{ w.ratio == null ? "—" : `${N(w.ratio * 100, 0)}%` }}</div>
+        <div class="d">{{ w.net > 0 ? "" : "負債比資產多，算不出幾 %。" }}等於有 {{ moneyIn(w.exposure) }} 跟著大盤漲跌{{ levered.length ? `（${levered.join("、")}）` : "" }}</div></div>
       <div class="tile"><div class="k">現金夠付幾個月信貸</div><div class="v">{{ !w.owes ? "—" : w.months == null ? "—" : `${N(w.months, 1)} 個月` }}</div>
         <div class="d">{{ !w.loansKnown ? "先填信貸" : !w.owes ? "沒有信貸" : !w.cashKnown ? "先填現金" : w.months == null ? `${w.noMonthly.join("、")} 沒填每月還多少` : "只算還信貸，沒算生活費" }}</div></div>
     </div>
