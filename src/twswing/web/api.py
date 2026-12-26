@@ -306,6 +306,15 @@ class HoldingIn(BaseModel):
         return d
 
 
+class NewHoldingIn(HoldingIn):
+    bought: bool = False  # 剛買的（「買了」），不是把券商原本就有的登記進來
+
+    def normalized(self) -> dict:
+        d = super().normalized()
+        del d["bought"]
+        return d
+
+
 def recent_bars(e, stock_ids: list[str], days: int = 120) -> pd.DataFrame:
     if not stock_ids:
         return pd.DataFrame(), pd.DataFrame()
@@ -522,10 +531,12 @@ def list_holdings():
 
 
 @app.post("/api/holdings", dependencies=[Depends(check_key)])
-def add_holding(body: HoldingIn):
+def add_holding(body: NewHoldingIn):
     e = engine()
     with e.begin() as conn:
         res = conn.execute(db.holdings.insert().values(**body.normalized(), created_at=datetime.now(timezone.utc)))
+    if body.bought:
+        money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat())
     return {"id": res.inserted_primary_key[0]}
 
 
@@ -999,7 +1010,7 @@ def write_money(body: money.MoneyIn):
     try:
         return money.write(engine(), body)
     except money.Stale:
-        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。已經換成最新的，請再改一次") from None
+        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。最新的已經讀進來，看一下再按一次存") from None
 
 
 @app.delete("/api/holdings/{hid}", dependencies=[Depends(check_key)])

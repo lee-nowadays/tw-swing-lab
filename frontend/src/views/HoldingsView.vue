@@ -27,7 +27,7 @@
                 <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
                 <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
               </template>
-              <p class="muted">用 {{ shortDay(both.date) }} 的匯率，1 美元換 {{ both.rate.toFixed(2) }} 台幣。只算登記的持股，沒算現金{{ both.missing.length ? `；${both.missing.join("、")} 缺價未計` : "" }}。</p>
+              <p class="muted">用 {{ shortDay(both.date) }} 的匯率，1 美元換 {{ both.rate.toFixed(2) }} 台幣。只算登記的持股，現金和信貸在<RouterLink to="/money">資產</RouterLink>{{ both.missing.length ? `；${both.missing.join("、")} 缺價未計` : "" }}。</p>
               <p class="muted">美股的台幣賺賠沒有列：要知道當初換匯的匯率才算得準，網站沒有記。</p>
             </template>
             <p v-else class="muted">讀不到美元匯率，台股和美股先不加在一起。</p>

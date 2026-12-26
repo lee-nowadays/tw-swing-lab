@@ -23,7 +23,7 @@
         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
           <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
         <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ expo.times == null ? "—" : `${N(expo.times, 2)} 倍` }}</div>
-          <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）</template></div></div>
+          <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）。只看台股，沒扣信貸；全部一起看在<RouterLink to="/money">資產</RouterLink></template></div></div>
         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
           <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(volW) }}</div></div>
         <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? P(top3) : "—" }}</div>

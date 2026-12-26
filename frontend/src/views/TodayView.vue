@@ -134,7 +134,7 @@
       <div v-if="exposure" class="riskbox">
         <strong>風險總覽（台股，照你登記的持股算）</strong>
         <p class="plan">手上市值約 NT${{ money(exposure.value) }}，等於押了 NT${{ money(exposure.beta) }} 的大盤（槓桿 ETF 像 00631L 算兩倍）<template v-if="exposure.ratio">，是本金的 {{ (exposure.ratio * 100).toFixed(0) }}%</template>。</p>
-        <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍，連續大跌時會少得比這更多。</p>
+        <p class="plan">加權指數如果再跌 10%，帳面大約少 NT${{ money(exposure.beta * 0.1) }}；如果像 2022 年那樣從高點跌掉大約三成，大約少 NT${{ money(exposure.beta * 0.32) }}。00631L 是每天兩倍：一路跌會比這裡少一點，來回震盪可能比這裡多。</p>
         <p v-if="exposure.unreal != null || exposure.realized != null" class="plan"><template v-if="exposure.unreal != null">還沒賣的 <span :class="sign(exposure.unreal)">{{ exposure.unreal >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.unreal)) }}</span></template><template v-if="exposure.realized != null">{{ exposure.unreal != null ? "；" : "" }}已經賣掉的合計 <span :class="sign(exposure.realized)">{{ exposure.realized >= 0 ? "賺" : "賠" }} NT${{ money(Math.abs(exposure.realized)) }}</span></template>（已扣費用）。</p>
       </div>
       <!-- 回測配法的跌幅：是網站假設的配法，不是你手上的持股（獨立審查 b/e-1：以前和上面那段放在一起，看起來互相矛盾） -->
@@ -204,7 +204,7 @@ import { useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
-import { api, getToday, money, pct, price, sign } from "../api.js";
+import { api, getToday, live, money, pct, price, sign } from "../api.js";
 import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
 import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
@@ -234,6 +234,7 @@ const open = ref("");
 const trades = ref(null); // 還沒讀到是 null
 const tradesFailed = ref("");
 const forwardNeeds = ref(0);
+const mineFailed = ref(false);
 const mine = ref(null); // 資產頁填的現金、信貸、風險線；讀不到就只比規則
 
 // 本金存在網站上（settings.js），換裝置也一樣；只用來算風險那幾句
@@ -267,7 +268,7 @@ async function load(fresh = false) {
   loadedAt = Date.now();
   loading.value = false;
   // 前瞻檢查碰到條件、等你決定的件數（讀不到就當 0，不影響這頁）
-  getMoney(fresh).then((m) => { mine.value = m; }).catch(() => {});
+  getMoney(fresh).then((m) => { mine.value = m; mineFailed.value = false; }).catch(() => { mineFailed.value = true; });
   getForward(fresh).then((f) => (forwardNeeds.value = f?.needs_user || 0)).catch(() => {});
 }
 // 手機分頁常常開著好幾天：回到這頁時超過 30 分鐘就重抓，過期警告才會跟著更新
@@ -291,6 +292,7 @@ const banners = computed(() => {
     out.push(twUpdateLine({ date: d.date, expected: d.expected, failedAt: twFailed.value || "", failedText: twFailed.value ? timeOf(twFailed.value) : "" })
       + (cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""));
   }
+  if (mineFailed.value) out.push("讀不到你填的現金和信貸，風險線這次沒比：過幾分鐘重新整理。");
   if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），已經賣掉的合計先不算，過幾分鐘重新整理。`);
   return out;
 });
@@ -323,6 +325,7 @@ function markRegistered() {
 const todo = computed(() => todayTodo({
   ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, legacyNote: planNow.value.legacyNote,
   forwardNeeds: forwardNeeds.value, paused: !!data.value?.notice, stale: twStale.value,
+  riskUnread: mineFailed.value || (!mine.value && live.waking), // 後端在睡、還沒讀到金額：也不能先說沒事
   mine: [...holdingTodos(twHold.value), ...riskTodos(holdings.value, mine.value, data.value)], // 美股的列在美股那一邊（UsToday），這裡只說有幾件
 }));
 

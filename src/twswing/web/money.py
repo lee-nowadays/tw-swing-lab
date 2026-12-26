@@ -11,12 +11,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, select
 
 from twswing.data import us_universe as uni
 from twswing.web import db, us_pages
 
 KEY = "money"
+BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天（只有日期；那條路不會寫買進明細）
 MAX = 1e12
+# 選股表沒收、但你可能登記的美股槓桿、反向 ETF：一天漲跌是指數的幾倍（名目倍數）
+MORE_LEV = {"SPXL": 3, "TNA": 3, "TECL": 3, "FAS": 3, "LABU": 3, "NVDL": 2, "TSLL": 2, "QID": -2, "SDS": -2, "PSQ": -1, "SH": -1,
+            "SPXU": -3, "SPXS": -3, "TZA": -3, "SOXS": -3, "TECS": -3, "FAZ": -3, "LABD": -3}
 
 
 def _name(v: str) -> str:
@@ -75,8 +80,25 @@ def saved(e) -> dict:
 
 def read(e, held: list[str]) -> dict:
     """填的內容，加上算總額要用的：美元匯率、登記的美股裡有哪幾檔是槓桿 ETF。"""
-    lev = {s: uni.ETFS[s][2] for s in held if s in uni.ETFS and uni.ETFS[s][2] not in (None, 1)}
-    return {**saved(e), "fx": us_pages.fx(e), "lev": lev}
+    lev = {s: n for s in held if (n := uni.ETFS[s][2] if s in uni.ETFS else MORE_LEV.get(s)) not in (None, 1)}
+    return {**saved(e), "fx": us_pages.fx(e), "lev": lev, "last_trade": last_trade(e)}
+
+
+def last_trade(e) -> str | None:
+    """最近一次記買賣是哪一天：現金填的日子比它早，就要提醒現金可能不對了。"""
+    h, t = db.holding_entries.c, db.trades.c
+    with e.connect() as conn:
+        days = [conn.execute(select(func.max(h.date)).where(h.kind.in_(("buy", "sell")))).scalar(), conn.execute(select(func.max(t.sold_on))).scalar()]
+    days.append(last_buy(e))
+    return max((str(d)[:10] for d in days if d), default=None)
+
+
+def note_buy(e, day: str) -> None:
+    db.set_kv(e, BUY_KEY, {"day": max(str(day)[:10], last_buy(e))})  # 包成物件：kv 直接存一個字串，讀回來會壞
+
+
+def last_buy(e) -> str:
+    return (db.get_kv(e, BUY_KEY, None) or {}).get("day") or ""
 
 
 def write(e, body: MoneyIn) -> dict:
