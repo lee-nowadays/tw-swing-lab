@@ -593,6 +593,10 @@ def undo_last_buy(conn, was: str, then: str) -> None:
     """買新的一檔時記的「最近買進日」（資產頁提醒現金沒改用的）：後來沒有別的買進才放回去。
     還有別檔是同一天買的就留著：分不出那檔是買的還是本來就有的，寧可多提醒一次。"""
     e = Tx(conn)
+    x = db.get_kv(e, money.BUY_KEY, None) or {}
+    if x.get("buys"):  # 復原掉的那一檔不用再問現金
+        have = set(conn.execute(select(db.holdings.c.id)).scalars())
+        db.set_kv(e, money.BUY_KEY, {**x, "buys": [b for b in x["buys"] if b["hid"] in have]})
     other = conn.execute(select(db.holdings.c.id).where(db.holdings.c.bought_on == then).limit(1)).first()
     if was != then and money.last_buy(e) == then and not other:
         money.set_last_buy(e, was)
@@ -661,6 +665,8 @@ def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> lis
         if kinds & {"buy", "sell"}:
             note("這一份沒有改現金，淨資產會先不準。寫進去之後，資產頁會問到你把現金改好為止")
         return []
+    if was:
+        shown[-1]["asking"] = was["upto"]  # 按的時候還在問的要是同一批：中間又在網站上記了別的買賣，就不寫
     if was and not any(c.paid for c in todo):
         if money.unsettled(e):
             note(f"資產頁還在問 {names(was)} 之前的買賣現金改了沒，這一份沒有算到，寫完還是會問")
@@ -730,7 +736,7 @@ def allow(shown: list[dict], areas: list[str]) -> None:
 
 
 def out(shown: list[dict]) -> list[dict]:
-    return [{k: v for k, v in x.items() if k not in ("kind", "brief") and (k != "warnings" or v)} for x in shown]
+    return [{k: v for k, v in x.items() if k not in ("kind", "brief", "asking") and (k != "warnings" or v)} for x in shown]
 
 
 def ask_cash(conn, changes: list[dict], left: list[str], areas: list[str]) -> dict | None:
@@ -867,7 +873,7 @@ def confirm(body: PressIn):
         if not fresh(r["at"]):
             raise bad(f"超過 {CODE_MINUTES} 分鐘了，沒有寫。要記就再說一次", 409)
         _, shown, snap = run(conn, r["job"])
-        seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized", "warnings")} for x in rows]  # noqa: E731
+        seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized", "asking")} for x in rows]  # noqa: E731
         if seen(shown) != seen(r["shown"]):
             raise bad("準備好之後，網站上的數字又變了，這次沒有寫。跟 Claude 再說一次", 409)
         conn.execute(update(voice_changes).where(v.id == r["id"]).values(status="done", done_at=time.time(), snap=snap))
