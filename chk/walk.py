@@ -163,7 +163,7 @@ with sync_playwright() as pw:
         go(p, "/today"); say("已到你設的停損價 105" in text(p), "今天頁提醒到停損價"); undo(r); say(H("0050")["stop"] is None, "停損復原")
         go(p, "/screen"); shot(p, "21-screen", False); L = lambda: A("GET", "/watchlists").json()["lists"]; l0 = L(); p.evaluate("window.__w = 1"); p.locator('a[href="/screen"], a').first
         r = prep({"kind": "watch", "stock": "00631L"}); wake(); t = card(); say("加到自選股" in t and "沒有 → 有" in t, "自選卡片", t.replace("\n", " / ")); yes(); say("00631L" in L()[0]["ids"], "自選寫好", L()); go(p, "/stock/00631L"); shot(p, "22-watch", False); say("★" in text(p) or "已在" in text(p) or "自選" in text(p), "個股頁看得到自選"); undo(r); say(L() == l0, "自選復原", L())
-        h = H("0050"); go(p, "/holdings"); r = prep({"kind": "split", "stock": "0050", "ratio": 4, "date": "2026-12-24"}); wake(); t = card(); shot(p, "23-split", False); say(f"{h['shares']:,} → {h['shares'] * 4:,}" in t and "一股變 4 股" in t and "跟" in t, "分割卡片", t.replace("\n", " / ")); yes(); x = H("0050"); say(x["shares"] == h["shares"] * 4 and abs(x["cost"] * 4 - h["cost"]) < .01, "分割寫好：股數乘 4、均價除 4", (h["shares"], h["cost"], x["shares"], x["cost"])); undo(r); x = H("0050"); say((x["shares"], x["cost"]) == (h["shares"], h["cost"]), "分割復原")
+        A("POST", "/holdings", json={"stock_id": "00675L", "shares": 300, "cost": 40, "bought_on": "2026-06-01"}); h = H("00675L"); go(p, "/holdings"); r = prep({"kind": "split", "stock": "00675L", "ratio": 4, "date": "2026-12-24"}); wake(); t = card(); shot(p, "23-split", False); say(f"{h['shares']:,} → {h['shares'] * 4:,}" in t and "一股變 4 股" in t and "跟" in t, "分割卡片", t.replace("\n", " / ")); yes(); x = H("00675L"); say(x["shares"] == h["shares"] * 4 and abs(x["cost"] * 4 - h["cost"]) < .01, "分割寫好：股數乘 4、均價除 4", (h["shares"], h["cost"], x["shares"], x["cost"])); undo(r); x = H("00675L"); say((x["shares"], x["cost"]) == (h["shares"], h["cost"]), "分割復原"); A("DELETE", f"/holdings/{x['id']}")
         v = H("VOO"); r = prep({"kind": "transfer_in", "stock": "VOO", "shares": 5}); wake(); t = card(); shot(p, "24-transfer", False); say("先算不出來" in t, "轉入沒均價：卡片有講", t.replace("\n", " / ")); yes(); x = H("VOO"); say(x["shares"] == v["shares"] + 5 and x["cost"] is None, "轉入寫好"); go(p, "/holdings"); say("NaN" not in text(p), "均價不知道時持倉頁沒怪字"); go(p, "/money"); say("NaN" not in text(p), "資產頁也沒有"); undo(r); x = H("VOO"); say((x["shares"], x["cost"]) == (v["shares"], v["cost"]), "轉入復原")
         for q in ("stock?q=0050", "us", "paper", "sold", "worth"): r = A("GET", "/look/" + q); say(r.ok, "查 " + q, r.text[:160])
     @step("負的、缺價")
@@ -187,6 +187,30 @@ with sync_playwright() as pw:
             p.get_by_role("button", name="一次更新金額").first.click(); p.wait_for_timeout(600); p.get_by_role("button", name="全部存成今天的").click(); p.wait_for_timeout(1500); say("現金跟著改了嗎" not in text(p) and A("GET", "/money").json()["unsettled"] is None, "一次更新全部存好：就不再問")
         else: p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200)
         A("DELETE", f"/trades/{A('GET', '/trades').json()[0]['id']}")
+    @step("分割順序")
+    def _():
+        import datetime as dt
+        from twswing.web import db
+        e = db.get_engine(os.environ["DATABASE_URL"]); D = "2026-12-15"; day = [d.strftime("%Y-%m-%d") for d in __import__("pandas").bdate_range("2026-05-25", "2026-12-24")]
+        def stock(i, act=True):
+            db.upsert(e, db.stocks, [{"stock_id": i, "name": "假分割" + i[-1], "market": "twse"}]); db.upsert(e, db.prices, [{"stock_id": i, "date": d, "open": x, "high": x, "low": x, "close": x, "volume": 1000} for d in day for x in [100. if d < D else 25.]])
+            h = A("POST", "/holdings", json={"stock_id": i, "shares": 300, "cost": 100, "bought_on": "2026-06-01"}).json()["id"]
+            with e.begin() as k: k.execute(db.holdings.update().where(db.holdings.c.id == h).values(created_at=dt.datetime(2026, 6, 2)))
+            if act: known(i)
+            return h
+        known = lambda i: db.upsert(e, db.corporate_actions, [{"stock_id": i, "date": D, "kind": "split", "before_price": 100., "after_price": 25.}])
+        S = lambda i: next((x["shares"], x["cost"]) for x in A("GET", "/holdings").json() if x["stock_id"] == i); T = lambda: A("GET", "/trades").json()
+        k = ctx(); q = page(k)
+        def form(kind, i): go(q, "/holdings"); q.get_by_role("button", name="記一筆").last.click(); q.wait_for_timeout(400); x = q.get_by_role("button", name=re.compile("^其他")); x.count() and kind not in ("買了", "賣了") and x.first.click(); q.get_by_role("button", name=re.compile("^" + kind)).first.click(); q.wait_for_timeout(500); q.locator(".rec .pick", has_text=i).first.click(); q.wait_for_timeout(1200)
+        date = lambda d: (q.get_by_label("日期", exact=True).last.fill(d.replace("-", "")), q.wait_for_timeout(300)); keep = lambda: (q.get_by_role("button", name="記下來", exact=True).click(), q.wait_for_timeout(1500)); body = lambda: q.inner_text("body")
+        a = stock("8881"); form("賣了", "8881"); fill(q, "賣了幾股", 100); fill(q, "成交價", 30); date(D); t = body(); shot(q, "30-sell-first", False); say("先記「分割」" in t and "再記賣出" in t, "沒登記分割就記賣出：先說", t[-420:].replace("\n", " / ")); n = len(T()); keep(); say(len(T()) == n and S("8881") == (300, 100), "硬按也沒寫進去", S("8881"))
+        form("分割", "8881"); fill(q, "分割後一共幾股", 1200); date(D); shot(q, "31-split", False); keep(); say(S("8881") == (1200, 25), "記分割：1200@25", S("8881"))
+        form("賣了", "8881"); fill(q, "賣了幾股", 100); fill(q, "成交價", 30); date(D); keep(); x = T()[0]; say(S("8881") == (1100, 25) and x["stock_id"] == "8881" and abs(x["pnl"] - 486.3) < .1, "再記賣出：1100@25、賺 486", (S("8881"), x["pnl"]))
+        form("買了", "8881"); fill(q, "買了幾股", 100); fill(q, "成交價", 100); date("2026-07-01"); t = body(); shot(q, "32-late-buy", False); say("2026/12/15 的分割也照著重算了" in t and "1,500" in t, "補記分割前的買進：存之前看得到 1,500 股", t[-420:].replace("\n", " / ")); keep(); say(S("8881")[0] == 1500 and abs(S("8881")[1] - 25) < .001, "存好：1500@25", S("8881")); q.get_by_role("button", name="復原").first.click(); q.wait_for_timeout(1500); say(S("8881") == (1100, 25), "按復原：回到 1100@25", S("8881"))
+        b = stock("8882", False); A("POST", f"/holdings/{b}/sell", json={"shares": 100, "price": 30, "sold_on": D}); known("8882"); go(q, "/holdings"); t = body(); shot(q, "33-sold-first"); say("賣出比分割先記了，要先刪掉那筆" in t, "先賣後知道分割：持倉頁說先刪那筆", t[:600].replace("\n", " / "))
+        form("分割", "8882"); fill(q, "分割後一共幾股", 800); date(D); t = body(); shot(q, "34-split-late", False); keep(); t = body(); shot(q, "35-split-refused", False); say(S("8882") == (200, 100) and "先到賣出紀錄刪掉那筆" in t, "照樣記分割：擋下來、說怎麼做、沒寫", t[-420:].replace("\n", " / "))
+        w = ctx(1280, 860); z = page(w); go(z, "/today"); shot(z, "36-today"); say("NaN" not in text(z), "今天頁有分割提醒時正常"); w.close(); k.close()
+        for i in (a, b): A("DELETE", f"/holdings/{i}")
     @step("每一頁")
     def _():
         for w, dev in ((390, "phone"), (1280, "desktop")):

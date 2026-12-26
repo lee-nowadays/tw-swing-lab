@@ -13,7 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ver: more, ref: voice-more }
+          - { ver: more, ref: voice-more-with-split-order }
+          - { ver: so, ref: split-order, only: '分割順序,每一頁' }
     services:
       postgres:
         image: postgres:17
@@ -23,6 +24,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:only-for-tests@localhost:5432/postgres
       API_KEY: k
+      ONLY: ${{ matrix.only }}
     steps:
       - uses: actions/checkout@v4
         with: { path: chk }
@@ -62,7 +64,7 @@ jobs:
           for i in $(seq 40); do curl -sf -H "X-Api-Key: k" http://127.0.0.1:8001/api/health > /dev/null && break; sleep 1; done
           python chk/walk.py ${{ matrix.ver }} http://127.0.0.1:8080 http://127.0.0.1:8001; tail -n 20 /tmp/api.log; tail -n 20 /tmp/gate.log
       # 截圖（全是假資料）放在暫時的分支，看完可以刪
-      - if: always()
+      - if: always() && matrix.ver == 'more'
         run: |
           cd site/out && git init -q && git add -A && git -c user.name=check -c user.email=check@users.noreply.github.com commit -qm "獨立檢查截圖（假資料，暫時）"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/check/independent-1226-shots-${{ matrix.ver }}
