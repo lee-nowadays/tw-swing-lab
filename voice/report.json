@@ -1,0 +1,156 @@
+{
+ "res": [
+  [
+   true,
+   "還沒填時",
+   ""
+  ],
+  [
+   true,
+   "淨資產、曝險、大跌、月數和手算一樣",
+   ""
+  ],
+  [
+   true,
+   "保守：上限 100%、超過、多 68,000",
+   ""
+  ],
+  [
+   true,
+   "資料庫存的對",
+   "{'cash': [{'bank': '甲銀行', 'ccy': 'TWD', 'amount': 300000.0, 'on': '2026-12-26'}, {'bank': '乙銀行', 'ccy': 'USD', 'amount': 1000.0, 'on': '2026-12-26'}], 'loans': [{'bank': '丙銀行', 'left': 200000.0, 'rate': 3.0, 'monthly': 5000.0, 'end': '2029-05', 'on': '2026-12-26'}], 'lines': {'exposure_max': None, 'cash_min': None, 'months_min': None}, 'rev': 3, 'fx': {'rate': 32.0, 'date': '2026-12-24'}, 'lev': {"
+  ],
+  [
+   true,
+   "存到一半斷線再按：只多一筆",
+   "1"
+  ],
+  [
+   true,
+   "沒有準備：網站上沒東西",
+   ""
+  ],
+  [
+   false,
+   "卡片寫了原本、改後",
+   "用講的這一份，要寫進去嗎？ /  / 還沒寫。15 分鐘內有效。不是你講的，就按「不要」。 /  / 買進 0050 元大台灣50 100 股，每股 100 元，共 10,000 元，日期 2026-12-24 / 股數 3,000 → 3,100 / 均價 90 → 90.3226 / 甲銀行 的台幣現金減少 10,000，變成 290,000 / 金額 300,000 → 290,000 / 寫進去 / 不要"
+  ],
+  [
+   true,
+   "剛跳出來一秒內按不到",
+   ""
+  ],
+  [
+   true,
+   "沒按之前什麼都沒寫",
+   ""
+  ],
+  [
+   true,
+   "按不要：沒寫",
+   ""
+  ],
+  [
+   false,
+   "連點兩下寫進去：只寫一次",
+   "({'0050': 3100, '00631L': 5000, 'VOO': 10}, [('甲銀行', 290000.0), ('乙銀行', 1000.0), ('丁銀行', 5000.0)])"
+  ],
+  [
+   false,
+   "寫完資產頁自己更新",
+   ""
+  ],
+  [
+   true,
+   "買賣和現金一起講：不再問",
+   ""
+  ],
+  [
+   true,
+   "復原也要按",
+   "要復原這一筆嗎？ /  / 還沒寫。15 分鐘內有效。不是你講的，就按「不要」。 /  / 復原：甲銀行 的台幣現金減少 10,000，變成 290,000 / 金額 290,000 → 300,000 / 復原：買進 0050 元大台灣50 100 股，每股 1"
+  ],
+  [
+   true,
+   "復原回原樣",
+   ""
+  ],
+  [
+   true,
+   "期間網站上改過：不寫、有講",
+   ""
+  ],
+  [
+   true,
+   "過期才按：不寫、有講",
+   ""
+  ],
+  [
+   true,
+   "看著前一份時換成新的：按下去不會寫到新的",
+   ""
+  ],
+  [
+   true,
+   "再跳出來的是新的那份",
+   ""
+  ],
+  [
+   true,
+   "寫到一半斷線：有講",
+   ""
+  ],
+  [
+   true,
+   "再按一次：還是只寫一次",
+   ""
+  ],
+  [
+   true,
+   "只講買進沒講現金：資產頁會問",
+   ""
+  ],
+  [
+   true,
+   "斷線那筆也能復原",
+   ""
+  ],
+  [
+   true,
+   "電腦、美股頁也看得到卡片",
+   ""
+  ]
+ ],
+ "errs": [
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: net::ERR_FAILED"
+  ]
+ ]
+}
