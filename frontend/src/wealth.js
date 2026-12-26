@@ -82,8 +82,10 @@ export function planWhy(key, target, plan) {
     plan.noRule ? "讀不到 ETF 換檔規則現在的狀態，這條先不比。" : plan.flip ? `規則剛換，隔天開盤才換檔，所以下一個交易日上限再改成 ${plan.next}%。`
       : `規則現在${target === "0050" ? "保守、拿 0050" : "積極、拿正二"}，所以是 ${plan.exposure_max}%。`,
     `保守 ${CAP["0050"]}%、積極 ${CAP["00631L"]}%，跟著規則自動換。這是照「一半的錢跟規則、一半一直放 0050」算的，1 月選好比例再改。`,
-    "這樣做，2015 到 2026 年回測每年 24.5%、最多跌 37.8%；全部跟規則是每年 30.4%、最多跌 45.2%。不保證以後。個股、主動 ETF 和借錢投資，都可能跌得更多。"];
-  if (key === "cash_min") return ["規則本身不留現金，算不出有根據的比例，所以不訂。想留現金可以自己填。", "研究試過規則只放 75%、留 25% 現金：最多跌 35.4%，每年 23.2%。"];
+    "這樣做，2015 到 2026 年回測每年 24.5%、最多跌 37.8%；全部跟規則是每年 30.4%、最多跌 45.2%。不保證以後，個股和主動 ETF 也可能跌得更多。",
+    "2008 年那次更慘。那時還沒有正二，用模擬的算：全部跟規則最多跌 64.7%，一直拿 0050 跌 55.8%，一半一半估計大約 60%。",
+    "借錢買 0050 湊到 150% 的話，近十年回測最多比買的那天少大約 50%。規則轉保守卻沒把正二換掉，從高點最多跌 43%。"];
+  if (key === "cash_min") return ["規則本身不留現金，算不出有根據的比例，所以不訂。想留現金可以自己填。", "研究試過規則只放 75%、留 25% 現金，每個月調回一次：最多跌 35.4%，每年 23.2%。一年才調一次的話，大約跌 39.8%。"];
   return [`照一般預備金 3 到 6 個月的做法取多的，用來應付一時沒收入，不是回測算出來的。`, "沒算生活費。過去照規則做，最久約 22 個月才回到高點，這條撐不到那麼久。"];
 }
 
@@ -102,7 +104,7 @@ export function lines(w, set, plan = {}) {
   const debtWait = wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "");
   const ratio = w.ratio == null ? null : w.ratio * 100, share = w.cashShare == null ? null : w.cashShare * 100;
   const out = [];
-  const mine = (k) => s[k] != null, lim = (k) => s[k] ?? plan[k] ?? null, whose = (k) => (mine(k) ? "你改的" : "照策略訂的");
+  const mine = (k) => s[k] != null, lim = (k) => s[k] ?? plan[k] ?? null, whose = (k) => (mine(k) ? "你改的" : "暫定的");
   const max = lim("exposure_max"), min = lim("cash_min"), least = lim("months_min");
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     if (key === "exposure_max" && limit == null && plan.noRule) waitText ||= "讀不到 ETF 換檔規則的狀態，先不比";
@@ -123,7 +125,7 @@ export function lines(w, set, plan = {}) {
   else {
     const clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
     add("months_min", "現金最少夠付信貸", least, m, moneyWait || (clear ? "" : monthsWait), !clear && m != null && under(m, least),
-      `現金夠付 ${N(m, 1)} 個月的信貸，${mine("months_min") ? `低於你改的 ${N(least, 1)} 個月` : `不到 ${N(least, 1)} 個月`}`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
+      `現金夠付 ${N(m, 1)} 個月的信貸，${mine("months_min") ? `低於你改的 ${N(least, 1)} 個月` : `不到暫定的 ${N(least, 1)} 個月`}`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
   }
   return out;
 }
@@ -153,7 +155,8 @@ export function roomText(w, l) {
     return 0;
   };
   const down = hit(-1), up = hit(1), say = l.key === "exposure_max" ? "會超過" : "會不夠";
-  if (!down && !up) return `大盤漲跌 ${FAR}% 以內都還在線內`;
+  // 「怎麼跌都在線內」會讓人太放心：一起說那時淨資產少多少
+  if (!down && !up) return l.key === "exposure_max" ? `大盤跌 ${FAR}% 也不會碰到上限，但淨資產大約少 ${pctText(crash(w, FAR / 100).share, 0)}` : "";
   const flips = l.key === "exposure_max" && !l.mine ? "（規則沒換的話）" : "";
   return `大盤${[down && `再跌大約 ${down}%`, up && `再漲大約 ${up}%`].filter(Boolean).join("，或")}，就${say}${flips}`;
 }
@@ -167,12 +170,19 @@ export function linesText(list) {
   return `${set} 條風險線：${[["over", "條超過"], ["wait", "條沒比"], ["ok", "條在線內"]].filter(([k]) => n(k)).map(([k, t]) => `${n(k)} ${t}`).join("、")}`;
 }
 
-// 填的日子太舊、或之後又記過買賣：在線內也不能太放心
+// 記過買賣，還沒說現金跟著改了（後端 money.unsettled）：買了沒扣，淨資產和占比看起來都會比真的好
+export function askText(d) {
+  const a = d?.unsettled;
+  if (!a) return "";
+  const some = a.stocks.slice(0, 3).join("、") + (a.stocks.length > 3 ? ` 等 ${a.stocks.length} 檔` : "");
+  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？沒改的話，淨資產和曝險都不準`;
+}
+
+// 填的日子太舊：在線內也不能太放心
 export function staleText(d, today) {
   const cash = (d?.cash || []).filter((c) => c.amount).map((c) => c.on).sort(), loans = (d?.loans || []).filter((c) => c.left).map((c) => c.on).sort();
   const old = (day) => (Date.parse(today) - Date.parse(day)) / 864e5 > OLD_DAYS, out = [];
-  if (cash.length && d.last_trade && d.last_trade > cash.at(-1) && d.last_trade <= today) out.push(`${shortDay(d.last_trade)} 記過買賣，現金還是 ${shortDay(cash.at(-1))} 填的`);
-  else if (cash.length && old(cash[0])) out.push(`有現金還是 ${shortDay(cash[0])} 填的`);
+  if (cash.length && old(cash[0])) out.push(`有現金還是 ${shortDay(cash[0])} 填的`);
   if (loans.length && old(loans[0])) out.push(`有信貸還是 ${shortDay(loans[0])} 填的，之後還掉的沒扣`);
   return out.join("；");
 }
@@ -196,7 +206,8 @@ export function ruleMatch(holdings, target, flipped = "") {
 // 要提醒的事：超過風險線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份
 // flip：規則就是最新這天換的
 export function warnings({ holdings, data, target = null, date = null, flip = false }) {
-  const out = [];
+  const out = [], ask = askText(data);
+  if (ask) out.push({ key: "cash-ask", to: "/money", text: ask });
   // 有線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
   const list = data ? lines(wealth(holdings, data), data.lines, planLines(target, flip)) : [];
   // 還沒開始填的人不用每天提醒他來填

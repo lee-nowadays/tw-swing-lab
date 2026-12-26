@@ -22,6 +22,7 @@ KEY = "money"
 BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天（只有日期；那條路不會寫買進明細）
 LOG_KEY = "money_log"  # 每天一筆總數，畫淨資產的變化用；你打開網站時記，每日更新不碰
 LOG_MAX = 1500
+ASK_KEY = "money_settled"  # 你說「現金改好了」是什麼時候：之後才記進網站的買賣還要再問
 MAX = 1e12
 # 選股表沒收、但你可能登記的美股槓桿、反向 ETF：一天漲跌是指數的幾倍（名目倍數）
 MORE_LEV = {"SPXL": 3, "TNA": 3, "TECL": 3, "FAS": 3, "LABU": 3, "NVDL": 2, "TSLL": 2, "QID": -2, "SDS": -2, "PSQ": -1, "SH": -1,
@@ -68,6 +69,7 @@ class MoneyIn(BaseModel):
     cash: list[CashIn] | None = Field(default=None, max_length=40)
     loans: list[LoanIn] | None = Field(default=None, max_length=40)
     lines: LinesIn = Field(default_factory=LinesIn)
+    settled: datetime | None = None  # 這次連現金一起對過了：到哪個時間為止記的買賣不用再問（unsettled 的 upto）
     rev: int = Field(default=0, ge=0)  # 你改的是哪一版：跟網站上的不一樣就不存，免得蓋掉別台裝置剛改的
 
 
@@ -111,7 +113,7 @@ def _held(e, key: str):
 def read(e, held: list[str]) -> dict:
     """填的內容，加上算總額要用的：美元匯率、登記的美股裡有哪幾檔是槓桿 ETF。"""
     lev = {s: n for s in held if (n := uni.ETFS[s][2] if s in uni.ETFS else MORE_LEV.get(s)) not in (None, 1)}
-    return {**saved(e), "fx": us_pages.fx(e), "lev": lev, "last_trade": last_trade(e)}
+    return {**saved(e), "fx": us_pages.fx(e), "lev": lev, "last_trade": last_trade(e), "unsettled": unsettled(e)}
 
 
 def last_trade(e) -> str | None:
@@ -123,22 +125,69 @@ def last_trade(e) -> str | None:
     return max((str(d)[:10] for d in days if d), default=None)
 
 
-def note_buy(e, day: str) -> None:
-    db.set_kv(e, BUY_KEY, {"day": max(str(day)[:10], last_buy(e))})  # 包成物件：kv 直接存一個字串，讀回來會壞
+def note_buy(e, day: str, stock: str, hid: int) -> None:
+    """hid 是那一列持倉的編號：後來刪掉、復原了，就不用再問現金。"""
+    x = db.get_kv(e, BUY_KEY, None) or {}
+    buys = [*(x.get("buys") or []), {"day": str(day)[:10], "at": _now(), "stock": stock, "hid": hid}][-20:]
+    db.set_kv(e, BUY_KEY, {"day": max(str(day)[:10], last_buy(e)), "buys": buys})  # 包成物件：kv 直接存一個字串，讀回來會壞
 
 
 def last_buy(e) -> str:
     return (db.get_kv(e, BUY_KEY, None) or {}).get("day") or ""
 
 
+def set_last_buy(e, day: str) -> None:
+    """復原用：只放回最近買進日，其他還沒問完的買進留著。"""
+    db.set_kv(e, BUY_KEY, {**(db.get_kv(e, BUY_KEY, None) or {}), "day": day})
+
+
+def _iso(t) -> str:
+    """都換成同一種寫法才能比先後（SQLite 讀回來沒有時區）。"""
+    t = datetime.fromisoformat(t) if isinstance(t, str) else t
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def _now() -> str:
+    return _iso(datetime.now(timezone.utc))
+
+
+def unsettled(e) -> dict | None:
+    """記過買賣、還沒說現金跟著改了：最近哪一天、哪幾檔。upto 按「改好了」時帶回來，中間又記的那筆才不會一起算問過。
+
+    只問買賣日期不早於現金最早填的那天：更早的，填的時候已經是買完賣完的數字。同一天分不出先後，所以也問。
+    改了某一家不算數：可能是別家的錢。你說改好了、或整份一次更新才算。"""
+    cash = saved(e)["cash"]
+    if cash is None:
+        return None
+    first, mark = min((c["on"] for c in cash), default=""), (db.get_kv(e, ASK_KEY, None) or {}).get("at") or ""
+    h, n, t = db.holdings.c, db.holding_entries.c, db.trades.c
+    with e.connect() as conn:
+        have = set(conn.execute(select(h.id)).scalars())
+        rows = [*conn.execute(select(t.sold_on, t.created_at, t.stock_id)),
+                *conn.execute(select(n.date, n.created_at, h.stock_id).where(n.kind == "buy", n.holding_id == h.id))]
+    rows += [(b["day"], b["at"], b["stock"]) for b in (db.get_kv(e, BUY_KEY, None) or {}).get("buys") or [] if b["hid"] in have]
+    new = [(str(day)[:10], _iso(at), sid) for day, at, sid in rows if day and at and str(day)[:10] >= first and _iso(at) > mark]
+    if not new:
+        return None
+    return {"day": max(x[0] for x in new), "stocks": sorted({x[2] for x in new}), "upto": max(x[1] for x in new)}
+
+
+def settle(e, upto=None) -> None:
+    """現金跟著買賣改好了。沒給時間就是到現在為止。"""
+    was = (db.get_kv(e, ASK_KEY, None) or {}).get("at") or ""
+    db.set_kv(e, ASK_KEY, {"at": max(was, min(_iso(upto), _now()) if upto else _now())})
+
+
 def write(e, body: MoneyIn) -> dict:
     """讀版本和寫入在同一個交易裡；版本不對丟 Stale。"""
     with _held(e, KEY) as (x, put):
-        rev = _tidy(x)["rev"]
-        if body.rev != rev:
+        now = _tidy(x)
+        if body.rev != now["rev"]:
             raise Stale
-        put({**body.model_dump(), "rev": rev + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    return saved(e)
+        put({**body.model_dump(exclude={"settled"}), "rev": now["rev"] + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    if body.settled or (now["cash"] is None and body.cash is not None):  # 第一次填：填的就是現在的數字
+        settle(e, body.settled)
+    return {**saved(e), "unsettled": unsettled(e)}
 
 
 def log(e) -> list[dict]:

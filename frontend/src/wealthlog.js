@@ -11,8 +11,7 @@ export function dayRow(w, d, today) {
   if (!w.filled) return { why: "現金和信貸都填了才開始記" };
   const miss = missingText(w);
   if (miss) return { why: `今天先不記：${miss}` };
-  const cash = (d.cash || []).map((c) => c.on).sort().at(-1);
-  if (cash && d.last_trade > cash && d.last_trade <= today) return { why: `今天先不記：${shortDay(d.last_trade)} 記過買賣，現金還沒更新` };
+  if (d.unsettled) return { why: `今天先不記：${shortDay(d.unsettled.day)} 記過買賣，還沒說現金改好了` };
   const r = Math.round;
   return { row: { tw: r(w.tw), us: r(w.us), cash: r(w.cash), debt: r(w.debt), exposure: r(w.exposure) } };
 }
