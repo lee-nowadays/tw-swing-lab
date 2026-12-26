@@ -60,12 +60,12 @@
       <h3>風險線</h3>
       <p class="muted">照策略訂好的，拿來對照，不是叫你買賣。在線內不代表安全，這裡也沒有停損線。</p>
       <div v-for="l in checks" :key="l.key" class="setline">
-        <div class="rowhead"><span>{{ l.name }}</span><b class="num">{{ l.limit == null ? (l.state === "wait" ? "—" : "不訂") : `${N(l.limit, 1)}${l.key === "months_min" ? " 個月" : "%"}` }}</b></div>
+        <div class="rowhead"><span>{{ l.name }}</span><b class="num">{{ l.limit == null ? (l.state === "wait" ? "—" : "不訂") : `${Number(l.limit.toFixed(1))}${l.key === "months_min" ? " 個月" : "%"}` }}</b></div>
         <p v-if="l.limit != null || l.state === 'wait'"><span v-if="l.wait || l.state === 'na'" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
           <span :class="l.state === 'over' ? 'warn' : 'muted'">{{ l.state === "ok" ? "，在線內" : l.key === "exposure_max" ? "，超過" : "，不夠" }}</span></template></p>
         <p v-if="roomText(w, l)" class="small" :class="l.state === 'over' ? 'warn' : 'muted'">{{ roomText(w, l) }}</p>
         <p v-if="l.mine" class="muted small">這是你改的{{ plan[l.key] ? `，照策略是 ${plan[l.key]}${l.key === "months_min" ? " 個月" : "%"}` : "" }}。</p>
-        <details><summary>為什麼是這個數字</summary>
+        <details><summary>{{ l.mine ? "照策略是怎麼訂的" : l.limit == null && l.state !== "wait" ? "為什麼不訂" : "為什麼是這個數字" }}</summary>
           <p v-for="t in planWhy(l.key, target, plan)" :key="t" class="muted small">{{ t }}</p>
           <p v-if="l.key === 'exposure_max' && l.limit" class="muted small">{{ lineMeans(l.limit) }}。</p>
           <p v-if="l.key !== 'exposure_max' && w.owes" class="muted small">借來的錢也算在現金裡。</p></details>
