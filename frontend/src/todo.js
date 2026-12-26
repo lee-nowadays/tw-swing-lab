@@ -2,7 +2,7 @@
 // 會打 API，判斷都在 site.js todayTodo（純函式，有測試）。讀不到的那一項就當沒有，不影響其他頁。
 import { api, getToday, live, onFresh } from "./api.js";
 import { holdingTodos } from "./look.js";
-import { getMoney } from "./moneystore.js";
+import { getMoney, noteDay } from "./moneystore.js";
 import { settingsKnown, settings } from "./settings.js";
 import { planInfo, registerState, todayTodo } from "./site.js";
 import { warnings } from "./wealth.js";
@@ -26,6 +26,7 @@ export async function loadTodo() {
   if (settings.holdings_done !== true && (h.status !== "fulfilled" || !settings.known)) return null;
   if (h.status !== "fulfilled") return null; // 也不知道有沒有碰到停損價
   const d = t.status === "fulfilled" ? t.value : null;
+  if (m.status === "fulfilled") noteDay(h.value, m.value);
   const registerKind = h.status === "fulfilled" ? registerState({ holdings: h.value, done: settings.holdings_done === true }) : null;
   return todayTodo({
     ready: !!(d?.ready || d?.us),

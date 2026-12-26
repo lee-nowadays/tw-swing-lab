@@ -1,0 +1,52 @@
+<!-- 資產頁：各家銀行的現金和信貸一次改完。沒變的不用動，存了日期都算今天 -->
+<template>
+  <form class="mall" @submit.prevent="save">
+    <p class="muted">沒變的不用動，存了都算今天看過。</p>
+    <template v-for="[key, title, list] in groups" :key="key">
+      <fieldset v-if="list.length">
+        <legend>{{ title }}</legend>
+        <div v-for="(r, i) in list" :key="i">
+          <NumField v-model="r.v" :label="r.name" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ r.v >= 1e4 ? `約 ${wan(r.v)}\u3000` : "" }}{{ r.unit }}</template></NumField>
+          <p v-if="r.guess != null && r.v !== r.guess" class="muted small">照每月還款估，現在大約剩 {{ moneyIn(r.guess) }}<button type="button" class="link" @click="r.v = r.guess">填這個</button></p>
+        </div>
+      </fieldset>
+    </template>
+    <p v-if="err" class="error" role="alert">{{ err }}</p>
+    <NButton type="primary" attr-type="submit" :loading="busy" block>全部存成今天的</NButton>
+  </form>
+</template>
+
+<script setup>
+import { reactive, ref } from "vue";
+import { NButton } from "naive-ui";
+import NumField from "./NumField.vue";
+import { moneyIn } from "../holdings.js";
+import { loanGuess, wan } from "../wealth.js";
+
+const props = defineProps({ cash: { type: Array, required: true }, loans: { type: Array, required: true }, today: { type: String, required: true }, busy: Boolean, err: { type: String, default: "" } });
+const emit = defineEmits(["save"]);
+const cash = reactive(props.cash.map((c) => ({ name: c.bank, unit: c.ccy === "USD" ? "美元" : "元", v: c.amount })));
+const loans = reactive(props.loans.map((c) => ({ name: `${c.bank} 還剩`, unit: "元", v: c.left, guess: loanGuess(c, props.today) })));
+const groups = [["cash", "現金", cash], ["loans", "信貸", loans]], tried = ref(false);
+const none = (v) => v == null || Number.isNaN(v);
+const dirty = () => cash.some((r, i) => !Object.is(r.v, props.cash[i].amount)) || loans.some((r, i) => !Object.is(r.v, props.loans[i].left));
+defineExpose({ dirty });
+function save() {
+  tried.value = true;
+  if ([...cash, ...loans].some((r) => none(r.v))) return;
+  const on = props.today, out = {};
+  if (cash.length) out.cash = props.cash.map((c, i) => ({ ...c, amount: cash[i].v, on }));
+  if (loans.length) out.loans = props.loans.map((c, i) => ({ ...c, left: loans[i].v, on }));
+  emit("save", out);
+}
+</script>
+
+<style scoped>
+.mall, fieldset { display: grid; gap: 14px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0 0 8px; font-weight: 600; }
+p { margin: 0; }
+.small { font-size: var(--fs-small); display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.link { border: 0; background: none; color: var(--accent); min-height: 44px; padding: 0 4px; font-size: inherit; }
+.n-button { height: 48px; }
+</style>
