@@ -91,6 +91,13 @@ test("有股票沒算進去：不能說在線內，設了線的要說這次沒�
   assert.equal(linesText(lines(wealth(H, D), {})), "還沒設風險線");
 });
 
+test("股票缺價不影響「現金夠付幾個月」；美元現金沒匯率才影響", () => {
+  const h = [{ ...H[0], close: null }], loans = [{ ...D.loans[0], left: 900000, monthly: 20000 }], cash = [D.cash[0]];
+  assert.deepEqual(lines(wealth(h, { ...D, loans, cash }), { months_min: 6 }).map((l) => l.state), ["unset", "unset", "over"]);
+  assert.equal(lines(wealth(H, { ...D, loans, cash, fx: null }), { months_min: 6 })[2].state, "over"); // 只有美股缺匯率
+  assert.equal(lines(wealth(H, { ...D, loans, fx: null }), { months_min: 6 })[2].state, "wait");
+});
+
 test("現金夠把信貸全部還清：不用比幾個月", () => {
   const l = lines(wealth(H, { ...D, loans: [{ ...D.loans[0], left: 10000, monthly: 20000 }] }), { months_min: 12 })[2];
   assert.deepEqual([l.state, l.nowText], ["ok", "夠全部還清"]);
@@ -139,5 +146,5 @@ test("讀不到現金和信貸時，不能說今天沒有要你看的事", async
 test("存到一半斷線再按一次：網站上已經有了就不再記一筆", () => {
   const v = read("views/MoneyView.vue"), put = v.slice(v.indexOf("async function put("), v.indexOf("function open("));
   assert.match(put, /sameData\(data\.value\[k\], change\[k\]\)\)\) return "";/);
-  assert.ok(put.indexOf("sameData") < put.indexOf("fill(was)"));
+  assert.ok(put.indexOf("fill(was)") < put.indexOf("sameData"));
 });

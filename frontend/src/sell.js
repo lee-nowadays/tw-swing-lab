@@ -30,11 +30,12 @@ const GONE = "這一檔已經不在持倉了";
 const entriesPath = (id) => `/holdings/${id}/entries`;
 
 // 登記新的一檔。先看最新的清單：別的分頁、別台可能剛登記過，已經有就回 { taken } 不存，不要變兩列。存好回 { id }
-export async function addHolding({ stock_id, shares, cost, bought_on }) {
+// bought：是剛買的（不是把券商原本就有的登記進來）：資產頁要提醒現金可能沒改
+export async function addHolding({ stock_id, shares, cost, bought_on, bought }) {
   const find = async () => (await readNow("/holdings")).find((h) => h.stock_id === stock_id);
   const taken = await find();
   if (taken) return { taken };
-  return sendOnce(() => api.post("/holdings", { stock_id, shares, cost: cost ?? null, bought_on: bought_on || null, stop: null, note: "" }), async () => {
+  return sendOnce(() => api.post("/holdings", { stock_id, shares, cost: cost ?? null, bought_on: bought_on || null, stop: null, note: "", ...(bought ? { bought: true } : {}) }), async () => {
     const h = await find();
     return h && h.shares === shares && { id: h.id };
   });

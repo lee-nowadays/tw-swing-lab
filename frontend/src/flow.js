@@ -65,7 +65,7 @@ export async function write(book, x) {
 }
 async function send(book, { kind, stock, h, v }, known) {
   if (!h) {
-    const r = await addHolding({ stock_id: stock.stock_id, shares: v.shares, cost: v.price, bought_on: v.date });
+    const r = await addHolding({ stock_id: stock.stock_id, shares: v.shares, cost: v.price, bought_on: v.date, bought: kind === "buy" });
     return r.taken ? r : { id: r.id, undo: () => delHolding(r.id) };
   }
   const { entries } = book.logs[h.id], had = new Set(entries.map((e) => e.id));

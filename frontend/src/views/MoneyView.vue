@@ -159,13 +159,13 @@ async function put(change) {
     if (e.status !== 409) return e.message;
     const was = data.value.lines;
     try { data.value = await getMoney(true); } catch { return e.message; }
+    fill(was);
     // 上一次其實有存到、只是回應斷掉：網站上已經是這次要存的樣子，不要再記一筆
     if (Object.keys(change).every((k) => sameData(data.value[k], change[k]))) return "";
-    fill(was);
     return e.message;
   } finally { busy.value = false; }
 }
-function open(kind, i = null) { formErr.value = ""; edit.value = { kind, i, row: i == null ? null : data.value[kind][i] }; }
+function open(kind, i = null) { formErr.value = ""; sent = []; edit.value = { kind, i, row: i == null ? null : data.value[kind][i] }; }
 // 打到一半不小心碰到外面：先問
 const formEl = ref(null);
 async function shut() { if (!formEl.value?.dirty() || (await ask(dialog, "打的還沒存，要關掉嗎？", { yes: "關掉", no: "繼續填" }))) edit.value = null; }
@@ -178,7 +178,14 @@ async function change(fn) {
   formErr.value = await put({ [kind]: list });
   if (!formErr.value) edit.value = null;
 }
-const saveRow = (x) => change((list, i) => { if (i < 0) list.push(x); else list[i] = x; });
+// 新增時按過「存」的樣子：回應斷掉其實有存到、改了金額再存，要取代那一筆，不是再多一筆
+let sent = [];
+const saveRow = (x) => change((list, i) => {
+  if (i < 0) i = list.findIndex((y) => sent.some((z) => sameData(y, z)));
+  else sent = [];
+  if (i >= 0) { list[i] = x; } else list.push(x);
+  if (!edit.value.row && !(data.value[edit.value.kind] || []).some((y) => sameData(y, x))) sent.push(x);
+});
 async function removeRow() {
   if (await ask(dialog, `刪掉 ${edit.value.row.bank} 這一筆？`, { yes: "刪掉", danger: true })) change((list, i) => list.splice(i, 1));
 }

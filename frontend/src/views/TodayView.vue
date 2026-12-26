@@ -204,7 +204,7 @@ import { useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
-import { api, getToday, money, pct, price, sign } from "../api.js";
+import { api, getToday, live, money, pct, price, sign } from "../api.js";
 import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
 import { selectOnEnter } from "../fields.js";
 import { gapsText, marketExposure, totals } from "../holdings.js";
@@ -325,7 +325,7 @@ function markRegistered() {
 const todo = computed(() => todayTodo({
   ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, legacyNote: planNow.value.legacyNote,
   forwardNeeds: forwardNeeds.value, paused: !!data.value?.notice, stale: twStale.value,
-  riskUnread: mineFailed.value,
+  riskUnread: mineFailed.value || (!mine.value && live.waking), // 後端在睡、還沒讀到金額：也不能先說沒事
   mine: [...holdingTodos(twHold.value), ...riskTodos(holdings.value, mine.value, data.value)], // 美股的列在美股那一邊（UsToday），這裡只說有幾件
 }));
 

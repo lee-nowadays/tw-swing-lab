@@ -17,6 +17,7 @@ from twswing.data import us_universe as uni
 from twswing.web import db, us_pages
 
 KEY = "money"
+BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天（只有日期；那條路不會寫買進明細）
 MAX = 1e12
 # 選股表沒收、但你可能登記的美股槓桿、反向 ETF：一天漲跌是指數的幾倍（名目倍數）
 MORE_LEV = {"SPXL": 3, "TNA": 3, "TECL": 3, "FAS": 3, "LABU": 3, "NVDL": 2, "TSLL": 2, "QID": -2, "SDS": -2, "PSQ": -1, "SH": -1,
@@ -88,7 +89,12 @@ def last_trade(e) -> str | None:
     h, t = db.holding_entries.c, db.trades.c
     with e.connect() as conn:
         days = [conn.execute(select(func.max(h.date)).where(h.kind.in_(("buy", "sell")))).scalar(), conn.execute(select(func.max(t.sold_on))).scalar()]
+    days.append(db.get_kv(e, BUY_KEY, None))
     return max((str(d)[:10] for d in days if d), default=None)
+
+
+def note_buy(e, day: str) -> None:
+    db.set_kv(e, BUY_KEY, max(str(day)[:10], db.get_kv(e, BUY_KEY, None) or ""))
 
 
 def write(e, body: MoneyIn) -> dict:

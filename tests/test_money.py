@@ -80,3 +80,12 @@ def test_last_trade_day(c):
     assert c.get("/api/money").json()["last_trade"] == "2026-02-03"
     assert c.post(f"/api/holdings/{hid}/sell", json={"shares": 5, "price": 70, "sold_on": "2026-03-04"}).status_code == 200
     assert c.get("/api/money").json()["last_trade"] == "2026-03-04"
+
+
+def test_buying_a_new_stock_counts_as_a_trade(c):
+    """「買了」沒登記過的股票走登記那條路，不寫買進明細：另外記日期。只登記原本就有的不算。"""
+    r = c.post("/api/holdings", json={"stock_id": "2330", "shares": 1, "cost": 1, "bought_on": "2026-04-05", "bought": True})
+    assert r.status_code == 200, r.text
+    assert c.get("/api/money").json()["last_trade"] == "2026-04-05"
+    c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 1, "bought_on": "2026-02-01", "bought": True})
+    assert c.get("/api/money").json()["last_trade"] == "2026-04-05"

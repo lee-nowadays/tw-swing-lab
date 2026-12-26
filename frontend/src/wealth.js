@@ -33,9 +33,9 @@ export function wealth(holdings, d) {
     if (isUs) us += value; else tw += value;
     items.push({ id: h.stock_id, value, lev: isUs ? d?.lev?.[h.stock_id] ?? 1 : leverageOf(h.stock_id) });
   }
-  let cash = 0;
+  let cash = 0, cashFx = false; // cashFx：有美元現金、但讀不到匯率
   for (const c of d?.cash || []) {
-    if (c.ccy === "USD" && !rate) { if (c.amount) needFx = true; continue; }
+    if (c.ccy === "USD" && !rate) { if (c.amount) needFx = cashFx = true; continue; }
     cash += c.amount * (c.ccy === "USD" ? rate : 1);
   }
   const loans = d?.loans || [];
@@ -44,7 +44,7 @@ export function wealth(holdings, d) {
   const monthly = owed.reduce((s, x) => s + (x.monthly || 0), 0), noMonthly = owed.filter((x) => !(x.monthly > 0)).map((x) => x.bank);
   const interest = owed.reduce((s, x) => s + (x.left * (x.rate || 0)) / 100, 0), noRate = owed.filter((x) => x.rate == null).map((x) => x.bank);
   const exposure = items.reduce((s, x) => s + x.value * x.lev, 0);
-  return { tw, us, cash, assets, debt, net, items, exposure, rate, fxDate: d?.fx?.date || null, needFx, lost: [...new Set(lost)], split: [...new Set(split)],
+  return { tw, us, cash, assets, debt, net, items, exposure, rate, fxDate: d?.fx?.date || null, needFx, cashFx, lost: [...new Set(lost)], split: [...new Set(split)],
     cashKnown: d?.cash != null, loansKnown: d?.loans != null, filled: d?.cash != null && d?.loans != null, owes: owed.length > 0, monthly, noMonthly, interest, noRate,
     ratio: net > 0 ? exposure / net : null, cashShare: assets > 0 ? cash / assets : null,
     months: owed.length && monthly > 0 && !noMonthly.length ? cash / monthly : null };
@@ -91,11 +91,13 @@ export function lines(w, set) {
     broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}` : pctText(w.ratio));
   add("cash_min", "現金最少占總資產", s.cash_min, share, wait || nothing, share != null && under(share, s.cash_min),
     `現金占總資產 ${N(share, 1)}%，低於你設的 ${N(s.cash_min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);
-  const m = w.months, monthsWait = debtWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
+  // 這條只跟現金和信貸有關：股票缺價、沒登記分割都照樣比
+  const moneyWait = !w.cashKnown ? "先填現金才能比" : w.cashFx ? "讀不到美元匯率，先不比" : !w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "";
+  const m = w.months, monthsWait = moneyWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
   if (w.loansKnown && !w.owes) out.push({ key: "months_min", name: "現金最少夠付信貸", limit: s.months_min ?? null, state: "na", now: null, nowText: "沒有信貸", text: "" });
   else {
     const clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
-    add("months_min", "現金最少夠付信貸", s.months_min, m, debtWait || (clear ? "" : monthsWait), !clear && m != null && under(m, s.months_min),
+    add("months_min", "現金最少夠付信貸", s.months_min, m, moneyWait || (clear ? "" : monthsWait), !clear && m != null && under(m, s.months_min),
       `現金夠付 ${N(m, 1)} 個月的信貸，低於你設的 ${N(s.months_min, 1)} 個月`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
   }
   return out;
