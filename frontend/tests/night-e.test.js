@@ -10,6 +10,7 @@ test("負號全站同一種", () => {
   assert.equal(N(-1234.5), "−1,234.5");
   assert.equal(S(-0.5), "−0.5");
   assert.equal(S(0.5), "+0.5");
+  assert.deepEqual([S(-0.04), S(0.04), S(0.04, 2)], ["0.0", "0.0", "+0.04"]);
   const api = read("src/api.js");
   assert.equal(api.match(/replace\("-", "−"\)/g).length, 2); // pct、money
   assert.equal(read("src/views/PaperView.vue").match(/toFixed\(2\)\.replace\("-", "−"\)/g).length, 2);

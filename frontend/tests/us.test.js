@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
+import { inTwd } from "../src/holdings.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, finText, inYi, peCell, peText, quarterText, usPaperLine, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, finText, inYi, nextText, shortText, peCell, peText, quarterText, usPaperLine, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -130,4 +131,24 @@ test("美股模擬帳戶的一句話", () => {
   assert.equal(usPaperLine(a(-0.02), a(0.05)), "到現在，照規則的報酬比一直抱 QQQ 少 7.0 個百分點。");
   assert.equal(usPaperLine(a(0.05), a(0.0501)), "到現在兩邊差不多。");
   assert.match(usPaperLine(a(0, 1), a(0, 1)), /剛開始/);
+});
+
+test("下次財報日、放空餘額：估的說是估的，沒有的不寫", () => {
+  assert.equal(nextText({ day: "2027-02-24", est: true }), "下次財報大約 2/24（Yahoo 估的，可能會變）");
+  assert.equal(nextText({ day: "2027-01-21", est: false }), "下次財報 1/21（Yahoo 標示已確認，還是可能改）");
+  assert.equal(nextText(null), "");
+  assert.equal(shortText({ n: 1.5e6, pct: 15, chg: 50, days: 2.4, date: "2026-11-30" }), "占流通股・11/30 結算・比上次多 50%・照平常的量要 2.4 天才買得回來");
+  assert.equal(shortText({ n: 1.5e6, pct: null, chg: -0.2, days: 0, date: "2026-11-30" }), "150 萬股・11/30 結算・和上次差不多");
+  assert.equal(shortText(null), "");
+});
+
+test("台股加美股換成台幣：沒有美股不顯示；沒有匯率不加", () => {
+  const tw = { stock_id: "0050", shares: 1000, close: 90 }, us = { stock_id: "NVDA", market: "us", shares: 10, close: 200 };
+  assert.equal(inTwd([tw], { rate: 30, date: "2026-12-24" }), null);
+  assert.equal(inTwd([], { rate: 30 }), null);
+  assert.equal(inTwd([tw, { ...us, close: null }], { rate: 30 }), null);
+  const x = inTwd([tw, us, { stock_id: "2330", shares: 1, close: null }], { rate: 30, date: "2026-12-24" });
+  assert.deepEqual([x.tw, x.us, x.usTwd, x.sum, x.share, x.missing], [90000, 2000, 60000, 150000, 0.4, ["2330"]]);
+  assert.deepEqual([inTwd([us], { rate: 30 }).sum, inTwd([us], { rate: 30 }).tw], [60000, 0]);
+  assert.equal(inTwd([tw, us], null).rate, null);
 });

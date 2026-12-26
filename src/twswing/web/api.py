@@ -1425,6 +1425,12 @@ def us_stock_page(sid: str):
     return out
 
 
+@app.get("/api/us/fx", dependencies=[Depends(check_key)])
+def us_fx():
+    """最近一天的美元兌台幣，持倉頁把美股換成台幣用。"""
+    return ready(us_pages.fx(engine()), "美元匯率")
+
+
 class UsPaperIn(BaseModel):
     capital: float = Field(gt=0)
     start_on: str | None = Field(default=None, max_length=10)  # 空白＝下一個美股交易日

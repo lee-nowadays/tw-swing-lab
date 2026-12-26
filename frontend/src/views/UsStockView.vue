@@ -45,6 +45,7 @@
             <p class="sline"><strong>{{ trend.word }}</strong>・<span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
             <p v-if="leverText(D.lev)" class="muted small">{{ leverText(D.lev) }}</p>
             <p v-if="D.adr" class="muted small">{{ adrText(D.adr) }}。</p>
+            <p v-if="nextText(D.soon?.next)" class="muted small">{{ nextText(D.soon.next) }}，美國日期。</p>
             <div v-if="M" class="rets" role="list" aria-label="報酬，含股息">
               <div v-for="r in rets" :key="r[0]" class="ret" role="listitem"><span class="muted">{{ r[0] }}</span><b class="num" :class="cls(r[1])">{{ r[1] == null ? "—" : `${S(r[1], 1)}%` }}</b></div>
             </div>
@@ -81,6 +82,7 @@
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(M.d50)">{{ pctOr(M.d50) }}</div><div class="d">200 日線 <span :class="cls(M.d200)">{{ pctOr(M.d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
             <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs, D.adr_like) }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ usBetaText(M.beta, M.corr) }}</div></div>
+            <div v-if="D.soon?.short" class="tile"><div class="k">放空餘額</div><div class="v">{{ D.soon.short.pct == null ? "—" : `${N(D.soon.short.pct, 1)}%` }}</div><div class="d">{{ shortText(D.soon.short) }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億美元</div><div v-if="M.vr != null" class="d">{{ md(D.date) }} 是平常的 {{ N(M.vr, 1) }} 倍</div></div>
           </div>
           <section v-if="D.id !== 'SPY' && hasRel" class="sec"><h3>相對標普 500</h3>
@@ -117,7 +119,7 @@ import { N, S, cls, md } from "../components/market/fmt.js";
 import { moneyIn, ofStock, sharesText, signedMoney } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
 import { stockLink } from "../market.js";
-import { adrText, ccyText, finText, inYi, leverText, peCell, peText, quarterText, usBetaText, usRsText, usTrend } from "../us.js";
+import { adrText, ccyText, finText, inYi, leverText, nextText, peCell, peText, quarterText, shortText, usBetaText, usRsText, usTrend } from "../us.js";
 
 const message = useMessage(), route = useRoute(), router = useRouter();
 const id = computed(() => String(route.params.id || "").toUpperCase());

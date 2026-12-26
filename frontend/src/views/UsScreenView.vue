@@ -9,7 +9,7 @@
       <p class="muted">只是照數字排，不是買進名單。照強勢股、拉回這些做法回測過，沒有穩定贏過直接買 SPY。</p>
     </header>
     <UsStale :date="S0.date" :fresh="S0.fresh" />
-    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
+    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k, v: undefined })" />
     <WatchGroups v-if="preset === 'watch'" />
     <p v-if="current.why" class="why">{{ current.why }}</p>
 
@@ -23,22 +23,24 @@
     </div>
 
     <div class="card">
-      <nav class="colbar" aria-label="欄位"><span class="count muted">{{ N(rows.length, 0) }} 檔
+      <nav class="colbar" aria-label="欄位">
+        <NTabs :value="view" type="segment" size="small" class="vseg" @update:value="(v) => setQ({ v })"><NTab v-for="[k, n] in views" :key="k" :name="k">{{ n }}</NTab></NTabs>
+        <span class="count muted">{{ N(rows.length, 0) }} 檔
         <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span></nav>
       <p v-if="preset === 'watch' && !watch.loaded" />
       <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有美股自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
-      <SortTable v-else :key="preset" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc" :limit="100" :remember="`us-${preset}`" sticky :compact="phone && !allCols" :row-key="(r) => r.id" />
+      <SortTable v-else :key="`${preset}-${view}`" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && sortBy === current.sort" :limit="100" :remember="`us-${preset}-${view}`" sticky :compact="phone && !allCols" :row-key="(r) => r.id" />
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '200 日線']">
       <p class="muted howto">回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
-      <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。</p>
+      <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。下次財報是美國日期，寫「約」的是 Yahoo 估的，都可能會變。放空是 FINRA 每月兩次的結算，會晚一個多星期。</p>
     </Terms>
   </div>
 </template>
 
 <script setup>
-import { NButton, NCheckbox, NSelect, useMessage } from "naive-ui";
+import { NButton, NCheckbox, NSelect, NTab, NTabs, useMessage } from "naive-ui";
 import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
@@ -69,8 +71,8 @@ const presets = [
   { k: "spike", n: "爆量", why: "最近一天成交值是前 20 天平均的 2 倍以上、漲跌超過 3%，常是財報或消息。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "back", n: "強勢拉回", why: "在 200 日線上、近半年 RS 70 以上，但跌到 20 日線下。", f: (r) => r.rs >= 70 && r.d200 > 0 && r.d20 < 0, sort: "rs" },
   { k: "calm", n: "波動小", why: "年化波動 20% 以下，而且在 200 日線上。", f: (r) => r.vol != null && r.vol <= 20 && r.d200 > 0, sort: "vol", asc: true },
-  { k: "grow", n: "營收成長", why: "最近一季營收比去年同季多 20% 以上。只是把財報數字排出來，沒有回測過。", f: (r) => r.ry >= 20, sort: "ry" },
-  { k: "pe", n: "本益比", why: "近四季本益比由低排到高。低不代表便宜、也不代表會漲，常是獲利正要變差。加 * 的是有一季特別高或特別低，可能是一次性的賺賠，本益比會失真。虧損和財報不全的不列。只是把數字排出來，沒有回測過。", f: (r) => r.pe != null, sort: "pe", asc: true },
+  { k: "grow", n: "營收成長", why: "最近一季營收比去年同季多 20% 以上。只是把財報數字排出來，沒有回測過。", f: (r) => r.ry >= 20, sort: "ry", view: "fin" },
+  { k: "pe", n: "本益比", why: "近四季本益比由低排到高。低不代表便宜、也不代表會漲，常是獲利正要變差。加 * 的是有一季特別高或特別低，可能是一次性的賺賠，本益比會失真。虧損和財報不全的不列。只是把數字排出來，沒有回測過。", f: (r) => r.pe != null, sort: "pe", asc: true, view: "fin" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 15%。", f: (r) => r.r20 <= -15, sort: "r20", asc: true },
   { k: "etf", n: "ETF", why: "大盤、類股、債券、商品、槓桿等常用 ETF。", f: (r) => r.etf, sort: "to", etf: true },
 ];
@@ -113,17 +115,23 @@ const allColumns = [
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" }, { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
   { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
-  { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", more: true }, { ...pc("ry", "季營收年增 %"), more: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true },
+  { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", fin: true }, { ...pc("ry", "季營收年增 %"), fin: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true, fin: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true, fin: true },
+  { h: "下次財報", g: (r) => (r.nd_day ? Date.parse(r.nd_day) : null), f: (v, r) => (r.nd_day ? `${r.nd_est ? "約 " : ""}${md(r.nd_day)}` : "—"), fin: true },
+  { h: "放空占流通股 %", g: (r) => r.sp, f: (v) => N(v, 1), fin: true },
 ];
+// 欄位分兩組看，和台股選股頁一樣；營收成長、本益比這兩個篩選先看財報那組
+const views = [["px", "價量"], ["fin", "財報、放空"]];
+const view = computed(() => (views.some(([k]) => k === route.query.v) ? route.query.v : current.value.view || "px"));
+const sortBy = computed(() => (!!allColumns.find((c) => c.k === current.value.sort)?.fin === (view.value === "fin") ? current.value.sort : view.value === "fin" ? "ry" : "to"));
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
 // 手機一次只看得到四五欄：照哪一欄排的，就把那一欄放到收盤旁邊，不然看起來像亂排
 const cols = computed(() => {
-  const at = allColumns.findIndex((c) => c.k === current.value.sort);
-  if (!phone.value || at <= 4) return allColumns;
-  const rest = allColumns.filter((c, i) => i !== at);
-  return [...rest.slice(0, 4), { ...allColumns[at], more: false }, ...rest.slice(4)];
+  const list = allColumns.filter((c) => c.k === "c" || !c.k && c.l || (view.value === "fin") === !!c.fin), at = list.findIndex((c) => c.k === sortBy.value);
+  if (!phone.value || at <= 4) return list;
+  const rest = list.filter((c, i) => i !== at);
+  return [...rest.slice(0, 4), { ...list[at], more: false }, ...rest.slice(4)];
 });
-const sortCol = computed(() => cols.value.findIndex((c) => c.k === current.value.sort));
+const sortCol = computed(() => cols.value.findIndex((c) => c.k === sortBy.value));
 const allCols = ref(false);
 </script>
 
@@ -136,7 +144,7 @@ const allCols = ref(false);
   .filters .fq, .filters .fsel { width: auto; min-width: 0; grid-column: 1 / -1; }
 }
 .mk > .why { margin-top: 8px; }
-.colbar { display: flex; margin-bottom: 8px; }
+.colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
 .howto { line-height: 1.6; font-size: var(--fs-small); margin: 12px 0 0; }
 </style>
