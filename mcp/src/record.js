@@ -8,7 +8,7 @@ export const opened = (props) => AREAS.filter((a) => Array.isArray(props?.record
 const STOCK = ["buy", "sell", "match", "cash_dividend", "stock_dividend", "have"], MONEY = ["cash", "loan"];
 const HOW = {
   holdings: "buy 買進、sell 賣出（shares、price 成交價）；match 照券商改（shares、price 均價，只給要改的）；cash_dividend 領到配息（amount 總額）；stock_dividend 配股（shares）；have 登記本來就有、網站上還沒有的（shares，price 均價可不給）",
-  money: "cash 銀行現金（bank，amount 改成多少，或 delta 增減多少，或 remove）；loan 信貸（bank，amount 還剩多少本金、rate 年利率 %、monthly 每月還多少、end 還到 YYYY-MM，只給要改的，或 remove）",
+  money: "cash 銀行現金（bank，amount 改成多少，或 delta 增減多少；買賣的錢用 delta，或 remove）；loan 信貸（bank，amount 還剩多少本金、rate 年利率 %、monthly 每月還多少、end 還到 YYYY-MM，只給要改的，或 remove）",
 };
 
 export const RULES =

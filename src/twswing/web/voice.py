@@ -388,6 +388,8 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
         api.match_holding(hid, api.MatchIn(shares=shares, cost=cost))
         if shares < before["shares"]:
             notes.append("股數變少了：如果是賣掉的，要改記「賣出」，才會有賺賠")
+        if before["shares"] < shares:
+            notes.append("股數變多了：如果是新買的，改記「買進」比較好，買的錢才知道要扣多少")
         if far(shares, before["shares"], 3) or far(cost, before["avg_cost"], 3):
             notes.append("和原本差三倍以上")
     elif c.kind == "stock_dividend":
@@ -640,6 +642,8 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
     top = conn.execute(select(func.max(db.trades.c.id))).scalar() or 0
     each(do)
     left = cash_done(tx, todo, shown, asking)
+    if (lags := bank_lags(conn)) and any(c.kind == "cash" and c.amount is not None and c.ccy == "TWD" for c in todo):
+        shown[-1]["warnings"].append(f"{'、'.join(lags[:3])} 這兩個交易日才買賣，銀行可能還沒扣款或入帳。你說的如果是銀行現在的餘額，要先把那筆錢減掉（賣的加上）")
     new = conn.execute(select(db.trades.c.id).where(db.trades.c.id > top, db.trades.c.stock_id.in_(sids))).scalars().all()
     snap = {"stocks": {"ids": sids, "before": before, "after": stock_state(conn, sids), "sales": sales(conn, new)} if sids else None,
             "money": moneys, "last_buy": [bought, money.last_buy(tx)], "settled": [mark, settled_at(tx)], "left": left,
@@ -655,6 +659,24 @@ def names(asking: dict) -> str:
     return "、".join(asking["stocks"][:3]) + (f" 等 {len(asking['stocks'])} 檔" if len(asking["stocks"]) > 3 else "")
 
 
+def traded(shown: list[dict]) -> bool:
+    """有買賣：買進、賣出，或照券商改而且股數變了（多半是忘了記的買賣）。只改均價不算。"""
+    return any(x["kind"] in ("buy", "sell") or x["kind"] == "match" and x["before"]["shares"] != x["after"]["shares"] for x in shown)
+
+
+def bank_lags(conn) -> list[str]:
+    """台股買賣完兩個交易日後，銀行才扣款、入帳：哪幾檔還沒到。"""
+    day, open_days, holidays = date.fromisoformat(today()), 0, site().tw_holidays(site().engine())
+    while open_days < 2:  # 今天算第二個交易日的話，早上就扣了
+        open_days += tw_open(day, holidays)
+        day -= timedelta(days=1)
+    h, n, t = db.holdings.c, db.holding_entries.c, db.trades.c
+    since = day.isoformat()
+    rows = [*conn.execute(select(t.stock_id, t.sold_on)), *conn.execute(select(h.stock_id, h.bought_on)),
+            *conn.execute(select(h.stock_id, n.date).where(n.kind == "buy", n.holding_id == h.id))]
+    return sorted({sid for sid, on in rows if on and str(on)[:10] > since and not db.is_us(sid)})
+
+
 def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> list[str]:
     """買賣的錢有沒有跟著改（資產頁記過買賣就會問）。買賣和現金一起講的就不用再問；
     但之前就有別筆還沒問完的，不能跟著一起算問過，要他說那筆也算在裡面（paid）。回傳還在問的那幾檔。"""
@@ -662,7 +684,7 @@ def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> lis
     if money.saved(e)["cash"] is None:
         return []
     if "cash" not in kinds:
-        if kinds & {"buy", "sell"}:
+        if traded(shown):
             note("這一份沒有改現金，淨資產會先不準。寫進去之後，資產頁會問到你把現金改好為止")
         return []
     if was:
@@ -674,7 +696,7 @@ def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> lis
         return []
     if was:
         note(f"寫進去之後，資產頁就不再問 {names(was)} 的買賣現金改了沒")
-    if was or kinds & {"buy", "sell"}:
+    if was or traded(shown):
         money.settle(e)
     return []
 
@@ -688,7 +710,7 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     if not r["snap"]:
         raise bad("復原的那一筆不能再復原，要改回去就重新說一次", 409)
     tx, sids = Tx(conn), (r["snap"]["stocks"] or {}).get("ids") or []
-    asking, kinds = money.unsettled(tx), {x["kind"] for x in r["shown"]}
+    asking = money.unsettled(tx)
     if r["snap"]["stocks"]:
         undo_stocks(conn, r["snap"]["stocks"])
     for m in reversed(r["snap"]["money"]):
@@ -700,7 +722,7 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     conn.execute(update(voice_changes).where(voice_changes.c.id == target).values(status="undone"))
     shown = [{"kind": x["kind"], "what": f"復原：{x['what']}", "brief": f"復原：{x['brief']}", "before": x["after"], "after": x["before"], "warnings": []}
              for x in reversed(r["shown"])]
-    if kinds & {"buy", "sell"} and "cash" not in kinds and money.saved(tx)["cash"] and not set(sids) <= set((asking or {}).get("stocks") or []):
+    if traded(r["shown"]) and all(x["kind"] != "cash" for x in r["shown"]) and money.saved(tx)["cash"] and not set(sids) <= set((asking or {}).get("stocks") or []):
         shown[0]["warnings"].append("現金不會跟著變回去。之前為了這筆買賣改過現金的話，要另外改回來")
     # 淨資產的變化圖：寫錯到復原之間記的總數是用錯的數字算的，一起拿掉（配息這種不影響總數的不用）
     since = datetime.fromtimestamp(r["done_at"], TAIPEI).date().isoformat()
@@ -739,13 +761,13 @@ def out(shown: list[dict]) -> list[dict]:
     return [{k: v for k, v in x.items() if k not in ("kind", "brief", "asking") and (k != "warnings" or v)} for x in shown]
 
 
-def ask_cash(conn, changes: list[dict], left: list[str], areas: list[str]) -> dict | None:
+def ask_cash(conn, changes: list[dict], shown: list[dict], left: list[str], areas: list[str]) -> dict | None:
     """錢有進出、沒講現金時，給 Claude 順便問的：哪一家、大概多少。還沒填過現金的不用問。
-    配息資產頁不會問，但錢一樣會進銀行，也順便問；照券商改、配股、改登記的數字沒有錢進出，不問。"""
+    配息資產頁不會問，但錢一樣會進銀行，也順便問；配股、只改均價沒有錢進出，不問。"""
     rows, kinds = money.saved(Tx(conn))["cash"], {c["kind"] for c in changes}
     if left:
         return {"ask": f"資產頁還在問 {'、'.join(left)} 之前的買賣現金改了沒。問他：這次說的金額，是不是已經把那幾筆的錢算進去了？是的話，現金那一項帶 paid 重新準備；不是或不確定就照這份"}
-    if not rows or "cash" in kinds or not kinds & {"buy", "sell", "cash_dividend"}:
+    if not rows or "cash" in kinds or not (traded(shown) or "cash_dividend" in kinds):
         return None
     if "money" not in areas:
         return {"ask": "這筆沒有一起改現金，這條連線也沒開放現金。跟他說：記得到資產頁把那家銀行的現金改掉"}
@@ -757,7 +779,8 @@ def ask_cash(conn, changes: list[dict], left: list[str], areas: list[str]) -> di
             about[ccy] = round(about.get(ccy, 0) + cash, 2)
     return {"ask": "這筆沒有一起改現金。順便問他：錢從哪一家銀行扣，或進哪一家？他說了，就把原本這幾項和現金放在同一份重新準備；他說不用改，就照這份",
             "banks": list(dict.fromkeys(r["bank"] + ("（美元）" if r["ccy"] == "USD" else "") for r in rows)),
-            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅；他說實際多少就用他說的"}
+            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅；他說實際多少就用他說的。照券商改的沒有算在裡面。"
+                          "用增減（delta）記。台股買賣完兩個交易日後銀行才扣款、入帳，現在就先記，淨資產才對；這兩天會跟銀行的餘額不一樣，跟他說一聲"}
 
 
 def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
@@ -774,7 +797,7 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
             job, shown, snap = run(conn, job)
         finally:
             tx.rollback()  # 只是試算，什麼都不留
-        cash = ask_cash(conn, job["changes"], snap["left"], areas) if snap else None
+        cash = ask_cash(conn, job["changes"], shown, snap["left"], areas) if snap else None
     allow(shown, areas)
     with e.begin() as conn:
         was = conn.execute(select(v.id, v.at).where(v.status == "pending").with_for_update()).all()

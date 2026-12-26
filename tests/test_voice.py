@@ -429,8 +429,23 @@ def test_trade_without_cash_is_asked_about(m):
     d = {"kind": "cash_dividend", "stock": "9991", "amount": 50, "date": DAY}  # 配息：資產頁不問，但順便問錢進哪一家
     p = m.ask(d)
     assert p["cash"]["about"] == {"TWD": 50} and "warnings" not in p["changes"][0]
-    for c in ({"kind": "match", "stock": "9991", "shares": 299}, {"kind": "stock_dividend", "stock": "9991", "shares": 9, "date": DAY}):
+    p = m.ask({"kind": "match", "stock": "9991", "shares": 299})  # 股數變了多半是忘了記的買賣
+    assert "哪一家銀行" in p["cash"]["ask"] and p["cash"]["about"] == {} and "這一份沒有改現金" in p["changes"][0]["warnings"][-1]
+    for c in ({"kind": "match", "stock": "9991", "price": 81}, {"kind": "stock_dividend", "stock": "9991", "shares": 9, "date": DAY}):
         assert "cash" not in m.ask(c)  # 沒有錢進出的不問
+
+
+@pytest.mark.parametrize("now, bought, lags", [
+    ("2026-01-08", "2026-01-08", True), ("2026-01-08", "2026-01-07", True), ("2026-01-08", "2026-01-06", False),  # 隔兩個交易日的早上扣
+    ("2026-01-12", "2026-01-09", True), ("2026-01-10", "2026-01-08", True), ("2026-01-12", "2026-01-08", False)])  # 週末不算
+def test_bank_has_not_taken_the_money_yet(m, monkeypatch, now, bought, lags):
+    """台股買完兩個交易日才扣款：這時照銀行餘額說「改成多少」，要提醒那筆還沒扣。用增減講的不用。"""
+    monkeypatch.setattr(voice, "today", lambda: now)
+    m.hold("9991", 300, 80, "2025-12-01")
+    m.do({**BUY, "date": bought}, {"kind": "cash", "bank": "乙", "delta": -100})
+    warn = lambda **c: "".join(m.ask({"kind": "cash", "bank": "乙", **c})["changes"][0].get("warnings", []))  # noqa: E731
+    assert ("9991 這兩個交易日才買賣" in warn(amount=6000)) is lags
+    assert "還沒扣款" not in warn(delta=-5) and "還沒扣款" not in warn(remove=True)
 
 
 def asking():

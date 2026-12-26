@@ -11,7 +11,7 @@ const say = (v) => (v == null ? "沒填" : typeof v === "number" ? v.toLocaleStr
 
 // 一項 → 一行一個數字：{ label, from, to, same }。新的一家 from 是「沒有」，拿掉的 to 是「拿掉」
 export function changeLines({ before, after, realized }) {
-  const keys = Object.keys(LABEL).filter((k) => k in (before ?? {}) || k in (after ?? {}));
+  const keys = Object.keys(LABEL).filter((k) => (k in (before ?? {}) || k in (after ?? {})) && !(k === "avg_cost" && after?.shares === 0)); // 全賣掉就沒有均價了
   const rows = keys.map((k) => {
     const from = before ? say(before[k]) : "沒有", to = after ? say(after[k]) : "拿掉";
     return { label: LABEL[k], from, to, same: from === to };
