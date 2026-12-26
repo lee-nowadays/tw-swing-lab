@@ -217,10 +217,3 @@ def forget_since(e, day: str) -> None:
     """用講的記錯又復原：那天起記的總數是用錯的金額算的，拿掉。下次打開網站會重記今天這筆。"""
     with _held(e, LOG_KEY) as (x, put):
         put({"days": [d for d in (x or {}).get("days") or [] if d["day"] < day]})
-    now = saved(e)
-    if body.rev != now["rev"]:
-        raise Stale
-    db.set_kv(e, KEY, {**body.model_dump(exclude={"settled"}), "rev": now["rev"] + 1, "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
-    if body.settled or (now["cash"] is None and body.cash is not None):  # 第一次填：填的就是現在的數字
-        settle(e, body.settled)
-    return {**saved(e), "unsettled": unsettled(e)}
