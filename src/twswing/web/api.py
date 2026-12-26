@@ -885,6 +885,8 @@ def match_holding(hid: int, body: MatchIn):
                 apply_entries(conn, hid)  # 明細沒變也重算一次：列表和明細以前不一致的，存一次就會對
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
+    if body.shares != h["shares"] and not due:  # 股數變了多半是買賣過：問現金有沒有跟著改（分割、減資不用）
+        money.note_trade(engine(), h["stock_id"], hid)
     return list_entries(hid)
 
 

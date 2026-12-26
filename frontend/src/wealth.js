@@ -68,25 +68,30 @@ export function crash(w, x) {
 
 // ── 照策略訂的風險線（使用者 12/26：「風控是你依照策略直接訂給我」）。你自己改過的優先，伺服器只存改過的 ──
 // 曝險上限：一半跟 ETF 換檔規則、一半一直放 0050（網站算回測用的配法，results/allocations.json 的 half；策略裡量化不能比長期多）
-//   → 保守（拿 0050）100%、積極（拿正二）150%。1 月選好比例再改。
+//   → 保守（拿 0050）100%、積極（拿正二）150%；有信貸一律 100%。都是暫定，1 月選好比例、資料填好再改。
 // 現金占比：規則不留現金，推不出來，不訂。付信貸：6 個月是一般預備金的做法，不是回測算的。
 export const CAP = { "0050": 100, "00631L": 150 }, MONTHS = 6;
+// 有信貸：積極時也只用 100%。回測都沒有借錢，150% 是用正二湊的（賠不到負的、轉保守會換掉）；借錢湊的跌得深很多，沒有資料撐它。
 // flip：規則就是最新這天換的。隔天開盤才換檔，所以那天還用換之前的上限
-export function planLines(target, flip = false) {
-  const t = flip ? { "0050": "00631L", "00631L": "0050" }[target] : target;
-  return { exposure_max: CAP[t] ?? null, cash_min: null, months_min: MONTHS, noRule: !CAP[t], flip: flip && !!CAP[t], next: CAP[target] ?? null };
+export function planLines(target, flip = false, owes = false) {
+  const t = flip ? { "0050": "00631L", "00631L": "0050" }[target] : target, follows = !owes;
+  return { exposure_max: owes ? CAP["0050"] : CAP[t] ?? null, cash_min: null, months_min: MONTHS, owes, follows,
+    noRule: follows && !CAP[t], flip: follows && flip && !!CAP[t], next: CAP[target] ?? null };
 }
-// 每條線：數字怎麼來的、過去資料說得出什麼
+// 每條線：數字怎麼來的、過去資料說得出什麼。2008 年的數字：第二輪獨立檢查實際跑的（模擬正二每年扣 2.5%，2007-10-29 到 2008-11-20）
 export function planWhy(key, target, plan) {
+  const half = `保守 ${CAP["0050"]}%、積極 ${CAP["00631L"]}%`;
   if (key === "exposure_max") return [
-    plan.noRule ? "讀不到 ETF 換檔規則現在的狀態，這條先不比。" : plan.flip ? `規則剛換，隔天開盤才換檔，所以下一個交易日上限再改成 ${plan.next}%。`
-      : `規則現在${target === "0050" ? "保守、拿 0050" : "積極、拿正二"}，所以是 ${plan.exposure_max}%。`,
-    `保守 ${CAP["0050"]}%、積極 ${CAP["00631L"]}%，跟著規則自動換。這是照「一半的錢跟規則、一半一直放 0050」算的，1 月選好比例再改。`,
-    "這樣做，2015 到 2026 年回測每年 24.5%、最多跌 37.8%；全部跟規則是每年 30.4%、最多跌 45.2%。不保證以後，個股和主動 ETF 也可能跌得更多。",
-    "2008 年那次更慘。那時還沒有正二，用模擬的算：全部跟規則最多跌 64.7%，一直拿 0050 跌 55.8%，一半一半估計大約 60%。",
-    "借錢買 0050 湊到 150% 的話，近十年回測最多比買的那天少大約 50%。規則轉保守卻沒把正二換掉，從高點最多跌 43%。"];
+    ...(plan.owes ? [`你有信貸，所以先用 ${plan.exposure_max}%，規則積極時也一樣：借來的錢不算進可以押的錢。網站的回測都沒有借錢，借錢押超過 100% 沒有資料支持。`,
+      `沒有信貸的話，會是${half}，照「一半的錢跟規則、一半一直放 0050」算。規則積極時拿正二，可能就會超過 100%；要照規則還是照這條線，等你填好資料再一起決定。`]
+      : [plan.noRule ? "讀不到 ETF 換檔規則現在的狀態，這條先不比。" : plan.flip ? `規則剛換，隔天開盤才換檔，所以下一個交易日上限再改成 ${plan.next}%。`
+        : `規則現在${target === "0050" ? "保守、拿 0050" : "積極、拿正二"}，所以是 ${plan.exposure_max}%。`,
+      `${half}，跟著規則自動換。這是照「一半的錢跟規則、一半一直放 0050」算的，1 月選好比例再改。有信貸的話，積極時也只用 ${CAP["0050"]}%。`]),
+    "一半跟規則，2015 到 2026 年回測每年 24.5%、最多跌 37.8%；全部跟規則是每年 30.4%、最多跌 45.2%。不保證以後，個股和主動 ETF 也可能跌得更多。",
+    "2008 年那次更慘。那時還沒有正二，用模擬的算：全部跟規則最多跌 64.7%，一半一半跌 60.6%，一直拿 0050 跌 55.8%。",
+    "借錢買 0050 湊到 150% 的話，近十年最多比買的那天少大約 50%，2008 年會少大約 84%。規則轉保守卻沒把正二換掉，近十年最多跌 43%，2008 年大約 70%。"];
   if (key === "cash_min") return ["規則本身不留現金，算不出有根據的比例，所以不訂。想留現金可以自己填。", "研究試過規則只放 75%、留 25% 現金，每個月調回一次：最多跌 35.4%，每年 23.2%。一年才調一次的話，大約跌 39.8%。"];
-  return [`照一般預備金 3 到 6 個月的做法取多的，用來應付一時沒收入，不是回測算出來的。`, "沒算生活費。過去照規則做，最久約 22 個月才回到高點，這條撐不到那麼久。"];
+  return ["照一般預備金 3 到 6 個月的做法取多的，用來應付一時沒收入，不是回測算出來的。", "沒算生活費。2015 年以後照規則做，最久約 22 個月才回到高點，2008 年那次模擬約 38 個月，這條撐不到那麼久。"];
 }
 
 // 曝險上限白話：大盤跌三成時大約賠掉淨資產的幾 %
@@ -109,7 +114,7 @@ export function lines(w, set, plan = {}) {
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     if (key === "exposure_max" && limit == null && plan.noRule) waitText ||= "讀不到 ETF 換檔規則的狀態，先不比";
     const state = limit == null && !(key === "exposure_max" && plan.noRule) ? "unset" : waitText ? "wait" : bad ? "over" : "ok";
-    out.push({ key, name, limit: limit ?? null, mine: mine(key), state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
+    out.push({ key, name, limit: limit ?? null, mine: mine(key), follows: key === "exposure_max" && !mine(key) && !!plan.follows, state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
   };
   const broke = w.net <= 0 && w.exposure > 0;
   const nothing = w.assets > 0 ? "" : "還沒有資產可以比";
@@ -157,7 +162,7 @@ export function roomText(w, l) {
   const down = hit(-1), up = hit(1), say = l.key === "exposure_max" ? "會超過" : "會不夠";
   // 「怎麼跌都在線內」會讓人太放心：一起說那時淨資產少多少
   if (!down && !up) return l.key === "exposure_max" ? `大盤跌 ${FAR}% 也不會碰到上限，但淨資產大約少 ${pctText(crash(w, FAR / 100).share, 0)}` : "";
-  const flips = l.key === "exposure_max" && !l.mine ? "（規則沒換的話）" : "";
+  const flips = l.follows ? "（規則沒換的話）" : "";
   return `大盤${[down && `再跌大約 ${down}%`, up && `再漲大約 ${up}%`].filter(Boolean).join("，或")}，就${say}${flips}`;
 }
 
@@ -175,7 +180,7 @@ export function askText(d) {
   const a = d?.unsettled;
   if (!a) return "";
   const some = a.stocks.slice(0, 3).join("、") + (a.stocks.length > 3 ? ` 等 ${a.stocks.length} 檔` : "");
-  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？沒改的話，淨資產和曝險都不準`;
+  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？${a.due ? `錢可能 ${shortDay(a.due)} 才扣或入帳，照銀行餘額填的話，要先自己加減` : "沒改的話，淨資產和曝險都不準"}`;
 }
 
 // 填的日子太舊：在線內也不能太放心
@@ -209,7 +214,7 @@ export function warnings({ holdings, data, target = null, date = null, flip = fa
   const out = [], ask = askText(data);
   if (ask) out.push({ key: "cash-ask", to: "/money", text: ask });
   // 有線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
-  const list = data ? lines(wealth(holdings, data), data.lines, planLines(target, flip)) : [];
+  const w = data && wealth(holdings, data), list = data ? lines(w, data.lines, planLines(target, flip, w.owes)) : [];
   // 還沒開始填的人不用每天提醒他來填
   const blank = data && data.cash == null && data.loans == null && !list.some((l) => l.mine), waits = blank ? [] : list.filter((l) => l.state === "wait");
   if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });

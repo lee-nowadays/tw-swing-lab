@@ -1,7 +1,7 @@
 <!-- 資產頁：各家銀行的現金和信貸一次改完。沒變的不用動，存了日期都算今天 -->
 <template>
   <form class="mall" @submit.prevent="save">
-    <p class="muted">沒變的不用動，存了都算今天看過。</p>
+    <p class="muted">沒變的不用動，存了都算今天看過。剛買賣的股票，錢要兩個交易日後才扣或入帳，先自己加減。</p>
     <template v-for="[key, title, list] in groups" :key="key">
       <fieldset v-if="list.length">
         <legend>{{ title }}</legend>
