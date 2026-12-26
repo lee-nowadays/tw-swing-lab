@@ -89,12 +89,16 @@ def last_trade(e) -> str | None:
     h, t = db.holding_entries.c, db.trades.c
     with e.connect() as conn:
         days = [conn.execute(select(func.max(h.date)).where(h.kind.in_(("buy", "sell")))).scalar(), conn.execute(select(func.max(t.sold_on))).scalar()]
-    days.append(db.get_kv(e, BUY_KEY, None))
+    days.append(last_buy(e))
     return max((str(d)[:10] for d in days if d), default=None)
 
 
 def note_buy(e, day: str) -> None:
-    db.set_kv(e, BUY_KEY, max(str(day)[:10], db.get_kv(e, BUY_KEY, None) or ""))
+    db.set_kv(e, BUY_KEY, {"day": max(str(day)[:10], last_buy(e))})  # 包成物件：kv 直接存一個字串，讀回來會壞
+
+
+def last_buy(e) -> str:
+    return (db.get_kv(e, BUY_KEY, None) or {}).get("day") or ""
 
 
 def write(e, body: MoneyIn) -> dict:
