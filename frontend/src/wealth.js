@@ -82,7 +82,7 @@ export function lines(w, set) {
   const out = [];
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     const state = limit == null ? "unset" : waitText ? "wait" : bad ? "over" : "ok";
-    out.push({ key, name, limit: limit ?? null, state, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
+    out.push({ key, name, limit: limit ?? null, state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
   };
   const broke = w.net <= 0 && w.exposure > 0;
   const nothing = w.assets > 0 ? "" : "還沒有資產可以比";

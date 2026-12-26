@@ -58,7 +58,7 @@
       <form class="setlines" @submit.prevent="saveLines">
         <div v-for="l in checks" :key="l.key" class="setline">
           <NumField v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" placeholder="沒設" :max="MAX[l.key]" />
-          <div><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b>
+          <div><span v-if="l.wait" class="muted">{{ l.nowText }}</span><template v-else><span class="muted">現在</span> <b class="num" :class="{ warn: l.state === 'over' }">{{ l.nowText }}</b></template>
             <span v-if="l.state === 'over'" class="warn small">{{ l.key === "exposure_max" ? "超過" : "不夠" }}</span><span v-else-if="l.state === 'ok'" class="muted">在線內</span>
             <p v-if="l.key === 'exposure_max' && lineMeans(form.exposure_max)" class="muted small">{{ lineMeans(form.exposure_max) }}</p>
             <p v-if="l.key === 'cash_min' && form.cash_min > 0 && w.owes" class="muted small">借來的錢也算在現金裡</p></div>
