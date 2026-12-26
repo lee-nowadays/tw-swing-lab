@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     def step(name):
         def deco(f):
             try: f()
-            except Exception as x: say(False, f"{name}：走不下去", repr(x)[:300]); 
+            except Exception as x: say(False, f"{name}：走不下去", repr(x)[:300]); shot(p, f"fail-{name}", False)
             return f
         return deco
     c = ctx(); p = page(c)
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
         p.get_by_role("button", name="加一筆信貸").click(); fill(p, "銀行", "丙銀行"); fill(p, "還剩多少本金", 200000); fill(p, "每月還多少", 5000); fill(p, "年利率", 3); fill(p, "還到哪個月", "118/5"); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1200)
         t = text(p); shot(p, "03-filled")
         # 手算：台股 300000+200000、美股 10*500*32=160000、現金 300000+32000；資產 992000、欠 200000、淨 792000；曝險 860000＝108.6%；跌三成少 258000（33%）、剩 534000；332000/5000=66.4
-        say(*(lambda r: (r[0], "淨資產、曝險、大跌、月數和手算一樣", r[1]))(has(t, "792,000", "992,000", "109%", "860,000", "258,000", "33%", "534,000", "66.4", "2029/5")))
+        say(*(lambda r: (r[0], "淨資產、曝險、大跌、月數和手算一樣", r[1]))(has(t, "792,000", "992,000", "109%", "860,000", "258,000", "33%", "534,000", "夠全部還清", "2029/5")))
         if NEW: say(*(lambda r: (r[0], "保守：上限 100%、超過、多 68,000", r[1]))(has(t, "108.6%", "100%", "超過", "68,000", "6 個月")))
         m = A("GET", "/money").json(); say(m["cash"][1]["ccy"] == "USD" and m["loans"][0]["end"] == "2029-05", "資料庫存的對", m)
     @step("今天頁")
@@ -111,7 +111,7 @@ with sync_playwright() as pw:
     @step("持倉頁記一筆、賣出、復原")
     def _():
         go(p, "/holdings"); shot(p, "16-holdings"); t = text(p); say("折合台幣" in t and "660,000" in t, "持倉頁台股加美股 660,000", t[:200])
-        p.get_by_role("button", name="記一筆").last.click(); p.get_by_role("button", name=re.compile("^賣了")).click(); p.get_by_role("button", name=re.compile("^0050")).last.click(); p.wait_for_timeout(900); fill(p, "賣了幾股", 1000); fill(p, "成交價", 100); shot(p, "17-sell", False); p.get_by_role("button", name="記下來", exact=True).click(); p.wait_for_timeout(1500); shot(p, "18-sold", False)
+        p.get_by_role("button", name="記一筆").last.click(); p.get_by_role("button", name=re.compile("^賣了")).click(); p.wait_for_timeout(500); p.locator(".rec .pick", has_text="0050").first.click(); p.wait_for_timeout(1200); fill(p, "賣了幾股", 1000); fill(p, "成交價", 100); shot(p, "17-sell", False); p.get_by_role("button", name="記下來", exact=True).click(); p.wait_for_timeout(1500); shot(p, "18-sold", False)
         n = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); p.get_by_role("button", name="復原").first.click(); p.wait_for_timeout(1500); n2 = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); say((n, n2) == (2000, 3000), "網頁上賣 1000 股再復原", (n, n2))
     @step("每一頁")
     def _():

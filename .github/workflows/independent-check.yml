@@ -3,7 +3,7 @@ on:
   push:
     branches: [check/independent-1226]
 permissions:
-  contents: read
+  contents: write
 jobs:
   walk:
     runs-on: ubuntu-latest
@@ -52,7 +52,9 @@ jobs:
           J
           (node /tmp/gate.mjs > /tmp/gate.log 2>&1 &)
           for i in $(seq 40); do curl -sf -H "X-Api-Key: k" http://127.0.0.1:8001/api/health > /dev/null && break; sleep 1; done
-          python chk/walk.py ${{ matrix.ver }} http://127.0.0.1:8080 http://127.0.0.1:8001; tail -20 /tmp/api.log /tmp/gate.log
+          python chk/walk.py ${{ matrix.ver }} http://127.0.0.1:8080 http://127.0.0.1:8001; tail -n 20 /tmp/api.log; tail -n 20 /tmp/gate.log
+      # 截圖（全是假資料）放在暫時的分支，看完可以刪
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: "walk-${{ matrix.ver }}", path: site/out, retention-days: 7 }
+        run: |
+          cd site/out && git init -q && git add -A && git -c user.name=check -c user.email=check@users.noreply.github.com commit -qm "獨立檢查截圖（假資料，暫時）"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/check/independent-1226-shots-${{ matrix.ver }}
