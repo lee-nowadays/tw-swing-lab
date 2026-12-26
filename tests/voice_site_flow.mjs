@@ -7,6 +7,11 @@ const SITE = process.env.SITE, DAY = "2026-01-05", PW = "alpha-old", BOTH = ["ho
 // 網頁的 /api/… 照 Cloudflare Pages 那樣轉給後端、帶上密碼。要在載入網頁程式之前換好
 const real = globalThis.fetch;
 globalThis.fetch = (url, o = {}) => (String(url).startsWith("/api") ? real(SITE + url, { ...o, headers: { ...o.headers, "x-api-key": "k" } }) : real(url, o));
+// 網頁程式一載入就會用到的瀏覽器東西
+const kept = new Map();
+globalThis.localStorage = { get length() { return kept.size; }, key: (i) => [...kept.keys()][i] ?? null, getItem: (k) => kept.get(k) ?? null,
+  setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+globalThis.window = Object.assign(new EventTarget(), { location: { reload() { throw new Error("網頁被登出了"); } } });
 
 let w, at, old, page;
 const call = (name, args) => w.call(at, name, args);
