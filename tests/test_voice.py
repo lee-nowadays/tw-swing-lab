@@ -323,7 +323,7 @@ def test_us_price_is_checked_against_that_day(s):
     ({"kind": "split", "stock": "9991"}, "一股變幾股"),
     ({"kind": "split", "stock": "9991", "ratio": 2, "shares": 600}, "選一種"),
     ({"kind": "split", "stock": "9991", "ratio": 2}, "要說日期"),
-    ({"kind": "split", "stock": "9991", "shares": 100, "date": DAY}, "照券商改"),
+    ({"kind": "split", "stock": "9991", "shares": 100, "date": "2026-01-06"}, "照券商改"),
     ({"kind": "split", "stock": "9992", "ratio": 2, "date": DAY}, "持倉裡沒有"),
     ({"kind": "stop", "stock": "9991"}, "設多少，或拿掉"),
     ({"kind": "stop", "stock": "9991", "remove": True}, "本來就沒有設"),

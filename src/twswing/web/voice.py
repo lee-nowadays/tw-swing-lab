@@ -468,7 +468,7 @@ def split(conn, c: Change, row: dict, label: str) -> tuple[str, list]:
     api, notes = site(), []
     was, then = split_base(conn, row, c.date, label)
     if was <= 0:
-        raise bad(f"{label} 是 {c.date} 當天或之後才買的，已經是分割後的股數，不用記分割")
+        raise bad(f"{label} 是 {c.date} 當天或之後才買的，已經是分割後的股數，不用記分割。登記的買進日期不對的話，先到網站上改")
     same = then - was  # 那天買的、轉入的、配到的
     to = c.shares - same if c.shares else int(round(was * c.ratio, 6))
     if to <= was:
