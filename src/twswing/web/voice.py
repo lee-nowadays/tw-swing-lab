@@ -271,8 +271,10 @@ def recorded(conn, c: Change, sid: str, row: dict | None) -> bool:
 
 def alike(conn, c: Change, row: dict) -> str | None:
     """很像但不完全一樣的：網站上先登記過（均價含手續費、日期沒填或差幾天），又講一次。只提醒，不擋。"""
+    day = date.fromisoformat(c.date)
+    week = {(day + timedelta(days=k)).isoformat() for k in range(-7, 8)}
     for d, n, px in buys(conn, row):
-        near = not d or abs((date.fromisoformat(str(d)[:10]) - date.fromisoformat(c.date)).days) <= 7
+        near = not d or str(d)[:10] in week
         if near and n == c.shares and (px is None or abs(px / c.price - 1) <= 0.01):
             return f"已經有一筆很像的（{str(d)[:10] if d else '沒填日期'}，{n:,} 股{f'，每股 {num(px)}' if px else ''}），看一下是不是同一筆"
     return None
