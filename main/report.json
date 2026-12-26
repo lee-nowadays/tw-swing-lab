@@ -1,0 +1,206 @@
+{
+ "res": [
+  [
+   true,
+   "還沒填時",
+   ""
+  ],
+  [
+   true,
+   "淨資產、曝險、大跌、月數和手算一樣",
+   ""
+  ],
+  [
+   true,
+   "資料庫存的對",
+   "{'cash': [{'bank': '甲銀行', 'ccy': 'TWD', 'amount': 300000.0, 'on': '2026-12-26'}, {'bank': '乙銀行', 'ccy': 'USD', 'amount': 1000.0, 'on': '2026-12-26'}], 'loans': [{'bank': '丙銀行', 'left': 200000.0, 'rate': 3.0, 'monthly': 5000.0, 'end': '2029-05', 'on': '2026-12-26'}], 'lines': {'exposure_max': None, 'cash_min': None, 'months_min': None}, 'rev': 3, 'fx': {'rate': 32.0, 'date': '2026-12-24'}, 'lev': {"
+  ],
+  [
+   true,
+   "今天頁提醒正二和規則不一致",
+   ""
+  ],
+  [
+   false,
+   "同一天買 10 萬、現金沒扣：有沒有提醒",
+   "淨資產變成 892,000（實際還是 792,000）：True；提醒：False"
+  ],
+  [
+   true,
+   "存到一半斷線再按：只多一筆",
+   "1"
+  ],
+  [
+   true,
+   "兩台一起改：先擋、再存，兩筆都在",
+   "{'甲銀行': 310000.0, '乙銀行': 1000.0, '丁銀行': 7000.0}"
+  ],
+  [
+   true,
+   "淨資產負的：沒有怪字",
+   "台股、美股、現金一起看，都折合新台幣\n今天\n模擬帳戶\n持倉\n資產\n部位分析\n策略回測\n資產\n\n跟 ETF 換檔規則不一致：規則現在拿 0050，你登記的還有 00631L\n\n還沒設風險線\n\n淨資產\n\n−NT$3,991,000\n\n資產 NT$1,009,000，扣掉信貸 NT$5,000,000\n\n台股\nNT$500,000\n49%\n美股\nNT$160,000\n16%\n現金\nNT$349,000\n35%\n\n股票用 12/24 收盤；1 "
+  ],
+  [
+   true,
+   "缺價：說沒算進去",
+   "台股、美股、現金一起看，都折合新台幣\n今天\n模擬帳戶\n持倉\n資產\n部位分析\n策略回測\n資產\n\n跟 ETF 換檔規則不一致：規則現在拿 0050，你登記的還有 00631L\n\n還沒設風險線\n\n淨資產\n\nNT$809,000\n\n資產 NT$1,009,000，扣掉信貸 NT$200,000\n\n台股\nNT$500,000\n49%\n美股\nNT$160,000\n16%\n現金\nNT$349,000\n35%\n\n"
+  ],
+  [
+   true,
+   "持倉頁台股加美股 660,000",
+   "台股\n美股\n金額是新台幣 NT$\n今天\n模擬帳戶\n持倉\n資產\n部位分析\n策略回測\n持倉\n台股 2 檔　市值\nNT$500,000\n賺賠\n+NT$4,073 +0.8%\n成本\nNT$495,000\n台股＋美股　折合台幣\nNT$660,000\n\n台股 NT$500,000（76%）\n美股 NT$160,000（24%）\n\n用 12/24 的匯率，1 美元換 32.00 台幣。只算登記的持股，現金和信貸"
+  ],
+  [
+   true,
+   "網頁上賣 1000 股再復原",
+   "(2000, 3000)"
+  ],
+  [
+   true,
+   "phone /",
+   "超寬 0、字 870、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /screen",
+   "超寬 0、字 3071、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /stock/0050",
+   "超寬 0、字 312、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /today",
+   "超寬 0、字 362、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /paper",
+   "超寬 0、字 182、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /holdings",
+   "超寬 0、字 493、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /money",
+   "超寬 0、字 913、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /exposure",
+   "超寬 0、字 308、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /details",
+   "超寬 0、字 264、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /us",
+   "超寬 0、字 1392、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /us/screen",
+   "超寬 0、字 5376、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /us/screen?p=pe",
+   "超寬 0、字 340、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "phone /us/stock/VOO",
+   "超寬 0、字 289、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /",
+   "超寬 0、字 892、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /screen",
+   "超寬 0、字 5850、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /stock/0050",
+   "超寬 0、字 323、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /today",
+   "超寬 0、字 362、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /paper",
+   "超寬 0、字 182、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /holdings",
+   "超寬 0、字 617、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /money",
+   "超寬 0、字 913、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /exposure",
+   "超寬 0、字 411、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /details",
+   "超寬 0、字 264、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /us",
+   "超寬 0、字 1412、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /us/screen",
+   "超寬 0、字 9926、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /us/screen?p=pe",
+   "超寬 0、字 333、錯 []、紅字 []"
+  ],
+  [
+   true,
+   "desktop /us/stock/VOO",
+   "超寬 0、字 299、錯 []、紅字 []"
+  ]
+ ],
+ "errs": [
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: net::ERR_FAILED"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  [
+   "console",
+   "http://127.0.0.1:8080/money",
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ]
+ ]
+}
