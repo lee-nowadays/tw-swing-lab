@@ -1,0 +1,126 @@
+"""獨立檢查：真的後端＋真的網頁，用瀏覽器從頭走一遍。數字先在這裡手算好再比。"""
+import json, os, re, sys, time, traceback
+import requests
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+VER, WEB, API = sys.argv[1], sys.argv[2], sys.argv[3]; NEW = VER != "main"
+OUT = Path("out") / VER; OUT.mkdir(parents=True, exist_ok=True); K = {"X-Api-Key": "k"}
+A = lambda m, p, **k: requests.request(m, API + "/api" + p, headers=K, timeout=60, **k)
+res, errs = [], []
+def say(ok, what, more=""): res.append((ok, what, str(more)[:400])); print("OK " if ok else "XX ", what, str(more)[:400], flush=True)
+def has(t, *w): 
+    miss = [x for x in w if x not in t]; return not miss, f"少了 {miss}" if miss else ""
+with sync_playwright() as pw:
+    br = pw.chromium.launch(channel="chrome")
+    def ctx(w=390, h=844): 
+        c = br.new_context(viewport={"width": w, "height": h}, device_scale_factor=2 if w < 600 else 1, locale="zh-TW", timezone_id="Asia/Taipei", has_touch=w < 600)
+        c.set_default_timeout(12000); return c
+    def page(c):
+        p = c.new_page(); p.on("pageerror", lambda e: errs.append(("pageerror", p.url, str(e)[:200]))); p.on("console", lambda m: m.type == "error" and errs.append(("console", p.url, m.text[:200]))); return p
+    def go(p, path, wait=".mk, .card, h1"): p.goto(WEB + path); p.wait_for_selector(wait, state="attached"); p.wait_for_timeout(1500)
+    def text(p): return p.inner_text("main") if p.query_selector("main") else p.inner_text("body")
+    def shot(p, n, full=True): p.screenshot(path=str(OUT / f"{n}.png"), full_page=full)
+    def fill(p, label, v): p.get_by_label(label, exact=True).last.fill(str(v))
+    def step(name):
+        def deco(f):
+            try: f()
+            except Exception as x: say(False, f"{name}：走不下去", repr(x)[:300]); 
+            return f
+        return deco
+    c = ctx(); p = page(c)
+
+    @step("空白")
+    def _():
+        go(p, "/money"); t = text(p); shot(p, "01-empty"); say(*(lambda r: (r[0], "還沒填時", r[1]))(has(t, "還沒填現金和信貸")))
+    @step("填現金信貸")
+    def _():
+        p.get_by_role("button", name="加一筆現金").click(); fill(p, "銀行", "甲銀行"); fill(p, "金額", 300000); shot(p, "02-form", False); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(900)
+        p.get_by_role("button", name="加一筆現金").click(); fill(p, "銀行", "乙銀行"); p.get_by_role("button", name="美元", exact=True).click(); fill(p, "金額", 1000); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(900)
+        p.get_by_role("button", name="加一筆信貸").click(); fill(p, "銀行", "丙銀行"); fill(p, "還剩多少本金", 200000); fill(p, "每月還多少", 5000); fill(p, "年利率", 3); fill(p, "還到哪個月", "118/5"); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1200)
+        t = text(p); shot(p, "03-filled")
+        # 手算：台股 300000+200000、美股 10*500*32=160000、現金 300000+32000；資產 992000、欠 200000、淨 792000；曝險 860000＝108.6%；跌三成少 258000（33%）、剩 534000；332000/5000=66.4
+        say(*(lambda r: (r[0], "淨資產、曝險、大跌、月數和手算一樣", r[1]))(has(t, "792,000", "992,000", "109%", "860,000", "258,000", "33%", "534,000", "66.4", "2029/5")))
+        if NEW: say(*(lambda r: (r[0], "保守：上限 100%、超過、多 68,000", r[1]))(has(t, "108.6%", "100%", "超過", "68,000", "6 個月")))
+        m = A("GET", "/money").json(); say(m["cash"][1]["ccy"] == "USD" and m["loans"][0]["end"] == "2029-05", "資料庫存的對", m)
+    @step("今天頁")
+    def _():
+        go(p, "/today"); t = text(p); shot(p, "04-today"); say("不一致" in t, "今天頁提醒正二和規則不一致"); 
+        if NEW: say("超過照策略訂的上限 100%" in t, "今天頁提醒超過上限", t[:200])
+    @step("同一天買進、現金沒改")
+    def _():
+        h = next(x for x in A("GET", "/holdings").json() if x["stock_id"] == "0050")
+        r = A("POST", f"/holdings/{h['id']}/entries", json={"kind": "buy", "date": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 28800)), "shares": 1000, "price": 100}); assert r.ok, r.text
+        go(p, "/money"); t = text(p); shot(p, "05-bought-same-day"); n = "892,000" in t
+        say(not n or "現金還是" in t or "現金還沒更新" in t, "同一天買 10 萬、現金沒扣：有沒有提醒", f"淨資產變成 892,000（實際還是 792,000）：{n}；提醒：{'現金還' in t}")
+        if NEW: say(True, "變化紀錄今天那筆", A("GET", "/money/log").json())
+        e = A("GET", f"/holdings/{h['id']}/entries").json()["entries"][-1]; A("DELETE", f"/holdings/{h['id']}/entries/{e['id']}")
+    @step("回應斷掉再按一次")
+    def _():
+        go(p, "/money"); n0 = len(A("GET", "/money").json()["cash"]); cut = {"n": 0}
+        def drop(route):
+            if route.request.method == "PUT" and "/money/log" not in route.request.url and not cut["n"]:
+                cut["n"] = 1; route.fetch(); route.abort()
+            else: route.continue_()
+        p.route("**/api/money*", drop); p.get_by_role("button", name="加一筆現金").click(); fill(p, "銀行", "丁銀行"); fill(p, "金額", 5000); b = p.get_by_role("button", name="存", exact=True); b.click(); p.wait_for_timeout(1500); shot(p, "06-cut", False)
+        if b.is_visible(): b.click()
+        p.wait_for_timeout(1500); p.unroute("**/api/money*"); m = A("GET", "/money").json(); say(len(m["cash"]) == n0 + 1, "存到一半斷線再按：只多一筆", len(m["cash"]) - n0)
+    @step("兩台一起改")
+    def _():
+        go(p, "/money"); q = page(c); go(q, "/money")
+        q.get_by_role("button", name="改 甲銀行").click(); fill(q, "金額", 310000)
+        p.get_by_role("button", name="改 丁銀行").click(); fill(p, "金額", 7000); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(900)
+        b = q.get_by_role("button", name="存", exact=True); b.click(); q.wait_for_timeout(1200); shot(q, "07-two-devices", False); said = "別台裝置剛改過" in q.inner_text("body"); 
+        if b.is_visible(): b.click(); q.wait_for_timeout(1200)
+        x = {i["bank"]: i["amount"] for i in A("GET", "/money").json()["cash"]}; say(said and x["甲銀行"] == 310000 and x["丁銀行"] == 7000, "兩台一起改：先擋、再存，兩筆都在", x); q.close()
+    @step("規則轉積極")
+    def _():
+        if not NEW: return
+        from twswing.web import db
+        e = db.get_engine(os.environ["DATABASE_URL"]); D = {"summary": "假資料", "etf_target": "00631L"}
+        def rule(day, tg): db.upsert(e, db.market_daily, [{"date": day, "light": "green", "score": 80.0, "exposure": 1.0, "stock_exposure": 1.0, "etf_on": tg != "0050", "detail": {**D, "etf_target": tg}}])
+        rule("2026-12-24", "00631L"); go(p, "/money"); p.get_by_text("為什麼是這個數字").first.click(); t = text(p); shot(p, "08-flip-day"); say("規則剛換" in t and "150%" in t and "不一致" not in t.split("淨資產")[0], "翻積極當天：上限先維持 100%、寫明下個交易日改 150%", t[:260])
+        rule("2026-12-23", "00631L"); go(p, "/money"); p.get_by_text("為什麼是這個數字").first.click(); t = text(p); shot(p, "09-aggressive"); say("規則現在積極" in t and "在線內" in t, "積極之後：上限 150%、在線內", t[:260])
+        go(p, "/today"); shot(p, "10-today-aggressive"); say("超過照策略" not in text(p), "積極時今天頁不再說超過")
+        rule("2026-12-23", "0050"); rule("2026-12-24", "0050")
+    @step("自己改線、清空")
+    def _():
+        if not NEW: return
+        go(p, "/money"); p.get_by_role("button", name="自己改數字").click(); fill(p, "實際曝險上限", 200); fill(p, "現金最少占總資產", 50); p.locator("form.setlines").get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1000); t = text(p); shot(p, "11-own-lines")
+        say("你改的" in t and "低於你改的 50%" in t, "自己改的線蓋過策略", t[:200])
+        p.get_by_role("button", name="自己改數字").click(); fill(p, "實際曝險上限", ""); fill(p, "現金最少占總資產", ""); p.locator("form.setlines").get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1000)
+        say(A("GET", "/money").json()["lines"] == {"exposure_max": None, "cash_min": None, "months_min": None}, "清空就回到照策略")
+    @step("一次更新全部")
+    def _():
+        if not NEW: return
+        go(p, "/money"); p.get_by_role("button", name="一次更新金額").click(); p.wait_for_timeout(600); shot(p, "12-all", False); fill(p, "甲銀行", 123456); p.get_by_role("button", name="全部存成今天的").click(); p.wait_for_timeout(1200)
+        m = A("GET", "/money").json(); say(m["cash"][0]["amount"] == 123456 and m["loans"][0]["left"] == 200000 and m["loans"][0]["monthly"] == 5000, "一次更新：改的改、沒改的都留著", m["cash"][:1])
+    @step("用講的")
+    def _():
+        if VER != "voice": return
+        go(p, "/money"); B = ["holdings", "money"]
+        r = A("POST", "/voice/prepare", json={"changes": [{"kind": "buy", "stock": "0050", "shares": 100, "price": 100, "date": "2026-12-24"}, {"kind": "cash", "bank": "甲", "delta": -10000}], "areas": B}).json(); say("code" in r, "試算", json.dumps(r, ensure_ascii=False))
+        say("113,456" not in text(p), "還沒確認前網頁不變"); k = A("POST", "/voice/confirm", json={"code": r["code"], "areas": B}).json()
+        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); p.wait_for_timeout(1800); shot(p, "13-after-voice"); say("113,456" in text(p), "確認後切回來，資產頁自己更新")
+        r = A("POST", "/voice/prepare-undo", json={"id": k["id"], "areas": B}).json(); A("POST", "/voice/confirm", json={"code": r["code"], "areas": B}); say(A("GET", "/money").json()["cash"][0]["amount"] == 123456, "復原回來")
+    @step("負的、缺價")
+    def _():
+        m = A("GET", "/money").json(); was = {k: m[k] for k in ("cash", "loans", "lines")}
+        A("PUT", "/money", json={**was, "loans": [{**was["loans"][0], "left": 5000000}], "rev": m["rev"]}); go(p, "/money"); t = text(p); shot(p, "14-negative"); say("NaN" not in t and "Infinity" not in t and "−" in t, "淨資產負的：沒有怪字", t[:220])
+        m = A("GET", "/money").json(); A("PUT", "/money", json={**was, "rev": m["rev"]})
+        h = A("POST", "/holdings", json={"stock_id": "00675L", "shares": 1000, "cost": 10, "bought_on": "2026-12-01"}).json()["id"]; go(p, "/money"); t = text(p); shot(p, "15-no-price"); say("00675L 還沒有收盤價" in t, "缺價：說沒算進去", t[:200]); A("DELETE", f"/holdings/{h}")
+    @step("持倉頁記一筆、賣出、復原")
+    def _():
+        go(p, "/holdings"); shot(p, "16-holdings"); t = text(p); say("折合台幣" in t and "660,000" in t, "持倉頁台股加美股 660,000", t[:200])
+        p.get_by_role("button", name="記一筆").last.click(); p.get_by_role("button", name=re.compile("^賣了")).click(); p.get_by_role("button", name=re.compile("^0050")).last.click(); p.wait_for_timeout(900); fill(p, "賣了幾股", 1000); fill(p, "成交價", 100); shot(p, "17-sell", False); p.get_by_role("button", name="記下來", exact=True).click(); p.wait_for_timeout(1500); shot(p, "18-sold", False)
+        n = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); p.get_by_role("button", name="復原").first.click(); p.wait_for_timeout(1500); n2 = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); say((n, n2) == (2000, 3000), "網頁上賣 1000 股再復原", (n, n2))
+    @step("每一頁")
+    def _():
+        for w, dev in ((390, "phone"), (1280, "desktop")):
+            k = ctx(w, 844 if w == 390 else 860); q = page(k)
+            for path in ("/", "/screen", "/stock/0050", "/today", "/paper", "/holdings", "/money", "/exposure", "/details", "/us", "/us/screen", "/us/screen?p=pe", "/us/stock/VOO"):
+                n0 = len(errs); go(q, path); t = text(q); over = q.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth"); al = [x.inner_text()[:80] for x in q.query_selector_all("[role=alert], .error") if x.is_visible()]
+                shot(q, f"p-{dev}{path.replace('/', '_').replace('?', '_')}"); say(over <= 1 and len(t) > 60 and len(errs) == n0 and not al and "NaN" not in t and "undefined" not in t, f"{dev} {path}", f"超寬 {over}、字 {len(t)}、錯 {errs[n0:][:2]}、紅字 {al[:2]}")
+            k.close()
+    br.close()
+json.dump({"res": res, "errs": errs}, open(OUT / "report.json", "w"), ensure_ascii=False, indent=1)
+print("== ", VER, sum(r[0] for r in res), "過", sum(not r[0] for r in res), "沒過")
