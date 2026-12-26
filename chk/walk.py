@@ -137,7 +137,17 @@ with sync_playwright() as pw:
     def _():
         go(p, "/holdings"); shot(p, "16-holdings"); t = text(p); say("折合台幣" in t and "660,000" in t, "持倉頁台股加美股 660,000", t[:200])
         p.get_by_role("button", name="記一筆").last.click(); p.get_by_role("button", name=re.compile("^賣了")).click(); p.wait_for_timeout(500); p.locator(".rec .pick", has_text="0050").first.click(); p.wait_for_timeout(1200); fill(p, "賣了幾股", 1000); fill(p, "成交價", 100); shot(p, "17-sell", False); p.get_by_role("button", name="記下來", exact=True).click(); p.wait_for_timeout(1500); shot(p, "18-sold", False)
+        q = page(c); go(q, "/money"); say("現金跟著改了嗎" in text(q), "網頁上賣出後：另開的資產頁有問"); q.close()
         n = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); p.get_by_role("button", name="復原").first.click(); p.wait_for_timeout(1500); n2 = next(x["shares"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); say((n, n2) == (2000, 3000), "網頁上賣 1000 股再復原", (n, n2))
+    @step("不重開網頁，直接切過去")
+    def _():
+        go(p, "/money"); say("現金跟著改了嗎" not in text(p), "切之前：沒在問"); p.evaluate("window.__same = 1"); p.locator('a[href="/holdings"]').first.click(); p.wait_for_timeout(1500)
+        p.get_by_role("button", name="記一筆").last.click(); p.get_by_role("button", name=re.compile("^賣了")).click(); p.wait_for_timeout(500); p.locator(".rec .pick", has_text="0050").first.click(); p.wait_for_timeout(1200); fill(p, "賣了幾股", 1); fill(p, "成交價", 100); p.get_by_role("button", name="記下來", exact=True).click(); p.wait_for_timeout(1800)
+        p.evaluate("(document.querySelector('a[href=\"/money\"]')).click()"); p.wait_for_timeout(2000); t = text(p); shot(p, "19-switch", False); say(p.evaluate("window.__same") == 1 and "現金跟著改了嗎" in t, "網頁上賣完直接切到資產頁：馬上問", t[:120])
+        if NEW:
+            p.get_by_role("button", name="一次更新金額").first.click(); p.wait_for_timeout(600); p.get_by_role("button", name="全部存成今天的").click(); p.wait_for_timeout(1500); say("現金跟著改了嗎" not in text(p) and A("GET", "/money").json()["unsettled"] is None, "一次更新全部存好：就不再問")
+        else: p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200)
+        A("DELETE", f"/trades/{A('GET', '/trades').json()[0]['id']}")
     @step("每一頁")
     def _():
         for w, dev in ((390, "phone"), (1280, "desktop")):
