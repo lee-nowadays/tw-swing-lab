@@ -212,6 +212,13 @@ def test_exact_name_beats_the_one_you_hold(s):
     assert x["what"].startswith("9993") and "你說的是「乙二」，對到的是 9993 測試乙二" in x["warnings"]
 
 
+def test_us_ticker_that_is_also_in_a_name_you_hold(s):
+    db.upsert(api._engine, db.stocks, [{"stock_id": "9994", "name": "ZZZZ-測試丙"}, {"stock_id": "9995", "name": "臺灣 測試丁"}])
+    s.hold("9994", 10, 100)
+    assert "9994 ZZZZ-測試丙 名字裡也有" in "".join(s.ask({**BUY, "stock": "zzzz"})["changes"][0]["warnings"])
+    assert s.ask({**BUY, "stock": "臺灣 測試丁"})["changes"][0]["what"].startswith("買進 9995")
+
+
 def test_registered_on_the_site_then_said_it(s):
     """網站上先登記過（均價含手續費、日期沒填），又講一次：提醒，不擋。隔很久買一樣的股數不提醒。"""
     warn = lambda **o: "".join(s.ask({**BUY, **o})["changes"][0].get("warnings", []))  # noqa: E731
@@ -221,6 +228,8 @@ def test_registered_on_the_site_then_said_it(s):
     assert "很像的" in warn(stock="9992") and "很像的" not in warn(stock="9992", date="2026-01-12") and "很像的" not in warn(stock="9992", shares=99)
     s.c.post(f"/api/holdings/{hid}/sell", json={"shares": 40, "price": 100, "sold_on": DAY})
     assert "很像的" in warn(stock="9992")  # 賣掉一部分之後
+    again = {"kind": "sell", "stock": "9992", "shares": 40, "price": 100.5, "date": "2026-01-06"}  # 賣出也一樣，日期差一天
+    assert "很像的（2026-01-05，40 股，每股 100）" in "".join(s.ask(again)["changes"][0]["warnings"])
 
 
 def test_us_price_is_checked_against_that_day(s):
@@ -317,6 +326,14 @@ def test_short_bank_names(s):
     assert "warnings" not in s.ask({"kind": "cash", "bank": "台灣銀行", "amount": 6})["changes"][0]
 
 
+def test_currency_not_said(s):
+    """只有美元那一筆、沒說幣別：要說出來；說是新的就是台幣另外一筆。"""
+    s.do({"kind": "cash", "bank": "甲銀行", "ccy": "USD", "amount": 5000, "new": True})
+    assert "對到的是 甲銀行 的美元現金" in "".join(s.ask({"kind": "cash", "bank": "甲銀行", "amount": 30000})["changes"][0]["warnings"])
+    s.do({"kind": "cash", "bank": "甲銀行", "amount": 30000, "new": True})
+    assert [(c["ccy"], c["amount"]) for c in s.c.get("/api/money").json()["cash"]] == [("USD", 5000), ("TWD", 30000)]
+
+
 def test_loan(m):
     r = m.do({"kind": "loan", "bank": "丙", "amount": 55000})["changes"][0]
     assert r["before"] == {"left": 60000} and r["after"] == {"left": 55000}  # 只給有改的那幾格
@@ -404,21 +421,43 @@ def test_undo_cash_keeps_other_banks(m):
 
 
 def test_undo_drops_the_wrong_days_from_the_chart(m, monkeypatch):
-    """淨資產變化圖：記錯到復原之間的那幾天拿掉，之前的留著；而且先說清楚。不影響總數的（配息）不動。"""
+    """淨資產變化圖：記錯到復原之間的那幾天拿掉；之前的、記錯之前當天就記好的留著。先說清楚。不影響總數的（配息）不動。"""
     m.hold("9991", 300, 80)
     now = voice.today()
-    days = lambda: [d["day"] for d in m.c.get("/api/money/log").json()["days"]]  # noqa: E731
-    body = lambda: money.DayIn(tw=1, us=0, cash=1, debt=0, exposure=1, rev=money.saved(api._engine)["rev"])  # noqa: E731
+    log = lambda: [(d["day"], d["cash"]) for d in m.c.get("/api/money/log").json()["days"]]  # noqa: E731
+    note = lambda day, cash: money.note_day(api._engine, day, money.DayIn(  # noqa: E731
+        tw=1, us=0, cash=cash, debt=0, exposure=1, rev=money.saved(api._engine)["rev"]))
+    note("2026-01-01", 1)
+    note(now, 2)
     div = m.do({"kind": "cash_dividend", "stock": "9991", "amount": 5, "date": DAY})["id"]
     bad = m.do({"kind": "cash", "bank": "乙", "amount": 1})["id"]
-    for d in ("2026-01-01", now, "2099-01-01"):
-        money.note_day(api._engine, d, body())
+    note(now, 3)
+    note("2099-01-01", 4)
     m.undo(div)
-    assert days() == ["2026-01-01", now, "2099-01-01"]
+    assert log() == [("2026-01-01", 1), (now, 3), ("2099-01-01", 4)]
     p = m.c.post("/api/voice/prepare-undo", json={"id": bad, "areas": BOTH}).json()
-    assert f"從 {now} 起的 2 筆" in "".join(p["changes"][0]["warnings"]) and len(days()) == 3  # 還沒說對，什麼都沒動
+    assert "從 2099-01-01 起的 1 筆" in "".join(p["changes"][0]["warnings"]) and len(log()) == 3  # 還沒說對，什麼都沒動
     m.yes(p["code"])
-    assert days() == ["2026-01-01"]
+    assert log() == [("2026-01-01", 1), (now, 2)]
+
+
+def test_undo_one_of_two_new_stocks(s):
+    """同一天買兩檔新的，復原先買的：另一檔還在，「記過買賣」的日子不能跟著不見。"""
+    a = s.do({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY})["id"]
+    b = s.do({"kind": "buy", "stock": "9992", "shares": 1, "price": 100, "date": DAY})["id"]
+    s.undo(a)
+    assert money.last_trade(api._engine) == DAY
+    s.undo(b)
+
+
+def test_undo_two_new_banks_in_any_order(s):
+    a, b = (s.do({"kind": "cash", "bank": k, "amount": 5, "new": True})["id"] for k in ("甲銀行", "乙銀行"))
+    s.undo(a)
+    s.undo(b)
+    assert s.c.get("/api/money").json()["cash"] is None  # 還沒填
+    s.c.put("/api/money", json={"cash": [], "loans": [], "rev": s.c.get("/api/money").json()["rev"]})
+    s.undo(s.do({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})["id"])
+    assert s.c.get("/api/money").json()["cash"] == []  # 本來就說沒有
 
 
 def test_first_save_at_the_same_moment(s, monkeypatch):

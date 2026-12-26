@@ -26,7 +26,7 @@ const change = (areas) => z.object({
   } : {}),
   ...(areas.includes("money") ? {
     bank: z.string().max(20).optional().describe("銀行名字，不要帳號"),
-    ccy: z.enum(["TWD", "USD"]).optional(),
+    ccy: z.enum(["TWD", "USD"]).optional().describe("台幣或美元；使用者說了幣別就要給"),
     delta: z.number().optional().describe("現金增加（正）或減少（負）多少"),
     rate: z.number().min(0).max(100).optional(),
     monthly: z.number().min(0).optional(),
