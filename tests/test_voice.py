@@ -268,6 +268,13 @@ def test_spoken_leveraged_one_prefers_what_you_hold(etf):
     assert etf.ask({**BUY, "stock": "五零正二"})["changes"][0]["what"].startswith("買進 00631L")
 
 
+def test_loosely_said_names_can_still_be_written(etf):
+    """說得比較口語、有提醒的那種，按下去照樣寫得進去。"""
+    etf.do({"kind": "cash", "bank": "國泰世華銀行", "ccy": "USD", "amount": 5, "new": True})
+    etf.do({**BUY, "stock": "五零"}, {**BUY, "stock": "正二"}, {"kind": "cash", "bank": "國泰", "amount": 4})
+    assert set(etf.held()) == {"0050", "00631L"}
+
+
 def test_exact_name_beats_the_one_you_hold(s):
     """手上只有「測試乙二」，說「測試乙」：是另一檔，不能記到手上那檔。只有一部分像的才用手上的，而且要說出來。"""
     s.hold("9993", 10, 100)
@@ -432,7 +439,7 @@ def asking():
 
 def test_the_money_page_stops_asking_only_when_the_cash_was_said(m):
     """買賣和現金一起講的不再問；只講買賣的會問，補講那筆的錢（paid）才停；別家銀行改了不算。復原之後問題也照原樣回來。"""
-    m.hold("9991", 300, 80)
+    m.hold("9991", 300, 80, "2025-12-01")
     cash = {"kind": "cash", "bank": "乙", "delta": -100}
     was = world()
     both = m.do(BUY, cash)["id"]
