@@ -3,7 +3,7 @@ import json, os, re, sys, time, traceback
 import requests
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-VER, WEB, API = sys.argv[1], sys.argv[2], sys.argv[3]; NEW = VER != "main"
+VER, WEB, API = sys.argv[1], sys.argv[2], sys.argv[3]; NEW = VER not in ("main", "cash")
 OUT = Path("out") / VER; OUT.mkdir(parents=True, exist_ok=True); K = {"X-Api-Key": "k"}
 A = lambda m, p, **k: requests.request(m, API + "/api" + p, headers=K, timeout=60, **k)
 res, errs = [], []
@@ -45,15 +45,40 @@ with sync_playwright() as pw:
     @step("今天頁")
     def _():
         go(p, "/today"); t = text(p); shot(p, "04-today"); say("不一致" in t, "今天頁提醒正二和規則不一致"); 
-        if NEW: say("超過照策略訂的上限 100%" in t, "今天頁提醒超過上限", t[:200])
+        if NEW: say("超過暫定的上限 100%" in t, "今天頁提醒超過上限", t[:200])
     @step("同一天買進、現金沒改")
     def _():
-        h = next(x for x in A("GET", "/holdings").json() if x["stock_id"] == "0050")
-        r = A("POST", f"/holdings/{h['id']}/entries", json={"kind": "buy", "date": time.strftime("%Y-%m-%d", time.gmtime(time.time() + 28800)), "shares": 1000, "price": 100}); assert r.ok, r.text
-        go(p, "/money"); t = text(p); shot(p, "05-bought-same-day"); n = "892,000" in t
-        say(not n or "現金還是" in t or "現金還沒更新" in t, "同一天買 10 萬、現金沒扣：有沒有提醒", f"淨資產變成 892,000（實際還是 792,000）：{n}；提醒：{'現金還' in t}")
-        if NEW: say(True, "變化紀錄今天那筆", A("GET", "/money/log").json())
-        e = A("GET", f"/holdings/{h['id']}/entries").json()["entries"][-1]; A("DELETE", f"/holdings/{h['id']}/entries/{e['id']}")
+        ASKT = "的買賣，現金跟著改了嗎"; hid = next(x["id"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 28800))
+        buy = lambda **k: A("POST", f"/holdings/{hid}/entries", json={"kind": "buy", "date": day, "shares": 1000, "price": 100, **k})
+        def drop(): e = A("GET", f"/holdings/{hid}/entries").json()["entries"][-1]; A("DELETE", f"/holdings/{hid}/entries/{e['id']}")
+        go(p, "/money"); say(ASKT not in text(p), "第一次填完、沒買賣：不問")
+        buy(); go(p, "/money"); t = text(p); shot(p, "05-bought-same-day"); say("記過 0050 " + ASKT in t and "892,000" in t, "同一天買 10 萬、現金沒扣：有問", t[:160])
+        go(p, "/today"); say(ASKT in text(p), "今天頁也問"); shot(p, "05b-today-ask")
+        if NEW: say(A("GET", "/money/log").json()["days"][-1:] == [] or A("GET", "/money/log").json()["days"][-1]["tw"] != 600000, "沒改現金時變化圖不記多出來的錢", A("GET", "/money/log").json()["days"][-1:])
+        go(p, "/money"); p.get_by_role("button", name="加一筆現金").click(); fill(p, "銀行", "戊銀行"); fill(p, "金額", 1); p.get_by_role("button", name="存", exact=True).click(); p.wait_for_timeout(1000); say(ASKT in text(p), "只加別家銀行：還是問")
+        buy(shares=1); p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200); say(ASKT in text(p), "畫面開著時又買一筆，按改好了：那筆還會問")
+        p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200); say(ASKT not in text(p) and not p.get_by_role("button", name="現金改好了").count(), "再按一次就不問了"); go(p, "/today"); say(ASKT not in text(p), "今天頁也不問了")
+        drop(); go(p, "/money"); say(ASKT not in text(p), "刪掉買進：不問（現金要自己改回來）"); drop()
+        m = A("GET", "/money").json(); A("PUT", "/money", json={"cash": m["cash"][:-1], "loans": m["loans"], "lines": m["lines"], "rev": m["rev"]})
+        # 斷線：按「現金改好了」沒存到，要講
+        buy(); go(p, "/money"); p.route("**/api/money/settled", lambda x: x.abort()); p.get_by_role("button", name="現金改好了").click(); p.wait_for_timeout(1200); t = text(p); say(ASKT in t and "連不上" in t, "按的時候斷線：講沒存到、還在問", t[:200]); p.unroute("**/api/money/settled"); drop()
+    @step("新舊版混著")
+    def _():
+        if VER != "cash": return
+        ASKT = "現金跟著改了嗎"; hid = next(x["id"] for x in A("GET", "/holdings").json() if x["stock_id"] == "0050"); day = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 28800))
+        A("POST", f"/holdings/{hid}/entries", json={"kind": "buy", "date": day, "shares": 10, "price": 100})
+        k = ctx(); q = page(k); n0 = len(errs)
+        for port, who in ((8081, "舊頁面配新後端"), (8082, "新頁面配舊後端")):
+            q.goto(f"http://127.0.0.1:{port}/money"); q.wait_for_selector(".mk, .card"); q.wait_for_timeout(1800); t = q.inner_text("main"); say("淨資產" in t and "NaN" not in t and "undefined" not in t and ASKT not in t, who + "：頁面正常、不問", t[:120])
+            q.get_by_role("button", name="改 甲銀行").click(); fill(q, "金額", 300500 + port); q.get_by_role("button", name="存", exact=True).click(); q.wait_for_timeout(1200); m = A("GET", "/money").json(); say(m["cash"][0]["amount"] == 300500 + port and len(m["cash"]) == 2 and m["loans"][0]["monthly"] == 5000, who + "：改現金存得到、別的沒動", m["cash"]); say(bool(m["unsettled"]), who + "：存過之後，新版還是會問")
+            q.goto(f"http://127.0.0.1:{port}/holdings"); q.wait_for_timeout(1500); q.goto(f"http://127.0.0.1:{port}/today"); q.wait_for_timeout(1500)
+        say(len(errs) == n0, "混著用沒有程式錯誤", errs[n0:][:3]); k.close()
+        e = A("GET", f"/holdings/{hid}/entries").json()["entries"][-1]; A("DELETE", f"/holdings/{hid}/entries/{e['id']}"); m = A("GET", "/money").json(); m["cash"][0]["amount"] = 300000; A("PUT", "/money", json={"cash": m["cash"], "loans": m["loans"], "lines": m["lines"], "rev": m["rev"]})
+    @step("風險線的字")
+    def _():
+        if not NEW: return
+        go(p, "/money"); p.get_by_text("為什麼是這個數字").first.click(); p.wait_for_timeout(400); t = text(p); shot(p, "05c-why"); say(*(lambda r: (r[0], "2008、借錢、暫定、多久調一次都寫了", r[1]))(has(t, "暫定", "64.7%", "55.8%", "2008", "借錢買 0050", "43%")))
+        i = t.find("風險線\n"); print("TEXT", t[i:i + 1800].replace("\n", " / "))
     @step("回應斷掉再按一次")
     def _():
         go(p, "/money"); n0 = len(A("GET", "/money").json()["cash"]); cut = {"n": 0}
@@ -80,7 +105,7 @@ with sync_playwright() as pw:
         def rule(day, tg): db.upsert(e, db.market_daily, [{"date": day, "light": "green", "score": 80.0, "exposure": 1.0, "stock_exposure": 1.0, "etf_on": tg != "0050", "detail": {**D, "etf_target": tg}}])
         rule("2026-12-24", "00631L"); go(p, "/money"); p.get_by_text("為什麼是這個數字").first.click(); t = text(p); shot(p, "08-flip-day"); say("規則剛換" in t and "150%" in t and "不一致" not in t.split("淨資產")[0], "翻積極當天：上限先維持 100%、寫明下個交易日改 150%", t[:260])
         rule("2026-12-23", "00631L"); go(p, "/money"); p.get_by_text("為什麼是這個數字").first.click(); t = text(p); shot(p, "09-aggressive"); say("規則現在積極" in t and "在線內" in t, "積極之後：上限 150%、在線內", t[:260])
-        go(p, "/today"); shot(p, "10-today-aggressive"); say("超過照策略" not in text(p), "積極時今天頁不再說超過")
+        go(p, "/today"); shot(p, "10-today-aggressive"); say("超過暫定" not in text(p), "積極時今天頁不再說超過")
         rule("2026-12-23", "0050"); rule("2026-12-24", "0050")
     @step("自己改線、清空")
     def _():

@@ -2,6 +2,7 @@ name: 獨立檢查（假資料，暫時）
 on:
   push:
     branches: [check/independent-1226]
+    paths: ["chk/walk.py", "chk/seed.py", ".github/workflows/independent-check.yml"]
 permissions:
   contents: write
 jobs:
@@ -12,9 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { ver: main, ref: c204bd1c8e28ef9b6fcdf8fd3a665a632624b07d }
-          - { ver: asset3, ref: asset-page-3 }
-          - { ver: voice, ref: voice-record }
+          - { ver: cash, ref: asset-cash-ask }
+          - { ver: asset4, ref: asset-page-3 }
     services:
       postgres:
         image: postgres:17
@@ -29,12 +29,16 @@ jobs:
         with: { path: chk }
       - uses: actions/checkout@v4
         with: { path: site, ref: "${{ matrix.ref }}" }
+      - uses: actions/checkout@v4
+        with: { path: oldsite, ref: c204bd1c8e28ef9b6fcdf8fd3a665a632624b07d }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
       - run: pip install -q -e "site[web,us,dev]" playwright requests
       - run: cd site/frontend && npm ci --no-audit --no-fund && npm run build | tail -2
+      - if: matrix.ver == 'cash'
+        run: cd oldsite/frontend && cp -r ../../site/frontend/node_modules . && npm run build | tail -2
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
       - run: mkdir -p site/chk && cp chk/chk/*.py site/chk/ && cd site && python chk/seed.py
       - name: 走一遍
@@ -44,13 +48,18 @@ jobs:
           cat > /tmp/gate.mjs <<'J'
           // 代替 Cloudflare Pages：給網頁檔、把 /api 轉給後端並帶上 API_KEY
           import http from "node:http"; import fs from "node:fs"; import path from "node:path";
-          const root = path.resolve("frontend/dist"), T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+          const [PORT, BACK, DIST] = [process.argv[2] || 8080, process.argv[3] || 8001, process.argv[4] || "frontend/dist"], root = path.resolve(DIST), T = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
           http.createServer(async (q, r) => {
-            if (q.url.startsWith("/api")) { const b = []; for await (const x of q) b.push(x); const a = await fetch("http://127.0.0.1:8001" + q.url, { method: q.method, headers: { "x-api-key": "k", ...(q.headers["content-type"] ? { "content-type": q.headers["content-type"] } : {}) }, body: ["GET", "HEAD"].includes(q.method) ? undefined : Buffer.concat(b) }); r.writeHead(a.status, { "content-type": a.headers.get("content-type") || "application/json", "cache-control": "no-store" }); r.end(Buffer.from(await a.arrayBuffer())); return; }
+            if (q.url.startsWith("/api")) { const b = []; for await (const x of q) b.push(x); const a = await fetch("http://127.0.0.1:" + BACK + q.url, { method: q.method, headers: { "x-api-key": "k", ...(q.headers["content-type"] ? { "content-type": q.headers["content-type"] } : {}) }, body: ["GET", "HEAD"].includes(q.method) ? undefined : Buffer.concat(b) }); r.writeHead(a.status, { "content-type": a.headers.get("content-type") || "application/json", "cache-control": "no-store" }); r.end(Buffer.from(await a.arrayBuffer())); return; }
             let f = path.join(root, decodeURIComponent(q.url.split("?")[0])); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(root, "index.html"); r.writeHead(200, { "content-type": T[path.extname(f)] || "text/plain" }); r.end(fs.readFileSync(f));
-          }).listen(8080);
+          }).listen(+PORT);
           J
           (node /tmp/gate.mjs > /tmp/gate.log 2>&1 &)
+          if [ "${{ matrix.ver }}" = cash ]; then
+            (cd ../oldsite && PYTHONPATH=$PWD/src uvicorn twswing.web.api:app --port 8002 --log-level warning > /tmp/api2.log 2>&1 &)
+            (node /tmp/gate.mjs 8081 8001 ../oldsite/frontend/dist > /tmp/g1.log 2>&1 &)
+            (node /tmp/gate.mjs 8082 8002 frontend/dist > /tmp/g2.log 2>&1 &)
+          fi
           for i in $(seq 40); do curl -sf -H "X-Api-Key: k" http://127.0.0.1:8001/api/health > /dev/null && break; sleep 1; done
           python chk/walk.py ${{ matrix.ver }} http://127.0.0.1:8080 http://127.0.0.1:8001; tail -n 20 /tmp/api.log; tail -n 20 /tmp/gate.log
       # 截圖（全是假資料）放在暫時的分支，看完可以刪

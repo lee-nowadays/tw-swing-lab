@@ -1,0 +1,19 @@
+name: 獨立檢查 2008（只印比例，暫時）
+on:
+  push:
+    branches: [check/independent-1226]
+    paths: ["chk/half2008.py", ".github/workflows/independent-2008.yml"]
+permissions:
+  contents: read
+jobs:
+  half:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -e .
+      - run: git fetch -q --depth 1 origin research/stress-2x && git show FETCH_HEAD:src/twswing/research/stress_2x.py > chk/stress_2x.py
+      - env: { FINMIND_TOKEN: "${{ secrets.FINMIND_TOKEN }}" }
+        run: python chk/half2008.py
