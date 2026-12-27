@@ -1,0 +1,25 @@
+name: 暫時截圖（用完刪）
+on: { push: { branches: [try/overnight-shot] } }
+permissions: { contents: read }
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: sudo apt-get install -y fonts-noto-cjk >/dev/null 2>&1; fc-list | grep -c -i cjk || true
+      - run: pip install -q -e ".[dev]"
+      - run: PYTHONPATH=$PWD/src python try/probe.py || true
+      - run: mkdir out && bash try/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: out, retention-days: 1 }
+      - name: 印出來
+        run: |
+          cd out && mkdir k && cp report.json *.json k/ && cp w/* k/ && cp 390-before-1頁面.png 390-wait-1頁面.png 390-d60-1頁面.png 390-d60-7投票版.png 390-d60-8投票版怎麼做.png k/; true
+          echo "@@BEGIN"; tar c -C k . | base64 -w 4000; echo "@@END"
