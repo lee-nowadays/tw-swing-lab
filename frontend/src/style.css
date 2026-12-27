@@ -65,6 +65,7 @@ th { color: var(--muted); font-weight: 500; font-size: var(--fs-micro); }
 
 /* 燈號狀態的小圓點（意思一定另外用文字寫出來） */
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+.warn { color: var(--warn); }
 .dot.on { background: var(--on); } .dot.off { background: var(--off); } .dot.warn { background: var(--warn); }
 
 /* 資料過期的橫幅 */

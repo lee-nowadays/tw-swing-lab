@@ -7,12 +7,12 @@
       <Loading v-if="loading && !loaded" />
       <div v-else-if="error" class="card error" role="alert">讀不到持倉：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
       <template v-if="loaded">
-        <div v-if="!here.length" class="card"><p><b>還沒有{{ market.us ? "美股" : "台股" }}持股</b></p><p class="muted">照券商的庫存，一檔一檔登記。</p></div>
+        <div v-if="!here.length" class="card"><p><b>還沒有{{ market.us ? "美股" : "台股" }}持股</b></p></div>
         <template v-else>
           <!-- 總額：只看現在切到的那一邊，台股、美股不加在一起 -->
           <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
-              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
+              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值{{ closeDays(here) ? `　${closeDays(here)} 收盤` : "" }}</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
               <div class="stat"><i>賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
@@ -27,10 +27,9 @@
                 <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
                 <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
               </template>
-              <p class="muted">用 {{ shortDay(both.date) }} 的匯率，1 美元換 {{ both.rate.toFixed(2) }} 台幣。只算登記的持股，現金和信貸在<RouterLink to="/money">資產</RouterLink>{{ both.missing.length ? `；${both.missing.join("、")} 缺價未計` : "" }}。</p>
-              <p class="muted">美股的台幣賺賠沒有列：要知道當初換匯的匯率才算得準，網站沒有記。</p>
+              <p class="muted num">1 美元 {{ both.rate.toFixed(2) }}（{{ shortDay(both.date) }}）{{ both.missing.length ? `，${both.missing.join("、")} 缺價未計` : "" }}</p>
             </template>
-            <p v-else class="muted">讀不到美元匯率，台股和美股先不加在一起。</p>
+            <p v-else class="warn">讀不到美元匯率，台股和美股先不加在一起。</p>
           </section>
 
           <!-- 要看一下的事 -->
@@ -63,7 +62,7 @@
               <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記</button>
             </div>
           </section>
-          <p class="foot"><template v-if="closeDays(here)">收盤是 {{ closeDays(here) }} 的。</template>{{ market.us ? "賺賠是美元，沒算匯率，也沒扣賣出的手續費。" : `賺賠已扣賣出的手續費（${discountZhe(settings.fee_discount || 1)} 折）和稅。` }}</p>
+          <details class="foot how"><summary>賺賠怎麼算的</summary>{{ market.us ? "賺賠是美元，沒算匯率，也沒扣賣出的手續費。" : `賺賠已扣賣出的手續費（${discountZhe(settings.fee_discount || 1)} 折）和稅。` }}</details>
         </template>
         <button v-if="there.length" type="button" class="otherside" @click="setMarket(market.us ? 'tw' : 'us')">{{ market.us ? "台股" : "美股" }}還有 {{ new Set(there.map((h) => h.stock_id)).size }} 檔，切過去看 →</button>
 
@@ -72,7 +71,7 @@
           <div class="feedhead"><h2>最近記的</h2>
             <div v-if="sold.length" class="opts"><button v-for="[name, on] in [['全部', false], ['賣出', true]]" :key="name" type="button" class="opt" :aria-pressed="onlySales === on" @click="onlySales = on; showAll = false">{{ name }}</button></div>
           </div>
-          <p v-if="onlySales && realized" class="foot">賣出一共 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b>（{{ realized.note }}）</p>
+          <p v-if="onlySales && realized" class="foot">賣出一共 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b></p>
           <p v-if="unread" class="foot error">有些紀錄讀不到。<NButton text type="primary" @click="load">再試一次</NButton></p>
           <div v-if="feed.length" class="card logs">
             <LogRow v-for="x in shown" :key="x.key" :x="x" @click="openLog(x)" />

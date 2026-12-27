@@ -57,3 +57,18 @@ test("第一步：一檔都沒有只列能登記新股票的；已經有的那�
   assert.ok(!R.kindsFor(R.OTHER, { held: true }).includes("have"));
   assert.deepEqual([...R.MAIN, ...R.OTHER].sort(), Object.keys(R.ASK).sort());
 });
+
+test("買來的那幾筆一筆一列：賺賠照那一筆的成交價算；之後賣過、分割、照券商改過的不算（使用者 12/27 的券商明細）", () => {
+  const h = { id: 1, stock_id: "0056", shares: 300, cost: 20, close: 30 }, e = (id, kind, date, shares, price) => ({ id, key: `1-${id}`, kind, date, shares, price, h, name: kind });
+  const go = (list, hh = h) => R.lotRows(hh, list, 0.6), buys = [e(2, "buy", "2026-02-02", 100, 25), e(1, "open", "2026-01-05", 200, 20)];
+  const a = go([...buys, e(3, "cash_dividend", "2026-03-01")]);
+  assert.deepEqual(a.rows.map((r) => [r.shares, r.price, Math.round(r.pnl) > 0, r.ret.toFixed(2)]), [["100", "25", true, "0.20"], ["200", "20", true, "0.50"]]);
+  assert.deepEqual(a.rest.map((x) => x.kind), ["cash_dividend"]); // 配息不影響
+  for (const k of ["sell", "split", "stock_dividend", "match", "cost_adjust"]) {
+    assert.deepEqual(go([e(9, k, "2026-01-20", 50, 26), ...buys]).rows.map((r) => r.pnl == null), [false, true], k); // 只有在它之前買的不算
+    assert.deepEqual(go([e(9, k, "2026-02-02", 50, 26), ...buys]).rows.map((r) => r.pnl == null), [true, true], k);
+  }
+  assert.ok(go(buys, { ...h, split: { up: 4 } }).rows.every((r) => r.pnl == null));
+  assert.ok(go(buys, { ...h, close: null }).rows.every((r) => r.pnl == null));
+  assert.equal(go([e(1, "transfer_in", "2026-01-05", 200, null)]).rows[0].price, "—");
+});

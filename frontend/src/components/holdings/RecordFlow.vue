@@ -8,7 +8,7 @@
       <div v-if="flow.stock" class="opts"><button type="button" class="opt" aria-pressed="true" :aria-label="`不選 ${label(flow.stock)}`" @click="flow.stock = null">{{ label(flow.stock) }}　✕</button></div>
       <h3 tabindex="-1">發生什麼事？</h3>
       <div v-for="(list, i) in [MAIN, OTHER]" :key="i" class="whats" :class="{ other: i }">
-        <button v-for="k in kindsFor(list, { none, held: !!held })" :key="k" type="button" class="what" @click="pickKind(k)"><b>{{ ASK[k].name }}</b><span>{{ ASK[k].sub }}</span></button>
+        <button v-for="k in kindsFor(list, { none, held: !!held })" :key="k" type="button" class="what" @click="pickKind(k)"><b>{{ ASK[k].pick || ASK[k].name }}</b></button>
       </div>
     </template>
 
@@ -24,8 +24,8 @@
       <template v-if="flow.twice">
         <h3 tabindex="-1">{{ label(flow.twice) }} 已經登記 {{ sharesText(flow.twice.shares) }}，這次是：</h3>
         <div class="whats">
-          <button type="button" class="what" @click="again2('buy')"><b>加買</b><span>股數加上去</span></button>
-          <button type="button" class="what" @click="again2('match')"><b>改成券商的數字</b><span>股數換掉</span></button>
+          <button type="button" class="what" @click="again2('buy')"><b>加買</b></button>
+          <button type="button" class="what" @click="again2('match')"><b>改成券商的數字</b></button>
         </div>
       </template>
       <template v-else>

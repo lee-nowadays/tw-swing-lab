@@ -20,7 +20,7 @@ html.locked { overflow: hidden; }
 .hold .foot { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin: -6px 4px 0; }
 /* 另一邊還有股票時的一行：點了就切過去 */
 .hold .otherside { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
-.hold .foot.error { color: var(--warn); }
+.hold .foot.how summary { cursor: pointer; min-height: 32px; } .hold .foot.error { color: var(--warn); }
 @media (min-width: 900px) { .hold .bar { left: 72px; bottom: 0; } }
 @media (max-width: 1199px) { .hold.page { padding-bottom: 72px; } }
 @media (min-width: 1200px) {
@@ -109,7 +109,7 @@ html.locked { overflow: hidden; }
 .hold .sofar { display: flex; align-items: center; gap: 6px; margin: 0 0 0 -10px; } .hold .sofar .n-button { margin-left: auto; height: 44px; padding: 0 4px; } .hold .sofar + h3 { margin-top: -6px; }
 .hold .top { display: flex; align-items: center; gap: 12px; min-height: 44px; } .hold .top > :first-child { flex: 1; } .hold .top .n-button { flex: none; }
 .hold .whats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.hold button.what { min-height: 84px; padding: 12px; border-radius: var(--r-inner); background: var(--card-2); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.hold button.what { min-height: 64px; padding: 12px; border-radius: var(--r-inner); background: var(--card-2); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .hold .whats.other button.what { min-height: 60px; padding: 8px 12px; } .hold .what b { font-size: 16px; line-height: 22px; } .hold .what span { color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
 .hold .sec { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin-bottom: -6px; }
 .hold .picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .hold .picks.one { grid-template-columns: minmax(0, 1fr); }
@@ -148,6 +148,17 @@ html.locked { overflow: hidden; }
 /* 一檔的面板 */
 .hold .facts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } .hold .facts3 b { font-size: var(--fs-body); }
 @media (max-width: 429px) { .hold .facts3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* 一排三個，七位數會疊在一起 */
+.hold .sum { display: grid; gap: 8px; }
+.hold .sum > p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.hold .sum .total b { font-size: 22px; line-height: 28px; font-weight: 700; }
+.hold .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.hold .cells > div { padding: 8px 10px; border-radius: var(--r-inner); background: var(--card-2); min-width: 0; }
+.hold .cells dt { color: var(--muted); font-size: var(--fs-small); line-height: 18px; white-space: nowrap; } .hold .cells dd { margin: 0; font-weight: 600; }
+/* 買來的那幾筆：欄位名稱只在最上面寫一次，390 寬放得下，不用左右滑 */
+.hold .lot { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr); gap: 6px; width: 100%; align-items: center; font-size: 14px; }
+.hold .lot > :nth-child(n + 2) { text-align: right; } .hold .lot i { display: block; color: var(--muted); font-size: var(--fs-micro); line-height: 15px; }
+.hold .lot.head { color: var(--muted); font-size: var(--fs-micro); padding-bottom: 6px; } .hold button.lot { min-height: 48px; border-top: 1px solid var(--line); padding: 6px 0; }
+@media (max-width: 374px) { .hold .lot { font-size: var(--fs-micro); gap: 4px; } .hold .cells > div { padding: 8px; } .hold .cells dd { font-size: var(--fs-small); } .hold .sum .total b { font-size: 18px; } }
 .hold .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .hold .three .n-button { padding: 0 6px; }
 .hold .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); padding-top: 4px; }
 .hold .line .n-button { height: 44px; min-width: 44px; } .hold .line .n-button.grow { justify-content: flex-start; } .hold .line a { line-height: 44px; }

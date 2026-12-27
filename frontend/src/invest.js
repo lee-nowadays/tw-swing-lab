@@ -54,4 +54,4 @@ export function groupSame(cards) {
   }
   return out;
 }
-export const INVEST_NOTE = "股數照最近收盤估，實際以下單價格為準。網站不會幫你下單，這不是買進建議。";
+export const INVEST_NOTE = "照最近收盤估，這不是買進建議，網站不會下單";

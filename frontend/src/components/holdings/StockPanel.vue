@@ -1,13 +1,15 @@
-<!-- 一檔的面板：數字、記一筆、停損價、一筆一筆的明細 -->
+<!-- 一檔的面板：數字、記一筆、停損價、一筆一筆的明細（配息、賣出另外列在下面） -->
 <template>
   <p v-for="t in notes" :key="t" class="warn">{{ t }}</p>
-  <div class="facts3">
-    <div class="stat"><i>股數</i><b class="num">{{ sharesText(h.shares) }}</b></div>
-    <div class="stat"><i>均價</i><b class="num">{{ costText(h) }}</b></div>
-    <div class="stat"><i>{{ h.close_date ? `${shortDay(h.close_date)} ` : "" }}收盤</i><b class="num">{{ price(h.close) }}</b></div>
-    <div class="stat"><i>市值</i><b class="num">{{ a.valueText }}</b></div>
-    <div class="stat"><i>成本</i><b class="num">{{ a.costText }}</b></div>
-    <div class="stat"><i>賺賠</i><b :class="sign(a.ret)"><span class="num">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}</span> <span v-if="a.ret != null" class="num">{{ pct(a.ret) }}</span></b></div>
+  <!-- 照他的券商 App：右上股數和均價、一行總賺賠、幾格金額（使用者 12/27） -->
+  <div class="sum">
+    <p class="num"><span>{{ sharesText(h.shares) }}</span><span>均價 {{ costText(h) }}</span></p>
+    <p class="total"><span>賺賠</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
+    <dl class="cells">
+      <div><dt>市值</dt><dd class="num">{{ a.value == null ? "—" : moneyIn(a.value, us ? a.m : "") }}</dd></div>
+      <div><dt>成本</dt><dd class="num">{{ a.costAmt == null ? "—" : moneyIn(a.costAmt, us ? a.m : "") }}</dd></div>
+      <div><dt>{{ h.close_date ? `${shortDay(h.close_date)} ` : "" }}收盤</dt><dd class="num">{{ price(h.close) }}</dd></div>
+    </dl>
   </div>
   <div class="three">
     <NButton @click="$emit('record', 'buy')">買了</NButton><NButton @click="$emit('record', 'sell')">賣了</NButton><NButton @click="$emit('record', null)">記別的</NButton>
@@ -27,10 +29,15 @@
     </div>
   </template>
 
-  <div class="line"><h2>明細</h2><span v-if="now.dividends > 0" class="muted">已領配息 <b class="num">{{ moneyIn(now.dividends, a.m) }}</b></span></div>
   <p v-if="book.logErrs[h.id]" class="error" role="alert">明細讀不到：{{ book.logErrs[h.id] }}　<NButton text type="primary" @click="book.loadLog(h.id)">再試一次</NButton></p>
   <Loading v-else-if="!book.logs[h.id]" />
-  <div v-if="list.length" class="logs"><LogRow v-for="x in list" :key="x.key" :x="x" in-stock @click="$emit('open', x)" /></div>
+  <div v-if="lots.rows.length" class="lots">
+    <div class="lot head" aria-hidden="true"><span>買進日期</span><span>股數</span><span>成交價</span><span>賺賠</span><span>報酬率</span></div>
+    <button v-for="r in lots.rows" :key="r.x.key" type="button" class="lot num" @click="$emit('open', r.x)">
+      <span>{{ r.day }}<i v-if="r.name">{{ r.name }}</i></span><span>{{ r.shares }}</span><span>{{ r.price }}</span><span :class="sign(r.ret)">{{ r.pnl == null ? "—" : signedMoney(r.pnl, "") }}</span><span :class="sign(r.ret)">{{ r.ret == null ? "—" : pct(r.ret) }}</span>
+    </button>
+  </div>
+  <div v-if="lots.rest.length" class="logs"><LogRow v-for="x in lots.rest" :key="x.key" :x="x" in-stock @click="$emit('open', x)" /></div>
 
   <div class="line">
     <RouterLink :to="stockLink(h.stock_id)" class="grow"><Icon name="chart" /> 看走勢</RouterLink>
@@ -51,7 +58,7 @@ import { pct, price, sign } from "../../api.js";
 import { shortDay } from "../../dates.js";
 import { drafts, keyOf } from "../../flow.js";
 import { isUs, moneyIn, sharesText, signedMoney } from "../../holdings.js";
-import { costText, records, stockLine } from "../../record.js";
+import { costText, lotRows, records, stockLine } from "../../record.js";
 import { failText } from "../../sell.js";
 import { settings } from "../../settings.js";
 
@@ -59,8 +66,9 @@ const props = defineProps({ h: { type: Object, required: true }, notes: { type: 
 defineEmits(["record", "stop", "open", "remove"]);
 const book = inject("book");
 const a = computed(() => stockLine(props.h, settings.fee_discount));
-const now = computed(() => book.snap(props.h));
+const us = isUs(props.h.stock_id);
 const list = computed(() => records([props.h], book.logs, book.trades.value.filter((t) => t.stock_id === props.h.stock_id)));
+const lots = computed(() => lotRows(props.h, list.value, settings.fee_discount));
 
 // 停損價：填到一半的收在 drafts，關掉再回來還在
 const key = keyOf("stop", props.h), stopEl = ref(null), tried = ref(false), busy = ref(false), err = ref("");

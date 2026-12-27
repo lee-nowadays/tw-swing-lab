@@ -7,7 +7,7 @@
     <template v-if="!loan">
       <div class="f"><span>幣別</span><div class="opts"><button v-for="[k, n] in [['TWD', '台幣'], ['USD', '美元']]" :key="k" type="button" class="opt" :aria-pressed="x.ccy === k" @click="x.ccy = k">{{ n }}</button></div></div>
       <NumField v-model="x.amount" label="金額" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.amount) }}{{ x.ccy === "USD" ? "美元" : "元" }}</template></NumField>
-      <p class="muted">剛買賣的股票，錢要兩個交易日後才扣或入帳，先自己加減。其他外幣先算成台幣再填。</p>
+      <p v-if="due" class="warn">最近買賣的錢 {{ shortDay(due) }} 才扣或入帳，先自己加減</p>
     </template>
     <template v-else>
       <NumField v-model="x.left" label="還剩多少本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>
@@ -30,10 +30,11 @@
 import { computed, reactive, ref } from "vue";
 import { NButton, NInput } from "naive-ui";
 import NumField from "./NumField.vue";
+import { shortDay } from "../dates.js";
 import { todayTaipei } from "../when.js";
 import { bankProblem, monthText, parseMonth, wan } from "../wealth.js";
 
-const props = defineProps({ loan: Boolean, row: { type: Object, default: null }, busy: Boolean, err: { type: String, default: "" } });
+const props = defineProps({ loan: Boolean, row: { type: Object, default: null }, busy: Boolean, err: { type: String, default: "" }, due: { type: String, default: "" } });
 const emit = defineEmits(["save", "remove"]);
 const odd = (v) => Number.isNaN(v), none = (v) => v == null || odd(v);
 const x = reactive({ bank: "", ccy: "TWD", amount: null, left: null, rate: null, monthly: null, ...(props.row || {}) });
@@ -57,7 +58,8 @@ function save() {
 <style scoped>
 .mform { display: grid; gap: 14px; }
 .mform .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.warn { color: var(--warn); }
+.mform p { margin: 0; }
+.mform .warn { color: var(--warn); }
 .ends { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
 .ends .n-button { height: 48px; }
 </style>

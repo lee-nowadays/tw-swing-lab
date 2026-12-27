@@ -6,22 +6,19 @@
     <div class="tile"><div class="k">美股市值</div><div class="v">{{ total ? `US$${N(total, 0)}` : "—" }}</div>
       <div class="d">{{ rows.length }} 檔<template v-if="total">・最大一檔占 {{ N(rows[0].w, 0) }}%</template></div></div>
     <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(t?.pnl)">{{ t?.ret == null ? "—" : signedMoney(t.pnl, "US$") }}</div>
-      <div class="d"><span v-if="t?.ret != null" :class="cls(t.ret)">{{ S(t.ret * 100, 1) }}%</span>（{{ gaps }}沒扣賣出費用、沒算匯率）</div></div>
+      <div class="d"><span v-if="t?.ret != null" :class="cls(t.ret)">{{ S(t.ret * 100, 1) }}%</span><template v-if="gaps">（{{ gaps.replace(/；$/, "") }}）</template></div></div>
     <div class="tile"><div class="k">標普 500 跌 10%，大約</div><div class="v">{{ beta.v == null ? "—" : signedMoney(-beta.v * covered * 0.1, "US$") }}</div>
-      <div class="d">照各檔 Beta 估，合起來 {{ N(beta.v, 2) }}{{ lacking(beta) }}</div></div>
+      <div class="d">Beta {{ N(beta.v, 2) }}{{ lacking(beta) }}</div></div>
     <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ vol.v == null ? "—" : `${N(vol.v, 0)}%` }}</div>
-      <div class="d">各檔波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(vol) }}</div></div>
+      <div class="d">偏高估，沒扣掉分散效果{{ lacking(vol) }}</div></div>
     <div v-if="rows.length > 3" class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? `${N(top3, 0)}%` : "—" }}</div>
       <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
   </div>
   <div class="grid2">
     <div class="card"><h3>錢分在哪些類股</h3>
-      <p class="why">照市值算的權重。ETF 自己算一類，沒有拆開看裡面有哪些股票。</p>
       <div v-for="g in sectors" :key="g.ind" class="bar"><span class="lbl">{{ g.ind }}</span><span class="track"><i :style="{ width: `${g.w}%` }" /></span><span class="val num">{{ N(g.w, 0) }}%</span></div></div>
-    <div class="card"><h3>要注意的</h3>
-      <ul v-if="flags.length" class="list"><li v-for="f in flags" :key="f">{{ f }}</li></ul>
-      <p v-else class="muted">目前沒有特別的狀況。</p>
-      <p class="muted small">只是提醒，不是賣出訊號。</p></div>
+    <div v-if="flags.length" class="card"><h3>要注意的</h3>
+      <ul class="list"><li v-for="f in flags" :key="f">{{ f }}</li></ul></div>
   </div>
   <div class="card"><h3>每一檔（美元）</h3><SortTable :cols="cols" :rows="rows" :sort="1" :compact="compact" :row-key="(r) => r.id" /></div>
   <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" />

@@ -14,7 +14,7 @@
         <template v-if="!watch.loaded" />
         <Loading v-else-if="!scr && !scrErr" />
         <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
-        <p v-else-if="!hereIds().length" class="muted">還沒有台股自選股。可以從<RouterLink to="/screen?p=strong">選股的強勢股</RouterLink>開始挑。</p>
+        <p v-else-if="!hereIds().length">還沒有自選股。<RouterLink to="/screen?p=strong">去選股挑 →</RouterLink></p>
         <SortTable v-else-if="watchRows.length" :cols="watchCols" :rows="watchRows" :sort="2" sticky :row-key="(r) => r.id" />
         <p v-if="scr && watchRows.length && instLag(fresh, scr.date)" class="muted small">{{ instLag(fresh, scr.date) }}</p>
         <WatchMissing :by-id="scr?.byId" />
@@ -50,8 +50,8 @@
 
           <div class="card state">
             <p class="sline"><strong>{{ trend.word }}</strong><span v-if="trend.bits.length">・</span><span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
-            <p v-if="leveraged" class="muted small">這是兩倍槓桿 ETF：每天重設成追蹤指數的兩倍，漲跌大約是指數的兩倍；盤整來回時會慢慢耗損，長期拿著的報酬不等於指數的兩倍。</p>
-            <p v-else-if="inverse" class="muted small">這是反向 ETF：每天重設成追蹤指數的反方向，指數跌它漲；每天重設會耗損，比較適合短期避險，不適合長期拿著。</p>
+            <p v-if="leveraged" class="warn small">兩倍槓桿 ETF，盤整時會慢慢耗損</p>
+            <p v-else-if="inverse" class="warn small">反向 ETF，指數漲它就跌，放久會耗損</p>
             <div class="rets" role="list" aria-label="報酬">
               <div v-for="r in rets" :key="r.k" class="ret" role="listitem">
                 <span class="muted">{{ r.k }}</span><b class="num" :class="cls(r.v)">{{ r.v == null ? "—" : `${S(r.v, 1)}%` }}</b>
@@ -62,7 +62,7 @@
 
         <div class="card">
           <div class="chead">
-            <h3>股價<span class="muted small">（還原，含配息）</span></h3>
+            <h3>股價（含配息）</h3>
             <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "20、50 日線和成交值" }}</NButton>
           </div>
           <Legend :items="legend" />

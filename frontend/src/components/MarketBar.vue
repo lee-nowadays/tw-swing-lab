@@ -2,7 +2,7 @@
 <template>
   <div class="mktbar" :class="market.cur">
     <!-- 資產頁台股美股加在一起看：不放開關，免得按了美股以為下面是美元 -->
-    <span v-if="route.path === '/money'" class="note">台股、美股、現金一起看，都折合新台幣</span>
+    <span v-if="route.path === '/money'" class="note">{{ moneyNote("tw") }}</span>
     <template v-else>
     <div class="sw" role="group" aria-label="看台股還是美股">
       <button v-for="[k, name] in MARKETS" :key="k" type="button" :aria-pressed="market.cur === k" @click="go(k)">{{ name }}</button>

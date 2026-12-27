@@ -40,10 +40,7 @@
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
     <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
-    <div class="card rules">
-      <strong>規則現在怎麼說</strong>
-      <p class="plan"><span class="tag">台股 ETF</span>{{ rule.line }}<span class="muted">（{{ shortDate(data.date) }}）</span></p>
-    </div>
+    <div class="card rules row2"><strong>ETF 換檔規則</strong><b>{{ ruleShort }}</b></div>
     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
@@ -61,10 +58,10 @@
 
     <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
     <details class="card more">
-      <summary>更多：本金和風險、個股候選、市場狀態、名詞解析</summary>
+      <summary>更多</summary>
     <!-- 你登記的持股：規則現在的狀態（只是資訊；美股在 UsToday，都不出賣出卡） -->
     <template v-if="holdingRules.length">
-      <h2>你登記的持股 <span class="count">規則現在的狀態，不是買賣建議</span></h2>
+      <h2>你登記的持股</h2>
       <div class="card list">
         <div v-for="r in holdingRules" :key="r.key" class="item">
           <div class="line1">
@@ -80,7 +77,7 @@
 
     <!-- 照規則每天算的個股候選：只是規則的結果，不是買進建議（不給股數、沒有買進按鈕） -->
     <template v-if="liveSignals.length">
-      <h2>照規則每天算的個股候選 <span class="count">不是買進建議</span></h2>
+      <h2>照規則算的個股候選（不是買進建議）</h2>
       <p v-if="patternLine" class="muted note">{{ patternLine }}</p>
       <div class="card list">
         <div v-for="p in liveSignals" :key="`live-${p.stock_id}`" class="item">
@@ -110,7 +107,7 @@
         <span v-if="capBad" class="error bad">看不懂，沒有改</span>
       </label>
       <div class="plans">
-        <strong class="legend">網站算數字用的配法（不是叫你照著買）</strong>
+        <strong class="legend">網站算回測用的配法</strong>
         <div v-for="x in planNow.parts" :key="x.text" class="planopt">
           <span class="chip">{{ x.bucket }}</span>
           <span>{{ Math.round(x.share * 100) }}%：{{ x.text }}</span>
@@ -118,8 +115,7 @@
         <p v-if="plan === 'stocks' && stocksNote" class="muted stat">{{ stocksNote }}</p>
       </div>
       <div class="realmoney">
-        <strong>你的真錢</strong> <span class="chip">你說的</span>
-        <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
+                <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
       </div>
       <label class="capital" v-bind="zheEnter">
         <span>手續費折扣</span>
@@ -128,7 +124,6 @@
           @update:value="(v) => v != null && (feeDiscount = v)"
           @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
         <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
-        <span class="muted">券商給的手續費折扣，例如 6 折、2.8 折（算賺賠和買賣費用用）</span>
       </label>
       <p v-if="settings.unsaved && settings.error" class="error plan">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
       <div v-if="exposure" class="riskbox">
@@ -145,7 +140,7 @@
     </div>
 
     <!-- 市場狀態：點開看說明 -->
-    <h2>市場狀態 <span class="count">規則現在的狀態，不是買賣建議</span></h2>
+    <h2>市場狀態</h2>
     <div class="card list">
       <div v-for="m in markets" :key="m.key" class="item">
         <button class="mrow" :aria-expanded="open === m.key" @click="open = open === m.key ? '' : m.key">
@@ -165,7 +160,6 @@
       </div>
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
-    <p class="muted note">藍色＝規則積極（拿 00631L），灰色＝規則保守（拿 0050），琥珀色＝在界線附近，規則還沒換。條上中間那條線是 200 日線。</p>
 
     <PushCard placement="bottom" />
 
@@ -309,6 +303,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 // ---------- 規則的狀態（只是資訊） ----------
 const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
+const ruleShort = computed(() => (T.value ? `${rule.value.state ? `${rule.value.state}，` : ""}拿 ${T.value}` : "讀不到"));
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
 // 你登記的持股：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
 const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts).filter((r) => r.market !== "us"));
@@ -400,10 +395,8 @@ const markets = computed(() => {
 .stalebox > summary { list-style: none; cursor: pointer; }
 .stalebox > summary::-webkit-details-marker { display: none; }
 .stalebox p { margin: 0 4px 8px; }
-.rules { display: grid; gap: 6px; }
-.rules p { margin: 0; }
-.rules .tag { display: inline-block; min-width: 5.5em; color: var(--muted); font-size: var(--fs-small); }
-.rules .small { font-size: var(--fs-small); }
+.row2 { display: flex; justify-content: space-between; gap: 12px; }
+.row2 > strong { font-weight: 400; }
 .more > summary { cursor: pointer; font-weight: 600; }
 /* 「更多」裡面不再一層一層畫框（設計審查 r12-3）：第二層改淡底、不畫邊 */
 .more .card { background: var(--card-2); border: 0; box-shadow: none; border-radius: var(--r-inner); }

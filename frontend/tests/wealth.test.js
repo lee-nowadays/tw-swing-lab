@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { askText, bankProblem, crash, isOld, lineMeans, lines, linesText, loanGuess, missingText, parseMonth, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
+import { askText, bankProblem, crash, isOld, lineMeans, lines, loanGuess, missingText, parseMonth, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
 import { changeText, dayRow, netOf, series } from "../src/wealthlog.js";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
@@ -72,10 +72,10 @@ test("跟 ETF 換檔規則比：只講事實；兩檔都有時不說一致；剛
   const [a, b] = H, day = "2026-01-05", st = (h, t) => ruleMatch(h, t).state;
   assert.deepEqual([st([a, b], "0050"), st([a], "0050"), st([a], "00631L"), st([b], "00631L"), st([a, b], "00631L"), st([], "0050"), st([a], null)],
     ["off", "ok", "off", "ok", "both", "na", "wait"]);
-  assert.match(ruleMatch([a, { ...b, shares: 1 }], "00631L").text, /你兩檔都有（00631L NT\$50、0050 NT\$100,000）；規則沒說各放多少，這裡不比/);
+  assert.deepEqual([ruleMatch([a, b], "00631L").mine, ruleMatch([a, b], "00631L").text], ["0050、00631L", ""]); // 兩檔都有、規則拿正二：規則沒說各放多少，不說一致也不說不一致
   const all = warnings({ holdings: H, data: { ...D, lines: { exposure_max: 100 } }, target: "0050", date: day });
   assert.deepEqual(all.map((x) => x.key), ["line-exposure_max", "rule-off"]);
-  assert.equal(all[1].text, "跟 ETF 換檔規則不一致：規則現在拿 0050，你登記的還有 00631L");
+  assert.equal(all[1].text, "ETF 換檔規則現在拿 0050，你還有 00631L");
   assert.match(warnings({ holdings: H, data: null, target: "0050", date: day, flip: true })[0].text, /規則 (2026\/)?1\/5 剛換，現在拿 0050/);
   assert.doesNotMatch(JSON.stringify(all), /買|賣|換成|應該|建議/);
   assert.deepEqual(warnings({ holdings: H, data: null, target: "00631L" }), []); // 金額讀不到：只比規則
@@ -87,8 +87,6 @@ test("有股票沒算進去：不能說在線內，設了線的要說這次沒�
   const w = warnings({ holdings: h, data: d, target: "0050" });
   assert.equal(w[0].text, "2 條風險線這次沒比：00631L 還沒有收盤價，先不比");
   assert.deepEqual(lines(wealth([H[0], { ...H[1], split: { up: 22 } }], d), d.lines).map((l) => l.state), ["wait", "wait", "unset"]);
-  assert.match(linesText(lines(wealth(H, D), { exposure_max: 120, cash_min: 10 })), /^2 條風險線：1 條超過、1 條在線內/);
-  assert.equal(linesText(lines(wealth(H, D), {})), "沒有風險線可以比");
 });
 
 test("股票缺價不影響「現金夠付幾個月」；美元現金沒匯率才影響", () => {
@@ -231,7 +229,6 @@ test("還沒填現金和信貸的人，不每天提醒他來填；填了一半�
   const go = (d) => warnings({ holdings: [H[0]], data: { ...D, lines: {}, ...d }, target: "0050" }).map((x) => x.text);
   assert.deepEqual(go({ cash: null, loans: null }), []);
   assert.match(go({ loans: null })[0], /2 條風險線這次沒比：先填信貸/);
-  assert.match(linesText(lines(wealth(H, { ...D, cash: null, loans: null }), {}, planLines("0050"))), /^風險線還沒比：先填現金才能比$/);
 });
 
 test("變化圖：畫面上是上次存的舊數字、後端還在睡時不記；同樣的數字不重送", async () => {
@@ -273,8 +270,16 @@ test("有信貸：規則積極、讀不到規則時上限也是 100%；還清了
   assert.match(warnings({ holdings: H, data: { ...D, lines: {} }, target: "00631L" }).map((x) => x.text).join(), /超過暫定的上限 100%/);
 });
 
-test("資產頁：照策略的數字旁邊要寫暫定；風險線、提醒都有把信貸算進去", () => {
+test("資產頁：照策略的數字要寫暫定、你改過的寫你改的；風險線、提醒都有把信貸算進去", () => {
   const v = read("views/MoneyView.vue");
-  assert.match(v, /!l\.mine && l\.limit != null" class="muted small">（暫定）/);
+  assert.match(v, /<h2>風險線（暫定）<\/h2>/);
+  assert.match(v, /l\.mine \? "（你改的）"/);
   assert.match(v, /planLines\(target\.value, flip\.value, w\.value\.owes\)/);
+});
+
+test("資產頁：信貸和台股、現金一樣是一格，不寫成一句「扣掉信貸」；分批的欄位名稱只寫一次（使用者 12/27）", () => {
+  const v = read("views/MoneyView.vue"), html = v.slice(0, v.indexOf("<script setup>")).replace(/<!--[\s\S]*?-->/g, "");
+  assert.doesNotMatch(html, /扣掉信貸|填的</);
+  assert.match(v, /\["debt", "信貸", -x\.debt, x\.loansKnown\]/);
+  for (const t of ["還剩", "每月還", "年利率", "還到"]) assert.equal(html.split(`<span>${t}</span>`).length, 2, t);
 });

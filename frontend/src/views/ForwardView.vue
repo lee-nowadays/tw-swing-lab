@@ -1,15 +1,12 @@
 <template>
   <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
   <section id="forward">
-  <header class="head">
-    <p class="muted">新規則先用假錢跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。</p>
-  </header>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else-if="page">
     <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
 
-    <h2>三個模擬實驗 <span class="count">模擬，不是真錢</span></h2>
+    <h2>三個模擬實驗（假錢）</h2>
     <div class="card list">
       <div v-for="x in page.experiments" :key="x.id" class="item">
         <div class="line1">
@@ -38,6 +35,7 @@
 
     <details class="card">
       <summary>每條檢查在看什麼</summary>
+      <p class="muted">新規則先用假錢跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。{{ page.disclosure }}</p>
       <dl class="checks">
         <template v-for="c in page.checks" :key="c.key">
           <dt>{{ c.title }}</dt>
@@ -45,10 +43,9 @@
         </template>
       </dl>
     </details>
-    <p class="muted note">{{ page.disclosure }}</p>
     <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
   </template>
-  <div v-else class="card muted">網站後端還沒有前瞻檢查（要等新版程式上線）。</div>
+  <div v-else class="card">前瞻檢查還沒有資料</div>
   </section>
 </template>
 

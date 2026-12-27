@@ -5,8 +5,7 @@
   <div v-else class="mk show-why">
     <header class="head">
       <h1>美股選股</h1>
-      <p class="muted">{{ md(S0.date) }} 收盤・標普 500、那斯達克 100、台灣 ADR 和常用 ETF，共 {{ N(S0.rows.length, 0) }} 檔</p>
-      <p class="muted">只是照數字排，不是買進名單。照強勢股、拉回這些做法回測過，沒有穩定贏過直接買 SPY。</p>
+      <p class="muted">{{ md(S0.date) }} 收盤</p>
     </header>
     <UsStale :date="S0.date" :fresh="S0.fresh" />
     <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k, v: undefined })" />
@@ -28,12 +27,12 @@
         <span class="count muted">{{ N(rows.length, 0) }} 檔
         <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span></nav>
       <p v-if="preset === 'watch' && !watch.loaded" />
-      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有美股自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有自選股，點股票旁邊的 ☆ 就會加進來" : "沒有符合條件的股票" }}</p>
       <SortTable v-else :key="`${preset}-${view}`" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && sortBy === current.sort" :limit="100" :remember="`us-${preset}-${view}`" sticky :compact="phone && !allCols" :row-key="(r) => r.id" />
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '200 日線']">
-      <p class="muted howto">回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
+      <p class="muted howto">名單是標普 500、那斯達克 100、台灣 ADR 和常用 ETF，只是照數字排，不是買進名單。回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
       <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。下次財報是美國日期，寫「約」的是 Yahoo 估的，都可能會變。放空是 FINRA 每月兩次的結算，會晚一個多星期。</p>
     </Terms>
   </div>

@@ -2,9 +2,8 @@
 <template>
   <div class="card invest" :class="{ dim: stale }">
     <div class="amt">
-      <span class="ttl">這筆錢照規則會買成什麼</span>
       <!-- 邊打邊算；全形、逗號認得，5萬會說看不懂（以前變成 5） -->
-      <NumField v-model="budget" label="今天要投入多少錢" unit="元" int placeholder="例如 50000" />
+      <NumField v-model="budget" label="這筆錢照規則會買成什麼" unit="元" int placeholder="例如 50000" />
       <div class="quick">
         <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
@@ -37,12 +36,12 @@
               <td class="num">{{ c.ddMoney == null ? "—" : `約 NT$${c.ddMoney.toLocaleString("zh-TW")}` }}</td></tr>
           </tbody>
         </table>
-        <p class="muted small">「最慘一次會少」是回測期間從高點跌最深的那一次，換算成這筆錢會一度少掉多少。過去的報酬不代表以後。</p>
+        <p class="muted small">「最慘一次會少」＝回測期間從高點跌最深的那一次。過去的報酬不代表以後。</p>
       </details>
     </template>
-    <p v-if="noPrice" class="muted small">還沒讀到收盤價，先不算。</p>
-    <p v-if="!target && budget > 0" class="muted small">讀不到 ETF 換檔規則現在的狀態，先只算一直拿 0050。</p>
-    <p class="muted small note">{{ stale ? "資料還沒更新到最新收盤，" : "" }}{{ INVEST_NOTE }}</p>
+    <p v-if="noPrice" class="warn small">還沒讀到收盤價，先不算。</p>
+    <p v-if="!target && budget > 0" class="warn small">讀不到 ETF 換檔規則現在的狀態，先只算一直拿 0050。</p>
+    <p v-if="groups.length" class="muted small note">{{ stale ? "資料還沒更新到最新收盤，" : "" }}{{ INVEST_NOTE }}</p>
   </div>
 </template>
 
@@ -104,7 +103,6 @@ const sameText = computed(() => {
 .quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .cards { display: grid; grid-template-columns: 1fr; gap: 10px; }
 @media (min-width: 720px) { .cards:not(.one) { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
-.ttl { font-size: var(--fs-title); font-weight: 600; }
 .lev { margin: 4px 0 0; color: var(--warn, #d29922); }
 .how ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .same { margin: 0; }

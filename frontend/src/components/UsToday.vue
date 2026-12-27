@@ -20,18 +20,17 @@
       <span><span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">{{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
         <span class="muted small">{{ gapsText(total) }}</span></span>
     </RouterLink>
-    <div v-else class="card"><p><b>還沒有登記美股</b></p><p class="muted">有買美股的話，到<RouterLink to="/holdings">持倉</RouterLink>記一筆，這裡就會有市值和賺賠。</p></div>
+    <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
     <div class="card">
-      <strong>規則現在怎麼說</strong>
+      <strong>QQQ 規則</strong>
       <p>{{ rule.line }}</p>
-      <p v-if="T.us?.detail?.dist != null" class="dist"><DistanceBar :dist="T.us.detail.dist" :band="T.us.detail.band ?? 0.01" :state="Math.abs(T.us.detail.dist) < (T.us.detail.band ?? 0.01) ? 'warn' : T.us.on ? 'on' : 'off'" /><span class="muted small">中間那條是 200 日線</span></p>
+      <p v-if="T.us?.detail?.dist != null" class="dist"><DistanceBar :dist="T.us.detail.dist" :band="T.us.detail.band ?? 0.01" :state="Math.abs(T.us.detail.dist) < (T.us.detail.band ?? 0.01) ? 'warn' : T.us.on ? 'on' : 'off'" /></p>
       <p v-if="T.us?.detail?.qqq" class="muted small num">QQQ US${{ N(T.us.detail.qqq, 2) }}・200 日線 US${{ N(T.us.detail.ma200, 2) }}<template v-if="T.us.since">・{{ T.us.since }} 起{{ T.us.on ? "轉強" : "轉弱" }}</template></p>
-      <p class="muted small">QQQ 收盤在 200 日線上 1% 以上是持有，下 1% 以下是放現金，中間不換。這是規則的狀態，不是叫你買賣。</p>
     </div>
 
     <div v-if="mine.length" class="card">
-      <strong>你登記的美股</strong> <span class="muted small">現在的位置，不是買賣建議</span>
+      <strong>你登記的美股</strong>
       <div v-for="r in mine" :key="r.stock_id" class="hrow">
         <RouterLink :to="stockLink(r.stock_id)"><b>{{ r.stock_id }}</b> {{ r.name }}</RouterLink>
         <span class="muted num">收盤 {{ r.close == null ? "—" : `US$${price(r.close)}` }}</span>
@@ -125,4 +124,5 @@ const B = computed(() => { const d = board.value; return d ? `${usHeadline(spDay
 .hrow + .hrow { margin-top: 10px; border-top: 1px solid var(--line); }
 .hrow a { color: var(--text); }
 .hrow p { flex: 1 0 100%; margin: 2px 0 0; }
+.none { display: flex; justify-content: space-between; color: inherit; }
 </style>

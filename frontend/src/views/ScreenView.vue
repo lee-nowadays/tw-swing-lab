@@ -4,7 +4,7 @@
   <div v-else class="mk show-why">
     <header class="head">
       <h1>選股</h1>
-      <p class="muted">{{ S0.date }} 收盤・{{ N(S0.rows.length, 0) }} 檔・月營收到 {{ ym(S0.rev_month) }}{{ S0.rev_coverage?.prior_month ? "（公布中）" : "" }}・點股票看個股頁，點 ☆ 加自選</p>
+      <p class="muted">{{ md(S0.date) }} 收盤{{ S0.rev_coverage?.prior_month ? `，${ym(S0.rev_month)}營收還在公布` : "" }}</p>
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
@@ -34,7 +34,7 @@
           <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
       </nav>
       <p v-if="preset === 'watch' && !watch.loaded" />
-      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有台股自選股。在任何一張表點 ☆ 就會加進來。" : "沒有符合條件的股票。" }}</p>
+      <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有自選股，點股票旁邊的 ☆ 就會加進來" : "沒有符合條件的股票" }}</p>
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
       <p v-if="view === 'flow' && instLag(fresh, S0.date)" class="muted small">{{ instLag(fresh, S0.date) }}</p>
@@ -61,7 +61,7 @@ import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
-import { N, S, cls } from "../components/market/fmt.js";
+import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, hereIds, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, getFreshness, instLag, priorTag, revenueCaveat } from "../freshness.js";
 import Terms from "../components/Terms.vue";

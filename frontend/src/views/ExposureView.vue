@@ -12,7 +12,7 @@
     </header>
     <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
 
-    <div v-if="!here.length" class="card muted">還沒有{{ market.us ? "美股" : "台股" }}持倉。到<RouterLink to="/holdings">持倉</RouterLink>加入之後，這裡會算錢押在哪裡（曝險）和風險。</div>
+    <div v-if="!here.length" class="card">還沒有{{ market.us ? "美股" : "台股" }}持倉。<RouterLink to="/holdings">登記 →</RouterLink></div>
 
     <UsExposure v-else-if="market.us" :list="here" :scr="usScr" :compact="phone && !explain.on" />
 
@@ -21,21 +21,20 @@
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
-          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span>（已扣賣出費用）</template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
-        <div class="tile"><div class="k">押了多少大盤</div><div class="v">{{ expo.times == null ? "—" : `${N(expo.times, 2)} 倍` }}</div>
-          <div class="d"><template v-if="total">大盤跌 10%，帳面大約少 {{ moneyIn(expo.exposure * 0.1) }}（槓桿 ETF 算 2 倍）。只看台股，沒扣信貸；全部一起看在<RouterLink to="/money">資產</RouterLink></template></div></div>
+          <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span></template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
+        <div class="tile"><div class="k">大盤跌 10%，大約少</div><div class="v">{{ total ? moneyIn(expo.exposure * 0.1) : "—" }}</div>
+          <div class="d"><template v-if="expo.times != null">跟著大盤動的錢是市值的 {{ N(expo.times, 2) }} 倍</template></div></div>
         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
-          <div class="d">各檔 20 日波動照權重加起來，沒扣掉分散效果，偏高估{{ lacking(volW) }}</div></div>
+          <div class="d">偏高估，沒扣掉分散效果{{ lacking(volW) }}</div></div>
         <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? P(top3) : "—" }}</div>
           <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
         <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ P(above50) }}</div>
-          <div class="d">照市值算，有多少部位還在上升趨勢{{ lacking(above50W) }}</div></div>
+          <div class="d">{{ lacking(above50W) }}</div></div>
       </div>
 
       <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
       <div v-if="through.split" class="card thru">
-        <h3>拆開 ETF 之後，錢實際押在哪幾檔</h3>
-        <p class="muted small">0050 照上市市值前 50 大估算，00631L 算兩倍的 0050；實際權重以發行商公布為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤。</template></p>
+        <h3>拆開 ETF，錢押在哪幾檔（占台股市值）</h3>
         <div v-for="x in through.items.slice(0, thruAll ? 30 : 8)" :key="x.id" class="bar thrubar">
           <RouterLink :to="`/stock/${x.id}`" class="lbl">{{ x.name || x.id }}</RouterLink>
           <span class="track"><i :style="{ width: `${Math.min(100, (x.value / through.items[0].value) * 100)}%` }" /></span>
@@ -43,29 +42,26 @@
           <span class="via muted">{{ x.via.join("、") }}</span>
         </div>
         <NButton v-if="through.items.length > 8" text type="primary" @click="thruAll = !thruAll">{{ thruAll ? "只看前 8 檔" : `看前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
-        <p v-if="through.unknown.length" class="muted small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
-        <p class="muted small">右邊的百分比是占台股市值的比例{{ tw.some((h) => h.id === "00631L") ? "；00631L 是兩倍，所以加起來會超過 100%" : "" }}。</p>
+        <p v-if="through.unknown.length" class="warn small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
+        <details class="how small"><summary>怎麼算的</summary><p>0050 照上市市值前 50 大估算，00631L 算兩倍的 0050，所以加起來會超過 100%；實際權重以發行商公布為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤。</template></p></details>
       </div>
       <p v-else-if="ltFailed && hasEtf" class="card muted small">讀不到 ETF 裡面有哪些股票。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
 
       <div :class="{ grid2: !allEtf }">
         <!-- 全部都是 ETF 時只會有一條「ETF 100%」，不用畫 -->
         <div v-if="!allEtf" class="card">
-          <h3>錢分在哪些產業（產業曝險）</h3>
-          <p class="why">照市值算的權重。ETF 自己算一類。</p>
+          <h3>錢分在哪些產業</h3>
           <div v-for="g in sectors" :key="g.ind" class="bar">
             <span class="lbl">{{ g.ind }}</span>
             <span class="track"><i :style="{ width: `${g.w}%` }" /></span>
             <span class="val">{{ N(g.w, 0) }}%</span>
           </div>
         </div>
-        <div class="card">
+        <div v-if="flags.length || revWait" class="card">
           <h3>要注意的</h3>
-          <p class="why">從持倉的價量、法人和營收挑出來，只是提醒，不是賣出訊號。</p>
           <ul v-if="flags.length" class="list">
             <li v-for="f in flags" :key="f">{{ f }}</li>
           </ul>
-          <p v-else class="muted">目前沒有特別的狀況。</p>
           <p v-if="revWait" class="muted small">{{ revWait }}</p>
         </div>
       </div>

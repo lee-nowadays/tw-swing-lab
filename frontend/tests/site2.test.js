@@ -230,7 +230,7 @@ test("每個專業詞都有白話；每一頁模板裡出現的專業詞，那�
     if (m) assert.match(v, /import Terms from "\.\.\/components\/Terms\.vue";/, f);
   }
   const ex = read("frontend/src/views/ExposureView.vue");
-  assert.match(ex, /押了多少大盤/); // 12/22 獨立審查：和今天頁同一個算法（槓桿 ETF 算 2 倍）
+  assert.match(ex, /大盤跌 10%，大約少/); // 12/22 獨立審查：和今天頁同一個算法（槓桿 ETF 算 2 倍）
   assert.match(ex, /一年大約上下晃多少（年化波動）/);
 });
 

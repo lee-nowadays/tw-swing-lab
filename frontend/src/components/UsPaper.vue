@@ -4,8 +4,7 @@
   <div v-else-if="error" class="card error">讀不到美股模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="uspaper">
     <header class="head">
-      <h1>美股模擬帳戶</h1>
-      <p class="muted">照 QQQ 200 日線規則用假錢買賣，和一直抱著 QQQ 比，不動真錢。</p>
+      <h1>美股模擬帳戶（假錢）</h1>
     </header>
 
     <div class="card status">
@@ -17,7 +16,7 @@
             @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>US$</template></NInputNumber>
           <span v-if="capBad" class="error">看不懂，沒有改</span></label>
         <div class="setbtns"><NButton type="primary" attr-type="submit" :loading="saving">用這個設定重算</NButton><NButton @click="open = false">取消</NButton></div>
-        <p class="muted small">選過去的日子會馬上從那天重算，最早 {{ ymd(d.config.earliest_start) }}。只影響這個美股帳戶，台股的不會動。</p>
+        <p class="small">最早可以選 {{ ymd(d.config.earliest_start) }}</p>
         <p v-if="saveMsg" class="small error">{{ saveMsg }}</p>
       </form>
       <div class="top">
@@ -33,11 +32,11 @@
         </table>
         <p>{{ usPaperLine(rule, hold) }}</p>
       </template>
-      <p class="muted small">資料到 {{ md(d.data_date) }} 美股收盤<template v-if="d.stale">，應該要有 {{ md(d.expected) }} 的，還沒更新到</template>。</p>
+      <p class="small" :class="d.stale ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="d.stale">，{{ md(d.expected) }} 的還沒更新到</template></p>
     </div>
 
     <template v-if="rule">
-      <h2>下一個交易日（{{ md(d.next_session) }}）開盤 <span class="count">照規則排好的單</span></h2>
+      <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
       <div class="card">
         <p v-if="!rule.order" class="muted none">不用動，{{ rule.position ? "繼續拿著 QQQ" : "繼續放現金" }}。</p>
         <div v-else class="row"><div class="line"><span class="chip" :class="rule.order.side">{{ rule.order.side === "buy" ? "買" : "賣" }}</span><RouterLink to="/us/stock/QQQ" class="sid">QQQ</RouterLink>

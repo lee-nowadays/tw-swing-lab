@@ -13,7 +13,7 @@
       <template v-if="!watch.loaded" />
       <Loading v-else-if="!scr && !scrErr" />
       <p v-else-if="scrErr" class="error">{{ scrErr }} <NButton size="small" @click="loadSide">再試一次</NButton></p>
-      <p v-else-if="!hereIds().length" class="muted">還沒有美股自選股。可以從<RouterLink to="/us/screen">美股選股</RouterLink>開始挑。</p>
+      <p v-else-if="!hereIds().length">還沒有自選股。<RouterLink to="/us/screen">去選股挑 →</RouterLink></p>
       <template v-else><p class="muted small">{{ md(scr.date) }} 收盤</p><SortTable v-if="watchRows.length" :cols="watchCols" :rows="watchRows" :sort="3" sticky :row-key="(r) => r.id" /></template>
       <WatchMissing :by-id="scr?.byId" />
     </div>
@@ -49,12 +49,12 @@
             <div v-if="M" class="rets" role="list" aria-label="報酬，含股息">
               <div v-for="r in rets" :key="r[0]" class="ret" role="listitem"><span class="muted">{{ r[0] }}</span><b class="num" :class="cls(r[1])">{{ r[1] == null ? "—" : `${S(r[1], 1)}%` }}</b></div>
             </div>
-            <p v-else class="muted small">這檔不在每天計算的名單裡，或最近一次沒抓到，只有走勢圖。</p>
+            <p v-else class="warn small">這檔只有走勢圖，沒有其他數字</p>
           </div>
         </div>
 
         <div class="card">
-          <div class="chead"><h3>股價<span class="muted small">（美元，不含股息）</span></h3>
+          <div class="chead"><h3>股價（不含股息）</h3>
             <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "20、50 日線和成交值" }}</NButton></div>
           <Legend :items="legend" />
           <LineBars :dates="dates" :height="chartH" :series="chart" :tfmt="(v) => N(v, 2)" />
@@ -65,7 +65,7 @@
           <div class="chead"><h3>季財報<span class="muted small">（{{ quarterText(D.fin.q.at(-1).end) }}）</span></h3></div>
           <p v-if="D.fin.old" class="stale-line">這一季已經有點久了，公司可能公布了更新的，Yahoo 還沒補上。</p>
           <p v-for="x in finText(D.fin)" :key="x" class="finline">{{ x }}</p>
-          <p v-for="(x, i) in peText(D.pe)" :key="x" class="finline">{{ x }}<span v-if="i === 0 && D.pe.pe != null" class="muted small">　用 {{ md(D.date) }} 收盤算；最近一季到 {{ md(D.pe.end) }}，已經過了 {{ D.pe.days }} 天</span></p>
+          <p v-for="(x, i) in peText(D.pe)" :key="x" class="finline">{{ x }}<span v-if="i === 0 && D.pe.pe != null" class="muted small">　財報到 {{ md(D.pe.end) }}</span></p>
           <table class="fin">
             <thead><tr><th>季別</th><th>營收（億{{ ccyText(D.fin.ccy) }}）</th><th v-if="D.fin.ccy === 'USD'" class="r">每股盈餘</th></tr></thead>
             <tbody><tr v-for="x in [...D.fin.q].reverse()" :key="x.end">
@@ -73,7 +73,7 @@
               <td><div class="rev"><span class="bar"><i :style="{ width: `${finWidth(x.rev)}%` }" /></span><span class="num">{{ inYi(x.rev) }}</span></div></td>
               <td v-if="D.fin.ccy === 'USD'" class="r num">{{ N(x.eps, 2) }}</td></tr></tbody>
           </table>
-          <p class="muted small finnote">Yahoo 整理的公司季報，有時比公司公布晚好幾週；缺的寫「—」。{{ D.fin.ccy === "USD" ? "每股盈餘是美元，含股票選擇權稀釋。" : `這家用${ccyText(D.fin.ccy)}記帳，每股盈餘換算不確定，先不列。` }}</p>
+          <details class="finnote how small"><summary>資料來源</summary>Yahoo 整理的公司季報，有時比公司公布晚好幾週；缺的寫「—」。{{ D.fin.ccy === "USD" ? "每股盈餘是美元，含股票選擇權稀釋。" : `這家用${ccyText(D.fin.ccy)}記帳，每股盈餘換算不確定，先不列。` }}</details>
         </div>
 
         <details class="card morebox" @toggle="more = $event.target.open">
@@ -91,7 +91,6 @@
           <section v-if="D.peers.length > 1" class="sec"><h3>{{ isEtf ? "同一類 ETF" : "同類股" }}：{{ D.ind }}</h3>
             <p class="why">日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/us/screen', query: { ind: D.ind } }">在選股表看全部</RouterLink></p>
             <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" :limit="peerLimit" /></section>
-          <p class="muted small">美股個股頁還沒有法人和內部人買賣。漲跌顏色照台股習慣：紅漲綠跌。</p>
           <Terms :keys="['Beta', 'RS', '200 日線']" />
         </details>
       </template>

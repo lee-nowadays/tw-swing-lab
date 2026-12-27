@@ -12,7 +12,7 @@
         </tr>
       </tbody>
     </table>
-    <p class="muted small">{{ md(dates[0]) }} → {{ md(dates[dates.length - 1]) }}　紅＝多數站上 50 日線，綠＝多數跌破，越深越極端；最右邊的數字是最新一天站上 50 日線的比例</p>
+    <p class="ends muted small num"><span>{{ md(dates[0]) }}</span><span>{{ md(dates[dates.length - 1]) }}</span></p>
     <div v-if="tip" class="tip" :style="tip.style"><b>{{ tip.name }}</b> {{ tip.date }}<br>站上 50 日線：<b>{{ tip.v }}</b></div>
   </div>
 </template>
@@ -70,4 +70,5 @@ td.c { height: 18px; border-radius: 2px; }
 .small { font-size: var(--fs-micro); margin: 8px 0 0; line-height: 1.5; }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; }
+.ends { display: flex; justify-content: space-between; margin: 4px 0 0; }
 </style>

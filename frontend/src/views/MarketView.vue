@@ -7,7 +7,7 @@
     <header class="head">
       <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
       <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
-      <p class="muted">台股 {{ D.date }} 收盤・加權指數 {{ N(tx.at(-1), 0) }}，距 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%
+      <p class="muted">{{ md(D.date) }} 收盤
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
     </header>
     <StaleNote :date="D.date" what="市場資料" />
@@ -24,7 +24,7 @@
     <section v-if="tab === 'ov'">
       <div class="tiles">
         <div class="tile"><div class="k">加權指數</div><div class="v" :class="cls(tchg)">{{ N(tx.at(-1), 0) }}</div>
-          <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・200 日線 {{ N(last(D.taiex.ma200), 0) }}</div></div>
+          <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・離 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%</div></div>
         <div class="tile"><div class="k">普通股成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
           <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</div></div>
         <div class="tile"><div class="k">外資 / 投信（億元）</div>
@@ -140,7 +140,7 @@
     <section v-if="tab === 'ch'">
       <div v-if="!C" class="card">期貨、選擇權、融資和借券的資料還沒進來，晚上抓完就會出現。</div>
       <template v-else>
-        <p class="muted small">期貨選擇權 {{ C.dates.at(-1) }}・融資借券 {{ C.credit_date || "—" }}（證交所晚上才公布，常會晚一天）
+        <p class="muted small">期貨選擇權 {{ md(C.dates.at(-1)) }}・融資借券 {{ C.credit_date ? md(C.credit_date) : "—" }}
           <template v-if="futDays < CHART_DAYS || creditRun < 21">・資料是最近才開始存的：期貨選擇權有 {{ futDays }} 天、融資借券連續 {{ creditRun }} 天，不夠的地方會寫「資料累積中」。</template></p>
         <div class="tiles">
           <div class="tile"><div class="k">外資台指期淨未平倉</div>
@@ -150,9 +150,8 @@
           <div class="tile"><div class="k">投信台指期淨未平倉</div>
             <div class="v" :class="cls(last(C.fut_t))">{{ S(last(C.fut_t), 0) }} 口</div>
             <div class="d">比前一天 <span :class="cls(dlt(C.fut_t, 1))">{{ S(dlt(C.fut_t, 1), 0) }}</span>・自營商 <span :class="cls(last(C.fut_d))">{{ S(last(C.fut_d), 0) }}</span> 口</div></div>
-          <div class="tile"><div class="k">外資選擇權買權 / 賣權（億）</div>
-            <div class="v"><span :class="cls(last(C.opt_f_call))">{{ S(last(C.opt_f_call), 1) }}</span> / <span :class="cls(last(C.opt_f_put))">{{ S(last(C.opt_f_put), 1) }}</span></div>
-            <div class="d">淨未平倉金額，正＝買方</div></div>
+          <div class="tile"><div class="k">外資選擇權 買權／賣權（億，正＝買方）</div>
+            <div class="v"><span :class="cls(last(C.opt_f_call))">{{ S(last(C.opt_f_call), 1) }}</span> / <span :class="cls(last(C.opt_f_put))">{{ S(last(C.opt_f_put), 1) }}</span></div></div>
           <div class="tile"><div class="k">買賣權未平倉比（P/C）</div>
             <div class="v">{{ N(last(C.pcr_oi), 0) }}%</div>
             <div class="d">20 天前 {{ ago(C.pcr_oi, 20) == null ? accum(C.pcr_oi, 21) || "—" : `${N(ago(C.pcr_oi, 20), 0)}%` }}・成交量比 {{ N(last(C.pcr_vol), 0) }}%</div></div>
@@ -246,7 +245,7 @@
           <div class="tile"><div class="k">創 12 個月新高</div><div class="v">{{ N(R.high12_count, 0) }} 家</div></div>
           <div v-if="R.tsmc && R.tsmc[0]" class="tile"><div class="k">台積電{{ R.tsmc_month ? `（${R.tsmc_month % 100} 月）` : "" }}</div><div class="v">{{ N(R.tsmc[0].rev, 0) }} 億</div>
             <div class="d">年增 <span :class="cls(R.tsmc[0].yoy)">{{ S(R.tsmc[0].yoy, 1) }}%</span>、月增 <span :class="cls(R.tsmc[0].mom)">{{ S(R.tsmc[0].mom, 1) }}%</span></div></div>
-          <div class="tile"><div class="k">半導體（不含台積電）年增</div><div class="v" :class="cls(R.semi_ex_tsmc_yoy)">{{ S(R.semi_ex_tsmc_yoy, 1) }}%</div><div class="d">合計營收計算</div></div>
+          <div class="tile"><div class="k">半導體（不含台積電）年增</div><div class="v" :class="cls(R.semi_ex_tsmc_yoy)">{{ S(R.semi_ex_tsmc_yoy, 1) }}%</div></div>
         </div>
         <div class="grid2">
           <div class="card"><h3>各產業營收年增</h3><p class="why">年增為正的公司比例，看得出景氣是全面還是只有少數公司。</p>
@@ -262,7 +261,6 @@
 
     <!-- 美股 -->
     <section v-if="tab === 'us'">
-      <p class="muted">美股前一晚對台股的影響。指數、類股、個股都在<RouterLink to="/us">美股市場</RouterLink>。</p>
       <template v-if="U">
         <div class="tiles">
           <div class="tile"><div class="k">QQQ 前一晚</div><div class="v" :class="cls(U.QQQ.ret1)">{{ S(U.QQQ.ret1, 2) }}%</div><div class="d">距 200 日線 {{ S(U.QQQ.dist200, 1) }}%</div></div>

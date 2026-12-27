@@ -166,15 +166,6 @@ export function roomText(w, l) {
   return `大盤${[down && `再跌大約 ${down}%`, up && `再漲大約 ${up}%`].filter(Boolean).join("，或")}，就${say}${flips}`;
 }
 
-// 一行說完風險線現在怎樣
-export function linesText(list) {
-  const n = (k) => list.filter((l) => l.state === k).length, set = list.filter((l) => ["over", "ok", "wait"].includes(l.state)).length;
-  if (!set) return "沒有風險線可以比";
-  if (n("ok") === set) return `${set} 條風險線都在線內`;
-  if (n("wait") === set) return `風險線還沒比：${[...new Set(list.filter((l) => l.state === "wait").map((l) => l.nowText))].join("；")}`;
-  return `${set} 條風險線：${[["over", "條超過"], ["wait", "條沒比"], ["ok", "條在線內"]].filter(([k]) => n(k)).map(([k, t]) => `${n(k)} ${t}`).join("、")}`;
-}
-
 // 記過買賣，還沒說現金跟著改了（後端 money.unsettled）：買了沒扣，淨資產和占比看起來都會比真的好
 export function askText(d) {
   const a = d?.unsettled;
@@ -195,17 +186,14 @@ export function staleText(d, today) {
 // 登記的 0050、00631L 和 ETF 換檔規則現在的狀態一不一樣。target＝規則現在拿哪一檔。
 // flipped：規則剛換的那天
 export function ruleMatch(holdings, target, flipped = "") {
-  const mine = (id) => (holdings || []).filter((h) => h.stock_id === id && h.shares > 0);
-  const sum = (id) => moneyIn(mine(id).reduce((a, h) => a + Number(h.shares) * Number(h.close || 0), 0));
-  if (target !== "0050" && target !== "00631L") return { state: "wait", text: "讀不到 ETF 換檔規則現在的狀態" };
-  const now = `規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在拿 ${target}`, base = mine("0050").length > 0, twice = mine("00631L").length > 0;
-  if (!base && !twice) return { state: "na", text: `ETF 換檔${now}，你沒有登記 0050 或 00631L` };
-  if (target === "0050") return twice ? { state: "off", text: `跟 ETF 換檔規則不一致：${now}，你登記的還有 00631L` }
-    : { state: "ok", text: `跟 ETF 換檔規則一致：${now}，你登記的也是` };
-  if (!twice) return { state: "off", text: `跟 ETF 換檔規則不一致：${now}，你登記的只有 0050` };
-  // 兩檔都有：規則只說拿哪一檔、沒說放多少，不能說「一致」
-  if (base) return { state: "both", text: `ETF 換檔${now}，你兩檔都有（00631L ${sum("00631L")}、0050 ${sum("0050")}）；規則沒說各放多少，這裡不比` };
-  return { state: "ok", text: `跟 ETF 換檔規則一致：${now}，你登記的也是` };
+  const has = (id) => (holdings || []).some((h) => h.stock_id === id && h.shares > 0);
+  const base = has("0050"), twice = has("00631L"), mine = [base && "0050", twice && "00631L"].filter(Boolean).join("、");
+  if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 換檔規則現在的狀態" };
+  const now = `ETF 換檔規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在拿 ${target}`;
+  if (!base && !twice) return { state: "na", mine, text: "" };
+  if (target === "0050") return twice ? { state: "off", mine, text: `${now}，你還有 00631L` } : { state: "ok", mine, text: "" };
+  // 規則拿正二、兩檔都有：規則只說拿哪一檔、沒說放多少，不能說一致，也不能說不一致
+  return twice ? { state: base ? "both" : "ok", mine, text: "" } : { state: "off", mine, text: `${now}，你只有 0050` };
 }
 
 // 要提醒的事：超過風險線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份

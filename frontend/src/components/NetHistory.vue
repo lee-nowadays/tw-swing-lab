@@ -1,16 +1,14 @@
-<!-- 資產頁：淨資產的變化。每次打開網站記一筆當天的總數，不是每天都有 -->
+<!-- 資產頁：淨資產的變化。每次打開網站記一筆當天的總數，不是每天都有；存錢進來、補登一筆也會變多，不等於投資賺的。兩天以上才放這張 -->
 <template>
   <section class="card" aria-label="淨資產的變化">
-    <div class="rowhead"><h3>淨資產的變化</h3><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起來" : "每一筆" }}</button></div>
+    <div class="rowhead"><h2>淨資產的變化</h2><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起來" : "每一筆" }}</button></div>
     <template v-if="diff">
       <p><b class="num">{{ diff.head }}</b></p>
-      <p v-if="diff.parts" class="muted num">{{ diff.parts }}</p>
+      <p v-if="diff.parts" class="num parts">{{ diff.parts }}</p>
       <LineBars :dates="s.dates" :series="line" :height="180" join :lo="box[0]" :hi="box[1]" :yfmt="tick" :tfmt="(v) => signless(v)" :extra="ratio" aria-hidden="true" />
-      <p class="muted small">存錢進來、補登一筆也會讓它變多，不等於投資賺的。</p>
     </template>
-    <p v-else-if="!err && !why" class="muted">{{ days.length ? `從 ${shortDay(days[0].day)} 開始記，再有一天就會畫成線。` : "打開網站的那天記一筆，兩天以上就會畫成線。" }}</p>
-    <p v-if="why" class="muted small">{{ why }}。</p>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
+    <p v-if="open && why" class="warn small">{{ why }}</p>
     <ul v-if="open" class="log">
       <li v-for="x in shown" :key="x.day"><span>{{ shortDay(x.day) }}</span><span class="num">{{ signless(netOf(x)) }}</span>
         <button v-if="x.day !== today" type="button" class="link" :aria-label="`刪掉 ${shortDay(x.day)} 的紀錄`" @click="$emit('drop', x.day)">刪掉</button><span v-else class="muted small">今天</span></li>
@@ -46,6 +44,9 @@ const ratio = (i) => { const x = s.value.rows[i], net = x && netOf(x); return ne
 <style scoped>
 p { margin: 0; }
 .rowhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rowhead h2 { margin: 0; }
+.warn { color: var(--warn); }
+.parts { font-size: var(--fs-small); }
 .small { font-size: var(--fs-small); line-height: 18px; }
 .link { border: 0; background: none; color: var(--accent); min-height: 44px; padding: 0 4px; font-size: var(--fs-small); }
 .log { list-style: none; margin: 0; padding: 0; }

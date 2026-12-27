@@ -7,7 +7,7 @@
     <header class="head">
       <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
       <NButton v-if="tab !== 'about' && tab !== 'etf'" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
-      <p class="muted">美股 {{ md(D.date) }} 收盤</p>
+      <p class="muted">{{ md(D.date) }} 收盤</p>
     </header>
     <UsStale :date="D.date" :fresh="D.fresh" />
 
@@ -43,7 +43,7 @@
       <div v-if="D.adr.length" class="card"><h3>台灣公司的 ADR</h3>
         <p class="why">ADR 在美股晚上交易，台股白天收盤後的消息會先反映在這裡。換算價用 {{ fx ? `${md(fx.date)} 的匯率 ${N(fx.close, 2)}` : "匯率" }}。貴很多很常見，不代表台股隔天一定補漲。</p>
         <SortTable :cols="adrCols" :rows="D.adr" />
-        <p v-if="tsm" class="muted small">台積電 TSM：{{ adrText(tsm) }}。</p></div>
+        <p v-if="tsm" class="why">台積電 TSM：{{ adrText(tsm) }}。</p></div>
     </section>
 
     <section v-if="tab === 'br'">
@@ -74,14 +74,13 @@
 
     <section v-if="tab === 'sec'">
       <div class="card"><h3>11 大類股</h3>
-        <p class="muted small">每格兩個數字：左邊是類股 ETF（大公司占得多），右邊是一般成分股（中位數）。</p>
+        <p class="why">每格兩個數字：左邊是類股 ETF（大公司占得多），右邊是一般成分股（中位數）。</p>
         <p class="why">兩邊差很多，代表是少數大公司在動。5 日以上含股息。點欄位名稱排序，點類股看裡面的股票。</p>
         <SortTable :cols="secCols" :rows="D.sectors" :sort="2" /></div>
       <div class="card"><h3>類股熱圖</h3><HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
 
     <section v-if="tab === 'mv'">
-      <p class="muted small quiet">成交值單位是億美元。</p>
       <p v-if="D.suspect.length" class="stale-line">{{ D.suspect.join("、") }} 一天漲跌太大，還在確認是不是股票分割，這幾天先不列。</p>
       <div class="grid2">
         <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.up" /></div>
@@ -93,7 +92,7 @@
       </div>
       <div class="card"><h3>近半年漲最多的一成</h3>
         <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還在 50 日線上。類股分布：{{ leaderMix }}。近半年不含最近一週。</p>
-        <p class="muted small">只是整理，不是買進名單：照強勢股輪動的做法回測過，2010 到 2021 年輸給直接買 SPY，2022 年後最多曾從高點跌掉 46%。</p>
+        <p class="why">只是整理，不是買進名單：照強勢股輪動的做法回測過，2010 到 2021 年輸給直接買 SPY，2022 年後最多曾從高點跌掉 46%。</p>
         <SortTable :cols="[...mvCols, { h: '近半年 %', g: (x) => x.mom, f: (v) => S(v, 0), c: cls }]" :rows="D.leaders.top" :sort="4" /></div>
     </section>
 
@@ -108,7 +107,7 @@
     </section>
 
     <section v-if="tab === 'rt'">
-      <p v-if="!R" class="card muted">這次沒抓到美國公債殖利率。</p>
+      <p v-if="!R" class="card">這次沒抓到美國公債殖利率。</p>
       <div class="grid2">
         <template v-if="R">
           <div class="card"><h3>美國公債殖利率</h3><p class="why">美國財政部每天公布。10 年期往上，貸款和高本益比的科技股壓力通常比較大。</p>
@@ -120,9 +119,9 @@
             <LineBars :dates="R.dates" zero :tfmt="(v) => pp(v)" :series="[{ n: '10 年減 2 年', c: 'var(--c1)', v: curve }]" />
             <p class="muted small">現在 {{ pp(last(curve)) }}，{{ curveWord(last(curve)) }}。</p></div>
         </template>
-        <div v-if="fx" class="card"><h3>美元兌台幣</h3><p class="why">用台幣買美股，匯率也會影響賺賠：台幣變貴（線往下），換回台幣會少一點。</p>
+        <div v-if="fx" class="card"><h3>美元兌台幣　{{ N(fx.close, 2) }}</h3><p class="why">用台幣買美股，匯率也會影響賺賠：台幣變貴（線往下），換回台幣會少一點。</p>
           <LineBars :dates="fx.dates" :tfmt="(v) => N(v, 2)" :series="[{ n: '1 美元換台幣', c: 'var(--c1)', v: fx.v }]" />
-          <p class="muted small">{{ md(fx.date) }}：1 美元約 NT${{ N(fx.close, 2) }}，是市場參考價，不是銀行或券商的成交價。</p></div>
+          </div>
       </div>
     </section>
 
@@ -207,7 +206,7 @@ const secCols = [
 ];
 const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" };
 const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
-const toCol = { h: "成交（億）", g: (x) => x.to, f: (v) => N(v, 1) };
+const toCol = { h: "成交（億美元）", g: (x) => x.to, f: (v) => N(v, 1) };
 const adrCols = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
   { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }];
 

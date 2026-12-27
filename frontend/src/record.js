@@ -8,14 +8,14 @@ import { addDays } from "./when.js";
 
 // 每一種要記的事：按鈕上的字、問哪一檔、欄位標題
 export const ASK = {
-  buy: { name: "買了", sub: "加買，或買新的一檔", which: "買了哪一檔？", shares: "買了幾股", price: "成交價" },
-  sell: { name: "賣了", sub: "全部或一部分", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
-  match: { name: "和券商數字不一樣", sub: "照券商的改", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
-  cash_dividend: { name: "領到配息", sub: "拿到現金", which: "哪一檔配的？", amount: "一共領到多少錢" },
-  have: { name: "登記持股", sub: "本來就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
-  stock_dividend: { name: "配股", sub: "拿到股票", which: "哪一檔配的？", shares: "配到幾股" },
-  split: { name: "分割", sub: "一股變好幾股", which: "哪一檔分割？", shares: "分割後一共幾股" },
-  transfer_in: { name: "轉入", sub: "從別家券商搬來", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },
+  buy: { name: "買了", which: "買了哪一檔？", shares: "買了幾股", price: "成交價" },
+  sell: { name: "賣了", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
+  match: { name: "和券商數字不一樣", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
+  cash_dividend: { name: "領到配息", which: "哪一檔配的？", amount: "一共領到多少錢" },
+  have: { name: "登記持股", pick: "登記本來就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
+  stock_dividend: { name: "配股", pick: "配到股票", which: "哪一檔配的？", shares: "配到幾股" },
+  split: { name: "分割", which: "哪一檔分割？", shares: "分割後一共幾股" },
+  transfer_in: { name: "轉入", pick: "從別家券商轉入", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },
 };
 export const MAIN = ["buy", "sell", "match", "cash_dividend"], OTHER = ["have", "stock_dividend", "split", "transfer_in"];
 export const canNew = (kind) => ["have", "buy", "transfer_in"].includes(kind); // 這幾種可以是還沒登記過的股票
@@ -107,6 +107,20 @@ export function records(rows, logs, trades) {
   });
   const sales = trades.map((t) => ({ key: `t${t.id}`, id: t.id, kind: "sell", name: KIND_NAME.sell, date: t.sold_on, t, h: rows.find((h) => h.stock_id === t.stock_id) || t }));
   return [...list, ...sales].sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || b.id - a.id);
+}
+
+// 一檔裡「買來的那幾筆」：照券商明細的排法，一筆一列（使用者 12/27）。其他的（配息、賣出、改均價…）另外列。
+// 每一筆的賺賠＝用現在的收盤價賣掉這一筆。之後賣過、分割、配股、照券商改過的，這一筆還剩幾股、一股多少錢都說不準，不算
+const LOTS = ["buy", "open", "first", "transfer_in"], BREAKS = ["sell", "split", "stock_dividend", "match", "cost_adjust"];
+export function lotRows(h, list, discount) {
+  const mine = list.filter((x) => LOTS.includes(x.kind)), rest = list.filter((x) => !LOTS.includes(x.kind));
+  const rows = mine.map((x) => {
+    const later = rest.some((y) => BREAKS.includes(y.kind) && (["open", "first"].includes(x.kind) || dayOf(y.date) >= dayOf(x.date)));
+    const price1 = x.price == null ? null : Number(x.price) + (x.kind === "buy" ? (Number(x.fee) || 0) / x.shares : 0);
+    const a = later || h.split || price1 == null ? { pnl: null, ret: null } : amounts({ stock_id: h.stock_id, shares: x.shares, cost: price1, close: h.close }, discount);
+    return { x, name: x.kind === "buy" ? "" : x.name, day: day(x.date), shares: money(x.shares), price: x.price == null ? "—" : price(x.price), pnl: a.pnl, ret: a.ret };
+  });
+  return { rows, rest };
 }
 
 // 紀錄的一行：右邊的數字、下面的小字。inStock＝在那一檔的面板裡

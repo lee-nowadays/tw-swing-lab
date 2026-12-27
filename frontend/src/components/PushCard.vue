@@ -3,9 +3,7 @@
   <div v-if="placement === 'top' ? showTop : true" class="card push" :class="placement">
     <div class="row">
       <div>
-        <strong>手機通知</strong>
-        <span v-if="placement === 'bottom' && on" class="muted">：{{ pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認" }}</span>
-        <p v-if="placement === 'top' || !on" class="muted">台股大盤強弱、ETF 換檔規則或 QQQ 規則有變的那天，傳一則通知給你；沒變就不吵你。用講的記帳，也靠它叫你來按。</p>
+        <strong>{{ placement === "bottom" && on ? `手機通知：${pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認"}` : "規則有變、記帳等你按的時候，手機通知我" }}</strong>
       </div>
       <span class="btns">
         <n-button v-if="can.ok && !on" type="primary" size="small" :loading="busy" @click="turnOn">開啟</n-button>

@@ -6,13 +6,12 @@
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
     <!-- 打開先看到規則和一直拿 0050 的數字；點一組，走勢在那一列下面打開（以前出現在畫面外，像沒反應） -->
     <section v-if="!market.us" class="ports">
-      <h2>規則和一直拿 0050 比 <span class="count">拿過去的股價回測，各 50 萬</span></h2>
+      <h2>規則和一直拿 0050 比</h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 後</span><span class="r">最慘跌幅</span></div>
         <template v-for="p in ports" :key="p.id">
         <button class="prow" :class="{ sel: p.id === selected }" :aria-expanded="p.id === selected" @click="pick(p.id)">
           <span class="pname">{{ p.name }} <span v-if="STATUS[p.status]" class="kept" :class="'st-' + p.status">{{ STATUS[p.status] }}</span> <span v-if="p.bucket_name" class="kept st-bucket">{{ p.bucket_name }}</span>
-            <span v-if="p.id === 'etf'" class="muted live">在 00631L（兩倍槓桿）和 0050 之間換</span>
             <span v-if="p.live_return" class="muted live">上線後 <span :class="sign(p.live_return)">{{ pct(p.live_return) }}</span></span>
           </span>
           <span class="num cagr">
@@ -47,20 +46,17 @@
         </div>
         <!-- 「七成照規則、三成 0050」的模擬帳戶拿掉了，留成核心加衛星旁邊的對照線（個股那三成改放 0050） -->
         <div v-if="p.id === 'core_satellite' && refLine" class="prow static ref">
-          <span class="pname muted">對照：{{ refLine.name }}<span class="muted live">上面那三成個股改放 0050，看個股有沒有加分</span></span>
+          <span class="pname muted">對照：{{ refLine.name }}</span>
           <span class="num cagr muted">2022 後 {{ pct(refLine.out_of_sample?.cagr) }}</span>
           <span class="num dd">{{ pct(refLine.all?.max_drawdown, 0) }}</span>
         </div>
         </template>
       </div>
-      <p class="muted note">
-        點一組看走勢。已扣手續費、稅、滑價。
-        <template v-if="d.backtest_meta?.data_through">資料到 {{ d.backtest_meta.data_through }}。</template>
-        <template v-if="d.backtest_meta && !d.backtest_meta.has_stocks">個股型態還沒用完整資料回測。</template>
-      </p>
+      <p v-if="d.backtest_meta?.data_through" class="muted note">資料到 {{ d.backtest_meta.data_through }}</p>
+      <p v-if="d.backtest_meta && !d.backtest_meta.has_stocks" class="warn note">個股型態還沒用完整資料回測</p>
       <details v-if="biases.length" class="card biases">
         <summary>這些數字偏樂觀，點開看原因</summary>
-        <ul class="muted"><li>{{ src.backtest }}</li><li v-for="b in biases" :key="b">{{ b }}</li></ul>
+        <ul class="muted"><li>拿過去的股價回測，起始各 50 萬，已扣手續費、稅、滑價。</li><li>{{ src.backtest }}</li><li v-for="b in biases" :key="b">{{ b }}</li></ul>
       </details>
     </section>
 
@@ -97,13 +93,13 @@
               <span class="muted live">{{ r.text }}</span></span>
           </div>
         </div>
-        <p class="muted note">「規則今天的部位」是 {{ us.date || "—" }} 美股收盤後規則的狀態，不是對你真錢的建議。QLD、TQQQ 上市前的數字是推算的。</p>
         <details class="card biases">
           <summary>這些美股規則怎麼做</summary>
           <p v-for="s in usHow" :key="s.id" class="muted"><strong>{{ s.name }}：</strong>{{ s.description }}平均持有 {{ Math.round(s.exposure * 100) }}%，每年調整約 {{ Math.round(s.changes_per_year) }} 次。{{ s.note }}</p>
         </details>
         <details class="card biases">
           <summary>這些數字和標籤怎麼看</summary>
+          <p class="muted">「規則今天的部位」是 {{ us.date || "—" }} 美股收盤後規則的狀態。QLD、TQQQ 上市前的數字是推算的。</p>
           <p class="muted">每年平均：左邊是 2000 到 2021 年拿來找規則的那段，右邊是 2022 年以後拿來驗證的那段。報酬越高，最慘跌幅通常也越大。</p>
           <p class="muted">規則＝網站每天照算的，不是對你真錢的建議；模擬實驗＝還在觀察，期滿檢查過才談；基準＝一直拿著不動，拿來比；移除＝不再使用，數字留著對照。波動度版＝市場晃得越厲害，就放越少錢。</p>
         </details>

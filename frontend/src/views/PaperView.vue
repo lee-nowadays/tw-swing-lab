@@ -5,8 +5,7 @@
   <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
-      <h1>模擬帳戶</h1>
-      <p class="muted">網站每天收盤後照規則自己下單，扣手續費和稅，不動真錢。</p>
+      <h1>模擬帳戶（假錢）</h1>
     </header>
 
     <!-- 狀態卡：第幾輪、哪天開始、每個帳戶現在賺賠多少（使用者 12/22：看不出有沒有開始、也沒有損益） -->
@@ -25,7 +24,7 @@
           <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
           <NButton @click="setupOpen = false">取消</NButton>
         </div>
-        <p class="muted small">選過去的日子，下次每天更新（交易日 18:30）會從那天照規則重算到最新；空白就從下一個交易日開始。之前的紀錄留在資料庫，不再顯示。</p>
+        <p class="warn small">重新開始後，現在這輪的紀錄不再顯示</p>
         <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
       </form>
       <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
@@ -34,7 +33,7 @@
           <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
           <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
         </div>
-        <p>{{ d.config.start_on ? "交易日 18:30 收盤更新時，會從那天照規則補算到最新，之後這裡就有每個帳戶的賺賠。" : "交易日 18:30 收盤後第一次排單，下一個交易日開盤成交，之後這裡就有每個帳戶的賺賠。" }}</p>
+        <p>{{ d.config.start_on ? "交易日 18:30 更新後，這裡會有每個帳戶的賺賠" : "交易日 18:30 排單，隔天開盤成交後，這裡會有每個帳戶的賺賠" }}</p>
       </template>
       <template v-else>
         <div class="top">
@@ -53,7 +52,7 @@
           </tbody>
         </table>
       </template>
-      <p v-if="d.data_date" class="muted small">資料到 {{ md(d.data_date) }} 收盤<template v-if="behind">，應該要有 {{ md(fresh.expected) }} 的資料，還沒更新到</template>。</p>
+      <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 的還沒更新到</template></p>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
@@ -89,7 +88,7 @@
         </div>
       </div>
 
-      <h2>{{ nextDay ? `${nextDay} 開盤` : "下個交易日開盤" }} <span class="count">收盤後自動排好的單</span></h2>
+      <h2>{{ nextDay ? `${nextDay} 開盤` : "下個交易日開盤" }}排好的單</h2>
       <div class="card">
         <p v-if="!det.orders.length" class="muted none">不用動，照現在的部位拿著。</p>
         <div v-for="(o, k) in det.orders" :key="k" class="row">
@@ -134,7 +133,7 @@
 
       <h2>成交紀錄 <span class="count">{{ det.trade_count }} 筆・手續費和稅 {{ money(det.fees_total) }} 元<template v-if="det.dividends_total">・股利 {{ money(det.dividends_total) }} 元</template></span></h2>
       <div class="card">
-        <p v-if="!det.trades.length" class="muted none">還沒有成交。第一筆會在開始後的下一個交易日開盤。</p>
+        <p v-if="!det.trades.length" class="muted none">還沒有成交</p>
         <template v-for="(g, k) in shownDays" :key="g.date">
           <div class="day" :class="{ first: k === 0 }">{{ md(g.date) }}</div>
           <div v-for="t in g.trades" :key="t.id" class="row">
@@ -155,7 +154,7 @@
       </div>
 
       <template v-if="(det.skipped || []).length">
-        <h2>沒成交 <span class="count">{{ det.skipped.length }} 筆・排了單但沒買到或沒賣掉</span></h2>
+        <h2>沒成交 <span class="count">{{ det.skipped.length }} 筆</span></h2>
         <div class="card">
           <div v-for="(x, k) in shownSkipped" :key="k" class="row">
             <div class="line">
