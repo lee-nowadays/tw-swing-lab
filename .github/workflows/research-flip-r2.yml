@@ -1,0 +1,108 @@
+name: 隔日沖第二輪（研究分支用）
+
+# 只在推到 research/overnight-flip、改到 research_flip/r2/jobs.txt 時跑；jobs.txt 每行：代號 腳本 輸出檔。輸出檔已存在就略過。
+# 只把彙總數字存回分支；抓來的期貨和分鐘資料加密後放 Artifact（公開 repo，不能散布）。
+on:
+  push:
+    branches: [research/overnight-flip]
+    paths: [research_flip/r2/jobs.txt]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: research-flip-r2-${{ github.sha }}
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      m: ${{ steps.x.outputs.m }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: x
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          j = []
+          for l in open("research_flip/r2/jobs.txt"):
+              p = l.split()
+              if len(p) == 3 and not l.startswith("#") and os.path.exists(p[1]) and not os.path.exists(p[2]):
+                  j.append({"id": p[0], "script": p[1], "out": p[2]})
+          print("m=" + json.dumps({"include": j}))
+          PY
+  run:
+    needs: list
+    if: needs.list.outputs.m != '{"include": []}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.list.outputs.m) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scikit-learn yfinance requests
+      - name: 下載並解密研究資料庫和抓好的資料
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          RUN_ID=$(tr -d '[:space:]' < research_flip/research_run_id.txt)
+          case "$RUN_ID" in ''|*[!0-9]*) echo "run id 不是數字"; exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D "$RUNNER_TEMP/rdb"
+          bash scripts/open_db_artifact.sh "$RUNNER_TEMP/rdb"
+          if [ -f research_flip/r2/extra_runs.txt ]; then
+            while read -r RID NAME; do
+              case "$RID" in ''|*[!0-9]*) continue ;; esac
+              gh run download "$RID" --repo "$GITHUB_REPOSITORY" -n "$NAME" -D "$RUNNER_TEMP/dl_$NAME"
+              for f in "$RUNNER_TEMP/dl_$NAME"/*.enc; do
+                openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$f" -out "$RUNNER_TEMP/extra/$(basename "${f%.enc}")" -pass env:ART_KEY
+              done
+            done < research_flip/r2/extra_runs.txt
+          fi
+          ls -la "$RUNNER_TEMP/extra"
+      - name: 跑 ${{ matrix.id }}
+        shell: bash
+        env:
+          FINMIND_TOKEN: ${{ startsWith(matrix.id, 'fetch') && secrets.FINMIND_TOKEN || '' }}
+          EXTRA: ${{ runner.temp }}/extra
+          SAVE: ${{ runner.temp }}/save
+        run: |
+          set -o pipefail
+          mkdir -p "$SAVE"
+          python -u ${{ matrix.script }} "$RUNNER_TEMP/rdb/twswing.sqlite" "$GITHUB_WORKSPACE" ${{ matrix.out }} 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      - name: 加密抓來的資料
+        if: startsWith(matrix.id, 'fetch')
+        env:
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/up"
+          for f in "$RUNNER_TEMP"/save/*; do [ -f "$f" ] && openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$f" -out "$RUNNER_TEMP/up/$(basename "$f").enc" -pass env:ART_KEY; done; ls -la "$RUNNER_TEMP/up"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.id, 'fetch')
+        with:
+          name: ${{ matrix.id }}
+          path: ${{ runner.temp }}/up
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: 存回分支
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra" "$RUNNER_TEMP/save"
+          f=${{ matrix.out }}
+          mkdir -p "$(dirname "$f")"
+          [ -f "$f" ] || { echo "（沒有輸出檔，下面是紀錄）" > "$f.fail.txt"; tail -80 "$RUNNER_TEMP/log.txt" >> "$f.fail.txt" || true; f="$f.fail.txt"; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "隔日沖第二輪結果：${{ matrix.id }}（Actions）" || exit 0
+          for i in 1 2 3 4 5 6; do
+            git pull --rebase origin research/overnight-flip && git push origin HEAD:research/overnight-flip && exit 0
+            sleep $((i*6))
+          done
+          exit 1
