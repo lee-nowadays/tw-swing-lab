@@ -47,7 +47,7 @@ z = np.load(os.path.join(os.environ["EXTRA"], "yf_60m.npz"))
 lab_bars = pd.DataFrame({k: z[k] for k in z.files})
 st = SITE["stocks"]
 W0, W1 = "2025-10-01", "2026-12-22"
-f = lambda x: x[x.stock_id.str.fullmatch(r"[1-9]\\d{3}") & (x.date >= W0) & (x.date <= W1)]  # noqa: E731
+f = lambda x: x[x.stock_id.str.fullmatch(r"[1-9]\d{3}") & (x.date >= W0) & (x.date <= W1)]  # noqa: E731
 from twswing.overnight import features as ft
 pool = set()
 for d in ("2026-12-15", "2026-12-16", "2026-12-22"):
