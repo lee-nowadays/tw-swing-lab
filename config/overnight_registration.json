@@ -41,5 +41,5 @@
     "t": "每筆淨報酬的平均 ÷ 標準誤（每天最多一筆），Newey-West 5 階"
   },
   "model_file": "config/overnight_model.npz",
-  "model_sha256": null
+  "model_sha256": "be1db4932b36043b698d44beb5662b1416e1889a74fac68b68a6d19edf039c95"
 }

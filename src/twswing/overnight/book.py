@@ -53,7 +53,7 @@ def sell(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str, buy: float
         else:
             continue
         g = px * F[j] / (buy * F[i]) - 1
-        if abs(np.log1p(g)) > (j - i) * -np.log(1 - JUMP):
+        if abs(np.log(px * F[j] / (C[i] * F[i]))) > (j - i) * -np.log(1 - JUMP):
             return None
         return Sale(days[j], float(px), at, float(g))
     return None
