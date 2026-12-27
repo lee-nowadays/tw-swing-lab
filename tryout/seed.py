@@ -37,6 +37,9 @@ u = T.universe(); b = T.bars([*uni.INDEXES, *(x["id"] for x in u), *uni.ETFS, *u
 for tk, v in (("TWD=X", 32.0), ("VOO", 500.0)):
     m = b.stock_id == tk; f = v / b[m].close.iloc[-1]; b.loc[m, ["close", "adj_close"]] *= f
 us_market.save(e, b, us_board.compute(b, u, DAY, {x["id"]: x["en"] for x in u}), u, {x["id"]: x["en"] for x in u}, [], [], None, DAY)
+q = b[b.stock_id == "QQQ"].sort_values("date").close; qm = float(q.tail(200).mean()); qd = float(q.iloc[-1]) / qm - 1
+put(db.us_daily, pd.DataFrame([{"date": DAY, "on": qd > 0, "exposure": 1.0 if qd > 0 else 0.0, "detail": {"summary": "假資料", "qqq": round(float(q.iloc[-1]), 2), "ma200": round(qm, 2), "dist": qd, "band": 0.01, "changed": False}}]))
+db.set_kv(e, "backtest", json.load(open("results/backtest.json", encoding="utf-8")))
 FAKE = [s for s in al if s not in base][0]; fpx = float(px[px.stock_id == FAKE].close.iloc[-1])
 ID = {}
 for s, n, cost, day in (("0050", 20000, 62, "2025-08-12"), ("00631L", 30000, 45, "2026-08-11"), (FAKE, 3000, round(fpx * 1.08, 2), "2026-05-07"), ("VOO", 10, 450, "2026-03-02")):
