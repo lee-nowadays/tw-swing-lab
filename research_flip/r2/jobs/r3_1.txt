@@ -1,0 +1,3 @@
+opt_1_rule research_flip/r3/opt_1.py research_flip/r3/out/opt_1_rule.json
+opt_1_train research_flip/r3/opt_1.py research_flip/r3/out/opt_1_train.json
+opt_1_bag research_flip/r3/opt_1.py research_flip/r3/out/opt_1_bag.json

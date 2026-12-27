@@ -7,7 +7,9 @@ con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
 st = pd.read_sql("SELECT stock_id, market FROM stocks", con).drop_duplicates("stock_id")
 st = st[st.stock_id.str.fullmatch(r"[1-9]\d{3}")]
 first = pd.read_sql("SELECT stock_id, MIN(date) f, MAX(date) l FROM prices GROUP BY stock_id", con).set_index("stock_id")
-ids = [s for s in st.stock_id if s in first.index and first.f[s] < "2014-07-15"]      # 2014 年中以前就有的
+lo = first.f.min()
+ids = [s for s in st.stock_id if s in first.index and first.f[s] <= str((pd.Timestamp(lo) + pd.Timedelta(days=40)).date())]      # 研究資料庫一開始就有的
+print("資料庫從", lo, "檔數", len(ids), flush=True)
 mk = st.set_index("stock_id").market
 sfx = {s: ([".TWO", ".TW"] if mk[s] == "tpex" else [".TW", ".TWO"]) for s in ids}
 
@@ -49,7 +51,7 @@ for s, d in {**got, **idx}.items():
 x = pd.concat(rows, ignore_index=True)
 x.to_csv(os.environ["SAVE"] + "/old_daily.csv.gz", index=False)
 f = x[x.sid.isin(got)].groupby("sid").date.min()
-r = {"asked": len(ids), "got": len(got), "rows": len(x), "index": {k: [str(v.index[0].date()), len(v)] for k, v in idx.items()}, "stocks_by_first_year": {str(k): int(v) for k, v in f.str[:4].value_counts().sort_index().items()},
+r = {"db_from": str(lo), "asked": len(ids), "got": len(got), "rows": len(x), "index": {k: [str(v.index[0].date()), len(v)] for k, v in idx.items()}, "stocks_by_first_year": {str(k): int(v) for k, v in f.str[:4].value_counts().sort_index().items()},
      "delisted_asked": int((first.l[ids] < "2026-12-01").sum()), "delisted_got": int((first.l[[s for s in ids if s in got]] < "2026-12-01").sum()), "div_rows": int((x.dividends > 0).sum()), "split_rows": int((x.stocksplits > 0).sum())}
 os.makedirs(os.path.dirname(out), exist_ok=True)
 json.dump(r, open(out, "w"), ensure_ascii=False, indent=1)
