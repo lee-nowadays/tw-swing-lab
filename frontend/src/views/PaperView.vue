@@ -332,6 +332,7 @@ onMounted(() => {
 
 <style scoped>
 .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
+.paper > .head.head { margin-bottom: 12px; }
 .head p { margin: 0 4px 12px; }
 .status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

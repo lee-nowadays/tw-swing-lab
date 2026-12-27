@@ -10,6 +10,7 @@
 .mk .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-inner); padding: 12px; }
 .mk .tile .k { font-size: var(--fs-small); color: var(--muted); }
 .mk .tile .v { font-size: var(--fs-h1); line-height: 28px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+@media (max-width: 400px) { .mk .tiles .tile .v { font-size: var(--fs-title); line-height: 24px; } } /* 八位數的金額不能超出格子 */
 .mk .tile .d { font-size: var(--fs-micro); color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .mk .grid2 > .card { min-width: 0; }

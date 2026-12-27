@@ -3,7 +3,7 @@
   <div class="card invest" :class="{ dim: stale }">
     <div class="amt">
       <!-- 邊打邊算；全形、逗號認得，5萬會說看不懂（以前變成 5） -->
-      <NumField v-model="budget" label="這筆錢照規則會買成什麼" unit="元" int placeholder="例如 50000" />
+      <NumField v-model="budget" label="投入多少錢（看照規則會買到什麼）" unit="元" int placeholder="例如 50000" />
       <div class="quick">
         <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
