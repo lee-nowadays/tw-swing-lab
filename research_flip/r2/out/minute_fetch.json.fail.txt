@@ -1,0 +1,14 @@
+（沒有輸出檔，下面是紀錄）
+Traceback (most recent call last):
+  File "/home/runner/work/tw-swing-lab/tw-swing-lab/research_flip/r2/minute_fetch.py", line 16, in <module>
+    last = p[p.date >= p.date.drop_duplicates().nlargest(60).min()].groupby("stock_id").turnover.mean().sort_values(ascending=False)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/series.py", line 4626, in nlargest
+    return selectn.SelectNSeries(self, n=n, keep=keep).nlargest()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/methods/selectn.py", line 74, in nlargest
+    return self.compute("nlargest")
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/pandas/core/methods/selectn.py", line 113, in compute
+    raise TypeError(f"Cannot use method '{method}' with dtype {dtype}")
+TypeError: Cannot use method 'nlargest' with dtype str
