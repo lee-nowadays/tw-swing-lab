@@ -12,11 +12,14 @@ with sync_playwright() as pw:
     def go(name, act):
         c = b.new_context(); p = c.new_page(); p.goto(reg()); n = G(); p.fill("[name=password]", "alpha-old"); p.check("[value=holdings]"); act(p); print("TAP", V, "|", name, "|", *end(p), "| 授權", n, "→", G(), flush=True); c.close()
     btn = lambda p: p.locator("button[value=approve]")
+    def tap(p, *gaps):
+        x = btn(p).bounding_box(); at = (x["x"] + 20, x["y"] + 10); p.mouse.click(*at)
+        for g in gaps: p.wait_for_timeout(g); p.mouse.click(*at)
     go("按一次", lambda p: btn(p).click(no_wait_after=True))
     go("連按兩下", lambda p: btn(p).dblclick(no_wait_after=True))
-    def slow(p): btn(p).click(no_wait_after=True); p.wait_for_timeout(400); btn(p).click(no_wait_after=True, timeout=2000)
-    go("隔 0.4 秒再按", slow)
-    go("按 Enter 再按允許", lambda p: (p.press("[name=password]", "Enter", no_wait_after=True), p.wait_for_timeout(300), btn(p).click(no_wait_after=True, timeout=2000)))
+    for g in (100, 400, 800): go(f"隔 {g} 毫秒再按", lambda p: tap(p, g))
+    go("連按三下", lambda p: tap(p, 300, 300))
+    go("按 Enter 再按允許", lambda p: (p.keyboard.press("Tab"), p.focus("[name=password]"), p.keyboard.press("Enter"), p.wait_for_timeout(300), tap(p)))
     def old(p): urllib.request.urlopen(B + "/expire").read(); btn(p).click(no_wait_after=True)
     go("過期後按", old)
     def old2(p):
