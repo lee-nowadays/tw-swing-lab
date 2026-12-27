@@ -17,7 +17,7 @@
     <RouterLink v-if="total" to="/holdings" class="card mine">
       <span class="muted">你的美股持倉・{{ total.n }} 檔</span>
       <span class="money-big"><span class="cur">US$</span>{{ total.priced ? N(total.value, 2) : "—" }}</span>
-      <span><span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">{{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
+      <span><span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">賺賠 {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
         <span class="muted small">{{ gapsText(total) }}</span></span>
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>

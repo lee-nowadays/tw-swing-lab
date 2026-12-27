@@ -5,7 +5,7 @@
     <!-- 分頁列放最上面（跟「我的」一樣）：只有總覽有大標題那句話和今天卡，換分頁時這一排才不會跳 -->
     <TabBar :value="tab" :tabs="tabs" aria-label="儀表板分頁" @update:value="go" />
     <header class="head">
-      <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
+      <h1 :class="{ hide: tab !== 'ov' }">{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
       <p class="muted">{{ md(D.date) }} 收盤
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
       <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
@@ -224,7 +224,7 @@
     <section v-if="tab === 'mv'">
       <div class="grid2">
         <div class="card"><h3>爆量股</h3><p class="why">成交值是 20 日均量的幾倍。沒有新聞的爆量常是消息先走或主力進場。</p>
-          <SortTable :cols="[...mvBase, { h: '量 / 20 日', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="M.spikes" :sort="4" /></div>
+          <SortTable :cols="[...mvBase, { h: '是平常幾倍', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="M.spikes" :sort="4" /></div>
         <div class="card"><h3>成交值前 15</h3><p class="why">市場的錢今天在哪裡。</p>
           <SortTable :cols="[...mvBase, toCol]" :rows="M.turnover_top" :sort="4" /></div>
         <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.up" /></div>

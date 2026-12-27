@@ -3,7 +3,7 @@
   <div v-else-if="error" class="card error">讀不到選股表：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk show-why">
     <header class="head">
-      <h1>選股</h1>
+      <h1 class="hide">選股</h1>
       <p class="muted">{{ md(S0.date) }} 收盤{{ S0.rev_coverage?.prior_month ? `，${ym(S0.rev_month)}營收還在公布` : "" }}</p>
     </header>
     <StaleNote :date="S0.date" what="選股表" />

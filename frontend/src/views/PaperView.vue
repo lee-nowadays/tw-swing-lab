@@ -184,7 +184,7 @@
     </details>
     <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" />
     <details class="card fold" :open="route.hash === '#forward'">
-      <summary>模擬實驗跑得怎樣（前瞻檢查）</summary>
+      <summary>模擬實驗跑得怎樣</summary>
       <ForwardView />
     </details>
   </div>

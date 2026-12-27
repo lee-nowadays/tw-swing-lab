@@ -9,7 +9,6 @@
 .hold .quiet.quiet { color: var(--muted); }
 .hold .r { text-align: right; }
 .hold .lab { color: var(--muted); font-size: var(--fs-micro); margin-right: 4px; }
-.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html.locked { overflow: hidden; }
 
 /* 整頁：手機一欄＋下面固定的按鈕；電腦（1200 以上）左邊看、右邊記 */

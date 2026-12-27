@@ -185,7 +185,7 @@ const chart = computed(() => [{ n: "收盤", c: "var(--text)", v: col("c"), sw: 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls });
 const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
-  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
+  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, pc("ry", "季營收年增 %"), { h: "本益比", g: (r) => r.pe, f: peCell },
 ];
 const peerLimit = computed(() => { const me = D.value.peers.find((r) => r.id === D.value.id); return me ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (me.to ?? 0)).length) : 12; });

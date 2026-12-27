@@ -4,7 +4,7 @@
   <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
-      <h1>部位分析</h1>
+      <h1 class="hide">部位分析</h1>
       <template v-if="here.length">
         <p v-if="closeText" class="muted">{{ closeText }}</p>
         <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>

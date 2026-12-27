@@ -1,6 +1,6 @@
 <template>
   <MeTabs />
-  <header class="head"><h1>策略回測</h1></header>
+  <h1 class="hide">策略回測</h1>
   <Loading v-if="loading" />
   <div v-else-if="error" class="card error">讀不到資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
@@ -233,7 +233,8 @@ const otherDecisions = computed(() => decisionsView(d.value?.decisions).items.fi
 // 規則和一直拿 0050 排最前面，其他照後端的順序
 const FIRST = ["etf", "hold_0050"];
 const ports = computed(() => {
-  const all = d.value?.portfolios || [];
+  // 個股型態下面另有一張表（2022 起重跑），這裡不再列一次，兩個數字不一樣會不知道信哪個
+  const all = (d.value?.portfolios || []).filter((p) => !(p.id in shownPatterns.value));
   return [...FIRST.map((id) => all.find((p) => p.id === id)).filter(Boolean), ...all.filter((p) => !FIRST.includes(p.id))];
 });
 const usHow = computed(() => (us.value?.backtest?.strategies || []).filter((x) => (x.id.endsWith("vol") || x.main) && x.status !== "removed"));

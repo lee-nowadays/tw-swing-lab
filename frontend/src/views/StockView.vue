@@ -181,6 +181,7 @@ import { ofStock, sharesText, signedMoney } from "../holdings.js";
 import { metricsNow, metricsOld } from "../metrics.js";
 import { loadSettings, settings } from "../settings.js";
 import { stockLink } from "../market.js";
+import { lineWord } from "../us.js";
 import { codeLike, resolveStock } from "../stocks.js";
 
 const pctOr = (x) => (x == null ? "—" : `${S(x, 1)}%`);
@@ -311,8 +312,8 @@ const trend = computed(() => {
   const m = { ...M.value, d50: d50.value, d200: d200.value }, bits = [];
   let word = "還算不出趨勢";
   if (m.d200 != null) {
-    word = m.d200 >= 0 && (m.d50 == null || m.d50 >= 0) ? "趨勢向上" : m.d200 < 0 ? "趨勢偏弱" : "上升途中拉回";
-    bits.push(`在 200 日線${m.d200 >= 0 ? "上" : "下"} ${N(Math.abs(m.d200), 1)}%`);
+    word = lineWord(m.d50, m.d200);
+    bits.push(`離 200 日線 ${S(m.d200, 1)}%`);
   }
   if (m.h52 != null) bits.push(m.h52 > -3 ? "接近一年高點" : `離一年高點 ${N(m.h52, 1)}%`);
   const r = revLatest.value;

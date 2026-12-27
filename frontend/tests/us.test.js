@@ -63,9 +63,9 @@ test("槓桿、反向 ETF 要講會耗損；一般的不講", () => {
 });
 
 test("個股的一句話", () => {
-  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "趨勢向上");
-  assert.equal(usTrend({ d50: -2, d200: 10, h52: -9 }).word, "上升途中拉回");
-  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "趨勢偏弱");
+  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "在 200 日線上");
+  assert.equal(usTrend({ d50: -2, d200: 10, h52: -9 }).word, "在 200 日線上、50 日線下");
+  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "在 200 日線下");
   assert.match(usTrend({ d50: 2, d200: null, h52: null }).word, /算不出/);
   assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /關係弱/);
 });

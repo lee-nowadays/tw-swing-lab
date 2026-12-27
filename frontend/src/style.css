@@ -121,6 +121,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .mebar ~ .head.head { margin-bottom: 8px; }
 .mebar ~ .head .headbtns { margin-top: -3px; }
 dd { margin-left: 0; }
+/* 和分頁、選單同名的標題只留給報讀軟體，畫面上不再寫一次 */
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* 按得到的範圍放大，版面不變：看不見的 ::after 蓋在字外面。
    展開的卡片整條標題列都能點；觸控裝置的按鈕、展開標題、小分頁至少 40px 高 */

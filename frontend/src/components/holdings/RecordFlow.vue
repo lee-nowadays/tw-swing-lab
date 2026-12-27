@@ -6,7 +6,7 @@
     <!-- 第一步：發生什麼事 -->
     <template v-else-if="flow.step === 1">
       <div v-if="flow.stock" class="opts"><button type="button" class="opt" aria-pressed="true" :aria-label="`不選 ${label(flow.stock)}`" @click="flow.stock = null">{{ label(flow.stock) }}　✕</button></div>
-      <h3 tabindex="-1">發生什麼事？</h3>
+      <h3 tabindex="-1" class="hide">發生什麼事？</h3>
       <div v-for="(list, i) in [MAIN, OTHER]" :key="i" class="whats" :class="{ other: i }">
         <button v-for="k in kindsFor(list, { none, held: !!held })" :key="k" type="button" class="what" @click="pickKind(k)"><b>{{ ASK[k].pick || ASK[k].name }}</b></button>
       </div>

@@ -192,7 +192,8 @@ export function ruleMatch(holdings, target, flipped = "") {
   const has = (id) => (holdings || []).some((h) => h.stock_id === id && h.shares > 0);
   const base = has("0050"), twice = has("00631L"), mine = [base && "0050", twice && "00631L"].filter(Boolean).join("、");
   if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 換檔規則現在的狀態" };
-  const now = `ETF 換檔規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在只拿 ${target}`;
+  // 連原因一起說：12/27 兩個第一次看的人都看不懂「換檔規則現在拿 0050」
+  const now = `加權指數${flipped ? ` ${shortDay(flipped)} ` : ""}${target === "0050" ? "跌破" : "站上"} 200 日線，ETF 規則${flipped ? "改成" : "現在"}只拿 ${target}`;
   if (!base && !twice) return { state: "na", mine, text: "" };
   if (target === "0050") return twice ? { state: "off", mine, text: `${now}，你還有 00631L` } : { state: "ok", mine, text: "" };
   // 規則拿正二、兩檔都有：規則只說拿哪一檔、沒說放多少，不能說一致，也不能說不一致

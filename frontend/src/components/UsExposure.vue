@@ -63,7 +63,7 @@ const flags = computed(() => {
     const say = [];
     if (leverOf(x.lev)) say.push(x.lev < 0 ? `${leverOf(x.lev)} ETF，指數漲它就跌，放久會耗損` : `${leverOf(x.lev)} ETF，漲跌會放大，盤整時會耗損`);
     if (x.w >= 30 && !x.etf) say.push(`占美股部位 ${N(x.w, 0)}%，一檔的漲跌就會左右整體`);
-    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) say.push("在 50 日和 200 日線下，趨勢偏弱");
+    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) say.push("在 50 日和 200 日線下");
     if (x.h52 != null && x.h52 <= -30) say.push(`離一年高點 ${N(x.h52, 0)}%`);
     if (say.length) out.push(`${x.id}：${say.join("；")}。`);
   }

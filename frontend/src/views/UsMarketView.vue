@@ -5,7 +5,7 @@
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <TabBar :value="tab" :tabs="tabs" aria-label="美股市場分頁" @update:value="go" />
     <header class="head">
-      <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
+      <h1 :class="{ hide: tab !== 'ov' }">{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
       <p class="muted">{{ md(D.date) }} 收盤</p>
       <NButton v-if="tab !== 'about' && tab !== 'etf'" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
     </header>
@@ -86,7 +86,7 @@
         <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.up" /></div>
         <div class="card"><h3>跌幅前 10</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.down" /></div>
         <div class="card"><h3>爆量</h3><p class="why">成交值是前 20 天平均的 2 倍以上、漲跌超過 3%。財報公布後常這樣。</p>
-          <SortTable v-if="M.spikes.length" :cols="[...mvCols, { h: '量 / 20 日', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }]" :rows="M.spikes" :sort="4" />
+          <SortTable v-if="M.spikes.length" :cols="[...mvCols, { h: '是平常幾倍', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }]" :rows="M.spikes" :sort="4" />
           <p v-else class="muted">{{ md(D.date) }} 沒有。</p></div>
         <div class="card"><h3>成交值前 15</h3><SortTable :cols="[...mvCols, toCol]" :rows="M.turnover_top" /></div>
       </div>
@@ -184,7 +184,7 @@ const quiet = computed(() => quietText(D.value.volume_x, D.value.date)), tsm = c
 const spans = [["60", "近 3 個月"], ["120", "近半年"], ["250", "近一年"]];
 const days = ref("250");
 const P = computed(() => D.value.perf[days.value] || Object.values(D.value.perf).at(-1));
-const perfLines = computed(() => [["SPY", "標普 500（SPY）", "var(--c1)"], ["RSP", "每檔一樣多（RSP）", "var(--c2)"], ["QQQ", "那斯達克 100（QQQ）", "var(--c5)"], ["IWM", "小型股（IWM）", "var(--c3)", "4 3"]]
+const perfLines = computed(() => [["SPY", "標普 500（SPY）", "var(--c1)"], ["RSP", "一般股票（RSP）", "var(--c2)"], ["QQQ", "那斯達克 100（QQQ）", "var(--c5)"], ["IWM", "小型股（IWM）", "var(--c3)", "4 3"]]
   .filter(([k]) => P.value[k]).map(([k, n, c, dash]) => ({ n, c, dash, v: P.value[k] })));
 const ddLines = computed(() => [["SPY", "var(--c1)"], ["QQQ", "var(--c2)"], ["IWM", "var(--c3)"]].filter(([k]) => L.value[k]).map(([k, c]) => ({ n: k, c, v: L.value[k].dd })));
 const sectorOrder = computed(() => D.value.sectors.slice().sort((a, b) => b.share - a.share).map((s) => s.ind));
@@ -207,8 +207,9 @@ const secCols = [
 const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" };
 const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
 const toCol = { h: "成交（億美元）", g: (x) => x.to, f: (v) => N(v, 1) };
-const adrCols = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
+const adrAll = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
   { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }];
+const adrCols = computed(() => adrAll.filter((c) => c.h !== "比台股貴 %" || D.value.adr.some((x) => x.premium != null))); // 整欄沒有數字就不列
 
 // ETF 分頁：從選股表挑出 ETF，照分類排
 const etfs = ref(null), etfErr = ref("");

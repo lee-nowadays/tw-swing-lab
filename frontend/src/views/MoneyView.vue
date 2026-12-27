@@ -29,10 +29,10 @@
     <section class="card">
       <h2>風險線（暫定）</h2>
       <table class="risk">
-        <thead><tr><th /><th>現在</th><th>要在</th></tr></thead>
+        <thead><tr><th /><th>你現在</th><th>標準</th></tr></thead>
         <tbody>
           <tr v-for="l in shownLines" :key="l.key"><td>{{ NAME[l.key] }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : nowOf(l) }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
-          <tr><td>ETF 換檔規則</td><td class="num" :class="{ warn: rule.state === 'off' }"><b>{{ rule.mine ? `你有 ${rule.mine}` : "你都沒有" }}</b></td><td class="num">{{ target ? `只拿 ${target}` : "讀不到" }}</td></tr>
+          <tr><td>0050 或正二</td><td class="num" :class="{ warn: rule.state === 'off' }"><b>{{ rule.mine || "都沒有" }}</b></td><td class="num">{{ target ? `只拿 ${target}` : "讀不到" }}</td></tr>
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
@@ -291,7 +291,7 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .wealth table :is(th, td):first-child { padding-left: 0; } .wealth table :is(th, td):last-child { padding-right: 0; }
 .wealth tbody tr:last-child td { border-bottom: 0; }
 .risk th:nth-child(3), .risk td:nth-child(3) { color: var(--muted); }
-.risk td { white-space: normal; }
+.risk td:first-child { white-space: normal; }
 .how summary { color: var(--accent); font-size: var(--fs-small); min-height: 44px; display: flex; align-items: center; cursor: pointer; margin: -10px 0; }
 .how p, .how h4 { margin: 8px 0 0; max-width: 60em; font-size: var(--fs-small); line-height: 20px; }
 .how .acts { margin-top: 12px; }

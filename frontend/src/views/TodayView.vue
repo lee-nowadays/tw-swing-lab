@@ -36,7 +36,7 @@
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
-      <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">{{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
+      <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">賺賠 {{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
     <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
