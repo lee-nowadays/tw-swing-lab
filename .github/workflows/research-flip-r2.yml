@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       m: ${{ steps.x.outputs.m }}
+      n: ${{ steps.x.outputs.n }}
     steps:
       - uses: actions/checkout@v4
       - id: x
@@ -31,10 +32,11 @@ jobs:
               if len(p) == 3 and not l.startswith("#") and os.path.exists(p[1]) and not os.path.exists(p[2]):
                   j.append({"id": p[0], "script": p[1], "out": p[2]})
           print("m=" + json.dumps({"include": j}))
+          print("n=%d" % len(j))
           PY
   run:
     needs: list
-    if: needs.list.outputs.m != '{"include": []}'
+    if: ${{ needs.list.outputs.n != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
