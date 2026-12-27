@@ -1,0 +1,54 @@
+info 200 success 1351 ['code', 'type', 'name']
+{'TaiwanFuturesDaily': 1101, 'TaiwanOptionDaily': 250}
+   code                type           name
+4   ACA   TaiwanOptionDaily          聯電選擇權
+5   ACO   TaiwanOptionDaily          聯電選擇權
+6   ADA   TaiwanOptionDaily    台積電1000股選擇權
+7   ADO   TaiwanOptionDaily         台積電選擇權
+14  AHA   TaiwanOptionDaily          聯電選擇權
+15  AHO   TaiwanOptionDaily          聯電選擇權
+82   CC   TaiwanOptionDaily   聯電(股票期貨/選擇權)
+83  CCA   TaiwanOptionDaily          聯電選擇權
+84  CCF  TaiwanFuturesDaily           聯電期貨
+85  CCO   TaiwanOptionDaily          聯電選擇權
+86   CD   TaiwanOptionDaily  台積電(股票期貨/選擇權)
+87  CDA   TaiwanOptionDaily         台積電選擇權
+CDF 200 success 44142 ['date', 'futures_id', 'contract_date', 'open', 'max', 'min', 'close', 'spread', 'spread_per', 'volume', 'settlement_price', 'open_interest', 'trading_session']
+   2015-01-05 2026-12-24 {'position': 35835, 'after_market': 8307} 726
+   每天幾列 21 盤別/月份 {'after_market': 10, 'position': 11}
+QFF 200 success 27592 ['date', 'futures_id', 'contract_date', 'open', 'max', 'min', 'close', 'spread', 'spread_per', 'volume', 'settlement_price', 'open_interest', 'trading_session']
+   2021-02-01 2026-12-24 {'position': 18446, 'after_market': 9146} 367
+   每天幾列 22 盤別/月份 {'after_market': 10, 'position': 12}
+DHF 200 success 29938 ['date', 'futures_id', 'contract_date', 'open', 'max', 'min', 'close', 'spread', 'spread_per', 'volume', 'settlement_price', 'open_interest', 'trading_session']
+   2015-01-05 2026-12-24 {'position': 29938} 677
+   每天幾列 7 盤別/月份 {'position': 7}
+TX 200 success 65430 ['date', 'futures_id', 'contract_date', 'open', 'max', 'min', 'close', 'spread', 'spread_per', 'volume', 'settlement_price', 'open_interest', 'trading_session']
+   2015-01-05 2026-12-24 {'position': 36347, 'after_market': 29083} 837
+   每天幾列 25 盤別/月份 {'after_market': 12, 'position': 13}
+TMF 200 success 16481 ['date', 'futures_id', 'contract_date', 'open', 'max', 'min', 'close', 'spread', 'spread_per', 'volume', 'settlement_price', 'open_interest', 'trading_session']
+   2024-07-29 2026-12-24 {'position': 8248, 'after_market': 8233} 194
+   每天幾列 32 盤別/月份 {'after_market': 16, 'position': 16}
+margin 200 success 2919 ['date', 'stock_id', 'MarginPurchaseBuy', 'MarginPurchaseCashRepayment', 'MarginPurchaseLimit', 'MarginPurchaseSell', 'MarginPurchaseTodayBalance', 'MarginPurchaseYesterdayBalance', 'Note', 'OffsetLoanAndShort', 'ShortSaleBuy', 'ShortSaleCashRepayment', 'ShortSaleLimit', 'ShortSaleSell', 'ShortSaleTodayBalance', 'ShortSaleYesterdayBalance'] 2015-01-05
+share 200 success 2919 ['date', 'stock_id', 'stock_name', 'InternationalCode', 'ForeignInvestmentRemainingShares', 'ForeignInvestmentShares', 'ForeignInvestmentRemainRatio', 'ForeignInvestmentSharesRatio', 'ForeignInvestmentUpperLimitRatio', 'ChineseInvestmentUpperLimitRatio', 'NumberOfSharesIssued', 'RecentlyDeclareDate', 'note']
+disp 400 Your level is register. Please update your user level. Detail information:https://finmindtrade.com/analysis/#/Sponsor/sponsor 0
+yf 1.9.0
+2330.TW 60m 3635 2023-12-21 2026-12-24 每天根數 {5: 727} 時間 ['09:00', '10:00', '11:00'] ['10:00', '11:00', '12:00', '13:00']
+    open 一致% 99.4 差均% 0.002;    high 一致% 93.5 差均% 0.021;    low 一致% 92.5 差均% 0.038;    close 一致% 24.0 差均% 0.337;  量比中位 0.484 天數 724
+2330.TW 5m 3129 2026-09-30 2026-12-24 每天根數 {53: 57, 54: 2} 時間 ['09:00', '09:05', '09:10'] ['13:10', '13:15', '13:20', '13:25']
+    open 一致% 100.0 差均% 0.0;    high 一致% 94.6 差均% 0.023;    low 一致% 92.9 差均% 0.031;    close 一致% 12.5 差均% 0.344;  量比中位 0.692 天數 56
+2330.TW 1m 1856 2026-12-16 2026-12-24 每天根數 {265: 6, 266: 1} 時間 ['09:00', '09:01', '09:02'] ['13:22', '13:23', '13:24', '13:25']
+    open 一致% 100.0 差均% 0.0;    high 一致% 100.0 差均% 0.0;    low 一致% 100.0 差均% 0.0;    close 一致% 50.0 差均% 0.18;  量比中位 0.7 天數 4
+3105.TWO 60m 3635 2023-12-21 2026-12-24 每天根數 {5: 727} 時間 ['09:00', '10:00', '11:00'] ['10:00', '11:00', '12:00', '13:00']
+    open 一致% 99.0 差均% 0.005;    high 一致% 98.6 差均% 0.005;    low 一致% 96.7 差均% 0.012;    close 一致% 34.3 差均% 0.265;  量比中位 0.556 天數 725
+3105.TWO 5m 3119 2026-09-30 2026-12-24 每天根數 {53: 57, 54: 1, 44: 1} 時間 ['09:00', '09:05', '09:10'] ['13:10', '13:15', '13:20', '13:25']
+    open 一致% 96.5 差均% 0.044;    high 一致% 100.0 差均% 0.0;    low 一致% 100.0 差均% 0.0;    close 一致% 42.1 差均% 0.286;  量比中位 0.869 天數 57
+3105.TWO 1m 1824 2026-12-16 2026-12-24 每天根數 {264: 3, 265: 3, 237: 1} 時間 ['09:00', '09:01', '09:02'] ['13:21', '13:22', '13:23', '13:24']
+    open 一致% 100.0 差均% 0.0;    high 一致% 100.0 差均% 0.0;    low 一致% 100.0 差均% 0.0;    close 一致% 20.0 差均% 0.248;  量比中位 0.967 天數 5
+2603.TW 60m 3634 2023-12-21 2026-12-24 每天根數 {5: 726, 4: 1} 時間 ['09:00', '10:00', '11:00'] ['10:00', '11:00', '12:00', '13:00']
+    open 一致% 99.4 差均% 0.002;    high 一致% 97.5 差均% 0.008;    low 一致% 96.0 差均% 0.014;    close 一致% 26.5 差均% 0.303;  量比中位 0.561 天數 724
+2603.TW 5m 3130 2026-09-30 2026-12-24 每天根數 {53: 56, 54: 3} 時間 ['09:00', '09:05', '09:10'] ['13:10', '13:15', '13:20', '13:25']
+    open 一致% 98.2 差均% 0.003;    high 一致% 96.4 差均% 0.017;    low 一致% 100.0 差均% 0.0;    close 一致% 26.8 差均% 0.359;  量比中位 0.806 天數 56
+2603.TW 1m 1812 2026-12-16 2026-12-24 每天根數 {265: 2, 256: 2, 259: 1, 263: 1} 時間 ['09:00', '09:01', '09:02'] ['13:21', '13:22', '13:23', '13:24']
+    open 一致% 100.0 差均% 0.0;    high 一致% 100.0 差均% 0.0;    low 一致% 100.0 差均% 0.0;    close 一致% 25.0 差均% 0.49;  量比中位 0.876 天數 4
+[{'a': '2015-01-05', 'b': '2026-12-22', 'n': 5221896}] [{'stock_id': 'TSM', 'a': '2014-06-02', 'b': '2026-12-21'}, {'stock_id': '^GSPC', 'a': '2014-06-02', 'b': '2026-12-21'}, {'stock_id': '^IXIC', 'a': '2014-06-02', 'b': '2026-12-21'}, {'stock_id': '^SOX', 'a': '2014-06-02', 'b': '2026-12-21'}, {'stock_id': '^VIX', 'a': '2014-06-02', 'b': '2026-12-21'}]
+[{'market': nan, 'n': 472, 'i': 0}, {'market': 'emerging', 'n': 405, 'i': 405}, {'market': 'tpex', 'n': 1151, 'i': 1151}, {'market': 'twse', 'n': 1653, 'i': 1653}]
