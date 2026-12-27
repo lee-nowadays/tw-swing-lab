@@ -1,0 +1,323 @@
+{
+ "what": "stage3 reused",
+ "last_day": "2026-12-22",
+ "segments": {
+  "y2025": [
+   2025,
+   2025
+  ],
+  "y2026": [
+   2026,
+   2026
+  ]
+ },
+ "results": {
+  "V0": {
+   "y2025": {
+    "trades": 169,
+    "days": 169,
+    "invested": 69.5,
+    "per_trade": 0.211,
+    "t": 1.22,
+    "win": 53.8,
+    "avg_win": 1.59,
+    "avg_loss": -1.39,
+    "c2": {
+     "cagr": 37.2,
+     "mdd": -20.3,
+     "sharpe": 1.226,
+     "day_mean": 0.147
+    },
+    "slip2": {
+     "cagr": -2.4,
+     "mdd": -28.7,
+     "sharpe": 0.063,
+     "day_mean": 0.0075
+    },
+    "full": {
+     "cagr": 13.0,
+     "mdd": -23.7,
+     "sharpe": 0.564,
+     "day_mean": 0.0674
+    }
+   },
+   "y2026": {
+    "trades": 199,
+    "days": 199,
+    "invested": 84.7,
+    "per_trade": 0.149,
+    "t": 0.7,
+    "win": 54.3,
+    "avg_win": 2.58,
+    "avg_loss": -2.74,
+    "c2": {
+     "cagr": 19.8,
+     "mdd": -41.2,
+     "sharpe": 0.612,
+     "day_mean": 0.1259
+    },
+    "slip2": {
+     "cagr": -20.9,
+     "mdd": -51.8,
+     "sharpe": -0.214,
+     "day_mean": -0.0438
+    },
+    "full": {
+     "cagr": -5.5,
+     "mdd": -47.4,
+     "sharpe": 0.142,
+     "day_mean": 0.0291
+    }
+   },
+   "all": {
+    "trades": 368,
+    "days": 368,
+    "invested": 77.0,
+    "per_trade": 0.177,
+    "t": 1.27,
+    "win": 54.1,
+    "avg_win": 2.12,
+    "avg_loss": -2.12,
+    "c2": {
+     "cagr": 28.4,
+     "mdd": -41.2,
+     "sharpe": 0.815,
+     "day_mean": 0.1366
+    },
+    "slip2": {
+     "cagr": -12.0,
+     "mdd": -51.8,
+     "sharpe": -0.106,
+     "day_mean": -0.0177
+    },
+    "full": {
+     "cagr": 3.5,
+     "mdd": -47.4,
+     "sharpe": 0.29,
+     "day_mean": 0.0486
+    }
+   },
+   "by_year": {
+    "2025": 36.9,
+    "2026": 18.9
+   }
+  },
+  "EXCL": {
+   "y2025": {
+    "trades": 167,
+    "days": 167,
+    "invested": 68.7,
+    "per_trade": 0.249,
+    "t": 1.45,
+    "win": 54.5,
+    "avg_win": 1.51,
+    "avg_loss": -1.26,
+    "c2": {
+     "cagr": 46.4,
+     "mdd": -17.5,
+     "sharpe": 1.522,
+     "day_mean": 0.1712
+    },
+    "slip2": {
+     "cagr": 4.5,
+     "mdd": -27.2,
+     "sharpe": 0.297,
+     "day_mean": 0.0333
+    },
+    "full": {
+     "cagr": 20.8,
+     "mdd": -22.1,
+     "sharpe": 0.825,
+     "day_mean": 0.0926
+    },
+    "vs": {
+     "d_sharpe": 0.296,
+     "p_sharpe": 0.1882,
+     "d_mean": 0.0242,
+     "p_mean": 0.2606
+    }
+   },
+   "y2026": {
+    "trades": 199,
+    "days": 199,
+    "invested": 84.7,
+    "per_trade": 0.152,
+    "t": 0.74,
+    "win": 53.8,
+    "avg_win": 2.6,
+    "avg_loss": -2.69,
+    "c2": {
+     "cagr": 20.7,
+     "mdd": -39.3,
+     "sharpe": 0.627,
+     "day_mean": 0.1291
+    },
+    "slip2": {
+     "cagr": -20.3,
+     "mdd": -50.2,
+     "sharpe": -0.198,
+     "day_mean": -0.0406
+    },
+    "full": {
+     "cagr": -4.8,
+     "mdd": -45.7,
+     "sharpe": 0.157,
+     "day_mean": 0.0323
+    },
+    "vs": {
+     "d_sharpe": 0.015,
+     "p_sharpe": 0.4558,
+     "d_mean": 0.0032,
+     "p_mean": 0.45
+    }
+   },
+   "all": {
+    "trades": 366,
+    "days": 366,
+    "invested": 76.6,
+    "per_trade": 0.197,
+    "t": 1.43,
+    "win": 54.1,
+    "avg_win": 2.1,
+    "avg_loss": -2.04,
+    "c2": {
+     "cagr": 33.1,
+     "mdd": -39.3,
+     "sharpe": 0.911,
+     "day_mean": 0.1505
+    },
+    "slip2": {
+     "cagr": -8.6,
+     "mdd": -50.2,
+     "sharpe": -0.018,
+     "day_mean": -0.003
+    },
+    "full": {
+     "cagr": 7.5,
+     "mdd": -45.7,
+     "sharpe": 0.382,
+     "day_mean": 0.0629
+    },
+    "vs": {
+     "d_sharpe": 0.096,
+     "p_sharpe": 0.24,
+     "d_mean": 0.0139,
+     "p_mean": 0.2662
+    }
+   },
+   "by_year": {
+    "2025": 45.9,
+    "2026": 19.8
+   }
+  },
+  "BAG": {
+   "y2025": {
+    "trades": 174,
+    "days": 174,
+    "invested": 71.6,
+    "per_trade": 0.227,
+    "t": 1.48,
+    "win": 47.1,
+    "avg_win": 1.73,
+    "avg_loss": -1.11,
+    "c2": {
+     "cagr": 43.0,
+     "mdd": -15.4,
+     "sharpe": 1.413,
+     "day_mean": 0.1623
+    },
+    "slip2": {
+     "cagr": 0.7,
+     "mdd": -19.7,
+     "sharpe": 0.163,
+     "day_mean": 0.0187
+    },
+    "full": {
+     "cagr": 17.1,
+     "mdd": -17.0,
+     "sharpe": 0.702,
+     "day_mean": 0.0804
+    },
+    "vs": {
+     "d_sharpe": 0.186,
+     "p_sharpe": 0.3614,
+     "d_mean": 0.0154,
+     "p_mean": 0.396
+    }
+   },
+   "y2026": {
+    "trades": 196,
+    "days": 196,
+    "invested": 83.4,
+    "per_trade": 0.281,
+    "t": 1.26,
+    "win": 55.1,
+    "avg_win": 2.73,
+    "avg_loss": -2.73,
+    "c2": {
+     "cagr": 55.0,
+     "mdd": -28.0,
+     "sharpe": 1.105,
+     "day_mean": 0.2341
+    },
+    "slip2": {
+     "cagr": 2.9,
+     "mdd": -37.4,
+     "sharpe": 0.316,
+     "day_mean": 0.0668
+    },
+    "full": {
+     "cagr": 22.7,
+     "mdd": -33.5,
+     "sharpe": 0.656,
+     "day_mean": 0.1387
+    },
+    "vs": {
+     "d_sharpe": 0.493,
+     "p_sharpe": 0.155,
+     "d_mean": 0.1083,
+     "p_mean": 0.1496
+    }
+   },
+   "all": {
+    "trades": 370,
+    "days": 370,
+    "invested": 77.4,
+    "per_trade": 0.255,
+    "t": 1.85,
+    "win": 51.4,
+    "avg_win": 2.3,
+    "avg_loss": -1.9,
+    "c2": {
+     "cagr": 48.8,
+     "mdd": -28.0,
+     "sharpe": 1.165,
+     "day_mean": 0.1976
+    },
+    "slip2": {
+     "cagr": 1.8,
+     "mdd": -37.4,
+     "sharpe": 0.25,
+     "day_mean": 0.0423
+    },
+    "full": {
+     "cagr": 19.8,
+     "mdd": -33.5,
+     "sharpe": 0.644,
+     "day_mean": 0.1091
+    },
+    "vs": {
+     "d_sharpe": 0.35,
+     "p_sharpe": 0.1678,
+     "d_mean": 0.061,
+     "p_mean": 0.1662
+    }
+   },
+   "by_year": {
+    "2025": 42.6,
+    "2026": 52.2
+   }
+  }
+ },
+ "seconds": 606
+}
