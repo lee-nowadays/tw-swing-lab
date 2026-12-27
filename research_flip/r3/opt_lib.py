@@ -168,11 +168,11 @@ class Book:
 NBAG = 8
 
 
-def variants(f, years, bk, want):
+def variants(f, years, bk, want, show=None):
     """want：要跑的組。V0 每組都算，當核對。"""
     g = f.g
     p0, m0 = f.run(years)
-    A = lambda name, p, /, **kw: bk.add(name, *choose(g, p, **kw))  # noqa: E731
+    A = lambda name, p, /, **kw: bk.add(name, *choose(g, p, **kw)) if show is None or name in show else None  # noqa: E731
     A("V0", p0)
     if "rule" in want:
         A("N3", p0, n=3)
