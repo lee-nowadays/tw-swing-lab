@@ -216,7 +216,7 @@ def seg(g, di):
     return o
 
 
-RES = {}
+RES, TR = {}, {}
 
 
 def ev(name, sel, mode="C", entry=None, detail=True, univ=None):
@@ -236,6 +236,7 @@ def ev(name, sel, mode="C", entry=None, detail=True, univ=None):
         print(name, "0 trades")
         return
     g, di = ex[k] / ent[k] - 1, D["di"][k]
+    TR[name] = (k, g, di, ent[k], O_[k], H_[k], exc[k])
     is_ = di < iO
     out = {"mode": mode, "no_exit_dropped": n_drop, "per_year": round(len(k) / YRS["all"], 1),
            "all": seg(g, di), "is": seg(g[is_], di[is_]), "oos": seg(g[~is_], di[~is_]),
