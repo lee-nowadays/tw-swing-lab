@@ -1,0 +1,45 @@
+{
+  "id": "overnight",
+  "name": "隔日沖",
+  "registered_on": "2026-12-27",
+  "source": "research/overnight-flip：research_flip/r2/FROZEN.md、REPORT_R2.md",
+  "kind": "paper",
+  "main": "main",
+  "rule": {
+    "min_adv20": 100000000,
+    "min_pred": 0.007,
+    "max_picks": 1,
+    "cutoff": "13:24",
+    "buy": "close",
+    "sell": "next_open",
+    "record_before": "next_trading_day 09:00 Asia/Taipei"
+  },
+  "costs": {
+    "note": "[買方, 賣方] 比例；手續費 0.1425%、證交稅 0.3%",
+    "main": [0.001855, 0.004855],
+    "slip2": [0.002855, 0.005855],
+    "full_fee": [0.002425, 0.005425]
+  },
+  "variants": {
+    "main": "13:24 資料挑，買收盤價",
+    "at1324": "同一檔，買 13:24 的價",
+    "close_info": "收盤資料挑，買收盤價（實際做不到）"
+  },
+  "start": "併進 main 後的第一個交易日，第一次執行時存進資料庫",
+  "judge": {
+    "feasibility_days": 60,
+    "months": 12,
+    "min_trades": 200,
+    "max_months": 18,
+    "min_avg_main": 0.0,
+    "min_t": 1.65,
+    "min_avg_slip2": 0.0,
+    "max_missed_share": 0.05,
+    "stop_drawdown": -0.45,
+    "stop_t": -1.65,
+    "stop_t_min_trades": 100,
+    "t": "每筆淨報酬的平均 ÷ 標準誤（每天最多一筆），Newey-West 5 階"
+  },
+  "model_file": "config/overnight_model.npz",
+  "model_sha256": null
+}
