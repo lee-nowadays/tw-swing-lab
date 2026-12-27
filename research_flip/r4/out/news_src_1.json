@@ -1,0 +1,153 @@
+{
+ "now_utc": "2026-12-27T16:38:45",
+ "robots tw.stock.yahoo.com": {
+  "http": 200,
+  "star_rules": [
+   "Disallow: /_td-news",
+   "Disallow: /_td-stock",
+   "Disallow: /_td/api",
+   "Disallow: /*?bcmt=*",
+   "Disallow: /api",
+   "Disallow: /caas",
+   "Disallow: /comments/",
+   "Disallow: /fp_ms",
+   "Disallow: /nel_ms",
+   "Disallow: /sdarla",
+   "Disallow: /stock_ms",
+   "Disallow: /_next-socrates",
+   "Disallow: /_next-socrates-fp",
+   "Disallow: /_nexus-gateway"
+  ],
+  "mentions_rss": true
+ },
+ "robots openapi.twse.com.tw": {
+  "http": 404,
+  "star_rules": [],
+  "mentions_rss": false
+ },
+ "robots www.tpex.org.tw": {
+  "http": 200,
+  "star_rules": [],
+  "mentions_rss": false
+ },
+ "robots feeds.feedburner.com": {
+  "http": 200,
+  "star_rules": [],
+  "mentions_rss": false
+ },
+ "robots www.cna.com.tw": {
+  "http": 200,
+  "star_rules": [
+   "Disallow: /culture/search.aspx?q=*\r",
+   "Disallow: /Postwrite/search?q=*\r",
+   "Disallow: /video/search?q=*\r",
+   "Disallow: /Proj_GoodBook/Search/*/*.aspx\r",
+   "Disallow: /Proj_GoodBook/search.aspx?q=*\r",
+   "Disallow: /proj_goodbook/api/*\r",
+   "Disallow: /culture/topicpreview/*\r",
+   "Disallow: /culture/articlepreview/*\r",
+   "Disallow: /gallery/*\r",
+   "Disallow: /Proj_County/*\r",
+   "Disallow: /proj_county/*\r",
+   "Disallow: /search/hysearchws.aspx?q=*\r",
+   "Disallow: /cna2018api/api/*\r",
+   "Disallow: /cna2019api/cna/*\r",
+   "Disallow: /newsworld/search/*/\r"
+  ],
+  "mentions_rss": false
+ },
+ "上市重大訊息": {
+  "http": 200,
+  "n": 4,
+  "cols": [
+   "出表日期",
+   "發言日期",
+   "發言時間",
+   "公司代號",
+   "公司名稱",
+   "主旨 ",
+   "符合條款",
+   "事實發生日",
+   "說明"
+  ],
+  "last_modified": "Sat, 26 Dec 2026 21:24:34 GMT",
+  "dates": [
+   [
+    "1151226",
+    4
+   ]
+  ],
+  "hours": {
+   "10": 1,
+   "11": 1,
+   "13": 1,
+   "15": 1
+  }
+ },
+ "上櫃重大訊息": {
+  "http": 200,
+  "n": 4,
+  "cols": [
+   "Date",
+   "發言日期",
+   "發言時間",
+   "SecuritiesCompanyCode",
+   "CompanyName",
+   "主旨",
+   "符合條款",
+   "事實發生日",
+   "說明"
+  ],
+  "last_modified": "Sun, 27 Dec 2026 15:30:27 GMT",
+  "dates": [
+   [
+    "1151226",
+    4
+   ]
+  ],
+  "hours": {
+   "07": 3,
+   "17": 1
+  }
+ },
+ "Yahoo 個股": {
+  "http": 200,
+  "type": "text/xml; charset=utf-8",
+  "items": 20,
+  "raw_example": [
+   "Sun, 27 Dec 2026 09:39:52 GMT"
+  ],
+  "newest_min_ago": 419,
+  "oldest_hours_ago": 80.7
+ },
+ "Yahoo 個股2": {
+  "http": 200,
+  "type": "text/xml; charset=utf-8",
+  "items": 20,
+  "raw_example": [
+   "Fri, 11 Dec 2026 08:02:45 GMT"
+  ],
+  "newest_min_ago": 23556,
+  "oldest_hours_ago": 1861.6
+ },
+ "Yahoo 台股盤勢": {
+  "http": 200,
+  "type": "text/xml; charset=utf-8",
+  "items": 50,
+  "raw_example": [
+   "Sun, 27 Dec 2026 16:05:00 GMT"
+  ],
+  "newest_min_ago": 34,
+  "oldest_hours_ago": 19.6
+ },
+ "中央社財經": {
+  "http": 200,
+  "type": "text/xml; charset=utf-8",
+  "items": 20,
+  "raw_example": [
+   "Sun, 27 Dec 2026 23:43:17 +0800"
+  ],
+  "newest_min_ago": 55,
+  "oldest_hours_ago": 33.6
+ }
+}
