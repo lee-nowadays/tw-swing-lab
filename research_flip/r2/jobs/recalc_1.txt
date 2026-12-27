@@ -1,0 +1,8 @@
+recalc_1_base research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_base.json
+recalc_1_lean research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_lean.json
+recalc_1_alt research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_alt.json
+recalc_1_noind research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_noind.json
+recalc_1_train research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_train.json
+recalc_1_strict research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_strict.json
+recalc_1_seed1 research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_seed1.json
+recalc_1_seed2 research_flip/r2/recalc_1.py research_flip/r2/out/recalc_1_seed2.json
