@@ -34,10 +34,13 @@ OPEN, PING_UNTIL, CLOSE = timedelta(hours=8), timedelta(hours=23), timedelta(hou
 DAILY, GUARD, DASHBOARD, SELF = "daily.yml", "daily-guard.yml", "dashboard.yml", "keep-awake.yml"
 US_DAILY = "us-daily.yml"
 OVERNIGHT = "overnight.yml"  # 隔日沖紙上記錄：要等每日更新跑完
+OVERNIGHT_AI = "overnight-ai.yml"  # 隔日沖 AI 版：中午決定，13:25 以前要存好
 WEEKDAYS = {US_DAILY: range(1, 6)}  # 美股收盤是台北隔天清晨：週二到週六；其他都是週一到週五
 SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同樣的時間
     (6, 30, US_DAILY, {}),
     (8, 10, OVERNIGHT, {}),  # 昨天的還沒記到的最後機會（09:00 前要存好）
+    (12, 50, OVERNIGHT_AI, {}),
+    (13, 5, OVERNIGHT_AI, {}),  # 前一次沒成功才會再做，成功了馬上結束
     (18, 30, DAILY, {"force": "false"}),
     (19, 30, DAILY, {"force": "false"}),
     (19, 50, OVERNIGHT, {}),
@@ -52,6 +55,7 @@ SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同�
 ]
 
 MORNING = timedelta(hours=9)  # 08:10 那次過了 09:00 就沒用了，不補按
+NOON = timedelta(hours=13, minutes=20)  # AI 版過了 13:20 才開始就來不及，不補按
 
 
 def day_start(now: datetime) -> datetime:
@@ -72,6 +76,8 @@ def due(now: datetime) -> list[tuple[datetime, str, dict]]:
     for h, m, wf, inputs in SLOTS:
         at = start + timedelta(hours=h, minutes=m)
         if wf == OVERNIGHT and h == 8 and now >= start + MORNING:
+            continue
+        if wf == OVERNIGHT_AI and now >= start + NOON:
             continue
         if at <= now and start.weekday() in WEEKDAYS.get(wf, range(5)):
             last[wf] = (at, wf, inputs)

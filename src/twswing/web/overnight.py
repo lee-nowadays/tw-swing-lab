@@ -55,6 +55,7 @@ class Track:
     table: object
     kv: str
     is_vote: bool = False
+    path: Path | None = None  # 登記檔；AI 版（overnight_ai.py）才給
 
     @property
     def verdict(self):
@@ -75,7 +76,7 @@ KV_VERDICT, KV_WAIT, KV_COMPARE = MAIN.verdict, MAIN.wait, "overnight_vote_compa
 
 
 def registration(tr: Track = MAIN) -> dict:
-    return json.loads((vote.REGISTRATION_PATH if tr.is_vote else REGISTRATION_PATH).read_text(encoding="utf-8"))
+    return json.loads((tr.path or (vote.REGISTRATION_PATH if tr.is_vote else REGISTRATION_PATH)).read_text(encoding="utf-8"))
 
 
 # ---------- 外面的資料 ----------
@@ -555,7 +556,7 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
 
 
 def main() -> int:
-    """先記上線版，再記投票版；哪一版出錯都不影響另一版。"""
+    """先記上線版，再記投票版，最後把 AI 版中午的決定記成帳；哪一版出錯都不影響其他版。"""
     src, bad = Shared(Sources()), 0
     for tr in (MAIN, VOTE):
         try:
@@ -566,6 +567,13 @@ def main() -> int:
             print("".join(traceback.format_tb(exc.__traceback__)), end="", file=sys.stderr)
             print(type(exc).__name__, file=sys.stderr)
             bad = 1
+    try:
+        from twswing.web import overnight_ai  # 放在這裡才 import：AI 版壞了，上面兩版照常
+        bad |= overnight_ai.run(src=src)
+    except Exception as exc:  # noqa: BLE001
+        print("".join(traceback.format_tb(exc.__traceback__)), end="", file=sys.stderr)
+        print(type(exc).__name__, file=sys.stderr)
+        bad = 1
     return bad
 
 

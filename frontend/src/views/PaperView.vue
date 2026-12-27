@@ -216,7 +216,7 @@ import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
 import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
-import { ID as OVERNIGHT, overnightRow, VOTE, withOvernight } from "../overnight.js";
+import { AI, ID as OVERNIGHT, IDS, overnightRow, VOTE, withOvernight } from "../overnight.js";
 import OvernightDetail from "../components/OvernightDetail.vue";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
@@ -236,10 +236,10 @@ const fresh = ref(null);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
 const foldOpen = ref(false);
-// 隔日沖和投票版（紙上記錄）：各自一支 /api/overnight、/api/overnight-vote，讀不到就沒有那一列，其他帳戶照常
-const over = ref(null), overVote = ref(null);
+// 隔日沖、投票版、AI 版（紙上記錄）：各自一支 /api/overnight、/api/overnight-vote、/api/overnight-ai，讀不到就沒有那一列，其他帳戶照常
+const over = ref(null), overVote = ref(null), overAi = ref(null);
 const overOpen = ref(""); // 現在看的是哪一個隔日沖；只換畫面，不存進 /paper 的 main
-const overs = computed(() => [[OVERNIGHT, over.value], [VOTE, overVote.value]].map(([id, o]) => ({ id, o, row: overnightRow(o, d.value?.config.capital, id) })).filter((x) => x.row));
+const overs = computed(() => [[OVERNIGHT, over.value], [VOTE, overVote.value], [AI, overAi.value]].map(([id, o]) => ({ id, o, row: overnightRow(o, d.value?.config.capital, id) })).filter((x) => x.row));
 const tableRows = computed(() => overs.value.reduce((rows, x) => withOvernight(rows, x.row), statusRows.value));
 const pickedOver = computed(() => overs.value.find((x) => x.id === overOpen.value) || (started.value ? null : overs.value[0]) || null);
 const picked = computed(() => pickedOver.value?.id || main.value);
@@ -308,7 +308,7 @@ async function load() {
 }
 
 async function choose(id) {
-  overOpen.value = id === OVERNIGHT || id === VOTE ? id : "";
+  overOpen.value = IDS.includes(id) ? id : "";
   if (overOpen.value) return;
   if (id === main.value) return;
   main.value = id;
@@ -357,6 +357,7 @@ onMounted(() => {
   load();
   api.get("/overnight").then((x) => (over.value = x)).catch(() => {});
   api.get("/overnight-vote").then((x) => (overVote.value = x)).catch(() => {});
+  api.get("/overnight-ai").then((x) => (overAi.value = x)).catch(() => {});
   getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
 </script>

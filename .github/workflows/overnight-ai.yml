@@ -1,0 +1,55 @@
+name: 隔日沖 AI 版
+
+# 交易日中午請 AI 從 10 檔裡挑一檔或不買，13:25 以前存好（假錢、不下單）。規則寫死在 docs/overnight-ai.md。
+# 準時靠 keep_awake 按；GitHub 自己的排程常常晚好幾個小時，過了 13:25 才開始就直接結束，不會事後補。
+# 還沒設定 AI 帳號的密鑰時什麼都不做。執行紀錄是公開的：只印狀態和檢查碼，那個檢查碼就是「收盤前已經決定」的證明。
+
+on:
+  schedule:
+    - cron: "50 4 * * 1-5"   # 台灣時間 12:50
+    - cron: "5 5 * * 1-5"    # 13:05，前一次沒成功才會再做
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: overnight-ai
+  cancel-in-progress: false
+
+jobs:
+  decide:
+    # 只有 main 會寫正式資料庫：從其他分支手動執行直接略過
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MIRROR_DB: data/mirror.sqlite
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: |
+          pip install -e ".[web,us]"
+          npm install -g "@anthropic-ai/claude-code@$(python -c 'import json; print(json.load(open("config/overnight_ai_registration.json"))["ai"]["cli"])')"
+
+      - name: 拿出每日更新的本機資料
+        uses: actions/cache/restore@v4
+        with:
+          path: data/mirror.sqlite
+          key: web-mirror-none
+          restore-keys: web-mirror-
+
+      - name: 決定
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          # 兩個擇一（見 docs/overnight-ai.md）
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m twswing.web.overnight_ai | tee -a "$GITHUB_STEP_SUMMARY"

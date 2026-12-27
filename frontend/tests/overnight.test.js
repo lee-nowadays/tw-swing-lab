@@ -60,7 +60,7 @@ test("走勢線從同樣本金畫起；條件不同第一列是現在這樣，�
 });
 
 test("規則只收在一個「隔日沖怎麼做」，數字和登記的一樣", () => {
-  assert.equal(detail.match(/<details/g).length, 1);
+  assert.equal(detail.match(/<details class="how"/g).length, 1);
   const c = JSON.parse(readFileSync(new URL("../../config/overnight_registration.json", import.meta.url), "utf-8"));
   const has = (t) => assert.ok(detail.includes(t), t);
   has(`${c.rule.cutoff} 以前`); has(`超過 ${(c.rule.min_pred * 100).toFixed(1)}%`); has(`共 ${((c.costs.main[0] + c.costs.main[1]) * 100).toFixed(3)}%`);
@@ -93,11 +93,42 @@ test("投票版的走勢多一條同一段日子的隔日沖；比較只有這�
 test("投票版的規則：數字和登記的一樣，賺賠和成本跟隔日沖同一套", () => {
   const v = cfg("overnight_vote_registration.json"), m = cfg("overnight_registration.json");
   for (const k of ["rule", "costs", "judge"]) assert.deepEqual(v[k], m[k]);
-  const part = detail.slice(detail.indexOf('<ul v-if="row.id === VOTE">'), detail.indexOf("<ul v-else>"));
+  const part = detail.slice(detail.indexOf('<ul v-if="row.id === VOTE">'), detail.indexOf("<ul v-else-if"));
   for (const t of ["8 個電腦模型", `超過 ${(v.rule.min_pred * 100).toFixed(1)}%`, `滿 ${v.compare.months} 個月`, `滿 ${v.compare.min_days} 天`, `${v.compare.max_months} 個月`, "不會真的下單"]) assert.ok(part.includes(t), t);
 });
 
 test("捲到選中那個的 watch 放在它用到的東西後面：不然一打開頁面就先出錯", () => {
   const at = view.indexOf("watch(() => pickedOver.value");
   for (const x of ["const started =", "const main =", "const statusRows =", "const pickedOver ="]) assert.ok(view.indexOf(x) > 0 && view.indexOf(x) < at, x);
+});
+
+const day = { saved_at: "12:55", votes: 2, asks: 3, against: "漲太多", top3: [{ stock_id: "9901", name: "假", good: "好", bad: "壞" }], news: [] };
+const ai = { ...run, name: "隔日沖 AI 版", three: { state: "running", days: 40, both: 30, same: 12, judge_on: "2028-01-04", ai: { avg_day: 0.003, return: 0.1, max_drawdown: -0.02 }, vote: { avg_day: 0.002, return: 0.08, max_drawdown: -0.03 }, main: { avg_day: 0.001, return: 0.04, max_drawdown: -0.05 },
+  main_curve: voted.versus.main_curve, vote_curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.08 }] } };
+
+test("AI 版：排在投票版後面，三版同一段日子一起比，走勢多兩條", () => {
+  const rows = accountRows([{ id: "0050", benchmark: true, started_on: "2026-11-02", capital: 1, equity: 1, return: 0 }]);
+  const got = [[run, O.ID], [voted, O.VOTE], [ai, O.AI]].map(([o, id]) => O.overnightRow(o, 1, id)).reduce((r, x) => O.withOvernight(r, x), rows).map((a) => a.id);
+  assert.deepEqual(got, [...O.IDS, "0050"]);
+  assert.deepEqual(O.versusRows(ai).map((x) => [x.name, x.return]), [["AI 版", 0.1], ["投票版", 0.08], ["隔日沖", 0.04]]);
+  assert.deepEqual(O.overnightSeries(ai, 1e6).map((x) => x.name), ["0050", "隔日沖", "投票版", "隔日沖 AI 版"]);
+  assert.equal(O.versusText(ai), "");
+  assert.match(O.versusText({ three: { state: "ai" } }), /AI 版比隔日沖好/);
+  assert.match(view, /api\.get\("\/overnight-ai"\)\.then\(.*\)\.catch\(\(\) => \{\}\)/);
+});
+
+test("AI 版每天寫得出理由：買哪檔、不買、今天剛決定、沒跑成都有；另外兩版不多字", () => {
+  const x = O.overnightDays([{ date: "2027-01-07", status: "today", stock_id: "9901", buy: null, ai: { ...day, why: "今天的理由" } }, { date: "2027-01-06", status: "none", ai: { ...day, why: "都不好" } },
+    { date: "2027-01-05", status: "missed", reason: "AI 沒有回應" }, { date: "2027-01-04", status: "bought", stock_id: "9901", buy: 10, sell: 11, sell_date: "2027-01-05", ai: { ...day, why: "量放大" } }]);
+  assert.deepEqual(x.map((r) => [r.text, r.why]), [["今天收盤買", "今天的理由"], ["不買", "都不好"], ["那天沒跑，沒買", "AI 沒有回應"], ["", "量放大"]]);
+  assert.equal(O.overnightDays([{ date: "2027-01-04", status: "none", reason: "x" }])[0].why, "");
+  assert.deepEqual([O.votesText(x[0]), O.votesText(x[1]), O.votesText({ ai: { asks: 3, votes: 0 } })], ["問 3 次，2 次選這檔", "問 3 次，2 次說不買", "問 3 次，每次都不一樣"]);
+});
+
+test("AI 版的規則：數字和登記的一樣，標題只當文字顯示", () => {
+  const a = cfg("overnight_ai_registration.json"), m = cfg("overnight_registration.json");
+  for (const k of ["costs", "judge"]) assert.deepEqual(a[k], m[k]);
+  const part = detail.slice(detail.indexOf('<ul v-else-if="row.id === AI">'), detail.indexOf("<ul v-else>"));
+  for (const t of [`選出 ${a.rule.candidates} 檔`, `問 ${a.ai.asks} 次`, `至少 ${a.ai.need} 次`, "13:25 以前", `滿 ${a.compare.months} 個月`, `滿 ${a.compare.min_days} 天`, `${a.compare.max_months} 個月`, "不會真的下單", "Yahoo 股市和中央社"]) assert.ok(part.includes(t), t);
+  assert.ok(!detail.includes("v-html"));
 });

@@ -1,0 +1,76 @@
+{
+  "id": "overnight_ai",
+  "name": "隔日沖 AI 版",
+  "registered_on": "2026-12-28",
+  "source": "research/overnight-flip：research_flip/r4/SPEC4.md、REPORT_R4.md（回測看不出比上線版好；看新聞的只能往前記）",
+  "kind": "paper",
+  "main": "main",
+  "rule": {
+    "candidates": 10,
+    "pool": "上線版和投票版的第一名，加上兩版預測平均最高的，共 10 檔",
+    "cutoff": "約 12:40（12:50 起跑，Yahoo 晚 20 分鐘）",
+    "max_picks": 1,
+    "buy": "close",
+    "sell": "next_open",
+    "record_before": "當天 13:25 Asia/Taipei"
+  },
+  "ai": {
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "cli": "2.1.358",
+    "asks": 3,
+    "need": 2,
+    "tools": "全部關掉",
+    "timeout_seconds": 300,
+    "max_usd_per_ask": 0.5
+  },
+  "news": {
+    "stock": "Yahoo 股市 個股 RSS",
+    "market": "Yahoo 股市 台股盤勢 RSS、中央社財經 RSS",
+    "window": "前一個交易日 13:20 到執行當下",
+    "fields": "只給標題、時間、來源",
+    "all_failed": "漏記"
+  },
+  "costs": {
+    "note": "[買方, 賣方] 比例；手續費 0.1425%、證交稅 0.3%",
+    "main": [
+      0.001855,
+      0.004855
+    ],
+    "slip2": [
+      0.002855,
+      0.005855
+    ],
+    "full_fee": [
+      0.002425,
+      0.005425
+    ]
+  },
+  "variants": {
+    "main": "AI 挑，買收盤價"
+  },
+  "start": "設好 AI 帳號、併進 main 後，第一個 13:25 前跑得到的交易日",
+  "judge": {
+    "feasibility_days": 60,
+    "months": 12,
+    "min_trades": 200,
+    "max_months": 18,
+    "min_avg_main": 0.0,
+    "min_t": 1.65,
+    "min_avg_slip2": 0.0,
+    "max_missed_share": 0.05,
+    "stop_drawdown": -0.45,
+    "stop_t": -1.65,
+    "stop_t_min_trades": 100,
+    "t": "每筆淨報酬的平均 ÷ 標準誤（每天最多一筆），Newey-West 5 階"
+  },
+  "compare": {
+    "with": "overnight",
+    "note": "AI 版開始後，兩版都有記到的交易日，每天的淨報酬差（沒買＝0）；t＝Newey-West 5 階",
+    "months": 12,
+    "max_months": 18,
+    "min_days": 200,
+    "t": 1.65
+  },
+  "if_model_changes": "AI 換型號、換題目或問法＝這份紀錄停在那天，另開一份從零開始，不接在一起算"
+}

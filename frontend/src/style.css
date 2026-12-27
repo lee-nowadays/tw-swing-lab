@@ -6,7 +6,7 @@
 :root {
   --bg: #f2f3f5; --card: #fff; --card-2: #f6f7f9; --text: #14171f; --muted: #5b6270; --line: #e3e5ea;
   --up: #c8231e; --down: #0e7a3a; --up-bg: #fdecea; --down-bg: #e8f5ee;
-  --on: #1f4fd6; --off: #5b6270; --warn: #a34a00;
+  --on: #1f4fd6; --off: #5b6270; --warn: #a34a00; --third: #7b3fb5;
   --accent: #1f4fd6;
   --nav-h: 60px; --mkt-h: 50px;
   /* 字級：display 32、h1 22、title 17、body 15、small 13、micro 12 */
@@ -22,7 +22,7 @@
 :root[data-theme="dark"] {
   --bg: #1a1d23; --card: #262a33; --card-2: #30343e; --text: #eef0f3; --muted: #a7adb7; --line: rgba(255, 255, 255, 0.10);
   --up: #ff7b72; --down: #3fb950; --up-bg: rgba(255, 123, 114, 0.14); --down-bg: rgba(63, 185, 80, 0.14);
-  --on: #7aa7ff; --off: #9ba1ab; --warn: #f2b441;
+  --on: #7aa7ff; --off: #9ba1ab; --warn: #f2b441; --third: #c79bff;
   --accent: #7aa7ff;
 }
 

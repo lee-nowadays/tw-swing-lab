@@ -96,7 +96,7 @@ def test_whole_day_by_handover():
         start = end.isoformat()[:19]
     assert end == at("2026-12-29T00:30:00")
     assert [p for p in pressed if p[1] != k.SELF] == [
-        ("08:10", k.OVERNIGHT), ("18:30", k.DAILY), ("19:30", k.DAILY), ("19:50", k.OVERNIGHT), ("20:10", k.GUARD), ("21:10", k.OVERNIGHT),
+        ("08:10", k.OVERNIGHT), ("12:50", k.OVERNIGHT_AI), ("13:10", k.OVERNIGHT_AI), ("18:30", k.DAILY), ("19:30", k.DAILY), ("19:50", k.OVERNIGHT), ("20:10", k.GUARD), ("21:10", k.OVERNIGHT),
         ("21:30", k.DAILY), ("22:10", k.GUARD), ("22:20", k.OVERNIGHT), ("22:40", k.DASHBOARD), ("23:40", k.GUARD),
         ("00:10", k.OVERNIGHT)]
 
@@ -161,7 +161,13 @@ def test_overnight_waits_for_daily():
 def test_morning_overnight_is_not_pressed_late():
     """08:10 那次是記昨天的，09:00 以後按也沒用。"""
     assert [p[1] for p in simulate("2026-12-28T08:55:00")[0].pressed[:1]] == [k.OVERNIGHT]
-    assert simulate("2026-12-28T09:00:00")[0].pressed == [("14:30", k.SELF, {})]
+    assert simulate("2026-12-28T09:00:00")[0].pressed == [("12:50", k.OVERNIGHT_AI, {}), ("13:10", k.OVERNIGHT_AI, {}), ("14:30", k.SELF, {})]
+
+
+def test_noon_ai_is_not_pressed_after_the_deadline():
+    """AI 版 13:25 以前要存好：13:20 以後才輪到就不按，也不補。"""
+    assert [p[1] for p in simulate("2026-12-28T13:15:00")[0].pressed[:1]] == [k.OVERNIGHT_AI]
+    assert k.OVERNIGHT_AI not in [p[1] for p in simulate("2026-12-28T13:20:00")[0].pressed]
 
 
 def test_does_not_press_twice():
@@ -196,7 +202,7 @@ def test_start_at_night_waits_for_morning():
 
 def test_handover_before_six_hours_and_retries():
     gh, _, end = simulate("2026-12-28T08:00:00", fail=[k.SELF])
-    assert gh.pressed == [("08:10", k.OVERNIGHT, {}), ("13:40", k.SELF, {})]
+    assert gh.pressed == [("08:10", k.OVERNIGHT, {}), ("12:50", k.OVERNIGHT_AI, {}), ("13:10", k.OVERNIGHT_AI, {}), ("13:40", k.SELF, {})]
     assert end - at("2026-12-28T08:00:00") < timedelta(minutes=358)
 
 

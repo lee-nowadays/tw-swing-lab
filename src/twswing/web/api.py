@@ -40,7 +40,7 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import money
-from twswing.web import overnight
+from twswing.web import overnight, overnight_ai
 from twswing.web import push
 from twswing.web import us_pages, us_paper
 from twswing.web import split_order, splits
@@ -1291,6 +1291,12 @@ def read_overnight():
 def read_overnight_vote():
     """隔日沖投票版（docs/overnight-vote.md）：同樣的欄位，多一塊和上線版同一段日子的比較。"""
     return overnight.view(engine(), overnight.VOTE)
+
+
+@app.get("/api/overnight-ai", dependencies=[Depends(check_key)])
+def read_overnight_ai():
+    """隔日沖 AI 版（docs/overnight-ai.md）：同樣的欄位，多了每天的理由、看了哪些新聞，和三版同一段日子的比較。"""
+    return overnight_ai.view(engine())
 
 
 @app.put("/api/paper", dependencies=[Depends(check_key)])

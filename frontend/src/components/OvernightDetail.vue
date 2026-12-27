@@ -7,12 +7,12 @@
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(o.versus.main_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
+        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
         <LineChart :series="series" :height="200" money />
       </template>
 
       <table v-if="versus.length" class="cmp vs">
-        <thead><tr><th>同樣的 {{ o.versus.days }} 天</th><th>每天平均</th><th>報酬</th><th>最多跌</th></tr></thead>
+        <thead><tr><th>同樣的 {{ vs.days }} 天</th><th>每天平均</th><th>報酬</th><th>最多跌</th></tr></thead>
         <tbody>
           <tr v-for="x in versus" :key="x.id"><td>{{ x.name }}</td><td v-for="k in ['avg_day', 'return', 'max_drawdown']" :key="k" class="num" :class="sign(x[k], 2)">{{ pct(x[k], 2) }}</td></tr>
         </tbody>
@@ -21,7 +21,8 @@
       <table v-if="days.length" class="log">
         <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣費後</th></tr></thead>
         <tbody>
-          <tr v-for="r in shown" :key="r.date">
+          <template v-for="r in shown" :key="r.date">
+          <tr :class="{ has: r.why }">
             <td class="num">{{ md(r.date) }}</td>
             <td v-if="r.stock_id" class="who"><RouterLink :to="`/stock/${r.stock_id}`">{{ r.stock_id }} <span class="nm">{{ r.name }}</span></RouterLink><span v-if="r.flag" class="chip flag">{{ r.flag }}</span></td>
             <template v-if="r.traded">
@@ -34,6 +35,20 @@
             </template>
             <td v-else :colspan="r.stock_id ? 3 : 4" class="off" :class="{ warn: r.status === 'missed' }">{{ r.text }}</td>
           </tr>
+          <!-- AI 版：那天寫的理由，點開看它還想過什麼、看了哪些新聞 -->
+          <tr v-if="r.why" class="whyrow"><td colspan="5">
+            <details v-if="r.ai" class="why">
+              <summary>{{ r.why }}</summary>
+              <ul>
+                <li>{{ votesText(r) }}，{{ r.ai.saved_at }} 存好</li>
+                <li v-if="r.ai.against">擔心：{{ r.ai.against }}</li>
+                <li v-for="x in r.ai.top3.filter((x) => x.stock_id !== r.stock_id)" :key="x.stock_id">也看過 {{ x.stock_id }} {{ x.name }}：{{ x.good }}；{{ x.bad }}</li>
+                <li v-for="(n, i) in r.ai.news" :key="i">{{ n.source }}：<a v-if="n.url" :href="n.url" target="_blank" rel="noopener noreferrer">{{ n.title }}</a><template v-else>{{ n.title }}</template></li>
+              </ul>
+            </details>
+            <template v-else>{{ r.why }}</template>
+          </td></tr>
+          </template>
         </tbody>
       </table>
       <NButton v-if="days.length > shown.length" block secondary class="more" @click="limit += 30">看更早的</NButton>
@@ -47,7 +62,7 @@
     </template>
 
     <details class="how">
-      <summary>{{ row.id === VOTE ? "投票版怎麼做" : "隔日沖怎麼做" }}</summary>
+      <summary>{{ { [VOTE]: "投票版怎麼做", [AI]: "AI 版怎麼做" }[row.id] || "隔日沖怎麼做" }}</summary>
       <ul v-if="row.id === VOTE">
         <li v-if="versusText(o)">{{ versusText(o) }}</li>
         <li v-if="ended">{{ o.state_text }}</li>
@@ -57,6 +72,19 @@
         <li>跟隔日沖比，只算兩版都有記到的同一天，從投票版開始那天算起。<template v-if="o.versus">兩版都有買的 {{ o.versus.both }} 天裡，{{ o.versus.same }} 天買同一檔。</template></li>
         <li>{{ o.versus?.judge_on && !versusText(o) ? `${shortDay(o.versus.judge_on)} ` : "滿 12 個月" }}看誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。差得不夠明顯，就算分不出來。</li>
         <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。照這裡的記法重算 2024 到 2026 年，兩版賺的差不多。</li>
+      </ul>
+      <ul v-else-if="row.id === AI">
+        <li v-if="versusText(o)">{{ versusText(o) }}</li>
+        <li v-if="ended">{{ o.state_text }}</li>
+        <li>假錢，不會真的下單。還不知道會不會賺，也還不知道有沒有比隔日沖好。</li>
+        <li>跟隔日沖只差在誰挑：電腦先選出 10 檔，AI 看當天到 12:40 左右的股價、大盤、產業和新聞標題，挑 1 檔或不買。</li>
+        <li>同一題問 3 次，至少 2 次一樣才算數；3 次都不一樣就不買。</li>
+        <li>13:25 以前要存好，存了就不能改。AI 沒回應、新聞全部抓不到或太晚，那天就空著，之後不補。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
+        <li>新聞來自 Yahoo 股市和中央社。那檔當天沒有新聞，AI 就只看股價。</li>
+        <li>怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和隔日沖一樣。</li>
+        <li>三版一起比，只算三版都有記到的同一天。<template v-if="o.three">AI 版和隔日沖都有買的 {{ o.three.both }} 天裡，{{ o.three.same }} 天買同一檔。</template></li>
+        <li>{{ o.three?.judge_on && !versusText(o) ? `${shortDay(o.three.judge_on)} ` : "滿 12 個月" }}看 AI 版和隔日沖誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。</li>
+        <li>換 AI 型號或改問法，就停掉這份紀錄，另外從零開始。</li>
       </ul>
       <ul v-else>
         <li v-if="ended">{{ o.state_text }}</li>
@@ -78,9 +106,9 @@ import { computed, ref } from "vue";
 import LineChart from "./LineChart.vue";
 import { pct, price, sign } from "../api.js";
 import { shortDay } from "../dates.js";
-import { compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE } from "../overnight.js";
+import { AI, compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE, votesText } from "../overnight.js";
 
-// o＝/api/overnight 或 /api/overnight-vote；row＝狀態卡的那一列（overnightRow）
+// o＝/api/overnight、/api/overnight-vote 或 /api/overnight-ai；row＝狀態卡的那一列（overnightRow）
 const props = defineProps({ o: { type: Object, required: true }, row: { type: Object, required: true }, capital: { type: Number, default: 0 } });
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
 const nums = computed(() => {
@@ -103,6 +131,7 @@ const limit = ref(10);
 const shown = computed(() => days.value.slice(0, limit.value));
 const compare = computed(() => compareRows(props.o));
 const versus = computed(() => versusRows(props.o));
+const vs = computed(() => props.o.versus || props.o.three);
 </script>
 
 <style scoped>
@@ -113,6 +142,7 @@ const versus = computed(() => versusRows(props.o));
 .keys span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--off); }
 .keys .on::before { background: var(--on); }
 .keys .other::before { background: var(--warn); }
+.keys .third::before { background: var(--third); }
 .log { margin-top: 14px; }
 .log th:nth-child(2) { text-align: left; }
 /* 窄的時候只在代號後面換行，不把名稱切成兩半 */
@@ -122,6 +152,10 @@ const versus = computed(() => versusRows(props.o));
 .log .off { color: var(--muted); }
 .log .off.warn { color: var(--warn); }
 .log td { vertical-align: top; }
+.log .has td { border-bottom: 0; padding-bottom: 2px; }
+.log .whyrow td { text-align: left; white-space: normal; padding-top: 0; color: var(--muted); font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; }
+.why summary { color: var(--text); }
+.why ul { margin: 4px 0 6px; padding-left: 18px; }
 .flag { white-space: nowrap; padding: 1px 6px; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .late { display: block; color: var(--muted); font-size: var(--fs-micro); }
 .more { margin-top: 10px; }

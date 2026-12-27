@@ -228,6 +228,20 @@ def _overnight_table(name: str) -> Table:
 
 overnight_days = _overnight_table("overnight_days")  # docs/overnight.md
 overnight_vote_days = _overnight_table("overnight_vote_days")  # 投票版，docs/overnight-vote.md
+overnight_ai_days = _overnight_table("overnight_ai_days")  # AI 版晚上的帳，docs/overnight-ai.md
+
+overnight_ai_picks = Table(  # AI 版中午的決定：13:25 以前存，只新增、不更新
+    "overnight_ai_picks", metadata,
+    Column("date", Text, primary_key=True),
+    Column("status", Text, nullable=False),  # pick 有挑／none 不買
+    Column("stock_id", Text),
+    Column("price", Float),  # 決定時看到的價
+    Column("why", Text),
+    Column("detail", JSON(none_as_null=True)),  # 候選、幾次的回答、看了哪些新聞、題目的檢查碼、型號
+    Column("prev_sha", Text),
+    Column("sha", Text),  # 接著前一筆的檢查碼算，執行紀錄也印了一份
+    Column("recorded_at", Text),  # UTC、到秒
+)
 
 attention_days = Table(  # 每個交易日的注意股、處置股名單（attention.py 的 kv 只有最新一天）
     "attention_days", metadata,
