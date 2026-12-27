@@ -18,6 +18,7 @@ from sqlalchemy import DateTime, func, select
 from twswing.web import db
 
 USER_TABLES = ("holdings", "holding_entries", "trades")
+LOG_TABLES = ("overnight_days", "attention_days")  # 隔日沖紙上記錄、注意股處置股名單：過了就補不回來。還原時各自空的才寫
 PRIVATE_KV = ("money", "money_log")  # 資產頁的現金、信貸和每天的總數：備份檔放在公開的 repo，加密了也不放（不見了要自己重填）
 KV_MAX_BYTES = 200_000  # 大的 kv（回測、儀表板、選股表）是算出來的，不備份
 
@@ -30,7 +31,7 @@ def _rows(engine, table) -> list[dict]:
 def export(engine) -> dict:
     db.init_db(engine)  # 剛上新版、網站還沒打開過時，新欄位還沒補，直接讀會失敗
     out = {"exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tables": {}, "kv": {}}
-    for name in USER_TABLES:
+    for name in (*USER_TABLES, *LOG_TABLES):
         out["tables"][name] = _rows(engine, getattr(db, name))
     for r in _rows(engine, db.kv):
         if r["key"] in PRIVATE_KV:
@@ -57,8 +58,10 @@ def restore(engine, data: dict) -> dict:
         counts = {n: conn.execute(select(func.count()).select_from(getattr(db, n))).scalar() for n in USER_TABLES}
         if any(counts.values()):
             raise RuntimeError(f"資料庫裡已經有資料（{counts}），不還原，免得蓋掉")
-        for name in USER_TABLES:
+        for name in (*USER_TABLES, *LOG_TABLES):
             rows = data["tables"].get(name) or []
+            if name in LOG_TABLES and conn.execute(select(func.count()).select_from(getattr(db, name))).scalar():
+                rows = []
             if rows:
                 table = getattr(db, name)
                 cols = {c.name: c for c in table.columns}
@@ -70,7 +73,7 @@ def restore(engine, data: dict) -> dict:
                             row[k] = datetime.fromisoformat(str(row[k]).replace("Z", "+00:00"))
                     clean.append(row)
                 conn.execute(table.insert(), clean)
-                if pg:
+                if pg and name in USER_TABLES:
                     conn.exec_driver_sql(sequence_sql(name))
             done[name] = len(rows)
         have = set(conn.execute(select(db.kv.c.key)).scalars())

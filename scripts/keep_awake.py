@@ -37,6 +37,7 @@ OVERNIGHT = "overnight.yml"  # 隔日沖紙上記錄：要等每日更新跑完
 WEEKDAYS = {US_DAILY: range(1, 6)}  # 美股收盤是台北隔天清晨：週二到週六；其他都是週一到週五
 SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同樣的時間
     (6, 30, US_DAILY, {}),
+    (8, 10, OVERNIGHT, {}),  # 昨天的還沒記到的最後機會（09:00 前要存好）
     (18, 30, DAILY, {"force": "false"}),
     (19, 30, DAILY, {"force": "false"}),
     (19, 50, OVERNIGHT, {}),
@@ -47,7 +48,10 @@ SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同�
     (22, 20, OVERNIGHT, {}),
     (22, 40, DASHBOARD, {}),  # 融資融券、借券晚上才公布
     (23, 40, GUARD, {"final": "true"}),
+    (24, 10, OVERNIGHT, {}),  # 23:40 才補好的那天
 ]
+
+MORNING = timedelta(hours=9)  # 08:10 那次過了 09:00 就沒用了，不補按
 
 
 def day_start(now: datetime) -> datetime:
@@ -67,6 +71,8 @@ def due(now: datetime) -> list[tuple[datetime, str, dict]]:
     last: dict[str, tuple[datetime, str, dict]] = {}
     for h, m, wf, inputs in SLOTS:
         at = start + timedelta(hours=h, minutes=m)
+        if wf == OVERNIGHT and h == 8 and now >= start + MORNING:
+            continue
         if at <= now and start.weekday() in WEEKDAYS.get(wf, range(5)):
             last[wf] = (at, wf, inputs)
     return sorted(last.values(), key=lambda x: x[0])

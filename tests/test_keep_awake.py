@@ -96,8 +96,9 @@ def test_whole_day_by_handover():
         start = end.isoformat()[:19]
     assert end == at("2026-12-29T00:30:00")
     assert [p for p in pressed if p[1] != k.SELF] == [
-        ("18:30", k.DAILY), ("19:30", k.DAILY), ("19:50", k.OVERNIGHT), ("20:10", k.GUARD), ("21:10", k.OVERNIGHT),
-        ("21:30", k.DAILY), ("22:10", k.GUARD), ("22:20", k.OVERNIGHT), ("22:40", k.DASHBOARD), ("23:40", k.GUARD)]
+        ("08:10", k.OVERNIGHT), ("18:30", k.DAILY), ("19:30", k.DAILY), ("19:50", k.OVERNIGHT), ("20:10", k.GUARD), ("21:10", k.OVERNIGHT),
+        ("21:30", k.DAILY), ("22:10", k.GUARD), ("22:20", k.OVERNIGHT), ("22:40", k.DASHBOARD), ("23:40", k.GUARD),
+        ("00:10", k.OVERNIGHT)]
 
 
 def test_late_start_catches_up_once():
@@ -106,14 +107,14 @@ def test_late_start_catches_up_once():
     gh, _, end = simulate("2026-12-24T20:57:00", [us])
     assert [p[:2] for p in gh.pressed[:5]] == [
         ("20:57", k.DAILY), ("21:07", k.OVERNIGHT), ("21:07", k.GUARD), ("21:17", k.OVERNIGHT), ("21:37", k.DAILY)]
-    assert gh.pressed[-1] == ("23:47", k.GUARD, {"final": "true"})
+    assert gh.pressed[-2:] == [("23:47", k.GUARD, {"final": "true"}), ("00:17", k.OVERNIGHT, {})]
     assert end >= at("2026-12-25T00:30:00")
 
 
 def test_final_guard_waits_for_daily():
     """最後一次檢查會推播「還沒進來」：每日更新沒按成、或還在跑，都要先等。"""
     gh, _, _ = simulate("2026-12-28T23:45:00", fail=[k.DAILY])
-    assert [p[:2] for p in gh.pressed] == [("23:45", k.DASHBOARD), ("23:55", k.DAILY), ("00:05", k.OVERNIGHT), ("00:05", k.GUARD)]
+    assert [p[:2] for p in gh.pressed] == [("23:45", k.DASHBOARD), ("23:55", k.DAILY), ("00:05", k.OVERNIGHT), ("00:05", k.GUARD), ("00:15", k.OVERNIGHT)]
     gh, _, _ = simulate("2026-12-28T23:41:00", takes=25)
     assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.OVERNIGHT), ("00:11", k.GUARD)]
 
@@ -143,7 +144,7 @@ def test_hanging_daily_does_not_silence_the_guard():
     """每日更新每次都跑到 60 分鐘上限（12/22 有兩次）：不一直重按，保險流程照樣會說。"""
     gh, _, _ = simulate("2026-12-28T19:00:00", takes=60)
     assert len([p for p in gh.pressed if p[1] == k.DAILY]) <= 3
-    assert gh.pressed[-1][1:] in ((k.SELF, {}), (k.GUARD, {"final": "true"}))
+    assert gh.pressed[-1][1:] in ((k.SELF, {}), (k.GUARD, {"final": "true"}), (k.OVERNIGHT, {}))
     assert ("23:40", k.GUARD, {"final": "true"}) in gh.pressed
     # 一直排不上（每次都被取消）：按兩次就不等了
     gh, _, _ = simulate("2026-12-28T21:30:00", drop=99)
@@ -157,13 +158,19 @@ def test_overnight_waits_for_daily():
     assert [p[:2] for p in gh.pressed[:2]] == [("19:30", k.DAILY), ("20:20", k.OVERNIGHT)]
 
 
+def test_morning_overnight_is_not_pressed_late():
+    """08:10 那次是記昨天的，09:00 以後按也沒用。"""
+    assert [p[1] for p in simulate("2026-12-28T08:55:00")[0].pressed[:1]] == [k.OVERNIGHT]
+    assert simulate("2026-12-28T09:00:00")[0].pressed == [("14:30", k.SELF, {})]
+
+
 def test_does_not_press_twice():
     done = at("2026-12-28T23:41:00")
     ran = [(w, done, "workflow_dispatch", None) for w in (k.DAILY, k.GUARD, k.DASHBOARD, k.OVERNIGHT)]
-    assert simulate("2026-12-28T23:45:00", ran)[0].pressed == []
+    assert simulate("2026-12-28T23:45:00", ran)[0].pressed == [("00:15", k.OVERNIGHT, {})]
     # 晚到的排程跑過保險流程：可能不是最後那次，還是要按
     ran[1] = (k.GUARD, done, "schedule", None)
-    assert [p[:2] for p in simulate("2026-12-28T23:45:00", ran)[0].pressed] == [("23:45", k.GUARD)]
+    assert [p[:2] for p in simulate("2026-12-28T23:45:00", ran)[0].pressed] == [("23:45", k.GUARD), ("00:15", k.OVERNIGHT)]
 
 
 def test_cancelled_run_is_pressed_again():
@@ -182,14 +189,14 @@ def test_weekend_only_keeps_awake():
 def test_start_at_night_waits_for_morning():
     """20:00 的排程晚到凌晨才開始：不叫醒後端，等到 08:00；太久就先交棒。"""
     gh, pings, _ = simulate("2026-12-28T04:00:00")
-    assert pings[0] == at("2026-12-28T08:00:00") and gh.pressed == [("09:30", k.SELF, {})]
+    assert pings[0] == at("2026-12-28T08:00:00") and gh.pressed == [("08:10", k.OVERNIGHT, {}), ("09:30", k.SELF, {})]
     gh, pings, _ = simulate("2026-12-28T01:00:00")
     assert pings == [] and gh.pressed == [("06:30", k.SELF, {})]
 
 
 def test_handover_before_six_hours_and_retries():
     gh, _, end = simulate("2026-12-28T08:00:00", fail=[k.SELF])
-    assert gh.pressed == [("13:40", k.SELF, {})]
+    assert gh.pressed == [("08:10", k.OVERNIGHT, {}), ("13:40", k.SELF, {})]
     assert end - at("2026-12-28T08:00:00") < timedelta(minutes=358)
 
 

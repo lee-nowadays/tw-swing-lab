@@ -32,9 +32,9 @@ export function overnightSeries(o, capital) {
 // 一天一列（最新的在前）。沒有買賣的那幾天也列，text 說那天怎麼了；有買的 text 是空的、列買價賣價
 export function overnightDays(rows) {
   return (rows || []).map((r, i) => {
-    const traded = r.buy != null && r.status !== "not_filled";
+    const traded = r.buy != null && r.status !== "not_filled", forced = traded && r.sell_at === "forced";
     const next = rows[i - 1]?.date; // 下一個交易日：不是那天賣的才寫是哪天賣的
-    return { ...r, traded, late: !!(traded && r.sell != null && next && r.sell_date > next),
+    return { ...r, traded, forced, late: !!(traded && !forced && r.sell != null && next && r.sell_date > next),
       text: traded ? "" : { none: "不買", not_filled: "鎖漲停，沒買到", held: "前一檔還沒賣掉，不買", missed: "漏記" }[r.status] || r.reason || "—" };
   });
 }

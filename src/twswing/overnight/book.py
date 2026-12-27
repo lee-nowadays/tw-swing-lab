@@ -10,6 +10,7 @@ import pandas as pd
 from twswing.overnight.features import EPS, base
 
 MAX_WAIT = 10  # 跌停賣不掉最多等幾天，第 10 天照收盤算（研究的 lib._one）
+FORCED = 0.9  # 一直賣不掉的，照最後收盤再打 9 折
 JUMP = 0.105  # 一天最多漲跌 10%；超過就是漏了減資、分割，先不結算
 
 
@@ -28,7 +29,7 @@ def net(gross: float, cost) -> float:
 class Sale:
     date: str
     price: float  # 實際賣價
-    at: str  # open／close
+    at: str  # open／close／forced
     gross: float  # 已還原除權息
 
 
@@ -57,6 +58,38 @@ def sell(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str, buy: float
             return None
         return Sale(days[j], float(px), at, float(g))
     return None
+
+
+def broken(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str) -> bool:
+    """買進之後有沒有哪一天漲跌超過一天的限度（漏了分割、減資）：這時不知道到底賣不賣得掉。"""
+    d = prices[(prices["open"] > 0) & (prices["close"] > 0) & (prices["date"] >= bought_on)].sort_values("date").reset_index(drop=True)
+    if len(d) < 2:
+        return False
+    ca = actions[(actions["before_price"] > 0) & (actions["after_price"] > 0) & (actions["date"] > bought_on)].sort_values("date", kind="stable")
+    with np.errstate(all="ignore"):
+        f = base(d.assign(date=pd.to_datetime(d["date"])), ca.assign(date=pd.to_datetime(ca["date"])))
+    A = f["C"] * f["F"]
+    return bool((np.abs(np.diff(np.log(A))) > -np.log(1 - JUMP)).any())
+
+
+def forced(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str, buy: float, days: list[str]) -> Sale | None:
+    """一直賣不掉（停牌、下市、價格對不起來）：買進後第 MAX_WAIT 個交易日，照最後一個正常的收盤再打 9 折結算。
+    days＝買進之後到現在的每個交易日。還沒到就回 None。"""
+    if len(days) < MAX_WAIT:
+        return None
+    end = days[MAX_WAIT - 1]
+    d = prices[(prices["open"] > 0) & (prices["close"] > 0) & (prices["date"] <= end)].sort_values("date").reset_index(drop=True)
+    dates = d["date"].astype(str).str[:10].tolist()
+    if bought_on not in dates:
+        return Sale(end, buy * FORCED, "forced", FORCED - 1)
+    i = k = dates.index(bought_on)
+    ca = actions[(actions["before_price"] > 0) & (actions["after_price"] > 0)].sort_values("date", kind="stable")
+    with np.errstate(all="ignore"):
+        f = base(d.assign(date=pd.to_datetime(d["date"])), ca.assign(date=pd.to_datetime(ca["date"])))
+    A = f["C"] * f["F"]
+    while k + 1 < len(A) and abs(np.log(A[k + 1] / A[k])) <= -np.log(1 - JUMP):
+        k += 1
+    return Sale(end, float(f["C"][k] * FORCED), "forced", float(A[k] * FORCED / (buy * f["F"][i]) - 1))
 
 
 def nw_t(x, L: int = 5) -> float | None:

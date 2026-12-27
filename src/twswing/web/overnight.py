@@ -28,20 +28,17 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import select, update
 
-from twswing.data.us import nyse_open
 from twswing.overnight import book, features
+from twswing.overnight.lock import allowed, current as current_lock
 from twswing.overnight.model import MODEL_PATH, REGISTRATION_PATH, Model
+from twswing.overnight.rules import MAX_SAME, MIN_USABLE, VARIANTS, make_rows, still_held, us_session_before
 from twswing.web import attention, db
 from twswing.web.trading_calendar import (
     TAIPEI, next_tw_day, prev_tw_day, saved_holidays, session_day, to_iso, tw_open,
 )
 
 KV, KV_VERDICT, KV_WAIT = "overnight", "overnight_verdict", "overnight_wait"
-VARIANTS = ("main", "at1324", "close_info")
 KEEP_DAYS = 760  # 和資料庫留的一樣長
-MIN_USABLE = 0.90  # 有合格分 K 的股票不到這個比例就先不記
-MAX_SAME = 0.90  # 13:24 的價幾乎都等於收盤：來源把收盤混進來了，不能用
-MAX_ASK = 8  # 預告表抓不到時，最多問 FinMind 幾檔
 PICKED = ("variant", "date", "status", "stock_id", "pred", "price_1324", "buy", "n_over", "reason", "model_sha",
           "code_sha", "recorded_at")  # 檢查碼包含的欄位
 EX_TWSE = "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL"
@@ -165,14 +162,6 @@ class Sources:
         return bool((df[cols] == day).any().any()) if cols else None
 
 
-def us_session_before(day: str) -> str:
-    """台股 day 開盤前，最後一個美股交易日。"""
-    d = date.fromisoformat(day) - timedelta(days=1)
-    while not nyse_open(d.isoformat()):
-        d -= timedelta(days=1)
-    return d.isoformat()
-
-
 def us_ready(df: pd.DataFrame, session: str) -> bool:
     return not df.empty and set(features.US) <= set(df.loc[df["date"] == session, "stock_id"])
 
@@ -222,6 +211,7 @@ def row_sha(r: dict) -> str:
         x = x if x.tzinfo else x.replace(tzinfo=timezone.utc)  # SQLite 不存時區
         return x.astimezone(timezone.utc).isoformat(timespec="seconds")
     v = {k: plain(r.get(k)) for k in PICKED}
+    v["n_over"] = None if v["n_over"] is None else int(v["n_over"])  # 有空格的整數欄，讀出來會變小數
     return hashlib.sha256(json.dumps(v, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
@@ -245,82 +235,24 @@ def set_once(engine, key: str, value) -> dict:
     return db.get_kv(engine, key)
 
 
-def settle(engine, reg: dict, data: dict, upto: str, now: datetime) -> int:
-    """還沒賣掉的，資料到 upto 為止賣得掉就填賣出那幾欄（只填空的）。"""
+def settle(engine, reg: dict, data: dict, upto: str, now: datetime) -> tuple[int, bool]:
+    """還沒賣掉的，資料到 upto 為止賣得掉就填賣出那幾欄（只填空的）。
+    回傳（結算幾筆、有沒有看不出賣掉了沒的：漲跌大得不合理，可能漏了分割、減資）。"""
     df = rows_of(engine)
-    n = 0
+    n, unclear = 0, False
     for r in df[(df["status"] == "bought") & df["sell_date"].isna() & (df["date"] < upto)].to_dict("records"):
-        one = {k: v[(v["stock_id"] == r["stock_id"]) & (v["date"] <= upto)] for k, v in data.items() if k in ("prices", "actions")}
-        s = book.sell(one["prices"], one["actions"], r["date"], r["buy"])
+        px, ca = (data[k][(data[k]["stock_id"] == r["stock_id"]) & (data[k]["date"] <= upto)] for k in ("prices", "actions"))
+        s = book.sell(px, ca, r["date"], r["buy"]) or book.forced(
+            px, ca, r["date"], r["buy"], [d for d in trading_days(engine, r["date"], upto) if d > r["date"]])
         if s is None:
+            unclear |= book.broken(px, ca, r["date"])
             continue
         c = reg["costs"]
         with engine.begin() as conn:
             n += conn.execute(update(T).where(T.c.variant == r["variant"], T.c.date == r["date"], T.c.sell_date.is_(None)).values(
                 sell_date=s.date, sell=s.price, sell_at=s.at, gross=s.gross, net=book.net(s.gross, c["main"]),
                 net_slip2=book.net(s.gross, c["slip2"]), net_full_fee=book.net(s.gross, c["full_fee"]), settled_at=now)).rowcount
-    return n
-
-
-def still_held(df: pd.DataFrame, variant: str, day: str) -> bool:
-    """前一檔在 day 開盤還沒賣掉（開盤跌停，或還沒有成交）。"""
-    x = df[(df["variant"] == variant) & (df["status"] == "bought") & (df["date"] < day)]
-    return bool((x["sell_date"].isna() | (x["sell_date"] > day) | ((x["sell_date"] == day) & (x["sell_at"] == "close"))).any())
-
-
-# ---------- 挑 ----------
-
-def choose(ids: list[str], next_day: str, market: dict, lists: dict, ask) -> tuple[str | None, int, bool]:
-    """照名次往下，跳過下一個交易日除權息的。回傳（代號、跳過幾檔、這檔有沒有查到預告）。
-    ask(代號)：預告表抓不到的市場才問，True／False／None（問不到）。"""
-    for i, sid in enumerate(ids):
-        known = lists.get(market.get(sid))
-        ex = (next_day, sid) in known if known is not None else ask(sid)
-        if ex:
-            continue
-        return sid, i, ex is not None
-    return None, len(ids), True
-
-
-def make_rows(day: str, next_day: str, F: features.DayFeatures, model, reg: dict, market: dict, lists: dict, ask,
-              held: dict[str, bool]) -> list[dict]:
-    """day 這天三種做法各一列。"""
-    cache: dict[str, bool | None] = {}
-
-    def asked(sid):
-        if sid not in cache:
-            cache[sid] = ask(sid) if len(cache) < MAX_ASK else None
-        return cache[sid]
-    at = {s: i for i, s in enumerate(F.stock_id)}
-    out = {}
-    for v, side in (("main", F.cut), ("close_info", F.close)):
-        r = {"variant": v, "date": day}
-        if held.get(v):
-            out[v] = {**r, "status": "held", "reason": "前一檔還沒賣掉"}
-            continue
-        pred = model.predict(side)
-        ids = [str(F.stock_id[k]) for k in book.rank(pred, side.can, reg["rule"]["min_pred"])]
-        sid, skipped, checked = choose(ids, next_day, market, lists, asked)
-        notes = [f"前面 {skipped} 檔隔天除權息"] if skipped else []
-        r["n_over"] = len(ids) - skipped
-        if sid is None:
-            out[v] = {**r, "status": "none", "reason": "、".join(notes) or None}
-            continue
-        k = at[sid]
-        if not checked:
-            notes.append("沒查到除權息預告")
-        r.update(stock_id=sid, pred=float(pred[k]), price_1324=float(F.price[k]) if F.has[k] else None)
-        if F.limit_up[k]:
-            out[v] = {**r, "status": "not_filled", "reason": "、".join(["收盤鎖漲停", *notes])}
-        else:
-            out[v] = {**r, "status": "bought", "buy": float(F.close_px[k]), "reason": "、".join(notes) or None}
-    m = out["main"]
-    a = {**m, "variant": "at1324"}  # 同一檔，13:24 就買
-    if held.get("at1324") and m["status"] != "held":
-        a = {"variant": "at1324", "date": day, "status": "held", "reason": "前一檔還沒賣掉"}
-    elif m["status"] in ("bought", "not_filled"):
-        a.update(status="bought", buy=m["price_1324"], reason=m["reason"] if m["status"] == "bought" else None)
-    return [m, a, out["close_info"]]
+    return n, unclear
 
 
 def stamp(rows: list[dict], now: datetime, model_sha: str) -> list[dict]:
@@ -389,8 +321,9 @@ def verdict(engine, reg: dict, start: str, today: str) -> dict:
     c, m = closed(df), df[df["variant"] == "main"]
     v = book.judge(reg["judge"], start, today, c["net"].astype(float), c["net_slip2"].astype(float), len(m),
                    int((m["status"] == "missed").sum()))
-    if v["state"] == "running":
-        return v
+    waiting = m[(m["status"] == "bought") & m["sell_date"].isna() & (m["date"] < today)]
+    if v["state"] == "running" or (v["state"] != "stopped" and len(waiting)):  # 前面買的都賣完才定案
+        return {"state": "running", "why": v["why"]}
     return set_once(engine, KV_VERDICT, {**v, "on": today})
 
 
@@ -426,9 +359,17 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
     db.init_db(engine)
     reg = reg or registration()
     model = Model.load(model_path, reg["model_sha256"])
+    rule_sha, amendments = current_lock()
     holidays = saved_holidays(db.get_kv(engine, "tw_holidays", {}))
-    start = set_once(engine, KV, {"start": first_day(clock(), holidays), "set_at": clock().isoformat(timespec="seconds"),
-                                  "model_sha": model.sha})["start"]
+    book_ = set_once(engine, KV, {"start": first_day(clock(), holidays), "set_at": clock().isoformat(timespec="seconds"),
+                                  "rules": [{"sha": rule_sha, "since": clock().isoformat(timespec="seconds")}]})
+    start = book_["start"]
+    if book_["rules"][-1]["sha"] != rule_sha:
+        if not allowed(book_["rules"][-1]["sha"], rule_sha, amendments):
+            print("規則和上次執行的不一樣，又沒有寫下原因：不記")
+            return 1
+        book_["rules"].append({"sha": rule_sha, "since": clock().isoformat(timespec="seconds")})
+        db.set_kv(engine, KV, book_)
     last = last_market_day(engine)
     if last is None or last < start:
         print(f"{start} 開始，還沒有那天的資料")
@@ -444,14 +385,19 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
              and prev_tw_day(last, holidays) not in pending)
     todo = last not in have and active(last)
     src = src or Sources()
-    data = None
+    data, late = None, "台股資料還沒收齊"
     if any(d < last for d in opened) or (todo and ready):
         data = read_market(engine, last)
     # 1. 結算：中間有還沒收齊的日子就只算到它前一天
     if data is not None and len(opened):
         bad = [d for d in pending if d > min(opened)]
         upto = last_market_day(engine, before=min(bad)) if bad else last
-        print(f"結算 {settle(engine, reg, data, upto, clock())} 筆")
+        n, unclear = settle(engine, reg, data, upto, clock())
+        print(f"結算 {n} 筆")
+        left = rows_of(engine)
+        left = left[(left["status"] == "bought") & left["sell_date"].isna()]["date"]
+        if unclear or any(p > d for p in pending for d in left):  # 不知道前一檔賣掉了沒，就不能說今天能不能買
+            ready, late = False, "前一檔賣掉了沒還不知道"
     # 2. 過了期限還沒記的：漏記
     wait = db.get_kv(engine, KV_WAIT) or {}
     for d in days:
@@ -466,7 +412,7 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
     # 4. 今天的
     if last not in have and v["state"] != "stopped":
         rows, why = pick(engine, reg, model, src, data, last, next_tw_day(last, holidays)) if ready and data is not None \
-            else (None, "台股資料還沒收齊")
+            else (None, late)
         if rows is None or clock() >= deadline(last, holidays):
             db.set_kv(engine, KV_WAIT, {"date": last, "reason": why})
             print(f"{last} 先不記：{why}")
@@ -483,9 +429,12 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
             print(f"{d} 注意股、處置股名單沒存：{type(err).__name__}")
     df = rows_of(engine)
     m = df[df["variant"] == "main"]
+    broken = sum(row_sha(x) != x["sha"] for x in df.to_dict("records"))
+    if broken:
+        print(f"有 {broken} 列和當初存的檢查碼不一樣")
     print(f"狀態 {v['state']}；main {len(m)} 天，" + "、".join(f"{k} {n}" for k, n in m["status"].value_counts().items())
           + f"；賣完 {len(closed(df))} 筆")
-    return 0
+    return 1 if broken else 0
 
 
 def main() -> int:
@@ -501,6 +450,8 @@ def main() -> int:
 
 STATE_TEXT = {"waiting": "還沒開始", "running": "紀錄中", "passed": "過關", "failed": "沒過", "stopped": "已停止",
               "unclear": "筆數不夠，分不出來"}
+WHY_TEXT = {"avg": "每筆平均沒賺", "t": "分不出是不是運氣", "slip2": "買賣價各再差 0.1% 就賠", "missed": "漏記太多天",
+            "drawdown": "從最高點跌超過 45%"}
 MAX_ROWS = 120
 
 
@@ -537,8 +488,10 @@ def view(engine) -> dict:
     dates = list(hold.index) or sorted({start, *done["sell_date"]} - {None})
     cum = pd.Series(np.cumprod(1 + x) - 1, index=done["sell_date"].tolist()) if len(x) else pd.Series(dtype=float)
     cum = cum[~cum.index.duplicated(keep="last")].reindex(dates).ffill().fillna(0.0) if len(dates) else cum
-    state = (db.get_kv(engine, KV_VERDICT) or {}).get("state") or ("running" if len(m) else "waiting")
-    text = STATE_TEXT[state]
+    end = db.get_kv(engine, KV_VERDICT) or {}
+    state = end.get("state") or ("running" if len(m) else "waiting")
+    why = "、".join(WHY_TEXT[k] for k in (end.get("why") or "").split(",") if k in WHY_TEXT and state in ("failed", "stopped"))
+    text = STATE_TEXT[state] + (f"：{why}" if why else "")
     if state == "waiting" and start:
         text = f"{int(start[5:7])}/{int(start[8:10])} 開始"
     data_date = max([*m["date"], *done["sell_date"]], default=None)
@@ -556,7 +509,7 @@ def view(engine) -> dict:
     if ids:
         s = db.read_df(engine, select(db.stocks.c.stock_id, db.stocks.c.name).where(db.stocks.c.stock_id.in_(sorted(ids))))
         names = dict(zip(s["stock_id"], s["name"]))
-    keep = ("date", "status", "stock_id", "price_1324", "buy", "sell_date", "sell", "net", "flag", "reason")
+    keep = ("date", "status", "stock_id", "price_1324", "buy", "sell_date", "sell", "net", "flag", "reason", "sell_at")
     curve = lambda s: [{"date": d, "ret": round(float(v), 6)} for d, v in s.items()]  # noqa: E731
     return {
         "state": state, "state_text": text, "start_on": start, "judge_on": judge_on, "data_date": data_date,

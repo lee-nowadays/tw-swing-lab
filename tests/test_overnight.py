@@ -12,7 +12,8 @@ import pandas as pd
 import pytest
 from sqlalchemy import select, update
 
-from twswing.overnight import book, features
+from twswing.overnight import book, features, rules
+from twswing.overnight.lock import current as current_lock
 from twswing.overnight.model import MODEL_PATH, REGISTRATION_PATH, Model
 from twswing.web import db
 from twswing.web import overnight as ov
@@ -150,9 +151,9 @@ def test_ex_list_parsing():
     assert ov.parse_ex([{"Date": "1151229", "Code": "1234 "}, {"Date": "", "Code": "1"}], "Date", "Code") == {("2026-12-29", "1234")}
     assert ov.parse_ex([], "Date", "Code") is None and ov.parse_ex({"x": 1}, "Date", "Code") is None
     ask = {"1": True, "2": None}.get
-    assert ov.choose(["1", "2"], "2026-12-29", {}, {}, ask) == ("2", 1, False)  # 問不到：照選，但要說沒查到
-    assert ov.choose(["1"], "2026-12-29", {"1": "twse"}, {"twse": {("2026-12-30", "1")}}, None) == ("1", 0, True)
-    assert ov.choose(["1"], "2026-12-29", {"1": "twse"}, {"twse": {("2026-12-29", "1")}}, None) == (None, 1, True)
+    assert rules.choose(["1", "2"], "2026-12-29", {}, {}, ask) == ("2", 1, False)  # 問不到：照選，但要說沒查到
+    assert rules.choose(["1"], "2026-12-29", {"1": "twse"}, {"twse": {("2026-12-30", "1")}}, None) == ("1", 0, True)
+    assert rules.choose(["1"], "2026-12-29", {"1": "twse"}, {"twse": {("2026-12-29", "1")}}, None) == (None, 1, True)
 
 
 # ---------- 從頭跑好幾天 ----------
@@ -197,9 +198,9 @@ class World:
                 return Fake()
 
             def predict(self, side):
-                assert len(side.X) == len(SIDS)
                 t = world.score if side.x_names and side is world.cut_side() else (world.close_score or world.score)
-                return np.array([t.get(s, 0.0) for s in sorted(SIDS)])
+                assert len(side.X) == len(world.F.stock_id)
+                return np.array([t.get(str(s), 0.0) for s in world.F.stock_id])
         real = features.compute
 
         def compute(*a, **k):
@@ -446,16 +447,17 @@ def test_stop_keeps_records_and_picks_no_more(w):
     w.score = {A: .02}
     w.day("2026-12-28", {A: UP})
     w.run("2026-12-28T19:50")
+    old = {"variant": "main", "date": "2026-12-25", "status": "bought", "stock_id": A, "buy": 1.0}
     with w.engine.begin() as c:  # 假裝前面已經賠掉一半
-        c.execute(db.overnight_days.insert(), [{"variant": "main", "date": "2026-12-25", "status": "bought", "stock_id": A, "buy": 1,
-                                                "sell_date": "2026-12-28", "sell": 1, "sell_at": "open", "gross": -.5, "net": -.5, "net_slip2": -.5}])
+        c.execute(db.overnight_days.insert(), [{**old, "sha": ov.row_sha(old), "sell_date": "2026-12-28", "sell": 1, "sell_at": "open",
+                                                "gross": -.5, "net": -.5, "net_slip2": -.5}])
     w.day("2026-12-29", {A: UP})
     rows = w.run("2026-12-29T19:50")
     assert rows["2026-12-28"]["sell_date"] == "2026-12-29" and "2026-12-29" not in rows
     w.day("2026-12-30", {A: UP})
     assert "2026-12-29" not in w.run("2026-12-31T19:50")  # 停了以後也不記漏記
     v = ov.view(w.engine)
-    assert v["state"] == "stopped" and v["state_text"] == "已停止" and len(v["rows"]) == 2
+    assert v["state"] == "stopped" and v["state_text"] == "已停止：從最高點跌超過 45%" and len(v["rows"]) == 2
 
 
 def test_attention_snapshot_and_flag(w, monkeypatch):
@@ -519,4 +521,124 @@ def test_api(w, monkeypatch):
     w.run("2026-12-28T19:50")
     v = c.get("/api/overnight", headers={"x-api-key": "k"}).json()
     assert v["state"] == "running" and v["rows"][0]["stock_id"] == A and v["rows"][0]["net"] is None
-    assert set(v["rows"][0]) == {"date", "status", "stock_id", "name", "price_1324", "buy", "sell_date", "sell", "net", "flag", "reason"}
+    assert set(v["rows"][0]) == {"date", "status", "stock_id", "name", "price_1324", "buy", "sell_date", "sell", "net", "flag", "reason", "sell_at"}
+
+
+# ---------- 獨立檢查（12/27）找到的 ----------
+
+def test_rules_are_locked(w, monkeypatch, capsys):
+    from twswing.overnight import lock
+    sha, _ = lock.current()  # 檔案和 config/overnight_lock.json 一樣
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    t = datetime.fromisoformat("2026-12-29T19:50").replace(tzinfo=TPE)
+    w.day("2026-12-29")
+    monkeypatch.setattr(ov, "current_lock", lambda: ("new", []))
+    assert ov.run(w.engine, w, now=lambda: t) == 1 and set(w.rows()) == {"2026-12-28"}  # 改了又沒寫原因：不記
+    monkeypatch.setattr(ov, "current_lock", lambda: ("new", [{"from": sha, "why": "算錯", "on": "2026-12-29"}]))
+    assert ov.run(w.engine, w, now=lambda: t) == 0 and set(w.rows()) == {"2026-12-28", "2026-12-29"}
+    assert [x["sha"] for x in db.get_kv(w.engine, ov.KV)["rules"]] == [sha, "new"]
+
+
+def test_edited_row_is_noticed(w, capsys):
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    with w.engine.begin() as c:
+        c.execute(update(db.overnight_days).where(db.overnight_days.c.variant == "main").values(buy=1.0))
+    t = datetime.fromisoformat("2026-12-28T21:10").replace(tzinfo=TPE)
+    assert ov.run(w.engine, w, now=lambda: t) == 1
+    assert "有 1 列和當初存的檢查碼不一樣" in capsys.readouterr().out
+
+
+def test_unknown_sale_is_not_called_held(w):
+    """買進後有一天資料沒收齊：不知道賣掉沒有，那幾天先不記，不能寫成「前一檔還沒賣掉」。"""
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    w.day("2026-12-29")
+    db.set_kv(w.engine, "incomplete_days", {"days": {"2026-12-29": ["法人沒抓到"]}})
+    w.run("2026-12-29T19:50")
+    w.day("2026-12-30")
+    w.run("2026-12-30T19:50")
+    w.day("2026-12-31", {B: UP})
+    w.score = {B: .02}
+    r = w.run("2026-12-31T19:50")
+    assert "2026-12-31" not in r and r["2026-12-30"]["status"] == "missed"
+    db.set_kv(w.engine, "incomplete_days", {"days": {}})
+    r = w.run("2026-12-31T21:10")
+    assert r["2026-12-28"]["sell_date"] == "2026-12-29" and r["2026-12-31"]["status"] == "bought"
+
+
+def tdays(a, b):
+    return [d for d in (x.date().isoformat() for x in pd.bdate_range(a, b)) if d not in HOLIDAYS]
+
+
+def test_never_sellable_is_closed_after_ten_days(w):
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    w.score = {B: .02}
+    days = tdays("2026-12-29", "2027-01-13")
+    for d in days:
+        w.day(d, {A: None})
+        r = w.run(d + "T19:50")
+    x = r["2026-12-28"]
+    assert x["sell_at"] == "forced" and x["sell_date"] == days[9] and x["gross"] == pytest.approx(-.1)
+    assert all(r[d]["status"] == "held" for d in days[:10]) and r[days[10]]["status"] == "bought"
+    assert ov.view(w.engine)["rows"][-1]["sell_at"] == "forced"
+
+
+def test_unlisted_split_waits_then_closes(w):
+    """漏登分割（一天跌一半）：先不記，不當成還沒賣；十天還沒補就照跌之前的收盤打 9 折。"""
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    w.score = {}
+    days = tdays("2026-12-29", "2027-01-12")
+    for i, d in enumerate(days):
+        w.day(d, {A: (-.5, -.5, -.5)} if i == 0 else None)
+        r = w.run(d + "T19:50")
+        assert d not in r or i == 9
+    x = r["2026-12-28"]
+    assert (x["sell_date"], x["sell_at"]) == (days[9], "forced") and x["gross"] == pytest.approx(-.1)
+    assert {r[d]["status"] for d in days[:9]} == {"missed"}
+
+
+def test_verdict_waits_for_the_last_sale(w):
+    rows, ds = [], tdays("2026-01-02", "2026-12-24")
+    rng = np.random.default_rng(2)
+    sha = current_lock()[0]
+    db.set_kv(w.engine, ov.KV, {"start": "2025-12-29", "rules": [{"sha": sha}]})
+    for i, d in enumerate(ds):
+        g = float(rng.normal(.02, .01))
+        rows.append({"variant": "main", "date": d, "status": "bought", "stock_id": B, "buy": 1., "sell_date": ds[min(i + 1, len(ds) - 1)],
+                     "sell": 1., "sell_at": "open", "gross": g, "net": g - .0067, "net_slip2": g - .0087, "net_full_fee": g - .0078})
+    rows[-1].update({"stock_id": A, "buy": w.last[A], **dict.fromkeys(("sell_date", "sell", "sell_at", "gross", "net", "net_slip2", "net_full_fee"))})
+    for r in rows:
+        r["sha"] = ov.row_sha(r)
+    with w.engine.begin() as c:
+        c.execute(db.overnight_days.insert(), rows)
+    w.day("2026-12-28", {A: (-.099, -.099, -.099)})
+    db.set_kv(w.engine, "incomplete_days", {"days": {"2026-12-28": ["x"]}})
+    w.day("2026-12-29")
+    w.run("2026-12-29T19:50")
+    assert db.get_kv(w.engine, ov.KV_VERDICT) is None
+    db.set_kv(w.engine, "incomplete_days", {"days": {}})
+    r = w.run("2026-12-29T21:10")
+    assert r["2026-12-24"]["net"] < -.09 and db.get_kv(w.engine, ov.KV_VERDICT)["state"] == "passed"
+    db.set_kv(w.engine, ov.KV_VERDICT, {"state": "failed", "why": "t,slip2", "on": "2026-12-29"})
+    assert ov.view(w.engine)["state_text"] == "沒過：分不出是不是運氣、買賣價各再差 0.1% 就賠"
+
+
+def test_backup_keeps_the_log(w, tmp_path):
+    from twswing.web import backup
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    data = json.loads(json.dumps(backup.export(w.engine)))
+    e2 = db.get_engine(f"sqlite:///{tmp_path}/b.sqlite")
+    backup.restore(e2, data)
+    x = ov.rows_of(e2, "main").to_dict("records")[0]
+    assert ov.row_sha(x) == x["sha"]
