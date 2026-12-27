@@ -1,0 +1,101 @@
+{
+ "robots_yq1": [
+  200,
+  "User-agent: *\nDisallow: /\n"
+ ],
+ "robots_yq2": [
+  200,
+  "User-agent: *\nDisallow: /\n"
+ ],
+ "robots_twse": [
+  200,
+  "# robots.txt for https://www.twse.com.tw/\n\nUser-agent: Googlebot\nAllow: /\n\nUser-agent: Googlebot-News\nAllow: /\n\nUser-agent: OAI-SearchBot\nAllow: /\n\nUser-agent: GPTBot\nAllow: /\n\nUser-agent: *\nDisallow: /epaper/\nDisallow: /FTSE/\nAllow: /\n\n"
+ ],
+ "robots_tpex": [
+  200,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no\"><meta name=\"author\" content=\"\"><meta name=\"description\" content=\"櫃買中心是國內第一個彙整國內外重要綠色相關標章，並揭示上市櫃公司取得標章情形之平台，可作為金融機構及投資人進行投融資時參考資訊之重要來源。\"><meta nam"
+ ],
+ "robots_openapi_twse": [
+  "HTTPError HTTP Error 404: Not Found",
+  ""
+ ],
+ "tpex_exDailyPre": [
+  200,
+  6.49,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_exDailyP": [
+  200,
+  4.91,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_exPre": [
+  200,
+  1.24,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_exForecast": [
+  200,
+  4.11,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_exDailyNotice": [
+  200,
+  6.24,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_exDaily": [
+  200,
+  22.01,
+  "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, u"
+ ],
+ "tpex_openapi_0": [
+  200,
+  5.47,
+  "[\n{\"ExRrightsExDividendDate\":\"1151215\",\"SecuritiesCompanyCode\":\"00942B\",\"CompanyName\":\"台新美A公司債20+\",\"ExRrightsExDividend\":\"除息\",\"StockDividendRatio\":\"0.00000000\",\"SubscriptionRatioToNewSharesIssued\":\"0.00000000\",\"SubscriptionPricePerShare\":\"0.00\",\"CashDividend\":\"0.06200000\",\"AllocatedForPublicUnderwriting\":\"0\",\"SubscribedByEmployees\":\"0\",\"SubscribedByExistingShareholders\":\"0\",\"Subscr"
+ ],
+ "tpex_openapi_1": [
+  200,
+  1.89,
+  "[\n{\"ExRrightsExDividendDate\":\"1151215\",\"SecuritiesCompanyCode\":\"00942B\",\"CompanyName\":\"台新美A公司債20+\",\"ExRrightsExDividend\":\"除息\",\"StockDividendRatio\":\"0.00000000\",\"SubscriptionRatioToNewSharesIssued\":\"0.00000000\",\"SubscriptionPricePerShare\":\"0.00\",\"CashDividend\":\"0.06200000\",\"AllocatedForPublicUnderwriting\":\"0\",\"SubscribedByEmployees\":\"0\",\"SubscribedByExistingShareholders\":\"0\",\"Subscr"
+ ],
+ "delay": {
+  "2330.TW": {
+   "exchangeDataDelayedBy": 20,
+   "quoteSourceName": "Delayed Quote",
+   "marketState": "CLOSED",
+   "exchange": "TAI",
+   "sourceInterval": 20
+  },
+  "6488.TWO": {
+   "exchangeDataDelayedBy": 20,
+   "quoteSourceName": "Delayed Quote",
+   "marketState": "CLOSED",
+   "exchange": "TWO",
+   "sourceInterval": 20
+  }
+ },
+ "yf60": {
+  "sec": 5.5,
+  "cols": 420,
+  "rows": 300,
+  "last": "2026-12-24 13:00:00+08:00",
+  "tz": "Asia/Taipei",
+  "bars_1224": {
+   "09:00": 420,
+   "10:00": 420,
+   "11:00": 420,
+   "12:00": 420,
+   "13:00": 420
+  },
+  "tickers_ok_1224": 420,
+  "dates_tail": [
+   "2026-12-17",
+   "2026-12-18",
+   "2026-12-21",
+   "2026-12-22",
+   "2026-12-23",
+   "2026-12-24"
+  ]
+ }
+}
