@@ -96,3 +96,8 @@ test("投票版的規則：數字和登記的一樣，賺賠和成本跟隔日�
   const part = detail.slice(detail.indexOf('<ul v-if="row.id === VOTE">'), detail.indexOf("<ul v-else>"));
   for (const t of ["8 個電腦模型", `超過 ${(v.rule.min_pred * 100).toFixed(1)}%`, `滿 ${v.compare.months} 個月`, `滿 ${v.compare.min_days} 天`, `${v.compare.max_months} 個月`, "不會真的下單"]) assert.ok(part.includes(t), t);
 });
+
+test("捲到選中那個的 watch 放在它用到的東西後面：不然一打開頁面就先出錯", () => {
+  const at = view.indexOf("watch(() => pickedOver.value");
+  for (const x of ["const started =", "const main =", "const statusRows =", "const pickedOver ="]) assert.ok(view.indexOf(x) > 0 && view.indexOf(x) < at, x);
+});

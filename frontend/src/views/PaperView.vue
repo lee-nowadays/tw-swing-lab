@@ -246,15 +246,6 @@ const picked = computed(() => pickedOver.value?.id || main.value);
 // 停止以後本來就不會再有新的，不算落後
 const overBehind = computed(() => overs.value.filter(({ o, row }) => !row.waiting && o.state !== "stopped" && o.data_date && d.value.data_date && o.data_date < d.value.data_date).map(({ o, row }) => ({ name: row.name, date: o.data_date })));
 function openOvernight(id) { overOpen.value = id; foldOpen.value = true; }
-// 隔日沖排在最後面，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個
-const plans = ref(null);
-watch(() => pickedOver.value && foldOpen.value && picked.value, async (id) => {
-  if (!id) return;
-  await nextTick();
-  const on = plans.value?.querySelector(".on");
-  if (on) plans.value.scrollLeft = on.offsetLeft - plans.value.offsetLeft - 8;
-});
-
 const choices = computed(() => [...(d.value?.accounts || []).filter((a) => !a.benchmark), ...overs.value.map((x) => x.row)]);
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
@@ -352,6 +343,15 @@ async function restart() {
     saving.value = false;
   }
 }
+
+// 隔日沖排在最後面，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個。watch 一建立就會算一次，要放在 started、main 後面
+const plans = ref(null);
+watch(() => pickedOver.value && foldOpen.value && picked.value, async (id) => {
+  if (!id) return;
+  await nextTick();
+  const on = plans.value?.querySelector(".on");
+  if (on) plans.value.scrollLeft = on.offsetLeft - plans.value.offsetLeft - 8;
+});
 
 onMounted(() => {
   load();
