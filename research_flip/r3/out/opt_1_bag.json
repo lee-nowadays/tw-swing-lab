@@ -1,0 +1,676 @@
+{
+ "what": "stage1",
+ "segments": {
+  "dev": [
+   2018,
+   2021
+  ],
+  "val": [
+   2022,
+   2024
+  ]
+ },
+ "results": {
+  "V0": {
+   "dev": {
+    "trades": 820,
+    "days": 820,
+    "invested": 83.8,
+    "per_trade": 0.21,
+    "t": 3.31,
+    "win": 56.1,
+    "avg_win": 1.38,
+    "avg_loss": -1.28,
+    "c2": {
+     "cagr": 48.7,
+     "mdd": -27.7,
+     "sharpe": 1.657,
+     "day_mean": 0.1761
+    },
+    "slip2": {
+     "cagr": -1.4,
+     "mdd": -59.0,
+     "sharpe": 0.075,
+     "day_mean": 0.008
+    },
+    "full": {
+     "cagr": 17.6,
+     "mdd": -45.9,
+     "sharpe": 0.756,
+     "day_mean": 0.0802
+    }
+   },
+   "val": {
+    "trades": 575,
+    "days": 575,
+    "invested": 79.1,
+    "per_trade": 0.161,
+    "t": 2.04,
+    "win": 54.8,
+    "avg_win": 1.39,
+    "avg_loss": -1.32,
+    "c2": {
+     "cagr": 31.6,
+     "mdd": -24.8,
+     "sharpe": 1.142,
+     "day_mean": 0.1274
+    },
+    "slip2": {
+     "cagr": -10.8,
+     "mdd": -43.0,
+     "sharpe": -0.28,
+     "day_mean": -0.0312
+    },
+    "full": {
+     "cagr": 5.5,
+     "mdd": -29.9,
+     "sharpe": 0.332,
+     "day_mean": 0.037
+    }
+   },
+   "all": {
+    "trades": 1395,
+    "days": 1395,
+    "invested": 81.8,
+    "per_trade": 0.19,
+    "t": 3.83,
+    "win": 55.6,
+    "avg_win": 1.38,
+    "avg_loss": -1.3,
+    "c2": {
+     "cagr": 41.2,
+     "mdd": -27.7,
+     "sharpe": 1.431,
+     "day_mean": 0.1553
+    },
+    "slip2": {
+     "cagr": -5.5,
+     "mdd": -63.4,
+     "sharpe": -0.081,
+     "day_mean": -0.0087
+    },
+    "full": {
+     "cagr": 12.3,
+     "mdd": -45.9,
+     "sharpe": 0.57,
+     "day_mean": 0.0618
+    }
+   },
+   "by_year": {
+    "2018": 60.3,
+    "2019": -6.9,
+    "2020": 60.4,
+    "2021": 103.8,
+    "2022": -1.6,
+    "2023": 25.3,
+    "2024": 83.1
+   }
+  },
+  "BAG": {
+   "dev": {
+    "trades": 791,
+    "days": 791,
+    "invested": 80.9,
+    "per_trade": 0.253,
+    "t": 4.01,
+    "win": 56.6,
+    "avg_win": 1.4,
+    "avg_loss": -1.24,
+    "c2": {
+     "cagr": 59.9,
+     "mdd": -21.6,
+     "sharpe": 1.99,
+     "day_mean": 0.2049
+    },
+    "slip2": {
+     "cagr": 7.5,
+     "mdd": -53.8,
+     "sharpe": 0.416,
+     "day_mean": 0.0426
+    },
+    "full": {
+     "cagr": 27.5,
+     "mdd": -39.2,
+     "sharpe": 1.094,
+     "day_mean": 0.1124
+    },
+    "vs": {
+     "d_sharpe": 0.333,
+     "p_sharpe": 0.17,
+     "d_mean": 0.0288,
+     "p_mean": 0.1974
+    }
+   },
+   "val": {
+    "trades": 561,
+    "days": 561,
+    "invested": 77.2,
+    "per_trade": 0.268,
+    "t": 3.6,
+    "win": 56.7,
+    "avg_win": 1.37,
+    "avg_loss": -1.18,
+    "c2": {
+     "cagr": 61.0,
+     "mdd": -24.1,
+     "sharpe": 2.061,
+     "day_mean": 0.2068
+    },
+    "slip2": {
+     "cagr": 10.2,
+     "mdd": -33.9,
+     "sharpe": 0.52,
+     "day_mean": 0.052
+    },
+    "full": {
+     "cagr": 29.7,
+     "mdd": -29.2,
+     "sharpe": 1.184,
+     "day_mean": 0.1185
+    },
+    "vs": {
+     "d_sharpe": 0.919,
+     "p_sharpe": 0.0088,
+     "d_mean": 0.0795,
+     "p_mean": 0.0216
+    }
+   },
+   "all": {
+    "trades": 1352,
+    "days": 1352,
+    "invested": 79.3,
+    "per_trade": 0.259,
+    "t": 5.39,
+    "win": 56.7,
+    "avg_win": 1.39,
+    "avg_loss": -1.21,
+    "c2": {
+     "cagr": 60.4,
+     "mdd": -24.1,
+     "sharpe": 2.019,
+     "day_mean": 0.2057
+    },
+    "slip2": {
+     "cagr": 8.7,
+     "mdd": -53.8,
+     "sharpe": 0.46,
+     "day_mean": 0.0466
+    },
+    "full": {
+     "cagr": 28.5,
+     "mdd": -39.2,
+     "sharpe": 1.132,
+     "day_mean": 0.115
+    },
+    "vs": {
+     "d_sharpe": 0.589,
+     "p_sharpe": 0.0112,
+     "d_mean": 0.0504,
+     "p_mean": 0.023
+    }
+   },
+   "by_year": {
+    "2018": 47.9,
+    "2019": 19.9,
+    "2020": 41.3,
+    "2021": 160.1,
+    "2022": 45.6,
+    "2023": 63.6,
+    "2024": 72.4
+   }
+  },
+  "BAG10": {
+   "dev": {
+    "trades": 177,
+    "days": 177,
+    "invested": 18.1,
+    "per_trade": 0.515,
+    "t": 2.8,
+    "win": 63.8,
+    "avg_win": 1.71,
+    "avg_loss": -1.6,
+    "c2": {
+     "cagr": 24.3,
+     "mdd": -24.3,
+     "sharpe": 1.545,
+     "day_mean": 0.0932
+    },
+    "slip2": {
+     "cagr": 13.7,
+     "mdd": -27.5,
+     "sharpe": 0.957,
+     "day_mean": 0.0568
+    },
+    "full": {
+     "cagr": 18.1,
+     "mdd": -26.1,
+     "sharpe": 1.213,
+     "day_mean": 0.0724
+    },
+    "vs": {
+     "d_sharpe": -0.111,
+     "p_sharpe": 0.5716,
+     "d_mean": -0.0829,
+     "p_mean": 0.958
+    }
+   },
+   "val": {
+    "trades": 199,
+    "days": 199,
+    "invested": 27.4,
+    "per_trade": 0.484,
+    "t": 3.58,
+    "win": 62.8,
+    "avg_win": 1.51,
+    "avg_loss": -1.25,
+    "c2": {
+     "cagr": 36.7,
+     "mdd": -13.0,
+     "sharpe": 2.099,
+     "day_mean": 0.1325
+    },
+    "slip2": {
+     "cagr": 19.5,
+     "mdd": -15.7,
+     "sharpe": 1.249,
+     "day_mean": 0.0774
+    },
+    "full": {
+     "cagr": 26.6,
+     "mdd": -14.4,
+     "sharpe": 1.62,
+     "day_mean": 0.1011
+    },
+    "vs": {
+     "d_sharpe": 0.957,
+     "p_sharpe": 0.063,
+     "d_mean": 0.0051,
+     "p_mean": 0.4616
+    }
+   },
+   "all": {
+    "trades": 376,
+    "days": 376,
+    "invested": 22.1,
+    "per_trade": 0.498,
+    "t": 4.43,
+    "win": 63.3,
+    "avg_win": 1.6,
+    "avg_loss": -1.41,
+    "c2": {
+     "cagr": 29.4,
+     "mdd": -24.3,
+     "sharpe": 1.787,
+     "day_mean": 0.1099
+    },
+    "slip2": {
+     "cagr": 16.1,
+     "mdd": -27.5,
+     "sharpe": 1.084,
+     "day_mean": 0.0656
+    },
+    "full": {
+     "cagr": 21.7,
+     "mdd": -26.1,
+     "sharpe": 1.391,
+     "day_mean": 0.0846
+    },
+    "vs": {
+     "d_sharpe": 0.356,
+     "p_sharpe": 0.1994,
+     "d_mean": -0.0454,
+     "p_mean": 0.8868
+    }
+   },
+   "by_year": {
+    "2018": 5.1,
+    "2019": 5.2,
+    "2020": 2.4,
+    "2021": 110.2,
+    "2022": 65.9,
+    "2023": 8.2,
+    "2024": 40.8
+   }
+  },
+  "BAG+N3": {
+   "dev": {
+    "trades": 2133,
+    "days": 791,
+    "invested": 80.9,
+    "per_trade": 0.235,
+    "t": 4.29,
+    "win": 56.5,
+    "avg_win": 1.38,
+    "avg_loss": -1.25,
+    "c2": {
+     "cagr": 51.6,
+     "mdd": -27.8,
+     "sharpe": 2.106,
+     "day_mean": 0.1789
+    },
+    "slip2": {
+     "cagr": 1.9,
+     "mdd": -50.8,
+     "sharpe": 0.197,
+     "day_mean": 0.0167
+    },
+    "full": {
+     "cagr": 20.9,
+     "mdd": -37.1,
+     "sharpe": 1.02,
+     "day_mean": 0.0864
+    },
+    "vs": {
+     "d_sharpe": 0.449,
+     "p_sharpe": 0.134,
+     "d_mean": 0.0028,
+     "p_mean": 0.4726
+    }
+   },
+   "val": {
+    "trades": 1512,
+    "days": 561,
+    "invested": 77.2,
+    "per_trade": 0.092,
+    "t": 1.73,
+    "win": 53.1,
+    "avg_win": 1.32,
+    "avg_loss": -1.3,
+    "c2": {
+     "cagr": 18.4,
+     "mdd": -17.6,
+     "sharpe": 0.944,
+     "day_mean": 0.0771
+    },
+    "slip2": {
+     "cagr": -18.9,
+     "mdd": -47.6,
+     "sharpe": -0.949,
+     "day_mean": -0.0774
+    },
+    "full": {
+     "cagr": -4.6,
+     "mdd": -28.0,
+     "sharpe": -0.135,
+     "day_mean": -0.011
+    },
+    "vs": {
+     "d_sharpe": -0.198,
+     "p_sharpe": 0.667,
+     "d_mean": -0.0502,
+     "p_mean": 0.8614
+    }
+   },
+   "all": {
+    "trades": 3645,
+    "days": 1352,
+    "invested": 79.3,
+    "per_trade": 0.176,
+    "t": 4.41,
+    "win": 55.1,
+    "avg_win": 1.35,
+    "avg_loss": -1.27,
+    "c2": {
+     "cagr": 36.4,
+     "mdd": -27.8,
+     "sharpe": 1.62,
+     "day_mean": 0.1355
+    },
+    "slip2": {
+     "cagr": -7.5,
+     "mdd": -58.2,
+     "sharpe": -0.281,
+     "day_mean": -0.0235
+    },
+    "full": {
+     "cagr": 9.3,
+     "mdd": -38.2,
+     "sharpe": 0.538,
+     "day_mean": 0.0449
+    },
+    "vs": {
+     "d_sharpe": 0.189,
+     "p_sharpe": 0.2814,
+     "d_mean": -0.0198,
+     "p_mean": 0.753
+    }
+   },
+   "by_year": {
+    "2018": 25.8,
+    "2019": 17.1,
+    "2020": 65.0,
+    "2021": 116.5,
+    "2022": -9.0,
+    "2023": 41.4,
+    "2024": 28.3
+   }
+  },
+  "BAG+N3+TICK": {
+   "dev": {
+    "trades": 1925,
+    "days": 742,
+    "invested": 75.9,
+    "per_trade": 0.189,
+    "t": 2.78,
+    "win": 55.7,
+    "avg_win": 1.34,
+    "avg_loss": -1.26,
+    "c2": {
+     "cagr": 31.7,
+     "mdd": -24.3,
+     "sharpe": 1.442,
+     "day_mean": 0.1213
+    },
+    "slip2": {
+     "cagr": -9.2,
+     "mdd": -54.7,
+     "sharpe": -0.367,
+     "day_mean": -0.0308
+    },
+    "full": {
+     "cagr": 6.5,
+     "mdd": -43.3,
+     "sharpe": 0.412,
+     "day_mean": 0.0346
+    },
+    "vs": {
+     "d_sharpe": -0.215,
+     "p_sharpe": 0.6832,
+     "d_mean": -0.0548,
+     "p_mean": 0.9024
+    }
+   },
+   "val": {
+    "trades": 1358,
+    "days": 517,
+    "invested": 71.1,
+    "per_trade": 0.062,
+    "t": 1.17,
+    "win": 52.0,
+    "avg_win": 1.35,
+    "avg_loss": -1.33,
+    "c2": {
+     "cagr": 11.2,
+     "mdd": -16.7,
+     "sharpe": 0.637,
+     "day_mean": 0.051
+    },
+    "slip2": {
+     "cagr": -21.6,
+     "mdd": -52.1,
+     "sharpe": -1.142,
+     "day_mean": -0.0914
+    },
+    "full": {
+     "cagr": -8.9,
+     "mdd": -30.6,
+     "sharpe": -0.377,
+     "day_mean": -0.0302
+    },
+    "vs": {
+     "d_sharpe": -0.505,
+     "p_sharpe": 0.8228,
+     "d_mean": -0.0763,
+     "p_mean": 0.9234
+    }
+   },
+   "all": {
+    "trades": 3283,
+    "days": 1259,
+    "invested": 73.8,
+    "per_trade": 0.137,
+    "t": 2.93,
+    "win": 54.2,
+    "avg_win": 1.34,
+    "avg_loss": -1.29,
+    "c2": {
+     "cagr": 22.5,
+     "mdd": -28.1,
+     "sharpe": 1.108,
+     "day_mean": 0.0913
+    },
+    "slip2": {
+     "cagr": -14.7,
+     "mdd": -75.0,
+     "sharpe": -0.688,
+     "day_mean": -0.0566
+    },
+    "full": {
+     "cagr": -0.3,
+     "mdd": -46.4,
+     "sharpe": 0.085,
+     "day_mean": 0.007
+    },
+    "vs": {
+     "d_sharpe": -0.323,
+     "p_sharpe": 0.8174,
+     "d_mean": -0.064,
+     "p_mean": 0.9676
+    }
+   },
+   "by_year": {
+    "2018": 30.1,
+    "2019": 7.0,
+    "2020": 36.1,
+    "2021": 58.6,
+    "2022": 0.6,
+    "2023": 32.1,
+    "2024": 3.0
+   }
+  },
+  "BAG+N3+TICK+VOL": {
+   "dev": {
+    "trades": 1925,
+    "days": 742,
+    "invested": 47.1,
+    "per_trade": 0.189,
+    "t": 2.78,
+    "win": 55.7,
+    "avg_win": 1.34,
+    "avg_loss": -1.26,
+    "c2": {
+     "cagr": 18.2,
+     "mdd": -15.7,
+     "sharpe": 1.418,
+     "day_mean": 0.0714
+    },
+    "slip2": {
+     "cagr": -6.2,
+     "mdd": -39.5,
+     "sharpe": -0.456,
+     "day_mean": -0.0229
+    },
+    "full": {
+     "cagr": 3.6,
+     "mdd": -28.9,
+     "sharpe": 0.351,
+     "day_mean": 0.0176
+    },
+    "vs": {
+     "d_sharpe": -0.239,
+     "p_sharpe": 0.6968,
+     "d_mean": -0.1047,
+     "p_mean": 0.9932
+    }
+   },
+   "val": {
+    "trades": 1358,
+    "days": 517,
+    "invested": 42.6,
+    "per_trade": 0.062,
+    "t": 1.17,
+    "win": 52.0,
+    "avg_win": 1.35,
+    "avg_loss": -1.33,
+    "c2": {
+     "cagr": 5.1,
+     "mdd": -11.1,
+     "sharpe": 0.52,
+     "day_mean": 0.0228
+    },
+    "slip2": {
+     "cagr": -14.7,
+     "mdd": -38.8,
+     "sharpe": -1.421,
+     "day_mean": -0.0624
+    },
+    "full": {
+     "cagr": -6.7,
+     "mdd": -22.2,
+     "sharpe": -0.588,
+     "day_mean": -0.0258
+    },
+    "vs": {
+     "d_sharpe": -0.622,
+     "p_sharpe": 0.8632,
+     "d_mean": -0.1046,
+     "p_mean": 0.9734
+    }
+   },
+   "all": {
+    "trades": 3283,
+    "days": 1259,
+    "invested": 45.1,
+    "per_trade": 0.137,
+    "t": 2.93,
+    "win": 54.2,
+    "avg_win": 1.34,
+    "avg_loss": -1.29,
+    "c2": {
+     "cagr": 12.4,
+     "mdd": -17.9,
+     "sharpe": 1.062,
+     "day_mean": 0.0507
+    },
+    "slip2": {
+     "cagr": -9.9,
+     "mdd": -59.3,
+     "sharpe": -0.835,
+     "day_mean": -0.0398
+    },
+    "full": {
+     "cagr": -0.9,
+     "mdd": -34.0,
+     "sharpe": -0.019,
+     "day_mean": -0.0009
+    },
+    "vs": {
+     "d_sharpe": -0.369,
+     "p_sharpe": 0.8362,
+     "d_mean": -0.1046,
+     "p_mean": 0.9992
+    }
+   },
+   "by_year": {
+    "2018": 19.5,
+    "2019": 7.8,
+    "2020": 19.4,
+    "2021": 26.7,
+    "2022": -2.2,
+    "2023": 13.6,
+    "2024": 4.4
+   }
+  }
+ },
+ "seconds": 912
+}
