@@ -48,7 +48,7 @@ async function request(method, path, body) {
 // 太慢才先給舊的，只在「還沒有任何請求成功過」時這樣做（醒了之後慢的請求照常等，不會一直重畫）；設定不走這條（免得舊的蓋掉新的）。
 export const live = reactive({ waking: false, failed: false, savedAt: null, freshReady: false });
 const WAIT_MS = 2500;
-const CACHED = ["/today", "/holdings", "/trades", "/freshness", "/forward", "/paper"];
+const CACHED = ["/today", "/holdings", "/trades", "/freshness", "/forward", "/paper", "/overnight"];
 const KEY = (p) => `api:${p}`;
 const resets = [];
 export const onFresh = (fn) => resets.push(fn);
