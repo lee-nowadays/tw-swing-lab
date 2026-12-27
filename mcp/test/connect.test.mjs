@@ -44,6 +44,42 @@ describe("連接器", { skip: ready ? false : "mcp/ 沒有 npm install" }, () =>
     assert.ok((await w.tools(c.access_token)).length >= 6);
   });
 
+  test("登入頁：連按兩下「允許」，兩次都給同一個結果，連得上", async () => {
+    await boot();
+    const p = await w.page();
+    const [a, b] = await Promise.all([p.send(p, "alpha-old", ["holdings"]), p.send(p, "alpha-old", ["holdings"])]);
+    assert.deepEqual([a.status, b.status], [302, 302]);
+    assert.equal(a.location, b.location);
+    const t = await p.token(b.location);
+    assert.ok((await w.tools(t.access_token)).some((x) => x.name === "prepare_record"));
+    assert.equal((await w.grants()).length, 1);
+  });
+
+  test("登入頁：剛通過的那一頁，密碼不對或換了瀏覽器都拿不到結果", async () => {
+    await boot();
+    const p = await w.page();
+    assert.equal((await p.send(p)).status, 302);
+    assert.equal((await p.send(p, "wrong")).status, 401);
+    for (const cookie of ["", p.cookie.replace(/.$/, (c) => (c === "0" ? "1" : "0"))]) {
+      const r = await p.send(p, "alpha-old", [], cookie);
+      assert.deepEqual([r.status, r.location], [400, null]);
+    }
+  });
+
+  test("登入頁：放太久過期了，原頁換一張新的，勾的還在，再打一次密碼就連上", async () => {
+    await boot();
+    const p = await w.page(), kv = await w.kv();
+    for (const k of (await kv.list({ prefix: "transaction:" })).keys) await kv.delete(k.name);
+    const again = await p.send(p, "alpha-old", ["holdings", "money"]);
+    assert.equal(again.status, 400);
+    assert.match(again.html, /過期或用過了，已經換一張新的/);
+    assert.equal(again.html.match(/ checked>/g).length, 2);
+    assert.notEqual(again.handle, p.handle);
+    const ok = await p.send(again, "alpha-old", ["holdings", "money"]);
+    assert.equal(ok.status, 302);
+    assert.ok((await w.tools((await p.token(ok.location)).access_token)).some((x) => x.name === "get_net_worth"));
+  });
+
   test("換了網站密碼：用新密碼重新連接一次", async () => {
     await boot();
     const c = await w.connect("alpha-old");

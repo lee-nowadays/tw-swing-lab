@@ -264,7 +264,13 @@ ${message ? `<p class="err">${escape(message)}</p>` : ""}
 <fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
 <p class="note">不勾就只能看持倉，不能改。勾了，Claude 也只能先準備好，要你自己在網站上按「寫進去」才會寫。</p></fieldset>
 <button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
-</form></body></html>`;
+<p class="note" id="busy" hidden>連接中，等幾秒，不要再按。</p></form>
+<script>
+// 送出去要一兩秒：這時再按一次，第二次會把已經成功的第一次蓋掉。送出後就不收第二次；按上一頁回來時恢復
+const f = document.forms[0], busy = document.getElementById("busy");
+f.addEventListener("submit", (e) => { if (f.dataset.sent) e.preventDefault(); else { f.dataset.sent = 1; busy.hidden = false; } });
+addEventListener("pageshow", () => { delete f.dataset.sent; busy.hidden = true; });
+</script></body></html>`;
 }
 
 const html = (body, headers = new Headers(), status = 200) => {
@@ -275,17 +281,43 @@ const html = (body, headers = new Headers(), status = 200) => {
 
 const guard = loginGuard();
 
+// 剛送出的登入：handle → { cookie, done, at }。連按兩下時瀏覽器只看第二次的結果，第一次卻已經把這一頁用掉了：
+// 兩次給同一個結果，不要說「用過了」。只記在這個 Worker 的記憶體裡一分鐘；找不到就在原頁換一張新的。
+const sent = new Map();
+const cookieOf = (request) => request.headers.get("cookie") || "";
+
+async function consentPage(oauth, request, more = {}, status = 200) {
+  const authRequest = await oauth.parseAuthRequest(request);
+  const d = await oauth.describeConsent(authRequest);
+  const consent = await oauth.beginConsent(authRequest);
+  return html(loginPage({ clientName: d.clientName, clientDomain: d.clientDomain, redirectHost: d.redirectHost, loopback: d.redirectIsLoopback, handle: consent.handle, ...more }), consent.headers, status);
+}
+
+async function finish(oauth, request, env, handle, record) {
+  const approved = await oauth.approveConsent(request, handle, { scope: [SCOPE] });
+  const { redirectTo } = await oauth.completeAuthorization({
+    request: approved.request,
+    userId: "owner",
+    metadata: {},
+    scope: [SCOPE],
+    props: { userId: "owner", pw: await passwordMark(env), record },
+    revokeExistingGrants: true, // 重新連接以這次勾的為準，舊的那條（可能有勾）不留
+  });
+  approved.headers.set("location", redirectTo);
+  return approved.headers;
+}
+
+// 等的是另一次送出的結果：太久沒好就當作沒有，換一張新的
+const soon = (p) => Promise.race([p, sleep(20e3).then(() => { throw new AuthorizationError("invalid_request", { description: "timeout" }); })]);
+
 const authHandler = {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname !== "/authorize") return new Response("tw-swing-lab MCP：連接網址是 /mcp", { status: 404 });
     const oauth = env.OAUTH_PROVIDER;
     try {
       if (request.method === "GET") {
-        const authRequest = await oauth.parseAuthRequest(request);
-        const d = await oauth.describeConsent(authRequest);
-        const consent = await oauth.beginConsent(authRequest);
-        return html(loginPage({ clientName: d.clientName, clientDomain: d.clientDomain, redirectHost: d.redirectHost, loopback: d.redirectIsLoopback, handle: consent.handle }), consent.headers);
+        return await consentPage(oauth, request);
       }
       if (request.method === "POST") {
         const form = await request.formData();
@@ -302,22 +334,27 @@ const authHandler = {
           return html(loginPage({ handle, record, message: "密碼不對，再試一次。" }), new Headers(), 401);
         }
         guard.clear(ip);
-        const approved = await oauth.approveConsent(request, handle, { scope: [SCOPE] });
-        const { redirectTo } = await oauth.completeAuthorization({
-          request: approved.request,
-          userId: "owner",
-          metadata: {},
-          scope: [SCOPE],
-          props: { userId: "owner", pw: await passwordMark(env), record },
-          revokeExistingGrants: true, // 重新連接以這次勾的為準，舊的那條（可能有勾）不留
-        });
-        approved.headers.set("location", redirectTo);
-        return new Response(null, { status: 302, headers: approved.headers });
+        for (const [k, x] of sent) if (Date.now() - x.at > 60e3) sent.delete(k);
+        const cookie = cookieOf(request);
+        let x = sent.get(handle);
+        if (!x || !cookie || x.cookie !== cookie) {
+          x = { cookie, at: Date.now(), done: finish(oauth, request, env, handle, record) };
+          if (cookie) sent.set(handle, x);
+          ctx.waitUntil(x.done.catch(() => {})); // 第二次按下去時，瀏覽器會把第一次斷掉：還是要做完
+        }
+        try {
+          return new Response(null, { status: 302, headers: new Headers(await soon(x.done)) });
+        } catch (error) {
+          if (sent.get(handle) === x) sent.delete(handle);
+          if (!(error instanceof AuthorizationError) || error.redirectTo) throw error;
+          // 過期、用過、換了瀏覽器：網址裡還有這次連接的資料，在原頁換一張新的，不用回 Claude 重來
+          return await consentPage(oauth, new Request(request.url), { record, message: "這一頁過期或用過了，已經換一張新的。再輸入一次密碼，按一次「允許」就好。" }, 400);
+        }
       }
       return new Response(null, { status: 405 });
     } catch (error) {
       if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
-      if (error instanceof AuthorizationError) return html(`<p>${escape(error.description || "這次連接的頁面過期了，回 Claude 重新按一次連接。")}</p>`, new Headers(), 400);
+      if (error instanceof AuthorizationError) return html(`<p>這次連接沒有完成。關掉這一頁，回 Claude 重新按一次連接。</p><p><small>${escape(error.description || "")}</small></p>`, new Headers(), 400);
       throw error;
     }
   },

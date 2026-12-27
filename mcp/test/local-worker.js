@@ -107,6 +107,17 @@ export async function start({ script, password = "alpha-old", details = true, si
   const kv = () => mf.getKVNamespace("OAUTH_KV");
   return {
     world, f, form, connect, rpc, kv,
+    // 照瀏覽器那樣打開登入頁、送出（送到同一個網址）。回傳的 send 可以連送好幾次
+    page: async () => {
+      const reg = await (await f("/oauth/register", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client_name: "c", redirect_uris: ["https://client.example/cb"], token_endpoint_auth_method: "none" }) })).json();
+      const verifier = "b".repeat(64), challenge = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString("base64url");
+      const path = "/authorize?" + new URLSearchParams({ response_type: "code", client_id: reg.client_id, redirect_uri: "https://client.example/cb", code_challenge: challenge, code_challenge_method: "S256", scope: "tsl", state: "s", resource: `${BASE}/mcp` });
+      const read = async (r) => { const html = await r.text(); return { status: r.status, html, handle: html.match(/name="handle" value="([^"]+)"/)?.[1], cookie: r.headers.getSetCookie().map((x) => x.split(";")[0]).join("; "), location: r.headers.get("location") }; };
+      const send = async (p, password = "alpha-old", record = [], cookie = p.cookie) => read(await f(path, form([["decision", "approve"], ["password", password], ["handle", p.handle], ...record.map((x) => ["record", x])], { cookie })));
+      const token = async (location) => (await (await f("/oauth/token", form({ grant_type: "authorization_code", code: new URL(location).searchParams.get("code"), redirect_uri: "https://client.example/cb", client_id: reg.client_id, code_verifier: verifier, resource: `${BASE}/mcp` }))).json());
+      return { ...(await read(await f(path))), send, token };
+    },
     // 在登入頁送一次密碼
     tryLogin: async (password, ip) => { const r = await f("/authorize", form({ decision: "approve", password, handle: "x" }, { "cf-connecting-ip": ip })); await r.text(); return r.status; },
     tools: async (token) => (await body(await rpc(token, "tools/list", {}))).result.tools,
