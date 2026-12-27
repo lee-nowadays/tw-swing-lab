@@ -56,7 +56,7 @@
         <li>用哪些資料、怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和隔日沖一樣。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
         <li>跟隔日沖比，只算兩版都有記到的同一天，從投票版開始那天算起。<template v-if="o.versus">兩版都有買的 {{ o.versus.both }} 天裡，{{ o.versus.same }} 天買同一檔。</template></li>
         <li>{{ o.versus?.judge_on && !versusText(o) ? `${shortDay(o.versus.judge_on)} ` : "滿 12 個月" }}看誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。差得不夠明顯，就算分不出來。</li>
-        <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。</li>
+        <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。照這裡的記法重算 2024 到 2026 年，兩版賺的差不多。</li>
       </ul>
       <ul v-else>
         <li v-if="ended">{{ o.state_text }}</li>
