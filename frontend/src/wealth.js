@@ -99,6 +99,9 @@ export const lineMeans = (max) => (max > 0 ? `押到 ${N(max, 1)}%：大盤跌 3
 // 大到沒有意義的百分比（淨資產快歸零）不寫一長串
 export const pctText = (x, d = 1) => (x == null ? "—" : x > 9.99 ? "超過 999%" : `${N(x * 100, d)}%`);
 
+// 曝險換成看得懂的說法（12/27 找人第一次看，「實際曝險 196%」看不懂）：大盤跌 10%，淨資產少幾 %＝曝險的十分之一
+export const tenth = (ratio) => (ratio == null ? "—" : ratio > 9.99 ? "超過 99%" : `${N(ratio * 10, 1)}%`);
+
 const over = (now, max) => now - max > 0.05, under = (now, min) => min - now > 0.05;
 // 三條風險線。state：over 超過、ok 在線內、unset 不設、wait 還不能比（text 說缺什麼）、na 用不到
 // plan＝照策略訂的（planLines）；set＝你自己改過的，有改就用你的
@@ -119,7 +122,7 @@ export function lines(w, set, plan = {}) {
   const broke = w.net <= 0 && w.exposure > 0;
   const nothing = w.assets > 0 ? "" : "還沒有資產可以比";
   add("exposure_max", "實際曝險上限", max, ratio, debtWait || nothing, broke || (ratio != null && over(ratio, max)),
-    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}，還有 ${moneyIn(w.exposure)} 跟著大盤漲跌，超過${whose("exposure_max")}上限 ${N(max, 1)}%` : `實際曝險是淨資產的 ${pctText(w.ratio)}，超過${whose("exposure_max")}上限 ${N(max, 1)}%`,
+    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}，還有 ${moneyIn(w.exposure)} 跟著大盤漲跌，超過${whose("exposure_max")}上限 ${N(max, 1)}%` : `大盤跌 10%，淨資產大約少 ${tenth(w.ratio)}，超過${whose("exposure_max")}上限 ${N(max / 10, 1)}%`,
     broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}` : pctText(w.ratio));
   add("cash_min", "現金最少占總資產", min, share, wait || nothing, share != null && under(share, min),
     `現金占總資產 ${N(share, 1)}%，低於${whose("cash_min")} ${N(min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);
@@ -189,7 +192,7 @@ export function ruleMatch(holdings, target, flipped = "") {
   const has = (id) => (holdings || []).some((h) => h.stock_id === id && h.shares > 0);
   const base = has("0050"), twice = has("00631L"), mine = [base && "0050", twice && "00631L"].filter(Boolean).join("、");
   if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 換檔規則現在的狀態" };
-  const now = `ETF 換檔規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在拿 ${target}`;
+  const now = `ETF 換檔規則${flipped ? ` ${shortDay(flipped)} 剛換，` : ""}現在只拿 ${target}`;
   if (!base && !twice) return { state: "na", mine, text: "" };
   if (target === "0050") return twice ? { state: "off", mine, text: `${now}，你還有 00631L` } : { state: "ok", mine, text: "" };
   // 規則拿正二、兩檔都有：規則只說拿哪一檔、沒說放多少，不能說一致，也不能說不一致

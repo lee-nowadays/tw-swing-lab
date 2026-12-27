@@ -12,7 +12,7 @@ export const ASK = {
   sell: { name: "賣了", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
   match: { name: "和券商數字不一樣", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
   cash_dividend: { name: "領到配息", which: "哪一檔配的？", amount: "一共領到多少錢" },
-  have: { name: "登記持股", pick: "登記本來就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
+  have: { name: "登記持股", pick: "補記以前買的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
   stock_dividend: { name: "配股", pick: "配到股票", which: "哪一檔配的？", shares: "配到幾股" },
   split: { name: "分割", which: "哪一檔分割？", shares: "分割後一共幾股" },
   transfer_in: { name: "轉入", pick: "從別家券商轉入", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },
@@ -103,7 +103,7 @@ export function records(rows, logs, trades) {
     const rest = trades.some((t) => t.stock_id === h.stock_id && !listed.has(t.id) && dayOf(t.bought_on) === dayOf(h.bought_on));
     const all = entries.length ? entries.filter((e) => e.kind !== "sell")
       : [{ id: 0, kind: "first", date: h.bought_on, shares: h.shares, price: h.cost, after_shares: h.shares, after_cost: h.cost }];
-    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "賣出後剩下" : KIND_NAME[e.kind] }));
+    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "原本就有，賣剩" : KIND_NAME[e.kind] }));
   });
   const sales = trades.map((t) => ({ key: `t${t.id}`, id: t.id, kind: "sell", name: KIND_NAME.sell, date: t.sold_on, t, h: rows.find((h) => h.stock_id === t.stock_id) || t }));
   return [...list, ...sales].sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || b.id - a.id);
@@ -114,7 +114,13 @@ export function records(rows, logs, trades) {
 const LOTS = ["buy", "open", "first", "transfer_in"], BREAKS = ["sell", "split", "stock_dividend", "match", "cost_adjust"];
 export function lotRows(h, list, discount) {
   const mine = list.filter((x) => LOTS.includes(x.kind)), rest = list.filter((x) => !LOTS.includes(x.kind));
+  // 只有一筆、後來賣掉一些：剩下的就是這一筆，均價不會因為賣出改變
+  const lone = mine.length === 1 && !h.split && h.cost != null && rest.every((y) => ["sell", "cash_dividend"].includes(y.kind));
   const rows = mine.map((x) => {
+    if (lone) {
+      const a = amounts(h, discount), cut = Number(x.shares) !== Number(h.shares);
+      return { x, name: cut ? "賣剩的" : x.kind === "buy" ? "" : x.name, day: day(x.date), shares: money(h.shares), price: x.price == null ? "—" : price(x.price), pnl: a.pnl, ret: a.ret };
+    }
     const later = rest.some((y) => BREAKS.includes(y.kind) && (["open", "first"].includes(x.kind) || dayOf(y.date) >= dayOf(x.date)));
     const price1 = x.price == null ? null : Number(x.price) + (x.kind === "buy" ? (Number(x.fee) || 0) / x.shares : 0);
     const a = later || h.split || price1 == null ? { pnl: null, ret: null } : amounts({ stock_id: h.stock_id, shares: x.shares, cost: price1, close: h.close }, discount);
@@ -135,7 +141,7 @@ export function logLine(x, inStock = false) {
   const paid = x.kind === "buy" ? "成交價" : "均價";
   const sub = `${day(x.date)}${x.price != null && x.kind !== "cost_adjust" ? `　${paid} ${price(x.price)}`
     : x.price == null && ["first", "open", "transfer_in"].includes(x.kind) ? "　沒填均價" : ""}`;
-  return { lab: "", right, cls: "", sub, after: inStock ? `記完均價 ${costText({ cost: x.after_cost })}` : "" };
+  return { lab: "", right, cls: "", sub, after: "" };
 }
 
 // 清單的一列

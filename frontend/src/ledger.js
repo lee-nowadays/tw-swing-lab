@@ -3,7 +3,7 @@
 import { FEE_RATE, MIN_FEE_LOT, MIN_FEE_ODD, taxRate } from "./fees.js";
 import { isUs, sharesText } from "./holdings.js";
 
-export const KIND_NAME = { first: "登記", open: "原本登記", buy: "買進", transfer_in: "轉入", cost_adjust: "改均價", match: "照券商改",
+export const KIND_NAME = { first: "原本就有", open: "原本就有", buy: "買進", transfer_in: "轉入", cost_adjust: "改均價", match: "照券商改",
   stock_dividend: "配股", split: "分割", cash_dividend: "配息", sell: "賣出" };
 const PRICED = ["open", "buy", "transfer_in"];
 const ADDS = [...PRICED, "stock_dividend", "split"];

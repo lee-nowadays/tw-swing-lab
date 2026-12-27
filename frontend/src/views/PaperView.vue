@@ -33,7 +33,7 @@
           <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
           <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
         </div>
-        <p>{{ d.config.start_on ? "交易日 18:30 更新後，這裡會有每個帳戶的賺賠" : "交易日 18:30 排單，隔天開盤成交後，這裡會有每個帳戶的賺賠" }}</p>
+        <table class="stbl"><tbody><tr v-for="a in statusRows" :key="a.id"><td>{{ a.name }}</td><td class="muted">還沒開始</td></tr></tbody></table>
       </template>
       <template v-else>
         <div class="top">

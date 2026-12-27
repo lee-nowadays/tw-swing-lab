@@ -4,7 +4,7 @@
   <!-- 照他的券商 App：右上股數和均價、一行總賺賠、幾格金額（使用者 12/27） -->
   <div class="sum">
     <p class="num"><span>{{ sharesText(h.shares) }}</span><span>均價 {{ costText(h) }}</span></p>
-    <p class="total"><span>賺賠</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
+    <p class="total"><span>扣費後賺賠</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
     <dl class="cells">
       <div><dt>市值</dt><dd class="num">{{ a.value == null ? "—" : moneyIn(a.value, us ? a.m : "") }}</dd></div>
       <div><dt>成本</dt><dd class="num">{{ a.costAmt == null ? "—" : moneyIn(a.costAmt, us ? a.m : "") }}</dd></div>
@@ -41,7 +41,7 @@
 
   <div class="line">
     <RouterLink :to="stockLink(h.stock_id)" class="grow"><Icon name="chart" /> 看走勢</RouterLink>
-    <NButton text class="quiet" @click="$emit('remove', h)">登記錯了，移出這檔</NButton>
+    <NButton text class="quiet" @click="$emit('remove', h)">刪除這檔</NButton>
   </div>
 </template>
 

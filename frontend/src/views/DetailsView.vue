@@ -5,7 +5,7 @@
   <div v-else-if="error" class="card error">讀不到資料：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
     <!-- 打開先看到規則和一直拿 0050 的數字；點一組，走勢在那一列下面打開（以前出現在畫面外，像沒反應） -->
-    <section v-if="!market.us" class="ports">
+    <section v-if="!market.us && ports.length" class="ports">
       <h2>規則和一直拿 0050 比</h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 後</span><span class="r">最慘跌幅</span></div>
@@ -60,7 +60,7 @@
       </details>
     </section>
 
-    <section class="rules">
+    <section v-if="market.us || etfText || liveNames.length || paperPats.length" class="rules">
       <h2>現在用的規則</h2>
       <div class="card rules-list">
         <div v-if="!market.us && d.etf_rule"><span class="chip">台股 ETF</span>{{ etfText }}</div>
@@ -110,7 +110,7 @@
       </template>
     </section>
 
-    <section v-if="!market.us" class="pats">
+    <section v-if="!market.us && (Object.keys(shownPatterns).length || research.length)" class="pats">
       <h2>台股個股型態回測</h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 起重跑</span><span class="r">2022 後最慘</span></div>
@@ -135,7 +135,7 @@
     </section>
     <!-- 你不在時兩位代定的研究設定。1 月才上線的、GitHub 書籤、股息修正版、歷史價格、QQQ 有沒有照做不列在網站上，全文在 docs/decided-settings.md -->
     <details v-if="!market.us && otherDecisions.length" class="card decide-all">
-      <summary class="muted">兩位 AI 審查角色代定的研究設定（{{ otherDecisions.length }} 項，只用在模擬）</summary>
+      <summary class="muted">模擬帳戶用的設定（{{ otherDecisions.length }} 項）</summary>
       <dl>
         <template v-for="x in otherDecisions" :key="x.key">
           <dt>{{ x.title }} <span class="chip">{{ x.label }}</span></dt>

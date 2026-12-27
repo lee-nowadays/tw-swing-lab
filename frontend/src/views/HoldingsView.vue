@@ -13,7 +13,7 @@
           <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
               <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值{{ closeDays(here) ? `　${closeDays(here)} 收盤` : "" }}</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
-              <div class="stat"><i>賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
+              <div class="stat"><i>扣費後賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
             </div>
@@ -59,7 +59,7 @@
                 <span v-if="h.split" class="old warn">{{ splitShort(h) }}</span>
                 <span v-else-if="olds.has(h.id)" class="old muted">{{ oldText(h) }}</span>
               </button>
-              <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記</button>
+              <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記帳</button>
             </div>
           </section>
           <details class="foot how"><summary>賺賠怎麼算的</summary>{{ market.us ? "賺賠是美元，沒算匯率，也沒扣賣出的手續費。" : `賺賠已扣賣出的手續費（${discountZhe(settings.fee_discount || 1)} 折）和稅。` }}</details>

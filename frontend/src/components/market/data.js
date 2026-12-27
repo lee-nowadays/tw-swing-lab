@@ -100,7 +100,6 @@ export function toggleWatch(id) {
   return save(edit(watch.name, (l) => [{ ...l, ids: [...l.ids.filter((x) => x !== id), ...(add ? [id] : [])] }]));
 }
 // 這檔在哪幾組
-export const groupsOf = (id) => watch.lists.filter((l) => l.ids.includes(id)).map((l) => l.name);
 export async function addList(name) {
   const n = String(name || "").trim();
   if (!n) return;

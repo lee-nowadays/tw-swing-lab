@@ -6,8 +6,8 @@
     <TabBar :value="tab" :tabs="tabs" aria-label="美股市場分頁" @update:value="go" />
     <header class="head">
       <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
-      <NButton v-if="tab !== 'about' && tab !== 'etf'" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
       <p class="muted">{{ md(D.date) }} 收盤</p>
+      <NButton v-if="tab !== 'about' && tab !== 'etf'" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
     </header>
     <UsStale :date="D.date" :fresh="D.fresh" />
 
@@ -37,7 +37,7 @@
           <Legend :items="[['20 日', 'var(--c1)'], ['50 日', 'var(--c2)'], ['200 日', 'var(--c5)']]" />
           <LineBars :dates="D.dates" :lo="0" :hi="100" :yfmt="pctAxis" :tfmt="pct0"
             :series="[{ n: '站上 20 日', c: 'var(--c1)', v: B.above20, sw: 1.5 }, { n: '站上 50 日', c: 'var(--c2)', v: B.above50 }, { n: '站上 200 日', c: 'var(--c5)', v: B.above200 }]" /></div>
-        <div class="card"><h3>類股強弱：站上 50 日線的比例</h3>
+        <div class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3>
           <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
       </div>
       <div v-if="D.adr.length" class="card"><h3>台灣公司的 ADR</h3>
@@ -77,7 +77,7 @@
         <p class="why">每格兩個數字：左邊是類股 ETF（大公司占得多），右邊是一般成分股（中位數）。</p>
         <p class="why">兩邊差很多，代表是少數大公司在動。5 日以上含股息。點欄位名稱排序，點類股看裡面的股票。</p>
         <SortTable :cols="secCols" :rows="D.sectors" :sort="2" /></div>
-      <div class="card"><h3>類股熱圖</h3><HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
+      <div class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3><HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
 
     <section v-if="tab === 'mv'">
@@ -195,7 +195,7 @@ const twTime = (s) => (s ? new Date(s).toLocaleString("sv-SE", { timeZone: "Asia
 
 const upDown = (v) => (v >= 0 ? "var(--up)" : "var(--down)");
 const pctAxis = (v) => `${v}%`.replace("-", "−"), pct0 = (v) => `${N(v, 0)}%`, absAxis = (v) => N(Math.abs(v), 0);
-const two = (k, d = 1) => (v, x) => [[S(x[k][0], d), cls(x[k][0])], [S(x[k][1], d), cls(x[k][1])]];
+const two = (k, d = 1) => (v, x) => [[S(x[k][0], d), cls(x[k][0])], ...(explain.on ? [[S(x[k][1], d), cls(x[k][1])]] : [])];
 const secCols = [
   { h: "類股", l: 1, g: (x) => x.ind, to: (x) => ({ path: "/us/screen", query: { ind: x.ind } }) },
   { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },

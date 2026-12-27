@@ -13,7 +13,7 @@
       <NButton type="primary" block attr-type="submit" :loading="busy">存</NButton>
       <div class="line">
         <!-- 原本登記的那筆不能單獨刪，要整檔移出 -->
-        <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">登記錯了，移出這檔</NButton>
+        <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">刪除這檔</NButton>
         <NButton v-else text class="quiet grow" @click="del">刪掉這筆</NButton>
         <NButton text type="primary" @click="$emit('close')">取消</NButton>
       </div>

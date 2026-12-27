@@ -12,7 +12,6 @@ export function setMarket(m) {
 }
 
 export const MARKETS = [["tw", "台股"], ["us", "美股"]];
-export const moneyNote = (m) => (m === "us" ? "金額是美元 US$" : "金額是新台幣 NT$");
 export const marketOf = (h) => (h?.market === "us" || isUs(h?.stock_id) ? "us" : "tw");
 export const only = (list, m) => (list || []).filter((h) => marketOf(h) === m);
 

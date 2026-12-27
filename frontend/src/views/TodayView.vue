@@ -40,7 +40,7 @@
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
     <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
-    <div class="card rules row2"><strong>ETF 換檔規則</strong><b>{{ ruleShort }}</b></div>
+    <div v-if="!otherTodos.some((x) => x.key === 'rule-off')" class="card rules row2"><strong>ETF 換檔規則</strong><b>{{ ruleShort }}</b></div>
     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
@@ -58,7 +58,7 @@
 
     <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
     <details class="card more">
-      <summary>更多</summary>
+      <summary>更多：本金、手續費折扣、市場狀態</summary>
     <!-- 你登記的持股：規則現在的狀態（只是資訊；美股在 UsToday，都不出賣出卡） -->
     <template v-if="holdingRules.length">
       <h2>你登記的持股</h2>

@@ -1,7 +1,7 @@
 <template>
   <section v-if="job" class="card say" aria-labelledby="say-title">
     <h2 id="say-title">{{ job.undo ? "要復原這一筆嗎？" : "用講的這些，要寫進去嗎？" }}</h2>
-    <p class="muted">{{ minutes }} 分鐘內有效，不是你講的就按「不要」</p>
+    <p class="muted">{{ minutes }} 分鐘內有效</p>
     <ul>
       <li v-for="(x, i) in job.changes" :key="i">
         <strong>{{ x.what }}</strong>

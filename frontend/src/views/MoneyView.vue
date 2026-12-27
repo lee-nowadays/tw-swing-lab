@@ -9,12 +9,12 @@
   <div v-else class="mk wealth">
     <!-- 摘要：照他的券商 App 排，一個大數字、下面幾格。信貸是一格，不寫成「扣掉信貸多少」（使用者 12/27） -->
     <section class="card" aria-label="淨資產">
-      <div class="rowhead"><h2>淨資產{{ partial ? `（還沒填${partial}）` : "" }}</h2><span v-if="asOf" class="muted num">{{ asOf }}</span></div>
+      <div class="rowhead"><h2>{{ blank ? "股票市值" : `淨資產${partial ? `（還沒填${partial}）` : ""}` }}</h2><span v-if="asOf" class="muted num">{{ asOf }}</span></div>
       <p class="money-big">{{ minus(w.net) }}<span class="cur">NT$</span>{{ money(Math.abs(w.net)) }}</p>
       <div v-if="alloc.length" class="stack" aria-hidden="true"><i v-for="p in alloc" :key="p.key" :class="p.key" :style="{ width: `${p.width}%` }" /></div>
-      <dl class="boxes" :class="{ four: boxes.length === 4 }">
-        <div v-for="b in boxes" :key="b.key"><dt><i :class="b.key" aria-hidden="true" />{{ b.name }}<span v-if="b.pct != null" class="num">{{ `\u00a0${b.pct}%` }}</span></dt><dd class="num">{{ b.text }}</dd></div>
-      </dl>
+      <table v-if="!blank" class="sumup">
+        <tbody><tr v-for="b in boxes" :key="b.key" :class="b.key"><td><i :class="b.key" aria-hidden="true" />{{ b.name }}</td><td class="num">{{ b.pct == null ? "" : `${b.pct}%` }}</td><td class="num"><b>{{ b.text }}</b></td></tr></tbody>
+      </table>
       <p v-if="missing" class="warn small">{{ missing }}。</p>
     </section>
 
@@ -29,13 +29,14 @@
     <section class="card">
       <h2>風險線（暫定）</h2>
       <table class="risk">
-        <thead><tr><th /><th>現在</th><th>標準</th></tr></thead>
+        <thead><tr><th /><th>現在</th><th>要在</th></tr></thead>
         <tbody>
-          <tr v-for="l in shownLines" :key="l.key"><td>{{ NAME[l.key] }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : l.nowText }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
-          <tr><td>ETF 換檔規則</td><td class="num" :class="{ warn: rule.state === 'off' }"><b>{{ rule.mine || "沒有登記" }}</b></td><td class="num">{{ target ? `拿 ${target}` : "讀不到" }}</td></tr>
+          <tr v-for="l in shownLines" :key="l.key"><td>{{ NAME[l.key] }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : nowOf(l) }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
+          <tr><td>ETF 換檔規則</td><td class="num" :class="{ warn: rule.state === 'off' }"><b>{{ rule.mine ? `你有 ${rule.mine}` : "你都沒有" }}</b></td><td class="num">{{ target ? `只拿 ${target}` : "讀不到" }}</td></tr>
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
+        <p v-if="w.ratio != null">「大盤跌 10%，淨資產少幾 %」就是實際曝險的十分之一，你現在的實際曝險是 {{ pctText(w.ratio) }}。</p>
         <p>實際曝險＝股票市值（正二算 2 倍）除以淨資產{{ levered.length ? `，${levered.join("、")}` : "" }}。借來的錢也算在現金裡，付信貸沒算生活費。拿來對照，不是叫你買賣；在線內也不代表安全。</p>
         <template v-for="l in checks" :key="l.key">
           <h4>{{ l.name }}{{ l.mine && plan[l.key] ? `（照策略是 ${plan[l.key]}${l.key === "months_min" ? " 個月" : "%"}）` : "" }}</h4>
@@ -58,7 +59,7 @@
         <button v-for="(c, i) in data.cash || []" :key="i" type="button" class="line cash" :aria-label="`改 ${c.bank}`" @click="open('cash', i)">
           <span>{{ c.bank }}</span><span class="num" :class="isOld(c, today) ? 'warn' : 'muted'">{{ shortDay(c.on) }}</span><b class="num">{{ c.ccy === "USD" ? moneyIn(c.amount, "US$") : money(c.amount) }}</b>
         </button>
-        <div class="acts"><NButton @click="open('cash')">加一筆現金</NButton><NButton v-if="!data.cash" quaternary :disabled="busy" @click="none('cash')">沒有現金</NButton></div>
+        <div class="acts"><NButton @click="open('cash')">加一筆現金</NButton><NButton v-if="!data.cash" quaternary :disabled="busy" @click="none('cash')">我沒有現金</NButton></div>
       </section>
       <section class="card book">
         <div class="rowhead"><h2>信貸</h2><b v-if="data.loans" class="num">{{ moneyIn(w.debt) }}</b></div>
@@ -69,7 +70,7 @@
           </button>
           <div v-if="data.loans.length > 1" class="line loan sum"><span>合計</span><b class="num">{{ money(w.debt) }}</b><span class="num">{{ w.monthly ? money(w.monthly) : "—" }}</span><span /><span /></div>
         </template>
-        <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" quaternary :disabled="busy" @click="none('loans')">沒有信貸</NButton></div>
+        <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" quaternary :disabled="busy" @click="none('loans')">我沒有信貸</NButton></div>
       </section>
     </div>
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
@@ -78,8 +79,8 @@
     <section v-if="w.items.length" class="card">
       <h2>如果大盤下跌</h2>
       <table>
-        <thead><tr><th>大盤跌</th><th>大約少</th><th>淨資產剩</th></tr></thead>
-        <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ c.loss < 0 ? "多 " : "" }}{{ moneyIn(Math.abs(c.loss)) }}</td><td class="num" :class="{ warn: w.filled && c.left < 0 }">{{ w.filled ? `${minus(c.left)}${moneyIn(Math.abs(c.left))}` : "—" }}</td></tr></tbody>
+        <thead><tr><th>大盤跌</th><th>大約少</th><th v-if="w.filled">淨資產剩</th></tr></thead>
+        <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ c.loss < 0 ? "多 " : "" }}{{ moneyIn(Math.abs(c.loss)) }}</td><td v-if="w.filled" class="num" :class="{ warn: c.left < 0 }">{{ minus(c.left) }}{{ moneyIn(Math.abs(c.left)) }}</td></tr></tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary><p>台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。槓桿 ETF 直接乘倍數：一路跌會比這裡少一點，來回震盪可能比這裡多。</p></details>
     </section>
@@ -115,7 +116,7 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, crash, isOld, lineMeans, lines, missingText, monthText, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, warnings, wealth } from "../wealth.js";
+import { DROPS, crash, isOld, lineMeans, lines, missingText, monthText, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, tenth, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
@@ -166,6 +167,7 @@ async function drop(day) {
 const target = computed(() => now.value?.core?.target ?? now.value?.detail?.etf_target ?? null);
 const w = computed(() => wealth(holdings.value, data.value)), alloc = computed(() => parts(w.value)), missing = computed(() => missingText(w.value));
 const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKnown && "信貸"].filter(Boolean).join("和"));
+const blank = computed(() => !w.value.cashKnown && !w.value.loansKnown); // 現金和信貸都還沒填：這個數字只是股票，不叫淨資產
 const plan = computed(() => planLines(target.value, flip.value, w.value.owes)), checks = computed(() => lines(w.value, data.value.lines, plan.value)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
 const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
 const rule = computed(() => ruleMatch(holdings.value, target.value, flip.value ? now.value.date : ""));
@@ -175,17 +177,19 @@ const stale = computed(() => staleText(data.value, today));
 const levered = computed(() => [...new Map(w.value.items.filter((x) => x.lev !== 1).map((x) => [x.id, x.lev]))].map(([id, l]) => `${id} 算 ${l < 0 ? `反向 ${-l}` : l} 倍`));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
 const asOf = computed(() => [closeDays(holdings.value) && `${closeDays(holdings.value)} 收盤`, usesFx.value && `1 美元 ${w.value.rate.toFixed(2)}`].filter(Boolean).join("，"));
-// 摘要的幾格：台股、美股（有才放）、現金、信貸。百分比是占資產多少，信貸不是資產所以沒有
+// 摘要：台股、美股（有才放）、現金，合計，再減信貸。照順序加減就是上面的淨資產，百分比也看得出是占哪個數字
 const boxes = computed(() => {
   const x = w.value, pct = Object.fromEntries(alloc.value.map((p) => [p.key, p.pct]));
   return [["tw", "台股", x.tw, true], ["us", "美股", x.us, true], ["cash", "現金", x.cash, x.cashKnown], ["debt", "信貸", -x.debt, x.loansKnown]]
     .filter(([key, , v]) => key !== "us" || v > 0)
-    .map(([key, name, v, known]) => ({ key, name, pct: pct[key], text: known ? `${minus(v)}${money(Math.abs(v))}` : "還沒填" }));
+    .flatMap(([key, name, v, known]) => [...(key === "debt" ? [{ key: "all", name: "合計", pct: x.assets > 0 ? 100 : null, text: money(x.assets) }] : []),
+      { key, name, pct: pct[key], text: known ? `${minus(v)}${money(Math.abs(v))}` : "還沒填" }]);
 });
 // 風險線那張表：沒訂的那條不列；你改過的寫出來
-const NAME = { exposure_max: "實際曝險", cash_min: "現金占總資產", months_min: "現金夠付信貸" };
-const shownLines = computed(() => checks.value.filter((l) => l.state !== "unset"));
-const limitText = (l) => (l.limit == null ? "—" : `${Number(Number(l.limit).toFixed(1))}${l.key === "months_min" ? " 個月以上" : l.key === "cash_min" ? "% 以上" : "% 以下"}${l.mine ? "（你改的）" : ""}`);
+const NAME = { exposure_max: "大盤跌 10%，淨資產少", cash_min: "現金占總資產", months_min: "現金夠付信貸" };
+const shownLines = computed(() => checks.value.filter((l) => l.state !== "unset" && !(blank.value && l.wait)));
+const nowOf = (l) => (l.key === "exposure_max" && w.value.ratio != null ? tenth(w.value.ratio) : l.nowText);
+const limitText = (l) => (l.limit == null ? "—" : `${Number((l.key === "exposure_max" ? l.limit / 10 : Number(l.limit)).toFixed(1))}${l.key === "months_min" ? " 個月以上" : l.key === "cash_min" ? "% 以上" : "% 以下"}${l.mine ? "（你改的）" : ""}`);
 const minus = (x) => (x < 0 ? "−" : "");
 
 // ── 存 ──────────────
@@ -264,15 +268,11 @@ trackEditing(() => !!edit.value || (!!data.value && changed.value));
 .stack { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
 .stack i { display: block; height: 100%; min-width: 2px; }
 i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { background: var(--c3); }
-/* 摘要那幾格 */
-.boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.boxes.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.boxes > div { padding: 10px; border-radius: var(--r-inner); background: var(--card-2); min-width: 0; }
-.boxes dt { color: var(--muted); font-size: var(--fs-small); line-height: 18px; white-space: nowrap; }
-.boxes dt i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
-.boxes dt i.debt { display: none; }
-.boxes dd { margin: 2px 0 0; font-weight: 600; font-size: 1rem; line-height: 22px; white-space: nowrap; }
-@media (max-width: 374px) { .boxes > div { padding: 8px; } .boxes dd { font-size: var(--fs-small); } }
+/* 摘要那幾列 */
+.wealth .sumup td { padding-block: 7px; border: 0; }
+.wealth .sumup .all td { border-top: 1px solid var(--line); }
+.sumup i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
+.sumup b { font-weight: 600; font-size: 1rem; }
 /* 一筆一列，欄位名稱只在最上面寫一次 */
 .book { gap: 0; }
 .book .rowhead { padding-bottom: 10px; }

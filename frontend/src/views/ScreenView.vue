@@ -38,14 +38,14 @@
       <SortTable v-else :key="preset + view" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && cols[sortCol]?.k === current.sort" :limit="100" :remember="preset + view" sticky :compact="phone && !allCols"
         :row-key="(r) => r.id" />
       <p v-if="view === 'flow' && instLag(fresh, S0.date)" class="muted small">{{ instLag(fresh, S0.date) }}</p>
-      <p v-if="view === 'cr' && S0.credit_date" class="muted small">信用資料是 {{ S0.credit_date }} 的。</p>
+      <p v-if="view === 'cr' && S0.credit_date" class="muted small">融資券是 {{ S0.credit_date }} 的。</p>
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']">
       <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距一年高點、均線都用還原權值的價格；距一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
-      信用欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
+      融資券欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
     </Terms>
   </div>
 </template>
@@ -104,7 +104,7 @@ const caveat = computed(() => {
   }
   return p.rev || view.value === "rev" ? revenueCaveat(s.rev_coverage, s.rev_month, !!p.rev) : "";
 });
-const views = [["px", "價量"], ["flow", "法人"], ["cr", "信用"], ["rev", "營收"]];
+const views = [["px", "價量"], ["flow", "法人"], ["cr", "融資券"], ["rev", "營收"]];
 const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
 function setQ(x) {
   const next = { ...route.query, ...x };

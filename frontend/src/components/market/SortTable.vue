@@ -58,7 +58,8 @@ if (props.remember) {
   watch([n, key, dir], () => history.replaceState({ ...history.state, table: { id: props.remember, n: n.value, key: key.value, dir: dir.value } }, ""));
 }
 const sorted = computed(() => (key.value == null ? props.rows : sortRows(props.rows, props.cols[key.value], dir.value)));
-const shown = computed(() => (props.limit ? sorted.value.slice(0, n.value) : sorted.value));
+// 只差三列以內就直接全部列出來，不用再按一次
+const shown = computed(() => (props.limit && sorted.value.length > n.value + 3 ? sorted.value.slice(0, n.value) : sorted.value));
 function sortBy(shownIdx) {
   const i = props.cols.indexOf(shownCols.value[shownIdx]);
   if (props.cols[i].l && !props.cols[i].s) return;

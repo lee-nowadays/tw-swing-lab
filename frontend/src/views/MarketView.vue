@@ -6,9 +6,9 @@
     <TabBar :value="tab" :tabs="tabs" aria-label="儀表板分頁" @update:value="go" />
     <header class="head">
       <h1>{{ tab === "ov" ? headline : tabs.find((t) => t[0] === tab)[1] }}</h1>
-      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
       <p class="muted">{{ md(D.date) }} 收盤
         <template v-if="D.us">・美股 {{ D.us.date }} 收盤</template></p>
+      <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
     </header>
     <StaleNote :date="D.date" what="市場資料" />
     <!-- 今天卡（審查 M1）：今天有沒有要你看的事，點了到「今天要做的事」。網站不對你的真錢出買賣建議，這裡不會有買賣。 -->
@@ -26,10 +26,10 @@
         <div class="tile"><div class="k">加權指數</div><div class="v" :class="cls(tchg)">{{ N(tx.at(-1), 0) }}</div>
           <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・離 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%</div></div>
         <div class="tile"><div class="k">普通股成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
-          <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</div></div>
+          <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍<template v-if="last(D.turnover.tsmc_share) != null">・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</template></div></div>
         <div class="tile"><div class="k">外資 / 投信（億元）</div>
-          <div class="v"><span :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 0) }}</span> / <span :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 0) }}</span></div>
-          <div class="d">自營商 <span :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 0) }}</span><template v-if="F.foreign.at(-1) == null">・今天的還沒收齊</template></div></div>
+          <div class="v"><span :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }}</span> / <span :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }}</span></div>
+          <div class="d">自營商 <span :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }}</span><template v-if="F.foreign.at(-1) == null">・今天的還沒收齊</template></div></div>
         <div class="tile more"><div class="k">上漲 / 下跌家數</div>
           <div class="v"><span class="pos">{{ N(B.adv.at(-1), 0) }}</span> / <span class="neg">{{ N(B.dec.at(-1), 0) }}</span></div>
           <div class="d">上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%・漲停 {{ N(B.limit_up.at(-1), 0) }} 家</div></div>
@@ -38,16 +38,16 @@
         <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div>
           <div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
       </div>
-      <div class="card"><h3>加權指數 vs 一般股票</h3>
+      <div class="card"><h3>大盤和一般股票誰漲得多</h3>
         <template v-if="EV">
           <NTabs v-model:value="evDays" type="segment" size="small" class="opts">
             <NTab v-for="o in evOpts" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab>
           </NTabs>
           <p class="why">一般股票＝{{ md(EV.start) }} 那天就已上市、之前 20 天日均成交值 {{ N(D.eq_vs_index.min_turnover / 1e4, 0) }} 萬以上的 {{ N(EV.n, 0) }} 檔普通股，每檔各自從那天抱到現在的報酬取中位數；等權平均＝每檔放一樣多的錢。一般股票的線比加權低很多，代表指數是少數大型股撐起來的；兩條線差不多，就是大家一起漲跌。{{ md(EV.start) }}＝100。</p>
-          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票（中位數）', 'var(--c2)'], ['等權平均', 'var(--c5)', true]]" />
+          <Legend :items="[['加權指數', 'var(--c1)'], ['一般股票', 'var(--c2)'], ...(explain.on ? [['等權平均', 'var(--c5)', true]] : [])]" />
           <LineBars :dates="EV.dates" :height="260" :refs="[100]" :tfmt="(v) => `${N(v - 100, 1)}%`"
-            :series="[{ n: '加權指數', c: 'var(--c1)', v: EV.taiex }, { n: '一般股票（中位數）', c: 'var(--c2)', v: EV.median }, { n: '等權平均', c: 'var(--c5)', v: EV.mean, sw: 1.5, dash: '4 3' }]" />
-          <p class="muted small">{{ evOpts.find((o) => o[0] === evDays)[1] }}：加權 <span :class="cls(last(EV.taiex) - 100)">{{ S(last(EV.taiex) - 100, 1) }}%</span>、一般股票 <span :class="cls(last(EV.median) - 100)">{{ S(last(EV.median) - 100, 1) }}%</span>、等權平均 <span :class="cls(last(EV.mean) - 100)">{{ S(last(EV.mean) - 100, 1) }}%</span></p>
+            :series="[{ n: '加權指數', c: 'var(--c1)', v: EV.taiex }, { n: '一般股票', c: 'var(--c2)', v: EV.median }, ...(explain.on ? [{ n: '等權平均', c: 'var(--c5)', v: EV.mean, sw: 1.5, dash: '4 3' }] : [])]" />
+          <p class="muted small">{{ evOpts.find((o) => o[0] === evDays)[1] }}：加權 <span :class="cls(last(EV.taiex) - 100)">{{ S(last(EV.taiex) - 100, 1) }}%</span>、一般股票 <span :class="cls(last(EV.median) - 100)">{{ S(last(EV.median) - 100, 1) }}%</span><template v-if="explain.on">、等權平均 <span :class="cls(last(EV.mean) - 100)">{{ S(last(EV.mean) - 100, 1) }}%</span></template></p>
         </template>
         <template v-else>
           <p class="why">一般股票的線換了算法（原本的算法會把一般股票算得太差），下一次每天更新後才會出現。一年前＝100。</p>
@@ -60,7 +60,7 @@
           <Legend :items="[['20 日', 'var(--c1)'], ['50 日', 'var(--c2)'], ['200 日', 'var(--c5)']]" />
           <LineBars :dates="D.dates" :lo="0" :hi="100" :yfmt="pctAxis" :tfmt="pct0"
             :series="[{ n: '站上 20 日', c: 'var(--c1)', v: B.above20, sw: 1.5 }, { n: '站上 50 日', c: 'var(--c2)', v: B.above50 }, { n: '站上 200 日', c: 'var(--c5)', v: B.above200 }]" /></div>
-        <div class="card"><h3>類股強弱：站上 50 日線的比例</h3>
+        <div class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3>
           <p class="why">近 {{ D.sector_heat.dates.length }} 天，成交比重前 14 個類股。</p>
           <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" :limit="14" /></div>
       </div>
@@ -101,20 +101,20 @@
       <div v-if="D.indices && D.indices.length" class="card"><h3>證交所類股指數</h3>
         <p class="why">官方類股指數（上市）。5 日、20 日要等資料存滿才有。</p>
         <SortTable :cols="idxCols" :rows="D.indices" :sort="2" :limit="12" unit="類" /></div>
-      <div class="card"><h3>類股表</h3>
-        <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「vs 20 日」大於 1 是資金正在流進來。點欄位名稱排序。</p>
+      <div class="card"><h3>錢集中在哪些類股</h3>
+        <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「是平常幾倍」（跟近 20 日比）大於 1 是資金正在流進來。點欄位名稱排序。</p>
         <SortTable :cols="secCols" :rows="D.sectors" :sort="1" :limit="12" unit="類" /></div>
-      <div class="card"><h3>全部類股熱圖</h3>
+      <div class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3>
         <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
 
     <!-- 三大法人 -->
     <section v-if="tab === 'fl'">
-      <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(fullCoverage(F.coverage, fullIdx), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段數字偏小。</p>
+      <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(fullCoverage(F.coverage, fullIdx), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段不能比。</p>
       <p v-if="flowGapText(D.dates, F.foreign)" class="stale-line">{{ flowGapText(D.dates, F.foreign) }}</p>
       <div class="tiles">
         <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }} 億</div>
-          <div class="d">占成交值 {{ S(F.foreign_pct_turnover.at(-1), 2) }}%</div></div>
+          <div class="d more">占成交值 {{ S(F.foreign_pct_turnover.at(-1), 2) }}%</div></div>
         <div class="tile"><div class="k">外資 近 5 日</div><div class="v" :class="cls(sum5(F.foreign))">{{ S(sum5(F.foreign), 0) }} 億</div></div>
         <div class="tile"><div class="k">投信 今天</div><div class="v" :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }} 億</div></div>
         <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }} 億</div></div>
@@ -327,7 +327,7 @@ import StaleNote from "../components/StaleNote.vue";
 
 const route = useRoute();
 const router = useRouter();
-const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "異常個股"], ["rev", "月營收"], ["us", "隔夜美股"], ["about", "說明"]];
+const tabs = [["ov", "總覽"], ["br", "市場寬度"], ["sec", "類股"], ["fl", "三大法人"], ["ch", "籌碼"], ["mv", "排行"], ["rev", "月營收"], ["us", "隔夜美股"], ["about", "說明"]];
 const tab = computed(() => (tabs.some((t) => t[0] === route.query.tab) ? route.query.tab : "ov"));
 const go = (t) => router.replace({ query: t === "ov" ? {} : { tab: t } });
 
@@ -397,7 +397,7 @@ const headline = computed(() => {
   const move = `加權指數${up ? "漲" : "跌"} ${N(Math.abs(tchg.value), 1)}%`;
   const share = `${N(a50, 0)}% 的股票站上 50 日線`;
   if (a50 < 20) return `${move}，${up ? "但" : ""}只有 ${share}，多數股票還在空頭裡`;
-  if (a50 < 50) return `${move}，${up ? "但" : ""}只有 ${share}，不到一半`;
+  if (a50 < 50) return `${move}，${up ? "但" : ""}只有 ${share}`;
   return `${move}，${up ? "" : "但"}${share}，多數股票偏強`;
 });
 const leaderMix = computed(() => Object.entries(D.value.leaders.mix).slice(0, 5).map(([k, v]) => `${k} ${v}`).join("、"));
@@ -424,11 +424,12 @@ const pctAxis = (v) => `${v}%`.replace("-", "−");
 const pct0 = (v) => `${N(v, 0)}%`;
 const absAxis = (v) => N(Math.abs(v), 0);
 
-const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], [S(x[k][1], 1), cls(x[k][1])]];
+// 平常只放中位數；看更多數字時才加上右邊的成交值加權
+const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], ...(explain.on ? [[S(x[k][1], 1), cls(x[k][1])]] : [])];
 const secCols = [
   { h: "類股", l: 1, g: (x) => x.ind },
   { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
-  { h: "比重 vs 20 日", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
+  { h: "是平常幾倍", g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
   { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") },
   { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") },
   { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },

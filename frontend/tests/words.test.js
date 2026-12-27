@@ -1,7 +1,7 @@
 // 不加小標、不加說明句（docs/design-rules.md）。使用者講過三次：
 //   12/22「這種小標一點也不重要」、12/22「多餘的說明還有數據好多不知道看什麼」、12/27「你每次新增東西就一堆小標 我都不知道你在幹嘛」
 // 掃每個 .vue 的畫面部分：看得到的灰字句子和標題都要在 words.json 裡，多一句就不過。
-// 收在 <details>（按了才打開）裡的、class="why"（按「看更多數字和說明」才出現）的不算；用程式組出來的字這裡看不到，要用眼睛看（design-rules.md 第 3 節）。
+// 收在 <details>（按了才打開）裡的、class="why"（按「看更多數字」才出現）的不算；用程式組出來的字這裡看不到，要用眼睛看（design-rules.md 第 3 節）。
 // 真的要加：先看 design-rules.md 第 1 節，只有「資料日期」和「會讓他看錯的事」可以；跑 UPDATE_WORDS=1 之後把原因寫在那一句後面。
 import { test } from "node:test";
 import assert from "node:assert/strict";

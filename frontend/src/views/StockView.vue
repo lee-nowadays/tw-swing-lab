@@ -30,7 +30,7 @@
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
-            <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
+          </h1>
           <p class="quote"><b class="price num">NT${{ N(lastBar.raw, 2) }}</b>
             <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
             <span class="muted">{{ md(D.date) }} 收盤<template v-if="D.ind && D.ind !== '未分類'">・{{ D.ind }}</template></span></p>
@@ -63,7 +63,7 @@
         <div class="card">
           <div class="chead">
             <h3>股價（含配息）</h3>
-            <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "20、50 日線和成交值" }}</NButton>
+            <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "更多線" }}</NButton>
           </div>
           <Legend :items="legend" />
           <LineBars :dates="dates" :height="chartH" :series="chartSeries" :tfmt="(v) => N(v, 2)" />
@@ -171,7 +171,7 @@ import Legend from "../components/market/Legend.js";
 import Few from "../components/market/Few.vue";
 import { accumText, getFreshness, instLag, pctHead, priorTag } from "../freshness.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
-import { getScreener, groupsOf, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+import { getScreener, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
@@ -251,7 +251,6 @@ onMounted(() => {
 });
 
 const watched = computed(() => watch.ids.includes(id.value));
-const inGroups = computed(() => groupsOf(id.value));
 const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
 
 const M = computed(() => metricsNow(D.value)); // 選股表還沒更新到今天時，漲跌用這頁的股價算

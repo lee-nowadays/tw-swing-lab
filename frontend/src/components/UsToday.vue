@@ -5,7 +5,7 @@
   <template v-else>
     <header class="verdict">
       <h1>{{ headline }}</h1>
-      <p class="muted dates"><template v-if="T.us">美股 {{ md(T.us.date) }} 收盤</template><template v-else>還沒有美股資料</template><template v-if="next">・下次開盤 {{ next }}（台灣時間）</template></p>
+      <p class="muted dates"><template v-if="T.us">美股 {{ md(T.us.date) }} 收盤</template><template v-if="next">・下次開盤 {{ next }}（台灣時間）</template></p>
     </header>
     <p v-if="stale" class="stale-line">{{ stale }}</p>
     <p v-if="twTodo" class="card row">台股那邊有 {{ twTodo }} 件事要你看。<button type="button" class="link" @click="setMarket('tw')">切到台股</button></p>
@@ -22,7 +22,7 @@
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
-    <div class="card">
+    <div v-if="T.us" class="card">
       <strong>QQQ 規則</strong>
       <p>{{ rule.line }}</p>
       <p v-if="T.us?.detail?.dist != null" class="dist"><DistanceBar :dist="T.us.detail.dist" :band="T.us.detail.band ?? 0.01" :state="Math.abs(T.us.detail.dist) < (T.us.detail.band ?? 0.01) ? 'warn' : T.us.on ? 'on' : 'off'" /></p>
@@ -83,7 +83,7 @@ onMounted(() => load());
 const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
-const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "美股資料還沒更新" : T.value.us.detail?.changed ? "QQQ 規則今天換了狀態" : "QQQ 規則沒有變化"));
+const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "QQQ 規則還沒有資料" : T.value.us.detail?.changed ? "QQQ 規則今天換了狀態" : "QQQ 規則沒有變化"));
 const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays));
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });

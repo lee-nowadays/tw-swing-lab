@@ -73,7 +73,7 @@ const flags = computed(() => {
 });
 const allCols = [
   { h: "股票", l: true, s: true, td: "stack", g: (r) => r.id, f: (v, r) => (r.n ? [[r.n, "nm"], [r.id, "sid"]] : [[r.id, "nm"]]), to: (r) => stockLink(r.id) },
-  { h: "市值", g: (r) => r.value, f: (v) => N(v, 0) }, { h: "權重 %", g: (r) => r.w, f: (v) => N(v, 1) },
+  { h: "市值", g: (r) => r.value, f: (v) => N(v, 0) }, { h: "占比 %", g: (r) => r.w, f: (v) => N(v, 1) },
   { h: "賺賠 %", g: (r) => (r.ret == null ? null : r.ret * 100), f: (v) => S(v, 1), c: cls },
   { h: "類股", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" }, { h: "收盤", more: true, g: (r) => r.close, f: (v) => N(v, 2) },
   { h: "Beta", more: true, g: (r) => r.beta, f: (v) => N(v, 2) }, { h: "波動 %", more: true, g: (r) => r.vol, f: (v) => N(v, 0) },

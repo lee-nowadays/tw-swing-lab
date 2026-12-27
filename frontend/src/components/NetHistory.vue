@@ -22,7 +22,7 @@ import { computed, ref } from "vue";
 import LineBars from "./market/LineBars.vue";
 import { shortDay } from "../dates.js";
 import { moneyIn } from "../holdings.js";
-import { pctText } from "../wealth.js";
+import { tenth } from "../wealth.js";
 import { changeText, netOf, series } from "../wealthlog.js";
 
 const props = defineProps({ days: { type: Array, required: true }, today: { type: String, required: true }, why: { type: String, default: "" }, err: { type: String, default: "" } });
@@ -38,7 +38,7 @@ const box = computed(() => {
 });
 const tick = (v) => (v === 0 ? "0" : `${(v / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: 2 })} 萬`.replace("-", "−"));
 const signless = (v) => (v < 0 ? `−${moneyIn(-v)}` : moneyIn(v));
-const ratio = (i) => { const x = s.value.rows[i], net = x && netOf(x); return net > 0 ? `實際曝險 ${pctText(x.exposure / net, 0)}` : ""; };
+const ratio = (i) => { const x = s.value.rows[i], net = x && netOf(x); return net > 0 ? `大盤跌 10% 少 ${tenth(x.exposure / net)}` : ""; };
 </script>
 
 <style scoped>

@@ -20,13 +20,16 @@
 .mk .why { display: none; font-size: var(--fs-small); color: var(--muted); margin: 0 0 8px; }
 .mk.show-why .why { display: block; }
 .whybtn { font-size: var(--fs-small); }
+/* 日期在左、「看更多數字」在右，同一行 */
+.mk > .head:has(.whybtn) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.mk > .head:has(.whybtn) h1 { flex: 1 0 100%; }
 .mk .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--fs-micro); color: var(--muted); margin: 0 0 4px; }
 .mk .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .mk .list { padding-left: 20px; margin: 6px 0 0; font-size: var(--fs-body); line-height: 1.6; }
 
 /* 次要的數字小卡：按「看更多」才出來（使用者 12/22：數據太多不知道看什麼） */
-.mk .tile.more { display: none; }
-.mk.show-why .tile.more { display: block; }
+.mk .tile.more, .mk .tile .d.more { display: none; }
+.mk.show-why .tile.more, .mk.show-why .tile .d.more { display: block; }
 .mk .more-card { display: none; }
 .mk.show-why .more-card { display: block; }
 /* 元件內的切換：segmented，不要實心藍（設計審查 6） */

@@ -25,7 +25,7 @@
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
             <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
-            <span v-if="inGroups.length" class="ingroups">在{{ inGroups.map((x) => `「${x}」`).join("") }}</span></h1>
+          </h1>
           <p v-if="D.en" class="muted en">{{ D.en }}</p>
           <p class="quote"><b class="price num">US${{ N(last.c, 2) }}</b>
             <span class="num" :class="cls(r1)">{{ S(r1, 2) }}%</span>
@@ -113,7 +113,7 @@ import LineBars from "../components/market/LineBars.vue";
 import SortTable from "../components/market/SortTable.vue";
 import UsStale from "../components/market/UsStale.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
-import { getUsScreener, groupsOf, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
+import { getUsScreener, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { moneyIn, ofStock, sharesText, signedMoney } from "../holdings.js";
 import { codeLike, resolveStock } from "../stocks.js";
@@ -160,7 +160,7 @@ function loadSide() {
 vwatch(id, () => { load(); loadSide(); });
 onMounted(() => { load(); loadWatch().catch(() => {}); loadSide(); });
 
-const watched = computed(() => watch.ids.includes(id.value)), inGroups = computed(() => groupsOf(id.value));
+const watched = computed(() => watch.ids.includes(id.value));
 const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
 
 const M = computed(() => D.value.metrics), isEtf = computed(() => D.value.etf);

@@ -43,11 +43,11 @@ test("最近記的：明細和賣出照日期排，賣出不重複；沒有明�
   const logs = { 1: { entries: [{ id: 1, kind: "open", date: "2025-03-10", shares: 2000, price: 35 }, { id: 2, kind: "buy", date: "2026-05-06", shares: 1000, price: 39.5 }, { id: 3, kind: "sell", date: "2026-06-01", shares: 500, trade_id: 9 }] }, 2: { entries: [] } };
   const trades = [{ id: 9, stock_id: "0056", shares: 500, cost: 36, price: 40, sold_on: "2026-06-01", bought_on: "2025-03-10", pnl: 1900, fees: 100, market: "tw" }];
   const list = R.records(rows, logs, trades);
-  assert.deepEqual(list.map((x) => `${x.name} ${x.h.stock_id}`), ["登記 2330", "賣出 0056", "買進 0056", "原本登記 0056"]);
+  assert.deepEqual(list.map((x) => `${x.name} ${x.h.stock_id}`), ["原本就有 2330", "賣出 0056", "買進 0056", "原本就有 0056"]);
   assert.equal(new Set(list.map((x) => x.key)).size, 4);
   assert.deepEqual(R.records(rows, { 2: logs[2] }, []).length, 1); // 明細還沒讀到的不列
   // 沒有明細、又賣過：登記的股數已經扣掉賣的
-  assert.equal(R.records([rows[0]], { 1: { entries: [] } }, [{ ...trades[0], id: 7 }]).find((x) => x.kind === "first").name, "賣出後剩下");
+  assert.equal(R.records([rows[0]], { 1: { entries: [] } }, [{ ...trades[0], id: 7 }]).find((x) => x.kind === "first").name, "原本就有，賣剩");
   const line = R.logLine(list[1]);
   assert.deepEqual([line.right, line.cls, line.after], ["+1,900", "pos", "費用和稅 100"]);
 });
@@ -71,4 +71,12 @@ test("買來的那幾筆一筆一列：賺賠照那一筆的成交價算；之�
   assert.ok(go(buys, { ...h, split: { up: 4 } }).rows.every((r) => r.pnl == null));
   assert.ok(go(buys, { ...h, close: null }).rows.every((r) => r.pnl == null));
   assert.equal(go([e(1, "transfer_in", "2026-01-05", 200, null)]).rows[0].price, "—");
+});
+
+test("只有一筆、後來賣掉一些：明細寫賣剩幾股，賺賠和上面總數一樣", () => {
+  const h = { id: 3, stock_id: "00631L", name: "正二", shares: 900, cost: 45, close: 40, split: null };
+  const x = { kind: "open", name: "原本就有", date: "2026-08-11", shares: 1000, price: 45 };
+  const { rows } = R.lotRows(h, [{ kind: "sell", date: "2026-11-18" }, x], 0.6);
+  assert.deepEqual([rows[0].name, rows[0].shares, rows[0].pnl], ["賣剩的", "900", R.stockLine(h, 0.6).pnl]);
+  assert.equal(R.lotRows(h, [{ kind: "match", date: "2026-11-18" }, x], 0.6).rows[0].pnl, null); // 照券商改過的還是說不準
 });

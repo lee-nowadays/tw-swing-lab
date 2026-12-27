@@ -6,8 +6,8 @@
     <header class="head">
       <h1>部位分析</h1>
       <template v-if="here.length">
-        <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字和說明" }}</NButton>
         <p v-if="closeText" class="muted">{{ closeText }}</p>
+        <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
       </template>
     </header>
     <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
@@ -23,7 +23,7 @@
         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
           <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span></template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
         <div class="tile"><div class="k">大盤跌 10%，大約少</div><div class="v">{{ total ? moneyIn(expo.exposure * 0.1) : "—" }}</div>
-          <div class="d"><template v-if="expo.times != null">跟著大盤動的錢是市值的 {{ N(expo.times, 2) }} 倍</template></div></div>
+          <div class="d more"><template v-if="expo.times != null">跟著大盤動的錢是市值的 {{ N(expo.times, 2) }} 倍</template></div></div>
         <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
           <div class="d">偏高估，沒扣掉分散效果{{ lacking(volW) }}</div></div>
         <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? P(top3) : "—" }}</div>
@@ -203,11 +203,11 @@ const flags = computed(() => {
 });
 
 const nameCell = (id, name) => (name ? [[name, "nm"], [id, "sid"]] : [[id, "nm"]]);
-// more：手機先不畫，按「看更多數字和說明」才出來
+// more：手機先不畫，按「看更多數字」才出來
 const allCols = [
   { h: "股票", l: true, s: true, td: "stack", g: (r) => r.id, f: (v, r) => nameCell(r.id, r.n), to: (r) => `/stock/${r.id}` },
   { h: "市值", g: (r) => r.value, f: (v) => N(v, 0) },
-  { h: "權重 %", g: (r) => r.w, f: (v) => N(v, 1) },
+  { h: "占比 %", g: (r) => r.w, f: (v) => N(v, 1) },
   { h: "賺賠 %", g: (r) => r.pnlPct, f: (v) => S(v, 1), c: cls },
   { h: "產業", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" },
   { h: "Beta", more: true, g: (r) => r.beta, f: (v) => N(v, 2) },
