@@ -22,12 +22,8 @@
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
-    <div v-if="T.us" class="card">
-      <strong>QQQ 規則</strong>
-      <p>{{ rule.line }}</p>
-      <p v-if="T.us?.detail?.dist != null" class="dist"><DistanceBar :dist="T.us.detail.dist" :band="T.us.detail.band ?? 0.01" :state="Math.abs(T.us.detail.dist) < (T.us.detail.band ?? 0.01) ? 'warn' : T.us.on ? 'on' : 'off'" /></p>
-      <p v-if="T.us?.detail?.qqq" class="muted small num">QQQ US${{ N(T.us.detail.qqq, 2) }}・200 日線 US${{ N(T.us.detail.ma200, 2) }}<template v-if="T.us.since">・{{ T.us.since }} 起{{ T.us.on ? "轉強" : "轉弱" }}</template></p>
-    </div>
+    <!-- 跟台股那邊的「ETF 換檔規則」同一種排法：一行寫現在拿什麼（12/27：寫「先不換」會以為要把手上的換掉） -->
+    <div v-if="T.us" class="card row2"><strong>QQQ 規則</strong><b>{{ T.us.on ? "拿 QQQ" : "放現金" }}</b></div>
 
     <div v-if="mine.length" class="card">
       <strong>你登記的美股</strong>
@@ -52,7 +48,6 @@
 import { NButton } from "naive-ui";
 import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
-import DistanceBar from "./DistanceBar.vue";
 import Loading from "./Loading.vue";
 import Terms from "./Terms.vue";
 import { getUsScreener } from "./market/data.js";
@@ -62,7 +57,7 @@ import { gapsText, signedMoney, totals } from "../holdings.js";
 import { holdingTodos } from "../look.js";
 import { only, setMarket, stockLink } from "../market.js";
 import { loadSettings, settings } from "../settings.js";
-import { QQQ_FAMILY, holdingRuleCards, usRuleCard } from "../site.js";
+import { QQQ_FAMILY, holdingRuleCards } from "../site.js";
 import { loadTodo } from "../todo.js";
 import { placeText, spDay, usHeadline, usStaleText } from "../us.js";
 import { usSession } from "../when.js";
@@ -80,10 +75,9 @@ async function load(fresh = false) {
 }
 onMounted(() => load());
 
-const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, u?.detail?.dist ?? null, u?.detail?.band ?? 0.01, !!u?.detail?.changed); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
-const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "QQQ 規則還沒有資料" : T.value.us.detail?.changed ? "QQQ 規則今天換了狀態" : "QQQ 規則沒有變化"));
+const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
 const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays));
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });
@@ -112,7 +106,8 @@ const B = computed(() => { const d = board.value; return d ? `${usHeadline(spDay
 .verdict h1 { font-size: var(--fs-h1); line-height: 1.3; margin: 0; }
 .dates { margin: 6px 0 10px; }
 .card p { margin: 6px 0 0; }
-.dist { display: flex; align-items: center; gap: 10px; }
+.row2 { display: flex; justify-content: space-between; gap: 12px; }
+.row2 > strong { font-weight: 400; }
 .notes ul { margin: 8px 0 0; padding-left: 20px; }
 .small { font-size: var(--fs-small); }
 .mine { display: grid; gap: 6px; color: var(--text); }

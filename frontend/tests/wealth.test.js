@@ -75,8 +75,8 @@ test("跟 ETF 換檔規則比：只講事實；兩檔都有時不說一致；剛
   assert.deepEqual([ruleMatch([a, b], "00631L").mine, ruleMatch([a, b], "00631L").text], ["0050、00631L", ""]); // 兩檔都有、規則拿正二：規則沒說各放多少，不說一致也不說不一致
   const all = warnings({ holdings: H, data: { ...D, lines: { exposure_max: 100 } }, target: "0050", date: day });
   assert.deepEqual(all.map((x) => x.key), ["line-exposure_max", "rule-off"]);
-  assert.equal(all[1].text, "加權指數跌破 200 日線，ETF 規則現在只拿 0050，你還有 00631L");
-  assert.match(warnings({ holdings: H, data: null, target: "0050", date: day, flip: true })[0].text, /加權指數 (2026\/)?1\/5 跌破 200 日線，ETF 規則改成只拿 0050/);
+  assert.equal(all[1].text, "加權指數跌破 200 日線 2% 以上，ETF 規則現在只拿 0050，你還有 00631L");
+  assert.match(warnings({ holdings: H, data: null, target: "0050", date: day, flip: true })[0].text, /加權指數 (2026\/)?1\/5 跌破 200 日線 2% 以上，ETF 規則改成只拿 0050/);
   assert.doesNotMatch(JSON.stringify(all), /買|賣|換成|應該|建議/);
   assert.deepEqual(warnings({ holdings: H, data: null, target: "00631L" }), []); // 金額讀不到：只比規則
 });

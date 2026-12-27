@@ -2,7 +2,7 @@
 <template>
   <div class="mktbar" :class="market.cur">
     <!-- 資產頁台股美股加在一起看：不放開關，免得按了美股以為下面是美元 -->
-    <div v-if="route.path === '/money'" class="sw both"><span>台股＋美股</span></div>
+    <div v-if="route.path === '/money'" class="sw both"><span>全部</span></div>
     <template v-else>
     <div class="sw" role="group" aria-label="看台股還是美股">
       <button v-for="[k, name] in MARKETS" :key="k" type="button" :aria-pressed="market.cur === k" @click="go(k)">{{ name }}</button>
