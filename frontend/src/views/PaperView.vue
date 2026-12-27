@@ -33,7 +33,7 @@
           <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
           <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
         </div>
-        <table class="stbl"><tbody><tr v-for="a in tableRows" :key="a.id" @click="a.tag && openOvernight()"><td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span></td>
+        <table class="stbl"><tbody><tr v-for="a in tableRows" :key="a.id" @click="a.tag && openOvernight(a.id)"><td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span></td>
           <td v-if="a.tag && !a.waiting" class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td><td v-else class="muted">還沒開始</td></tr></tbody></table>
       </template>
       <template v-else>
@@ -57,14 +57,14 @@
         </table>
       </template>
       <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 的還沒更新到</template></p>
-      <p v-if="overBehind" class="small warn">隔日沖只到 {{ md(over.data_date) }}</p>
+      <p v-for="x in overBehind" :key="x.name" class="small warn">{{ x.name }}只到 {{ md(x.date) }}</p>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
     <!-- 一個帳戶的細節（持股、排好的單、成交）收起來；最上面的狀態卡已經有每個帳戶賺賠（設計審查 12） -->
-    <details v-if="started || overRow" class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
-      <summary>{{ started ? "看一個帳戶的持股、排好的單和成交" : overRow.name }}</summary>
+    <details v-if="started || overs.length" class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
+      <summary>{{ started ? "看一個帳戶的持股、排好的單和成交" : (pickedOver || overs[0]).row.name }}</summary>
     <nav v-if="started" ref="plans" class="plans" aria-label="配法">
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === picked }" :aria-pressed="a.id === picked" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
@@ -74,7 +74,7 @@
     </nav>
 
     <!-- 還沒開始時上面的狀態卡已經說了 -->
-    <OvernightDetail v-if="picked === OVERNIGHT" :o="over" :row="overRow" :capital="d.config.capital" />
+    <OvernightDetail v-if="pickedOver" :key="picked" :o="pickedOver.o" :row="pickedOver.row" :capital="d.config.capital" />
     <template v-else-if="acc?.started_on">
       <div class="tiles">
         <div class="tile">
@@ -216,7 +216,7 @@ import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
 import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
-import { ID as OVERNIGHT, overnightRow, withOvernight } from "../overnight.js";
+import { ID as OVERNIGHT, overnightRow, VOTE, withOvernight } from "../overnight.js";
 import OvernightDetail from "../components/OvernightDetail.vue";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
@@ -236,24 +236,26 @@ const fresh = ref(null);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
 const foldOpen = ref(false);
-// 隔日沖（紙上記錄）：自己一支 /api/overnight，讀不到就沒有這一列，其他帳戶照常
-const over = ref(null);
-const overOpen = ref(false); // 現在看的是隔日沖；只換畫面，不存進 /paper 的 main
-const overRow = computed(() => overnightRow(over.value, d.value?.config.capital));
-const tableRows = computed(() => withOvernight(statusRows.value, overRow.value));
-const picked = computed(() => (overRow.value && (overOpen.value || !started.value) ? OVERNIGHT : main.value));
+// 隔日沖和投票版（紙上記錄）：各自一支 /api/overnight、/api/overnight-vote，讀不到就沒有那一列，其他帳戶照常
+const over = ref(null), overVote = ref(null);
+const overOpen = ref(""); // 現在看的是哪一個隔日沖；只換畫面，不存進 /paper 的 main
+const overs = computed(() => [[OVERNIGHT, over.value], [VOTE, overVote.value]].map(([id, o]) => ({ id, o, row: overnightRow(o, d.value?.config.capital, id) })).filter((x) => x.row));
+const tableRows = computed(() => overs.value.reduce((rows, x) => withOvernight(rows, x.row), statusRows.value));
+const pickedOver = computed(() => overs.value.find((x) => x.id === overOpen.value) || (started.value ? null : overs.value[0]) || null);
+const picked = computed(() => pickedOver.value?.id || main.value);
 // 停止以後本來就不會再有新的，不算落後
-const overBehind = computed(() => !!(overRow.value && !overRow.value.waiting && over.value.state !== "stopped" && over.value.data_date && d.value.data_date && over.value.data_date < d.value.data_date));
-function openOvernight() { overOpen.value = true; foldOpen.value = true; }
-// 隔日沖排在最後一個，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個
+const overBehind = computed(() => overs.value.filter(({ o, row }) => !row.waiting && o.state !== "stopped" && o.data_date && d.value.data_date && o.data_date < d.value.data_date).map(({ o, row }) => ({ name: row.name, date: o.data_date })));
+function openOvernight(id) { overOpen.value = id; foldOpen.value = true; }
+// 隔日沖排在最後面，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個
 const plans = ref(null);
-watch(() => picked.value === OVERNIGHT && foldOpen.value, async (on) => {
-  if (!on) return;
+watch(() => pickedOver.value && foldOpen.value && picked.value, async (id) => {
+  if (!id) return;
   await nextTick();
-  if (plans.value) plans.value.scrollLeft = plans.value.scrollWidth;
+  const on = plans.value?.querySelector(".on");
+  if (on) plans.value.scrollLeft = on.offsetLeft - plans.value.offsetLeft - 8;
 });
 
-const choices = computed(() => [...(d.value?.accounts || []).filter((a) => !a.benchmark), ...(overRow.value ? [overRow.value] : [])]);
+const choices = computed(() => [...(d.value?.accounts || []).filter((a) => !a.benchmark), ...overs.value.map((x) => x.row)]);
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
@@ -315,7 +317,7 @@ async function load() {
 }
 
 async function choose(id) {
-  overOpen.value = id === OVERNIGHT;
+  overOpen.value = id === OVERNIGHT || id === VOTE ? id : "";
   if (overOpen.value) return;
   if (id === main.value) return;
   main.value = id;
@@ -354,6 +356,7 @@ async function restart() {
 onMounted(() => {
   load();
   api.get("/overnight").then((x) => (over.value = x)).catch(() => {});
+  api.get("/overnight-vote").then((x) => (overVote.value = x)).catch(() => {});
   getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
 </script>

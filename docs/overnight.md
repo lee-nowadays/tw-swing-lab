@@ -1,6 +1,7 @@
 # 隔日沖紙上記錄（2026-12-27 使用者要求做成一種策略長期監控）
 
 假錢、不下單。研究過程在分支 research/overnight-flip（research_flip/REPORT_R2.md、r2/FROZEN.md）：回測小賺，最後一關沒過，**還沒證實**。
+另有投票版並排記，見 `docs/overnight-vote.md`。
 機器讀的登記在 `config/overnight_registration.json`，模型在 `config/overnight_model.npz`。登記、模型和算法那幾支程式的檢查碼都在 `config/overnight_lock.json`，每次執行都核對；第一筆之後要改，得先寫下原因（`src/twswing/overnight/lock.py`），不然就停下來不記。
 
 ## 規則（寫死）

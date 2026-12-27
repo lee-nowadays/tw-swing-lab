@@ -1,16 +1,17 @@
 // 隔日沖（紙上記錄）放進模擬帳戶頁的畫面資料（純函式，node --test 測）。資料從 /api/overnight，規則寫死在 docs/overnight.md。
 // 它不是 /api/paper 的帳戶：選到它只換畫面，不存進 /paper 的設定。
 export const ID = "overnight";
+export const VOTE = "overnightVote"; // 投票版（docs/overnight-vote.md），/api/overnight-vote，欄位一樣、多一塊 versus
 
 // 名稱後面的小標籤：一直看得出來它還沒證實會賺（12/27 第一次看的人把「還沒證實」讀成消息還沒證實，改測試中）
 const TAG = { passed: "過關", failed: "沒過", stopped: "已停", unclear: "筆數不夠" };
 
 // 狀態卡的那一列，欄位和 accountRows 的一樣：同樣的本金乘報酬；比 0050＝減掉同一天開始的 0050。讀不到就沒有這一列
-export function overnightRow(o, capital) {
+export function overnightRow(o, capital, id = ID) {
   if (!o?.main) return null;
   const waiting = o.state === "waiting" || !o.start_on;
   const ret = waiting ? null : o.main.return ?? null, base = o.hold0050?.return;
-  return { id: ID, name: o.name || "隔日沖", tag: TAG[o.state] || "測試中", waiting, started_on: waiting ? null : o.start_on, return: ret,
+  return { id, name: o.name || "隔日沖", tag: TAG[o.state] || "測試中", waiting, started_on: waiting ? null : o.start_on, return: ret,
     pnl: ret == null || !capital ? null : ret * capital, vs: ret == null || base == null ? null : ret - base, base: ret == null ? null : base ?? null };
 }
 
@@ -21,12 +22,12 @@ export function withOvernight(rows, row) {
   return i < 0 ? [...rows, row] : [...rows.slice(0, i), row, ...rows.slice(i)];
 }
 
-// 走勢線：同樣的本金從開始日畫起；少於兩天不畫
+// 走勢線：同樣的本金從開始日畫起；少於兩天不畫。投票版多一條同一段日子的隔日沖
 export function overnightSeries(o, capital) {
   const line = (c) => (c || []).filter((p) => p.ret != null).map((p) => ({ time: p.date, value: capital * (1 + p.ret) }));
-  const main = line(o?.main?.curve), hold = line(o?.hold0050?.curve);
+  const main = line(o?.main?.curve), hold = line(o?.hold0050?.curve), other = line(o?.versus?.main_curve);
   if (main.length < 2) return [];
-  return [...(hold.length > 1 ? [{ name: "0050", color: "--off", data: hold }] : []), { name: o.name || "隔日沖", color: "--on", data: main }];
+  return [...(hold.length > 1 ? [{ name: "0050", color: "--off", data: hold }] : []), ...(other.length > 1 ? [{ name: "隔日沖", color: "--warn", data: other }] : []), { name: o.name || "隔日沖", color: "--on", data: main }];
 }
 
 // 一天一列（最新的在前）。沒有買賣的那幾天也列，text 說那天怎麼了；有買的 text 是空的、列買價賣價
@@ -46,3 +47,11 @@ export function compareRows(o) {
   return main?.avg_net == null ? [] : [{ id: "main", name: "現在這樣", avg_net: main.avg_net, return: main.return },
     ...(o.compare || []).filter((x) => IF[x.id]).map((x) => ({ ...x, name: IF[x.id] }))];
 }
+
+// 投票版和隔日沖比：只算兩版都有記到、都賣完的同一批交易日
+export function versusRows(o) {
+  const v = o?.versus;
+  return v ? [{ id: "vote", name: "投票版", ...v.vote }, { id: "main", name: "隔日沖", ...v.main }] : [];
+}
+// 有結論了才有字
+export const versusText = (o) => ({ vote: "比完了：投票版比隔日沖好。", main: "比完了：隔日沖比投票版好。", same: "比完了：兩版分不出誰好。" })[o?.versus?.state] || "";

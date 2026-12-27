@@ -1287,6 +1287,12 @@ def read_overnight():
     return overnight.view(engine())
 
 
+@app.get("/api/overnight-vote", dependencies=[Depends(check_key)])
+def read_overnight_vote():
+    """隔日沖投票版（docs/overnight-vote.md）：同樣的欄位，多一塊和上線版同一段日子的比較。"""
+    return overnight.view(engine(), overnight.VOTE)
+
+
 @app.put("/api/paper", dependencies=[Depends(check_key)])
 def write_paper(body: PaperIn):
     try:

@@ -68,3 +68,31 @@ test("規則只收在一個「隔日沖怎麼做」，數字和登記的一樣",
   has(`跌 ${-c.judge.stop_drawdown * 100}%`); has(`賣滿 ${c.judge.stop_t_min_trades} 筆還`);
   has("不會真的下單"); has("還不知道會不會賺");
 });
+
+const cfg = (f) => JSON.parse(readFileSync(new URL(`../../config/${f}`, import.meta.url), "utf-8"));
+const voted = { ...run, name: "隔日沖投票版", versus: { state: "running", days: 40, both: 30, same: 22, judge_on: "2028-01-04", vote: { avg_day: 0.002, return: 0.08, max_drawdown: -0.03 }, main: { avg_day: 0.001, return: 0.04, max_drawdown: -0.05 },
+  main_curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.04 }] } };
+
+test("投票版：自己一列排在隔日沖後面、0050 前面；一版讀不到，另一版照常", () => {
+  const rows = accountRows([{ id: "half", started_on: "2026-11-02", capital: 1, equity: 1.1, return: 0.1 }, { id: "0050", benchmark: true, started_on: "2026-11-02", capital: 1, equity: 1, return: 0 }]);
+  const put = (a, b) => [O.overnightRow(a, 1), O.overnightRow(b, 1, O.VOTE)].filter(Boolean).reduce((r, x) => O.withOvernight(r, x), rows).map((a) => a.id);
+  assert.deepEqual(put(run, voted), ["half", O.ID, O.VOTE, "0050"]);
+  assert.deepEqual(put(null, voted), ["half", O.VOTE, "0050"]);
+  assert.deepEqual(put(run, null), ["half", O.ID, "0050"]);
+  assert.match(view, /api\.get\("\/overnight-vote"\)\.then\(.*\)\.catch\(\(\) => \{\}\)/);
+});
+
+test("投票版的走勢多一條同一段日子的隔日沖；比較只有這兩列，有結論才寫誰好", () => {
+  assert.deepEqual(O.overnightSeries(voted, 1e6).map((x) => x.name), ["0050", "隔日沖", "隔日沖投票版"]);
+  assert.deepEqual(O.versusRows(voted).map((x) => [x.name, x.return]), [["投票版", 0.08], ["隔日沖", 0.04]]);
+  assert.deepEqual([O.versusRows(run), O.versusRows({ versus: null })], [[], []]);
+  assert.equal(O.versusText(voted), "");
+  assert.match(O.versusText({ versus: { state: "same" } }), /分不出誰好/);
+});
+
+test("投票版的規則：數字和登記的一樣，賺賠和成本跟隔日沖同一套", () => {
+  const v = cfg("overnight_vote_registration.json"), m = cfg("overnight_registration.json");
+  for (const k of ["rule", "costs", "judge"]) assert.deepEqual(v[k], m[k]);
+  const part = detail.slice(detail.indexOf('<ul v-if="row.id === VOTE">'), detail.indexOf("<ul v-else>"));
+  for (const t of ["8 個電腦模型", `超過 ${(v.rule.min_pred * 100).toFixed(1)}%`, `滿 ${v.compare.months} 個月`, `滿 ${v.compare.min_days} 天`, `${v.compare.max_months} 個月`, "不會真的下單"]) assert.ok(part.includes(t), t);
+});

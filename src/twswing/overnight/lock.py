@@ -15,18 +15,18 @@ FILES = ("config/overnight_registration.json", "config/overnight_model.npz", "sr
          "src/twswing/overnight/model.py", "src/twswing/overnight/book.py", "src/twswing/overnight/rules.py")
 
 
-def actual() -> dict[str, str]:
-    return {f: hashlib.sha256((CONFIG.parent / f).read_bytes()).hexdigest() for f in FILES}
+def actual(files=FILES) -> dict[str, str]:
+    return {f: hashlib.sha256((CONFIG.parent / f).read_bytes()).hexdigest() for f in files}
 
 
 def digest(files: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
 
 
-def current() -> tuple[str, list[dict]]:
+def current(path=LOCK_PATH, files=FILES) -> tuple[str, list[dict]]:
     """現在這組規則的檢查碼、改過的紀錄。檔案和鎖不一樣就丟錯。"""
-    lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
-    if lock["files"] != actual():
+    lock = json.loads(path.read_text(encoding="utf-8"))
+    if lock["files"] != actual(files):
         raise RuntimeError("隔日沖的規則檔和鎖住的檢查碼不一樣")
     return digest(lock["files"]), lock["amendments"]
 

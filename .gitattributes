@@ -2,3 +2,5 @@
 config/overnight_registration.json text eol=lf
 config/overnight_model.npz binary
 src/twswing/overnight/*.py text eol=lf
+config/overnight_vote_registration.json text eol=lf
+config/overnight_vote_model.npz binary

@@ -7,9 +7,16 @@
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="series.length > 1">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
+        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(versus[1].return, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
         <LineChart :series="series" :height="200" money />
       </template>
+
+      <table v-if="versus.length" class="cmp vs">
+        <thead><tr><th>同樣的 {{ o.versus.days }} 天</th><th>每天平均</th><th>報酬</th><th>最多跌</th></tr></thead>
+        <tbody>
+          <tr v-for="x in versus" :key="x.id"><td>{{ x.name }}</td><td v-for="k in ['avg_day', 'return', 'max_drawdown']" :key="k" class="num" :class="sign(x[k], 2)">{{ pct(x[k], 2) }}</td></tr>
+        </tbody>
+      </table>
 
       <table v-if="days.length" class="log">
         <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣費後</th></tr></thead>
@@ -40,8 +47,18 @@
     </template>
 
     <details class="how">
-      <summary>隔日沖怎麼做</summary>
-      <ul>
+      <summary>{{ row.id === VOTE ? "投票版怎麼做" : "隔日沖怎麼做" }}</summary>
+      <ul v-if="row.id === VOTE">
+        <li v-if="versusText(o)">{{ versusText(o) }}</li>
+        <li v-if="ended">{{ o.state_text }}</li>
+        <li>假錢，不會真的下單。還不知道會不會賺，也還不知道有沒有比隔日沖好。</li>
+        <li>跟隔日沖只差在挑哪一檔：8 個電腦模型各猜一次，取平均，買猜得最高的 1 檔。平均沒有超過 0.7% 就不買。</li>
+        <li>用哪些資料、怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和隔日沖一樣。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
+        <li>跟隔日沖比，只算兩版都有記到的同一天，從投票版開始那天算起。<template v-if="o.versus">兩版都有買的 {{ o.versus.both }} 天裡，{{ o.versus.same }} 天買同一檔。</template></li>
+        <li>{{ o.versus?.judge_on && !versusText(o) ? `${shortDay(o.versus.judge_on)} ` : "滿 12 個月" }}看誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。差得不夠明顯，就算分不出來。</li>
+        <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。</li>
+      </ul>
+      <ul v-else>
         <li v-if="ended">{{ o.state_text }}</li>
         <li>假錢，不會真的下單。還不知道會不會賺。</li>
         <li>每個交易日用電腦從成交夠多的股票裡，猜隔天開盤會漲最多的 1 檔，收盤買、隔天開盤賣。沒有一檔猜得到會漲超過 0.7% 就不買。</li>
@@ -61,9 +78,9 @@ import { computed, ref } from "vue";
 import LineChart from "./LineChart.vue";
 import { pct, price, sign } from "../api.js";
 import { shortDay } from "../dates.js";
-import { compareRows, overnightDays, overnightSeries } from "../overnight.js";
+import { compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE } from "../overnight.js";
 
-// o＝/api/overnight；row＝狀態卡的那一列（overnightRow）
+// o＝/api/overnight 或 /api/overnight-vote；row＝狀態卡的那一列（overnightRow）
 const props = defineProps({ o: { type: Object, required: true }, row: { type: Object, required: true }, capital: { type: Number, default: 0 } });
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
 const nums = computed(() => {
@@ -85,15 +102,17 @@ const days = computed(() => overnightDays(props.o.rows));
 const limit = ref(10);
 const shown = computed(() => days.value.slice(0, limit.value));
 const compare = computed(() => compareRows(props.o));
+const versus = computed(() => versusRows(props.o));
 </script>
 
 <style scoped>
 .nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin: 4px 0 18px; }
 .nums dt { color: var(--muted); font-size: var(--fs-micro); }
 .nums dd { margin: 2px 0 0; font-size: var(--fs-title); font-weight: 600; }
-.keys { display: flex; gap: 14px; font-size: var(--fs-micro); margin-bottom: 4px; }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: var(--fs-micro); margin-bottom: 4px; }
 .keys span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 6px; vertical-align: middle; background: var(--off); }
 .keys .on::before { background: var(--on); }
+.keys .other::before { background: var(--warn); }
 .log { margin-top: 14px; }
 .log th:nth-child(2) { text-align: left; }
 /* 窄的時候只在代號後面換行，不把名稱切成兩半 */
@@ -107,6 +126,7 @@ const compare = computed(() => compareRows(props.o));
 .late { display: block; color: var(--muted); font-size: var(--fs-micro); }
 .more { margin-top: 10px; }
 .cmp { margin-top: 22px; }
+.cmp.vs { margin-top: 14px; }
 .cmp td:first-child { white-space: normal; }
 @media (max-width: 429px) { .log th, .log td, .cmp th, .cmp td { padding-left: 3px; padding-right: 3px; } }
 /* 很窄的手機：字小一級、名稱自己一行，放不下才斷，表格不會超出卡片 */
