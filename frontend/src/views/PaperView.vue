@@ -45,7 +45,7 @@
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
             <tr v-for="a in tableRows" :key="a.id" :class="{ sel: a.id === picked }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
-              <td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ md(a.started_on) }} 才開始</span></td>
+              <td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
               <td v-if="a.waiting" colspan="3" class="muted wait">還沒開始</td>
               <template v-else>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
@@ -199,7 +199,7 @@
 <script setup>
 import Icon from "../components/Icon.vue";
 import { NButton, NDatePicker, NInputNumber, useDialog } from "naive-ui";
-import { ymdLocal } from "../dates.js";
+import { shortDay, ymdLocal } from "../dates.js";
 import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
@@ -242,7 +242,8 @@ const overOpen = ref(false); // 現在看的是隔日沖；只換畫面，不存
 const overRow = computed(() => overnightRow(over.value, d.value?.config.capital));
 const tableRows = computed(() => withOvernight(statusRows.value, overRow.value));
 const picked = computed(() => (overRow.value && (overOpen.value || !started.value) ? OVERNIGHT : main.value));
-const overBehind = computed(() => !!(overRow.value && !overRow.value.waiting && over.value.data_date && d.value.data_date && over.value.data_date < d.value.data_date));
+// 停止以後本來就不會再有新的，不算落後
+const overBehind = computed(() => !!(overRow.value && !overRow.value.waiting && over.value.state !== "stopped" && over.value.data_date && d.value.data_date && over.value.data_date < d.value.data_date));
 function openOvernight() { overOpen.value = true; foldOpen.value = true; }
 // 隔日沖排在最後一個，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個
 const plans = ref(null);
@@ -377,10 +378,11 @@ onMounted(() => {
 .stbl tr { cursor: pointer; }
 /* 手機：欄距小一點、「才開始」可以換行；很窄的不列金額（本金都一樣，看報酬就好），不然最右邊的「比 0050」會跑出卡片被切掉 */
 @media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } .stbl .late { white-space: normal; } }
-@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2):not(.wait) { display: none; } }
+@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2):not(:last-child) { display: none; } }
 .late { font-size: var(--fs-micro); }
 .tag { margin-left: 4px; padding: 1px 5px; vertical-align: 1px; white-space: nowrap; }
-.tag + .late { display: inline-block; }
+.tag + .late { margin-left: 6px; }
+@media (max-width: 429px) { .tag + .late { display: block; margin-left: 0; } }
 .stbl tr.sel td { font-weight: 600; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }

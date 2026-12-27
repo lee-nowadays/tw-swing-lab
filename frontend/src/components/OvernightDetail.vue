@@ -32,7 +32,7 @@
       <NButton v-if="days.length > shown.length" block secondary class="more" @click="limit += 30">看更早的</NButton>
 
       <table v-if="compare.length > 1" class="cmp">
-        <thead><tr><th>成本和買價</th><th>每筆平均</th><th>報酬</th></tr></thead>
+        <thead><tr><th>換個算法</th><th>每筆平均</th><th>報酬</th></tr></thead>
         <tbody>
           <tr v-for="x in compare" :key="x.id"><td>{{ x.name }}</td><td class="num" :class="sign(x.avg_net, 2)">{{ pct(x.avg_net, 2) }}</td><td class="num" :class="sign(x.return, 2)">{{ pct(x.return, 2) }}</td></tr>
         </tbody>
@@ -49,7 +49,7 @@
         <li>用當天收盤價買，下一個交易日開盤賣。收盤鎖漲停就是沒買到；開盤跌停賣不掉就改收盤賣，還是不行再等一天，賣掉前不買新的。</li>
         <li>每筆扣 0.671%：手續費 6 折、賣出的證交稅、買貴賣便宜各 0.1%。</li>
         <li>下一個交易日 09:00 前沒存好就是漏記，之後不補。<template v-if="!row.waiting">到現在漏記 {{ o.main.missed ?? 0 }} 天、鎖漲停沒買到 {{ o.main.not_filled ?? 0 }} 次。</template></li>
-        <li>{{ judge }}才看有沒有過，賣完不到 200 筆就再等，最多等到 18 個月。要全部做到才算過：每筆平均有賺、不像只是運氣好、每邊再多差 0.1% 還是賺、漏記不超過 5% 的交易日。</li>
+        <li>{{ judge }}才看有沒有過，賣完不到 200 筆就再等，最多等到 18 個月。要全部做到才算過：每筆平均有賺、不像只是運氣好、買賣價各再差 0.1% 還是賺、漏記不超過 5% 的交易日。</li>
         <li>從最高點跌 45%，或賣完 100 筆後明顯在賠，就提早停。</li>
         <li>過了也只代表可以開始談，不是建議投入。真的要買得在 13:24 當下算出來、收盤還要買得到，這兩件都還沒試過。</li>
       </ul>
@@ -81,7 +81,7 @@ const nums = computed(() => {
 });
 // 有結果了（過、沒過、已停、分不出來）：後端寫的那句放最前面
 const ended = computed(() => !!props.o.state_text && !["waiting", "running"].includes(props.o.state));
-const judge = computed(() => (props.o.judge_on ? `${shortDay(props.o.judge_on)} ` : "開始滿 12 個月"));
+const judge = computed(() => (props.o.judge_on && !ended.value ? `${shortDay(props.o.judge_on)} ` : "開始滿 12 個月"));
 const series = computed(() => overnightSeries(props.o, props.capital));
 const days = computed(() => overnightDays(props.o.rows));
 const limit = ref(10);

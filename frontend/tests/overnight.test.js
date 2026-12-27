@@ -17,6 +17,8 @@ test("那一列：同樣本金乘報酬，比 0050 減同一天開始的 0050，
   assert.deepEqual([r.tag, r.started_on, r.waiting], ["還沒證實", "2027-01-04", false]);
   assert.equal(O.overnightRow({ ...run, state: "failed" }, 1e6).tag, "沒過");
   assert.equal(O.overnightRow({ ...run, state: "stopped" }, 1e6).tag, "已停");
+  assert.equal(O.overnightRow({ ...run, state: "passed" }, 1e6).tag, "過關");
+  assert.equal(O.overnightRow({ ...run, state: "unclear" }, 1e6).tag, "筆數不夠");
   const w = O.overnightRow({ ...run, state: "waiting", start_on: null }, 1e6);
   assert.deepEqual([w.waiting, w.pnl, w.return, w.vs, w.tag], [true, null, null, null, "還沒證實"]);
   const none = O.overnightRow({ ...run, main: { return: null }, hold0050: { return: null } }, 1e6); // 剛開始、還沒有賣完的
@@ -53,7 +55,7 @@ test("走勢線從同樣本金畫起；成本比較第一列是現在的算法",
   const s = O.overnightSeries(run, 1e6);
   assert.deepEqual(s.map((x) => [x.name, x.data[0].value, Math.round(x.data[1].value)]), [["0050", 1e6, 1020000], ["隔日沖", 1e6, 1050000]]);
   assert.deepEqual(O.overnightSeries({ main: { curve: [{ date: "2027-01-04", ret: 0 }] } }, 1e6), []);
-  assert.deepEqual(O.compareRows(run).map((x) => x.name), ["現在的算法", "每邊多差 0.1%"]);
+  assert.deepEqual(O.compareRows(run).map((x) => x.name), ["現在的算法", "買賣價各再差 0.1%"]);
   assert.deepEqual(O.compareRows({ main: { avg_net: null }, compare: run.compare }), []);
 });
 

@@ -3,7 +3,7 @@
 export const ID = "overnight";
 
 // 名稱後面的小標籤：一直看得出來它是紙上記錄、還沒證實
-const TAG = { passed: "檢查過了", failed: "沒過", stopped: "已停", unclear: "分不出來" };
+const TAG = { passed: "過關", failed: "沒過", stopped: "已停", unclear: "筆數不夠" };
 
 // 狀態卡的那一列，欄位和 accountRows 的一樣：同樣的本金乘報酬；比 0050＝減掉同一天開始的 0050。讀不到就沒有這一列
 export function overnightRow(o, capital) {
@@ -42,5 +42,6 @@ export function overnightDays(rows) {
 // 成本換個算法差多少：第一列是現在的算法，其他照後端給的
 export function compareRows(o) {
   const main = o?.main;
-  return main?.avg_net == null ? [] : [{ id: "main", name: "現在的算法", avg_net: main.avg_net, return: main.return }, ...(o.compare || [])];
+  return main?.avg_net == null ? [] : [{ id: "main", name: "現在的算法", avg_net: main.avg_net, return: main.return },
+    ...(o.compare || []).map((x) => (x.id === "slip2" ? { ...x, name: "買賣價各再差 0.1%" } : x))]; // 「每邊」看不懂是哪兩邊
 }
