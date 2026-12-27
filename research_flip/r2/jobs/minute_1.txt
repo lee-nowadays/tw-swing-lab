@@ -1,0 +1,2 @@
+minute_1 research_flip/r2/minute_1.py research_flip/r2/out/minute_1.json
+minute_2 research_flip/r2/minute_2.py research_flip/r2/out/minute_2.json
