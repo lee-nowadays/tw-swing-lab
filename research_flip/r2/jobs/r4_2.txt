@@ -1,0 +1,1 @@
+fetchainews research_flip/r4/ai_news.py research_flip/r4/out/news_1.json
