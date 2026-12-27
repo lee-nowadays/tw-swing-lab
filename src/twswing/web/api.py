@@ -40,6 +40,7 @@ from twswing.web import paper as paper_account
 from twswing.web import attention
 from twswing.web import ledger
 from twswing.web import money
+from twswing.web import overnight
 from twswing.web import push
 from twswing.web import us_pages, us_paper
 from twswing.web import split_order, splits
@@ -1278,6 +1279,12 @@ def forward():
     today_ = datetime.now(TAIPEI).date().isoformat()
     notice = siteinfo.notice_state(siteinfo.load_json(siteinfo.NOTICE_PATH), None, None)
     return forwardsite.forward_view(status, forwardsite.load(), today_, holidays, paused=notice is not None)
+
+
+@app.get("/api/overnight", dependencies=[Depends(check_key)])
+def read_overnight():
+    """隔日沖紙上記錄（docs/overnight.md）。還沒開始也回得出來。"""
+    return overnight.view(engine())
 
 
 @app.put("/api/paper", dependencies=[Depends(check_key)])

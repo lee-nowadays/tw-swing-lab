@@ -196,6 +196,41 @@ trades = Table(  # 你自己的賣出紀錄：按「我賣了」時寫入，算�
     Column("created_at", DateTime(timezone=True)),
 )
 
+overnight_days = Table(  # 隔日沖紙上記錄（overnight.py、docs/overnight.md）：每種做法每個交易日一列，存了就不改，只補賣出那幾欄
+    "overnight_days", metadata,
+    Column("variant", Text, primary_key=True),  # main／at1324／close_info
+    Column("date", Text, primary_key=True),
+    Column("status", Text, nullable=False),  # none 不買／bought／not_filled 鎖漲停買不到／held 上一檔還沒賣掉／missed 漏記
+    Column("stock_id", Text),
+    Column("pred", Float),
+    Column("price_1324", Float),
+    Column("buy", Float),
+    Column("n_over", Integer),  # 幾檔超過門檻
+    Column("reason", Text),
+    Column("flag", Text),  # 注意股／處置股：名單晚上才收齊，收齊後會補
+    Column("sell_date", Text),
+    Column("sell", Float),
+    Column("sell_at", Text),  # open／close（開盤跌停賣不掉）
+    Column("gross", Float),
+    Column("net", Float),  # 三種成本
+    Column("net_slip2", Float),
+    Column("net_full_fee", Float),
+    Column("sha", Text),  # 挑選那幾欄的檢查碼，執行紀錄也印了一份
+    Column("model_sha", Text),
+    Column("code_sha", Text),
+    Column("recorded_at", DateTime(timezone=True)),
+    Column("settled_at", DateTime(timezone=True)),
+)
+
+attention_days = Table(  # 每個交易日的注意股、處置股名單（attention.py 的 kv 只有最新一天）
+    "attention_days", metadata,
+    Column("date", Text, primary_key=True),
+    Column("list", Text, primary_key=True),
+    Column("items", JSON),
+    Column("got_at", DateTime(timezone=True)),
+    Column("final", Boolean),  # 那天晚上 9 點以後抓的
+)
+
 kv = Table(  # 回測結果、上次更新時間等
     "kv", metadata,
     Column("key", Text, primary_key=True),
