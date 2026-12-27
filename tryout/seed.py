@@ -48,7 +48,7 @@ print("sell", c.post(f"/api/holdings/{ID['00631L']}/sell", json={"shares": 1000,
 print("watch", c.put("/api/watchlists", json={"lists": [{"name": "我的自選", "ids": ["0050", FAKE, "VOO", "YAB"]}]}).status_code)
 c.put("/api/settings", json={"holdings_done": True, "fee_discount": 0.6})
 M = {"cash": [{"bank": "甲銀行", "ccy": "TWD", "amount": 84300, "on": "2026-12-27"}, {"bank": "乙郵局", "ccy": "TWD", "amount": 21650, "on": "2026-12-27"}],
-     "loans": [{"bank": "丙銀行", "left": 312400, "rate": 2.8, "monthly": 6150, "end": "2031-05", "on": "2026-12-27"}, {"bank": "丁銀行", "left": 96800, "rate": 3.4, "monthly": 2480, "end": "2030-09", "on": "2026-12-27"}],
+     "loans": [{"bank": "丙銀行", "left": 186400, "rate": 2.8, "monthly": 4150, "end": "2031-05", "on": "2026-12-27"}, {"bank": "丁銀行", "left": 58200, "rate": 3.4, "monthly": 1480, "end": "2030-09", "on": "2026-12-27"}],
      "lines": {}, "rev": 0}
 assert c.put("/api/money", json=M).status_code == 200
 L = [("2026-09-28", 265, 150, 210, 218), ("2026-10-05", 280, 151, 210, 212), ("2026-10-06", 276, 151, 205, 212), ("2026-10-22", 470, 154, 60, 212), ("2026-11-03", 498, 158, 90, 206),
@@ -61,7 +61,7 @@ P += [f"/holdings/{h['id']}/entries" for h in c.get("/api/holdings").json()] + [
 D = {p: get(p) for p in P}; print("非 200", {p: (v["s"], str(v["d"])[:90]) for p, v in D.items() if v["s"] != 200})
 D["/us/fx"] = {"s": 200, "d": {"rate": 32.0, "date": DAY}}; D["/money"]["d"]["fx"] = D["/us/fx"]["d"]
 D["TRY"] = {"fake": FAKE}
-v = c.post("/api/voice/prepare", json={"areas": ["holdings", "money"], "changes": [{"kind": "buy", "stock": "0050", "shares": 100, "price": 98.5, "date": "2026-12-24"}, {"kind": "cash", "bank": "甲銀行", "delta": -9850}]}); print("voice", v.status_code, v.text[:300])
+v = c.post("/api/voice/prepare", json={"areas": ["holdings", "money"], "changes": [{"kind": "buy", "stock": "0050", "shares": 100, "price": 100, "date": "2026-12-24"}, {"kind": "cash", "bank": "甲銀行", "delta": -10000}]}); print("voice", v.status_code, v.text[:300])
 D["TRY"]["voice"] = get("/voice/waiting")["d"]; D["/voice/waiting"] = {"s": 200, "d": {"waiting": None}}
 print("money", json.dumps(D["/money"], ensure_ascii=False))
 Path("out").mkdir(exist_ok=True); json.dump(D, open("out/base.json", "w"), ensure_ascii=False, separators=(",", ":"))
