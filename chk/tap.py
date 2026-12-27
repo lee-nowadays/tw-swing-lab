@@ -19,7 +19,9 @@ with sync_playwright() as pw:
     go("連按兩下", lambda p: btn(p).dblclick(no_wait_after=True))
     for g in (100, 400, 800): go(f"隔 {g} 毫秒再按", lambda p: tap(p, g))
     go("連按三下", lambda p: tap(p, 300, 300))
-    go("按 Enter 再按允許", lambda p: (p.keyboard.press("Tab"), p.focus("[name=password]"), p.keyboard.press("Enter"), p.wait_for_timeout(300), tap(p)))
+    def enter(p):
+        x = btn(p).bounding_box(); p.focus("[name=password]"); p.keyboard.press("Enter"); p.wait_for_timeout(300); p.mouse.click(x["x"] + 20, x["y"] + 10)
+    go("按 Enter 再按允許", enter)
     def old(p): urllib.request.urlopen(B + "/expire").read(); btn(p).click(no_wait_after=True)
     go("過期後按", old)
     def old2(p):
