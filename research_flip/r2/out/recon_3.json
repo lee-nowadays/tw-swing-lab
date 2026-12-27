@@ -1,0 +1,166 @@
+{
+ "tag": "recon_3",
+ "read_only": true,
+ "mirror_restored": true,
+ "read_seconds": 20,
+ "pool": 454,
+ "prices": {
+  "both": 134549,
+  "only_site": {
+   "2026-12-17": 139
+  },
+  "only_site_n": 139,
+  "only_lab": {},
+  "only_lab_n": 0,
+  "only_lab_stocks": 0,
+  "open": {
+   "n": 0,
+   "stocks": 0,
+   "dates": 0,
+   "first": null,
+   "last": null,
+   "median_rel": 0.0,
+   "n_any": 0
+  },
+  "high": {
+   "n": 0,
+   "stocks": 0,
+   "dates": 0,
+   "first": null,
+   "last": null,
+   "median_rel": 0.0,
+   "n_any": 0
+  },
+  "low": {
+   "n": 0,
+   "stocks": 0,
+   "dates": 0,
+   "first": null,
+   "last": null,
+   "median_rel": 0.0,
+   "n_any": 0
+  },
+  "close": {
+   "n": 0,
+   "stocks": 0,
+   "dates": 0,
+   "first": null,
+   "last": null,
+   "median_rel": 0.0,
+   "n_any": 0
+  },
+  "volume": {
+   "n": 531,
+   "stocks": 146,
+   "dates": 4,
+   "first": "2026-12-17",
+   "last": "2026-12-22",
+   "median_rel": 0.017075180015123627,
+   "n_any": 532
+  },
+  "turnover": {
+   "n": 531,
+   "stocks": 146,
+   "dates": 4,
+   "first": "2026-12-17",
+   "last": "2026-12-22",
+   "median_rel": 0.017067721029930885,
+   "n_any": 532
+  }
+ },
+ "inst": {
+  "left_only": {
+   "n": 0,
+   "top_dates": {}
+  },
+  "right_only": {
+   "n": 9173,
+   "top_dates": {
+    "2026-10-27": 34,
+    "2026-10-21": 34,
+    "2026-10-19": 34,
+    "2026-10-22": 34,
+    "2026-09-16": 34,
+    "2026-09-14": 34,
+    "2026-01-13": 34,
+    "2026-01-12": 34
+   }
+  },
+  "foreign_net": {
+   "n": 0,
+   "of": 124656,
+   "dates": 0,
+   "last": null,
+   "nan_site": 0,
+   "nan_lab": 0
+  },
+  "trust_net": {
+   "n": 0,
+   "of": 124656,
+   "dates": 0,
+   "last": null,
+   "nan_site": 0,
+   "nan_lab": 0
+  },
+  "dealer_net": {
+   "n": 0,
+   "of": 124656,
+   "dates": 0,
+   "last": null,
+   "nan_site": 0,
+   "nan_lab": 0
+  }
+ },
+ "actions": {
+  "both": 467,
+  "left_only": 0,
+  "right_only": 36,
+  "left_kinds": {},
+  "right_kinds": {
+   "dividend": 36
+  },
+  "ratio_diff": 1,
+  "right_dates": [
+   "2026-08-25",
+   "2026-08-27",
+   "2026-08-31",
+   "2026-09-02",
+   "2026-09-03",
+   "2026-09-07",
+   "2026-09-08",
+   "2026-10-07"
+  ],
+  "left_dates": []
+ },
+ "stocks": {
+  "common": 454,
+  "industry_diff": 72,
+  "industry_null_site": 0,
+  "industry_null_lab": 0,
+  "market_diff": 0
+ },
+ "taiex": {
+  "open": [
+   0,
+   0,
+   297,
+   297
+  ],
+  "close": [
+   0,
+   0,
+   297,
+   297
+  ]
+ },
+ "first_date_site": {
+  "prices": "2024-11-25",
+  "actions": "2024-11-25",
+  "inst": "2024-11-25"
+ },
+ "history_rows": {
+  "site_shorter_by_5+": 0,
+  "lab_shorter_by_5+": 0,
+  "lab_nan": 0
+ }
+}
