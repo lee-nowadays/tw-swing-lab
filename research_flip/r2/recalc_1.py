@@ -10,7 +10,7 @@ END = "2025-01-01"                       # 鎖住段：資料庫一律只讀這�
 assert os.environ.get("LOCKBOX", "0") != "1"
 DB, OUT = sys.argv[1], sys.argv[3]
 VAR = os.path.basename(OUT)[:-5].split("_")[-1]
-assert VAR in ("base", "lean", "alt", "noind", "train", "strict", "seed1", "seed2"), VAR
+assert VAR in ("base", "lean", "alt", "noind", "train", "strict", "seed1", "seed2", "trainlock", "clipfirst"), VAR
 STYLE = VAR if VAR in ("lean", "alt") else "base"
 FEE, TAX = 0.001425, 0.003
 COST = {"c1": (FEE * .6, FEE * .6 + TAX), "c2": (FEE * .6 + .001, FEE * .6 + TAX + .001), "c3": (FEE + .001, FEE + TAX + .001)}
@@ -197,7 +197,7 @@ def build(k):
     return np.column_stack(list(X.values())), list(X), Dm.drop(columns="dow").replace([np.inf, -np.inf], np.nan).values
 
 gr = M["gross"][u]; tradable = ~M["locked"][u] & ~M["nextev"][u] & np.isfinite(gr)
-trn = (~M["nextev"][u] & np.isfinite(gr)) if VAR == "train" else tradable
+trn = (~M["nextev"][u] & np.isfinite(gr)) if VAR in ("train", "trainlock") else tradable
 def daymean(x, z):
     s = np.bincount(ud[z], x[z], ND); k = np.bincount(ud[z], minlength=ND); return np.where(k > 0, s / np.maximum(k, 1), np.nan)
 UM = daymean(gr, tradable); UT = daymean(gr, trn)
@@ -209,7 +209,7 @@ def predict(k):
         te = yr[ud] == y
         if not te.any(): continue
         cut = np.flatnonzero(yr == y)[0] - 5; tr = trn & (ud < cut)
-        if VAR == "train":
+        if VAR in ("train", "clipfirst"):
             a, b = np.quantile(gr[tr], [.005, .995]); t = np.clip(gr[tr], a, b) - UT[ud[tr]]
         else:
             t = gr[tr] - UT[ud[tr]]; a, b = np.quantile(t, [.005, .995]); t = np.clip(t, a, b)

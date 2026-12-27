@@ -1,0 +1,2 @@
+recalc_2_trainlock research_flip/r2/recalc_1.py research_flip/r2/out/recalc_2_trainlock.json
+recalc_2_clipfirst research_flip/r2/recalc_1.py research_flip/r2/out/recalc_2_clipfirst.json

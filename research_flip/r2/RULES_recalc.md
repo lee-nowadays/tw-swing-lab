@@ -24,3 +24,7 @@
 - train：base 特徵，訓練列含鎖漲停的、先截尾再減平均
 - strict：base，去掉目前掛興櫃的和當天價格超出漲跌停範圍的列（訓練和交易都去掉）
 - seed1、seed2：base 只換 random_state（純運氣的範圍）
+
+## 追加（看完第一批才加的，只為了拆 train 為什麼差很多）
+- trainlock：只改「訓練列含鎖漲停的」
+- clipfirst：只改「先截尾再減平均」
