@@ -33,14 +33,18 @@ OPEN, PING_UNTIL, CLOSE = timedelta(hours=8), timedelta(hours=23), timedelta(hou
 
 DAILY, GUARD, DASHBOARD, SELF = "daily.yml", "daily-guard.yml", "dashboard.yml", "keep-awake.yml"
 US_DAILY = "us-daily.yml"
+OVERNIGHT = "overnight.yml"  # 隔日沖紙上記錄：要等每日更新跑完
 WEEKDAYS = {US_DAILY: range(1, 6)}  # 美股收盤是台北隔天清晨：週二到週六；其他都是週一到週五
 SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同樣的時間
     (6, 30, US_DAILY, {}),
     (18, 30, DAILY, {"force": "false"}),
     (19, 30, DAILY, {"force": "false"}),
+    (19, 50, OVERNIGHT, {}),
     (20, 10, GUARD, {"final": "false"}),
+    (21, 10, OVERNIGHT, {}),
     (21, 30, DAILY, {"force": "false"}),
     (22, 10, GUARD, {"final": "false"}),
+    (22, 20, OVERNIGHT, {}),
     (22, 40, DASHBOARD, {}),  # 融資融券、借券晚上才公布
     (23, 40, GUARD, {"final": "true"}),
 ]
@@ -122,11 +126,11 @@ def tick(gh, now: datetime, pressed: dict) -> list[str]:
     """看一次：該按的按下去，回傳按了哪些。pressed：{(時間, workflow): [按下去的時間, …]}。
 
     剛按的等 RECHECK 再確認有沒有真的跑，沒跑（排隊時被擠掉）再按，同一個時間最多按 MAX_PRESS 次。
-    保險流程排最後：每日更新還沒確定跑過、或還在跑時先等著，不然它會看到「還沒更新」，最後那次還會推播；
+    隔日沖和保險流程排最後：每日更新還沒確定跑過、或還在跑時先等著，不然它會看到「還沒更新」，最後那次還會推播；
     按了 MAX_PRESS 次都沒跑成就不等了，讓它去說。任何錯誤只印出來、下一輪再試，不能讓整晚的鬧鐘停掉。"""
     out, daily_open = [], False
-    for at, wf, inputs in sorted(due(now), key=lambda x: x[1] == GUARD):
-        if wf == GUARD and daily_open:
+    for at, wf, inputs in sorted(due(now), key=lambda x: (x[1] == GUARD, x[1] == OVERNIGHT)):
+        if wf in (GUARD, OVERNIGHT) and daily_open:
             continue
         times = pressed.setdefault((at, wf), [])
         try:
@@ -136,7 +140,7 @@ def tick(gh, now: datetime, pressed: dict) -> list[str]:
             if waiting or len(times) >= MAX_PRESS:
                 daily_open |= wf == DAILY and waiting
                 continue
-            if wf == GUARD and gh.active(DAILY):
+            if wf in (GUARD, OVERNIGHT) and gh.active(DAILY):
                 continue
             daily_open |= wf == DAILY
             gh.dispatch(wf, inputs)

@@ -305,7 +305,7 @@ def test_whole_story(w, capsys, monkeypatch):
     # 12/30：B 收盤鎖漲停買不到，不補第二名；13:24 那版買得到
     w.score = {B: .02, C: .01}
     lim = lambda s: float(features.floor_tick(np.array([w.last[s] * 1.1]))[0]) / w.last[s] - 1  # noqa: E731
-    w.day("2026-12-30", {B: (.02, .05, lim(B)), C: UP})
+    w.day("2026-12-30", {B: (.02, .08, lim(B)), C: UP})  # 尾盤才鎖上去
     rows = w.run("2026-12-30T19:50")
     assert (rows["2026-12-30"]["status"], rows["2026-12-30"]["stock_id"], rows["2026-12-30"]["buy"]) == ("not_filled", B, None)
     assert w.rows("at1324")["2026-12-30"]["status"] == "bought"

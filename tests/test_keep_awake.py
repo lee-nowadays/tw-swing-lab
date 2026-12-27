@@ -79,8 +79,8 @@ def test_presses_on_time():
     gh, pings, _ = simulate("2026-12-28T18:20:00")
     assert gh.pressed == [
         ("18:30", k.DAILY, {"force": "false"}), ("19:30", k.DAILY, {"force": "false"}),
-        ("20:10", k.GUARD, {"final": "false"}), ("21:30", k.DAILY, {"force": "false"}),
-        ("22:10", k.GUARD, {"final": "false"}), ("22:40", k.DASHBOARD, {}), ("23:40", k.GUARD, {"final": "true"}),
+        ("19:50", k.OVERNIGHT, {}), ("20:10", k.GUARD, {"final": "false"}), ("21:10", k.OVERNIGHT, {}),
+        ("21:30", k.DAILY, {"force": "false"}), ("22:10", k.GUARD, {"final": "false"}), ("22:20", k.OVERNIGHT, {}), ("22:40", k.DASHBOARD, {}), ("23:40", k.GUARD, {"final": "true"}),
         ("23:50", k.SELF, {})]
     assert max(pings) < at("2026-12-28T23:00:00")
 
@@ -96,15 +96,16 @@ def test_whole_day_by_handover():
         start = end.isoformat()[:19]
     assert end == at("2026-12-29T00:30:00")
     assert [p for p in pressed if p[1] != k.SELF] == [
-        ("18:30", k.DAILY), ("19:30", k.DAILY), ("20:10", k.GUARD), ("21:30", k.DAILY), ("22:10", k.GUARD),
-        ("22:40", k.DASHBOARD), ("23:40", k.GUARD)]
+        ("18:30", k.DAILY), ("19:30", k.DAILY), ("19:50", k.OVERNIGHT), ("20:10", k.GUARD), ("21:10", k.OVERNIGHT),
+        ("21:30", k.DAILY), ("22:10", k.GUARD), ("22:20", k.OVERNIGHT), ("22:40", k.DASHBOARD), ("23:40", k.GUARD)]
 
 
 def test_late_start_catches_up_once():
     """12/24 那天 20:57 才輪到：只補按一次每日更新，保險流程下一輪再看。"""
     us = ("us-daily.yml", at("2026-12-24T06:35:00"), "schedule", None)
     gh, _, end = simulate("2026-12-24T20:57:00", [us])
-    assert [p[:2] for p in gh.pressed[:3]] == [("20:57", k.DAILY), ("21:07", k.GUARD), ("21:37", k.DAILY)]
+    assert [p[:2] for p in gh.pressed[:5]] == [
+        ("20:57", k.DAILY), ("21:07", k.OVERNIGHT), ("21:07", k.GUARD), ("21:17", k.OVERNIGHT), ("21:37", k.DAILY)]
     assert gh.pressed[-1] == ("23:47", k.GUARD, {"final": "true"})
     assert end >= at("2026-12-25T00:30:00")
 
@@ -112,15 +113,15 @@ def test_late_start_catches_up_once():
 def test_final_guard_waits_for_daily():
     """最後一次檢查會推播「還沒進來」：每日更新沒按成、或還在跑，都要先等。"""
     gh, _, _ = simulate("2026-12-28T23:45:00", fail=[k.DAILY])
-    assert [p[:2] for p in gh.pressed] == [("23:45", k.DASHBOARD), ("23:55", k.DAILY), ("00:05", k.GUARD)]
+    assert [p[:2] for p in gh.pressed] == [("23:45", k.DASHBOARD), ("23:55", k.DAILY), ("00:05", k.OVERNIGHT), ("00:05", k.GUARD)]
     gh, _, _ = simulate("2026-12-28T23:41:00", takes=25)
-    assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.GUARD)]
+    assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.OVERNIGHT), ("00:11", k.GUARD)]
 
 
 def test_final_guard_waits_while_daily_is_queued(monkeypatch):
     monkeypatch.setattr(FakeApi, "queued", True)
     gh, _, _ = simulate("2026-12-28T23:41:00", takes=25)
-    assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.GUARD)]
+    assert [p[:2] for p in gh.pressed] == [("23:41", k.DAILY), ("23:41", k.DASHBOARD), ("00:11", k.OVERNIGHT), ("00:11", k.GUARD)]
 
 
 def test_final_guard_waits_when_daily_was_dropped():
@@ -135,7 +136,7 @@ def test_final_guard_waits_when_daily_was_dropped():
 def test_guard_never_goes_out_with_a_fresh_daily():
     """同一輪要按每日更新時，保險流程一定等下一輪（剛按的在清單上還看不到）。"""
     gh, _, _ = simulate("2026-12-28T21:31:00")
-    assert [p[:2] for p in gh.pressed[:2]] == [("21:31", k.DAILY), ("21:41", k.GUARD)]
+    assert [p[:2] for p in gh.pressed[:3]] == [("21:31", k.DAILY), ("21:41", k.OVERNIGHT), ("21:41", k.GUARD)]
 
 
 def test_hanging_daily_does_not_silence_the_guard():
@@ -150,9 +151,15 @@ def test_hanging_daily_does_not_silence_the_guard():
     assert ("23:40", k.GUARD, {"final": "true"}) in gh.pressed
 
 
+def test_overnight_waits_for_daily():
+    """隔日沖要用當天收齊的資料：每日更新還在跑就等，跑完下一輪才按。"""
+    gh, _, _ = simulate("2026-12-28T19:30:00", takes=45)
+    assert [p[:2] for p in gh.pressed[:2]] == [("19:30", k.DAILY), ("20:20", k.OVERNIGHT)]
+
+
 def test_does_not_press_twice():
     done = at("2026-12-28T23:41:00")
-    ran = [(w, done, "workflow_dispatch", None) for w in (k.DAILY, k.GUARD, k.DASHBOARD)]
+    ran = [(w, done, "workflow_dispatch", None) for w in (k.DAILY, k.GUARD, k.DASHBOARD, k.OVERNIGHT)]
     assert simulate("2026-12-28T23:45:00", ran)[0].pressed == []
     # 晚到的排程跑過保險流程：可能不是最後那次，還是要按
     ran[1] = (k.GUARD, done, "schedule", None)
