@@ -1,0 +1,22 @@
+name: 暫時：登入頁用瀏覽器按（假資料）
+on:
+  push:
+    branches: [voice-more-shot]
+permissions:
+  contents: read
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: cd mcp && npm ci --no-audit --no-fund | tail -1
+      - run: pip install -q playwright
+      - run: |
+          for v in index-live index; do
+            (cd mcp && V=$v node ../chk/serve.mjs > /tmp/$v.log 2>&1 & echo $! > /tmp/pid); sleep 12; python chk/tap.py $v; cat /tmp/$v.log | tail -5; pkill -f serve.mjs; sleep 2
+          done

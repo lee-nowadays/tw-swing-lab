@@ -1,0 +1,355 @@
+// tw-swing-lab 的 MCP 連接器：讓 Claude（包括每天的雲端排程）查燈號、看持倉、跑每日更新，也可以用講的記一筆（record.js）。
+// - 登入：OAuth，登入頁輸入網站同一組密碼（SITE_PASSWORD）。
+// - 記一筆：登入頁勾了才有那幾個工具；沒勾、或以前就連上的，只能看。
+// - 讀資料：轉給 Render 上的後端（API_ORIGIN + API_KEY），和網站走同一條路。
+// - 每日更新：按 GitHub Actions 的「每日更新」（workflow_dispatch），最近一次記在 KV（tsl: 開頭）。
+//   今天的資料已經完整時不再重跑（除非 force）。
+import { OAuthProvider, AuthorizationError, OAuthError } from "@cloudflare/workers-oauth-provider";
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
+import { env as workerEnv } from "cloudflare:workers";
+import { z } from "zod";
+import { loginGuard } from "./guard.js";
+import { buildPicks, unavailable } from "./picks.js";
+import { registerLook } from "./look.js";
+import { AREAS, GROUPS, RULES, opened, registerRecord } from "./record.js";
+
+const SCOPE = "tsl";
+const JOB_KEY = "tsl:last-job";
+const PW_KEY = "tsl:login-mark";
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// ---------- 小工具 ----------
+
+const escape = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const text = (value) => ({ content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 1) }] });
+const fail = (message) => ({ content: [{ type: "text", text: message }], isError: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function digest(value) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("tw-swing-lab-mcp"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
+}
+
+async function passwordOk(given, expected) {
+  if (!expected) return false;
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+// 登入時記一個記號：換了網站密碼或 API_KEY，Claude 要重新連接一次。
+async function passwordMark(env) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.API_KEY || "?"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`tsl-grant:${env.SITE_PASSWORD}`));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// 舊格式的連線：下次續期補上記號
+async function stillAllowed(env, props, mark) {
+  if (props?.pw) return props.pw === mark;
+  const first = await env.OAUTH_KV.get(PW_KEY);
+  if (!first) await env.OAUTH_KV.put(PW_KEY, mark).catch(() => {}); // 存不進去就下次再存，不要擋住連線
+  return !first || first === mark;
+}
+
+// 讀網站後端（和 Cloudflare Pages 的 /api 轉送一樣帶 API_KEY）。Render 免費版睡著時要等約一分鐘。
+const site = (env, path, init = {}) => fetch(env.API_ORIGIN.replace(/\/$/, "") + path, { ...init, headers: { "X-Api-Key": env.API_KEY, ...init.headers } });
+
+async function backend(env, path, timeoutMs) {
+  const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
+  const resp = await site(env, path, { signal });
+  const body = await resp.text();
+  if (!resp.ok) throw new Error(`後端回 ${resp.status}：${body.slice(0, 300)}`);
+  return JSON.parse(body);
+}
+
+// ---------- 每日更新：GitHub Actions 的「每日更新」 ----------
+
+const gh = (env, path, init = {}) =>
+  fetch(`${env.GITHUB_API ?? "https://api.github.com"}/repos/${env.GITHUB_REPO}${path}`, {
+    ...init,
+    headers: {
+      authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "tw-swing-lab-mcp",
+      ...(init.body ? { "content-type": "application/json" } : {}),
+    },
+  });
+
+const github = {
+  async start(env, args) {
+    const since = new Date(Date.now() - 5000).toISOString();
+    // 「每日更新」的 force 預設是 true；連接器只在要求時才強制重跑
+    const inputs = { force: args.force ? "true" : "false", ...(args.date ? { date: args.date } : {}) };
+    const resp = await gh(env, "/actions/workflows/daily.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs, return_run_details: true }) }); // 要求了才會回這次的編號
+    if (resp.status !== 204 && resp.status !== 200) throw new Error(`GitHub 沒有開始（${resp.status}）：${(await resp.text()).slice(0, 300)}`);
+    const data = resp.status === 200 ? await resp.json().catch(() => ({})) : {};
+    return { runner: "github", id: data.workflow_run_id ?? null, since, date: args.date ?? null };
+  },
+  async status(env, job) {
+    // 知道編號就只看那一次；不知道就找按下去之後最早的一次（後面的可能是保險或鬧鐘按的）
+    const since = encodeURIComponent(`>=${job.since.slice(0, 19)}Z`);
+    const resp = await gh(env, job.id ? `/actions/runs/${job.id}` : `/actions/workflows/daily.yml/runs?event=workflow_dispatch&per_page=100&created=${since}`);
+    if (job.id && resp.status === 404) return { status: "queued", finished: false, ok: false };
+    if (!resp.ok) throw new Error(`讀不到 GitHub 執行狀態（${resp.status}）`);
+    const body = await resp.json();
+    const run = job.id ? body : (body.workflow_runs ?? []).at(-1);
+    if (!run) return { status: "queued", finished: false, ok: false };
+    job.id = run.id;
+    const finished = run.status === "completed";
+    return { status: finished ? run.conclusion : run.status, finished, ok: run.conclusion === "success", startedAt: run.run_started_at, finishedAt: finished ? run.updated_at : null, url: run.html_url };
+  },
+};
+
+const todayTaipei = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+
+async function freshnessSummary(env) {
+  try {
+    const f = await backend(env, "/api/freshness");
+    return { last_run: f.last_run ?? null, prices: f.datasets?.prices ?? null, complete: f.complete ?? null, missing_days: f.missing_days ?? [], incomplete_days: f.incomplete_days ?? [], notes: f.notes ?? [] };
+  } catch (e) {
+    return { error: String(e.message ?? e) };
+  }
+}
+
+// ---------- MCP 工具 ----------
+
+const READ = { readOnlyHint: true }; // Claude 的設定頁照這個把「只能看」和「會改」的分開
+
+function createServer() {
+  const env = workerEnv;
+  const areas = opened(getMcpAuthContext()?.props);
+  const server = new McpServer({ name: "tw-swing-lab", version: "1.1.0" }, areas.length ? { instructions: RULES } : undefined);
+  if (areas.length) registerRecord(server, areas, (path, init) => site(env, path, init));
+  if (GROUPS.includes("look")) registerLook(server, areas, (path) => site(env, path));
+
+  server.registerTool(
+    "get_today",
+    { annotations: READ, description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）；也含你登記的持股代號和損益%（規則現在的狀態）。唯讀。" },
+    async () => {
+      try { return text(await backend(env, "/api/today")); } catch (e) { return fail(String(e.message ?? e)); }
+    },
+  );
+
+  server.registerTool(
+    "get_todays_picks",
+    {
+      annotations: READ,
+      description:
+        "網站自己照規則算的今日個股候選（最多 5 檔），給盤前信用。唯讀，不含持倉。" +
+        "只有 status 是 ok 時 picks 才有股票；no_picks＝沒有符合的，closed＝今天休市，stale＝資料過期，" +
+        "incomplete＝資料沒收齊，unavailable＝後端還在醒來或讀不到（等 30 秒再叫一次，最多 3 次）。" +
+        "for_date 是名單要用的交易日，data_date 是用哪天的收盤算的。",
+    },
+    async () => {
+      try {
+        const [today, freshness] = await Promise.all([backend(env, "/api/today", 45000), backend(env, "/api/freshness", 45000)]);
+        return text(buildPicks(today, freshness));
+      } catch (e) {
+        return text(unavailable(`讀不到網站後端：${String(e.message ?? e)}`));
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_data_freshness",
+    { annotations: READ, description: "網站資料更新到哪一天：行情、法人、月營收、籌碼各到哪天，最後一次每日更新的時間，還有沒補齊的日期。唯讀。" },
+    async () => {
+      try { return text(await backend(env, "/api/freshness")); } catch (e) { return fail(String(e.message ?? e)); }
+    },
+  );
+
+  server.registerTool(
+    "list_holdings",
+    { annotations: READ, description: "目前的持倉（網站「持倉」頁的內容）和該賣出的提醒。唯讀。" },
+    async () => {
+      try { return text(await backend(env, "/api/holdings")); } catch (e) { return fail(String(e.message ?? e)); }
+    },
+  );
+
+  server.registerTool(
+    "run_daily_update",
+    {
+      description:
+        "開始每日更新：抓當天收盤資料、算燈號和買點、推進模擬帳戶，寫進網站的資料庫；前面漏掉的交易日會先補。" +
+        "在 GitHub Actions 跑，要幾分鐘，開始後用 get_update_status 等結果。同一時間只會有一個在跑；今天的資料已經完整時不加 force 不會重跑。",
+      inputSchema: {
+        date: z.string().regex(DATE).optional().describe("指定日期 YYYY-MM-DD；不填＝今天（台北時間）"),
+        force: z.boolean().optional().describe("今天的資料已經完整也重跑一次"),
+      },
+    },
+    async ({ date, force }) => {
+      const runner = github;
+      try {
+        const last = await env.OAUTH_KV.get(JOB_KEY, "json");
+        if (last && last.startedAt && Date.now() - Date.parse(last.startedAt) < 90 * 60 * 1000) {
+          const s = await runner.status(env, last);
+          if (!s.finished) return text({ already_running: true, job: last, ...s });
+        }
+        if (!date && !force) {
+          const f = await freshnessSummary(env);
+          const day = f.last_run?.date;
+          // 後面的步驟有錯時 complete 是 false，要重跑；沒有這個值（舊資料）就當不知道，照原本的看
+          if (day === todayTaipei() && f.last_run.complete !== false && !(f.incomplete_days ?? []).length) return text({ already_done: true, freshness: f });
+        }
+        const job = { ...(await runner.start(env, { date, force })), startedAt: new Date().toISOString() };
+        await env.OAUTH_KV.put(JOB_KEY, JSON.stringify(job), { expirationTtl: 7 * 24 * 3600 });
+        return text({ started: true, job, next: "用 get_update_status（可帶 wait_seconds）等它跑完" });
+      } catch (e) {
+        return fail(String(e.message ?? e));
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_update_status",
+    {
+      annotations: READ,
+      description: "最近一次每日更新跑到哪裡。wait_seconds 給 1～50 時會在這段時間內每 10 秒看一次，跑完就馬上回。跑完時一起附上資料更新到哪天。",
+      inputSchema: { wait_seconds: z.number().int().min(0).max(50).optional() },
+    },
+    async ({ wait_seconds }) => {
+      const runner = github;
+      try {
+        const job = await env.OAUTH_KV.get(JOB_KEY, "json");
+        if (!job) return text({ status: "none", message: "還沒有用連接器跑過每日更新" });
+        const deadline = Date.now() + (wait_seconds ?? 0) * 1000;
+        let s = await runner.status(env, job);
+        while (!s.finished && Date.now() + 10000 <= deadline) {
+          await sleep(10000);
+          s = await runner.status(env, job);
+        }
+        if (job.runner === "github" && job.id) await env.OAUTH_KV.put(JOB_KEY, JSON.stringify(job), { expirationTtl: 7 * 24 * 3600 });
+        const result = { job, ...s };
+        if (s.finished) result.freshness = await freshnessSummary(env);
+        return text(result);
+      } catch (e) {
+        return fail(String(e.message ?? e));
+      }
+    },
+  );
+
+  return server;
+}
+
+const mcpHandler = createMcpHandler(createServer);
+
+// ---------- 登入頁（/authorize）：輸入網站密碼後同意連接 ----------
+
+const LABEL = {
+  holdings: `持倉：買進、賣出、照券商改、配息、配股${GROUPS.includes("split") ? "、分割、轉入" : ""}${GROUPS.includes("watch") ? "、停損價、自選股" : ""}${GROUPS.includes("look") ? "。也查得到賣出的賺賠" : ""}`,
+  money: `各家銀行的現金和信貸。勾了，Claude 就查得到每一家的金額，改的時候會出現在你和它的對話裡${GROUPS.includes("look") ? "，也查得到淨資產的變化" : ""}`,
+};
+
+function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {
+  const who = clientName ? `<p><strong>${escape(clientName)}</strong> 想連到你的台股每日買點${clientDomain ? `（${escape(clientDomain)}）` : "（名稱是它自己填的，沒有驗證）"}。</p>` : "";
+  const where = redirectHost ? `<p>授權會送到 <strong>${escape(redirectHost)}</strong>。</p>` : "";
+  const local = loopback ? "<p><strong>這會把授權送到你電腦上的程式。</strong>只有你剛剛自己從那個程式開始連接時才繼續。</p>" : "";
+  return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>連接台股每日買點</title>
+<style>body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;max-width:420px;margin:40px auto;padding:0 16px;color:#222}
+input[type=password]{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:8px}
+button{margin-top:12px;padding:10px 16px;font-size:16px;border:0;border-radius:8px;background:#1d4ed8;color:#fff}
+button.no{background:#e5e7eb;color:#222;margin-left:8px}.err{color:#c0392b}
+fieldset{border:1px solid #ccc;border-radius:8px;margin:14px 0 0;padding:8px 12px}label{display:flex;gap:8px;margin:8px 0;align-items:flex-start}
+input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color:#555;font-size:14px;margin:4px 0}</style></head><body>
+<h1>連接台股每日買點</h1>${who}${where}${local}
+<p>連上後可以查燈號、${GROUPS.includes("look") ? "查股票、看模擬帳戶、" : ""}看持倉、跑每日更新。</p>
+<form method="post"><input type="hidden" name="handle" value="${escape(handle)}">
+<input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
+${message ? `<p class="err">${escape(message)}</p>` : ""}
+<fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
+<p class="note">不勾就只能看持倉，不能改。勾了，Claude 也只能先準備好，要你自己在網站上按「寫進去」才會寫。</p></fieldset>
+<button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
+</form></body></html>`;
+}
+
+const html = (body, headers = new Headers(), status = 200) => {
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  return new Response(body, { status, headers });
+};
+
+const guard = loginGuard();
+
+const authHandler = {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/authorize") return new Response("tw-swing-lab MCP：連接網址是 /mcp", { status: 404 });
+    const oauth = env.OAUTH_PROVIDER;
+    try {
+      if (request.method === "GET") {
+        const authRequest = await oauth.parseAuthRequest(request);
+        const d = await oauth.describeConsent(authRequest);
+        const consent = await oauth.beginConsent(authRequest);
+        return html(loginPage({ clientName: d.clientName, clientDomain: d.clientDomain, redirectHost: d.redirectHost, loopback: d.redirectIsLoopback, handle: consent.handle }), consent.headers);
+      }
+      if (request.method === "POST") {
+        const form = await request.formData();
+        const handle = String(form.get("handle") || "");
+        if (form.get("decision") !== "approve") {
+          const denied = await oauth.denyConsent(request, handle);
+          return new Response(null, { status: 302, headers: denied.headers });
+        }
+        const record = AREAS.filter((a) => form.getAll("record").includes(a));
+        const ip = request.headers.get("cf-connecting-ip");
+        if (!guard.take(ip)) return html("<p>試太多次了。等 15 分鐘或換個網路，再回 Claude 重新按一次連接。</p>", new Headers(), 429);
+        if (!(await passwordOk(String(form.get("password") || ""), env.SITE_PASSWORD))) {
+          await sleep(1500); // 拖慢亂猜
+          return html(loginPage({ handle, record, message: "密碼不對，再試一次。" }), new Headers(), 401);
+        }
+        guard.clear(ip);
+        const approved = await oauth.approveConsent(request, handle, { scope: [SCOPE] });
+        const { redirectTo } = await oauth.completeAuthorization({
+          request: approved.request,
+          userId: "owner",
+          metadata: {},
+          scope: [SCOPE],
+          props: { userId: "owner", pw: await passwordMark(env), record },
+          revokeExistingGrants: true, // 重新連接以這次勾的為準，舊的那條（可能有勾）不留
+        });
+        approved.headers.set("location", redirectTo);
+        return new Response(null, { status: 302, headers: approved.headers });
+      }
+      return new Response(null, { status: 405 });
+    } catch (error) {
+      if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
+      if (error instanceof AuthorizationError) return html(`<p>${escape(error.description || "這次連接的頁面過期了，回 Claude 重新按一次連接。")}</p>`, new Headers(), 400);
+      throw error;
+    }
+  },
+};
+
+export default new OAuthProvider({
+  apiRoute: "/mcp",
+  apiHandler: {
+    async fetch(request, env, ctx) {
+      if (!(await stillAllowed(env, ctx.props, await passwordMark(env)))) {
+        const u = new URL(env.MCP_RESOURCE);
+        return Response.json({ error: "invalid_token" }, {
+          status: 401,
+          headers: { "cache-control": "no-store", "www-authenticate": `Bearer realm="OAuth", error="invalid_token", resource_metadata="${u.origin}/.well-known/oauth-protected-resource${u.pathname}"` },
+        });
+      }
+      return mcpHandler(request, env, ctx);
+    },
+  },
+  defaultHandler: authHandler,
+  authorizeEndpoint: "/authorize",
+  tokenEndpoint: "/oauth/token",
+  clientRegistrationEndpoint: "/oauth/register",
+  scopesSupported: [SCOPE],
+  requiredScopes: [SCOPE],
+  resourceMetadata: { resource: workerEnv.MCP_RESOURCE, authorization_servers: [new URL(workerEnv.MCP_RESOURCE).origin] },
+  clientIdMetadataDocumentEnabled: true,
+  // 有在用就不會到期：每次續期從那天再算 60 天
+  refreshTokenIdleTTL: 60 * 24 * 3600,
+  async tokenExchangeCallback({ props, env }) {
+    const mark = await passwordMark(env);
+    if (!(await stillAllowed(env, props, mark))) throw new OAuthError("invalid_grant", { description: "網站密碼換過了，請重新連接" });
+    return props.pw ? undefined : { newProps: { ...props, pw: mark } };
+  },
+});
