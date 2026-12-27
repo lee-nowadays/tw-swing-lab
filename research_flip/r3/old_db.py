@@ -9,6 +9,8 @@ def build(csv, db, out, end="2015-01-01"):
     x["stocksplits"] = x.stocksplits.where(x.stocksplits > 0, 1.0)
     # F：這天之後（不含當天）所有分割的倍數；當時價格＝Yahoo 價 × F
     F = x[::-1].groupby("sid").stocksplits.cumprod()[::-1] / x.stocksplits
+    k = x.date < "2017-01-01"
+    x, F = x[k].reset_index(drop=True), F[k].reset_index(drop=True)
     idx = x.sid.str.startswith("^") | (x.sid == "TSM") | (x.sid == "0050.TW")
     tw = x[~idx].copy()
     f = F[~idx]
@@ -33,9 +35,12 @@ def build(csv, db, out, end="2015-01-01"):
     for a in ("", "_d"):
         m["on" + a] = m.groupby("stock_id")["open" + a].shift(-1) / m["close" + a] - 1
     m = m.dropna(subset=["on", "on_d"])
+    ex = set(zip(ca.stock_id, ca.date))
+    m["next"] = m.groupby("stock_id").date.shift(-1)
+    m["ev"] = [a in ex for a in zip(m.stock_id, m.next)]
     big = m[(m.close_d * m.volume_d >= 1e8)]
     qc = {}
-    for nme, z in (("全部", m), ("成交金額一億以上", big)):
+    for nme, z in (("全部", m), ("成交金額一億以上", big), ("一億以上、不跨除權息", big[~big.ev])):
         d = (z.on - z.on_d).abs()
         qc[nme] = {"rows": len(z), "隔夜差<0.1%": round(100 * float((d < .001).mean()), 2), "差>1%": round(100 * float((d > .01).mean()), 3), "收盤一致": round(100 * float(((z.close / z.close_d - 1).abs() < .0005).mean()), 2),
                    "開盤一致": round(100 * float(((z.open / z.open_d - 1).abs() < .0005).mean()), 2), "平均隔夜差": round(100 * float((z.on - z.on_d).mean()), 4), "量比中位": round(float((z.volume / z.volume_d).median()), 3)}

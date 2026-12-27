@@ -16,7 +16,7 @@ sfx = {s: ([".TWO", ".TW"] if mk[s] == "tpex" else [".TW", ".TWO"]) for s in ids
 
 def grab(tk):
     try:
-        q = yf.download(tk, start="2005-10-01", end="2017-01-01", progress=False, auto_adjust=False, actions=True, group_by="ticker", threads=4)
+        q = yf.download(tk, start="2005-10-01", end="2026-12-26", progress=False, auto_adjust=False, actions=True, group_by="ticker", threads=4)
     except Exception as e:
         print("批次錯", type(e).__name__, flush=True)
         return {}
@@ -47,7 +47,8 @@ for s, d in {**got, **idx}.items():
     z = pd.DataFrame({k.lower().replace(" ", ""): d[k].values.astype(float) if k in d else 0. for k in ("Open", "High", "Low", "Close", "Adj Close", "Volume", "Dividends", "Stock Splits")})
     z.insert(0, "date", pd.DatetimeIndex(d.index).strftime("%Y-%m-%d"))
     z.insert(0, "sid", s)
-    rows.append(z)
+    late = z[(z.date >= "2017-01-01") & (z.stocksplits > 0)]      # 2017 年以後只留分割、配股，用來還原當時的價格
+    rows.append(pd.concat([z[z.date < "2017-01-01"], late]))
 x = pd.concat(rows, ignore_index=True)
 x.to_csv(os.environ["SAVE"] + "/old_daily.csv.gz", index=False)
 f = x[x.sid.isin(got)].groupby("sid").date.min()
