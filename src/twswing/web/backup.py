@@ -25,7 +25,9 @@ KV_MAX_BYTES = 200_000  # 大的 kv（回測、儀表板、選股表）是算出
 
 def _rows(engine, table) -> list[dict]:
     df = db.read_df(engine, select(table))
-    return json.loads(df.to_json(orient="records", date_format="iso", force_ascii=False))
+    # 不用 to_json：它只留 10 位小數，還原後檢查碼會對不上
+    rows = df.astype(object).where(df.notna(), None).to_dict("records")
+    return json.loads(json.dumps(rows, ensure_ascii=False, default=lambda x: x.isoformat()))
 
 
 def export(engine) -> dict:

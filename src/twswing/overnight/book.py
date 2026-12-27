@@ -45,6 +45,7 @@ def sell(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str, buy: float
     with np.errstate(all="ignore"):
         f = base(d.assign(date=pd.to_datetime(d["date"])), ca.assign(date=pd.to_datetime(ca["date"])))
     O, C, LD, F = f["O"], f["C"], f["LD"], f["F"]
+    lim, A = -np.log(1 - JUMP), C * F
     for j in range(i + 1, min(i + 1 + MAX_WAIT, len(days))):
         last = j == i + MAX_WAIT
         if O[j] > LD[j] + EPS:
@@ -54,7 +55,7 @@ def sell(prices: pd.DataFrame, actions: pd.DataFrame, bought_on: str, buy: float
         else:
             continue
         g = px * F[j] / (buy * F[i]) - 1
-        if abs(np.log(px * F[j] / (C[i] * F[i]))) > (j - i) * -np.log(1 - JUMP):
+        if max(np.abs(np.diff(np.log(A[i:j]))).max(initial=0), abs(np.log(px * F[j] / A[j - 1]))) > lim:
             return None
         return Sale(days[j], float(px), at, float(g))
     return None

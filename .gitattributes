@@ -1,0 +1,4 @@
+# 檢查碼鎖住的檔案（config/overnight_lock.json）：換行不能被改
+config/overnight_registration.json text eol=lf
+config/overnight_model.npz binary
+src/twswing/overnight/*.py text eol=lf

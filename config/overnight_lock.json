@@ -4,8 +4,8 @@
     "config/overnight_model.npz": "be1db4932b36043b698d44beb5662b1416e1889a74fac68b68a6d19edf039c95",
     "src/twswing/overnight/features.py": "a5e3e0c9c13555d42f9c62794386dae86407b84c895a797c91f820f28c619ab7",
     "src/twswing/overnight/model.py": "c3d635a6ea00d66ab49adc8ca805cc09d6b5e9a826c6b4344fba49bd3799f522",
-    "src/twswing/overnight/book.py": "ff5409075b61c00bd7b503b0a1313e279166f81d08c0ef6c8e6db91e087e4faa",
-    "src/twswing/overnight/rules.py": "23c0d83c5a7bcf438522ad8a844c5974d5812aa4a9c73074c6408e38a5213a9f"
+    "src/twswing/overnight/book.py": "1e22b126f513f741ff5f30494020b8f1f45a6ebe8296cf77108885cf8420905a",
+    "src/twswing/overnight/rules.py": "3472c1cb1492d99cb399c75a4e0a3667a0b52acab4a7a7f70cdee07e9df7d3f3"
   },
   "amendments": []
 }

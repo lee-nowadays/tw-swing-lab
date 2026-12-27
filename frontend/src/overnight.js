@@ -2,7 +2,7 @@
 // 它不是 /api/paper 的帳戶：選到它只換畫面，不存進 /paper 的設定。
 export const ID = "overnight";
 
-// 名稱後面的小標籤：一直看得出來它是紙上記錄、還沒證實
+// 名稱後面的小標籤：一直看得出來它還沒證實會賺（12/27 第一次看的人把「還沒證實」讀成消息還沒證實，改測試中）
 const TAG = { passed: "過關", failed: "沒過", stopped: "已停", unclear: "筆數不夠" };
 
 // 狀態卡的那一列，欄位和 accountRows 的一樣：同樣的本金乘報酬；比 0050＝減掉同一天開始的 0050。讀不到就沒有這一列
@@ -10,8 +10,8 @@ export function overnightRow(o, capital) {
   if (!o?.main) return null;
   const waiting = o.state === "waiting" || !o.start_on;
   const ret = waiting ? null : o.main.return ?? null, base = o.hold0050?.return;
-  return { id: ID, name: o.name || "隔日沖", tag: TAG[o.state] || "還沒證實", waiting, started_on: waiting ? null : o.start_on, return: ret,
-    pnl: ret == null || !capital ? null : ret * capital, vs: ret == null || base == null ? null : ret - base };
+  return { id: ID, name: o.name || "隔日沖", tag: TAG[o.state] || "測試中", waiting, started_on: waiting ? null : o.start_on, return: ret,
+    pnl: ret == null || !capital ? null : ret * capital, vs: ret == null || base == null ? null : ret - base, base: ret == null ? null : base ?? null };
 }
 
 // 放在 0050 基準的前面，跟其他策略排在一起
@@ -35,13 +35,14 @@ export function overnightDays(rows) {
     const traded = r.buy != null && r.status !== "not_filled", forced = traded && r.sell_at === "forced";
     const next = rows[i - 1]?.date; // 下一個交易日：不是那天賣的才寫是哪天賣的
     return { ...r, traded, forced, late: !!(traded && !forced && r.sell != null && next && r.sell_date > next),
-      text: traded ? "" : { none: "不買", not_filled: "鎖漲停，沒買到", held: "前一檔還沒賣掉，不買", missed: "漏記" }[r.status] || r.reason || "—" };
+      text: traded ? "" : { none: "沒有夠好的", not_filled: "鎖漲停，沒買到", held: "前一檔還沒賣掉，不買", missed: "那天沒跑，沒買" }[r.status] || r.reason || "—" };
   });
 }
 
-// 成本換個算法差多少：第一列是現在的算法，其他照後端給的
+// 條件不同會差多少：第一列是現在這樣。用收盤資料挑的（close_info）實際做不到，數字又好看，不放上畫面，只留在資料庫
+const IF = { slip2: "買賣價各再差 0.1%", full_fee: "手續費沒打折", at1324: "13:24 就買" };
 export function compareRows(o) {
   const main = o?.main;
-  return main?.avg_net == null ? [] : [{ id: "main", name: "現在的算法", avg_net: main.avg_net, return: main.return },
-    ...(o.compare || []).map((x) => (x.id === "slip2" ? { ...x, name: "買賣價各再差 0.1%" } : x))]; // 「每邊」看不懂是哪兩邊
+  return main?.avg_net == null ? [] : [{ id: "main", name: "現在這樣", avg_net: main.avg_net, return: main.return },
+    ...(o.compare || []).filter((x) => IF[x.id]).map((x) => ({ ...x, name: IF[x.id] }))];
 }

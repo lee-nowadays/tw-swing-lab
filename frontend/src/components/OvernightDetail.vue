@@ -7,12 +7,12 @@
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }}</span><span v-if="series.length > 1">一直拿 0050</span></div>
+        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="series.length > 1">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
         <LineChart :series="series" :height="200" money />
       </template>
 
       <table v-if="days.length" class="log">
-        <thead><tr><th>日期</th><th>股票</th><th>買</th><th>賣</th><th>扣費後</th></tr></thead>
+        <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣費後</th></tr></thead>
         <tbody>
           <tr v-for="r in shown" :key="r.date">
             <td class="num">{{ md(r.date) }}</td>
@@ -32,7 +32,7 @@
       <NButton v-if="days.length > shown.length" block secondary class="more" @click="limit += 30">看更早的</NButton>
 
       <table v-if="compare.length > 1" class="cmp">
-        <thead><tr><th>換個算法</th><th>每筆平均</th><th>報酬</th></tr></thead>
+        <thead><tr><th>如果</th><th>每筆平均</th><th>報酬</th></tr></thead>
         <tbody>
           <tr v-for="x in compare" :key="x.id"><td>{{ x.name }}</td><td class="num" :class="sign(x.avg_net, 2)">{{ pct(x.avg_net, 2) }}</td><td class="num" :class="sign(x.return, 2)">{{ pct(x.return, 2) }}</td></tr>
         </tbody>
@@ -40,18 +40,16 @@
     </template>
 
     <details class="how">
-      <summary>怎麼算的</summary>
+      <summary>隔日沖怎麼做</summary>
       <ul>
         <li v-if="ended">{{ o.state_text }}</li>
-        <li>假錢，不會送出任何真的單。</li>
-        <li>每個交易日晚上才算，只用當天 13:24 以前的股價和成交量，加上前一天以前的資料，猜每檔股票隔天開盤會漲多少。</li>
-        <li>猜會漲超過 0.7% 的裡面，買最高的那 1 檔；都沒有超過就不買。平常成交不到 1 億元的、13:24 已經漲停的、隔天除權息的不挑。</li>
-        <li>用當天收盤價買，下一個交易日開盤賣。收盤鎖漲停就是沒買到；開盤跌停賣不掉就改收盤賣，還是不行再等一天，賣掉前不買新的。停牌或下市，等 10 個交易日還賣不掉，照最後收盤價打 9 折算。</li>
-        <li>每筆扣 0.671%：手續費 6 折、賣出的證交稅、買貴賣便宜各 0.1%。中間遇到除權息，股利加回來算。</li>
-        <li>下一個交易日 09:00 前沒存好就是漏記，之後不補。<template v-if="!row.waiting">到現在漏記 {{ o.main.missed ?? 0 }} 天、鎖漲停沒買到 {{ o.main.not_filled ?? 0 }} 次。</template></li>
-        <li>{{ judge }}才看有沒有過，賣完不到 200 筆就再等，最多等到 18 個月。要全部做到才算過：每筆平均有賺、不像只是運氣好、買賣價各再差 0.1% 還是賺、漏記不超過 5% 的交易日。</li>
-        <li>從最高點跌 45%，或賣完 100 筆後明顯在賠，就提早停。</li>
-        <li>過了也只代表可以開始談，不是建議投入。真的要買得在 13:24 當下算出來、收盤還要買得到，這兩件都還沒試過。</li>
+        <li>假錢，不會真的下單。還不知道會不會賺。</li>
+        <li>每個交易日用電腦從成交夠多的股票裡，猜隔天開盤會漲最多的 1 檔，收盤買、隔天開盤賣。沒有一檔猜得到會漲超過 0.7% 就不買。</li>
+        <li>只用當天 13:24 以前的股價來猜，晚上算好，隔天開盤前存起來。哪天沒跑成就空著，之後不補。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
+        <li>賺賠都扣掉手續費（6 折）、證交稅，和買貴一點、賣便宜一點的差價，一趟共 0.671%。</li>
+        <li>開盤跌停賣不掉就收盤賣，再不行就等隔天。停牌或下市，等 10 個交易日還賣不掉，照最後收盤價打 9 折算。</li>
+        <li>{{ judge }}看結果，要賣滿 200 筆；不夠就再等，最多到開始後 18 個月。從最高點跌 45%，或賣滿 100 筆還明顯在賠，就提早停。</li>
+        <li>就算過關，真的拿錢買也不一定一樣：當下來不來得及算、收盤買不買得到，都還沒試過。</li>
       </ul>
     </details>
   </div>
@@ -75,7 +73,7 @@ const nums = computed(() => {
     { k: "賺的時候平均", ...up(m.avg_win) },
     { k: "賠的時候平均", ...up(m.avg_loss) },
     { k: "每筆平均", ...up(m.avg_net) },
-    { k: "最多跌過", v: m.max_drawdown == null ? "—" : `${(Math.abs(m.max_drawdown) * 100).toFixed(1)}%` },
+    { k: "從高點最多跌", ...up(m.max_drawdown) },
     { k: "賣掉", v: `${m.closed ?? 0} 筆` },
   ];
 });

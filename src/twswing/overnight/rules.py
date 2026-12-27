@@ -2,17 +2,31 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
 from twswing.data.us import nyse_open
 from twswing.overnight import book, features
+from twswing.web.trading_calendar import TAIPEI, next_tw_day, session_day, tw_open
 
 VARIANTS = ("main", "at1324", "close_info")
 MIN_USABLE = 0.90  # 有合格分 K 的股票不到這個比例就先不記
 MAX_SAME = 0.60  # 13:24 的價等於收盤的比例：平常 15%～40%，超過就是來源把收盤混進來了，不能用
 MAX_ASK = 8  # 預告表抓不到時，最多問 FinMind 幾檔
+
+
+def deadline(day: str, holidays: set[str]) -> datetime:
+    """day 那天最晚什麼時候要存進去：下一個交易日 09:00（台北）。"""
+    return datetime.fromisoformat(next_tw_day(day, holidays)).replace(hour=9, tzinfo=TAIPEI)
+
+
+def first_day(now: datetime, holidays: set[str]) -> str:
+    """開始日：第一次執行時的那個交易日（還沒過它的期限），不然就是下一個交易日。"""
+    d = session_day(now)
+    if not tw_open(date.fromisoformat(d), holidays) or now >= deadline(d, holidays):
+        d = next_tw_day(d, holidays)
+    return d
 
 
 def us_session_before(day: str) -> str:

@@ -45,7 +45,7 @@
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
             <tr v-for="a in tableRows" :key="a.id" :class="{ sel: a.id === picked }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
-              <td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
+              <td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始{{ a.base != null ? `，0050 同期 ${pct(a.base, 2)}` : "" }}</span></td>
               <td v-if="a.waiting" colspan="3" class="muted wait">還沒開始</td>
               <template v-else>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>

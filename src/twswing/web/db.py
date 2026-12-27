@@ -216,6 +216,7 @@ overnight_days = Table(  # 隔日沖紙上記錄（overnight.py、docs/overnight
     Column("net_slip2", Float),
     Column("net_full_fee", Float),
     Column("sha", Text),  # 挑選那幾欄的檢查碼，執行紀錄也印了一份
+    Column("settle_sha", Text),  # 賣出那幾欄的檢查碼（接在 sha 後面算）
     Column("model_sha", Text),
     Column("code_sha", Text),
     Column("recorded_at", DateTime(timezone=True)),

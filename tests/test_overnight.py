@@ -139,7 +139,7 @@ def test_early_stop():
 
 
 def test_first_day():
-    f = lambda s: ov.first_day(datetime.fromisoformat(s).replace(tzinfo=TPE), HOLIDAYS)  # noqa: E731
+    f = lambda s: rules.first_day(datetime.fromisoformat(s).replace(tzinfo=TPE), HOLIDAYS)  # noqa: E731
     assert f("2026-12-27T15:00") == "2026-12-28"  # 週日併進去：週一開始
     assert f("2026-12-28T10:00") == "2026-12-28" and f("2026-12-28T20:00") == "2026-12-28"
     assert f("2026-12-29T03:00") == "2026-12-28"  # 排程晚到半夜，還沒過 09:00
@@ -448,9 +448,10 @@ def test_stop_keeps_records_and_picks_no_more(w):
     w.day("2026-12-28", {A: UP})
     w.run("2026-12-28T19:50")
     old = {"variant": "main", "date": "2026-12-25", "status": "bought", "stock_id": A, "buy": 1.0}
+    old = {**old, "sha": ov.row_sha(old), "sell_date": "2026-12-28", "sell": 1.0, "sell_at": "open", "gross": -.5, "net": -.5,
+           "net_slip2": -.5, "net_full_fee": -.5}
     with w.engine.begin() as c:  # 假裝前面已經賠掉一半
-        c.execute(db.overnight_days.insert(), [{**old, "sha": ov.row_sha(old), "sell_date": "2026-12-28", "sell": 1, "sell_at": "open",
-                                                "gross": -.5, "net": -.5, "net_slip2": -.5}])
+        c.execute(db.overnight_days.insert(), [{**old, "settle_sha": ov.settle_sha(old)}])
     w.day("2026-12-29", {A: UP})
     rows = w.run("2026-12-29T19:50")
     assert rows["2026-12-28"]["sell_date"] == "2026-12-29" and "2026-12-29" not in rows
@@ -549,7 +550,7 @@ def test_edited_row_is_noticed(w, capsys):
         c.execute(update(db.overnight_days).where(db.overnight_days.c.variant == "main").values(buy=1.0))
     t = datetime.fromisoformat("2026-12-28T21:10").replace(tzinfo=TPE)
     assert ov.run(w.engine, w, now=lambda: t) == 1
-    assert "有 1 列和當初存的檢查碼不一樣" in capsys.readouterr().out
+    assert "有 1 列和當初存的不一樣" in capsys.readouterr().out
 
 
 def test_unknown_sale_is_not_called_held(w):
@@ -590,15 +591,17 @@ def test_never_sellable_is_closed_after_ten_days(w):
     assert ov.view(w.engine)["rows"][-1]["sell_at"] == "forced"
 
 
-def test_unlisted_split_waits_then_closes(w):
-    """漏登分割（一天跌一半）：先不記，不當成還沒賣；十天還沒補就照跌之前的收盤打 9 折。"""
+@pytest.mark.parametrize("drop", [-.12, -.15, -.18, -.5])
+def test_unlisted_split_waits_then_closes(w, drop):
+    """漏登分割、減資（一天跌超過 10%）：先不記，不當成還沒賣；十天還沒補就照跌之前的收盤打 9 折。"""
     w.score = {A: .02}
     w.day("2026-12-28", {A: UP})
     w.run("2026-12-28T19:50")
     w.score = {}
     days = tdays("2026-12-29", "2027-01-12")
+    first = drop
     for i, d in enumerate(days):
-        w.day(d, {A: (-.5, -.5, -.5)} if i == 0 else None)
+        w.day(d, {A: (first,) * 3} if i == 0 else None)
         r = w.run(d + "T19:50")
         assert d not in r or i == 9
     x = r["2026-12-28"]
@@ -618,6 +621,7 @@ def test_verdict_waits_for_the_last_sale(w):
     rows[-1].update({"stock_id": A, "buy": w.last[A], **dict.fromkeys(("sell_date", "sell", "sell_at", "gross", "net", "net_slip2", "net_full_fee"))})
     for r in rows:
         r["sha"] = ov.row_sha(r)
+        r["settle_sha"] = ov.settle_sha(r)
     with w.engine.begin() as c:
         c.execute(db.overnight_days.insert(), rows)
     w.day("2026-12-28", {A: (-.099, -.099, -.099)})
@@ -634,11 +638,61 @@ def test_verdict_waits_for_the_last_sale(w):
 
 def test_backup_keeps_the_log(w, tmp_path):
     from twswing.web import backup
-    w.score = {A: .02}
+    w.score = {A: .02123456789012345}
     w.day("2026-12-28", {A: UP})
     w.run("2026-12-28T19:50")
+    w.day("2026-12-29")
+    w.run("2026-12-29T19:50")
     data = json.loads(json.dumps(backup.export(w.engine)))
     e2 = db.get_engine(f"sqlite:///{tmp_path}/b.sqlite")
     backup.restore(e2, data)
-    x = ov.rows_of(e2, "main").to_dict("records")[0]
-    assert ov.row_sha(x) == x["sha"]
+    back = ov.rows_of(e2).to_dict("records")
+    assert len(back) == 6 and all(ov.row_sha(x) == x["sha"] and ov.settle_sha(x) == x["settle_sha"] for x in back)
+    assert sum(x["settle_sha"] is not None for x in back) == 3
+
+
+def test_control_stuck_does_not_block_main(w):
+    """只有對照（close_info）那檔漏登分割：main 照常記，對照自己記漏記。"""
+    w.score, w.close_score = {A: .02}, {B: .02}
+    w.day("2026-12-28", {A: UP, B: UP})
+    w.run("2026-12-28T19:50")
+    w.score = w.close_score = {}
+    w.day("2026-12-29", {B: (-.5, -.5, -.5)})
+    r = w.run("2026-12-29T19:50")
+    assert r["2026-12-28"]["sell_date"] == "2026-12-29" and r["2026-12-29"]["status"] == "none"
+    assert w.rows("close_info")["2026-12-29"]["status"] == "missed" and w.rows("at1324")["2026-12-29"]["status"] == "none"
+
+
+def test_edited_result_or_deleted_day_is_noticed(w):
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    w.day("2026-12-29")
+    w.run("2026-12-29T19:50")
+    T, t = db.overnight_days, datetime.fromisoformat("2026-12-29T21:10").replace(tzinfo=TPE)
+    again = lambda: ov.run(w.engine, w, now=lambda: t)  # noqa: E731
+    assert again() == 0
+    real = w.rows()["2026-12-28"]["net"]
+    for v, ok in ((.5, 1), (real, 0)):
+        with w.engine.begin() as c:
+            c.execute(update(T).where(T.c.variant == "main", T.c.date == "2026-12-28").values(net=v))
+        assert again() == ok
+    with w.engine.begin() as c:
+        c.execute(T.delete().where(T.c.date == "2026-12-28"))
+    assert again() == 1
+
+
+@pytest.mark.parametrize("skip", [False, True])
+def test_forced_close_does_not_depend_on_when_it_runs(w, skip):
+    """停牌到第 10 天，第 11 天復牌大漲：第 10 天有沒有跑到，結果都一樣。"""
+    w.score = {A: .02}
+    w.day("2026-12-28", {A: UP})
+    w.run("2026-12-28T19:50")
+    w.score = {}
+    days = tdays("2026-12-29", "2027-01-13")[:11]
+    for i, d in enumerate(days):
+        w.day(d, {A: None if i < 10 else (.05, .05, .05)})
+        if not (skip and i == 9):
+            r = w.run(d + "T19:50")
+    x = r["2026-12-28"]
+    assert (x["sell_date"], x["sell_at"]) == (days[9], "forced") and x["gross"] == pytest.approx(-.1)
