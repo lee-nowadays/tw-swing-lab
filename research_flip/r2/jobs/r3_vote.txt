@@ -1,0 +1,2 @@
+lock_freeze_vote research_flip/r3/freeze_vote.py research_flip/r3/out/overnight_vote_model.npz
+lock_vote_1324 research_flip/r3/vote_1324.py research_flip/r3/out/vote_1324.json
