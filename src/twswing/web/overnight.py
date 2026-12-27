@@ -229,11 +229,10 @@ def save_rows(engine, rows: list[dict]) -> bool:
     """一天的三列一起新增；已經有的不動。回傳這次有沒有存進去。"""
     cols = [c.name for c in T.columns]
     with engine.begin() as conn:
-        n = 0
-        for r in rows:  # 順序固定：兩個同時跑時，後到的整組都不會寫
+        for r in rows:  # 順序固定、第一列是 main：同時跑時後到的在這裡就停，整組都不會寫
             stmt = db._insert(engine, T).values({c: r.get(c) for c in cols})
-            n += conn.execute(stmt.on_conflict_do_nothing(index_elements=["variant", "date"])).rowcount
-            if n == 0:
+            stmt = stmt.on_conflict_do_nothing(index_elements=["variant", "date"]).returning(T.c.variant)
+            if conn.execute(stmt).first() is None:
                 return False
     return True
 

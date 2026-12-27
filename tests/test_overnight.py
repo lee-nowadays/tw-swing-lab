@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import os
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,11 +161,22 @@ SIDS = ["2330"] + [str(3001 + i) for i in range(24)]
 A, B, C = SIDS[3], SIDS[4], SIDS[5]
 
 
+def fresh_engine(tmp_path):
+    """空的資料庫。TEST_PG_URL 有給就用 Postgres（正式網站用的那種），放在自己的 schema，不碰別的測試的表。"""
+    url = os.environ.get("TEST_PG_URL")
+    if not url:
+        return db.get_engine(f"sqlite:///{tmp_path}/w.sqlite")
+    with db.get_engine(url).begin() as c:
+        c.exec_driver_sql("DROP SCHEMA IF EXISTS overnight_test CASCADE")
+        c.exec_driver_sql("CREATE SCHEMA overnight_test")
+    return db.get_engine(url + ("&" if "?" in url else "?") + "options=-csearch_path%3Dovernight_test")
+
+
 class World:
     """假的市場＋資料庫＋時鐘。score：代號 → 預測；沒寫的 0。"""
 
     def __init__(self, tmp_path, monkeypatch):
-        self.engine = db.get_engine(f"sqlite:///{tmp_path}/w.sqlite")
+        self.engine = fresh_engine(tmp_path)
         db.init_db(self.engine)
         self.rng, self.score, self.close_score = np.random.default_rng(5), {}, None
         self.last = {s: 100.0 for s in SIDS}
@@ -400,6 +413,21 @@ def test_two_runs_at_once_keep_the_first(w):
     with w.engine.begin() as c:
         c.execute(update(db.prices).where(db.prices.c.stock_id == A, db.prices.c.date == "2026-12-29").values(open=1.0))
     assert w.run("2026-12-29T21:10")["2026-12-28"] == s
+
+
+def test_simultaneous_saves_keep_one_set(w):
+    """同時存：三列一定是同一次執行的，不會混在一起。"""
+    go, won = threading.Barrier(4), []
+
+    def one(n):
+        rows = [{"variant": v, "date": "2026-12-28", "status": "bought", "stock_id": A, "buy": float(n)} for v in ov.VARIANTS]
+        ov.stamp(rows, datetime.now(timezone.utc), "m")
+        go.wait()
+        if ov.save_rows(w.engine, rows):
+            won.append(float(n))
+    ts = [threading.Thread(target=one, args=(n,)) for n in range(4)]
+    [t.start() for t in ts], [t.join() for t in ts]
+    assert len(won) == 1 and [r["buy"] for r in ov.rows_of(w.engine).to_dict("records")] == won * 3
 
 
 def test_settle_waits_for_incomplete_day(w):

@@ -1,7 +1,7 @@
 """隔日沖的特徵：某一天每檔股票的數字，給凍結的模型預測「隔天開盤會漲多少」。
 
 照研究分支 research/overnight-flip 的 research_flip/r2/（lib.py、select_1.py 的 B 組、minute_lib.py、exec_lib.py 的 At1324）搬過來，
-算式不能自己改：模型是用那套算式訓練的，改了就不是同一個模型。對帳見研究分支的 recon_1.py。
+算式不能自己改：模型是用那套算式訓練的，改了就不是同一個模型。對帳見研究分支的 research_flip/r2/recon_1.py（真資料 16 天，每檔預測差 <1e-16、每天挑同一檔）。
 差別只有兩個：資料從 DataFrame 來、只算最後一天；「下一個交易日除權息」由外面用預告表給（研究時是事後知道的）。
 
     F = compute(day, prices, actions, inst, stocks, us, bars)
