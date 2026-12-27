@@ -25,7 +25,7 @@ for i in range(1, 9):
     ridge = Ridge(alpha=100.).fit(a, np.clip(um[d], *np.quantile(um[d], [.005, .995])))
     m = {"tree": tree, "ridge": ridge, "mu": mu, "sd": sd, "Z": Z, "G": G, "days": d}
     x = export({**g, "ok": tr}, m)
-    meta = {**json.loads(str(x["meta"])), "what": f"隔日沖投票版 第 {i} 個（共 8 個）：抽 80% 的日子", "source": "research_flip/r3/freeze_vote.py", "seed": i}
+    meta = {**json.loads(str(x["meta"])), "what": f"隔日沖投票版 第 {i} 個（共 8 個）：抽 80% 的日子", "source": "research_flip/r3/freeze_vote.py", "seed": i, "tree_params": {**g["HP"], "random_state": i}}
     x["meta"] = np.array(json.dumps(meta, ensure_ascii=False))
     out.update({f"{i}/{k}": v for k, v in x.items()})
     ms.append(m)
