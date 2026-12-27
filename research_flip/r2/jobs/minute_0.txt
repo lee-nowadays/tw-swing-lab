@@ -1,0 +1,1 @@
+fetchminute research_flip/r2/minute_fetch.py research_flip/r2/out/minute_fetch.json
