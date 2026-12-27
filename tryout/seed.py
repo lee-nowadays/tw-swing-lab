@@ -39,21 +39,20 @@ for tk, v in (("TWD=X", 32.0), ("VOO", 500.0)):
 us_market.save(e, b, us_board.compute(b, u, DAY, {x["id"]: x["en"] for x in u}), u, {x["id"]: x["en"] for x in u}, [], [], None, DAY)
 FAKE = [s for s in al if s not in base][0]; fpx = float(px[px.stock_id == FAKE].close.iloc[-1])
 ID = {}
-for s, n, cost, day in (("0050", 2000, 62, "2025-08-12"), ("00631L", 5000, 45, "2026-08-11"), (FAKE, 600, round(fpx * 1.08, 2), "2026-05-07"), ("VOO", 10, 450, "2026-03-02")):
+for s, n, cost, day in (("0050", 20000, 62, "2025-08-12"), ("00631L", 30000, 45, "2026-08-11"), (FAKE, 3000, round(fpx * 1.08, 2), "2026-05-07"), ("VOO", 10, 450, "2026-03-02")):
     r = c.post("/api/holdings", json={"stock_id": s, "shares": n, "cost": cost, "bought_on": day}); assert r.status_code == 200, r.text; ID[s] = r.json()["id"]
-for d, n, p in (("2025-11-10", 300, 71.5), ("2026-02-09", 300, 88.2), ("2026-06-10", 400, 104.6)):
+for d, n, p in (("2025-11-10", 1000, 71.5), ("2026-02-09", 1500, 88.2), ("2026-06-10", 1200, 104.6)):
     r = c.post(f"/api/holdings/{ID['0050']}/entries", json={"kind": "buy", "date": d, "shares": n, "price": p}); assert r.status_code == 200, r.text
-print("div", c.post(f"/api/holdings/{ID['0050']}/entries", json={"kind": "cash_dividend", "date": "2026-07-20", "amount": 4200}).status_code)
+print("div", c.post(f"/api/holdings/{ID['0050']}/entries", json={"kind": "cash_dividend", "date": "2026-07-20", "amount": 21400}).status_code)
 print("sell", c.post(f"/api/holdings/{ID['00631L']}/sell", json={"shares": 1000, "price": 43.5, "sold_on": "2026-11-18"}).status_code)
 print("watch", c.put("/api/watchlists", json={"lists": [{"name": "我的自選", "ids": ["0050", FAKE, "VOO", "YAB"]}]}).status_code)
 c.put("/api/settings", json={"holdings_done": True, "fee_discount": 0.6})
-M = {"cash": [{"bank": "甲銀行", "ccy": "TWD", "amount": 84300, "on": "2026-12-27"}, {"bank": "乙郵局", "ccy": "TWD", "amount": 21650, "on": "2026-12-27"}],
-     "loans": [{"bank": "丙銀行", "left": 186400, "rate": 2.8, "monthly": 4150, "end": "2031-05", "on": "2026-12-27"}, {"bank": "丁銀行", "left": 58200, "rate": 3.4, "monthly": 1480, "end": "2030-09", "on": "2026-12-27"}],
+M = {"cash": [{"bank": "甲銀行", "ccy": "TWD", "amount": 284300, "on": "2026-12-27"}, {"bank": "乙郵局", "ccy": "TWD", "amount": 121650, "on": "2026-12-27"}],
+     "loans": [{"bank": "丙銀行", "left": 1186400, "rate": 2.8, "monthly": 16150, "end": "2031-05", "on": "2026-12-27"}, {"bank": "丁銀行", "left": 458200, "rate": 3.4, "monthly": 7480, "end": "2030-09", "on": "2026-12-27"}],
      "lines": {}, "rev": 0}
 assert c.put("/api/money", json=M).status_code == 200
-L = [("2026-09-28", 265, 150, 210, 218), ("2026-10-05", 280, 151, 210, 212), ("2026-10-06", 276, 151, 205, 212), ("2026-10-22", 470, 154, 60, 212), ("2026-11-03", 498, 158, 90, 206),
-     ("2026-11-20", 455, 152, 122, 200), ("2026-11-26", 462, 155, 130, 200), ("2026-12-08", 520, 161, 150, 200), ("2026-12-15", 508, 157, 172, 200), ("2026-12-24", 500, 160, 172, 200)]
-db.set_kv(e, "money_log", {"days": [{"day": d, "tw": t * 1000, "us": u * 1000, "cash": k * 1000, "debt": b * 1000, "exposure": round((t * (1.4 if t > 400 else 1) + u) * 1000)} for d, t, u, k, b in L]})
+L = [("2026-09-28", 3180, 0, 260, 1790), ("2026-10-06", 3240, 0, 255, 1770), ("2026-10-22", 3420, 0, 230, 1765), ("2026-11-03", 3510, 0, 310, 1745), ("2026-11-20", 3390, 0, 330, 1720), ("2026-11-26", 3460, 0, 340, 1720), ("2026-12-08", 3650, 0, 380, 1700), ("2026-12-15", 3600, 0, 400, 1665), ("2026-12-24", 3720, 0, 400, 1650)]
+db.set_kv(e, "money_log", {"days": [{"day": d, "tw": t * 1000, "us": u * 1000, "cash": k * 1000, "debt": b * 1000, "exposure": round((t * 1.3 + u) * 1000)} for d, t, u, k, b in L]})
 def get(p):
     r = c.get("/api" + p); return {"s": r.status_code, "d": r.json()}
 P = ["/today", "/freshness", "/holdings", "/trades", "/settings", "/portfolios", "/paper", "/push", "/forward", "/dashboard", "/screener", "/etf-lookthrough", "/watchlists", "/money", "/money/log", "/us", "/us/dashboard", "/us/screener", "/us/paper"]
