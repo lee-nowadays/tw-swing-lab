@@ -13,7 +13,7 @@ p = p[p.stock_id.str.fullmatch(r"[1-9]\d{3}")].sort_values(["stock_id", "date"])
 p["a"] = p.groupby("stock_id").turnover.transform(lambda x: x.rolling(20).mean())
 u24 = set(p[(p.date >= "2024-01-01") & (p.date < "2025-01-01") & (p.a >= 1e8)].stock_id)
 u = sorted(set(p[(p.date >= "2024-01-01") & (p.a >= 1e8)].stock_id))
-last = p[p.date >= p.date.drop_duplicates().nlargest(60).min()].groupby("stock_id").turnover.mean().sort_values(ascending=False)
+last = p[p.date >= sorted(p.date.unique())[-60]].groupby("stock_id").turnover.mean().sort_values(ascending=False)
 top5 = [s for s in last.index if s in set(u)][:400]
 lastday = p.groupby("stock_id").date.max()
 cands = lambda s: {"twse": [".TW", ".TWO"], "tpex": [".TWO", ".TW"]}.get(st.get(s), [".TW", ".TWO"])  # noqa: E731
