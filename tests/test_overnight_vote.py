@@ -195,3 +195,32 @@ def test_edited_vote_row_is_noticed(w):
     with w.engine.begin() as c:
         c.execute(update(db.overnight_vote_days).values(buy=1.0))
     assert w.both("2026-12-28T21:00") == [0, 1]
+
+
+def test_verdict_waits_for_the_stuck_loser(w):
+    """滿 12 個月那天還有賣不掉的：先不下結論（那筆多半是大賠），賣掉以後才定案。"""
+    reg = ov.registration(ov.VOTE)
+    db.set_kv(w.engine, ov.VOTE.kv, {"start": "2025-12-29"})
+    ds = [d.date().isoformat() for d in pd.bdate_range("2025-12-29", periods=230)]
+    rng = np.random.default_rng(8)
+    for tr, up in ((ov.VOTE, .006), (ov.MAIN, 0)):
+        rows = [{"variant": "main", "date": d, "status": "bought", "stock_id": A, "buy": 1.0, "sell_date": n, "net": float(x)}
+                for d, n, x in zip(ds, ds[1:] + ["2026-12-28"], rng.normal(up, .01, len(ds)))]
+        assert ov.save_rows(w.engine, rows, tr)
+    stuck = db.overnight_vote_days
+    with w.engine.begin() as c:
+        c.execute(update(stuck).where(stuck.c.date == ds[-1]).values(sell_date=None, net=None))
+    assert ov.compare(w.engine, reg, "2026-12-29")["state"] == "running" and db.get_kv(w.engine, ov.KV_COMPARE) is None
+    assert ov.versus(w.engine, reg, "2025-12-29", ["2025-12-29", "2026-12-29"])["judge_on"] == "2027-06-29"  # 延到最後期限，不寫過去的日期
+    with w.engine.begin() as c:
+        c.execute(update(stuck).where(stuck.c.date == ds[-1]).values(sell_date="2026-12-29", net=-.19))
+    assert ov.compare(w.engine, reg, "2026-12-29")["state"] == "vote"
+    assert len(ov.pairs(w.engine, "2025-12-29")) == 230
+
+
+def test_flag_error_does_not_stop_the_vote_run(w, monkeypatch):
+    w.score = {A: .02}
+    w.day("2026-12-28")
+    real = ov.flag
+    monkeypatch.setattr(ov, "flag", lambda e, d, n, tr=ov.MAIN: 1 / 0 if tr.is_vote else real(e, d, n, tr))
+    assert w.both("2026-12-28T20:00") == [0, 0] and w.votes()["2026-12-28"]["status"] == "bought"

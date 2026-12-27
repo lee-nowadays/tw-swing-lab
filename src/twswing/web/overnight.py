@@ -404,7 +404,9 @@ def compare(engine, reg: dict, today: str) -> dict:
     start = (db.get_kv(engine, VOTE.kv) or {}).get("start")
     if not start:
         return {"state": "running"}
-    v = vote.compare(reg["compare"], start, today, pairs(engine, start))
+    left = pd.concat([rows_of(engine, "main", t) for t in (VOTE, MAIN)])
+    waiting = ((left["status"] == "bought") & left["sell_date"].isna() & (left["date"] >= start) & (left["date"] < today)).any()
+    v = vote.compare(reg["compare"], start, today, pairs(engine, start), bool(waiting))
     return v if v["state"] == "running" else set_once(engine, KV_COMPARE, {**v, "on": today})
 
 
@@ -417,11 +419,16 @@ def versus(engine, reg: dict, start: str | None, dates: list[str]) -> dict | Non
         return None
     end = db.get_kv(engine, KV_COMPARE) or {}
     side = lambda c: {"avg_day": float(p[c].mean()), "return": _total(p[c]), "max_drawdown": book.drawdown(p[c])}  # noqa: E731
-    cum = pd.Series(np.cumprod(1 + p["main"].to_numpy(float)) - 1, index=p["sold"].tolist())
+    m = closed(rows_of(engine))
+    m = m[m["date"] >= start]  # 線和投票版自己那條同一種畫法：從投票版開始那天起的每一筆；表格才只算同樣的日子
+    cum = pd.Series(np.cumprod(1 + m["net"].to_numpy(float)) - 1, index=m["sell_date"].tolist())
     cum = cum[~cum.index.duplicated(keep="last")].reindex(dates).ffill().fillna(0.0)
+    judge_on = book.add_months(start, reg["compare"]["months"])
+    if end.get("state") is None and dates and dates[-1] >= judge_on:  # 天數不夠或還有沒賣掉的，延到最後期限
+        judge_on = book.add_months(start, reg["compare"]["max_months"])
     both = p[p["vote_id"].notna() & p["main_id"].notna()]
     return {"state": end.get("state", "running"), "days": len(p), "both": len(both), "same": int((both["vote_id"] == both["main_id"]).sum()),
-            "judge_on": book.add_months(start, reg["compare"]["months"]), "vote": side("vote"), "main": side("main"),
+            "judge_on": judge_on, "vote": side("vote"), "main": side("main"),
             "main_curve": [{"date": d, "ret": round(float(v), 6)} for d, v in cum.items()]}
 
 
@@ -527,10 +534,10 @@ def run(engine=None, src=None, now=None, model_path=MODEL_PATH, reg: dict | None
                 print(f"  {r['variant']}：{r['status']} sha256 {r['sha']}")
     # 5. 注意股、處置股名單（只標記，壞了不影響上面）
     for d in days[-5:]:
-        if tr.is_vote:  # 名單上線版已經存了，這裡只標
-            flag(engine, d, next_tw_day(d, holidays), tr)
-            continue
         try:
+            if tr.is_vote:  # 名單上線版已經存了，這裡只標
+                flag(engine, d, next_tw_day(d, holidays), tr)
+                continue
             print(f"{d} 注意股、處置股名單 {save_attention(engine, src.http, d, next_tw_day(d, holidays), clock())}")
         except Exception as err:  # noqa: BLE001
             print(f"{d} 注意股、處置股名單沒存：{type(err).__name__}")

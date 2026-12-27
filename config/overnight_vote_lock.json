@@ -1,8 +1,8 @@
 {
   "files": {
-    "config/overnight_vote_registration.json": "df48b009df084f547c0fd691b91a4ffb861db0fa695eeff113b624515295ff2a",
-    "config/overnight_vote_model.npz": "de84e9489baa62c57d4e8e1f884ef047c784a10edaf81eb0c5bed22f5e41d764",
-    "src/twswing/overnight/vote.py": "feeadf2893aceda16195390bb4291f069ee9593ef859c2451438898fcaa92d93",
+    "config/overnight_vote_registration.json": "8589b36942001e01d5ccdb60490c55ab9ac672d3695108a6a9c8d7c007f7e390",
+    "config/overnight_vote_model.npz": "03f2daa17e42f779f389ac2afcf3b49c43af13382ce47590af1f4e0edc99700e",
+    "src/twswing/overnight/vote.py": "739ed1dcb1f6ab91910ed477b2f1d6bdc51d7cd53ce4e1b8dfb670fa1b8380d0",
     "src/twswing/overnight/features.py": "a5e3e0c9c13555d42f9c62794386dae86407b84c895a797c91f820f28c619ab7",
     "src/twswing/overnight/model.py": "c3d635a6ea00d66ab49adc8ca805cc09d6b5e9a826c6b4344fba49bd3799f522",
     "src/twswing/overnight/book.py": "1e22b126f513f741ff5f30494020b8f1f45a6ebe8296cf77108885cf8420905a",

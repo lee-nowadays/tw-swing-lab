@@ -64,15 +64,15 @@ def paired(vote: pd.DataFrame, main: pd.DataFrame) -> pd.DataFrame:
     m = m[(m["status_v"] != "missed") & (m["status_m"] != "missed")]
     side = lambda x: [day_return({"status": s, "net": n}) for s, n in zip(m[f"status_{x}"], m[f"net_{x}"])]  # noqa: E731
     got = lambda x: [s if t == "bought" else None for s, t in zip(m[f"stock_id_{x}"], m[f"status_{x}"])]  # noqa: E731
-    sold = [s if t == "bought" else d for s, t, d in zip(m["sell_date_m"], m["status_m"], m["date"])]
     return pd.DataFrame({"date": m["date"].tolist(), "vote": np.array(side("v"), float), "main": np.array(side("m"), float),
-                         "vote_id": pd.Series(got("v"), dtype=object), "main_id": pd.Series(got("m"), dtype=object), "sold": sold})
+                         "vote_id": pd.Series(got("v"), dtype=object), "main_id": pd.Series(got("m"), dtype=object)})
 
 
-def compare(rule: dict, start: str, today: str, p: pd.DataFrame) -> dict:
-    """照登記的標準比：每天的差（投票版 − 上線版）平均夠不夠明顯。state：running／vote／main／same（分不出來）。"""
+def compare(rule: dict, start: str, today: str, p: pd.DataFrame, waiting: bool = False) -> dict:
+    """照登記的標準比：每天的差（投票版 − 上線版）平均夠不夠明顯。state：running／vote／main／same（分不出來）。
+    waiting：有一版前面買的還沒賣掉，等賣完才定案（賣不掉的多半是大賠，不能先排除它就下結論）。"""
     n = len(p)
-    if today < book.add_months(start, rule["months"]):
+    if waiting or today < book.add_months(start, rule["months"]):
         return {"state": "running"}
     if n < rule["min_days"]:
         return {"state": "same" if today >= book.add_months(start, rule["max_months"]) else "running"}

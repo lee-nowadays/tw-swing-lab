@@ -7,7 +7,7 @@
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(versus[1].return, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
+        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(o.versus.main_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
         <LineChart :series="series" :height="200" money />
       </template>
 
