@@ -22,8 +22,8 @@
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
-    <!-- 跟台股那邊的「ETF 換檔規則」同一種排法：一行寫現在拿什麼（12/27：寫「先不換」會以為要把手上的換掉） -->
-    <div v-if="T.us" class="card row2"><strong>QQQ 規則</strong><b>{{ rule.state == null ? "讀不到" : rule.state === "持有" ? "拿 QQQ" : "放現金" }}</b></div>
+    <!-- 跟台股那邊的「ETF 換檔規則」同一種排法：一行寫現在拿什麼。沒登記 QQQ、QLD、TQQQ 的不顯示：12/27 三個第一次看的人都以為是叫他換成 QQQ（規則內容在策略回測的美股） -->
+    <div v-if="T.us && hasQqq" class="card row2"><strong>QQQ 規則</strong><b>{{ rule.state == null ? "讀不到" : rule.state === "持有" ? "拿 QQQ" : "放現金" }}</b></div>
 
     <div v-if="mine.length" class="card">
       <strong>你登記的美股</strong>
@@ -75,10 +75,11 @@ async function load(fresh = false) {
 }
 onMounted(() => load());
 
+const hasQqq = computed(() => only(holdings.value, "us").some((h) => QQQ_FAMILY.includes(h.stock_id)));
 const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, null); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
-const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
+const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : hasQqq.value && T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
 const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays));
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });
