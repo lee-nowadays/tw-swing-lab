@@ -1,0 +1,71 @@
+{
+ "what": "chk old data",
+ "qc": {
+  "全部": {
+   "rows": 716183,
+   "隔夜差<0.1%": 93.63,
+   "差>1%": 2.704,
+   "收盤一致": 74.42,
+   "開盤一致": 73.57,
+   "平均隔夜差": 0.0165,
+   "量比中位": 1.0
+  },
+  "成交金額一億以上": {
+   "rows": 86763,
+   "隔夜差<0.1%": 96.49,
+   "差>1%": 0.728,
+   "收盤一致": 74.55,
+   "開盤一致": 76.28,
+   "平均隔夜差": 0.0126,
+   "量比中位": 0.999
+  },
+  "一億以上、不跨除權息": {
+   "rows": 86273,
+   "隔夜差<0.1%": 96.61,
+   "差>1%": 0.622,
+   "收盤一致": 74.63,
+   "開盤一致": 76.27,
+   "平均隔夜差": 0.0071,
+   "量比中位": 0.999
+  },
+  "rows": 3184953,
+  "stocks": 1530,
+  "events": 10185,
+  "ok": false
+ },
+ "overlap": {
+  "rows_db_U": 73621,
+  "rows_both": 64415,
+  "db_locked": 482,
+  "yahoo_missed": 56,
+  "missed_pct": 11.6,
+  "raw_missed": 1.653,
+  "raw_all_locked": 1.316,
+  "raw_not_locked": 0.239,
+  "yahoo_false_locked": 14,
+  "raw_false_locked": -0.001,
+  "db_stuck1": 41,
+  "yahoo_stuck1_of_those": 36,
+  "r_diff_gt_0.1pct": 5.538
+ },
+ "old": {
+  "rows": 306977,
+  "all_rows": 998778,
+  "min_leaf": 2000,
+  "stuck1": 1160,
+  "stuck1_dropped_by_7.5": 434,
+  "raw_stuck1_dropped": -14.541,
+  "raw_stuck1_kept": -2.675,
+  "not_stuck_dropped": 159,
+  "raw_not_stuck_dropped": 10.637,
+  "close_off_tick_pct": 24.571,
+  "within_1tick_not_locked": 1228,
+  "raw_those": 1.612,
+  "off_tick_among_those": 99.023,
+  "locked": 7425,
+  "raw_kept_all": 0.274,
+  "r_over_7.2": 94,
+  "raw_r_over_7.2": null,
+  "inst_finite": 0.0
+ }
+}
