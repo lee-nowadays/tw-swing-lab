@@ -1,0 +1,316 @@
+{
+ "db_last": "2026-12-22",
+ "n": 600,
+ "mis_50": {
+  "status": 200,
+  "sec": 0.99,
+  "bytes": 40610,
+  "rows": 50,
+  "keys": [
+   "#",
+   "%",
+   "@",
+   "^",
+   "a",
+   "b",
+   "bp",
+   "c",
+   "ch",
+   "d",
+   "ex",
+   "f",
+   "fv",
+   "g",
+   "h",
+   "i",
+   "ip",
+   "it",
+   "key",
+   "l",
+   "m%",
+   "mt",
+   "n",
+   "nf",
+   "o",
+   "oa",
+   "ob",
+   "ot",
+   "ov",
+   "oz",
+   "p",
+   "pid",
+   "ps",
+   "pz",
+   "s",
+   "t",
+   "tlong",
+   "trade",
+   "ts",
+   "tv",
+   "u",
+   "v",
+   "w",
+   "y",
+   "z"
+  ],
+  "sys": {
+   "referer": "",
+   "userDelay": 5000,
+   "rtcode": "0000",
+   "queryTime": {
+    "sysDate": "20261227",
+    "stockInfoItem": 7144,
+    "stockInfo": 4882,
+    "sessionStr": "UserSession",
+    "sysTime": "15:43:26",
+    "showChart": false,
+    "sessionFromTime": -1,
+    "sessionLatestTime": -1
+   },
+   "rtmessage": "OK"
+  },
+  "have": {
+   "z": 50,
+   "o": 50,
+   "h": 50,
+   "l": 50,
+   "y": 50,
+   "u": 50,
+   "w": 50,
+   "v": 50,
+   "tlong": 50,
+   "t": 50,
+   "d": 50,
+   "a": 48,
+   "b": 50,
+   "pz": 50,
+   "ps": 50,
+   "oa": 50,
+   "ob": 50
+  },
+  "days": [
+   "20261224"
+  ],
+  "times": [
+   "13:30:00"
+  ]
+ },
+ "mis_100": {
+  "status": 200,
+  "sec": 1.07,
+  "bytes": 80474,
+  "rows": 100,
+  "keys": [
+   "#",
+   "%",
+   "@",
+   "^",
+   "a",
+   "b",
+   "bp",
+   "c",
+   "ch",
+   "d",
+   "ex",
+   "f",
+   "fv",
+   "g",
+   "h",
+   "i",
+   "ip",
+   "it",
+   "key",
+   "l",
+   "m%",
+   "mt",
+   "n",
+   "nf",
+   "o",
+   "oa",
+   "ob",
+   "ot",
+   "ov",
+   "oz",
+   "p",
+   "pid",
+   "ps",
+   "pz",
+   "s",
+   "t",
+   "tlong",
+   "trade",
+   "ts",
+   "tv",
+   "u",
+   "v",
+   "w",
+   "y",
+   "z"
+  ],
+  "sys": {
+   "referer": "",
+   "userDelay": 5000,
+   "rtcode": "0000",
+   "queryTime": {
+    "sysDate": "20261227",
+    "stockInfoItem": 7144,
+    "stockInfo": 5122,
+    "sessionStr": "UserSession",
+    "sysTime": "15:43:31",
+    "showChart": false,
+    "sessionFromTime": -1,
+    "sessionLatestTime": -1
+   },
+   "rtmessage": "OK"
+  },
+  "have": {
+   "z": 100,
+   "o": 100,
+   "h": 100,
+   "l": 100,
+   "y": 100,
+   "u": 100,
+   "w": 100,
+   "v": 100,
+   "tlong": 100,
+   "t": 100,
+   "d": 100,
+   "a": 97,
+   "b": 100,
+   "pz": 100,
+   "ps": 100,
+   "oa": 100,
+   "ob": 100
+  },
+  "days": [
+   "20261224"
+  ],
+  "times": [
+   "13:30:00"
+  ]
+ },
+ "mis_200": {
+  "status": 200,
+  "sec": 0.64,
+  "bytes": 65,
+  "rows": 0,
+  "keys": [],
+  "sys": {
+   "rtcode": "9999",
+   "rtmessage": "參數不足"
+  },
+  "have": {
+   "z": 0,
+   "o": 0,
+   "h": 0,
+   "l": 0,
+   "y": 0,
+   "u": 0,
+   "w": 0,
+   "v": 0,
+   "tlong": 0,
+   "t": 0,
+   "d": 0,
+   "a": 0,
+   "b": 0,
+   "pz": 0,
+   "ps": 0,
+   "oa": 0,
+   "ob": 0
+  },
+  "days": [],
+  "times": []
+ },
+ "mis_all": {
+  "batches_ok": 6,
+  "rows": 600,
+  "asked": 600,
+  "sec": 15.8
+ },
+ "mis_index": [
+  {
+   "z": true,
+   "o": true,
+   "h": true,
+   "l": true,
+   "y": true,
+   "n": "發行量加權股價指數"
+  },
+  {
+   "z": true,
+   "o": true,
+   "h": true,
+   "l": true,
+   "y": true,
+   "n": "櫃買指數"
+  }
+ ],
+ "twse_exright_forecast": {
+  "status": 200,
+  "sec": 0.42,
+  "bytes": 7846,
+  "fields": [
+   "除權除息日期",
+   "股票代號",
+   "名稱",
+   "除權息",
+   "無償配股率",
+   "現金增資配股率",
+   "現金增資認購價",
+   "現金股利",
+   "詳細資料",
+   "參考價<br>試算",
+   "最近一次申報資料 季別/日期",
+   "最近一次申報每股 (單位)淨值",
+   "最近一次申報每股 (單位)盈餘"
+  ],
+  "rows": 24,
+  "title": "除權除息預告表"
+ },
+ "twse_exright_openapi": {
+  "status": 200,
+  "sec": 0.42,
+  "bytes": 6819,
+  "rows": 24,
+  "keys": [
+   "Date",
+   "Code",
+   "Name",
+   "Exdividend",
+   "StockDividendRatio",
+   "SubscriptionRatio",
+   "SubscriptionPricePerShare",
+   "CashDividend",
+   "SharesOffered",
+   "SharesEmpOwner",
+   "SharesholderOwner",
+   "StockHoldingRatio"
+  ]
+ },
+ "tpex_exright_forecast": {
+  "status": 200,
+  "sec": 5.1,
+  "bytes": 10390,
+  "head": "<!DOCTYPE html><html lang=\"zh-Hant-tw\"><head><title>404 - 證券櫃檯買賣中心</title><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no\"><meta name=\"author\" content=\"\"><meta name=\"description\" content=\"櫃買中心是國"
+ },
+ "tpex_exright_openapi": {
+  "status": "URLError <urlopen error _ssl.c:994: The handshake operation timed out>",
+  "sec": 20.16,
+  "bytes": 0,
+  "head": ""
+ },
+ "yahoo_1m": {
+  "status": 200,
+  "sec": 0.06,
+  "bytes": 13447,
+  "keys": [
+   "chart"
+  ]
+ },
+ "robots_mis": {
+  "status": 200,
+  "sec": 0.7,
+  "bytes": 25,
+  "head": "User-agent: *\nDisallow: /"
+ }
+}
