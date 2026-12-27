@@ -126,7 +126,7 @@ const nums = computed(() => {
 const ended = computed(() => !!props.o.state_text && !["waiting", "running"].includes(props.o.state));
 const judge = computed(() => (props.o.judge_on && !ended.value ? `${shortDay(props.o.judge_on)} ` : "開始滿 12 個月"));
 const series = computed(() => overnightSeries(props.o, props.capital));
-const days = computed(() => overnightDays(props.o.rows));
+const days = computed(() => overnightDays(props.o.rows, props.row.id === AI));
 const limit = ref(10);
 const shown = computed(() => days.value.slice(0, limit.value));
 const compare = computed(() => compareRows(props.o));

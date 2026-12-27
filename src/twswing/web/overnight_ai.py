@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -35,8 +37,11 @@ from twswing.web import overnight as ov
 from twswing.web.trading_calendar import TAIPEI, next_tw_day, prev_tw_day, saved_holidays, tw_open
 
 AI = ov.Track(db.overnight_ai_days, "overnight_ai", path=ai.REGISTRATION_PATH)
-KV_COMPARE, KV_MIDDAY = "overnight_ai_compare", "overnight_ai_midday"  # 後面那個：中午沒存成的原因
+KV_COMPARE, KV_MIDDAY, KV_PICKS = "overnight_ai_compare", "overnight_ai_midday", "overnight_ai_pick_count"  # 後面兩個：中午沒存成的原因、存過幾筆決定
 OPEN, CLOSE = (12, 30), (13, 25)  # 中午那次只在這段時間做事
+SPARE, LEAST = 40, 90  # 秒：問 AI 最晚要在 13:25 前幾秒停；剩不到 LEAST 秒就不問了
+EX_BUDGET = 60  # 秒：預告表抓不到時，一檔一檔問最多花多久
+SHOWN = 60  # 網站上附理由細節的天數
 KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
 YAHOO, CNA = "https://tw.stock.yahoo.com/rss", "https://feeds.feedburner.com/rsscna/finance"
 LINK_HOSTS = {"tw.stock.yahoo.com", "tw.news.yahoo.com", "www.cna.com.tw", "feeds.feedburner.com"}
@@ -60,7 +65,7 @@ def parse_rss(text: str, who: str, source: str) -> list[ai.News]:
         link = (it.findtext("link") or "").strip()
         u = urlparse(link)
         out.append(ai.News(who, t.astimezone(TAIPEI).strftime("%Y-%m-%dT%H:%M"), ai.safe(it.findtext("title") or ""), source,
-                           link if u.scheme == "https" and u.hostname in LINK_HOSTS else None))
+                           link if u.scheme == "https" and u.netloc in LINK_HOSTS and "\\" not in link else None))
     return out
 
 
@@ -77,6 +82,39 @@ class Sources(ov.Sources):
         ix = d.index.tz_convert("Asia/Taipei")
         d = d[(ix.strftime("%Y-%m-%d") == day) & (ix.hour * 100 + ix.minute < features.CUTOFF)]
         return None if d.empty else {"open": float(d["Open"].iloc[0]), "high": float(d["High"].max()), "low": float(d["Low"].min()), "close": float(d["Close"].iloc[-1])}
+
+    def rest(self, ids: list[str], market: dict[str, str]) -> pd.DataFrame:
+        """只用來數漲停家數的那些：抓一輪就好，少幾檔沒關係。"""
+        import yfinance as yf
+        rows = []
+        for i in range(0, len(ids), 100):
+            m = {s + (".TWO" if market.get(s) == "tpex" else ".TW"): s for s in ids[i:i + 100]}
+            try:
+                with ov.quiet():
+                    q = yf.download(list(m), interval="60m", period="3mo", progress=False, auto_adjust=False, actions=False, group_by="ticker", threads=8)
+            except Exception:  # noqa: BLE001
+                continue
+            for t, s in m.items():
+                if isinstance(q.columns, pd.MultiIndex) and t in q.columns.get_level_values(0) and len(d := q[t].dropna(subset=["Open", "Close"])):
+                    ix = d.index.tz_convert("Asia/Taipei")
+                    rows.append(pd.DataFrame({"sid": int(s), "ymd": (ix.year * 10000 + ix.month * 100 + ix.day).to_numpy(), "hm": (ix.hour * 100 + ix.minute).to_numpy(),
+                                              **{k[0].lower(): d[k].to_numpy(float) for k in ("Open", "High", "Low", "Close", "Volume")}}))
+        return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
+
+    def ask_ex(self, sid: str, day: str) -> bool | None:
+        """中午趕時間：被擋就算了，不像晚上那樣等一等再問。"""
+        from twswing.data import finmind
+
+        def no_wait(_):
+            raise TimeoutError
+        real = finmind.FinMindClient
+        try:
+            df = real(os.environ.get("FINMIND_TOKEN"), sleep=no_wait, backoff_402=(), log=lambda text: None).fetch(
+                "TaiwanStockDividend", data_id=sid, start_date=(date.fromisoformat(day) - timedelta(days=500)).isoformat())
+        except Exception:  # noqa: BLE001
+            return None
+        cols = [c for c in df.columns if c.endswith("ExDividendTradingDate")]
+        return False if df.empty else bool((df[cols] == day).any().any()) if cols else None
 
     def _feed(self, who, source, url, **params):
         for _ in range(2):
@@ -96,17 +134,30 @@ class Sources(ov.Sources):
             got = list(pool.map(lambda j: self._feed(j[0], j[1], j[2], **j[3]), jobs))
         return [x for g in got if g for x in g], sum(g is None for g in got), len(jobs)
 
-    def ask(self, packet: str, reg: dict) -> dict:
-        return ask(packet, reg)
+    def ask(self, packet: str, reg: dict, seconds: float) -> dict:
+        return ask(packet, reg, seconds)
 
 
 # ---------- 問 AI ----------
 
-def ask(packet: str, reg: dict) -> dict:
+def call(cmd: list[str], packet: str, cwd: str, env: dict, seconds: float) -> str:
+    """跑一個程式、拿它印的東西；時間到就連它開的子程式一起停掉。"""
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", cwd=cwd, env=env, start_new_session=True)
+    try:
+        return p.communicate(packet, timeout=seconds)[0]
+    finally:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        p.wait()
+
+
+def ask(packet: str, reg: dict, seconds: float | None = None) -> dict:
     """問一次。關掉所有工具、不讀任何設定、在空的資料夾裡跑，環境變數只給 AI 帳號：就算新聞標題叫它做事，它也只能回一份固定格式的答案。
     回傳 {"answer": 合格的回答或 None, "error", "usd"}。"""
     a = reg["ai"]
-    with tempfile.TemporaryDirectory() as home:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
         env = {"PATH": os.environ.get("PATH", ""), "HOME": home, "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
         key = next((k for k in KEYS if os.environ.get(k)), None)
         if key:
@@ -115,8 +166,7 @@ def ask(packet: str, reg: dict) -> dict:
                "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--max-budget-usd", str(a["max_usd_per_ask"]),
                "--system-prompt", ai.PROMPT_PATH.read_text(encoding="utf-8"), "--output-format", "json", "--json-schema", json.dumps(ai.SCHEMA)]
         try:
-            r = subprocess.run(cmd, input=packet, capture_output=True, text=True, timeout=a["timeout_seconds"], cwd=home, env=env)
-            out = json.loads(r.stdout)
+            out = json.loads(call(cmd, packet, home, env, min(a["timeout_seconds"], seconds or a["timeout_seconds"])))
         except subprocess.TimeoutExpired:
             return {"answer": None, "error": "太久沒回", "usd": None}
         except (OSError, ValueError):
@@ -135,8 +185,10 @@ def ask(packet: str, reg: dict) -> dict:
 
 # ---------- 中午：決定 ----------
 
-def picks(engine) -> pd.DataFrame:
-    df = db.read_df(engine, select(db.overnight_ai_picks).order_by(db.overnight_ai_picks.c.date))
+def picks(engine, last: int | None = None) -> pd.DataFrame:
+    """中午存的決定，舊的在前。last：只要最近幾筆。"""
+    T = db.overnight_ai_picks
+    df = db.read_df(engine, select(T).order_by(T.c.date.desc()).limit(last)).iloc[::-1].reset_index(drop=True)
     if len(df):
         df["detail"] = [json.loads(x) if isinstance(x, str) else x for x in df["detail"]]
     return df.astype(object).where(df.notna(), None)
@@ -173,6 +225,8 @@ def build(engine, src, reg: dict, day: str, holidays: set[str], now: datetime) -
         return None, "大盤沒抓到"
     first, more = features.pool_ids(prev, data["prices"])
     bars = src.bars(first + more, market)
+    if not bars.empty and len(more := src.rest(ai.rest_ids(prev, data["prices"], first + more), market)):
+        bars = pd.concat([bars, more], ignore_index=True)
     today = ai.today_rows(day, data["prices"], bars, index) if not bars.empty else pd.DataFrame(columns=["stock_id"])
     got = set(today["stock_id"])
     if len(got & set(first)) < MIN_USABLE * len(first):
@@ -182,12 +236,13 @@ def build(engine, src, reg: dict, day: str, holidays: set[str], now: datetime) -
     lists, asked = src.ex_lists(), 0
     ex = {s for d, s in set().union(*[x for x in lists.values() if x]) if d in (day, nxt)}  # 今天除權息的，漲跌會算錯，也不挑
     live, voted = Model.load(), vote.load()
+    began = time.monotonic()
     while True:
         rows = ai.candidates(F, live, voted, ex, reg["rule"]["candidates"])
         unknown = [s for s in (str(F.stock_id[k]) for k in rows) if lists.get(market.get(s)) is None and s not in ex]
         if not unknown or asked >= MAX_ASK:
             break
-        hit = {s for s in unknown if any(src.ask_ex(s, d) for d in (day, nxt))}  # 預告表抓不到才一檔一檔問，問不到的照留
+        hit = {s for s in unknown if any(time.monotonic() - began < EX_BUDGET and src.ask_ex(s, d) for d in (day, nxt))}  # 預告表抓不到才一檔一檔問，問不到的照留
         asked += len(unknown)
         if not hit:
             break
@@ -237,15 +292,25 @@ def noon(engine=None, src=None, now=None) -> int:
         return 0
 
     def give_up(why):
-        db.set_kv(engine, KV_MIDDAY, {"date": day, "reason": why})
+        old_ = db.get_kv(engine, KV_MIDDAY) or {}
+        db.set_kv(engine, KV_MIDDAY, dict(sorted({**old_, day: why}.items())[-20:]))  # 每天一個原因，留最近 20 天
         print(f"{day} 先不記：{why}")
         return 0
     q, why = build(engine, src or Sources(), reg, day, holidays, t)
     if q is None:
         return give_up(why)
     n = reg["ai"]["asks"]
+    left = (t.replace(hour=CLOSE[0], minute=CLOSE[1], second=0, microsecond=0) - clock()).total_seconds() - SPARE
+    if left < LEAST:
+        return give_up("資料抓太久，來不及問")
+
+    def one(_):
+        try:
+            return (src or Sources()).ask(q["text"], reg, left)
+        except Exception as exc:  # noqa: BLE001 一次出錯不影響另外兩次
+            return {"answer": None, "error": type(exc).__name__, "usd": None}
     with ThreadPoolExecutor(n) as pool:
-        got = list(pool.map(lambda _: (src or Sources()).ask(q["text"], reg), range(n)))
+        got = list(pool.map(one, range(n)))
     d = ai.decide([g["answer"] for g in got], reg["ai"]["need"])
     print(f"問了 {n} 次，{sum(g['answer'] is not None for g in got)} 次有合格的回答" + "".join(f"；{g['error']}" for g in got if g["error"])
           + f"；估計 {sum(g['usd'] or 0 for g in got):.3f} 美元")
@@ -267,13 +332,31 @@ def noon(engine=None, src=None, now=None) -> int:
     row["prev_sha"] = old["sha"].iloc[-1] if len(old) else None
     row["sha"] = ai.chain(row["prev_sha"], record_of(row))
     T = db.overnight_ai_picks
-    with engine.begin() as conn:
+    with engine.connect() as conn:
         new = conn.execute(db._insert(engine, T).values(row).on_conflict_do_nothing(index_elements=["date"]).returning(T.c.date)).first()
+        late = clock().astimezone(TAIPEI).strftime("%Y-%m-%d %H:%M") >= f"{day} {CLOSE[0]}:{CLOSE[1]}"
+        conn.rollback() if late else conn.commit()
+    if late:
+        return give_up("過了 13:25 才算好")
+    db.set_kv(engine, KV_PICKS, max(db.get_kv(engine, KV_PICKS) or 0, len(old) + bool(new)))
     print(f"{day} {'存好' if new else '已經有了'} {stamp.astimezone(TAIPEI):%H:%M:%S}" + (f" sha256 {row['sha']}" if new else ""))
     return 0
 
 
 # ---------- 晚上：記帳 ----------
+
+def mismatched(df: pd.DataFrame, of: dict[str, dict]) -> int:
+    """晚上的帳有幾列和中午的決定對不起來（買的不是那一檔、沒有決定卻有買、有決定卻記成漏記）。"""
+    want = {"bought": "pick", "not_filled": "pick", "none": "none", "missed": None}
+    n = 0
+    for r in df.to_dict("records"):
+        p = of.get(r["date"])
+        if r["status"] == "held":
+            n += p is None or p["status"] != "pick"
+        else:
+            n += (p and p["status"]) != want[r["status"]] or (r["stock_id"] or None) != ((p or {}).get("stock_id") or None)
+    return n
+
 
 def entry(p: dict | None, day: str, data: dict, held: bool, reason: str | None) -> dict:
     """中午的決定 → 那天的一列帳。買的是當天收盤價；收盤鎖漲停當作買不到。"""
@@ -324,10 +407,14 @@ def run(engine=None, src=None, now=None) -> int:
     if (db.get_kv(engine, "last_run", {}) or {}).get("date") != last:
         cut = min(cut, last)
     todo, have = [d for d in days if d < cut], set(df["date"])
-    if any(d not in have for d in todo) or ((df["status"] == "bought") & df["sell_date"].isna()).any():
+    # 從第一個還沒記、或還沒賣完的日子開始就好，不用每晚把以前的每一天都重看一遍
+    stopped = (db.get_kv(engine, AI.verdict) or {}).get("state") == "stopped"
+    unsold = df.loc[(df["status"] == "bought") & df["sell_date"].isna(), "date"]
+    since = min([*(d for d in todo if d not in have and not stopped), *(d for d in unsold if todo and d < todo[-1])], default=None)
+    if since:
         data = ov.read_market(engine, last)
         noon_ = db.get_kv(engine, KV_MIDDAY) or {}
-        for d in todo:
+        for d in [d for d in todo if d >= since]:
             _, unclear = ov.settle(engine, reg, data, d, clock(), AI)
             v = ov.verdict(engine, reg, start, d, AI)
             if d in have or (v["state"] == "stopped" and d >= v.get("on", d)):
@@ -335,7 +422,7 @@ def run(engine=None, src=None, now=None) -> int:
             if unclear:
                 print(f"{d} 先不記：{ov.LATE}")
                 break
-            row = entry(of.get(d), d, data, still_held(ov.rows_of(engine, tr=AI), "main", d), noon_.get("reason") if noon_.get("date") == d else None)
+            row = entry(of.get(d), d, data, still_held(ov.rows_of(engine, tr=AI), "main", d), noon_.get(d))
             if ov.save_rows(engine, ov.stamp([row], clock(), rule_sha), AI):
                 print(f"{d} 記下：{row['status']} sha256 {row['sha']}")
     v = ov.verdict(engine, reg, start, todo[-1], AI) if todo else {"state": "running"}
@@ -346,7 +433,8 @@ def run(engine=None, src=None, now=None) -> int:
             print(f"{d} 注意股、處置股沒標：{type(err).__name__}")
     compare(engine, reg, last)
     df = ov.rows_of(engine, tr=AI)
-    broken = sum(ov.row_sha(x) != x["sha"] or ov.settle_sha(x) != x["settle_sha"] for x in df.to_dict("records")) + max(kept - had, 0) + broken_chain(P)
+    broken = sum(ov.row_sha(x) != x["sha"] or ov.settle_sha(x) != x["settle_sha"] for x in df.to_dict("records")) + max(kept - had, 0) + broken_chain(P) \
+        + max((db.get_kv(engine, KV_PICKS) or 0) - len(P), 0) + mismatched(df, of)
     if broken:
         print(f"有 {broken} 筆和當初存的不一樣，或不見了")
     db.set_kv(engine, AI.count, max(kept, len(df)))
@@ -401,14 +489,14 @@ def three(engine, reg: dict, start: str | None, dates: list[str]) -> dict | None
 
 def view(engine) -> dict:
     o = ov.view(engine, AI)
-    P = {r["date"]: r for r in picks(engine).to_dict("records")}
+    P = {r["date"]: r for r in picks(engine, SHOWN).to_dict("records")}  # 更早的只留理由那一句（在 rows 的 reason 裡）
     keep = lambda p: {"why": p["why"], "at": p["detail"]["at"], "saved_at": datetime.fromisoformat(p["recorded_at"]).astimezone(TAIPEI).strftime("%H:%M"),  # noqa: E731
-                      "votes": sum(v == p_pick(p) for v in p["detail"]["votes"]), "asks": len(p["detail"]["votes"]), "against": p["detail"]["against"],
+                      "votes": 0 if p["detail"]["against"] is None else sum(v == p_pick(p) for v in p["detail"]["votes"]), "asks": len(p["detail"]["votes"]), "against": p["detail"]["against"],
                       "top3": [{k: x[k] for k in ("stock_id", "name", "est", "good", "bad")} for x in p["detail"]["top3"]], "news": p["detail"]["news"]}
     for r in o["rows"]:
         r["ai"] = keep(P[r["date"]]) if r["date"] in P else None
     done = {r["date"] for r in o["rows"]}
-    if P and (d := max(P)) not in done:  # 今天中午決定好了，晚上才記帳
+    if P and (d := max(P)) > max(done, default="") and o["state"] != "stopped":  # 今天中午決定好了，晚上才記帳
         p = P[d]
         s = db.read_df(engine, select(db.stocks.c.name).where(db.stocks.c.stock_id == (p["stock_id"] or "")))
         o["rows"].insert(0, {"date": d, "status": "today" if p["status"] == "pick" else "none", "stock_id": p["stock_id"], "name": s["name"].iloc[0] if len(s) else None,

@@ -33,17 +33,17 @@ export function overnightSeries(o, capital) {
 }
 
 // AI 版那天為什麼這樣選：有存到決定就是它寫的那句，漏記就是沒存成的原因；另外兩版沒有
-const whyOf = (r) => r.ai?.why || (r.status === "missed" && r.reason) || "";
+const whyOf = (r) => r.ai?.why || (r.status !== "held" && r.reason) || "";
 // 問了幾次、幾次選這個
 export const votesText = (r) => (r.ai.votes ? `問 ${r.ai.asks} 次，${r.ai.votes} 次${r.stock_id ? "選這檔" : "說不買"}` : `問 ${r.ai.asks} 次，每次都不一樣`);
 
 // 一天一列（最新的在前）。沒有買賣的那幾天也列，text 說那天怎麼了；有買的 text 是空的、列買價賣價
-export function overnightDays(rows) {
+export function overnightDays(rows, ai = false) {
   return (rows || []).map((r, i) => {
     const traded = r.buy != null && r.status !== "not_filled", forced = traded && r.sell_at === "forced";
     const next = rows[i - 1]?.date; // 下一個交易日：不是那天賣的才寫是哪天賣的
     return { ...r, traded, forced, late: !!(traded && !forced && r.sell != null && next && r.sell_date > next),
-      why: whyOf(r), text: traded ? "" : r.status === "today" ? "今天收盤買" : r.ai && r.status === "none" ? "不買" : { none: "沒有夠好的", not_filled: "鎖漲停，沒買到", held: "前一檔還沒賣掉，不買", missed: "那天沒跑，沒買" }[r.status] || r.reason || "—" };
+      why: ai ? whyOf(r) : "", text: traded ? "" : r.status === "today" ? "今天收盤買" : ai && r.status === "none" ? "不買" : { none: "沒有夠好的", not_filled: "鎖漲停，沒買到", held: "前一檔還沒賣掉，不買", missed: "那天沒跑，沒買" }[r.status] || r.reason || "—" };
   });
 }
 

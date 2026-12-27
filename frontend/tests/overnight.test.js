@@ -119,9 +119,9 @@ test("AI 版：排在投票版後面，三版同一段日子一起比，走勢�
 
 test("AI 版每天寫得出理由：買哪檔、不買、今天剛決定、沒跑成都有；另外兩版不多字", () => {
   const x = O.overnightDays([{ date: "2027-01-07", status: "today", stock_id: "9901", buy: null, ai: { ...day, why: "今天的理由" } }, { date: "2027-01-06", status: "none", ai: { ...day, why: "都不好" } },
-    { date: "2027-01-05", status: "missed", reason: "AI 沒有回應" }, { date: "2027-01-04", status: "bought", stock_id: "9901", buy: 10, sell: 11, sell_date: "2027-01-05", ai: { ...day, why: "量放大" } }]);
+    { date: "2027-01-05", status: "missed", reason: "AI 沒有回應" }, { date: "2027-01-04", status: "bought", stock_id: "9901", buy: 10, sell: 11, sell_date: "2027-01-05", ai: { ...day, why: "量放大" } }], true);
   assert.deepEqual(x.map((r) => [r.text, r.why]), [["今天收盤買", "今天的理由"], ["不買", "都不好"], ["那天沒跑，沒買", "AI 沒有回應"], ["", "量放大"]]);
-  assert.equal(O.overnightDays([{ date: "2027-01-04", status: "none", reason: "x" }])[0].why, "");
+  for (const status of ["none", "missed"]) assert.equal(O.overnightDays([{ date: "2027-01-04", status, reason: "沒有在期限前跑完" }])[0].why, "");
   assert.deepEqual([O.votesText(x[0]), O.votesText(x[1]), O.votesText({ ai: { asks: 3, votes: 0 } })], ["問 3 次，2 次選這檔", "問 3 次，2 次說不買", "問 3 次，每次都不一樣"]);
 });
 

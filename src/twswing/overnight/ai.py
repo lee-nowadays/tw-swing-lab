@@ -42,6 +42,14 @@ SCHEMA = {
 
 # ---------- 中午的盤面 ----------
 
+def rest_ids(day: str, prices: pd.DataFrame, had: list[str]) -> list[str]:
+    """不能買、但成交值夠大，要算進大盤漲停家數的那些（features.MIN_ADV）。day：前一個交易日。"""
+    p = prices[prices["stock_id"].str.fullmatch(features.COMMON) & (prices["open"] > 0) & (prices["close"] > 0)].sort_values(["stock_id", "date"])
+    g = p.groupby("stock_id").tail(20)
+    a = g.groupby("stock_id").agg(n=("turnover", "size"), adv=("turnover", "mean"), last=("date", "max"))
+    return sorted(set(a.index[(a["n"] >= 20) & (a["adv"] >= features.MIN_ADV) & (a["last"].astype(str).str[:10] == day)]) - set(had))
+
+
 def today_rows(day: str, prices: pd.DataFrame, bars: pd.DataFrame, index: dict) -> pd.DataFrame:
     """把 day 到現在為止的 60 分 K 變成一列「今天的日 K」，接在昨天以前的後面，就能用同一套特徵。
     全天的量用 10:00～12:00 的量估：前 20 天「全天 ÷ 那兩小時」的中位數。估不出量的不放（不會被選）。
@@ -168,9 +176,9 @@ def valid(a) -> dict | None:
     try:
         top = [{"c": t["c"], "good": safe(t["good"]), "bad": safe(t["bad"]), "est": round(float(t["est"]), 2)} for t in a["top3"]][:3]
         news = [int(i) for i in a.get("news") or []][:3]
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
-    if any(t["c"] not in LETTERS or not np.isfinite(t["est"]) for t in top):
+    if any(t["c"] not in tuple(LETTERS) or not np.isfinite(t["est"]) for t in top):
         return None
     why = re.sub(r"\s+", " ", a["why"]).strip()
     return {"pick": a["pick"], "why": why[:WHY_MAX], "against": re.sub(r"\s+", " ", str(a.get("against") or "")).strip()[:300], "top3": top, "news": news}

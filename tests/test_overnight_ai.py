@@ -142,13 +142,18 @@ class Three(Two):
         y = pd.DataFrame(self.bars_ + self.half_, columns=["sid", "ymd", "hm", "o", "h", "l", "c", "v"]).drop_duplicates(["sid", "ymd", "hm"])
         return y[y["sid"].isin(list(map(int, ids[self.lost:]))) & (y["ymd"] > 20260920)].reset_index(drop=True)
 
+    def rest(self, ids, market):
+        self.asked_rest = ids
+        return pd.DataFrame()
+
     def index(self, day):
         return None if self.bad_index else {"open": 20000, "high": 20100, "low": 19900, "close": 20050}
 
     def news(self, ids):
         return (self.feeds, 0, 12) if self.feeds is not None else ([], 12, 12)
 
-    def ask(self, packet, reg):
+    def ask(self, packet, reg, seconds):
+        self.seconds = seconds
         self.seen.append(packet)
         got = self.answers[(len(self.seen) - 1) % len(self.answers)]
         a = got(packet) if callable(got) else got
@@ -227,11 +232,12 @@ def test_nothing_happens_outside_the_window(w):
     assert oa.run(w.engine, w) == 0 and ov.rows_of(w.engine, tr=oa.AI).empty and oa.view(w.engine)["state"] == "waiting"
 
 
-def test_too_late_to_save(w):
+@pytest.mark.parametrize("times", [["2026-12-28T12:55"] * 3 + ["2026-12-28T13:25"], ["2026-12-28T12:55"] * 4 + ["2026-12-28T13:25"]])  # 後面那個：寫進去的當下才過
+def test_too_late_to_save(w, times):
     """12:55 開始，算好時已經 13:25：不存，那天漏記，之後也不補。"""
     w.answers = [choose(B)]
     w.half("2026-12-28")
-    assert w.noon(["2026-12-28T12:55", "2026-12-28T12:55", "2026-12-28T13:25"]) == {}
+    assert w.noon(times) == {}
     w.day("2026-12-28", {B: UP})
     r = w.evening("2026-12-28T19:50")["2026-12-28"]
     assert (r["status"], r["reason"]) == ("missed", "過了 13:25 才算好")
@@ -249,7 +255,7 @@ def test_failures_are_missed_days_then_retry(w, break_, why):
     if break_ == "us":
         w.down.add("us")
     w.answers = [None, choose(B), None] if break_ == "ai" else [choose(B)]
-    assert w.noon("2026-12-28T12:55") == {} and db.get_kv(w.engine, oa.KV_MIDDAY)["reason"] == why
+    assert w.noon("2026-12-28T12:55") == {} and db.get_kv(w.engine, oa.KV_MIDDAY)["2026-12-28"] == why
     if break_ == "ai":  # 13:05 再試就好了
         w.answers = [choose(B)]
         assert w.noon("2026-12-28T13:06")["2026-12-28"]["stock_id"] == B
@@ -335,3 +341,112 @@ def test_backup_keeps_the_picks(w, tmp_path):
     if e2 is not None:
         backup.restore(e2, out)
         assert oa.broken_chain(oa.picks(e2)) == 0
+
+
+# ---------- 獨立檢查找到的（2026-12-28） ----------
+
+def test_ask_has_a_deadline(w):
+    w.half("2026-12-28")
+    w.answers = [choose(B)]
+    w.noon("2026-12-28T13:10")
+    assert w.seconds == 15 * 60 - oa.SPARE
+
+
+def test_no_time_left_to_ask(w):
+    w.half("2026-12-28")
+    assert w.noon("2026-12-28T13:23") == {} and w.seen == [] and db.get_kv(w.engine, oa.KV_MIDDAY) == {"2026-12-28": "資料抓太久，來不及問"}
+
+
+def test_one_broken_ask_does_not_kill_the_others(w):
+    w.half("2026-12-28")
+    w.answers = [choose(B), lambda q: 1 / 0, choose(B)]
+    assert w.noon("2026-12-28T12:55")["2026-12-28"]["stock_id"] == B
+
+
+def test_timeout_kills_children(tmp_path, monkeypatch):
+    pid = tmp_path / "pid"
+    fake_cli(tmp_path, monkeypatch, f"import subprocess, time\np = subprocess.Popen(['sleep', '60'])\nopen({str(pid)!r}, 'w').write(str(p.pid))\ntime.sleep(60)")
+    assert oa.ask("x", ov.registration(oa.AI), 2)["error"] == "太久沒回"
+    state = open(f"/proc/{pid.read_text()}/stat").read().split()[2] if os.path.exists(f"/proc/{pid.read_text()}") else "Z"
+    assert state == "Z"
+
+
+@pytest.mark.parametrize("bad", [ans("A", news=[float("inf")]), ans("A", top3=[{"c": "A", "good": "", "bad": "", "est": 10**400}])] + [ans("A", top3=[{"c": c, "good": "", "bad": "", "est": 1}]) for c in (None, "", "AB")])
+def test_odd_answers_do_not_crash(bad):
+    assert ai.valid(bad) is None
+
+
+def test_link_with_backslash_is_dropped():
+    x = "<rss><channel><item><title>t</title><pubDate>Mon, 28 Dec 2026 02:05:00 GMT</pubDate><link>https://%s/x</link></item></channel></rss>"
+    assert [oa.parse_rss(x % h, "A", "y")[0].url for h in ("evil.example\\@tw.stock.yahoo.com", "a@tw.stock.yahoo.com")] == [None, None]
+
+
+def test_deleted_pick_and_swapped_booking_are_caught(w):
+    w.answers = [choose(B)]
+    for d in ("2026-12-28", "2026-12-29"):
+        w.half(d)
+        w.noon(f"{d}T12:55")
+        w.day(d, {B: UP})
+        w.evening(f"{d}T19:50")
+    late = lambda: oa.run(w.engine, ov.Shared(w), now=lambda: datetime(2026, 12, 29, 21, tzinfo=TPE))  # noqa: E731
+    assert late() == 0
+    r = next(x for x in ov.rows_of(w.engine, tr=oa.AI).to_dict("records") if x["date"] == "2026-12-29")
+    T = db.overnight_ai_days
+    with w.engine.begin() as c:  # 換成別檔、檢查碼也重算
+        c.execute(update(T).where(T.c.date == "2026-12-29").values(stock_id=A, sha=ov.row_sha({**r, "stock_id": A})))
+    assert late() == 1
+    with w.engine.begin() as c:
+        c.execute(update(T).where(T.c.date == "2026-12-29").values(stock_id=B, sha=r["sha"]))
+    assert late() == 0
+    with w.engine.begin() as c:
+        c.execute(db.overnight_ai_picks.delete().where(db.overnight_ai_picks.c.date == "2026-12-29"))
+    assert late() == 1
+
+
+def test_stopped_does_not_keep_showing_today(w):
+    w.half("2026-12-28")
+    w.answers = [choose(B)]
+    w.noon("2026-12-28T12:55")
+    assert oa.view(w.engine)["rows"][0]["status"] == "today"
+    db.set_kv(w.engine, oa.AI.verdict, {"state": "stopped", "why": "drawdown", "on": "2026-12-28"})
+    assert oa.view(w.engine)["rows"] == []
+
+
+def test_split_votes_and_old_reasons(w):
+    w.half("2026-12-28")
+    w.answers = [choose(A), choose(B), ans("none")]
+    w.noon("2026-12-28T12:55")
+    assert oa.view(w.engine)["rows"][0]["ai"]["votes"] == 0
+    w.day("2026-12-28", {B: UP})
+    w.bad_index = True  # 連兩天沒成功、晚上一起補記：各寫各的原因
+    w.half("2026-12-29")
+    w.noon("2026-12-29T12:55")
+    w.day("2026-12-29", {B: UP})
+    w.bad_index, w.feeds = False, None
+    w.half("2026-12-30")
+    w.noon("2026-12-30T12:55")
+    w.day("2026-12-30", {B: UP})
+    rows = w.evening("2026-12-30T19:50")
+    assert [rows[d]["reason"] for d in ("2026-12-29", "2026-12-30")] == ["大盤沒抓到", "新聞都沒抓到"]
+
+
+def test_evening_does_not_reread_history(w, monkeypatch):
+    """每晚讀資料庫的次數不會跟著天數變多（免費資料庫一個月能讀的量有限）。"""
+    w.answers = [choose(B)]
+    n, real, seen = [0], db.read_df, []
+    monkeypatch.setattr(db, "read_df", lambda *a: n.__setitem__(0, n[0] + 1) or real(*a))
+    for d in ("2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07"):
+        w.half(d)
+        w.noon(f"{d}T12:55")
+        w.day(d, {B: UP})
+        n[0] = 0
+        assert oa.run(w.engine, ov.Shared(w), now=lambda d=d: datetime.fromisoformat(f"{d}T19:50").replace(tzinfo=TPE)) == 0
+        seen.append(n[0])
+    assert len(set(seen[-3:])) == 1  # 前五天會多標幾天注意股，之後就一樣
+
+
+def test_rest_ids():
+    days = [f"2026-12-{i:02d}" for i in range(1, 26)]
+    f = lambda s, t, ds: pd.DataFrame({"stock_id": s, "date": ds, "open": 1.0, "close": 1.0, "turnover": t})  # noqa: E731
+    p = pd.concat([f("1111", 3e7, days), f("2222", 1e7, days), f("3333", 3e7, days[:-1]), f("4444", 3e7, days), f("0050", 9e9, days)])
+    assert ai.rest_ids(days[-1], p, ["4444"]) == ["1111"]
