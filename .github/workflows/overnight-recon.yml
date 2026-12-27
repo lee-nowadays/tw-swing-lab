@@ -1,0 +1,59 @@
+name: 隔日沖對帳（用完就刪）
+
+# 一次性：用正式資料庫（唯讀、只讀行情表）重算幾天，和研究資料庫比。輸出沒有代號、價格、報酬。
+on:
+  push:
+    branches: [research/overnight-flip]
+    paths: ["research_flip/r2/recon_2.trigger"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/overnight-paper
+          path: site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "site[web,us]"
+      - uses: actions/cache/restore@v4
+        with:
+          path: data/mirror.sqlite
+          key: web-mirror-none
+          restore-keys: web-mirror-
+      - name: 研究資料庫和分 K
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART_KEY: ${{ secrets.FINMIND_TOKEN }}
+        run: |
+          RUN_ID=$(tr -d '[:space:]' < research_flip/research_run_id.txt)
+          mkdir -p "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" -n twswing-sqlite-research -D "$RUNNER_TEMP/rdb"
+          bash scripts/open_db_artifact.sh "$RUNNER_TEMP/rdb"
+          RID=$(awk '$2=="fetchminute"{print $1}' research_flip/r2/extra_runs.txt)
+          gh run download "$RID" --repo "$GITHUB_REPOSITORY" -n fetchminute -D "$RUNNER_TEMP/dl"
+          for f in "$RUNNER_TEMP"/dl/*.enc; do openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$f" -out "$RUNNER_TEMP/extra/$(basename "${f%.enc}")" -pass env:ART_KEY; done
+      - name: 對帳
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          MIRROR_DB: data/mirror.sqlite
+          EXTRA: ${{ runner.temp }}/extra
+        run: python -u research_flip/r2/recon_2.py "$RUNNER_TEMP/rdb/twswing.sqlite" research_flip/r2/out/recon_2.json
+      - name: 存回分支
+        run: |
+          rm -rf "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra" data/mirror.sqlite
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research_flip/r2/out/recon_2.json
+          git commit -m "隔日沖對帳 2（Actions）"
+          for i in 1 2 3 4 5; do git pull --rebase origin research/overnight-flip && git push origin HEAD:research/overnight-flip && exit 0; sleep 5; done; exit 1
