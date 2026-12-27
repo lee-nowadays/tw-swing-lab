@@ -1,0 +1,13 @@
+{
+ "requests": 412,
+ "n402": 0,
+ "plan": 445,
+ "got": 391,
+ "empty": 20,
+ "small_got": 54,
+ "std_not_fetched": 34,
+ "rows": 2001651,
+ "rows_pre2025": 1578746,
+ "matched_F_codes": 442,
+ "stocks": 389
+}
