@@ -1,0 +1,4 @@
+chk_1 research_flip/r3/chk_1.py research_flip/r3/out/chk_1.json
+chk_2_base research_flip/r3/chk_2.py research_flip/r3/out/chk_2_base.json
+chk_2_alt research_flip/r3/chk_2.py research_flip/r3/out/chk_2_alt-lean.json
+chk_3 research_flip/r3/chk_3.py research_flip/r3/out/chk_3.json
