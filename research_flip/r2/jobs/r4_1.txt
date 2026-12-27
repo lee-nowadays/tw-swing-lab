@@ -1,0 +1,2 @@
+fetchai1 research_flip/r4/ai_build.py research_flip/r4/out/packets_1.json
+fetchnewsprobe research_flip/r4/news_probe.py research_flip/r4/out/news_probe.json
