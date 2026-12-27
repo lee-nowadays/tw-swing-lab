@@ -4,7 +4,7 @@ name: 隔日沖對帳（用完就刪）
 on:
   push:
     branches: [research/overnight-flip]
-    paths: ["research_flip/r2/recon_3.trigger"]
+    paths: ["research_flip/r2/recon_4.trigger"]
 
 permissions:
   contents: write
@@ -48,12 +48,12 @@ jobs:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
           MIRROR_DB: data/mirror.sqlite
           EXTRA: ${{ runner.temp }}/extra
-        run: python -u research_flip/r2/recon_3.py "$RUNNER_TEMP/rdb/twswing.sqlite" research_flip/r2/out/recon_3.json
+        run: python -u research_flip/r2/recon_4.py "$RUNNER_TEMP/rdb/twswing.sqlite" research_flip/r2/out/recon_4.json
       - name: 存回分支
         run: |
           rm -rf "$RUNNER_TEMP/rdb" "$RUNNER_TEMP/extra" data/mirror.sqlite
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research_flip/r2/out/recon_3.json
-          git commit -m "隔日沖對帳 3（Actions）"
+          git add research_flip/r2/out/recon_4.json
+          git commit -m "隔日沖對帳 4（Actions）"
           for i in 1 2 3 4 5; do git pull --rebase origin research/overnight-flip && git push origin HEAD:research/overnight-flip && exit 0; sleep 5; done; exit 1
