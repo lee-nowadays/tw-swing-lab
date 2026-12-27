@@ -75,7 +75,7 @@ async function load(fresh = false) {
 }
 onMounted(() => load());
 
-const hasQqq = computed(() => only(holdings.value, "us").some((h) => QQQ_FAMILY.includes(h.stock_id)));
+const hasQqq = computed(() => only(holdings.value, "us").some((h) => QQQ_FAMILY.has(h.stock_id)));
 const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, null); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
