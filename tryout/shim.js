@@ -9,6 +9,7 @@
   if (flags.includes("ask")) D["/money"].d.unsettled = { day: "2026-12-26", stocks: ["0050"], upto: "2026-12-26T03:00:00.000000+00:00", due: "2026-12-29" }; // 截圖用
   if (flags.includes("old")) for (const k of ["cash", "loans"]) D["/money"].d[k].forEach((x) => { x.on = "2026-11-20"; }); // 截圖用
   if (flags.includes("empty")) { D["/money"].d.cash = D["/money"].d.loans = null; D["/money/log"].d.days = []; } // 截圖用
+  if (flags.includes("us")) for (const x of D["/money/log"].d.days) { x.us = 160000; x.exposure += 160000; } // 截圖用
   if (flags.includes("one")) D["/money/log"].d.days = []; // 截圖用
   if (flags.includes("none")) D["/holdings"].d = []; // 截圖用
   window.fetch = async (u, o = {}) => {
