@@ -239,9 +239,9 @@ def test_us_rule_state_is_information_only():
         assert r["note"] == "這是規則的狀態，不是對你真錢的建議。" and r["title"] == "QQQ 200 日線規則現在的狀態"
         for bad in NO_ORDER_WORDS:
             assert bad not in r["line"], (bad, r["line"])
-    assert siteinfo.us_rule_state(True, 0.03)["line"] == "規則現在拿 QQQ（QQQ 在 200 日線上 3.0%）。"
-    assert siteinfo.us_rule_state(False, -0.02, changed=True)["line"] == "規則今天改成放現金（QQQ 在 200 日線下 2.0%）。"
-    assert siteinfo.us_rule_state(True, 0.004)["line"] == "規則現在拿 QQQ（QQQ 在 200 日線上 0.4%），離線不到 1%，先不換。"
+    assert siteinfo.us_rule_state(True, 0.03)["line"] == "規則目前是持有狀態（QQQ 在 200 日線上 3.0%）。"
+    assert siteinfo.us_rule_state(False, -0.02, changed=True)["line"] == "規則今天剛轉成放現金狀態（QQQ 在 200 日線下 2.0%）。"
+    assert siteinfo.us_rule_state(True, 0.004)["line"] == "規則目前是持有狀態（QQQ 在 200 日線上 0.4%），在上下 1% 的緩衝內，規則先不換。"
 
 
 def test_qqq_family_and_stock_rule_lines_have_no_orders():

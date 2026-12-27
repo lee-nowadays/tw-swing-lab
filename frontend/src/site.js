@@ -118,8 +118,8 @@ export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
   if (on == null) return { title: "QQQ 200 日線規則現在的狀態", state: null, line: "規則目前的狀態讀不到。", note: RULE_NOT_ADVICE };
   const state = on ? "持有" : "放現金";
   const where = dist == null ? "" : `（QQQ 在 200 日線${dist >= 0 ? "上" : "下"} ${pct1(dist)}）`;
-  const near = dist != null && Math.abs(dist) < band ? "，離線不到 1%，先不換" : "";
-  return { title: "QQQ 200 日線規則現在的狀態", state, line: `規則${changed ? "今天改成" : "現在"}${on ? "拿 QQQ" : "放現金"}${where}${near}。`,
+  const near = dist != null && Math.abs(dist) < band ? "，在上下 1% 的緩衝內，規則先不換" : "";
+  return { title: "QQQ 200 日線規則現在的狀態", state, line: `規則${changed ? "今天剛轉成" : "目前是"}${state}狀態${where}${near}。`,
     note: RULE_NOT_ADVICE };
 }
 

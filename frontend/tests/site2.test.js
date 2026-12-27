@@ -162,9 +162,9 @@ test("舊後端只有 alerts：轉成規則狀態，把講買賣的那一段拿�
 
 test("QQQ 200 日線規則的狀態：和後端 siteinfo.us_rule_state 一字不差，沒有買賣", () => {
   // 這三句和 tests/test_r7_batch2.py 的 test_us_rule_state_is_information_only 一樣
-  assert.equal(usRuleCard(null, true, 0.03).line, "規則現在拿 QQQ（QQQ 在 200 日線上 3.0%）。");
-  assert.equal(usRuleCard(null, false, -0.02, 0.01, true).line, "規則今天改成放現金（QQQ 在 200 日線下 2.0%）。");
-  assert.equal(usRuleCard(null, true, 0.004).line, "規則現在拿 QQQ（QQQ 在 200 日線上 0.4%），離線不到 1%，先不換。");
+  assert.equal(usRuleCard(null, true, 0.03).line, "規則目前是持有狀態（QQQ 在 200 日線上 3.0%）。");
+  assert.equal(usRuleCard(null, false, -0.02, 0.01, true).line, "規則今天剛轉成放現金狀態（QQQ 在 200 日線下 2.0%）。");
+  assert.equal(usRuleCard(null, true, 0.004).line, "規則目前是持有狀態（QQQ 在 200 日線上 0.4%），在上下 1% 的緩衝內，規則先不換。");
   assert.equal(usRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
   assert.equal(usRuleCard({ state: "持有", line: "後端的句子" }, false, -0.5).line, "後端的句子");
   for (const on of [true, false]) {
@@ -173,7 +173,7 @@ test("QQQ 200 日線規則的狀態：和後端 siteinfo.us_rule_state 一字不
   }
   const siteinfo = read("src/twswing/siteinfo.py");
   assert.match(siteinfo, /"title": "QQQ 200 日線規則現在的狀態"/);
-  assert.match(siteinfo, /，離線不到 1%，先不換/);
+  assert.match(siteinfo, /，在上下 1% 的緩衝內，規則先不換/);
 });
 
 test("持倉頁不再標「該賣」「換檔中」，改寫規則的狀態；整個前端沒有「該賣」", () => {

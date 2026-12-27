@@ -23,7 +23,7 @@
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
     <!-- 跟台股那邊的「ETF 換檔規則」同一種排法：一行寫現在拿什麼（12/27：寫「先不換」會以為要把手上的換掉） -->
-    <div v-if="T.us" class="card row2"><strong>QQQ 規則</strong><b>{{ T.us.on ? "拿 QQQ" : "放現金" }}</b></div>
+    <div v-if="T.us" class="card row2"><strong>QQQ 規則</strong><b>{{ rule.state == null ? "讀不到" : rule.state === "持有" ? "拿 QQQ" : "放現金" }}</b></div>
 
     <div v-if="mine.length" class="card">
       <strong>你登記的美股</strong>
@@ -57,7 +57,7 @@ import { gapsText, signedMoney, totals } from "../holdings.js";
 import { holdingTodos } from "../look.js";
 import { only, setMarket, stockLink } from "../market.js";
 import { loadSettings, settings } from "../settings.js";
-import { QQQ_FAMILY, holdingRuleCards } from "../site.js";
+import { QQQ_FAMILY, holdingRuleCards, usRuleCard } from "../site.js";
 import { loadTodo } from "../todo.js";
 import { placeText, spDay, usHeadline, usStaleText } from "../us.js";
 import { usSession } from "../when.js";
@@ -75,6 +75,7 @@ async function load(fresh = false) {
 }
 onMounted(() => load());
 
+const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, null); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
 const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
