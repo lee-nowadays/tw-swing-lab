@@ -12,7 +12,7 @@ export const ASK = {
   sell: { name: "賣了", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
   match: { name: "和券商數字不一樣", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
   cash_dividend: { name: "領到配息", which: "哪一檔配的？", amount: "一共領到多少錢" },
-  have: { name: "登記持股", pick: "補記以前買的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
+  have: { name: "登記持股", pick: "以前就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
   stock_dividend: { name: "配股", pick: "配到股票", which: "哪一檔配的？", shares: "配到幾股" },
   split: { name: "分割", which: "哪一檔分割？", shares: "分割後一共幾股" },
   transfer_in: { name: "轉入", pick: "從別家券商轉入", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },

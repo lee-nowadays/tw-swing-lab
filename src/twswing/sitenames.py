@@ -17,7 +17,7 @@ DISPLAY_NAMES = {
     "core_satellite": "核心加衛星（七成 ETF 換檔規則＋三成個股）",
     "breakout": "新高突破",
     "hold_0050": "一直拿 0050",
-    "old_d6": "舊規則：全拿 00631L",
+    "old_d6": "舊規則：站上 40 日線拿 00631L，跌破放現金",
     # 模擬帳戶的配法（sim/paper.py 的 plans）
     "half": "一半照 ETF 換檔規則、一半一直拿 0050",
     "all": "全部照 ETF 換檔規則",

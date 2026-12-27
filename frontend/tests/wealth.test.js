@@ -43,7 +43,7 @@ test("風險線：沒設不比，超過才提醒，剛好等於不算超過", ()
   assert.deepEqual(by({ exposure_max: 195, cash_min: 30, months_min: 26 }), { exposure_max: "ok", cash_min: "ok", months_min: "ok" });
   assert.deepEqual(by({ exposure_max: 120, cash_min: 40, months_min: 30 }), { exposure_max: "over", cash_min: "over", months_min: "over" });
   const t = lines(w, { exposure_max: 120, cash_min: 40, months_min: 30 }).map((l) => l.text);
-  assert.deepEqual(t, ["大盤跌 10%，淨資產大約少 19.5%，超過你改的上限 12%", "現金占總資產 36.1%，低於你改的 40%", "現金夠付 26 個月的信貸，低於你改的 30 個月"]);
+  assert.deepEqual(t, ["如果大盤跌 10%，淨資產大約少 19.5%，超過你改的上限 12%", "現金占總資產 36.1%，低於你改的 40%", "現金夠付 26 個月的信貸，低於你改的 30 個月"]);
   assert.equal(lineMeans(120), "押到 120%：大盤跌 30%，淨資產大約少 36%");
 });
 
@@ -207,7 +207,7 @@ test("風險線照策略訂：保守 100%、積極 150%，剛換那天還用換�
   assert.deepEqual(at("00631L").map((l) => [l.limit, l.state]), [[150, "ok"], [null, "unset"], [6, "ok"]]);
   assert.equal(at("0050", true)[0].limit, 150);
   assert.match(planWhy("exposure_max", "0050", planLines("0050", true))[0], /下一個交易日上限再改成 100%/);
-  assert.equal(at("0050")[0].text, "大盤跌 10%，淨資產大約少 13%，超過暫定的上限 10%");
+  assert.equal(at("0050")[0].text, "如果大盤跌 10%，淨資產大約少 13%，超過暫定的上限 10%");
   assert.deepEqual(at(null).map((l) => l.state), ["wait", "unset", "ok"]); // 讀不到規則：不拿舊的來比
   assert.match(at(null)[0].nowText, /讀不到 ETF 換檔規則/);
   // 你自己改過的優先

@@ -40,5 +40,5 @@ export function forwardPage(api) {
 // 各頁「登記日、到期日」那一句（策略回測、模擬帳戶、今天頁的模擬訊號說明共用）
 export function deadlineText(exp) {
   if (!exp?.since || !exp?.until) return "";
-  return `${exp.since} 登記，${exp.until} 到期${exp.months ? `（${exp.months} 個月）` : ""}`;
+  return `模擬到 ${exp.until}`;
 }

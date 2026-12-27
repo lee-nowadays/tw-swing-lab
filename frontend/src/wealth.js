@@ -122,7 +122,7 @@ export function lines(w, set, plan = {}) {
   const broke = w.net <= 0 && w.exposure > 0;
   const nothing = w.assets > 0 ? "" : "還沒有資產可以比";
   add("exposure_max", "實際曝險上限", max, ratio, debtWait || nothing, broke || (ratio != null && over(ratio, max)),
-    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}，還有 ${moneyIn(w.exposure)} 跟著大盤漲跌，超過${whose("exposure_max")}上限 ${N(max, 1)}%` : `大盤跌 10%，淨資產大約少 ${tenth(w.ratio)}，超過${whose("exposure_max")}上限 ${N(max / 10, 1)}%`,
+    broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}，還有 ${moneyIn(w.exposure)} 跟著大盤漲跌，超過${whose("exposure_max")}上限 ${N(max, 1)}%` : `如果大盤跌 10%，淨資產大約少 ${tenth(w.ratio)}，超過${whose("exposure_max")}上限 ${N(max / 10, 1)}%`,
     broke ? `淨資產是${w.net < 0 ? "負的" : " 0"}` : pctText(w.ratio));
   add("cash_min", "現金最少占總資產", min, share, wait || nothing, share != null && under(share, min),
     `現金占總資產 ${N(share, 1)}%，低於${whose("cash_min")} ${N(min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);

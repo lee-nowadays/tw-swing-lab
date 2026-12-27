@@ -59,7 +59,7 @@
         <button v-for="(c, i) in data.cash || []" :key="i" type="button" class="line cash" :aria-label="`改 ${c.bank}`" @click="open('cash', i)">
           <span>{{ c.bank }}</span><span class="num" :class="isOld(c, today) ? 'warn' : 'muted'">{{ shortDay(c.on) }}</span><b class="num">{{ c.ccy === "USD" ? moneyIn(c.amount, "US$") : money(c.amount) }}</b>
         </button>
-        <div class="acts"><NButton @click="open('cash')">加一筆現金</NButton><NButton v-if="!data.cash" quaternary :disabled="busy" @click="none('cash')">我沒有現金</NButton></div>
+        <div class="acts"><NButton @click="open('cash')">加一筆現金</NButton><NButton v-if="!data.cash" :disabled="busy" @click="none('cash')">我沒有現金</NButton></div>
       </section>
       <section class="card book">
         <div class="rowhead"><h2>信貸</h2><b v-if="data.loans" class="num">{{ moneyIn(w.debt) }}</b></div>
@@ -70,7 +70,7 @@
           </button>
           <div v-if="data.loans.length > 1" class="line loan sum"><span>合計</span><b class="num">{{ money(w.debt) }}</b><span class="num">{{ w.monthly ? money(w.monthly) : "—" }}</span><span /><span /></div>
         </template>
-        <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" quaternary :disabled="busy" @click="none('loans')">我沒有信貸</NButton></div>
+        <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" :disabled="busy" @click="none('loans')">我沒有信貸</NButton></div>
       </section>
     </div>
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
@@ -186,7 +186,7 @@ const boxes = computed(() => {
       { key, name, pct: pct[key], text: known ? `${minus(v)}${money(Math.abs(v))}` : "還沒填" }]);
 });
 // 風險線那張表：沒訂的那條不列；你改過的寫出來
-const NAME = { exposure_max: "大盤跌 10%，淨資產少", cash_min: "現金占總資產", months_min: "現金夠付信貸" };
+const NAME = { exposure_max: "如果大盤跌 10%，淨資產少", cash_min: "現金占總資產", months_min: "現金夠付信貸" };
 const shownLines = computed(() => checks.value.filter((l) => l.state !== "unset" && !(blank.value && l.wait)));
 const nowOf = (l) => (l.key === "exposure_max" && w.value.ratio != null ? tenth(w.value.ratio) : l.nowText);
 const limitText = (l) => (l.limit == null ? "—" : `${Number((l.key === "exposure_max" ? l.limit / 10 : Number(l.limit)).toFixed(1))}${l.key === "months_min" ? " 個月以上" : l.key === "cash_min" ? "% 以上" : "% 以下"}${l.mine ? "（你改的）" : ""}`);
@@ -278,12 +278,12 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .book .rowhead { padding-bottom: 10px; }
 .wealth .line { display: grid; gap: 8px; align-items: center; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .wealth .cash { grid-template-columns: minmax(0, 1fr) auto minmax(6.5em, auto); }
-.wealth .loan { grid-template-columns: minmax(0, 1fr) 4.6em 3.6em 3.1em 3.7em; font-size: 14px; }
+.wealth .loan { grid-template-columns: minmax(0, 1fr) 68px 50px 42px 52px; font-size: 14px; }
 .wealth .line > :nth-child(n + 2) { text-align: right; white-space: nowrap; }
 .wealth .line b { font-weight: 600; }
 .wealth .line i { display: block; font-style: normal; font-size: var(--fs-micro); }
 .wealth .head { min-height: 30px; color: var(--muted); font-size: var(--fs-micro); }
-@media (max-width: 374px) { .wealth .loan { font-size: var(--fs-micro); gap: 5px; grid-template-columns: minmax(0, 1fr) 4.5em 3.4em 2.9em 3.6em; } }
+@media (max-width: 374px) { .wealth .loan { font-size: var(--fs-micro); gap: 4px; grid-template-columns: minmax(0, 1fr) 60px 44px 38px 46px; } }
 .book .acts { padding-top: 10px; border-top: 1px solid var(--line); }
 .acts { display: flex; align-items: center; gap: 8px; }
 .wealth .foot, .wealth .all { margin: -4px 4px 12px; }

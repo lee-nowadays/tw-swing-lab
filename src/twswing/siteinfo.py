@@ -104,9 +104,9 @@ def us_rule_state(on: bool | None, dist: float | None, band: float = 0.01, chang
     else:
         state = "持有" if on else "放現金"
         where = "" if dist is None else f"（QQQ 在 200 日線{'上' if dist >= 0 else '下'} {_pct(dist)}）"
-        near = "，在上下 1% 的緩衝內，規則先不換" if dist is not None and abs(dist) < band else ""
-        when = "今天剛轉成" if changed else "目前是"
-        line = f"規則{when}{state}狀態{where}{near}。"
+        near = "，離線不到 1%，先不換" if dist is not None and abs(dist) < band else ""
+        when, what = "今天改成" if changed else "現在", "拿 QQQ" if on else "放現金"
+        line = f"規則{when}{what}{where}{near}。"
     return {"title": "QQQ 200 日線規則現在的狀態", "state": state, "line": line, "note": RULE_NOT_ADVICE}
 
 
