@@ -1,11 +1,11 @@
 name: 隔日沖第二輪（研究分支用）
 
-# 只在推到 research/overnight-flip、改到 research_flip/r2/jobs.txt 時跑；jobs.txt 每行：代號 腳本 輸出檔。輸出檔已存在就略過。
+# 只在推到 research/overnight-flip、改到 research_flip/r2/jobs/*.txt 時跑（只跑那次推的檔案）；每行：代號 腳本 輸出檔。輸出檔已存在就略過。
 # 只把彙總數字存回分支；抓來的期貨和分鐘資料加密後放 Artifact（公開 repo，不能散布）。
 on:
   push:
     branches: [research/overnight-flip]
-    paths: [research_flip/r2/jobs.txt]
+    paths: ["research_flip/r2/jobs/**"]
 
 permissions:
   contents: write
@@ -22,15 +22,23 @@ jobs:
       n: ${{ steps.x.outputs.n }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: x
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
+          git diff --name-only "$BEFORE" HEAD -- research_flip/r2/jobs > /tmp/files.txt || ls research_flip/r2/jobs/*.txt > /tmp/files.txt
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           j = []
-          for l in open("research_flip/r2/jobs.txt"):
-              p = l.split()
-              if len(p) == 3 and not l.startswith("#") and os.path.exists(p[1]) and not os.path.exists(p[2]):
-                  j.append({"id": p[0], "script": p[1], "out": p[2]})
+          for fn in open("/tmp/files.txt").read().split():
+              if not os.path.exists(fn):
+                  continue
+              for l in open(fn):
+                  p = l.split()
+                  if len(p) == 3 and not l.startswith("#") and os.path.exists(p[1]) and not os.path.exists(p[2]):
+                      j.append({"id": p[0], "script": p[1], "out": p[2]})
           print("m=" + json.dumps({"include": j}))
           print("n=%d" % len(j))
           PY
@@ -74,6 +82,7 @@ jobs:
           FINMIND_TOKEN: ${{ startsWith(matrix.id, 'fetch') && secrets.FINMIND_TOKEN || '' }}
           EXTRA: ${{ runner.temp }}/extra
           SAVE: ${{ runner.temp }}/save
+          LOCKBOX: ${{ startsWith(matrix.id, 'lock') && '1' || '0' }}
         run: |
           set -o pipefail
           mkdir -p "$SAVE"
