@@ -1,0 +1,339 @@
+{
+ "tag": "minute_2",
+ "note": "執行統計，含 2025 年以後，不看訊號與賺賠",
+ "results": {
+  "qc_60m": {
+   "stock_days": 852917,
+   "no_daily_row_pct": 0.32,
+   "scaled_pct": 13.52,
+   "no_13h_bar_pct": 1.45,
+   "hl_mismatch_pct": 1.06,
+   "ok_pct": 97.5,
+   "missing_mid_bar_pct": 3.63
+  },
+  "auction_vs_1324": {
+   "2024 1~3億": {
+    "n": 52846,
+    "abs_mean": 0.271,
+    "abs_median": 0.203,
+    "abs_p90": 0.624,
+    "signed_mean": -0.034,
+    "signed_t_by_day": -7.97,
+    "same_price_pct": 28.3,
+    "abs_in_ticks": 1.5
+   },
+   "2024 3~10億": {
+    "n": 40516,
+    "abs_mean": 0.289,
+    "abs_median": 0.225,
+    "abs_p90": 0.654,
+    "signed_mean": -0.017,
+    "signed_t_by_day": -3.27,
+    "same_price_pct": 26.8,
+    "abs_in_ticks": 1.59
+   },
+   "2024 10~50億": {
+    "n": 21372,
+    "abs_mean": 0.294,
+    "abs_median": 0.227,
+    "abs_p90": 0.668,
+    "signed_mean": 0.005,
+    "signed_t_by_day": 0.43,
+    "same_price_pct": 26.4,
+    "abs_in_ticks": 1.57
+   },
+   "2024 >50億": {
+    "n": 2631,
+    "abs_mean": 0.271,
+    "abs_median": 0.227,
+    "abs_p90": 0.58,
+    "signed_mean": -0.012,
+    "signed_t_by_day": -1.06,
+    "same_price_pct": 27.1,
+    "abs_in_ticks": 1.37
+   },
+   "2024 全部": {
+    "n": 117365,
+    "abs_mean": 0.281,
+    "abs_median": 0.216,
+    "abs_p90": 0.64,
+    "signed_mean": -0.021,
+    "signed_t_by_day": -4.54,
+    "same_price_pct": 27.4,
+    "abs_in_ticks": 1.54
+   },
+   "2025 1~3億": {
+    "n": 41733,
+    "abs_mean": 0.277,
+    "abs_median": 0.214,
+    "abs_p90": 0.62,
+    "signed_mean": -0.037,
+    "signed_t_by_day": -6.57,
+    "same_price_pct": 27.5,
+    "abs_in_ticks": 1.51
+   },
+   "2025 3~10億": {
+    "n": 34274,
+    "abs_mean": 0.283,
+    "abs_median": 0.225,
+    "abs_p90": 0.629,
+    "signed_mean": -0.023,
+    "signed_t_by_day": -4.11,
+    "same_price_pct": 26.6,
+    "abs_in_ticks": 1.57
+   },
+   "2025 10~50億": {
+    "n": 21048,
+    "abs_mean": 0.278,
+    "abs_median": 0.226,
+    "abs_p90": 0.626,
+    "signed_mean": -0.004,
+    "signed_t_by_day": -0.91,
+    "same_price_pct": 27.3,
+    "abs_in_ticks": 1.5
+   },
+   "2025 >50億": {
+    "n": 3469,
+    "abs_mean": 0.28,
+    "abs_median": 0.226,
+    "abs_p90": 0.623,
+    "signed_mean": -0.03,
+    "signed_t_by_day": -2.24,
+    "same_price_pct": 28.0,
+    "abs_in_ticks": 1.35
+   },
+   "2025 全部": {
+    "n": 100524,
+    "abs_mean": 0.279,
+    "abs_median": 0.221,
+    "abs_p90": 0.625,
+    "signed_mean": -0.025,
+    "signed_t_by_day": -4.84,
+    "same_price_pct": 27.2,
+    "abs_in_ticks": 1.52
+   },
+   "2026 1~3億": {
+    "n": 40824,
+    "abs_mean": 0.289,
+    "abs_median": 0.208,
+    "abs_p90": 0.655,
+    "signed_mean": -0.02,
+    "signed_t_by_day": -3.29,
+    "same_price_pct": 28.0,
+    "abs_in_ticks": 1.62
+   },
+   "2026 3~10億": {
+    "n": 33855,
+    "abs_mean": 0.298,
+    "abs_median": 0.221,
+    "abs_p90": 0.664,
+    "signed_mean": 0.001,
+    "signed_t_by_day": 0.27,
+    "same_price_pct": 26.7,
+    "abs_in_ticks": 1.66
+   },
+   "2026 10~50億": {
+    "n": 26205,
+    "abs_mean": 0.326,
+    "abs_median": 0.249,
+    "abs_p90": 0.715,
+    "signed_mean": 0.031,
+    "signed_t_by_day": 4.14,
+    "same_price_pct": 24.9,
+    "abs_in_ticks": 1.88
+   },
+   "2026 >50億": {
+    "n": 9690,
+    "abs_mean": 0.344,
+    "abs_median": 0.267,
+    "abs_p90": 0.769,
+    "signed_mean": 0.027,
+    "signed_t_by_day": 1.72,
+    "same_price_pct": 22.7,
+    "abs_in_ticks": 2.19
+   },
+   "2026 全部": {
+    "n": 110574,
+    "abs_mean": 0.305,
+    "abs_median": 0.227,
+    "abs_p90": 0.685,
+    "signed_mean": 0.003,
+    "signed_t_by_day": 0.51,
+    "same_price_pct": 26.4,
+    "abs_in_ticks": 1.74
+   },
+   "全部 1~3億": {
+    "n": 136512,
+    "abs_mean": 0.278,
+    "abs_median": 0.207,
+    "abs_p90": 0.629,
+    "signed_mean": -0.031,
+    "signed_t_by_day": -9.94,
+    "same_price_pct": 28.0,
+    "abs_in_ticks": 1.53
+   },
+   "全部 3~10億": {
+    "n": 109671,
+    "abs_mean": 0.289,
+    "abs_median": 0.223,
+    "abs_p90": 0.648,
+    "signed_mean": -0.013,
+    "signed_t_by_day": -3.97,
+    "same_price_pct": 26.7,
+    "abs_in_ticks": 1.6
+   },
+   "全部 10~50億": {
+    "n": 69055,
+    "abs_mean": 0.301,
+    "abs_median": 0.234,
+    "abs_p90": 0.673,
+    "signed_mean": 0.012,
+    "signed_t_by_day": 2.39,
+    "same_price_pct": 26.2,
+    "abs_in_ticks": 1.66
+   },
+   "全部 >50億": {
+    "n": 15850,
+    "abs_mean": 0.317,
+    "abs_median": 0.249,
+    "abs_p90": 0.704,
+    "signed_mean": 0.008,
+    "signed_t_by_day": -0.69,
+    "same_price_pct": 24.6,
+    "abs_in_ticks": 1.86
+   },
+   "全部 全部": {
+    "n": 331088,
+    "abs_mean": 0.288,
+    "abs_median": 0.22,
+    "abs_p90": 0.649,
+    "signed_mean": -0.014,
+    "signed_t_by_day": -4.81,
+    "same_price_pct": 27.0,
+    "abs_in_ticks": 1.6
+   }
+  },
+  "tick": {
+   "1~3億": {
+    "one_tick_pct_mean": 0.212,
+    "median": 0.172
+   },
+   "3~10億": {
+    "one_tick_pct_mean": 0.215,
+    "median": 0.174
+   },
+   "10~50億": {
+    "one_tick_pct_mean": 0.218,
+    "median": 0.179
+   },
+   ">50億": {
+    "one_tick_pct_mean": 0.218,
+    "median": 0.189
+   },
+   "全部": {
+    "one_tick_pct_mean": 0.215,
+    "median": 0.175
+   }
+  },
+  "open_vs_first5m": {
+   "1~3億": {
+    "n": 4738,
+    "abs_first5m_avg_vs_open": 0.849,
+    "median": 0.619,
+    "signed": 0.099,
+    "signed_t": 1.63,
+    "abs_0905_vs_open": 1.218,
+    "signed_0905": 0.087,
+    "signed_0905_t": 0.99,
+    "first5m_range": 2.003
+   },
+   "3~10億": {
+    "n": 7564,
+    "abs_first5m_avg_vs_open": 0.879,
+    "median": 0.641,
+    "signed": 0.08,
+    "signed_t": 1.05,
+    "abs_0905_vs_open": 1.256,
+    "signed_0905": 0.024,
+    "signed_0905_t": 0.18,
+    "first5m_range": 2.165
+   },
+   "10~50億": {
+    "n": 5976,
+    "abs_first5m_avg_vs_open": 0.872,
+    "median": 0.665,
+    "signed": 0.026,
+    "signed_t": 0.42,
+    "abs_0905_vs_open": 1.245,
+    "signed_0905": -0.031,
+    "signed_0905_t": -0.26,
+    "first5m_range": 2.273
+   },
+   ">50億": {
+    "n": 2715,
+    "abs_first5m_avg_vs_open": 0.899,
+    "median": 0.69,
+    "signed": -0.017,
+    "signed_t": -0.23,
+    "abs_0905_vs_open": 1.317,
+    "signed_0905": -0.085,
+    "signed_0905_t": -0.61,
+    "first5m_range": 2.469
+   },
+   "全部": {
+    "n": 20993,
+    "abs_first5m_avg_vs_open": 0.873,
+    "median": 0.649,
+    "signed": 0.056,
+    "signed_t": 0.84,
+    "abs_0905_vs_open": 1.252,
+    "signed_0905": 0.009,
+    "signed_0905_t": 0.11,
+    "first5m_range": 2.199
+   }
+  },
+  "roll5m": {
+   "1~3億": {
+    "stocks": 77,
+    "roundtrip_spread_mean": 0.196,
+    "median": 0.199,
+    "positive_cov_pct(估不出來)": 11.7
+   },
+   "3~10億": {
+    "stocks": 157,
+    "roundtrip_spread_mean": 0.191,
+    "median": 0.188,
+    "positive_cov_pct(估不出來)": 10.8
+   },
+   "10~50億": {
+    "stocks": 105,
+    "roundtrip_spread_mean": 0.192,
+    "median": 0.199,
+    "positive_cov_pct(估不出來)": 14.3
+   },
+   ">50億": {
+    "stocks": 51,
+    "roundtrip_spread_mean": 0.215,
+    "median": 0.206,
+    "positive_cov_pct(估不出來)": 5.9
+   },
+   "全部": {
+    "stocks": 390,
+    "roundtrip_spread_mean": 0.195,
+    "median": 0.194,
+    "positive_cov_pct(估不出來)": 11.3
+   }
+  },
+  "last_bar_check": {
+   "stock_days_5m": 22984,
+   "days": 59,
+   "stocks": 390,
+   "has_1325_bar_pct": 1.7,
+   "60m_last==5m_1320_close_pct": 98.4,
+   "60m_last==5m_1325_close_pct": 99.7,
+   "5m_1320_close==official_close_pct": 29.4,
+   "5m_1325_close==official_close_pct": 21.2,
+   "abs_1320close_vs_official": 1.065
+  }
+ }
+}
