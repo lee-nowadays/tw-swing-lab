@@ -1,0 +1,6876 @@
+{
+ "tag": "select",
+ "locked": true,
+ "n_trials": 38,
+ "n_feat": {
+  "A": [
+   84,
+   0.999
+  ],
+  "B": [
+   87,
+   0.999
+  ]
+ },
+ "calibration": {
+  "A-R": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 5116,
+     "days": 67,
+     "pred": -0.82,
+     "gross": 0.453,
+     "c2": -0.22,
+     "excess": -0.079,
+     "c2_day": -0.99,
+     "t_day": -2.4
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 36557,
+     "days": 745,
+     "pred": -0.147,
+     "gross": 0.022,
+     "c2": -0.648,
+     "excess": -0.148,
+     "c2_day": -0.835,
+     "t_day": -16.56
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 62339,
+     "days": 876,
+     "pred": 0.107,
+     "gross": 0.133,
+     "c2": -0.538,
+     "excess": -0.13,
+     "c2_day": -0.619,
+     "t_day": -17.02
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 84639,
+     "days": 899,
+     "pred": 0.303,
+     "gross": 0.289,
+     "c2": -0.383,
+     "excess": -0.002,
+     "c2_day": -0.434,
+     "t_day": -12.56
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 92256,
+     "days": 872,
+     "pred": 0.526,
+     "gross": 0.41,
+     "c2": -0.263,
+     "excess": 0.095,
+     "c2_day": -0.236,
+     "t_day": -6.46
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 26483,
+     "days": 526,
+     "pred": 0.817,
+     "gross": 0.517,
+     "c2": -0.156,
+     "excess": 0.139,
+     "c2_day": -0.12,
+     "t_day": -1.89
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 7894,
+     "days": 134,
+     "pred": 1.155,
+     "gross": 0.643,
+     "c2": -0.031,
+     "excess": 0.214,
+     "c2_day": 0.095,
+     "t_day": 0.64
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 393,
+     "days": 9,
+     "pred": 1.654,
+     "gross": -0.818,
+     "c2": -1.482,
+     "excess": -0.057,
+     "c2_day": -0.646,
+     "t_day": null
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 5690,
+     "days": 125,
+     "pred": -0.991,
+     "gross": 0.315,
+     "c2": -0.357,
+     "excess": -0.067,
+     "c2_day": -1.197,
+     "t_day": -3.59
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 31609,
+     "days": 618,
+     "pred": -0.144,
+     "gross": 0.086,
+     "c2": -0.584,
+     "excess": -0.154,
+     "c2_day": -0.852,
+     "t_day": -16.77
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 66090,
+     "days": 679,
+     "pred": 0.11,
+     "gross": 0.118,
+     "c2": -0.552,
+     "excess": -0.105,
+     "c2_day": -0.643,
+     "t_day": -19.15
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 96103,
+     "days": 688,
+     "pred": 0.302,
+     "gross": 0.261,
+     "c2": -0.411,
+     "excess": 0.023,
+     "c2_day": -0.402,
+     "t_day": -13.5
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 91381,
+     "days": 648,
+     "pred": 0.515,
+     "gross": 0.377,
+     "c2": -0.295,
+     "excess": 0.092,
+     "c2_day": -0.315,
+     "t_day": -9.05
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 14480,
+     "days": 237,
+     "pred": 0.809,
+     "gross": 0.311,
+     "c2": -0.36,
+     "excess": 0.098,
+     "c2_day": -0.221,
+     "t_day": -3.29
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 3339,
+     "days": 52,
+     "pred": 1.171,
+     "gross": 0.134,
+     "c2": -0.537,
+     "excess": -0.017,
+     "c2_day": -0.144,
+     "t_day": -0.63
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 779,
+     "days": 8,
+     "pred": 1.752,
+     "gross": 1.878,
+     "c2": 1.196,
+     "excess": 0.056,
+     "c2_day": 0.126,
+     "t_day": null
+    },
+    {
+     "bin": "2.0~900.0",
+     "n": 508,
+     "days": 3,
+     "pred": 2.166,
+     "gross": 2.474,
+     "c2": 1.788,
+     "excess": 0.307,
+     "c2_day": 1.628,
+     "t_day": null
+    }
+   ]
+  },
+  "A-S": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 51,
+     "days": 28,
+     "pred": -0.565,
+     "gross": -1.532,
+     "c2": -2.191,
+     "excess": -0.466,
+     "c2_day": -1.401,
+     "t_day": -4.56
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 30298,
+     "days": 923,
+     "pred": -0.096,
+     "gross": -0.128,
+     "c2": -0.797,
+     "excess": -0.301,
+     "c2_day": -0.832,
+     "t_day": -23.57
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 66371,
+     "days": 973,
+     "pred": 0.108,
+     "gross": 0.117,
+     "c2": -0.554,
+     "excess": -0.154,
+     "c2_day": -0.584,
+     "t_day": -21.94
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 97822,
+     "days": 977,
+     "pred": 0.304,
+     "gross": 0.29,
+     "c2": -0.381,
+     "excess": -0.004,
+     "c2_day": -0.4,
+     "t_day": -12.17
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 102806,
+     "days": 963,
+     "pred": 0.521,
+     "gross": 0.47,
+     "c2": -0.202,
+     "excess": 0.137,
+     "c2_day": -0.199,
+     "t_day": -6.06
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 17076,
+     "days": 740,
+     "pred": 0.794,
+     "gross": 0.629,
+     "c2": -0.045,
+     "excess": 0.304,
+     "c2_day": -0.016,
+     "t_day": -0.3
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 1253,
+     "days": 176,
+     "pred": 1.086,
+     "gross": 0.66,
+     "c2": -0.014,
+     "excess": 0.413,
+     "c2_day": 0.35,
+     "t_day": 2.81
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 386,
+     "days": 136,
+     "pred": -0.606,
+     "gross": -1.514,
+     "c2": -2.174,
+     "excess": -1.223,
+     "c2_day": -1.954,
+     "t_day": -5.29
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 28038,
+     "days": 697,
+     "pred": -0.11,
+     "gross": 0.043,
+     "c2": -0.627,
+     "excess": -0.22,
+     "c2_day": -0.866,
+     "t_day": -28.02
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 65153,
+     "days": 723,
+     "pred": 0.112,
+     "gross": 0.134,
+     "c2": -0.537,
+     "excess": -0.133,
+     "c2_day": -0.6,
+     "t_day": -24.6
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 107659,
+     "days": 718,
+     "pred": 0.305,
+     "gross": 0.248,
+     "c2": -0.423,
+     "excess": 0.011,
+     "c2_day": -0.417,
+     "t_day": -14.5
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 98214,
+     "days": 694,
+     "pred": 0.509,
+     "gross": 0.369,
+     "c2": -0.303,
+     "excess": 0.114,
+     "c2_day": -0.287,
+     "t_day": -8.71
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 9609,
+     "days": 469,
+     "pred": 0.792,
+     "gross": 0.611,
+     "c2": -0.063,
+     "excess": 0.246,
+     "c2_day": -0.113,
+     "t_day": -2.16
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 913,
+     "days": 99,
+     "pred": 1.108,
+     "gross": 1.465,
+     "c2": 0.785,
+     "excess": 0.577,
+     "c2_day": 0.24,
+     "t_day": 1.52
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 7,
+     "days": 3,
+     "pred": 1.561,
+     "gross": 0.931,
+     "c2": 0.255,
+     "excess": 0.153,
+     "c2_day": 0.921,
+     "t_day": null
+    }
+   ]
+  },
+  "A-L": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 551,
+     "days": 99,
+     "pred": -0.615,
+     "gross": -0.171,
+     "c2": -0.839,
+     "excess": -0.544,
+     "c2_day": -2.119,
+     "t_day": -4.49
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 33989,
+     "days": 855,
+     "pred": -0.123,
+     "gross": 0.016,
+     "c2": -0.654,
+     "excess": -0.211,
+     "c2_day": -0.793,
+     "t_day": -18.32
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 67945,
+     "days": 969,
+     "pred": 0.11,
+     "gross": 0.145,
+     "c2": -0.526,
+     "excess": -0.12,
+     "c2_day": -0.568,
+     "t_day": -20.38
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 93799,
+     "days": 977,
+     "pred": 0.301,
+     "gross": 0.291,
+     "c2": -0.381,
+     "excess": -0.009,
+     "c2_day": -0.402,
+     "t_day": -12.96
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 94496,
+     "days": 965,
+     "pred": 0.525,
+     "gross": 0.429,
+     "c2": -0.244,
+     "excess": 0.106,
+     "c2_day": -0.253,
+     "t_day": -6.86
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 21683,
+     "days": 851,
+     "pred": 0.803,
+     "gross": 0.573,
+     "c2": -0.1,
+     "excess": 0.256,
+     "c2_day": -0.108,
+     "t_day": -2.18
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 2838,
+     "days": 415,
+     "pred": 1.127,
+     "gross": 0.584,
+     "c2": -0.09,
+     "excess": 0.309,
+     "c2_day": 0.09,
+     "t_day": 0.9
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 362,
+     "days": 18,
+     "pred": 1.656,
+     "gross": -0.203,
+     "c2": -0.871,
+     "excess": -0.021,
+     "c2_day": 0.074,
+     "t_day": null
+    },
+    {
+     "bin": "2.0~900.0",
+     "n": 14,
+     "days": 2,
+     "pred": 2.187,
+     "gross": 0.375,
+     "c2": -0.297,
+     "excess": 0.674,
+     "c2_day": -1.252,
+     "t_day": null
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 1185,
+     "days": 111,
+     "pred": -0.659,
+     "gross": -0.332,
+     "c2": -0.999,
+     "excess": -0.191,
+     "c2_day": -1.56,
+     "t_day": -6.61
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 29285,
+     "days": 670,
+     "pred": -0.124,
+     "gross": 0.093,
+     "c2": -0.578,
+     "excess": -0.201,
+     "c2_day": -0.822,
+     "t_day": -20.96
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 70908,
+     "days": 714,
+     "pred": 0.113,
+     "gross": 0.181,
+     "c2": -0.49,
+     "excess": -0.093,
+     "c2_day": -0.573,
+     "t_day": -20.02
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 106277,
+     "days": 718,
+     "pred": 0.301,
+     "gross": 0.261,
+     "c2": -0.411,
+     "excess": 0.017,
+     "c2_day": -0.4,
+     "t_day": -13.31
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 88246,
+     "days": 718,
+     "pred": 0.514,
+     "gross": 0.33,
+     "c2": -0.342,
+     "excess": 0.096,
+     "c2_day": -0.307,
+     "t_day": -9.31
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 12425,
+     "days": 623,
+     "pred": 0.798,
+     "gross": 0.459,
+     "c2": -0.214,
+     "excess": 0.156,
+     "c2_day": -0.305,
+     "t_day": -5.83
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 1635,
+     "days": 262,
+     "pred": 1.118,
+     "gross": 1.121,
+     "c2": 0.443,
+     "excess": 0.296,
+     "c2_day": -0.125,
+     "t_day": -1.28
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 18,
+     "days": 12,
+     "pred": 1.6,
+     "gross": 1.11,
+     "c2": 0.433,
+     "excess": 0.425,
+     "c2_day": 0.183,
+     "t_day": null
+    }
+   ]
+  },
+  "B-R": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 5538,
+     "days": 253,
+     "pred": -0.932,
+     "gross": -1.361,
+     "c2": -2.022,
+     "excess": -0.349,
+     "c2_day": -3.061,
+     "t_day": -9.45
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 33588,
+     "days": 815,
+     "pred": -0.144,
+     "gross": 0.114,
+     "c2": -0.556,
+     "excess": -0.199,
+     "c2_day": -0.834,
+     "t_day": -19.41
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 57174,
+     "days": 913,
+     "pred": 0.109,
+     "gross": 0.157,
+     "c2": -0.514,
+     "excess": -0.135,
+     "c2_day": -0.582,
+     "t_day": -21.55
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 82728,
+     "days": 923,
+     "pred": 0.303,
+     "gross": 0.292,
+     "c2": -0.38,
+     "excess": -0.012,
+     "c2_day": -0.407,
+     "t_day": -12.57
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 100182,
+     "days": 889,
+     "pred": 0.529,
+     "gross": 0.43,
+     "c2": -0.243,
+     "excess": 0.097,
+     "c2_day": -0.266,
+     "t_day": -7.35
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 28873,
+     "days": 540,
+     "pred": 0.813,
+     "gross": 0.577,
+     "c2": -0.097,
+     "excess": 0.206,
+     "c2_day": -0.11,
+     "t_day": -1.67
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 6949,
+     "days": 155,
+     "pred": 1.161,
+     "gross": 0.367,
+     "c2": -0.305,
+     "excess": 0.216,
+     "c2_day": 0.047,
+     "t_day": 0.27
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 597,
+     "days": 13,
+     "pred": 1.695,
+     "gross": 0.693,
+     "c2": 0.018,
+     "excess": 0.298,
+     "c2_day": -1.261,
+     "t_day": null
+    },
+    {
+     "bin": "2.0~900.0",
+     "n": 48,
+     "days": 1,
+     "pred": 2.06,
+     "gross": 0.29,
+     "c2": -0.382,
+     "excess": 0.671,
+     "c2_day": -0.382,
+     "t_day": null
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 7530,
+     "days": 411,
+     "pred": -1.264,
+     "gross": 0.449,
+     "c2": -0.224,
+     "excess": -0.295,
+     "c2_day": -2.134,
+     "t_day": -13.42
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 31243,
+     "days": 658,
+     "pred": -0.145,
+     "gross": 0.008,
+     "c2": -0.661,
+     "excess": -0.192,
+     "c2_day": -0.986,
+     "t_day": -19.65
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 58943,
+     "days": 671,
+     "pred": 0.111,
+     "gross": 0.122,
+     "c2": -0.549,
+     "excess": -0.112,
+     "c2_day": -0.605,
+     "t_day": -22.76
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 90317,
+     "days": 684,
+     "pred": 0.304,
+     "gross": 0.261,
+     "c2": -0.411,
+     "excess": 0.014,
+     "c2_day": -0.447,
+     "t_day": -13.27
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 96941,
+     "days": 674,
+     "pred": 0.52,
+     "gross": 0.371,
+     "c2": -0.301,
+     "excess": 0.103,
+     "c2_day": -0.313,
+     "t_day": -9.52
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 19758,
+     "days": 392,
+     "pred": 0.809,
+     "gross": 0.337,
+     "c2": -0.335,
+     "excess": 0.129,
+     "c2_day": -0.196,
+     "t_day": -3.4
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 4780,
+     "days": 105,
+     "pred": 1.149,
+     "gross": 0.431,
+     "c2": -0.241,
+     "excess": 0.176,
+     "c2_day": -0.09,
+     "t_day": -0.72
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 392,
+     "days": 17,
+     "pred": 1.69,
+     "gross": 0.831,
+     "c2": 0.156,
+     "excess": 0.313,
+     "c2_day": 0.617,
+     "t_day": null
+    },
+    {
+     "bin": "2.0~900.0",
+     "n": 75,
+     "days": 4,
+     "pred": 2.113,
+     "gross": 1.437,
+     "c2": 0.757,
+     "excess": 0.622,
+     "c2_day": 0.278,
+     "t_day": null
+    }
+   ]
+  },
+  "B-S": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 822,
+     "days": 242,
+     "pred": -0.671,
+     "gross": -2.518,
+     "c2": -3.171,
+     "excess": -2.108,
+     "c2_day": -3.172,
+     "t_day": -8.86
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 36583,
+     "days": 958,
+     "pred": -0.125,
+     "gross": -0.175,
+     "c2": -0.844,
+     "excess": -0.327,
+     "c2_day": -0.894,
+     "t_day": -24.99
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 65494,
+     "days": 976,
+     "pred": 0.11,
+     "gross": 0.108,
+     "c2": -0.562,
+     "excess": -0.153,
+     "c2_day": -0.592,
+     "t_day": -21.53
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 94314,
+     "days": 977,
+     "pred": 0.303,
+     "gross": 0.302,
+     "c2": -0.37,
+     "excess": 0.002,
+     "c2_day": -0.395,
+     "t_day": -13.11
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 100214,
+     "days": 971,
+     "pred": 0.523,
+     "gross": 0.495,
+     "c2": -0.178,
+     "excess": 0.156,
+     "c2_day": -0.203,
+     "t_day": -5.71
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 17303,
+     "days": 819,
+     "pred": 0.792,
+     "gross": 0.817,
+     "c2": 0.142,
+     "excess": 0.416,
+     "c2_day": 0.039,
+     "t_day": 0.83
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 947,
+     "days": 229,
+     "pred": 1.085,
+     "gross": 1.367,
+     "c2": 0.688,
+     "excess": 0.827,
+     "c2_day": 0.423,
+     "t_day": 3.38
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 1770,
+     "days": 502,
+     "pred": -0.811,
+     "gross": -1.056,
+     "c2": -1.719,
+     "excess": -1.53,
+     "c2_day": -2.142,
+     "t_day": -17.54
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 29859,
+     "days": 717,
+     "pred": -0.121,
+     "gross": 0.026,
+     "c2": -0.644,
+     "excess": -0.275,
+     "c2_day": -0.912,
+     "t_day": -26.99
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 66633,
+     "days": 724,
+     "pred": 0.112,
+     "gross": 0.131,
+     "c2": -0.539,
+     "excess": -0.127,
+     "c2_day": -0.605,
+     "t_day": -23.49
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 104614,
+     "days": 725,
+     "pred": 0.303,
+     "gross": 0.253,
+     "c2": -0.419,
+     "excess": 0.014,
+     "c2_day": -0.406,
+     "t_day": -13.6
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 93162,
+     "days": 713,
+     "pred": 0.513,
+     "gross": 0.393,
+     "c2": -0.279,
+     "excess": 0.14,
+     "c2_day": -0.216,
+     "t_day": -6.26
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 12403,
+     "days": 575,
+     "pred": 0.797,
+     "gross": 0.598,
+     "c2": -0.075,
+     "excess": 0.322,
+     "c2_day": -0.063,
+     "t_day": -1.27
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 1501,
+     "days": 218,
+     "pred": 1.128,
+     "gross": 0.916,
+     "c2": 0.24,
+     "excess": 0.604,
+     "c2_day": 0.251,
+     "t_day": 2.58
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 37,
+     "days": 13,
+     "pred": 1.617,
+     "gross": 0.256,
+     "c2": -0.415,
+     "excess": 0.72,
+     "c2_day": 0.647,
+     "t_day": null
+    }
+   ]
+  },
+  "B-L": {
+   "dev": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 795,
+     "days": 153,
+     "pred": -0.625,
+     "gross": -1.168,
+     "c2": -1.83,
+     "excess": -0.821,
+     "c2_day": -2.999,
+     "t_day": -6.39
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 37437,
+     "days": 898,
+     "pred": -0.125,
+     "gross": -0.066,
+     "c2": -0.736,
+     "excess": -0.236,
+     "c2_day": -0.844,
+     "t_day": -18.44
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 71043,
+     "days": 969,
+     "pred": 0.109,
+     "gross": 0.134,
+     "c2": -0.537,
+     "excess": -0.135,
+     "c2_day": -0.584,
+     "t_day": -20.02
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 92152,
+     "days": 976,
+     "pred": 0.3,
+     "gross": 0.308,
+     "c2": -0.364,
+     "excess": 0.008,
+     "c2_day": -0.383,
+     "t_day": -12.69
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 87692,
+     "days": 973,
+     "pred": 0.526,
+     "gross": 0.457,
+     "c2": -0.215,
+     "excess": 0.127,
+     "c2_day": -0.227,
+     "t_day": -6.59
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 23191,
+     "days": 899,
+     "pred": 0.809,
+     "gross": 0.634,
+     "c2": -0.04,
+     "excess": 0.256,
+     "c2_day": -0.083,
+     "t_day": -1.98
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 3345,
+     "days": 497,
+     "pred": 1.111,
+     "gross": 0.835,
+     "c2": 0.16,
+     "excess": 0.393,
+     "c2_day": 0.081,
+     "t_day": 1.06
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 22,
+     "days": 15,
+     "pred": 1.578,
+     "gross": 0.938,
+     "c2": 0.262,
+     "excess": -0.001,
+     "c2_day": 0.602,
+     "t_day": null
+    }
+   ],
+   "val": [
+    {
+     "bin": "-900.0~-0.5",
+     "n": 1094,
+     "days": 105,
+     "pred": -0.618,
+     "gross": -0.008,
+     "c2": -0.677,
+     "excess": -0.305,
+     "c2_day": -1.774,
+     "t_day": -6.51
+    },
+    {
+     "bin": "-0.5~0.0",
+     "n": 35632,
+     "days": 683,
+     "pred": -0.129,
+     "gross": 0.086,
+     "c2": -0.584,
+     "excess": -0.229,
+     "c2_day": -0.867,
+     "t_day": -23.29
+    },
+    {
+     "bin": "0.0~0.2",
+     "n": 73324,
+     "days": 718,
+     "pred": 0.111,
+     "gross": 0.173,
+     "c2": -0.498,
+     "excess": -0.093,
+     "c2_day": -0.615,
+     "t_day": -15.64
+    },
+    {
+     "bin": "0.2~0.4",
+     "n": 97429,
+     "days": 723,
+     "pred": 0.299,
+     "gross": 0.273,
+     "c2": -0.399,
+     "excess": 0.022,
+     "c2_day": -0.395,
+     "t_day": -12.97
+    },
+    {
+     "bin": "0.4~0.7",
+     "n": 82303,
+     "days": 718,
+     "pred": 0.52,
+     "gross": 0.347,
+     "c2": -0.325,
+     "excess": 0.111,
+     "c2_day": -0.266,
+     "t_day": -7.9
+    },
+    {
+     "bin": "0.7~1.0",
+     "n": 17617,
+     "days": 674,
+     "pred": 0.805,
+     "gross": 0.415,
+     "c2": -0.258,
+     "excess": 0.192,
+     "c2_day": -0.188,
+     "t_day": -4.89
+    },
+    {
+     "bin": "1.0~1.5",
+     "n": 2532,
+     "days": 332,
+     "pred": 1.12,
+     "gross": 0.499,
+     "c2": -0.174,
+     "excess": 0.281,
+     "c2_day": -0.094,
+     "t_day": -1.31
+    },
+    {
+     "bin": "1.5~2.0",
+     "n": 47,
+     "days": 13,
+     "pred": 1.651,
+     "gross": 0.735,
+     "c2": 0.061,
+     "excess": 0.374,
+     "c2_day": 0.273,
+     "t_day": null
+    },
+    {
+     "bin": "2.0~900.0",
+     "n": 1,
+     "days": 1,
+     "pred": 2.069,
+     "gross": 2.689,
+     "c2": 2.002,
+     "excess": 0.96,
+     "c2_day": 2.002,
+     "t_day": null
+    }
+   ]
+  }
+ },
+ "slope": {
+  "A-R": {
+   "dev": {
+    "slope_all": 0.36,
+    "n70": 34770,
+    "slope_above70": -0.1
+   },
+   "val": {
+    "slope_all": 0.26,
+    "n70": 19106,
+    "slope_above70": 1.22
+   }
+  },
+  "A-S": {
+   "dev": {
+    "slope_all": 0.86,
+    "n70": 18329,
+    "slope_above70": 0.42
+   },
+   "val": {
+    "slope_all": 0.66,
+    "n70": 10529,
+    "slope_above70": 2.3
+   }
+  },
+  "A-L": {
+   "dev": {
+    "slope_all": 0.58,
+    "n70": 24897,
+    "slope_above70": -0.31
+   },
+   "val": {
+    "slope_all": 0.44,
+    "n70": 14078,
+    "slope_above70": 1.62
+   }
+  },
+  "B-R": {
+   "dev": {
+    "slope_all": 0.7,
+    "n70": 36467,
+    "slope_above70": -0.34
+   },
+   "val": {
+    "slope_all": 0.11,
+    "n70": 25005,
+    "slope_above70": 0.37
+   }
+  },
+  "B-S": {
+   "dev": {
+    "slope_all": 1.12,
+    "n70": 18250,
+    "slope_above70": 1.73
+   },
+   "val": {
+    "slope_all": 0.7,
+    "n70": 13941,
+    "slope_above70": 0.88
+   }
+  },
+  "B-L": {
+   "dev": {
+    "slope_all": 0.78,
+    "n70": 26558,
+    "slope_above70": 0.6
+   },
+   "val": {
+    "slope_all": 0.36,
+    "n70": 20197,
+    "slope_above70": 0.34
+   }
+  }
+ },
+ "market_model": {
+  "A dev": {
+   "corr": 0.068,
+   "um_mean": 0.269,
+   "pred_q5": [
+    0.119,
+    0.24,
+    0.302,
+    0.366,
+    0.472
+   ],
+   "real_q5": [
+    0.172,
+    0.187,
+    0.284,
+    0.374,
+    0.33
+   ],
+   "rank_ic_rel": 0.2327
+  },
+  "A val": {
+   "corr": 0.015,
+   "um_mean": 0.252,
+   "pred_q5": [
+    0.088,
+    0.248,
+    0.315,
+    0.376,
+    0.488
+   ],
+   "real_q5": [
+    0.299,
+    0.211,
+    0.241,
+    0.244,
+    0.264
+   ],
+   "rank_ic_rel": 0.1901
+  },
+  "B dev": {
+   "corr": 0.1,
+   "um_mean": 0.269,
+   "pred_q5": [
+    0.097,
+    0.233,
+    0.293,
+    0.35,
+    0.455
+   ],
+   "real_q5": [
+    0.101,
+    0.261,
+    0.306,
+    0.356,
+    0.322
+   ],
+   "rank_ic_rel": 0.2606
+  },
+  "B val": {
+   "corr": -0.046,
+   "um_mean": 0.252,
+   "pred_q5": [
+    0.08,
+    0.235,
+    0.299,
+    0.363,
+    0.49
+   ],
+   "real_q5": [
+    0.293,
+    0.309,
+    0.188,
+    0.31,
+    0.159
+   ],
+   "rank_ic_rel": 0.2327
+  }
+ },
+ "extra": {
+  "A-R >0.7% 最多5": {
+   "dev": {
+    "per_year": 563.0,
+    "days_per_year": 132.0,
+    "gross": 0.649,
+    "u_avg": 0.295,
+    "excess": 0.354,
+    "excess_day_t": 8.68,
+    "c2": -0.026,
+    "c2_day": -0.025,
+    "c2_day_t": -0.37,
+    "median_c2": 0.084,
+    "c2_drop_best10days": -0.088
+   },
+   "val": {
+    "per_year": 336.3,
+    "days_per_year": 79.3,
+    "gross": 0.505,
+    "u_avg": 0.249,
+    "excess": 0.256,
+    "excess_day_t": 5.08,
+    "c2": -0.168,
+    "c2_day": -0.134,
+    "c2_day_t": -1.59,
+    "median_c2": -0.104,
+    "c2_drop_best10days": -0.302
+   },
+   "all": {
+    "per_year": 465.9,
+    "days_per_year": 109.4,
+    "gross": 0.604,
+    "u_avg": 0.281,
+    "excess": 0.323,
+    "excess_day_t": 10.0,
+    "c2": -0.07,
+    "c2_day": -0.059,
+    "c2_day_t": -1.08,
+    "median_c2": 0.02,
+    "c2_drop_best10days": -0.117
+   },
+   "min_year": [
+    195,
+    47
+   ]
+  },
+  "A-R >0.7% 最多1": {
+   "dev": {
+    "per_year": 132.0,
+    "days_per_year": 132.0,
+    "gross": 0.639,
+    "u_avg": 0.275,
+    "excess": 0.363,
+    "excess_day_t": 5.41,
+    "c2": -0.035,
+    "c2_day": -0.035,
+    "c2_day_t": -0.4,
+    "median_c2": 0.031,
+    "c2_drop_best10days": -0.127
+   },
+   "val": {
+    "per_year": 79.3,
+    "days_per_year": 79.3,
+    "gross": 0.598,
+    "u_avg": 0.238,
+    "excess": 0.36,
+    "excess_day_t": 3.99,
+    "c2": -0.076,
+    "c2_day": -0.076,
+    "c2_day_t": -0.71,
+    "median_c2": 0.026,
+    "c2_drop_best10days": -0.246
+   },
+   "all": {
+    "per_year": 109.4,
+    "days_per_year": 109.4,
+    "gross": 0.626,
+    "u_avg": 0.263,
+    "excess": 0.363,
+    "excess_day_t": 6.69,
+    "c2": -0.048,
+    "c2_day": -0.048,
+    "c2_day_t": -0.68,
+    "median_c2": 0.029,
+    "c2_drop_best10days": -0.116
+   },
+   "min_year": [
+    47,
+    47
+   ]
+  },
+  "A-R >1.0% 最多5": {
+   "dev": {
+    "per_year": 143.2,
+    "days_per_year": 33.5,
+    "gross": 0.841,
+    "u_avg": 0.431,
+    "excess": 0.41,
+    "excess_day_t": 4.83,
+    "c2": 0.165,
+    "c2_day": 0.12,
+    "c2_day_t": 0.78,
+    "median_c2": 0.352,
+    "c2_drop_best10days": -0.037
+   },
+   "val": {
+    "per_year": 68.7,
+    "days_per_year": 17.3,
+    "gross": 0.527,
+    "u_avg": 0.298,
+    "excess": 0.229,
+    "excess_day_t": 2.26,
+    "c2": -0.146,
+    "c2_day": -0.043,
+    "c2_day_t": -0.19,
+    "median_c2": 0.061,
+    "c2_drop_best10days": -0.732
+   },
+   "all": {
+    "per_year": 111.3,
+    "days_per_year": 26.6,
+    "gross": 0.758,
+    "u_avg": 0.395,
+    "excess": 0.362,
+    "excess_day_t": 5.29,
+    "c2": 0.083,
+    "c2_day": 0.075,
+    "c2_day_t": 0.58,
+    "median_c2": 0.28,
+    "c2_drop_best10days": -0.092
+   },
+   "min_year": [
+    14,
+    5
+   ]
+  },
+  "A-R >1.0% 最多1": {
+   "dev": {
+    "per_year": 33.5,
+    "days_per_year": 33.5,
+    "gross": 0.823,
+    "u_avg": 0.37,
+    "excess": 0.453,
+    "excess_day_t": 3.03,
+    "c2": 0.147,
+    "c2_day": 0.147,
+    "c2_day_t": 0.74,
+    "median_c2": 0.38,
+    "c2_drop_best10days": -0.117
+   },
+   "val": {
+    "per_year": 17.3,
+    "days_per_year": 17.3,
+    "gross": 0.723,
+    "u_avg": 0.342,
+    "excess": 0.381,
+    "excess_day_t": 1.62,
+    "c2": 0.048,
+    "c2_day": 0.048,
+    "c2_day_t": 0.16,
+    "median_c2": 0.086,
+    "c2_drop_best10days": -0.624
+   },
+   "all": {
+    "per_year": 26.6,
+    "days_per_year": 26.6,
+    "gross": 0.795,
+    "u_avg": 0.362,
+    "excess": 0.433,
+    "excess_day_t": 3.42,
+    "c2": 0.12,
+    "c2_day": 0.12,
+    "c2_day_t": 0.72,
+    "median_c2": 0.253,
+    "c2_drop_best10days": -0.096
+   },
+   "min_year": [
+    5,
+    5
+   ]
+  },
+  "A-R >1.5% 最多5": {
+   "dev": {
+    "per_year": 8.5,
+    "days_per_year": 2.2,
+    "gross": 0.035,
+    "u_avg": 0.074,
+    "excess": -0.039,
+    "excess_day_t": null,
+    "c2": -0.635,
+    "c2_day": -0.803,
+    "c2_day_t": null,
+    "median_c2": -0.534,
+    "c2_drop_best10days": 0.0
+   },
+   "val": {
+    "per_year": 12.3,
+    "days_per_year": 2.7,
+    "gross": 1.328,
+    "u_avg": 0.659,
+    "excess": 0.669,
+    "excess_day_t": null,
+    "c2": 0.649,
+    "c2_day": 0.463,
+    "c2_day_t": null,
+    "median_c2": 1.284,
+    "c2_drop_best10days": 0.0
+   },
+   "all": {
+    "per_year": 11.8,
+    "days_per_year": 2.8,
+    "gross": 0.708,
+    "u_avg": 0.379,
+    "excess": 0.33,
+    "excess_day_t": null,
+    "c2": 0.034,
+    "c2_day": -0.207,
+    "c2_day_t": null,
+    "median_c2": 0.357,
+    "c2_drop_best10days": -2.068
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "A-R >1.5% 最多1": {
+   "dev": {
+    "per_year": 2.2,
+    "days_per_year": 2.2,
+    "gross": -0.215,
+    "u_avg": -0.153,
+    "excess": -0.062,
+    "excess_day_t": null,
+    "c2": -0.884,
+    "c2_day": -0.884,
+    "c2_day_t": null,
+    "median_c2": -0.67,
+    "c2_drop_best10days": 0.0
+   },
+   "val": {
+    "per_year": 2.7,
+    "days_per_year": 2.7,
+    "gross": 0.705,
+    "u_avg": 0.48,
+    "excess": 0.225,
+    "excess_day_t": null,
+    "c2": 0.031,
+    "c2_day": 0.031,
+    "c2_day_t": null,
+    "median_c2": 0.148,
+    "c2_drop_best10days": 0.0
+   },
+   "all": {
+    "per_year": 2.8,
+    "days_per_year": 2.8,
+    "gross": 0.218,
+    "u_avg": 0.145,
+    "excess": 0.073,
+    "excess_day_t": null,
+    "c2": -0.453,
+    "c2_day": -0.453,
+    "c2_day_t": null,
+    "median_c2": -0.173,
+    "c2_drop_best10days": -3.319
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "A-S >0.7% 最多5": {
+   "dev": {
+    "per_year": 759.2,
+    "days_per_year": 185.0,
+    "gross": 0.756,
+    "u_avg": 0.325,
+    "excess": 0.431,
+    "excess_day_t": 9.69,
+    "c2": 0.081,
+    "c2_day": 0.056,
+    "c2_day_t": 0.98,
+    "median_c2": 0.161,
+    "c2_drop_best10days": 0.031
+   },
+   "val": {
+    "per_year": 616.3,
+    "days_per_year": 156.3,
+    "gross": 0.668,
+    "u_avg": 0.271,
+    "excess": 0.397,
+    "excess_day_t": 8.79,
+    "c2": -0.006,
+    "c2_day": -0.027,
+    "c2_day_t": -0.48,
+    "median_c2": -0.021,
+    "c2_drop_best10days": -0.099
+   },
+   "all": {
+    "per_year": 698.0,
+    "days_per_year": 172.7,
+    "gross": 0.723,
+    "u_avg": 0.304,
+    "excess": 0.418,
+    "excess_day_t": 12.87,
+    "c2": 0.048,
+    "c2_day": 0.024,
+    "c2_day_t": 0.57,
+    "median_c2": 0.093,
+    "c2_drop_best10days": 0.012
+   },
+   "min_year": [
+    506,
+    148
+   ]
+  },
+  "A-S >0.7% 最多1": {
+   "dev": {
+    "per_year": 185.0,
+    "days_per_year": 185.0,
+    "gross": 0.766,
+    "u_avg": 0.31,
+    "excess": 0.456,
+    "excess_day_t": 7.22,
+    "c2": 0.091,
+    "c2_day": 0.091,
+    "c2_day_t": 1.23,
+    "median_c2": 0.131,
+    "c2_drop_best10days": 0.015
+   },
+   "val": {
+    "per_year": 156.3,
+    "days_per_year": 156.3,
+    "gross": 0.633,
+    "u_avg": 0.266,
+    "excess": 0.367,
+    "excess_day_t": 5.43,
+    "c2": -0.041,
+    "c2_day": -0.041,
+    "c2_day_t": -0.52,
+    "median_c2": 0.086,
+    "c2_drop_best10days": -0.141
+   },
+   "all": {
+    "per_year": 172.7,
+    "days_per_year": 172.7,
+    "gross": 0.715,
+    "u_avg": 0.293,
+    "excess": 0.421,
+    "excess_day_t": 9.0,
+    "c2": 0.04,
+    "c2_day": 0.04,
+    "c2_day_t": 0.73,
+    "median_c2": 0.101,
+    "c2_drop_best10days": -0.01
+   },
+   "min_year": [
+    148,
+    148
+   ]
+  },
+  "A-S >1.0% 最多5": {
+   "dev": {
+    "per_year": 129.5,
+    "days_per_year": 44.0,
+    "gross": 1.032,
+    "u_avg": 0.343,
+    "excess": 0.689,
+    "excess_day_t": 7.72,
+    "c2": 0.355,
+    "c2_day": 0.389,
+    "c2_day_t": 2.91,
+    "median_c2": 0.516,
+    "c2_drop_best10days": 0.135
+   },
+   "val": {
+    "per_year": 99.0,
+    "days_per_year": 33.0,
+    "gross": 0.852,
+    "u_avg": 0.236,
+    "excess": 0.617,
+    "excess_day_t": 5.09,
+    "c2": 0.177,
+    "c2_day": 0.257,
+    "c2_day_t": 1.58,
+    "median_c2": 0.209,
+    "c2_drop_best10days": -0.201
+   },
+   "all": {
+    "per_year": 116.4,
+    "days_per_year": 39.3,
+    "gross": 0.967,
+    "u_avg": 0.304,
+    "excess": 0.663,
+    "excess_day_t": 9.22,
+    "c2": 0.29,
+    "c2_day": 0.341,
+    "c2_day_t": 3.28,
+    "median_c2": 0.41,
+    "c2_drop_best10days": 0.115
+   },
+   "min_year": [
+    19,
+    14
+   ]
+  },
+  "A-S >1.0% 最多1": {
+   "dev": {
+    "per_year": 44.0,
+    "days_per_year": 44.0,
+    "gross": 1.111,
+    "u_avg": 0.375,
+    "excess": 0.735,
+    "excess_day_t": 5.49,
+    "c2": 0.434,
+    "c2_day": 0.434,
+    "c2_day_t": 2.67,
+    "median_c2": 0.383,
+    "c2_drop_best10days": 0.154
+   },
+   "val": {
+    "per_year": 33.0,
+    "days_per_year": 33.0,
+    "gross": 0.772,
+    "u_avg": 0.302,
+    "excess": 0.471,
+    "excess_day_t": 2.97,
+    "c2": 0.097,
+    "c2_day": 0.097,
+    "c2_day_t": 0.53,
+    "median_c2": 0.285,
+    "c2_drop_best10days": -0.306
+   },
+   "all": {
+    "per_year": 39.3,
+    "days_per_year": 39.3,
+    "gross": 0.989,
+    "u_avg": 0.349,
+    "excess": 0.64,
+    "excess_day_t": 6.15,
+    "c2": 0.313,
+    "c2_day": 0.313,
+    "c2_day_t": 2.51,
+    "median_c2": 0.324,
+    "c2_drop_best10days": 0.118
+   },
+   "min_year": [
+    14,
+    14
+   ]
+  },
+  "A-S >1.5% 最多5": {
+   "val": {
+    "per_year": 2.3,
+    "days_per_year": 1.0,
+    "gross": 0.931,
+    "u_avg": 0.778,
+    "excess": 0.153,
+    "excess_day_t": null,
+    "c2": 0.255,
+    "c2_day": 0.921,
+    "c2_day_t": null,
+    "median_c2": 0.517,
+    "c2_drop_best10days": 0.0
+   },
+   "all": {
+    "per_year": 3.5,
+    "days_per_year": 1.5,
+    "gross": 0.931,
+    "u_avg": 0.778,
+    "excess": 0.153,
+    "excess_day_t": null,
+    "c2": 0.255,
+    "c2_day": 0.921,
+    "c2_day_t": null,
+    "median_c2": 0.517,
+    "c2_drop_best10days": 0.0
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "A-S >1.5% 最多1": {
+   "val": {
+    "per_year": 1.0,
+    "days_per_year": 1.0,
+    "gross": 1.344,
+    "u_avg": 1.165,
+    "excess": 0.179,
+    "excess_day_t": null,
+    "c2": 0.666,
+    "c2_day": 0.666,
+    "c2_day_t": null,
+    "median_c2": 1.648,
+    "c2_drop_best10days": 0.0
+   },
+   "all": {
+    "per_year": 1.5,
+    "days_per_year": 1.5,
+    "gross": 1.344,
+    "u_avg": 1.165,
+    "excess": 0.179,
+    "excess_day_t": null,
+    "c2": 0.666,
+    "c2_day": 0.666,
+    "c2_day_t": null,
+    "median_c2": 1.648,
+    "c2_drop_best10days": 0.0
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "B-R >0.7% 最多5": {
+   "dev": {
+    "per_year": 589.5,
+    "days_per_year": 135.2,
+    "gross": 0.709,
+    "u_avg": 0.297,
+    "excess": 0.412,
+    "excess_day_t": 8.2,
+    "c2": 0.034,
+    "c2_day": 0.027,
+    "c2_day_t": 0.38,
+    "median_c2": 0.103,
+    "c2_drop_best10days": -0.039
+   },
+   "val": {
+    "per_year": 530.7,
+    "days_per_year": 130.7,
+    "gross": 0.61,
+    "u_avg": 0.229,
+    "excess": 0.381,
+    "excess_day_t": 7.25,
+    "c2": -0.063,
+    "c2_day": -0.082,
+    "c2_day_t": -1.27,
+    "median_c2": -0.093,
+    "c2_drop_best10days": -0.167
+   },
+   "all": {
+    "per_year": 564.3,
+    "days_per_year": 133.3,
+    "gross": 0.669,
+    "u_avg": 0.269,
+    "excess": 0.4,
+    "excess_day_t": 10.89,
+    "c2": -0.005,
+    "c2_day": -0.019,
+    "c2_day_t": -0.37,
+    "median_c2": 0.029,
+    "c2_drop_best10days": -0.054
+   },
+   "min_year": [
+    373,
+    102
+   ]
+  },
+  "B-R >0.7% 最多1": {
+   "dev": {
+    "per_year": 135.2,
+    "days_per_year": 135.2,
+    "gross": 0.718,
+    "u_avg": 0.303,
+    "excess": 0.415,
+    "excess_day_t": 5.84,
+    "c2": 0.043,
+    "c2_day": 0.043,
+    "c2_day_t": 0.52,
+    "median_c2": 0.142,
+    "c2_drop_best10days": -0.056
+   },
+   "val": {
+    "per_year": 130.7,
+    "days_per_year": 130.7,
+    "gross": 0.715,
+    "u_avg": 0.228,
+    "excess": 0.488,
+    "excess_day_t": 5.74,
+    "c2": 0.041,
+    "c2_day": 0.041,
+    "c2_day_t": 0.42,
+    "median_c2": 0.031,
+    "c2_drop_best10days": -0.095
+   },
+   "all": {
+    "per_year": 133.3,
+    "days_per_year": 133.3,
+    "gross": 0.717,
+    "u_avg": 0.271,
+    "excess": 0.446,
+    "excess_day_t": 8.16,
+    "c2": 0.042,
+    "c2_day": 0.042,
+    "c2_day_t": 0.66,
+    "median_c2": 0.078,
+    "c2_drop_best10days": -0.027
+   },
+   "min_year": [
+    102,
+    102
+   ]
+  },
+  "B-R >1.0% 最多5": {
+   "dev": {
+    "per_year": 154.0,
+    "days_per_year": 38.8,
+    "gross": 0.759,
+    "u_avg": 0.267,
+    "excess": 0.492,
+    "excess_day_t": 4.75,
+    "c2": 0.084,
+    "c2_day": 0.102,
+    "c2_day_t": 0.54,
+    "median_c2": 0.233,
+    "c2_drop_best10days": -0.154
+   },
+   "val": {
+    "per_year": 138.7,
+    "days_per_year": 35.0,
+    "gross": 0.667,
+    "u_avg": 0.162,
+    "excess": 0.505,
+    "excess_day_t": 7.28,
+    "c2": -0.007,
+    "c2_day": 0.047,
+    "c2_day_t": 0.39,
+    "median_c2": 0.004,
+    "c2_drop_best10days": -0.368
+   },
+   "all": {
+    "per_year": 147.4,
+    "days_per_year": 37.1,
+    "gross": 0.722,
+    "u_avg": 0.225,
+    "excess": 0.497,
+    "excess_day_t": 7.33,
+    "c2": 0.048,
+    "c2_day": 0.08,
+    "c2_day_t": 0.65,
+    "median_c2": 0.146,
+    "c2_drop_best10days": -0.114
+   },
+   "min_year": [
+    36,
+    12
+   ]
+  },
+  "B-R >1.0% 最多1": {
+   "dev": {
+    "per_year": 38.8,
+    "days_per_year": 38.8,
+    "gross": 0.956,
+    "u_avg": 0.235,
+    "excess": 0.72,
+    "excess_day_t": 5.0,
+    "c2": 0.279,
+    "c2_day": 0.279,
+    "c2_day_t": 1.36,
+    "median_c2": 0.292,
+    "c2_drop_best10days": -0.017
+   },
+   "val": {
+    "per_year": 35.0,
+    "days_per_year": 35.0,
+    "gross": 0.927,
+    "u_avg": 0.166,
+    "excess": 0.761,
+    "excess_day_t": 6.55,
+    "c2": 0.251,
+    "c2_day": 0.251,
+    "c2_day_t": 1.52,
+    "median_c2": 0.217,
+    "c2_drop_best10days": -0.103
+   },
+   "all": {
+    "per_year": 37.1,
+    "days_per_year": 37.1,
+    "gross": 0.944,
+    "u_avg": 0.207,
+    "excess": 0.737,
+    "excess_day_t": 7.55,
+    "c2": 0.268,
+    "c2_day": 0.268,
+    "c2_day_t": 1.92,
+    "median_c2": 0.276,
+    "c2_drop_best10days": 0.082
+   },
+   "min_year": [
+    12,
+    12
+   ]
+  },
+  "B-R >1.5% 最多5": {
+   "dev": {
+    "per_year": 13.5,
+    "days_per_year": 3.2,
+    "gross": -0.252,
+    "u_avg": -0.206,
+    "excess": -0.046,
+    "excess_day_t": null,
+    "c2": -0.92,
+    "c2_day": -1.194,
+    "c2_day_t": null,
+    "median_c2": -0.281,
+    "c2_drop_best10days": -4.647
+   },
+   "val": {
+    "per_year": 19.3,
+    "days_per_year": 5.7,
+    "gross": 1.474,
+    "u_avg": 0.525,
+    "excess": 0.949,
+    "excess_day_t": null,
+    "c2": 0.795,
+    "c2_day": 0.882,
+    "c2_day_t": null,
+    "median_c2": 0.868,
+    "c2_drop_best10days": -0.458
+   },
+   "all": {
+    "per_year": 18.7,
+    "days_per_year": 5.0,
+    "gross": 0.642,
+    "u_avg": 0.173,
+    "excess": 0.469,
+    "excess_day_t": 1.96,
+    "c2": -0.032,
+    "c2_day": -0.018,
+    "c2_day_t": -0.04,
+    "median_c2": 0.352,
+    "c2_drop_best10days": -1.039
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "B-R >1.5% 最多1": {
+   "dev": {
+    "per_year": 3.2,
+    "days_per_year": 3.2,
+    "gross": -0.182,
+    "u_avg": -0.382,
+    "excess": 0.2,
+    "excess_day_t": null,
+    "c2": -0.851,
+    "c2_day": -0.851,
+    "c2_day_t": null,
+    "median_c2": -0.67,
+    "c2_drop_best10days": -4.44
+   },
+   "val": {
+    "per_year": 5.7,
+    "days_per_year": 5.7,
+    "gross": 1.645,
+    "u_avg": 0.585,
+    "excess": 1.06,
+    "excess_day_t": null,
+    "c2": 0.964,
+    "c2_day": 0.964,
+    "c2_day_t": null,
+    "median_c2": 0.774,
+    "c2_drop_best10days": -0.393
+   },
+   "all": {
+    "per_year": 5.0,
+    "days_per_year": 5.0,
+    "gross": 0.853,
+    "u_avg": 0.166,
+    "excess": 0.687,
+    "excess_day_t": 2.92,
+    "c2": 0.178,
+    "c2_day": 0.178,
+    "c2_day_t": 0.39,
+    "median_c2": 0.475,
+    "c2_drop_best10days": -0.796
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "B-S >0.7% 最多5": {
+   "dev": {
+    "per_year": 847.2,
+    "days_per_year": 205.0,
+    "gross": 0.884,
+    "u_avg": 0.321,
+    "excess": 0.563,
+    "excess_day_t": 12.39,
+    "c2": 0.209,
+    "c2_day": 0.135,
+    "c2_day_t": 2.63,
+    "median_c2": 0.236,
+    "c2_drop_best10days": 0.157
+   },
+   "val": {
+    "per_year": 801.3,
+    "days_per_year": 191.7,
+    "gross": 0.741,
+    "u_avg": 0.224,
+    "excess": 0.517,
+    "excess_day_t": 12.64,
+    "c2": 0.066,
+    "c2_day": 0.066,
+    "c2_day_t": 1.22,
+    "median_c2": 0.097,
+    "c2_drop_best10days": -0.011
+   },
+   "all": {
+    "per_year": 827.6,
+    "days_per_year": 199.3,
+    "gross": 0.825,
+    "u_avg": 0.281,
+    "excess": 0.544,
+    "excess_day_t": 17.36,
+    "c2": 0.149,
+    "c2_day": 0.106,
+    "c2_day_t": 2.84,
+    "median_c2": 0.179,
+    "c2_drop_best10days": 0.114
+   },
+   "min_year": [
+    675,
+    180
+   ]
+  },
+  "B-S >0.7% 最多1": {
+   "dev": {
+    "per_year": 205.0,
+    "days_per_year": 205.0,
+    "gross": 0.886,
+    "u_avg": 0.302,
+    "excess": 0.583,
+    "excess_day_t": 9.99,
+    "c2": 0.21,
+    "c2_day": 0.21,
+    "c2_day_t": 3.31,
+    "median_c2": 0.208,
+    "c2_drop_best10days": 0.151
+   },
+   "val": {
+    "per_year": 191.7,
+    "days_per_year": 191.7,
+    "gross": 0.836,
+    "u_avg": 0.238,
+    "excess": 0.599,
+    "excess_day_t": 8.39,
+    "c2": 0.161,
+    "c2_day": 0.161,
+    "c2_day_t": 2.04,
+    "median_c2": 0.202,
+    "c2_drop_best10days": 0.049
+   },
+   "all": {
+    "per_year": 199.3,
+    "days_per_year": 199.3,
+    "gross": 0.865,
+    "u_avg": 0.276,
+    "excess": 0.59,
+    "excess_day_t": 13.04,
+    "c2": 0.19,
+    "c2_day": 0.19,
+    "c2_day_t": 3.83,
+    "median_c2": 0.206,
+    "c2_drop_best10days": 0.143
+   },
+   "min_year": [
+    180,
+    180
+   ]
+  },
+  "B-S >1.0% 最多5": {
+   "dev": {
+    "per_year": 145.5,
+    "days_per_year": 57.2,
+    "gross": 1.236,
+    "u_avg": 0.383,
+    "excess": 0.854,
+    "excess_day_t": 7.99,
+    "c2": 0.558,
+    "c2_day": 0.433,
+    "c2_day_t": 3.4,
+    "median_c2": 0.708,
+    "c2_drop_best10days": 0.327
+   },
+   "val": {
+    "per_year": 210.7,
+    "days_per_year": 72.7,
+    "gross": 1.088,
+    "u_avg": 0.305,
+    "excess": 0.783,
+    "excess_day_t": 8.91,
+    "c2": 0.411,
+    "c2_day": 0.287,
+    "c2_day_t": 2.88,
+    "median_c2": 0.339,
+    "c2_drop_best10days": 0.157
+   },
+   "all": {
+    "per_year": 173.4,
+    "days_per_year": 63.9,
+    "gross": 1.159,
+    "u_avg": 0.342,
+    "excess": 0.817,
+    "excess_day_t": 11.69,
+    "c2": 0.481,
+    "c2_day": 0.362,
+    "c2_day_t": 4.43,
+    "median_c2": 0.541,
+    "c2_drop_best10days": 0.336
+   },
+   "min_year": [
+    18,
+    14
+   ]
+  },
+  "B-S >1.0% 最多1": {
+   "dev": {
+    "per_year": 57.2,
+    "days_per_year": 57.2,
+    "gross": 1.178,
+    "u_avg": 0.308,
+    "excess": 0.87,
+    "excess_day_t": 7.34,
+    "c2": 0.5,
+    "c2_day": 0.5,
+    "c2_day_t": 3.48,
+    "median_c2": 0.633,
+    "c2_drop_best10days": 0.331
+   },
+   "val": {
+    "per_year": 72.7,
+    "days_per_year": 72.7,
+    "gross": 1.034,
+    "u_avg": 0.26,
+    "excess": 0.774,
+    "excess_day_t": 6.38,
+    "c2": 0.357,
+    "c2_day": 0.357,
+    "c2_day_t": 2.59,
+    "median_c2": 0.35,
+    "c2_drop_best10days": 0.152
+   },
+   "all": {
+    "per_year": 63.9,
+    "days_per_year": 63.9,
+    "gross": 1.108,
+    "u_avg": 0.285,
+    "excess": 0.823,
+    "excess_day_t": 9.68,
+    "c2": 0.431,
+    "c2_day": 0.431,
+    "c2_day_t": 4.3,
+    "median_c2": 0.54,
+    "c2_drop_best10days": 0.325
+   },
+   "min_year": [
+    14,
+    14
+   ]
+  },
+  "B-S >1.5% 最多5": {
+   "val": {
+    "per_year": 10.0,
+    "days_per_year": 4.3,
+    "gross": 0.71,
+    "u_avg": -0.172,
+    "excess": 0.882,
+    "excess_day_t": null,
+    "c2": 0.035,
+    "c2_day": 0.626,
+    "c2_day_t": null,
+    "median_c2": 0.695,
+    "c2_drop_best10days": -4.048
+   },
+   "all": {
+    "per_year": 15.0,
+    "days_per_year": 6.5,
+    "gross": 0.71,
+    "u_avg": -0.172,
+    "excess": 0.882,
+    "excess_day_t": null,
+    "c2": 0.035,
+    "c2_day": 0.626,
+    "c2_day_t": null,
+    "median_c2": 0.695,
+    "c2_drop_best10days": -4.048
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "B-S >1.5% 最多1": {
+   "val": {
+    "per_year": 4.3,
+    "days_per_year": 4.3,
+    "gross": 1.565,
+    "u_avg": -0.076,
+    "excess": 1.641,
+    "excess_day_t": null,
+    "c2": 0.884,
+    "c2_day": 0.884,
+    "c2_day_t": null,
+    "median_c2": 0.774,
+    "c2_drop_best10days": -2.783
+   },
+   "all": {
+    "per_year": 6.5,
+    "days_per_year": 6.5,
+    "gross": 1.565,
+    "u_avg": -0.076,
+    "excess": 1.641,
+    "excess_day_t": null,
+    "c2": 0.884,
+    "c2_day": 0.884,
+    "c2_day_t": null,
+    "median_c2": 0.774,
+    "c2_drop_best10days": -2.783
+   },
+   "min_year": [
+    0,
+    0
+   ]
+  },
+  "A-R 每天第1名": {
+   "dev": {
+    "per_year": 244.5,
+    "days_per_year": 244.5,
+    "gross": 0.614,
+    "u_avg": 0.269,
+    "excess": 0.345,
+    "excess_day_t": 6.15,
+    "c2": -0.06,
+    "c2_day": -0.06,
+    "c2_day_t": -0.88,
+    "median_c2": -0.01,
+    "c2_drop_best10days": -0.13
+   },
+   "val": {
+    "per_year": 242.0,
+    "days_per_year": 242.0,
+    "gross": 0.55,
+    "u_avg": 0.252,
+    "excess": 0.298,
+    "excess_day_t": 5.93,
+    "c2": -0.124,
+    "c2_day": -0.124,
+    "c2_day_t": -2.14,
+    "median_c2": -0.096,
+    "c2_drop_best10days": -0.194
+   },
+   "all": {
+    "per_year": 243.4,
+    "days_per_year": 243.4,
+    "gross": 0.586,
+    "u_avg": 0.262,
+    "excess": 0.325,
+    "excess_day_t": 8.4,
+    "c2": -0.087,
+    "c2_day": -0.087,
+    "c2_day_t": -1.88,
+    "median_c2": -0.034,
+    "c2_drop_best10days": -0.129
+   },
+   "min_year": [
+    239,
+    239
+   ]
+  },
+  "A-S 每天第1名": {
+   "dev": {
+    "per_year": 244.5,
+    "days_per_year": 244.5,
+    "gross": 0.738,
+    "u_avg": 0.269,
+    "excess": 0.469,
+    "excess_day_t": 9.01,
+    "c2": 0.063,
+    "c2_day": 0.063,
+    "c2_day_t": 1.1,
+    "median_c2": 0.085,
+    "c2_drop_best10days": 0.001
+   },
+   "val": {
+    "per_year": 242.0,
+    "days_per_year": 242.0,
+    "gross": 0.564,
+    "u_avg": 0.252,
+    "excess": 0.313,
+    "excess_day_t": 5.7,
+    "c2": -0.109,
+    "c2_day": -0.109,
+    "c2_day_t": -1.72,
+    "median_c2": -0.031,
+    "c2_drop_best10days": -0.18
+   },
+   "all": {
+    "per_year": 243.4,
+    "days_per_year": 243.4,
+    "gross": 0.664,
+    "u_avg": 0.262,
+    "excess": 0.402,
+    "excess_day_t": 10.53,
+    "c2": -0.01,
+    "c2_day": -0.01,
+    "c2_day_t": -0.24,
+    "median_c2": 0.029,
+    "c2_drop_best10days": -0.049
+   },
+   "min_year": [
+    239,
+    239
+   ]
+  },
+  "B-R 每天第1名": {
+   "dev": {
+    "per_year": 244.5,
+    "days_per_year": 244.5,
+    "gross": 0.675,
+    "u_avg": 0.269,
+    "excess": 0.406,
+    "excess_day_t": 6.88,
+    "c2": 0.001,
+    "c2_day": 0.001,
+    "c2_day_t": 0.01,
+    "median_c2": 0.04,
+    "c2_drop_best10days": -0.065
+   },
+   "val": {
+    "per_year": 242.0,
+    "days_per_year": 242.0,
+    "gross": 0.663,
+    "u_avg": 0.252,
+    "excess": 0.412,
+    "excess_day_t": 6.77,
+    "c2": -0.011,
+    "c2_day": -0.011,
+    "c2_day_t": -0.16,
+    "median_c2": 0.022,
+    "c2_drop_best10days": -0.095
+   },
+   "all": {
+    "per_year": 243.4,
+    "days_per_year": 243.4,
+    "gross": 0.67,
+    "u_avg": 0.262,
+    "excess": 0.408,
+    "excess_day_t": 9.58,
+    "c2": -0.004,
+    "c2_day": -0.004,
+    "c2_day_t": -0.09,
+    "median_c2": 0.03,
+    "c2_drop_best10days": -0.048
+   },
+   "min_year": [
+    239,
+    239
+   ]
+  },
+  "B-S 每天第1名": {
+   "dev": {
+    "per_year": 244.5,
+    "days_per_year": 244.5,
+    "gross": 0.814,
+    "u_avg": 0.269,
+    "excess": 0.544,
+    "excess_day_t": 10.47,
+    "c2": 0.138,
+    "c2_day": 0.138,
+    "c2_day_t": 2.4,
+    "median_c2": 0.176,
+    "c2_drop_best10days": 0.087
+   },
+   "val": {
+    "per_year": 242.0,
+    "days_per_year": 242.0,
+    "gross": 0.791,
+    "u_avg": 0.252,
+    "excess": 0.54,
+    "excess_day_t": 9.0,
+    "c2": 0.116,
+    "c2_day": 0.116,
+    "c2_day_t": 1.78,
+    "median_c2": 0.118,
+    "c2_drop_best10days": 0.02
+   },
+   "all": {
+    "per_year": 243.4,
+    "days_per_year": 243.4,
+    "gross": 0.804,
+    "u_avg": 0.262,
+    "excess": 0.542,
+    "excess_day_t": 13.81,
+    "c2": 0.129,
+    "c2_day": 0.129,
+    "c2_day_t": 2.98,
+    "median_c2": 0.153,
+    "c2_drop_best10days": 0.088
+   },
+   "min_year": [
+    239,
+    239
+   ]
+  },
+  "A-R >0.7% 最多5 均額≥3億": {
+   "dev": {
+    "per_year": 514.5,
+    "days_per_year": 125.0,
+    "gross": 0.68,
+    "u_avg": 0.291,
+    "excess": 0.39,
+    "excess_day_t": 9.12,
+    "c2": 0.006,
+    "c2_day": 0.018,
+    "c2_day_t": 0.26,
+    "median_c2": 0.131,
+    "c2_drop_best10days": -0.061
+   },
+   "val": {
+    "per_year": 308.0,
+    "days_per_year": 76.0,
+    "gross": 0.426,
+    "u_avg": 0.253,
+    "excess": 0.173,
+    "excess_day_t": 3.29,
+    "c2": -0.247,
+    "c2_day": -0.235,
+    "c2_day_t": -2.67,
+    "median_c2": -0.132,
+    "c2_drop_best10days": -0.408
+   },
+   "all": {
+    "per_year": 426.0,
+    "days_per_year": 104.0,
+    "gross": 0.602,
+    "u_avg": 0.279,
+    "excess": 0.323,
+    "excess_day_t": 9.2,
+    "c2": -0.072,
+    "c2_day": -0.061,
+    "c2_day_t": -1.07,
+    "median_c2": 0.032,
+    "c2_drop_best10days": -0.126
+   },
+   "min_year": [
+    176,
+    45
+   ]
+  },
+  "A-R >0.7% 最多5 均額≥10億": {
+   "dev": {
+    "per_year": 406.8,
+    "days_per_year": 101.5,
+    "gross": 0.711,
+    "u_avg": 0.331,
+    "excess": 0.38,
+    "excess_day_t": 7.67,
+    "c2": 0.036,
+    "c2_day": 0.062,
+    "c2_day_t": 0.75,
+    "median_c2": 0.172,
+    "c2_drop_best10days": -0.069
+   },
+   "val": {
+    "per_year": 249.7,
+    "days_per_year": 64.0,
+    "gross": 0.527,
+    "u_avg": 0.309,
+    "excess": 0.218,
+    "excess_day_t": 3.46,
+    "c2": -0.146,
+    "c2_day": -0.169,
+    "c2_day_t": -1.65,
+    "median_c2": -0.029,
+    "c2_drop_best10days": -0.361
+   },
+   "all": {
+    "per_year": 339.4,
+    "days_per_year": 85.4,
+    "gross": 0.653,
+    "u_avg": 0.324,
+    "excess": 0.329,
+    "excess_day_t": 8.2,
+    "c2": -0.021,
+    "c2_day": -0.012,
+    "c2_day_t": -0.18,
+    "median_c2": 0.1,
+    "c2_drop_best10days": -0.101
+   },
+   "min_year": [
+    137,
+    36
+   ]
+  },
+  "B-R >0.7% 最多5 均額≥3億": {
+   "dev": {
+    "per_year": 542.5,
+    "days_per_year": 126.5,
+    "gross": 0.774,
+    "u_avg": 0.305,
+    "excess": 0.469,
+    "excess_day_t": 10.95,
+    "c2": 0.099,
+    "c2_day": 0.118,
+    "c2_day_t": 1.54,
+    "median_c2": 0.143,
+    "c2_drop_best10days": 0.02
+   },
+   "val": {
+    "per_year": 488.7,
+    "days_per_year": 123.0,
+    "gross": 0.621,
+    "u_avg": 0.235,
+    "excess": 0.386,
+    "excess_day_t": 7.58,
+    "c2": -0.053,
+    "c2_day": -0.046,
+    "c2_day_t": -0.67,
+    "median_c2": -0.033,
+    "c2_drop_best10days": -0.169
+   },
+   "all": {
+    "per_year": 519.4,
+    "days_per_year": 125.0,
+    "gross": 0.713,
+    "u_avg": 0.277,
+    "excess": 0.436,
+    "excess_day_t": 13.16,
+    "c2": 0.038,
+    "c2_day": 0.049,
+    "c2_day_t": 0.92,
+    "median_c2": 0.074,
+    "c2_drop_best10days": -0.015
+   },
+   "min_year": [
+    324,
+    86
+   ]
+  },
+  "B-R >0.7% 最多5 均額≥10億": {
+   "dev": {
+    "per_year": 445.2,
+    "days_per_year": 110.0,
+    "gross": 0.754,
+    "u_avg": 0.304,
+    "excess": 0.451,
+    "excess_day_t": 9.6,
+    "c2": 0.08,
+    "c2_day": 0.077,
+    "c2_day_t": 0.87,
+    "median_c2": 0.202,
+    "c2_drop_best10days": -0.027
+   },
+   "val": {
+    "per_year": 398.0,
+    "days_per_year": 104.0,
+    "gross": 0.652,
+    "u_avg": 0.236,
+    "excess": 0.415,
+    "excess_day_t": 8.03,
+    "c2": -0.022,
+    "c2_day": -0.037,
+    "c2_day_t": -0.5,
+    "median_c2": -0.014,
+    "c2_drop_best10days": -0.157
+   },
+   "all": {
+    "per_year": 425.0,
+    "days_per_year": 107.4,
+    "gross": 0.713,
+    "u_avg": 0.277,
+    "excess": 0.436,
+    "excess_day_t": 12.46,
+    "c2": 0.039,
+    "c2_day": 0.03,
+    "c2_day_t": 0.49,
+    "median_c2": 0.117,
+    "c2_drop_best10days": -0.03
+   },
+   "min_year": [
+    202,
+    66
+   ]
+  },
+  "A-L 線性 >0.7% 最多5": {
+   "dev": {
+    "per_year": 884.8,
+    "days_per_year": 212.8,
+    "gross": 0.677,
+    "u_avg": 0.308,
+    "excess": 0.369,
+    "excess_day_t": 7.37,
+    "c2": 0.003,
+    "c2_day": -0.052,
+    "c2_day_t": -0.94,
+    "median_c2": 0.04,
+    "c2_drop_best10days": -0.05
+   },
+   "val": {
+    "per_year": 850.0,
+    "days_per_year": 208.7,
+    "gross": 0.486,
+    "u_avg": 0.238,
+    "excess": 0.249,
+    "excess_day_t": 4.19,
+    "c2": -0.187,
+    "c2_day": -0.234,
+    "c2_day_t": -4.17,
+    "median_c2": -0.181,
+    "c2_drop_best10days": -0.246
+   },
+   "all": {
+    "per_year": 869.9,
+    "days_per_year": 211.0,
+    "gross": 0.597,
+    "u_avg": 0.278,
+    "excess": 0.319,
+    "excess_day_t": 8.33,
+    "c2": -0.076,
+    "c2_day": -0.129,
+    "c2_day_t": -3.21,
+    "median_c2": -0.064,
+    "c2_drop_best10days": -0.109
+   },
+   "min_year": [
+    535,
+    174
+   ]
+  },
+  "B-L 線性 >0.7% 最多5": {
+   "dev": {
+    "per_year": 994.2,
+    "days_per_year": 225.5,
+    "gross": 0.652,
+    "u_avg": 0.305,
+    "excess": 0.346,
+    "excess_day_t": 8.97,
+    "c2": -0.023,
+    "c2_day": -0.036,
+    "c2_day_t": -0.78,
+    "median_c2": -0.023,
+    "c2_drop_best10days": -0.068
+   },
+   "val": {
+    "per_year": 1004.7,
+    "days_per_year": 224.7,
+    "gross": 0.572,
+    "u_avg": 0.235,
+    "excess": 0.337,
+    "excess_day_t": 10.64,
+    "c2": -0.102,
+    "c2_day": -0.101,
+    "c2_day_t": -2.45,
+    "median_c2": -0.123,
+    "c2_drop_best10days": -0.149
+   },
+   "all": {
+    "per_year": 998.7,
+    "days_per_year": 225.1,
+    "gross": 0.617,
+    "u_avg": 0.275,
+    "excess": 0.342,
+    "excess_day_t": 13.16,
+    "c2": -0.057,
+    "c2_day": -0.064,
+    "c2_day_t": -2.0,
+    "median_c2": -0.066,
+    "c2_drop_best10days": -0.083
+   },
+   "min_year": [
+    852,
+    210
+   ]
+  },
+  "A-R >0.7% 最多5 晚一天": {
+   "dev": {
+    "per_year": 537.0,
+    "days_per_year": 131.2,
+    "gross": 0.588,
+    "u_avg": 0.31,
+    "excess": 0.278,
+    "excess_day_t": 7.77,
+    "c2": -0.085,
+    "c2_day": -0.046,
+    "c2_day_t": -0.77,
+    "median_c2": -0.04,
+    "c2_drop_best10days": -0.157
+   },
+   "val": {
+    "per_year": 318.7,
+    "days_per_year": 79.0,
+    "gross": 0.6,
+    "u_avg": 0.304,
+    "excess": 0.295,
+    "excess_day_t": 6.5,
+    "c2": -0.074,
+    "c2_day": -0.087,
+    "c2_day_t": -1.07,
+    "median_c2": -0.14,
+    "c2_drop_best10days": -0.251
+   },
+   "all": {
+    "per_year": 443.4,
+    "days_per_year": 108.9,
+    "gross": 0.592,
+    "u_avg": 0.308,
+    "excess": 0.283,
+    "excess_day_t": 9.88,
+    "c2": -0.082,
+    "c2_day": -0.059,
+    "c2_day_t": -1.21,
+    "median_c2": -0.06,
+    "c2_drop_best10days": -0.141
+   },
+   "min_year": [
+    182,
+    47
+   ]
+  },
+  "A-S >0.7% 最多5 晚一天": {
+   "dev": {
+    "per_year": 720.2,
+    "days_per_year": 184.2,
+    "gross": 0.63,
+    "u_avg": 0.324,
+    "excess": 0.306,
+    "excess_day_t": 7.77,
+    "c2": -0.044,
+    "c2_day": -0.06,
+    "c2_day_t": -1.16,
+    "median_c2": 0.015,
+    "c2_drop_best10days": -0.093
+   },
+   "val": {
+    "per_year": 575.0,
+    "days_per_year": 154.3,
+    "gross": 0.468,
+    "u_avg": 0.277,
+    "excess": 0.192,
+    "excess_day_t": 4.7,
+    "c2": -0.205,
+    "c2_day": -0.151,
+    "c2_day_t": -2.21,
+    "median_c2": -0.205,
+    "c2_drop_best10days": -0.286
+   },
+   "all": {
+    "per_year": 658.0,
+    "days_per_year": 171.4,
+    "gross": 0.569,
+    "u_avg": 0.306,
+    "excess": 0.263,
+    "excess_day_t": 8.98,
+    "c2": -0.104,
+    "c2_day": -0.095,
+    "c2_day_t": -2.3,
+    "median_c2": -0.055,
+    "c2_drop_best10days": -0.137
+   },
+   "min_year": [
+    489,
+    146
+   ]
+  },
+  "B-R >0.7% 最多5 晚一天": {
+   "dev": {
+    "per_year": 554.8,
+    "days_per_year": 134.8,
+    "gross": 0.59,
+    "u_avg": 0.237,
+    "excess": 0.354,
+    "excess_day_t": 8.75,
+    "c2": -0.083,
+    "c2_day": -0.088,
+    "c2_day_t": -1.35,
+    "median_c2": 0.001,
+    "c2_drop_best10days": -0.153
+   },
+   "val": {
+    "per_year": 491.3,
+    "days_per_year": 129.7,
+    "gross": 0.444,
+    "u_avg": 0.298,
+    "excess": 0.147,
+    "excess_day_t": 1.92,
+    "c2": -0.228,
+    "c2_day": -0.285,
+    "c2_day_t": -4.02,
+    "median_c2": -0.195,
+    "c2_drop_best10days": -0.323
+   },
+   "all": {
+    "per_year": 527.6,
+    "days_per_year": 132.6,
+    "gross": 0.532,
+    "u_avg": 0.261,
+    "excess": 0.271,
+    "excess_day_t": 7.21,
+    "c2": -0.141,
+    "c2_day": -0.171,
+    "c2_day_t": -3.5,
+    "median_c2": -0.075,
+    "c2_drop_best10days": -0.188
+   },
+   "min_year": [
+    343,
+    101
+   ]
+  },
+  "B-S >0.7% 最多5 晚一天": {
+   "dev": {
+    "per_year": 798.8,
+    "days_per_year": 203.5,
+    "gross": 0.533,
+    "u_avg": 0.275,
+    "excess": 0.257,
+    "excess_day_t": 6.81,
+    "c2": -0.14,
+    "c2_day": -0.172,
+    "c2_day_t": -3.42,
+    "median_c2": -0.059,
+    "c2_drop_best10days": -0.193
+   },
+   "val": {
+    "per_year": 738.0,
+    "days_per_year": 189.7,
+    "gross": 0.427,
+    "u_avg": 0.268,
+    "excess": 0.159,
+    "excess_day_t": 4.38,
+    "c2": -0.245,
+    "c2_day": -0.222,
+    "c2_day_t": -3.94,
+    "median_c2": -0.256,
+    "c2_drop_best10days": -0.316
+   },
+   "all": {
+    "per_year": 772.7,
+    "days_per_year": 197.6,
+    "gross": 0.49,
+    "u_avg": 0.272,
+    "excess": 0.217,
+    "excess_day_t": 8.03,
+    "c2": -0.183,
+    "c2_day": -0.192,
+    "c2_day_t": -5.12,
+    "median_c2": -0.151,
+    "c2_drop_best10days": -0.218
+   },
+   "min_year": [
+    653,
+    178
+   ]
+  }
+ },
+ "account": {
+  "setting": "A-S >0.7% 最多1",
+  "slots": 1,
+  "fee": "6折",
+  "rows": {
+   "10萬 board 低消20": {
+    "end": 77535,
+    "cagr": -3.6,
+    "mdd": -36.5,
+    "trades": 667,
+    "skipped": 542,
+    "win": 51.0,
+    "fee_pct_of_capital_per_year": 12.2,
+    "years": 6.99
+   },
+   "10萬 board 低消1": {
+    "end": 77535,
+    "cagr": -3.6,
+    "mdd": -36.5,
+    "trades": 667,
+    "skipped": 542,
+    "win": 51.0,
+    "fee_pct_of_capital_per_year": 12.2,
+    "years": 6.99
+   },
+   "10萬 odd 低消20": {
+    "end": 131027,
+    "cagr": 3.9,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.4,
+    "years": 6.99
+   },
+   "10萬 odd 低消1": {
+    "end": 131027,
+    "cagr": 3.9,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.4,
+    "years": 6.99
+   },
+   "30萬 board 低消20": {
+    "end": 270068,
+    "cagr": -1.5,
+    "mdd": -49.0,
+    "trades": 1092,
+    "skipped": 117,
+    "win": 51.2,
+    "fee_pct_of_capital_per_year": 25.1,
+    "years": 6.99
+   },
+   "30萬 board 低消1": {
+    "end": 270068,
+    "cagr": -1.5,
+    "mdd": -49.0,
+    "trades": 1092,
+    "skipped": 117,
+    "win": 51.2,
+    "fee_pct_of_capital_per_year": 25.1,
+    "years": 6.99
+   },
+   "30萬 odd 低消20": {
+    "end": 393462,
+    "cagr": 4.0,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.5,
+    "years": 6.99
+   },
+   "30萬 odd 低消1": {
+    "end": 393462,
+    "cagr": 4.0,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.5,
+    "years": 6.99
+   },
+   "100萬 board 低消20": {
+    "end": 1254696,
+    "cagr": 3.3,
+    "mdd": -48.1,
+    "trades": 1197,
+    "skipped": 12,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 36.0,
+    "years": 6.99
+   },
+   "100萬 board 低消1": {
+    "end": 1254696,
+    "cagr": 3.3,
+    "mdd": -48.1,
+    "trades": 1197,
+    "skipped": 12,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 36.0,
+    "years": 6.99
+   },
+   "100萬 odd 低消20": {
+    "end": 1312014,
+    "cagr": 4.0,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.5,
+    "years": 6.99
+   },
+   "100萬 odd 低消1": {
+    "end": 1312014,
+    "cagr": 4.0,
+    "mdd": -51.1,
+    "trades": 1209,
+    "skipped": 0,
+    "win": 52.5,
+    "fee_pct_of_capital_per_year": 39.5,
+    "years": 6.99
+   }
+  }
+ },
+ "us": [
+  "us_prev_TSM",
+  "us_prev_^GSPC",
+  "us_prev_^IXIC",
+  "us_prev_^SOX",
+  "us_prev_^VIX"
+ ],
+ "params": {
+  "max_iter": 300,
+  "learning_rate": 0.03,
+  "max_leaf_nodes": 15,
+  "min_samples_leaf": 2000,
+  "l2_regularization": 10.0,
+  "early_stopping": false,
+  "random_state": 0
+ },
+ "u_rows": 759527,
+ "results": {
+  "A-R >0.7% 最多5": {
+   "dev": {
+    "n": 2252,
+    "days": 528,
+    "gross": 0.649,
+    "gross_win": 66.5,
+    "c1": {
+     "mean": 0.175,
+     "win": 57.4,
+     "day_mean": 0.175,
+     "t": 2.52
+    },
+    "c2": {
+     "mean": -0.026,
+     "win": 52.0,
+     "day_mean": -0.025,
+     "t": -0.37
+    },
+    "c3": {
+     "mean": -0.14,
+     "win": 49.3,
+     "day_mean": -0.139,
+     "t": -2.01
+    },
+    "cf": {
+     "mean": 0.403,
+     "win": 63.6,
+     "day_mean": 0.403,
+     "t": 5.79
+    },
+    "avg_win": 1.257,
+    "avg_loss": -1.417,
+    "worst1": -6.62
+   },
+   "val": {
+    "n": 1009,
+    "days": 238,
+    "gross": 0.505,
+    "gross_win": 61.7,
+    "c1": {
+     "mean": 0.032,
+     "win": 53.2,
+     "day_mean": 0.066,
+     "t": 0.78
+    },
+    "c2": {
+     "mean": -0.168,
+     "win": 47.0,
+     "day_mean": -0.134,
+     "t": -1.59
+    },
+    "c3": {
+     "mean": -0.282,
+     "win": 43.2,
+     "day_mean": -0.248,
+     "t": -2.94
+    },
+    "cf": {
+     "mean": 0.26,
+     "win": 59.2,
+     "day_mean": 0.294,
+     "t": 3.48
+    },
+    "avg_win": 1.188,
+    "avg_loss": -1.369,
+    "worst1": -4.774
+   },
+   "by_year": {
+    "2018": [
+     745,
+     0.676,
+     0.002
+    ],
+    "2019": [
+     407,
+     0.503,
+     -0.17
+    ],
+    "2020": [
+     495,
+     0.778,
+     0.103
+    ],
+    "2021": [
+     605,
+     0.607,
+     -0.067
+    ],
+    "2022": [
+     493,
+     0.401,
+     -0.271
+    ],
+    "2023": [
+     195,
+     0.683,
+     0.008
+    ],
+    "2024": [
+     321,
+     0.556,
+     -0.117
+    ]
+   },
+   "stuck_pct": 0.12
+  },
+  "A-R >0.7% 最多1": {
+   "dev": {
+    "n": 528,
+    "days": 528,
+    "gross": 0.639,
+    "gross_win": 64.4,
+    "c1": {
+     "mean": 0.165,
+     "win": 56.1,
+     "day_mean": 0.165,
+     "t": 1.84
+    },
+    "c2": {
+     "mean": -0.035,
+     "win": 50.4,
+     "day_mean": -0.035,
+     "t": -0.4
+    },
+    "c3": {
+     "mean": -0.149,
+     "win": 47.9,
+     "day_mean": -0.149,
+     "t": -1.67
+    },
+    "cf": {
+     "mean": 0.393,
+     "win": 61.6,
+     "day_mean": 0.393,
+     "t": 4.38
+    },
+    "avg_win": 1.309,
+    "avg_loss": -1.4,
+    "worst1": -6.381
+   },
+   "val": {
+    "n": 238,
+    "days": 238,
+    "gross": 0.598,
+    "gross_win": 62.6,
+    "c1": {
+     "mean": 0.125,
+     "win": 55.9,
+     "day_mean": 0.125,
+     "t": 1.16
+    },
+    "c2": {
+     "mean": -0.076,
+     "win": 50.8,
+     "day_mean": -0.076,
+     "t": -0.71
+    },
+    "c3": {
+     "mean": -0.19,
+     "win": 46.6,
+     "day_mean": -0.19,
+     "t": -1.77
+    },
+    "cf": {
+     "mean": 0.353,
+     "win": 61.3,
+     "day_mean": 0.353,
+     "t": 3.29
+    },
+    "avg_win": 1.165,
+    "avg_loss": -1.358,
+    "worst1": -5.163
+   },
+   "by_year": {
+    "2018": [
+     169,
+     0.629,
+     -0.045
+    ],
+    "2019": [
+     107,
+     0.57,
+     -0.103
+    ],
+    "2020": [
+     119,
+     0.766,
+     0.091
+    ],
+    "2021": [
+     133,
+     0.592,
+     -0.082
+    ],
+    "2022": [
+     118,
+     0.563,
+     -0.11
+    ],
+    "2023": [
+     47,
+     0.766,
+     0.091
+    ],
+    "2024": [
+     73,
+     0.546,
+     -0.127
+    ]
+   },
+   "stuck_pct": 0.26
+  },
+  "A-R >1.0% 最多5": {
+   "dev": {
+    "n": 573,
+    "days": 134,
+    "gross": 0.841,
+    "gross_win": 72.1,
+    "c1": {
+     "mean": 0.366,
+     "win": 63.9,
+     "day_mean": 0.321,
+     "t": 2.08
+    },
+    "c2": {
+     "mean": 0.165,
+     "win": 58.8,
+     "day_mean": 0.12,
+     "t": 0.78
+    },
+    "c3": {
+     "mean": 0.051,
+     "win": 56.0,
+     "day_mean": 0.006,
+     "t": 0.04
+    },
+    "cf": {
+     "mean": 0.595,
+     "win": 69.3,
+     "day_mean": 0.55,
+     "t": 3.56
+    },
+    "avg_win": 1.289,
+    "avg_loss": -1.44,
+    "worst1": -5.931
+   },
+   "val": {
+    "n": 206,
+    "days": 52,
+    "gross": 0.527,
+    "gross_win": 63.6,
+    "c1": {
+     "mean": 0.054,
+     "win": 55.8,
+     "day_mean": 0.158,
+     "t": 0.7
+    },
+    "c2": {
+     "mean": -0.146,
+     "win": 50.5,
+     "day_mean": -0.043,
+     "t": -0.19
+    },
+    "c3": {
+     "mean": -0.26,
+     "win": 46.6,
+     "day_mean": -0.157,
+     "t": -0.7
+    },
+    "cf": {
+     "mean": 0.282,
+     "win": 60.7,
+     "day_mean": 0.386,
+     "t": 1.71
+    },
+    "avg_win": 1.42,
+    "avg_loss": -1.743,
+    "worst1": -6.259
+   },
+   "by_year": {
+    "2018": [
+     142,
+     1.293,
+     0.615
+    ],
+    "2019": [
+     109,
+     0.479,
+     -0.194
+    ],
+    "2020": [
+     125,
+     0.778,
+     0.103
+    ],
+    "2021": [
+     197,
+     0.754,
+     0.079
+    ],
+    "2022": [
+     109,
+     0.707,
+     0.032
+    ],
+    "2023": [
+     14,
+     1.053,
+     0.376
+    ],
+    "2024": [
+     83,
+     0.203,
+     -0.468
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-R >1.0% 最多1": {
+   "dev": {
+    "n": 134,
+    "days": 134,
+    "gross": 0.823,
+    "gross_win": 71.6,
+    "c1": {
+     "mean": 0.348,
+     "win": 64.2,
+     "day_mean": 0.348,
+     "t": 1.73
+    },
+    "c2": {
+     "mean": 0.147,
+     "win": 59.7,
+     "day_mean": 0.147,
+     "t": 0.74
+    },
+    "c3": {
+     "mean": 0.033,
+     "win": 56.0,
+     "day_mean": 0.033,
+     "t": 0.17
+    },
+    "cf": {
+     "mean": 0.577,
+     "win": 69.4,
+     "day_mean": 0.577,
+     "t": 2.87
+    },
+    "avg_win": 1.335,
+    "avg_loss": -1.612,
+    "worst1": -6.375
+   },
+   "val": {
+    "n": 52,
+    "days": 52,
+    "gross": 0.723,
+    "gross_win": 65.4,
+    "c1": {
+     "mean": 0.249,
+     "win": 57.7,
+     "day_mean": 0.249,
+     "t": 0.84
+    },
+    "c2": {
+     "mean": 0.048,
+     "win": 51.9,
+     "day_mean": 0.048,
+     "t": 0.16
+    },
+    "c3": {
+     "mean": -0.066,
+     "win": 48.1,
+     "day_mean": -0.066,
+     "t": -0.22
+    },
+    "cf": {
+     "mean": 0.478,
+     "win": 65.4,
+     "day_mean": 0.478,
+     "t": 1.61
+    },
+    "avg_win": 1.527,
+    "avg_loss": -1.548,
+    "worst1": -5.714
+   },
+   "by_year": {
+    "2018": [
+     38,
+     1.136,
+     0.459
+    ],
+    "2019": [
+     26,
+     0.209,
+     -0.462
+    ],
+    "2020": [
+     27,
+     0.901,
+     0.225
+    ],
+    "2021": [
+     43,
+     0.868,
+     0.192
+    ],
+    "2022": [
+     29,
+     0.832,
+     0.157
+    ],
+    "2023": [
+     5,
+     0.824,
+     0.149
+    ],
+    "2024": [
+     18,
+     0.519,
+     -0.155
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-R >1.5% 最多5": {
+   "dev": {
+    "n": 34,
+    "days": 9,
+    "gross": 0.035,
+    "gross_win": 50.0,
+    "c1": {
+     "mean": -0.436,
+     "win": 41.2,
+     "day_mean": -0.604,
+     "t": null
+    },
+    "c2": {
+     "mean": -0.635,
+     "win": 41.2,
+     "day_mean": -0.803,
+     "t": null
+    },
+    "c3": {
+     "mean": -0.749,
+     "win": 41.2,
+     "day_mean": -0.916,
+     "t": null
+    },
+    "cf": {
+     "mean": -0.209,
+     "win": 50.0,
+     "day_mean": -0.377,
+     "t": null
+    },
+    "avg_win": 1.818,
+    "avg_loss": -2.353,
+    "worst1": -5.936
+   },
+   "val": {
+    "n": 37,
+    "days": 8,
+    "gross": 1.328,
+    "gross_win": 75.7,
+    "c1": {
+     "mean": 0.851,
+     "win": 73.0,
+     "day_mean": 0.665,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.649,
+     "win": 70.3,
+     "day_mean": 0.463,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.534,
+     "win": 67.6,
+     "day_mean": 0.348,
+     "t": null
+    },
+    "cf": {
+     "mean": 1.081,
+     "win": 75.7,
+     "day_mean": 0.894,
+     "t": null
+    },
+    "avg_win": 1.988,
+    "avg_loss": -2.515,
+    "worst1": -6.831
+   },
+   "by_year": {
+    "2018": [
+     10,
+     2.436,
+     1.75
+    ],
+    "2019": [
+     6,
+     -1.724,
+     -2.383
+    ],
+    "2020": [
+     15,
+     -1.131,
+     -1.793
+    ],
+    "2021": [
+     3,
+     1.372,
+     0.694
+    ],
+    "2022": [
+     18,
+     1.514,
+     0.834
+    ],
+    "2024": [
+     19,
+     1.151,
+     0.474
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-R >1.5% 最多1": {
+   "dev": {
+    "n": 9,
+    "days": 9,
+    "gross": -0.215,
+    "gross_win": 44.4,
+    "c1": {
+     "mean": -0.685,
+     "win": 33.3,
+     "day_mean": -0.685,
+     "t": null
+    },
+    "c2": {
+     "mean": -0.884,
+     "win": 33.3,
+     "day_mean": -0.884,
+     "t": null
+    },
+    "c3": {
+     "mean": -0.997,
+     "win": 33.3,
+     "day_mean": -0.997,
+     "t": null
+    },
+    "cf": {
+     "mean": -0.459,
+     "win": 44.4,
+     "day_mean": -0.459,
+     "t": null
+    },
+    "avg_win": 2.57,
+    "avg_loss": -2.61,
+    "worst1": -5.677
+   },
+   "val": {
+    "n": 8,
+    "days": 8,
+    "gross": 0.705,
+    "gross_win": 75.0,
+    "c1": {
+     "mean": 0.231,
+     "win": 75.0,
+     "day_mean": 0.231,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.031,
+     "win": 62.5,
+     "day_mean": 0.031,
+     "t": null
+    },
+    "c3": {
+     "mean": -0.083,
+     "win": 50.0,
+     "day_mean": -0.083,
+     "t": null
+    },
+    "cf": {
+     "mean": 0.46,
+     "win": 75.0,
+     "day_mean": 0.46,
+     "t": null
+    },
+    "avg_win": 1.639,
+    "avg_loss": -2.649,
+    "worst1": -5.588
+   },
+   "by_year": {
+    "2018": [
+     2,
+     3.453,
+     2.761
+    ],
+    "2019": [
+     2,
+     -4.265,
+     -4.907
+    ],
+    "2020": [
+     3,
+     -1.064,
+     -1.727
+    ],
+    "2021": [
+     2,
+     1.438,
+     0.759
+    ],
+    "2022": [
+     4,
+     1.145,
+     0.468
+    ],
+    "2024": [
+     4,
+     0.266,
+     -0.406
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-S >0.7% 最多5": {
+   "dev": {
+    "n": 3037,
+    "days": 740,
+    "gross": 0.756,
+    "gross_win": 68.5,
+    "c1": {
+     "mean": 0.282,
+     "win": 59.5,
+     "day_mean": 0.256,
+     "t": 4.5
+    },
+    "c2": {
+     "mean": 0.081,
+     "win": 54.4,
+     "day_mean": 0.056,
+     "t": 0.98
+    },
+    "c3": {
+     "mean": -0.033,
+     "win": 51.9,
+     "day_mean": -0.058,
+     "t": -1.03
+    },
+    "cf": {
+     "mean": 0.51,
+     "win": 65.6,
+     "day_mean": 0.485,
+     "t": 8.5
+    },
+    "avg_win": 1.299,
+    "avg_loss": -1.372,
+    "worst1": -6.436
+   },
+   "val": {
+    "n": 1849,
+    "days": 469,
+    "gross": 0.668,
+    "gross_win": 63.6,
+    "c1": {
+     "mean": 0.195,
+     "win": 55.0,
+     "day_mean": 0.173,
+     "t": 3.05
+    },
+    "c2": {
+     "mean": -0.006,
+     "win": 49.4,
+     "day_mean": -0.027,
+     "t": -0.48
+    },
+    "c3": {
+     "mean": -0.12,
+     "win": 45.8,
+     "day_mean": -0.141,
+     "t": -2.5
+    },
+    "cf": {
+     "mean": 0.423,
+     "win": 61.0,
+     "day_mean": 0.402,
+     "t": 7.06
+    },
+    "avg_win": 1.318,
+    "avg_loss": -1.3,
+    "worst1": -4.715
+   },
+   "by_year": {
+    "2018": [
+     731,
+     0.752,
+     0.077
+    ],
+    "2019": [
+     506,
+     0.691,
+     0.016
+    ],
+    "2020": [
+     888,
+     0.878,
+     0.202
+    ],
+    "2021": [
+     912,
+     0.677,
+     0.003
+    ],
+    "2022": [
+     627,
+     0.463,
+     -0.21
+    ],
+    "2023": [
+     618,
+     0.813,
+     0.137
+    ],
+    "2024": [
+     604,
+     0.734,
+     0.059
+    ]
+   },
+   "stuck_pct": 0.25
+  },
+  "A-S >0.7% 最多1": {
+   "dev": {
+    "n": 740,
+    "days": 740,
+    "gross": 0.766,
+    "gross_win": 67.6,
+    "c1": {
+     "mean": 0.292,
+     "win": 58.9,
+     "day_mean": 0.292,
+     "t": 3.94
+    },
+    "c2": {
+     "mean": 0.091,
+     "win": 52.6,
+     "day_mean": 0.091,
+     "t": 1.23
+    },
+    "c3": {
+     "mean": -0.023,
+     "win": 50.4,
+     "day_mean": -0.023,
+     "t": -0.31
+    },
+    "cf": {
+     "mean": 0.52,
+     "win": 64.5,
+     "day_mean": 0.52,
+     "t": 7.02
+    },
+    "avg_win": 1.313,
+    "avg_loss": -1.263,
+    "worst1": -5.558
+   },
+   "val": {
+    "n": 469,
+    "days": 469,
+    "gross": 0.633,
+    "gross_win": 64.6,
+    "c1": {
+     "mean": 0.16,
+     "win": 57.4,
+     "day_mean": 0.16,
+     "t": 2.06
+    },
+    "c2": {
+     "mean": -0.041,
+     "win": 52.5,
+     "day_mean": -0.041,
+     "t": -0.52
+    },
+    "c3": {
+     "mean": -0.155,
+     "win": 48.6,
+     "day_mean": -0.155,
+     "t": -2.0
+    },
+    "cf": {
+     "mean": 0.388,
+     "win": 62.0,
+     "day_mean": 0.388,
+     "t": 4.99
+    },
+    "avg_win": 1.253,
+    "avg_loss": -1.468,
+    "worst1": -4.795
+   },
+   "by_year": {
+    "2018": [
+     178,
+     0.64,
+     -0.034
+    ],
+    "2019": [
+     163,
+     0.769,
+     0.094
+    ],
+    "2020": [
+     197,
+     1.027,
+     0.351
+    ],
+    "2021": [
+     202,
+     0.619,
+     -0.055
+    ],
+    "2022": [
+     148,
+     0.389,
+     -0.283
+    ],
+    "2023": [
+     163,
+     0.759,
+     0.084
+    ],
+    "2024": [
+     158,
+     0.732,
+     0.058
+    ]
+   },
+   "stuck_pct": 0.08
+  },
+  "A-S >1.0% 最多5": {
+   "dev": {
+    "n": 518,
+    "days": 176,
+    "gross": 1.032,
+    "gross_win": 71.8,
+    "c1": {
+     "mean": 0.557,
+     "win": 64.5,
+     "day_mean": 0.59,
+     "t": 4.42
+    },
+    "c2": {
+     "mean": 0.355,
+     "win": 60.6,
+     "day_mean": 0.389,
+     "t": 2.91
+    },
+    "c3": {
+     "mean": 0.241,
+     "win": 58.5,
+     "day_mean": 0.274,
+     "t": 2.06
+    },
+    "cf": {
+     "mean": 0.786,
+     "win": 69.3,
+     "day_mean": 0.819,
+     "t": 6.12
+    },
+    "avg_win": 1.524,
+    "avg_loss": -1.443,
+    "worst1": -5.544
+   },
+   "val": {
+    "n": 297,
+    "days": 99,
+    "gross": 0.852,
+    "gross_win": 66.0,
+    "c1": {
+     "mean": 0.378,
+     "win": 58.6,
+     "day_mean": 0.458,
+     "t": 2.8
+    },
+    "c2": {
+     "mean": 0.177,
+     "win": 54.5,
+     "day_mean": 0.257,
+     "t": 1.58
+    },
+    "c3": {
+     "mean": 0.063,
+     "win": 51.2,
+     "day_mean": 0.143,
+     "t": 0.88
+    },
+    "cf": {
+     "mean": 0.607,
+     "win": 62.0,
+     "day_mean": 0.687,
+     "t": 4.19
+    },
+    "avg_win": 1.607,
+    "avg_loss": -1.539,
+    "worst1": -5.925
+   },
+   "by_year": {
+    "2018": [
+     113,
+     0.756,
+     0.081
+    ],
+    "2019": [
+     19,
+     0.648,
+     -0.026
+    ],
+    "2020": [
+     190,
+     1.22,
+     0.542
+    ],
+    "2021": [
+     196,
+     1.046,
+     0.37
+    ],
+    "2022": [
+     178,
+     0.697,
+     0.023
+    ],
+    "2023": [
+     36,
+     1.385,
+     0.706
+    ],
+    "2024": [
+     83,
+     0.955,
+     0.279
+    ]
+   },
+   "stuck_pct": 0.12
+  },
+  "A-S >1.0% 最多1": {
+   "dev": {
+    "n": 176,
+    "days": 176,
+    "gross": 1.111,
+    "gross_win": 71.6,
+    "c1": {
+     "mean": 0.635,
+     "win": 63.1,
+     "day_mean": 0.635,
+     "t": 3.9
+    },
+    "c2": {
+     "mean": 0.434,
+     "win": 58.0,
+     "day_mean": 0.434,
+     "t": 2.67
+    },
+    "c3": {
+     "mean": 0.319,
+     "win": 56.2,
+     "day_mean": 0.319,
+     "t": 1.97
+    },
+    "cf": {
+     "mean": 0.864,
+     "win": 69.3,
+     "day_mean": 0.864,
+     "t": 5.3
+    },
+    "avg_win": 1.659,
+    "avg_loss": -1.256,
+    "worst1": -4.955
+   },
+   "val": {
+    "n": 99,
+    "days": 99,
+    "gross": 0.772,
+    "gross_win": 60.6,
+    "c1": {
+     "mean": 0.298,
+     "win": 58.6,
+     "day_mean": 0.298,
+     "t": 1.62
+    },
+    "c2": {
+     "mean": 0.097,
+     "win": 56.6,
+     "day_mean": 0.097,
+     "t": 0.53
+    },
+    "c3": {
+     "mean": -0.017,
+     "win": 53.5,
+     "day_mean": -0.017,
+     "t": -0.09
+    },
+    "cf": {
+     "mean": 0.527,
+     "win": 59.6,
+     "day_mean": 0.527,
+     "t": 2.86
+    },
+    "avg_win": 1.482,
+    "avg_loss": -1.706,
+    "worst1": -4.594
+   },
+   "by_year": {
+    "2018": [
+     37,
+     0.709,
+     0.034
+    ],
+    "2019": [
+     14,
+     0.595,
+     -0.079
+    ],
+    "2020": [
+     65,
+     1.467,
+     0.787
+    ],
+    "2021": [
+     60,
+     1.093,
+     0.416
+    ],
+    "2022": [
+     49,
+     0.407,
+     -0.265
+    ],
+    "2023": [
+     22,
+     1.492,
+     0.812
+    ],
+    "2024": [
+     28,
+     0.846,
+     0.17
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-S >1.5% 最多5": {
+   "val": {
+    "n": 7,
+    "days": 3,
+    "gross": 0.931,
+    "gross_win": 71.4,
+    "c1": {
+     "mean": 0.456,
+     "win": 57.1,
+     "day_mean": 1.123,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.255,
+     "win": 57.1,
+     "day_mean": 0.921,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.141,
+     "win": 57.1,
+     "day_mean": 0.806,
+     "t": null
+    },
+    "cf": {
+     "mean": 0.685,
+     "win": 57.1,
+     "day_mean": 1.354,
+     "t": null
+    },
+    "avg_win": 1.865,
+    "avg_loss": -1.891,
+    "worst1": -3.695
+   },
+   "by_year": {
+    "2022": [
+     6,
+     0.269,
+     -0.402
+    ],
+    "2024": [
+     1,
+     4.902,
+     4.199
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-S >1.5% 最多1": {
+   "val": {
+    "n": 3,
+    "days": 3,
+    "gross": 1.344,
+    "gross_win": 66.7,
+    "c1": {
+     "mean": 0.868,
+     "win": 66.7,
+     "day_mean": 0.868,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.666,
+     "win": 66.7,
+     "day_mean": 0.666,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.551,
+     "win": 66.7,
+     "day_mean": 0.551,
+     "t": null
+    },
+    "cf": {
+     "mean": 1.097,
+     "win": 66.7,
+     "day_mean": 1.097,
+     "t": null
+    },
+    "avg_win": 2.924,
+    "avg_loss": -3.85,
+    "worst1": -3.74
+   },
+   "by_year": {
+    "2022": [
+     2,
+     -0.434,
+     -1.101
+    ],
+    "2024": [
+     1,
+     4.902,
+     4.199
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "B-R >0.7% 最多5": {
+   "dev": {
+    "n": 2358,
+    "days": 541,
+    "gross": 0.709,
+    "gross_win": 67.3,
+    "c1": {
+     "mean": 0.235,
+     "win": 58.0,
+     "day_mean": 0.228,
+     "t": 3.14
+    },
+    "c2": {
+     "mean": 0.034,
+     "win": 53.0,
+     "day_mean": 0.027,
+     "t": 0.38
+    },
+    "c3": {
+     "mean": -0.08,
+     "win": 49.8,
+     "day_mean": -0.087,
+     "t": -1.2
+    },
+    "cf": {
+     "mean": 0.463,
+     "win": 64.2,
+     "day_mean": 0.456,
+     "t": 6.27
+    },
+    "avg_win": 1.335,
+    "avg_loss": -1.433,
+    "worst1": -6.902
+   },
+   "val": {
+    "n": 1592,
+    "days": 392,
+    "gross": 0.61,
+    "gross_win": 62.0,
+    "c1": {
+     "mean": 0.137,
+     "win": 52.4,
+     "day_mean": 0.118,
+     "t": 1.84
+    },
+    "c2": {
+     "mean": -0.063,
+     "win": 47.7,
+     "day_mean": -0.082,
+     "t": -1.27
+    },
+    "c3": {
+     "mean": -0.178,
+     "win": 44.3,
+     "day_mean": -0.196,
+     "t": -3.05
+    },
+    "cf": {
+     "mean": 0.365,
+     "win": 58.7,
+     "day_mean": 0.347,
+     "t": 5.36
+    },
+    "avg_win": 1.324,
+    "avg_loss": -1.331,
+    "worst1": -5.39
+   },
+   "by_year": {
+    "2018": [
+     806,
+     0.57,
+     -0.104
+    ],
+    "2019": [
+     381,
+     0.446,
+     -0.227
+    ],
+    "2020": [
+     449,
+     0.871,
+     0.195
+    ],
+    "2021": [
+     722,
+     0.902,
+     0.226
+    ],
+    "2022": [
+     693,
+     0.465,
+     -0.208
+    ],
+    "2023": [
+     373,
+     0.714,
+     0.039
+    ],
+    "2024": [
+     526,
+     0.728,
+     0.054
+    ]
+   },
+   "stuck_pct": 0.2
+  },
+  "B-R >0.7% 最多1": {
+   "dev": {
+    "n": 541,
+    "days": 541,
+    "gross": 0.718,
+    "gross_win": 68.0,
+    "c1": {
+     "mean": 0.244,
+     "win": 58.8,
+     "day_mean": 0.244,
+     "t": 2.9
+    },
+    "c2": {
+     "mean": 0.043,
+     "win": 53.2,
+     "day_mean": 0.043,
+     "t": 0.52
+    },
+    "c3": {
+     "mean": -0.071,
+     "win": 50.6,
+     "day_mean": -0.071,
+     "t": -0.84
+    },
+    "cf": {
+     "mean": 0.472,
+     "win": 65.6,
+     "day_mean": 0.472,
+     "t": 5.6
+    },
+    "avg_win": 1.34,
+    "avg_loss": -1.432,
+    "worst1": -6.57
+   },
+   "val": {
+    "n": 392,
+    "days": 392,
+    "gross": 0.715,
+    "gross_win": 63.5,
+    "c1": {
+     "mean": 0.241,
+     "win": 55.1,
+     "day_mean": 0.241,
+     "t": 2.48
+    },
+    "c2": {
+     "mean": 0.041,
+     "win": 50.3,
+     "day_mean": 0.041,
+     "t": 0.42
+    },
+    "c3": {
+     "mean": -0.073,
+     "win": 46.2,
+     "day_mean": -0.073,
+     "t": -0.75
+    },
+    "cf": {
+     "mean": 0.47,
+     "win": 59.7,
+     "day_mean": 0.47,
+     "t": 4.81
+    },
+    "avg_win": 1.384,
+    "avg_loss": -1.316,
+    "worst1": -4.506
+   },
+   "by_year": {
+    "2018": [
+     176,
+     0.744,
+     0.069
+    ],
+    "2019": [
+     102,
+     0.49,
+     -0.183
+    ],
+    "2020": [
+     102,
+     0.636,
+     -0.038
+    ],
+    "2021": [
+     161,
+     0.885,
+     0.21
+    ],
+    "2022": [
+     157,
+     0.723,
+     0.048
+    ],
+    "2023": [
+     104,
+     0.658,
+     -0.017
+    ],
+    "2024": [
+     131,
+     0.752,
+     0.077
+    ]
+   },
+   "stuck_pct": 0.21
+  },
+  "B-R >1.0% 最多5": {
+   "dev": {
+    "n": 616,
+    "days": 155,
+    "gross": 0.759,
+    "gross_win": 66.7,
+    "c1": {
+     "mean": 0.285,
+     "win": 59.1,
+     "day_mean": 0.302,
+     "t": 1.62
+    },
+    "c2": {
+     "mean": 0.084,
+     "win": 55.0,
+     "day_mean": 0.102,
+     "t": 0.54
+    },
+    "c3": {
+     "mean": -0.03,
+     "win": 52.6,
+     "day_mean": -0.013,
+     "t": -0.07
+    },
+    "cf": {
+     "mean": 0.514,
+     "win": 64.0,
+     "day_mean": 0.531,
+     "t": 2.83
+    },
+    "avg_win": 1.571,
+    "avg_loss": -1.735,
+    "worst1": -7.745
+   },
+   "val": {
+    "n": 416,
+    "days": 105,
+    "gross": 0.667,
+    "gross_win": 61.5,
+    "c1": {
+     "mean": 0.194,
+     "win": 52.9,
+     "day_mean": 0.247,
+     "t": 2.06
+    },
+    "c2": {
+     "mean": -0.007,
+     "win": 50.0,
+     "day_mean": 0.047,
+     "t": 0.39
+    },
+    "c3": {
+     "mean": -0.121,
+     "win": 47.6,
+     "day_mean": -0.067,
+     "t": -0.56
+    },
+    "cf": {
+     "mean": 0.422,
+     "win": 58.4,
+     "day_mean": 0.476,
+     "t": 3.95
+    },
+    "avg_win": 1.586,
+    "avg_loss": -1.6,
+    "worst1": -6.254
+   },
+   "by_year": {
+    "2018": [
+     254,
+     0.411,
+     -0.261
+    ],
+    "2019": [
+     113,
+     0.329,
+     -0.343
+    ],
+    "2020": [
+     99,
+     0.918,
+     0.242
+    ],
+    "2021": [
+     150,
+     1.568,
+     0.887
+    ],
+    "2022": [
+     291,
+     0.59,
+     -0.083
+    ],
+    "2023": [
+     36,
+     1.242,
+     0.564
+    ],
+    "2024": [
+     89,
+     0.686,
+     0.012
+    ]
+   },
+   "stuck_pct": 0.39
+  },
+  "B-R >1.0% 最多1": {
+   "dev": {
+    "n": 155,
+    "days": 155,
+    "gross": 0.956,
+    "gross_win": 69.7,
+    "c1": {
+     "mean": 0.48,
+     "win": 63.2,
+     "day_mean": 0.48,
+     "t": 2.34
+    },
+    "c2": {
+     "mean": 0.279,
+     "win": 58.1,
+     "day_mean": 0.279,
+     "t": 1.36
+    },
+    "c3": {
+     "mean": 0.165,
+     "win": 55.5,
+     "day_mean": 0.165,
+     "t": 0.81
+    },
+    "cf": {
+     "mean": 0.71,
+     "win": 67.7,
+     "day_mean": 0.71,
+     "t": 3.45
+    },
+    "avg_win": 1.63,
+    "avg_loss": -1.591,
+    "worst1": -6.947
+   },
+   "val": {
+    "n": 105,
+    "days": 105,
+    "gross": 0.927,
+    "gross_win": 63.8,
+    "c1": {
+     "mean": 0.452,
+     "win": 57.1,
+     "day_mean": 0.452,
+     "t": 2.74
+    },
+    "c2": {
+     "mean": 0.251,
+     "win": 55.2,
+     "day_mean": 0.251,
+     "t": 1.52
+    },
+    "c3": {
+     "mean": 0.137,
+     "win": 51.4,
+     "day_mean": 0.137,
+     "t": 0.83
+    },
+    "cf": {
+     "mean": 0.681,
+     "win": 61.0,
+     "day_mean": 0.681,
+     "t": 4.11
+    },
+    "avg_win": 1.591,
+    "avg_loss": -1.402,
+    "worst1": -4.388
+   },
+   "by_year": {
+    "2018": [
+     62,
+     0.764,
+     0.089
+    ],
+    "2019": [
+     28,
+     0.44,
+     -0.233
+    ],
+    "2020": [
+     24,
+     0.973,
+     0.297
+    ],
+    "2021": [
+     41,
+     1.588,
+     0.907
+    ],
+    "2022": [
+     72,
+     0.825,
+     0.149
+    ],
+    "2023": [
+     12,
+     1.895,
+     1.212
+    ],
+    "2024": [
+     21,
+     0.727,
+     0.053
+    ]
+   },
+   "stuck_pct": 0.38
+  },
+  "B-R >1.5% 最多5": {
+   "dev": {
+    "n": 54,
+    "days": 13,
+    "gross": -0.252,
+    "gross_win": 51.9,
+    "c1": {
+     "mean": -0.721,
+     "win": 50.0,
+     "day_mean": -0.996,
+     "t": null
+    },
+    "c2": {
+     "mean": -0.92,
+     "win": 46.3,
+     "day_mean": -1.194,
+     "t": null
+    },
+    "c3": {
+     "mean": -1.033,
+     "win": 44.4,
+     "day_mean": -1.307,
+     "t": null
+    },
+    "cf": {
+     "mean": -0.495,
+     "win": 51.9,
+     "day_mean": -0.771,
+     "t": null
+    },
+    "avg_win": 1.356,
+    "avg_loss": -2.881,
+    "worst1": -10.876
+   },
+   "val": {
+    "n": 58,
+    "days": 17,
+    "gross": 1.474,
+    "gross_win": 75.9,
+    "c1": {
+     "mean": 0.997,
+     "win": 69.0,
+     "day_mean": 1.084,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.795,
+     "win": 69.0,
+     "day_mean": 0.882,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.68,
+     "win": 63.8,
+     "day_mean": 0.767,
+     "t": null
+    },
+    "cf": {
+     "mean": 1.227,
+     "win": 72.4,
+     "day_mean": 1.315,
+     "t": null
+    },
+    "avg_win": 1.672,
+    "avg_loss": -1.154,
+    "worst1": -2.511
+   },
+   "by_year": {
+    "2018": [
+     27,
+     -0.689,
+     -1.354
+    ],
+    "2019": [
+     17,
+     0.148,
+     -0.523
+    ],
+    "2020": [
+     5,
+     1.491,
+     0.811
+    ],
+    "2021": [
+     5,
+     -0.991,
+     -1.654
+    ],
+    "2022": [
+     37,
+     1.3,
+     0.622
+    ],
+    "2024": [
+     21,
+     1.781,
+     1.1
+    ]
+   },
+   "stuck_pct": 0.89
+  },
+  "B-R >1.5% 最多1": {
+   "dev": {
+    "n": 13,
+    "days": 13,
+    "gross": -0.182,
+    "gross_win": 46.2,
+    "c1": {
+     "mean": -0.652,
+     "win": 46.2,
+     "day_mean": -0.652,
+     "t": null
+    },
+    "c2": {
+     "mean": -0.851,
+     "win": 46.2,
+     "day_mean": -0.851,
+     "t": null
+    },
+    "c3": {
+     "mean": -0.964,
+     "win": 46.2,
+     "day_mean": -0.964,
+     "t": null
+    },
+    "cf": {
+     "mean": -0.426,
+     "win": 46.2,
+     "day_mean": -0.426,
+     "t": null
+    },
+    "avg_win": 1.0,
+    "avg_loss": -2.437,
+    "worst1": -7.261
+   },
+   "val": {
+    "n": 17,
+    "days": 17,
+    "gross": 1.645,
+    "gross_win": 82.4,
+    "c1": {
+     "mean": 1.167,
+     "win": 76.5,
+     "day_mean": 1.167,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.964,
+     "win": 76.5,
+     "day_mean": 0.964,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.849,
+     "win": 70.6,
+     "day_mean": 0.849,
+     "t": null
+    },
+    "cf": {
+     "mean": 1.397,
+     "win": 82.4,
+     "day_mean": 1.397,
+     "t": null
+    },
+    "avg_win": 1.532,
+    "avg_loss": -0.882,
+    "worst1": -1.679
+   },
+   "by_year": {
+    "2018": [
+     6,
+     -0.783,
+     -1.448
+    ],
+    "2019": [
+     5,
+     0.146,
+     -0.524
+    ],
+    "2020": [
+     1,
+     1.596,
+     0.915
+    ],
+    "2021": [
+     1,
+     0.0,
+     -0.67
+    ],
+    "2022": [
+     12,
+     1.646,
+     0.965
+    ],
+    "2024": [
+     5,
+     1.643,
+     0.963
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "B-S >0.7% 最多5": {
+   "dev": {
+    "n": 3389,
+    "days": 820,
+    "gross": 0.884,
+    "gross_win": 71.1,
+    "c1": {
+     "mean": 0.409,
+     "win": 62.0,
+     "day_mean": 0.336,
+     "t": 6.54
+    },
+    "c2": {
+     "mean": 0.209,
+     "win": 56.7,
+     "day_mean": 0.135,
+     "t": 2.63
+    },
+    "c3": {
+     "mean": 0.094,
+     "win": 53.8,
+     "day_mean": 0.021,
+     "t": 0.4
+    },
+    "cf": {
+     "mean": 0.638,
+     "win": 68.3,
+     "day_mean": 0.564,
+     "t": 10.97
+    },
+    "avg_win": 1.33,
+    "avg_loss": -1.261,
+    "worst1": -5.273
+   },
+   "val": {
+    "n": 2404,
+    "days": 575,
+    "gross": 0.741,
+    "gross_win": 65.5,
+    "c1": {
+     "mean": 0.267,
+     "win": 57.2,
+     "day_mean": 0.267,
+     "t": 4.93
+    },
+    "c2": {
+     "mean": 0.066,
+     "win": 52.5,
+     "day_mean": 0.066,
+     "t": 1.22
+    },
+    "c3": {
+     "mean": -0.048,
+     "win": 49.6,
+     "day_mean": -0.048,
+     "t": -0.89
+    },
+    "cf": {
+     "mean": 0.495,
+     "win": 63.1,
+     "day_mean": 0.495,
+     "t": 9.14
+    },
+    "avg_win": 1.316,
+    "avg_loss": -1.318,
+    "worst1": -5.201
+   },
+   "by_year": {
+    "2018": [
+     827,
+     0.83,
+     0.155
+    ],
+    "2019": [
+     675,
+     0.684,
+     0.01
+    ],
+    "2020": [
+     873,
+     0.977,
+     0.3
+    ],
+    "2021": [
+     1014,
+     0.982,
+     0.306
+    ],
+    "2022": [
+     782,
+     0.674,
+     -0.0
+    ],
+    "2023": [
+     768,
+     0.765,
+     0.091
+    ],
+    "2024": [
+     854,
+     0.779,
+     0.104
+    ]
+   },
+   "stuck_pct": 0.09
+  },
+  "B-S >0.7% 最多1": {
+   "dev": {
+    "n": 820,
+    "days": 820,
+    "gross": 0.886,
+    "gross_win": 71.1,
+    "c1": {
+     "mean": 0.411,
+     "win": 61.6,
+     "day_mean": 0.411,
+     "t": 6.46
+    },
+    "c2": {
+     "mean": 0.21,
+     "win": 56.1,
+     "day_mean": 0.21,
+     "t": 3.31
+    },
+    "c3": {
+     "mean": 0.096,
+     "win": 52.9,
+     "day_mean": 0.096,
+     "t": 1.51
+    },
+    "cf": {
+     "mean": 0.64,
+     "win": 69.1,
+     "day_mean": 0.64,
+     "t": 10.03
+    },
+    "avg_win": 1.378,
+    "avg_loss": -1.282,
+    "worst1": -4.874
+   },
+   "val": {
+    "n": 575,
+    "days": 575,
+    "gross": 0.836,
+    "gross_win": 67.1,
+    "c1": {
+     "mean": 0.362,
+     "win": 59.5,
+     "day_mean": 0.362,
+     "t": 4.58
+    },
+    "c2": {
+     "mean": 0.161,
+     "win": 54.8,
+     "day_mean": 0.161,
+     "t": 2.04
+    },
+    "c3": {
+     "mean": 0.047,
+     "win": 51.3,
+     "day_mean": 0.047,
+     "t": 0.59
+    },
+    "cf": {
+     "mean": 0.591,
+     "win": 65.4,
+     "day_mean": 0.591,
+     "t": 7.46
+    },
+    "avg_win": 1.386,
+    "avg_loss": -1.324,
+    "worst1": -4.978
+   },
+   "by_year": {
+    "2018": [
+     206,
+     0.923,
+     0.247
+    ],
+    "2019": [
+     190,
+     0.651,
+     -0.023
+    ],
+    "2020": [
+     199,
+     0.931,
+     0.255
+    ],
+    "2021": [
+     225,
+     1.009,
+     0.333
+    ],
+    "2022": [
+     180,
+     0.687,
+     0.013
+    ],
+    "2023": [
+     189,
+     0.806,
+     0.131
+    ],
+    "2024": [
+     206,
+     0.994,
+     0.318
+    ]
+   },
+   "stuck_pct": 0.14
+  },
+  "B-S >1.0% 最多5": {
+   "dev": {
+    "n": 582,
+    "days": 229,
+    "gross": 1.236,
+    "gross_win": 76.1,
+    "c1": {
+     "mean": 0.76,
+     "win": 70.8,
+     "day_mean": 0.635,
+     "t": 4.97
+    },
+    "c2": {
+     "mean": 0.558,
+     "win": 65.6,
+     "day_mean": 0.433,
+     "t": 3.4
+    },
+    "c3": {
+     "mean": 0.443,
+     "win": 64.3,
+     "day_mean": 0.319,
+     "t": 2.5
+    },
+    "cf": {
+     "mean": 0.989,
+     "win": 73.9,
+     "day_mean": 0.864,
+     "t": 6.75
+    },
+    "avg_win": 1.671,
+    "avg_loss": -1.567,
+    "worst1": -6.629
+   },
+   "val": {
+    "n": 632,
+    "days": 218,
+    "gross": 1.088,
+    "gross_win": 72.6,
+    "c1": {
+     "mean": 0.612,
+     "win": 64.7,
+     "day_mean": 0.488,
+     "t": 4.89
+    },
+    "c2": {
+     "mean": 0.411,
+     "win": 60.9,
+     "day_mean": 0.287,
+     "t": 2.88
+    },
+    "c3": {
+     "mean": 0.296,
+     "win": 57.3,
+     "day_mean": 0.173,
+     "t": 1.74
+    },
+    "cf": {
+     "mean": 0.841,
+     "win": 70.6,
+     "day_mean": 0.717,
+     "t": 7.17
+    },
+    "avg_win": 1.561,
+    "avg_loss": -1.382,
+    "worst1": -4.791
+   },
+   "by_year": {
+    "2018": [
+     101,
+     1.049,
+     0.372
+    ],
+    "2019": [
+     18,
+     1.262,
+     0.583
+    ],
+    "2020": [
+     211,
+     0.997,
+     0.32
+    ],
+    "2021": [
+     252,
+     1.51,
+     0.83
+    ],
+    "2022": [
+     316,
+     0.969,
+     0.293
+    ],
+    "2023": [
+     114,
+     1.23,
+     0.552
+    ],
+    "2024": [
+     202,
+     1.192,
+     0.515
+    ]
+   },
+   "stuck_pct": 0.08
+  },
+  "B-S >1.0% 最多1": {
+   "dev": {
+    "n": 229,
+    "days": 229,
+    "gross": 1.178,
+    "gross_win": 75.5,
+    "c1": {
+     "mean": 0.702,
+     "win": 71.2,
+     "day_mean": 0.702,
+     "t": 4.87
+    },
+    "c2": {
+     "mean": 0.5,
+     "win": 64.6,
+     "day_mean": 0.5,
+     "t": 3.48
+    },
+    "c3": {
+     "mean": 0.386,
+     "win": 63.3,
+     "day_mean": 0.386,
+     "t": 2.68
+    },
+    "cf": {
+     "mean": 0.931,
+     "win": 74.7,
+     "day_mean": 0.931,
+     "t": 6.45
+    },
+    "avg_win": 1.644,
+    "avg_loss": -1.589,
+    "worst1": -5.624
+   },
+   "val": {
+    "n": 218,
+    "days": 218,
+    "gross": 1.034,
+    "gross_win": 73.9,
+    "c1": {
+     "mean": 0.559,
+     "win": 65.1,
+     "day_mean": 0.559,
+     "t": 4.03
+    },
+    "c2": {
+     "mean": 0.357,
+     "win": 61.5,
+     "day_mean": 0.357,
+     "t": 2.59
+    },
+    "c3": {
+     "mean": 0.243,
+     "win": 57.3,
+     "day_mean": 0.243,
+     "t": 1.76
+    },
+    "cf": {
+     "mean": 0.788,
+     "win": 71.1,
+     "day_mean": 0.788,
+     "t": 5.68
+    },
+    "avg_win": 1.483,
+    "avg_loss": -1.439,
+    "worst1": -4.737
+   },
+   "by_year": {
+    "2018": [
+     44,
+     0.794,
+     0.119
+    ],
+    "2019": [
+     14,
+     1.074,
+     0.397
+    ],
+    "2020": [
+     79,
+     1.06,
+     0.383
+    ],
+    "2021": [
+     92,
+     1.479,
+     0.799
+    ],
+    "2022": [
+     102,
+     0.893,
+     0.218
+    ],
+    "2023": [
+     49,
+     1.05,
+     0.374
+    ],
+    "2024": [
+     67,
+     1.236,
+     0.558
+    ]
+   },
+   "stuck_pct": 0.22
+  },
+  "B-S >1.5% 最多5": {
+   "val": {
+    "n": 30,
+    "days": 13,
+    "gross": 0.71,
+    "gross_win": 73.3,
+    "c1": {
+     "mean": 0.236,
+     "win": 63.3,
+     "day_mean": 0.828,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.035,
+     "win": 63.3,
+     "day_mean": 0.626,
+     "t": null
+    },
+    "c3": {
+     "mean": -0.079,
+     "win": 60.0,
+     "day_mean": 0.511,
+     "t": null
+    },
+    "cf": {
+     "mean": 0.465,
+     "win": 70.0,
+     "day_mean": 1.058,
+     "t": null
+    },
+    "avg_win": 2.037,
+    "avg_loss": -3.422,
+    "worst1": -9.2
+   },
+   "by_year": {
+    "2022": [
+     15,
+     0.94,
+     0.264
+    ],
+    "2024": [
+     15,
+     0.48,
+     -0.193
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "B-S >1.5% 最多1": {
+   "val": {
+    "n": 13,
+    "days": 13,
+    "gross": 1.565,
+    "gross_win": 84.6,
+    "c1": {
+     "mean": 1.087,
+     "win": 76.9,
+     "day_mean": 1.087,
+     "t": null
+    },
+    "c2": {
+     "mean": 0.884,
+     "win": 76.9,
+     "day_mean": 0.884,
+     "t": null
+    },
+    "c3": {
+     "mean": 0.769,
+     "win": 69.2,
+     "day_mean": 0.769,
+     "t": null
+    },
+    "cf": {
+     "mean": 1.317,
+     "win": 84.6,
+     "day_mean": 1.317,
+     "t": null
+    },
+    "avg_win": 1.985,
+    "avg_loss": -2.783,
+    "worst1": -4.585
+   },
+   "by_year": {
+    "2022": [
+     8,
+     1.058,
+     0.381
+    ],
+    "2024": [
+     5,
+     2.376,
+     1.69
+    ]
+   },
+   "stuck_pct": 0.0
+  },
+  "A-R 每天第1名": {
+   "dev": {
+    "n": 978,
+    "days": 978,
+    "gross": 0.614,
+    "gross_win": 64.2,
+    "c1": {
+     "mean": 0.14,
+     "win": 55.8,
+     "day_mean": 0.14,
+     "t": 2.05
+    },
+    "c2": {
+     "mean": -0.06,
+     "win": 49.4,
+     "day_mean": -0.06,
+     "t": -0.88
+    },
+    "c3": {
+     "mean": -0.174,
+     "win": 47.1,
+     "day_mean": -0.174,
+     "t": -2.55
+    },
+    "cf": {
+     "mean": 0.369,
+     "win": 61.5,
+     "day_mean": 0.369,
+     "t": 5.36
+    },
+    "avg_win": 1.314,
+    "avg_loss": -1.401,
+    "worst1": -6.042
+   },
+   "val": {
+    "n": 726,
+    "days": 726,
+    "gross": 0.55,
+    "gross_win": 62.5,
+    "c1": {
+     "mean": 0.076,
+     "win": 53.4,
+     "day_mean": 0.076,
+     "t": 1.31
+    },
+    "c2": {
+     "mean": -0.124,
+     "win": 47.8,
+     "day_mean": -0.124,
+     "t": -2.14
+    },
+    "c3": {
+     "mean": -0.238,
+     "win": 42.7,
+     "day_mean": -0.238,
+     "t": -4.11
+    },
+    "cf": {
+     "mean": 0.304,
+     "win": 59.9,
+     "day_mean": 0.304,
+     "t": 5.23
+    },
+    "avg_win": 1.065,
+    "avg_loss": -1.212,
+    "worst1": -4.236
+   },
+   "by_year": {
+    "2018": [
+     247,
+     0.571,
+     -0.103
+    ],
+    "2019": [
+     242,
+     0.598,
+     -0.075
+    ],
+    "2020": [
+     245,
+     0.831,
+     0.156
+    ],
+    "2021": [
+     244,
+     0.455,
+     -0.218
+    ],
+    "2022": [
+     246,
+     0.452,
+     -0.221
+    ],
+    "2023": [
+     239,
+     0.635,
+     -0.039
+    ],
+    "2024": [
+     241,
+     0.564,
+     -0.109
+    ]
+   },
+   "stuck_pct": 0.23
+  },
+  "A-S 每天第1名": {
+   "dev": {
+    "n": 978,
+    "days": 978,
+    "gross": 0.738,
+    "gross_win": 66.8,
+    "c1": {
+     "mean": 0.264,
+     "win": 58.1,
+     "day_mean": 0.264,
+     "t": 4.6
+    },
+    "c2": {
+     "mean": 0.063,
+     "win": 51.4,
+     "day_mean": 0.063,
+     "t": 1.1
+    },
+    "c3": {
+     "mean": -0.051,
+     "win": 49.6,
+     "day_mean": -0.051,
+     "t": -0.89
+    },
+    "cf": {
+     "mean": 0.492,
+     "win": 63.5,
+     "day_mean": 0.492,
+     "t": 8.56
+    },
+    "avg_win": 1.288,
+    "avg_loss": -1.234,
+    "worst1": -5.223
+   },
+   "val": {
+    "n": 726,
+    "days": 726,
+    "gross": 0.564,
+    "gross_win": 62.4,
+    "c1": {
+     "mean": 0.091,
+     "win": 54.3,
+     "day_mean": 0.091,
+     "t": 1.43
+    },
+    "c2": {
+     "mean": -0.109,
+     "win": 49.6,
+     "day_mean": -0.109,
+     "t": -1.72
+    },
+    "c3": {
+     "mean": -0.223,
+     "win": 45.7,
+     "day_mean": -0.223,
+     "t": -3.52
+    },
+    "cf": {
+     "mean": 0.319,
+     "win": 59.5,
+     "day_mean": 0.319,
+     "t": 5.01
+    },
+    "avg_win": 1.245,
+    "avg_loss": -1.441,
+    "worst1": -5.493
+   },
+   "by_year": {
+    "2018": [
+     247,
+     0.611,
+     -0.063
+    ],
+    "2019": [
+     242,
+     0.633,
+     -0.041
+    ],
+    "2020": [
+     245,
+     0.993,
+     0.317
+    ],
+    "2021": [
+     244,
+     0.714,
+     0.039
+    ],
+    "2022": [
+     246,
+     0.43,
+     -0.243
+    ],
+    "2023": [
+     239,
+     0.645,
+     -0.029
+    ],
+    "2024": [
+     241,
+     0.622,
+     -0.052
+    ]
+   },
+   "stuck_pct": 0.06
+  },
+  "B-R 每天第1名": {
+   "dev": {
+    "n": 978,
+    "days": 978,
+    "gross": 0.675,
+    "gross_win": 67.0,
+    "c1": {
+     "mean": 0.201,
+     "win": 57.0,
+     "day_mean": 0.201,
+     "t": 3.1
+    },
+    "c2": {
+     "mean": 0.001,
+     "win": 50.7,
+     "day_mean": 0.001,
+     "t": 0.01
+    },
+    "c3": {
+     "mean": -0.113,
+     "win": 47.9,
+     "day_mean": -0.113,
+     "t": -1.75
+    },
+    "cf": {
+     "mean": 0.43,
+     "win": 64.3,
+     "day_mean": 0.43,
+     "t": 6.6
+    },
+    "avg_win": 1.316,
+    "avg_loss": -1.353,
+    "worst1": -6.553
+   },
+   "val": {
+    "n": 726,
+    "days": 726,
+    "gross": 0.663,
+    "gross_win": 64.5,
+    "c1": {
+     "mean": 0.19,
+     "win": 55.5,
+     "day_mean": 0.19,
+     "t": 2.76
+    },
+    "c2": {
+     "mean": -0.011,
+     "win": 50.7,
+     "day_mean": -0.011,
+     "t": -0.16
+    },
+    "c3": {
+     "mean": -0.125,
+     "win": 46.3,
+     "day_mean": -0.125,
+     "t": -1.82
+    },
+    "cf": {
+     "mean": 0.418,
+     "win": 61.0,
+     "day_mean": 0.418,
+     "t": 6.06
+    },
+    "avg_win": 1.211,
+    "avg_loss": -1.267,
+    "worst1": -4.943
+   },
+   "by_year": {
+    "2018": [
+     247,
+     0.776,
+     0.101
+    ],
+    "2019": [
+     242,
+     0.428,
+     -0.245
+    ],
+    "2020": [
+     245,
+     0.604,
+     -0.07
+    ],
+    "2021": [
+     244,
+     0.89,
+     0.214
+    ],
+    "2022": [
+     246,
+     0.7,
+     0.026
+    ],
+    "2023": [
+     239,
+     0.61,
+     -0.064
+    ],
+    "2024": [
+     241,
+     0.678,
+     0.004
+    ]
+   },
+   "stuck_pct": 0.18
+  },
+  "B-S 每天第1名": {
+   "dev": {
+    "n": 978,
+    "days": 978,
+    "gross": 0.814,
+    "gross_win": 69.6,
+    "c1": {
+     "mean": 0.339,
+     "win": 60.5,
+     "day_mean": 0.339,
+     "t": 5.86
+    },
+    "c2": {
+     "mean": 0.138,
+     "win": 55.0,
+     "day_mean": 0.138,
+     "t": 2.4
+    },
+    "c3": {
+     "mean": 0.024,
+     "win": 51.7,
+     "day_mean": 0.024,
+     "t": 0.42
+    },
+    "cf": {
+     "mean": 0.568,
+     "win": 67.6,
+     "day_mean": 0.568,
+     "t": 9.79
+    },
+    "avg_win": 1.354,
+    "avg_loss": -1.348,
+    "worst1": -5.665
+   },
+   "val": {
+    "n": 726,
+    "days": 726,
+    "gross": 0.791,
+    "gross_win": 66.5,
+    "c1": {
+     "mean": 0.317,
+     "win": 58.3,
+     "day_mean": 0.317,
+     "t": 4.84
+    },
+    "c2": {
+     "mean": 0.116,
+     "win": 53.2,
+     "day_mean": 0.116,
+     "t": 1.78
+    },
+    "c3": {
+     "mean": 0.002,
+     "win": 50.0,
+     "day_mean": 0.002,
+     "t": 0.03
+    },
+    "cf": {
+     "mean": 0.546,
+     "win": 64.6,
+     "day_mean": 0.546,
+     "t": 8.3
+    },
+    "avg_win": 1.354,
+    "avg_loss": -1.289,
+    "worst1": -4.735
+   },
+   "by_year": {
+    "2018": [
+     247,
+     0.824,
+     0.148
+    ],
+    "2019": [
+     242,
+     0.626,
+     -0.048
+    ],
+    "2020": [
+     245,
+     0.857,
+     0.182
+    ],
+    "2021": [
+     244,
+     0.945,
+     0.269
+    ],
+    "2022": [
+     246,
+     0.736,
+     0.062
+    ],
+    "2023": [
+     239,
+     0.733,
+     0.059
+    ],
+    "2024": [
+     241,
+     0.905,
+     0.229
+    ]
+   },
+   "stuck_pct": 0.18
+  },
+  "A-R >0.7% 最多5 均額≥3億": {
+   "dev": {
+    "n": 2058,
+    "days": 500,
+    "gross": 0.68,
+    "gross_win": 67.4,
+    "c1": {
+     "mean": 0.207,
+     "win": 59.1,
+     "day_mean": 0.219,
+     "t": 3.07
+    },
+    "c2": {
+     "mean": 0.006,
+     "win": 53.5,
+     "day_mean": 0.018,
+     "t": 0.26
+    },
+    "c3": {
+     "mean": -0.108,
+     "win": 50.5,
+     "day_mean": -0.096,
+     "t": -1.35
+    },
+    "cf": {
+     "mean": 0.435,
+     "win": 64.7,
+     "day_mean": 0.447,
+     "t": 6.26
+    },
+    "avg_win": 1.28,
+    "avg_loss": -1.459,
+    "worst1": -6.624
+   },
+   "val": {
+    "n": 924,
+    "days": 228,
+    "gross": 0.426,
+    "gross_win": 61.0,
+    "c1": {
+     "mean": -0.047,
+     "win": 52.2,
+     "day_mean": -0.035,
+     "t": -0.39
+    },
+    "c2": {
+     "mean": -0.247,
+     "win": 45.2,
+     "day_mean": -0.235,
+     "t": -2.67
+    },
+    "c3": {
+     "mean": -0.36,
+     "win": 41.2,
+     "day_mean": -0.348,
+     "t": -3.97
+    },
+    "cf": {
+     "mean": 0.181,
+     "win": 58.0,
+     "day_mean": 0.193,
+     "t": 2.19
+    },
+    "avg_win": 1.163,
+    "avg_loss": -1.411,
+    "worst1": -5.797
+   },
+   "by_year": {
+    "2018": [
+     667,
+     0.777,
+     0.102
+    ],
+    "2019": [
+     357,
+     0.477,
+     -0.196
+    ],
+    "2020": [
+     461,
+     0.718,
+     0.044
+    ],
+    "2021": [
+     573,
+     0.664,
+     -0.01
+    ],
+    "2022": [
+     434,
+     0.378,
+     -0.295
+    ],
+    "2023": [
+     176,
+     0.523,
+     -0.15
+    ],
+    "2024": [
+     314,
+     0.438,
+     -0.234
+    ]
+   },
+   "stuck_pct": 0.17
+  },
+  "A-R >0.7% 最多5 均額≥10億": {
+   "dev": {
+    "n": 1627,
+    "days": 406,
+    "gross": 0.711,
+    "gross_win": 68.0,
+    "c1": {
+     "mean": 0.237,
+     "win": 58.4,
+     "day_mean": 0.263,
+     "t": 3.16
+    },
+    "c2": {
+     "mean": 0.036,
+     "win": 53.8,
+     "day_mean": 0.062,
+     "t": 0.75
+    },
+    "c3": {
+     "mean": -0.078,
+     "win": 51.6,
+     "day_mean": -0.052,
+     "t": -0.62
+    },
+    "cf": {
+     "mean": 0.466,
+     "win": 65.5,
+     "day_mean": 0.492,
+     "t": 5.9
+    },
+    "avg_win": 1.394,
+    "avg_loss": -1.543,
+    "worst1": -6.679
+   },
+   "val": {
+    "n": 749,
+    "days": 192,
+    "gross": 0.527,
+    "gross_win": 63.3,
+    "c1": {
+     "mean": 0.054,
+     "win": 55.4,
+     "day_mean": 0.031,
+     "t": 0.3
+    },
+    "c2": {
+     "mean": -0.146,
+     "win": 48.9,
+     "day_mean": -0.169,
+     "t": -1.65
+    },
+    "c3": {
+     "mean": -0.26,
+     "win": 45.5,
+     "day_mean": -0.283,
+     "t": -2.77
+    },
+    "cf": {
+     "mean": 0.282,
+     "win": 60.3,
+     "day_mean": 0.259,
+     "t": 2.53
+    },
+    "avg_win": 1.209,
+    "avg_loss": -1.441,
+    "worst1": -6.069
+   },
+   "by_year": {
+    "2018": [
+     538,
+     0.777,
+     0.102
+    ],
+    "2019": [
+     213,
+     0.26,
+     -0.411
+    ],
+    "2020": [
+     350,
+     0.852,
+     0.177
+    ],
+    "2021": [
+     526,
+     0.732,
+     0.057
+    ],
+    "2022": [
+     322,
+     0.544,
+     -0.13
+    ],
+    "2023": [
+     137,
+     0.498,
+     -0.175
+    ],
+    "2024": [
+     290,
+     0.522,
+     -0.151
+    ]
+   },
+   "stuck_pct": 0.34
+  },
+  "B-R >0.7% 最多5 均額≥3億": {
+   "dev": {
+    "n": 2170,
+    "days": 506,
+    "gross": 0.774,
+    "gross_win": 68.1,
+    "c1": {
+     "mean": 0.3,
+     "win": 59.2,
+     "day_mean": 0.319,
+     "t": 4.15
+    },
+    "c2": {
+     "mean": 0.099,
+     "win": 54.5,
+     "day_mean": 0.118,
+     "t": 1.54
+    },
+    "c3": {
+     "mean": -0.015,
+     "win": 51.1,
+     "day_mean": 0.004,
+     "t": 0.05
+    },
+    "cf": {
+     "mean": 0.529,
+     "win": 65.3,
+     "day_mean": 0.548,
+     "t": 7.12
+    },
+    "avg_win": 1.356,
+    "avg_loss": -1.407,
+    "worst1": -6.575
+   },
+   "val": {
+    "n": 1466,
+    "days": 369,
+    "gross": 0.621,
+    "gross_win": 63.0,
+    "c1": {
+     "mean": 0.148,
+     "win": 53.8,
+     "day_mean": 0.155,
+     "t": 2.27
+    },
+    "c2": {
+     "mean": -0.053,
+     "win": 48.8,
+     "day_mean": -0.046,
+     "t": -0.67
+    },
+    "c3": {
+     "mean": -0.167,
+     "win": 45.6,
+     "day_mean": -0.16,
+     "t": -2.35
+    },
+    "cf": {
+     "mean": 0.376,
+     "win": 60.4,
+     "day_mean": 0.383,
+     "t": 5.61
+    },
+    "avg_win": 1.285,
+    "avg_loss": -1.33,
+    "worst1": -5.355
+   },
+   "by_year": {
+    "2018": [
+     730,
+     0.671,
+     -0.004
+    ],
+    "2019": [
+     324,
+     0.456,
+     -0.217
+    ],
+    "2020": [
+     420,
+     0.918,
+     0.242
+    ],
+    "2021": [
+     696,
+     0.945,
+     0.268
+    ],
+    "2022": [
+     646,
+     0.467,
+     -0.206
+    ],
+    "2023": [
+     340,
+     0.794,
+     0.119
+    ],
+    "2024": [
+     480,
+     0.707,
+     0.033
+    ]
+   },
+   "stuck_pct": 0.22
+  },
+  "B-R >0.7% 最多5 均額≥10億": {
+   "dev": {
+    "n": 1781,
+    "days": 440,
+    "gross": 0.754,
+    "gross_win": 68.1,
+    "c1": {
+     "mean": 0.28,
+     "win": 60.1,
+     "day_mean": 0.278,
+     "t": 3.13
+    },
+    "c2": {
+     "mean": 0.08,
+     "win": 55.2,
+     "day_mean": 0.077,
+     "t": 0.87
+    },
+    "c3": {
+     "mean": -0.035,
+     "win": 52.9,
+     "day_mean": -0.037,
+     "t": -0.42
+    },
+    "cf": {
+     "mean": 0.509,
+     "win": 66.0,
+     "day_mean": 0.506,
+     "t": 5.69
+    },
+    "avg_win": 1.415,
+    "avg_loss": -1.57,
+    "worst1": -6.717
+   },
+   "val": {
+    "n": 1194,
+    "days": 312,
+    "gross": 0.652,
+    "gross_win": 63.7,
+    "c1": {
+     "mean": 0.178,
+     "win": 54.9,
+     "day_mean": 0.163,
+     "t": 2.2
+    },
+    "c2": {
+     "mean": -0.022,
+     "win": 49.5,
+     "day_mean": -0.037,
+     "t": -0.5
+    },
+    "c3": {
+     "mean": -0.136,
+     "win": 46.2,
+     "day_mean": -0.151,
+     "t": -2.04
+    },
+    "cf": {
+     "mean": 0.407,
+     "win": 61.0,
+     "day_mean": 0.392,
+     "t": 5.26
+    },
+    "avg_win": 1.237,
+    "avg_loss": -1.256,
+    "worst1": -4.62
+   },
+   "by_year": {
+    "2018": [
+     605,
+     0.524,
+     -0.149
+    ],
+    "2019": [
+     202,
+     0.331,
+     -0.341
+    ],
+    "2020": [
+     320,
+     0.998,
+     0.322
+    ],
+    "2021": [
+     654,
+     0.978,
+     0.302
+    ],
+    "2022": [
+     544,
+     0.478,
+     -0.195
+    ],
+    "2023": [
+     261,
+     0.901,
+     0.225
+    ],
+    "2024": [
+     389,
+     0.728,
+     0.053
+    ]
+   },
+   "stuck_pct": 0.13
+  },
+  "A-L 線性 >0.7% 最多5": {
+   "dev": {
+    "n": 3539,
+    "days": 851,
+    "gross": 0.677,
+    "gross_win": 64.2,
+    "c1": {
+     "mean": 0.204,
+     "win": 55.3,
+     "day_mean": 0.148,
+     "t": 2.66
+    },
+    "c2": {
+     "mean": 0.003,
+     "win": 50.9,
+     "day_mean": -0.052,
+     "t": -0.94
+    },
+    "c3": {
+     "mean": -0.111,
+     "win": 47.8,
+     "day_mean": -0.166,
+     "t": -2.99
+    },
+    "cf": {
+     "mean": 0.432,
+     "win": 61.3,
+     "day_mean": 0.377,
+     "t": 6.75
+    },
+    "avg_win": 1.471,
+    "avg_loss": -1.521,
+    "worst1": -7.113
+   },
+   "val": {
+    "n": 2550,
+    "days": 626,
+    "gross": 0.486,
+    "gross_win": 60.7,
+    "c1": {
+     "mean": 0.013,
+     "win": 50.7,
+     "day_mean": -0.034,
+     "t": -0.6
+    },
+    "c2": {
+     "mean": -0.187,
+     "win": 45.3,
+     "day_mean": -0.234,
+     "t": -4.17
+    },
+    "c3": {
+     "mean": -0.301,
+     "win": 42.1,
+     "day_mean": -0.348,
+     "t": -6.21
+    },
+    "cf": {
+     "mean": 0.241,
+     "win": 57.5,
+     "day_mean": 0.194,
+     "t": 3.44
+    },
+    "avg_win": 1.259,
+    "avg_loss": -1.382,
+    "worst1": -5.617
+   },
+   "by_year": {
+    "2018": [
+     906,
+     0.646,
+     -0.028
+    ],
+    "2019": [
+     535,
+     0.545,
+     -0.129
+    ],
+    "2020": [
+     983,
+     0.774,
+     0.099
+    ],
+    "2021": [
+     1115,
+     0.681,
+     0.007
+    ],
+    "2022": [
+     859,
+     0.436,
+     -0.236
+    ],
+    "2023": [
+     765,
+     0.57,
+     -0.103
+    ],
+    "2024": [
+     926,
+     0.463,
+     -0.21
+    ]
+   },
+   "stuck_pct": 0.28
+  },
+  "B-L 線性 >0.7% 最多5": {
+   "dev": {
+    "n": 3977,
+    "days": 902,
+    "gross": 0.652,
+    "gross_win": 64.5,
+    "c1": {
+     "mean": 0.178,
+     "win": 54.8,
+     "day_mean": 0.164,
+     "t": 3.53
+    },
+    "c2": {
+     "mean": -0.023,
+     "win": 49.5,
+     "day_mean": -0.036,
+     "t": -0.78
+    },
+    "c3": {
+     "mean": -0.137,
+     "win": 46.2,
+     "day_mean": -0.15,
+     "t": -3.24
+    },
+    "cf": {
+     "mean": 0.406,
+     "win": 61.6,
+     "day_mean": 0.392,
+     "t": 8.42
+    },
+    "avg_win": 1.314,
+    "avg_loss": -1.333,
+    "worst1": -6.028
+   },
+   "val": {
+    "n": 3014,
+    "days": 674,
+    "gross": 0.572,
+    "gross_win": 63.5,
+    "c1": {
+     "mean": 0.099,
+     "win": 52.4,
+     "day_mean": 0.1,
+     "t": 2.41
+    },
+    "c2": {
+     "mean": -0.102,
+     "win": 46.8,
+     "day_mean": -0.101,
+     "t": -2.45
+    },
+    "c3": {
+     "mean": -0.216,
+     "win": 43.5,
+     "day_mean": -0.215,
+     "t": -5.23
+    },
+    "cf": {
+     "mean": 0.327,
+     "win": 59.7,
+     "day_mean": 0.328,
+     "t": 7.93
+    },
+    "avg_win": 1.141,
+    "avg_loss": -1.195,
+    "worst1": -4.435
+   },
+   "by_year": {
+    "2018": [
+     984,
+     0.614,
+     -0.06
+    ],
+    "2019": [
+     852,
+     0.504,
+     -0.17
+    ],
+    "2020": [
+     1035,
+     0.721,
+     0.046
+    ],
+    "2021": [
+     1106,
+     0.735,
+     0.06
+    ],
+    "2022": [
+     948,
+     0.516,
+     -0.157
+    ],
+    "2023": [
+     1029,
+     0.606,
+     -0.068
+    ],
+    "2024": [
+     1037,
+     0.59,
+     -0.084
+    ]
+   },
+   "stuck_pct": 0.1
+  },
+  "A-R >0.7% 最多5 晚一天": {
+   "dev": {
+    "n": 2148,
+    "days": 525,
+    "gross": 0.588,
+    "gross_win": 63.9,
+    "c1": {
+     "mean": 0.115,
+     "win": 54.7,
+     "day_mean": 0.155,
+     "t": 2.59
+    },
+    "c2": {
+     "mean": -0.085,
+     "win": 48.8,
+     "day_mean": -0.046,
+     "t": -0.77
+    },
+    "c3": {
+     "mean": -0.199,
+     "win": 45.6,
+     "day_mean": -0.16,
+     "t": -2.68
+    },
+    "cf": {
+     "mean": 0.343,
+     "win": 61.4,
+     "day_mean": 0.383,
+     "t": 6.39
+    },
+    "avg_win": 1.211,
+    "avg_loss": -1.32,
+    "worst1": -5.463
+   },
+   "val": {
+    "n": 956,
+    "days": 237,
+    "gross": 0.6,
+    "gross_win": 62.4,
+    "c1": {
+     "mean": 0.126,
+     "win": 51.6,
+     "day_mean": 0.113,
+     "t": 1.39
+    },
+    "c2": {
+     "mean": -0.074,
+     "win": 46.9,
+     "day_mean": -0.087,
+     "t": -1.07
+    },
+    "c3": {
+     "mean": -0.188,
+     "win": 42.4,
+     "day_mean": -0.201,
+     "t": -2.48
+    },
+    "cf": {
+     "mean": 0.355,
+     "win": 58.5,
+     "day_mean": 0.341,
+     "t": 4.18
+    },
+    "avg_win": 1.268,
+    "avg_loss": -1.258,
+    "worst1": -5.229
+   },
+   "by_year": {
+    "2018": [
+     713,
+     0.559,
+     -0.115
+    ],
+    "2019": [
+     397,
+     0.44,
+     -0.233
+    ],
+    "2020": [
+     475,
+     0.583,
+     -0.09
+    ],
+    "2021": [
+     563,
+     0.735,
+     0.06
+    ],
+    "2022": [
+     470,
+     0.584,
+     -0.089
+    ],
+    "2023": [
+     182,
+     0.637,
+     -0.037
+    ],
+    "2024": [
+     304,
+     0.601,
+     -0.073
+    ]
+   },
+   "stuck_pct": 0.13
+  },
+  "A-S >0.7% 最多5 晚一天": {
+   "dev": {
+    "n": 2881,
+    "days": 737,
+    "gross": 0.63,
+    "gross_win": 65.3,
+    "c1": {
+     "mean": 0.156,
+     "win": 55.8,
+     "day_mean": 0.141,
+     "t": 2.73
+    },
+    "c2": {
+     "mean": -0.044,
+     "win": 50.5,
+     "day_mean": -0.06,
+     "t": -1.16
+    },
+    "c3": {
+     "mean": -0.158,
+     "win": 47.1,
+     "day_mean": -0.174,
+     "t": -3.38
+    },
+    "cf": {
+     "mean": 0.385,
+     "win": 62.4,
+     "day_mean": 0.369,
+     "t": 7.14
+    },
+    "avg_win": 1.213,
+    "avg_loss": -1.327,
+    "worst1": -5.522
+   },
+   "val": {
+    "n": 1725,
+    "days": 463,
+    "gross": 0.468,
+    "gross_win": 60.6,
+    "c1": {
+     "mean": -0.005,
+     "win": 49.9,
+     "day_mean": 0.05,
+     "t": 0.73
+    },
+    "c2": {
+     "mean": -0.205,
+     "win": 44.6,
+     "day_mean": -0.151,
+     "t": -2.21
+    },
+    "c3": {
+     "mean": -0.319,
+     "win": 41.4,
+     "day_mean": -0.264,
+     "t": -3.88
+    },
+    "cf": {
+     "mean": 0.223,
+     "win": 57.2,
+     "day_mean": 0.278,
+     "t": 4.05
+    },
+    "avg_win": 1.236,
+    "avg_loss": -1.366,
+    "worst1": -5.615
+   },
+   "by_year": {
+    "2018": [
+     696,
+     0.635,
+     -0.039
+    ],
+    "2019": [
+     489,
+     0.437,
+     -0.236
+    ],
+    "2020": [
+     835,
+     0.689,
+     0.015
+    ],
+    "2021": [
+     861,
+     0.678,
+     0.003
+    ],
+    "2022": [
+     595,
+     0.308,
+     -0.364
+    ],
+    "2023": [
+     581,
+     0.601,
+     -0.073
+    ],
+    "2024": [
+     549,
+     0.502,
+     -0.171
+    ]
+   },
+   "stuck_pct": 0.26
+  },
+  "B-R >0.7% 最多5 晚一天": {
+   "dev": {
+    "n": 2219,
+    "days": 539,
+    "gross": 0.59,
+    "gross_win": 64.6,
+    "c1": {
+     "mean": 0.117,
+     "win": 55.2,
+     "day_mean": 0.112,
+     "t": 1.71
+    },
+    "c2": {
+     "mean": -0.083,
+     "win": 50.0,
+     "day_mean": -0.088,
+     "t": -1.35
+    },
+    "c3": {
+     "mean": -0.197,
+     "win": 47.3,
+     "day_mean": -0.202,
+     "t": -3.1
+    },
+    "cf": {
+     "mean": 0.345,
+     "win": 61.5,
+     "day_mean": 0.34,
+     "t": 5.18
+    },
+    "avg_win": 1.309,
+    "avg_loss": -1.477,
+    "worst1": -6.91
+   },
+   "val": {
+    "n": 1474,
+    "days": 389,
+    "gross": 0.444,
+    "gross_win": 58.9,
+    "c1": {
+     "mean": -0.028,
+     "win": 50.1,
+     "day_mean": -0.086,
+     "t": -1.2
+    },
+    "c2": {
+     "mean": -0.228,
+     "win": 45.0,
+     "day_mean": -0.285,
+     "t": -4.02
+    },
+    "c3": {
+     "mean": -0.342,
+     "win": 41.8,
+     "day_mean": -0.399,
+     "t": -5.62
+    },
+    "cf": {
+     "mean": 0.2,
+     "win": 55.7,
+     "day_mean": 0.142,
+     "t": 1.99
+    },
+    "avg_win": 1.21,
+    "avg_loss": -1.408,
+    "worst1": -5.505
+   },
+   "by_year": {
+    "2018": [
+     771,
+     0.527,
+     -0.146
+    ],
+    "2019": [
+     363,
+     0.555,
+     -0.118
+    ],
+    "2020": [
+     424,
+     0.717,
+     0.043
+    ],
+    "2021": [
+     661,
+     0.602,
+     -0.071
+    ],
+    "2022": [
+     659,
+     0.417,
+     -0.256
+    ],
+    "2023": [
+     343,
+     0.439,
+     -0.234
+    ],
+    "2024": [
+     472,
+     0.487,
+     -0.186
+    ]
+   },
+   "stuck_pct": 0.22
+  },
+  "B-S >0.7% 最多5 晚一天": {
+   "dev": {
+    "n": 3195,
+    "days": 814,
+    "gross": 0.533,
+    "gross_win": 62.2,
+    "c1": {
+     "mean": 0.06,
+     "win": 53.7,
+     "day_mean": 0.029,
+     "t": 0.57
+    },
+    "c2": {
+     "mean": -0.14,
+     "win": 48.3,
+     "day_mean": -0.172,
+     "t": -3.42
+    },
+    "c3": {
+     "mean": -0.254,
+     "win": 45.1,
+     "day_mean": -0.286,
+     "t": -5.7
+    },
+    "cf": {
+     "mean": 0.288,
+     "win": 59.4,
+     "day_mean": 0.257,
+     "t": 5.09
+    },
+    "avg_win": 1.222,
+    "avg_loss": -1.415,
+    "worst1": -6.404
+   },
+   "val": {
+    "n": 2214,
+    "days": 569,
+    "gross": 0.427,
+    "gross_win": 56.9,
+    "c1": {
+     "mean": -0.045,
+     "win": 48.4,
+     "day_mean": -0.022,
+     "t": -0.39
+    },
+    "c2": {
+     "mean": -0.245,
+     "win": 42.5,
+     "day_mean": -0.222,
+     "t": -3.94
+    },
+    "c3": {
+     "mean": -0.359,
+     "win": 39.2,
+     "day_mean": -0.336,
+     "t": -5.96
+    },
+    "cf": {
+     "mean": 0.183,
+     "win": 54.2,
+     "day_mean": 0.206,
+     "t": 3.63
+    },
+    "avg_win": 1.248,
+    "avg_loss": -1.347,
+    "worst1": -5.162
+   },
+   "by_year": {
+    "2018": [
+     784,
+     0.459,
+     -0.214
+    ],
+    "2019": [
+     653,
+     0.484,
+     -0.189
+    ],
+    "2020": [
+     813,
+     0.654,
+     -0.02
+    ],
+    "2021": [
+     945,
+     0.523,
+     -0.15
+    ],
+    "2022": [
+     740,
+     0.402,
+     -0.27
+    ],
+    "2023": [
+     716,
+     0.415,
+     -0.258
+    ],
+    "2024": [
+     758,
+     0.464,
+     -0.209
+    ]
+   },
+   "stuck_pct": 0.09
+  }
+ }
+}
