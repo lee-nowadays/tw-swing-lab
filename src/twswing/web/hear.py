@@ -1013,7 +1013,7 @@ def bank_group(g: list[Tok], w: World) -> Made:
     if way == {"move"}:
         return no("從哪一家轉到哪一家？說「甲銀行轉五千到乙銀行」這樣", 1)
     if way and "set" in by:
-        if any(t.raw not in ("是", "有") for t in by["set"]) or any(t.role == "set" for t in nums):  # 甲銀行進帳後有五萬：是剩五萬
+        if any(t.raw not in ("是", "有") for t in by["set"]) or any(t.at > v.at for t in by["set"] for k in ("minus", "plus", "tin", "add") for v in by.get(k, []) if nums and t.at < nums[0].at):  # 甲銀行進帳後有五萬：是剩五萬
             return no(f"{B}是改成多少，還是增減多少？說一種", 2)
     if way:
         sign = -1 if way == {"minus"} else 1

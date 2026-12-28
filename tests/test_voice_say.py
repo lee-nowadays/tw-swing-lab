@@ -176,6 +176,19 @@ def test_pick_a_bank_with_other_things(s):  # noqa: F811
     assert "復原" in pick(s, new, "甲", 409)
 
 
+def test_same_bank_twice_in_one_breath(s):  # noqa: F811
+    """每一筆各說一次「甲銀行」：依序算，復原也倒著一筆一筆還。"""
+    s.hold("9991", 300, 80)
+    bank(s, ("甲銀行", 50000))
+    was = world()
+    rid = say(s, "1月5號買了9991一百股一百塊從甲銀行扣，買了9992一百股一百塊從甲銀行扣，甲銀行存五千")["id"]
+    assert [c["after"].get("amount") for c in s.waiting()["changes"]] == [None, 40000, None, 30000, 35000]
+    s.yes(rid)
+    assert world()["cash"][0]["amount"] == 35000
+    s.yes(say(s, "復原剛剛那筆")["id"])
+    assert world() == was
+
+
 def test_pick_a_bank_twice_asks_first(s):  # noqa: F811
     """買賣說過是真的又有一筆，選了銀行也不會再問那一項；那家剛剛扣過一樣的，要問。"""
     s.hold("9991", 300, 80)
