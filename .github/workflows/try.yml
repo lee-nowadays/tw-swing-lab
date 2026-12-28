@@ -1,40 +1,84 @@
-name: 前瞻檢查：用過去資料試跑
+name: 前瞻檢查：算線、核對、試跑
 on:
   push:
     branches: [forward-try]
 permissions:
   contents: write
   actions: read
-env:
-  FREEZE_RUN: "52206176463"
 jobs:
-  take:
+  compute:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - name: 安裝
+        run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - name: 下載完整資料庫（已經存好的，不抓 FinMind）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: |
+          scripts/get_full_db.sh | tee db.txt
+          echo "DB_RUN_ID=$(grep -oE '執行 [0-9]+' db.txt | grep -oE '[0-9]+')" >> "$GITHUB_ENV"
+      # 重放要一個多小時：存一份在快取（不公開），後面出錯時重跑不用從頭來
+      - uses: actions/cache/restore@v4
+        with:
+          path: keep
+          key: r6-freeze-none
+          restore-keys: r6-freeze-
+      - name: 計算
+        run: python scripts/r6_freeze.py compute --db data/twswing.sqlite --out freeze --keep keep
+      - uses: actions/cache/save@v4
+        if: ${{ always() && hashFiles('keep/*.pkl') != '' }}
+        with:
+          path: keep
+          key: r6-freeze-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r6-freeze
+          path: freeze/
+          if-no-files-found: error
+
+  verify:
+    needs: compute
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝
+        run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - name: 下載完整資料庫（已經存好的，不抓 FinMind）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: scripts/get_full_db.sh
       - uses: actions/download-artifact@v4
         with:
           name: r6-freeze
           path: freeze
-          run-id: ${{ env.FREEZE_RUN }}
-          github-token: ${{ github.token }}
-      - name: T0 以前的淨值只留月底，其他不動
-        run: |
-          python - <<'P'
-          import json, sys
-          sys.path.insert(0, "scripts")
-          import r6_freeze as z
-          p = "freeze/r6_forward_dist.json"
-          d = json.load(open(p))
-          d["history"] = {i: {k: z.month_ends_only(h) for k, h in v.items()} for i, v in d["history"].items()}
-          open(p, "wb").write(z.dump(d))
-          P
-          sha256sum freeze/*
+      - name: 用 R 原本的程式重跑一段，帳本要一字不差
+        run: python scripts/r6_freeze.py verify --db data/twswing.sqlite --dir freeze --part ${{ matrix.part }}
+
+  take:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: r6-freeze
+          path: freeze
+      - run: sha256sum freeze/*
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
