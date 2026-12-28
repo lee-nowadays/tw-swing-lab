@@ -1,0 +1,54 @@
+name: 前瞻檢查：上線前試跑
+
+# 只在 forward-auto 分支用，合進 main 之前會刪掉。不碰資料庫、不碰正式結果分支。
+on:
+  push:
+    branches: [forward-auto]
+    paths: [".github/workflows/forward-try.yml", "scripts/r6_rehearse.py"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e ".[web,us]" numpy==2.5.5 pandas==3.1.2
+      - name: 第二家開盤價拿不拿得到（只印筆數）
+        env:
+          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: |
+          python - <<'P'
+          from datetime import datetime, timezone
+          from twswing.web import forward_io as f
+          now = datetime.now(timezone.utc)
+          s = f.Store("s")
+          for m, need in (("us", {("2026-12-01", "QLD"), ("2026-10-01", "QLD"), ("2026-07-01", "QLD"), ("2026-12-01", "QQQ")}),
+                          ("tw", {("2026-12-01", "0050"), ("2026-12-01", "00631L"), ("2026-12-01", "6488"), ("2025-12-15", "2330")})):
+              o, n = f.second_opens(m, need, {}, s, now)
+              print(m, len(o), "/", len(need), sorted((k, v["source"]) for k, v in o.items()), n)
+          P
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: frontend/dist
