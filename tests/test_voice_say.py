@@ -51,6 +51,7 @@ def test_same_as_claude(s):  # noqa: F811
     s.hold("9991", 300, 80)
     bank(s, ("甲銀行", 50000))
     a = s.ask({"kind": "buy", "stock": "測試甲", "shares": 100, "price": 100, "date": DAY}, {"kind": "cash", "bank": "甲銀行", "delta": -10000})["changes"]
+    s.c.post("/api/voice/drop", json={"id": s.waiting()["id"]})
     say(s, "1月5號買了測試甲一百股一百塊，甲銀行扣一萬")
     assert s.waiting()["changes"] == a
 
