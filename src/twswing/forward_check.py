@@ -254,8 +254,8 @@ def skipped_count(ledger, part: str | None) -> dict[str, int]:
 
 
 def oc_of(oc: Mapping | None, exp_id: str) -> dict:
-    """作業特性（期初揭露用）：真的有用時過的機會、沒用時過的機會、有用卻碰到退場條件的機會。"""
-    w = (((oc or {}).get("experiments") or {}).get(exp_id) or {}).get("window_level")
+    """作業特性（期初揭露用，退場條件照真的判法算的那張表）：真的有用時過的機會、沒用時過的機會、有用卻碰到退場條件的機會。"""
+    w = (((oc or {}).get("experiments") or {}).get(exp_id) or {}).get("full_rule")
     if not w:
         return {"pass_if_edge": None, "pass_if_no_edge": None, "e10_false_kill": None}
     return {"pass_if_edge": w["h1"]["pass_rate"], "pass_if_no_edge": w["h0"]["pass_rate"], "e10_false_kill": w["h1"]["e10"]["pf12"]}

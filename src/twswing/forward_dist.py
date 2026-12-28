@@ -322,9 +322,43 @@ def operating(exp_id: str, results: Sequence[Mapping], df: pd.DataFrame, full: M
     mes = fw.month_ends(calendar)
     wins = [{"nav": r["nav"], "bench": r["bench"], "trades": r["trades"], "month_ends": mes} for r in results]
     t2 = fw.oc_window_level(wins, reg, exp_id, c0, oc["seed_boot"], oc["b"], dist["p10"], dist["mdd_bt"], cutoff)
-    return {"pool_n": len(pool), "pool_open_n": len(pool_open),
+    return {"c0": c0, "pool_n": len(pool), "pool_open_n": len(pool_open),
             "pool_pf": fw._pf_arr(np.array([t["w"] * t["r"] for t in full["trades"] if t["exit"] is not None])),
             "trade_level": t1.to_dict("records"), "window_level": t2}
+
+
+def full_rule(exp_id: str, ledgers: Sequence[Mapping[str, fr.Ledger]], results: Sequence[Mapping], dist: Mapping, reg: Mapping,
+              closes: Mapping[str, pd.Series], calendar: Sequence[str], c0: float) -> dict:
+    """表二再算一次，退場條件「最近 12 個月賺的不夠賠的」照真的判法（forward.rolling_pf：含月底還沒賣的那幾筆照收盤估值）。
+
+    forward.oc_window_level 的月底只看已經賣掉的，賺的還抱著、賠的先賣，會高估碰到這條的機會。登記的那張表照留，這張另外放，
+    網站的「通過機會」用這張。其他每一條都用同一支 forward._window_e9。"""
+    th, exp = reg["thresholds"], fw._Req(exp_id, reg["experiments"][exp_id])
+    line, mes = fw.dd_line(dist["mdd_bt"], th["dd_mult"]), fw.month_ends(calendar)
+    part, out = fw.E9_FILL_SLEEVE.get(exp_id), {}
+    pf_by_window = []
+    for lg, r in zip(ledgers, results):
+        x = lg[exp_id]
+        s, e = r["start"], r["end"]
+        fills, ratios = fi.adjust_splits(fi.only_sleeve(x.fills, part), fi.only_sleeve(x.actions, part))
+        ms = [m for m in mes if s < m <= e]
+        backs = [s if k < th["pf_window_months"] else ms[k - th["pf_window_months"]] for k in range(len(ms))]
+        marks = fi.marks_for(closes, [f["sid"] for f in fills], sorted({s, e, *ms}), ratios)
+        divs, cost = fi.dividends(fi.only_sleeve(x.actions, part)), fi.exit_cost_for(exp)
+        pf_by_window.append([fw.round_trips(fills, divs, marks, b, m, cost) for b, m in zip(backs, ms)])
+    for name, c in (("h1", 0.0), ("h0", c0)):
+        rows = []
+        for r, months in zip(results, pf_by_window):
+            w = fw._window_e9({**r, "month_ends": mes}, reg, exp, dist["p10"], line, c)
+            hit = any(sum(t.closed for t in rts) >= th["min_trades"] and (v := fw.pf_value(t.pnl - c * t.cost for t in rts)) is not None
+                      and v < th["pf_min"] for rts in months)
+            e10 = {**w["e10"], "pf12": hit}
+            checks = {**w["checks"], "C9": not any(e10.values())}
+            rows.append({"pass": all(checks.values()), "checks": checks, "e10": e10})
+        out[name] = {"pass_rate": float(np.mean([x["pass"] for x in rows])),
+                     "checks": {k: float(np.mean([x["checks"][k] for x in rows])) for k in sorted(rows[0]["checks"])},
+                     "e10": {k: float(np.mean([x["e10"][k] for x in rows])) for k in ("dd", "pf12", "lag")}}
+    return out
 
 
 def etf_lag_history(full: Mapping[str, fr.Ledger], reg: Mapping, calendar: Sequence[str]) -> dict:
