@@ -160,8 +160,14 @@ def compute(a) -> int:
 
 
 def tail(ledger, since: str = "2026-05-01") -> dict[str, float]:
+    """最後一天＝1 的淨值，只留每個月底和最後一天：落後條件只看月底，每天的等於把行情公開出去。"""
     x = ledger.equity()
-    return {d: float(v) for d, v in (x / float(x.iloc[-1])).items() if d >= since}
+    return month_ends_only({d: float(v) for d, v in (x / float(x.iloc[-1])).items() if d >= since})
+
+
+def month_ends_only(h: dict) -> dict:
+    keep = set(fw.month_ends(h)) | {max(h)}
+    return {d: v for d, v in h.items() if d in keep}
 
 
 def env() -> dict:
@@ -243,7 +249,8 @@ def amend(a) -> int:
     locked_code_ok(reg)
     no_results_yet(ROOT)
     now = datetime.now(TAIPEI)
-    closed = None if a.tw_closed is None else set(a.tw_closed.split(","))
+    # T0 之後的休市日照分布檔凍結的那張表；颱風假那種臨時休市用 --tw-closed 補
+    closed = (set(json.loads(DIST.read_bytes())["calendar"]["tw_closed_after_t0"]) | set((a.tw_closed or "").split(","))) - {""}
     cutoff = runpy.run_path(str(ROOT / "scripts" / "r6_registration.py"))["market_cutoff"](now, closed)
     new = amended(reg, DIST.read_bytes(), OC.read_bytes(), now, cutoff)
     raw = dump_reg(new)
@@ -266,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--dir", default=str(ROOT / "results"))
     v.add_argument("--part", type=int, default=None)
     m = sub.add_parser("amend")
-    m.add_argument("--tw-closed", default=None, help="2027 年起要給：T0 之後台股平日休市的日子，逗號分開")
+    m.add_argument("--tw-closed", default=None, help="休市表以外、臨時休市的日子（颱風假），逗號分開")
     a = ap.parse_args(argv)
     return {"compute": compute, "verify": verify, "amend": amend}[a.cmd](a)
 

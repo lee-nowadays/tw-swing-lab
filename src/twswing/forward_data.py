@@ -123,15 +123,7 @@ def us_through(px: pd.DataFrame, through: str) -> pd.DataFrame:
     """截到 through，核對每個紐約交易日都有、沒有多出來的日子。"""
     px = px[px["date"] <= through].reset_index(drop=True)
     for t, g in px.groupby("stock_id"):
-        have = sorted(g["date"])
-        d, want = date.fromisoformat(have[0]), []
-        while d.isoformat() <= have[-1]:
-            if nyse_open(d.isoformat()):
-                want.append(d.isoformat())
-            d += timedelta(days=1)
-        lack, extra = sorted(set(want) - set(have)), sorted(set(have) - set(want))
-        # 規則以外的臨時休市（颶風、國喪）要先認得才算齊，2004 年起的都列在這裡
-        lack = [x for x in lack if x not in EXTRA_CLOSED]
+        lack, extra = _us_days(g)
         if lack or extra:
             raise DataProblem(f"{t} 的日子和紐約行事曆對不上：少 {lack[:3]}、多 {extra[:3]}")
         if not (g["open"] > 0).all() or not (g["close"] > 0).all():
@@ -139,6 +131,36 @@ def us_through(px: pd.DataFrame, through: str) -> pd.DataFrame:
     return px
 
 
+def _us_days(g: pd.DataFrame) -> tuple[list[str], list[str]]:
+    """一檔的日子和紐約行事曆比：(少哪幾天, 多哪幾天)。"""
+    have = sorted(g["date"])
+    d, want = date.fromisoformat(have[0]), []
+    while d.isoformat() <= have[-1]:
+        if nyse_open(d.isoformat()):
+            want.append(d.isoformat())
+        d += timedelta(days=1)
+    return sorted(set(want) - set(have) - EXTRA_CLOSED), sorted(set(have) - set(want))
+
+
+def us_complete_until(px: pd.DataFrame) -> str:
+    """每一檔都沒有缺、沒有空格的最後一天（中間有洞就到洞的前一個交易日）。只給期滿過了上限的定案用。"""
+    end = min(g["date"].max() for _, g in px.groupby("stock_id"))
+    bad = [d for _, g in px.groupby("stock_id") for d in (*sum(_us_days(g), []), *g.loc[~((g["open"] > 0) & (g["close"] > 0)), "date"])]
+    return max(d for d in px["date"] if d <= end and (not bad or d < min(bad)))
+
+
+def tw_complete_until(path: str | Path, through: str) -> str:
+    """完整資料庫裡家數正常的最後一天。只給期滿過了上限的定案用。"""
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        n = pd.read_sql_query("SELECT date, COUNT(*) n, SUM(stock_id IN ('TAIEX', '0050', '00631L')) k FROM prices WHERE date <= ? "
+                              "GROUP BY date ORDER BY date DESC LIMIT 60", conn, params=(through,))
+    finally:
+        conn.close()
+    return n.loc[(n["k"] == 3) & (n["n"] >= 0.9 * n["n"].median()), "date"].iloc[0]
+
+
+# 規則以外的臨時休市（颶風、國喪），2004 年起的都在這裡
 EXTRA_CLOSED = frozenset({"2004-06-11", "2007-01-02", "2012-10-29", "2012-10-30"})
 
 

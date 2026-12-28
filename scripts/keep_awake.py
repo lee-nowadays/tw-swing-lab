@@ -110,8 +110,8 @@ class GitHub:
         """at 以後有沒有在 main 上跑過（排隊中、跑完、失敗都算；沒跑就被取消的不算）。
 
         跑到 60 分鐘上限被停掉的，GitHub 也寫 cancelled（12/22 有兩次）：跑很久才停的算跑過，不要一直重按。
-        保險流程只算用按的：晚到的排程可能是前面那幾次檢查，不能當成最後一次（會推播的那次）。"""
-        event = "&event=workflow_dispatch" if workflow == GUARD else ""
+        保險流程只算用按的：晚到的排程可能是前面那幾次檢查，不能當成最後一次（會推播的那次）。前瞻檢查也一樣（最後一次沒算到要變紅）。"""
+        event = "&event=workflow_dispatch" if workflow in (GUARD, FORWARD, FORWARD_US) else ""
         q = f"created=%3E%3D{at.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}{event}"
         return any(r.get("conclusion") != "cancelled" or lasted(r) >= TIMED_OUT for r in self._runs(workflow, q))
 
