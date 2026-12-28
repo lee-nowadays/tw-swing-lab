@@ -44,24 +44,24 @@ def walk(p, engine, width, height):
     say("買了 0050 一百股，一百塊", dictated=True); card.wait_for(); page.wait_for_timeout(1100); shot("3-試算")
     check(f"{tag} 還沒寫", held() == was)
     card.get_by_role("button", name="甲銀行").click(); page.wait_for_function("document.querySelectorAll('section.say li').length === 2"); page.wait_for_timeout(1100); shot("4-選好銀行")
-    press("寫進去"); page.wait_for_selector(".said"); page.wait_for_timeout(900); page.evaluate("document.querySelector('body > p') || 0"); shot("5-寫好了")
+    press("寫進去"); page.wait_for_selector("p.said"); page.wait_for_timeout(900); page.evaluate("document.querySelector('body > p') || 0"); shot("5-寫好了")
     check(f"{tag} 寫進去了", held()["0050"][0] == was["0050"][0] + 100 and cash()["甲銀行"] == was_cash["甲銀行"] - 10000, (held(), cash()))
     check(f"{tag} 清空了", page.locator(".saybox textarea").input_value() == "")
     say("買了 0050 一百股，一百塊"); page.wait_for_selector(".saybox .again"); shot("6-可能記過了")
     check(f"{tag} 沒有第二份", card.count() == 0)
-    page.locator(".said").get_by_role("button", name="復原").click() if page.locator(".said").count() else say("復原剛剛那筆")
-    card.wait_for(); page.wait_for_timeout(1100); shot("7-復原"); press("復原"); page.wait_for_selector(".said"); page.wait_for_timeout(500)
+    page.locator("p.said").get_by_role("button", name="復原").click() if page.locator("p.said").count() else say("復原剛剛那筆")
+    card.wait_for(); page.wait_for_timeout(1100); shot("7-復原"); press("復原"); page.wait_for_selector("p.said"); page.wait_for_timeout(500)
     check(f"{tag} 復原了", held() == was and cash() == was_cash, (held(), cash()))
 
     open_("/money"); shot("8-資產頁")
     say("甲銀行轉五千到乙郵局，丙銀行信貸還剩一百一十七萬"); card.wait_for(); page.wait_for_timeout(1100); shot("9-轉帳和信貸")
-    press("不要"); page.wait_for_selector(".said"); check(f"{tag} 不要就沒動", cash() == was_cash); check(f"{tag} 按不要字還在", "轉五千" in page.locator(".saybox textarea").input_value())
+    press("不要"); page.wait_for_selector("p.said"); check(f"{tag} 不要就沒動", cash() == was_cash); check(f"{tag} 按不要字還在", "轉五千" in page.locator(".saybox textarea").input_value())
     page.locator(".saybox summary").click(); shot("10-可以怎麼說")
     say("買了0050100股八十九塊"); page.wait_for_selector(".saybox .error"); shot("11-黏在一起")
     # 連按、換一句：只留最後一份
     t = page.locator(".saybox textarea"); t.fill("甲銀行領出五百"); t.press("Enter"); t.press("Enter"); card.wait_for(); say("甲銀行領出六百"); page.wait_for_function("document.querySelector('section.say')?.innerText.includes('600')"); page.wait_for_timeout(1100)
-    card.get_by_role("button", name="寫進去").dblclick(); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 連按只寫一次", cash()["甲銀行"] == was_cash["甲銀行"] - 600, cash())
-    say("復原剛剛那筆"); card.wait_for(); press("復原"); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 又復原了", held() == was and cash() == was_cash, (held(), cash()))
+    card.get_by_role("button", name="寫進去").dblclick(); page.wait_for_selector("p.said"); page.wait_for_timeout(500); check(f"{tag} 連按只寫一次", cash()["甲銀行"] == was_cash["甲銀行"] - 600, cash())
+    say("復原剛剛那筆"); card.wait_for(); press("復原"); page.wait_for_selector("p.said"); page.wait_for_timeout(500); check(f"{tag} 又復原了", held() == was and cash() == was_cash, (held(), cash()))
     # 選的那家不夠扣：說出來，還能改選
     open_("/holdings"); say("買了 0050 五千股，一百塊"); card.wait_for(); page.wait_for_timeout(1100); card.get_by_role("button", name="乙郵局").click(); card.locator("p.error").wait_for()
     check(f"{tag} 不夠扣說出來", "負的" in card.locator("p.error").inner_text() and card.get_by_role("button", name="甲銀行").count() == 1); shot("12-不夠扣")
@@ -73,9 +73,9 @@ def walk(p, engine, width, height):
         if cut: route.continue_(); return
         cut.append(1); route.fetch(); route.abort()
     page.route("**/api/voice/confirm", broken); before = cash()["甲銀行"]
-    card.get_by_role("button", name="寫進去").click(); card.locator("p.error").wait_for(); page.evaluate("window.dispatchEvent(new Event('focus'))"); page.wait_for_selector(".said"); page.wait_for_timeout(500)
-    check(f"{tag} 斷線也只寫一次", cash()["甲銀行"] == before + 3000 and "寫好了" in page.locator(".said").inner_text(), cash()); page.unroute("**/api/voice/confirm")
-    page.locator(".said").get_by_role("button", name="復原").click(); card.wait_for(); press("復原"); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 最後跟一開始一樣", held() == was and cash() == was_cash)
+    card.get_by_role("button", name="寫進去").click(); card.locator("p.error").wait_for(); page.evaluate("window.dispatchEvent(new Event('focus'))"); page.wait_for_selector("p.said"); page.wait_for_timeout(500)
+    check(f"{tag} 斷線也只寫一次", cash()["甲銀行"] == before + 3000 and "寫好了" in page.locator("p.said").inner_text(), cash()); page.unroute("**/api/voice/confirm")
+    page.locator("p.said").get_by_role("button", name="復原").click(); card.wait_for(); press("復原"); page.wait_for_selector("p.said"); page.wait_for_timeout(500); check(f"{tag} 最後跟一開始一樣", held() == was and cash() == was_cash)
     errs[:] = [e for e in errs if "ERR_FAILED" not in e and "Failed to load resource" not in e and "access control" not in e]
     check(f"{tag} 沒有頁面錯誤", not errs, errs[:5])
     b.close()
