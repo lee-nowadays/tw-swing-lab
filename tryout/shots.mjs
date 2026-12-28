@@ -13,7 +13,7 @@ for(const w of [390,320]) for(which of ["a","b","c"]) for (const open of [false,
  if(open) await p.evaluate(()=>{for(const d of document.querySelectorAll("#forward details"))d.open=true});
  await p.waitForTimeout(500);
  const over=await p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- const el=await p.$("#forward"); if(!el){console.log("no el",await p.evaluate(()=>document.body.innerText.slice(0,300)));await p.screenshot({path:`/tmp/png/x-${w}-${which}.png`});continue}
+ await p.addStyleTag({content:"nav.tabs,.topbar,header.bar{display:none!important} *{position:static!important}"}); const el=await p.$("#forward"); if(!el){console.log("no el",await p.evaluate(()=>document.body.innerText.slice(0,300)));await p.screenshot({path:`/tmp/png/x-${w}-${which}.png`});continue}
  await p.evaluate(()=>{const e=document.createElement("div");e.textContent="假資料，只是看畫面";e.style.cssText="background:#b45309;color:#fff;padding:6px 12px;font-size:14px;margin-bottom:8px;border-radius:6px";document.querySelector("#forward").prepend(e)});
  await el.screenshot({path:`/tmp/png/${which}-${w}${open?"-open":""}.png`}); console.log(which,w,open,"over",over); await p.close(); }
 await b.close(); process.exit(0);
