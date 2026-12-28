@@ -1,0 +1,29 @@
+name: 試精簡畫面（暫時）
+on:
+  push:
+    branches: [try/lean, try/lean-before]
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: sqlite:///data/try.sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q -e ".[web,us,dev]"
+      - run: cd frontend && npm ci --no-audit --no-fund
+      - run: python tryout/seed.py
+      - run: bash tryout/preview.sh
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - run: for d in phone small desktop; do node tryout/shots.mjs $d & done; wait
+      # 全是假資料，放在暫時的分支，看完就刪
+      - if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=try -c user.email=try@users.noreply.github.com commit -qm "版面預覽產物（假資料，暫時）"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/${{ github.ref_name }}-out
