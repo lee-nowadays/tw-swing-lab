@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pickle
 import subprocess
 import sys
 import time
@@ -23,6 +24,8 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
+
+import pandas as pd  # noqa: E402
 
 from twswing import forward as fw  # noqa: E402
 from twswing import forward_data as data_  # noqa: E402
@@ -116,20 +119,26 @@ def compute(a) -> int:
     uwins = [(s, ucal[ucal.index(s) + m]) for s in ustarts]
     say(f"美股：{len(uwins)} 個起點（{ustarts[0]}～{ustarts[-1]}），每段 {m} 個交易日")
     uled = {w: fd.run_us_window(reg, frames, ucal, *w, rf, fx, cut["us"]) for w in uwins + [(US_FIRST, cut["us"])]}
-    # ---------- 台股重放
-    led = fd.run_tw_windows(reg, tw, wins + [full], say, workers=a.workers)
+    # ---------- 台股重放（一個多小時：先把資料的檢查碼算好，跑完存一份在本機，後面算到一半出錯可以接著算）
+    shas_tw, shas_us = data_.tw_shas(tw), us_shas(us, rf, fx, ucal)
+    key = fw._sha(fw._canon([shas_tw, wins, full, reg["r_lock"]["files"]]))
+    kept = Path(a.keep) / f"{key}.pkl" if a.keep else None
+    if kept and kept.exists():
+        led = {w: {k: fr.Ledger(**v) for k, v in x.items()} for w, x in pickle.loads(kept.read_bytes()).items()}
+    else:
+        led = fd.run_tw_windows(reg, tw, wins + [full], say, workers=a.workers)
+        if kept:
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            kept.write_bytes(pickle.dumps({w: {k: vars(v) for k, v in x.items()} for w, x in led.items()}))
     say(f"台股重放 {time.time() - t0:.0f} 秒")
     # ---------- 分布、作業特性
     dist = {"note": "過去最差那條線（spec-v3 3.1 方法 A）；只用 2026-12-18 以前的資料。判定讀 p10、mdd_bt，其他是揭露。",
             "made_at": datetime.now(TAIPEI).isoformat(timespec="seconds"), "commit": os.environ.get("GITHUB_SHA") or head(),
             "registration_sha256": fw._sha(REG.read_bytes()), "cutoff": cut,
             "calendar": {"tw_closed_after_t0": sorted(d for d in closed if d > cut["tw"]), "tw_days": n, "us_days": m},
-            "data": {"tw": {**data_.tw_shas(tw), "first": cal[0], "last": cal[-1], "source": "FinMind 完整資料庫",
+            "data": {"tw": {**shas_tw, "first": cal[0], "last": cal[-1], "source": "FinMind 完整資料庫",
                             "from_run": os.environ.get("DB_RUN_ID", "")},
-                     "us": {"prices": data_.content_sha(us, ["stock_id", "date", "open", "close", "dividend"], ["stock_id", "date"]),
-                            "first": ucal[0], "last": ucal[-1], "source": "Yahoo Finance"},
-                     "rf": data_.content_sha(rf.rename("v").reset_index(names="d"), ["d", "v"], ["d"]),
-                     "fx": data_.content_sha(fx.rename("v").reset_index(names="d"), ["d", "v"], ["d"])},
+                     **shas_us},
             "tw_first_start_note": "起點要往前 600 個日曆天都有日K（forward_replay M-k），資料從 2015-01-05 起，所以第一個起點不是 2015 年",
             "env": env(), "experiments": {}}
     oc = {"note": "作業特性（spec-v3 3.2）：策略真的有用、完全沒用時各有多少機會過。只揭露，不改門檻。", "experiments": {}}
@@ -157,6 +166,12 @@ def compute(a) -> int:
     (out / OC.name).write_bytes(dump(oc))
     say(f"寫好：dist {fw._sha((out / DIST.name).read_bytes())}、oc {fw._sha((out / OC.name).read_bytes())}（{time.time() - t0:.0f} 秒）")
     return 0
+
+
+def us_shas(us, rf, fx, ucal) -> dict:
+    s = lambda x: data_.content_sha(pd.DataFrame({"d": x.index.astype(str), "v": x.to_numpy(float)}), ["d", "v"], ["d"])  # noqa: E731
+    return {"us": {"prices": data_.content_sha(us, ["stock_id", "date", "open", "close", "dividend"], ["stock_id", "date"]),
+                   "first": ucal[0], "last": ucal[-1], "source": "Yahoo Finance"}, "rf": s(rf), "fx": s(fx)}
 
 
 def tail(ledger, since: str = "2026-05-01") -> dict[str, float]:
@@ -267,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("compute")
     c.add_argument("--db", required=True)
     c.add_argument("--out", required=True)
+    c.add_argument("--keep", help="重放結果先存這裡（只在自己的機器或快取，不公開）")
     c.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     v = sub.add_parser("verify")
     v.add_argument("--db", required=True)

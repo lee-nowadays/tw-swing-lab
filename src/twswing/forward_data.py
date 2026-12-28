@@ -36,8 +36,8 @@ def content_sha(df: pd.DataFrame, cols: list[str], keys: list[str]) -> str:
     for c in cols:
         s = x[c]
         h.update(c.encode())
-        v = s.map(lambda a: "" if pd.isna(a) else repr(float(a))) if pd.api.types.is_numeric_dtype(s) else s.astype(str)
-        h.update("\n".join(v.tolist()).encode("utf-8"))
+        num = pd.api.types.is_numeric_dtype(s)
+        h.update("\n".join("" if pd.isna(a) else repr(float(a)) if num else str(a) for a in s.tolist()).encode("utf-8"))
     return h.hexdigest()
 
 

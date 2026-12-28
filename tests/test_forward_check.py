@@ -9,6 +9,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -240,6 +241,16 @@ def test_after_limit_never_passes():
     assert fc.after_limit(ok, cal, win, 20, "2027-07-20") is ok
     assert fc.after_limit(ok, cal, win, 20, "2027-07-21").state == "undetermined"
     assert fc.after_limit(bad, cal, win, 20, "2027-07-30") is bad
+
+
+def test_data_shas_take_missing_values(market):
+    px, acts, stocks, _ = market
+    st = stocks.assign(delisted_on=[None] * (len(stocks) - 1) + ["2026-11-02"], market="twse", industry="x")
+    a, b = (data_.tw_shas(fr.TwData(px, acts, "2026-12-16", stocks=s)) for s in (st, st.iloc[::-1].reset_index(drop=True)))
+    assert a == b and all(len(v) == 64 for v in a.values())  # 有空白的欄位也算得出來，和列的順序無關
+    s = pd.Series([1.0, None], index=["2026-12-17", "2026-12-18"])
+    assert set(z.us_shas(pd.DataFrame({"stock_id": ["QQQ"], "date": ["2026-12-18"], "open": [1.0], "close": [1.0], "dividend": [0.0]}),
+                         s, s, ["2026-12-18"])) == {"us", "rf", "fx"}
 
 
 def test_history_only_keeps_month_ends():
