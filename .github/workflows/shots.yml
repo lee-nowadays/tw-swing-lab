@@ -1,0 +1,25 @@
+name: 截圖（假資料）
+on:
+  push:
+    branches: [forward-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - run: cd frontend && npm ci --no-audit --no-fund && npm run build
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core && ln -s playwright-core node_modules/playwright
+      - run: node tryout/shots.mjs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/png && git init -q -b forward-preview && git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "截圖（假資料） [CI Skip]"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY" forward-preview
