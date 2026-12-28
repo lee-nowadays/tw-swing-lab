@@ -4,11 +4,11 @@
 <template>
   <form class="saybox" @submit.prevent="send">
     <textarea ref="el" rows="2" maxlength="300" aria-label="用講的記" placeholder="按鍵盤的麥克風說：買了 0050 一百股，八十九塊" enterkeyhint="done"
-      autocomplete="off" autocapitalize="off" spellcheck="false" @input="keep" @keydown.enter="enter" />
+      autocomplete="off" autocapitalize="off" spellcheck="false" @input="keep" @blur="keep" @keydown.enter="enter" />
     <NButton type="primary" attr-type="submit" :loading="talk.busy">試算</NButton>
     <p v-if="talk.error" class="error" role="alert">{{ talk.error }}</p>
     <p v-if="talk.again" class="error" role="alert">{{ talk.again }}</p>
-    <NButton v-if="talk.again" class="again" @click="sayIt('', { again: true })">真的又有一筆</NButton>
+    <NButton v-if="talk.again" class="again" @click="really">真的又有一筆</NButton>
     <details><summary>可以怎麼說</summary>
       <ul>
         <li v-for="t in LIKE" :key="t">{{ t }}</li>
@@ -18,9 +18,9 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { NButton } from "naive-ui";
-import { sayIt, talk } from "../say.js";
+import { really, sayIt, talk } from "../say.js";
 
 // 例子的數字都是編的
 const LIKE = ["昨天賣掉 00981A 兩百股，十五塊二，甲銀行入帳", "0050 領到配息三千塊", "0050 照券商改成一千兩百股，均價七十五塊三", "0050 停損設七十",
@@ -28,12 +28,15 @@ const LIKE = ["昨天賣掉 00981A 兩百股，十五塊二，甲銀行入帳", 
 const el = ref(null);
 const keep = () => { talk.text = el.value.value; };
 onMounted(() => { el.value.value = talk.text; });
+onBeforeUnmount(keep); // 講完還沒送就換頁：字留著
 watch(() => talk.text, (t) => { if (el.value && el.value.value !== t) el.value.value = t; }); // 寫好了會清空
 
 async function send() {
+  if (talk.busy) return;
+  if (!el.value.value.trim()) { el.value.focus(); return; }
+  el.value.blur(); // 收起鍵盤，才看得到跳出來的那一份；麥克風還開著的話，最後改正的字這時才會放進來，等一下再讀
+  await new Promise((r) => { setTimeout(r, 250); });
   keep();
-  if (!talk.text.trim()) { el.value.focus(); return; }
-  el.value.blur(); // 收起鍵盤，才看得到跳出來的那一份
   await sayIt(talk.text);
 }
 // 按 Enter 就送出；選字的 Enter 不算（Safari 選完字那一下的 isComposing 是 false，要看 229）

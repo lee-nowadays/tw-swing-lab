@@ -3,36 +3,34 @@
 import { reactive } from "vue";
 import { api } from "./api.js";
 
+const WAIT = 90 * 1000; // 後端在睡的時候要等它醒；再久就當沒連上，按鈕不要一直鎖著
 export const getWaiting = () => api.getNow(`/voice/waiting?t=${Date.now()}`).then((r) => r.waiting);
-export const writeIt = (id) => api.post("/voice/confirm", { id });
-export const dropIt = (id) => api.post("/voice/drop", { id });
+export const writeIt = (id) => api.post("/voice/confirm", { id }, WAIT);
+export const dropIt = (id) => api.post("/voice/drop", { id }, WAIT);
+export const pickBank = (id, bank) => api.post("/voice/bank", { id, bank }, WAIT); // 錢從哪一家扣（進哪一家）：同一份重新試算
 
 // 在網站上講的那一句（使用者 12/28）。放在這裡不放在元件裡：畫面重抓、換頁再回來，打到一半的字都還在。
-// id＝講出來的那一份；banks、way＝買賣的錢可以從哪幾家扣（進）；again＝看起來記過了，要不要再記
-export const talk = reactive({ text: "", busy: false, error: "", again: "", id: null, banks: [], way: "", sent: null });
-const clear = () => Object.assign(talk, { error: "", again: "", id: null, banks: [], way: "" });
-// more：{ again } 真的又有一筆；{ bank, ccy } 他按的那一家。這兩種接著上次送出去的那一句，不看後來又改的字
-export async function sayIt(text, more = null) {
-  const body = more && talk.sent ? { ...talk.sent, ...more } : { text: text.trim(), ...more };
-  if (talk.busy || !body.text) return;
-  clear();
-  talk.busy = true;
+// sent＝送出去的是哪一句；again＝看起來記過了，要不要再記；ok＝他說真的又有一筆的是哪幾項
+export const talk = reactive({ text: "", busy: false, error: "", again: "", n: 0, ok: [], sent: "" });
+export const showNew = () => window.dispatchEvent(new Event("voice-ready")); // 上面那張卡馬上去拿，不等下一輪
+export async function sayIt(text, ok = []) {
+  text = text.trim();
+  if (talk.busy || !text) return;
+  Object.assign(talk, { busy: true, error: "", again: "", ok, sent: text });
   try {
-    const r = await api.post("/voice/say", body);
-    talk.sent = body;
-    if (r.again) talk.again = r.again;
-    else {
-      Object.assign(talk, { id: r.id, banks: r.banks || [], way: r.way || "" });
-      window.dispatchEvent(new Event("voice-ready")); // 上面那張卡馬上去拿，不等下一輪
-    }
-  } catch (e) { talk.error = e.message; } finally { talk.busy = false; }
+    const r = await api.post("/voice/say", { text, again: ok }, WAIT);
+    if (r.again) Object.assign(talk, { again: r.again, n: r.n });
+    else showNew();
+  } catch (e) {
+    talk.error = e.message;
+    if (!(e.status >= 400 && e.status < 500)) showNew(); // 回應斷在半路：後端可能已經準備好了
+  } finally { talk.busy = false; }
 }
-// 寫好了：清空，準備講下一句。按「不要」的留著，改一兩個字再送就好
-export function said(id, yes) {
-  if (talk.id !== id) return;
-  clear();
-  talk.sent = null;
-  if (yes) talk.text = "";
+export const really = () => sayIt(talk.sent, [...talk.ok, talk.n]);
+// 寫好了：清空，準備講下一句；他已經在講下一句的不動。按「不要」的留著，改一兩個字再送就好
+export function said(yes) {
+  Object.assign(talk, { error: "", again: "" });
+  if (yes && talk.text.trim() === talk.sent) talk.text = "";
 }
 
 const LABEL = { shares: "股數", avg_cost: "均價", dividends: "累計配息", amount: "金額", left: "還剩本金", rate: "年利率 %", monthly: "每月還", end: "還到", stop: "停損價", watch: "在這一組" };

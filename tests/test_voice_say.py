@@ -5,6 +5,7 @@ import re
 import pytest
 from sqlalchemy import select
 
+from hc_holdings_helper import PG
 from test_voice import DAY, Site, s, world  # noqa: F401 s 是 fixture
 from twswing.web import api, backup, db, money, push, voice
 
@@ -33,7 +34,7 @@ def test_say_then_press(s):  # noqa: F811
     s.hold("9991", 300, 80)
     was = world()
     r = say(s, SAID)
-    assert r == {"id": s.waiting()["id"]} and world() == was  # 還沒寫；沒填過現金就不問哪一家
+    assert r == {"id": s.waiting()["id"]} and "banks" not in s.waiting() and world() == was  # 還沒寫；沒填過現金就不問哪一家
     x = s.waiting()["changes"][0]
     assert "買進 9991 測試甲 100 股，每股 100 元" in x["what"] and DAY in x["what"]
     assert (x["before"], x["after"]) == ({"shares": 300, "avg_cost": 80}, {"shares": 400, "avg_cost": 85})
@@ -74,39 +75,87 @@ def test_huge_number(s):  # noqa: F811
     assert "不合理" in say(s, "買了9991一百股 九億塊", 422)
 
 
+def pick(s, rid, bank, status=200):  # noqa: F811
+    r = s.c.post("/api/voice/bank", json={"id": rid, "bank": bank})
+    assert r.status_code == status, r.text
+    return r.json()["id"] if status == 200 else r.json()["detail"]
+
+
 def test_pick_a_bank(s):  # noqa: F811
+    db.upsert(api._engine, db.stocks, [{"stock_id": "0050", "name": "元大台灣50"}])
+    s.hold("0050", 300, 80)
+    bank(s, ("甲銀行", 5000), ("乙銀行", 30000), ("丙銀行", 100, "USD"))
+    rid = say(s, "昨天買了五零一百股一百塊")["id"]
+    w = s.waiting()
+    assert (w["way"], w["banks"]) == ("out", ["甲銀行", "乙銀行"])  # 台股不列美元帳戶
+    assert "負的" in pick(s, rid, "甲銀行", 422)
+    assert s.waiting()["id"] == rid and s.waiting()["banks"]  # 餘額不夠：原來那份還在，可以改選別家
+    assert "不用選這一家" in pick(s, rid, "丙銀行", 422)
+    new = pick(s, rid, "乙銀行")
+    w = s.waiting()
+    assert w["id"] == new and "banks" not in w
+    first, c = w["changes"]
+    assert any("五零" in x for x in first["warnings"]) and not any("沒有改現金" in x or "前一份" in x for x in first["warnings"]) and DAY in first["what"]
+    assert (c["before"], c["after"]) == ({"amount": 30000}, {"amount": 20000}) and any("還沒算手續費" in x for x in c["warnings"])
+    assert "作廢" in s.yes(rid, 409) and "作廢" in pick(s, rid, "乙銀行", 409)
+    s.yes(new)
+    assert s.held()["0050"] == (400, 85) and world()["unsettled"] is None  # 買賣和現金一起講的，資產頁不再問
+
+
+def test_only_what_was_said_here_asks_which_bank(s):  # noqa: F811
     s.hold("9991", 300, 80)
-    bank(s, ("甲銀行", 50000), ("乙銀行", 30000), ("丙銀行", 100, "USD"))
-    r = say(s, SAID)
-    assert r["way"] == "out" and [b["bank"] for b in r["banks"]] == ["甲銀行", "乙銀行"]  # 台股不列美元帳戶
-    r2 = say(s, SAID, **r["banks"][1])
-    assert "banks" not in r2 and s.waiting()["id"] == r2["id"]
-    c = s.waiting()["changes"][1]
-    assert (c["before"], c["after"]) == ({"amount": 30000}, {"amount": 20000}) and any("還沒算手續費" in w for w in c["warnings"])
-    assert "作廢" in s.yes(r["id"], 409)
-    s.yes(r2["id"])
-    assert s.held()["9991"] == (400, 85) and world()["unsettled"] is None  # 買賣和現金一起講的，資產頁不再問
-    assert "不用再選銀行" in say(s, "甲銀行扣五千", 422, bank="甲銀行", ccy="TWD")
-    assert "不用再選銀行" in say(s, SAID + "，甲銀行扣一萬", 422, bank="甲銀行", ccy="TWD")
+    bank(s, ("甲銀行", 50000))
+    s.ask({"kind": "buy", "stock": "9991", "shares": 100, "price": 100, "date": DAY})
+    assert "banks" not in s.waiting()  # Claude 準備的：它自己會問
+    for text in ("甲銀行扣五千", SAID + "，甲銀行扣一萬", "9991 停損設七十"):
+        say(s, text)
+        assert "banks" not in s.waiting(), text
 
 
 def test_sale_and_dividend_go_in(s):  # noqa: F811
     s.hold("9991", 300, 80)
     bank(s, ("甲銀行", 50000))
-    assert say(s, "1月5號賣了9991一百股一百塊")["way"] == "in"
-    assert say(s, "9991配息三千塊")["way"] == "in"
-    say(s, "9991配息三千塊進甲銀行")
+    say(s, "1月5號賣了9991一百股一百塊")
+    assert s.waiting()["way"] == "in"
+    pick(s, say(s, "9991配息三千塊")["id"], "甲銀行")
+    assert "手續費" not in str(s.waiting()["changes"])
     s.yes(s.waiting()["id"])
     assert world()["cash"][0]["amount"] == 53000
 
 
+def test_the_one_before_is_not_lost_quietly(s):  # noqa: F811
+    """連著講兩件，第一件還沒按：第二張卡要說第一件不會寫。Claude 準備的那份也一樣。"""
+    s.hold("9991", 300, 80)
+    bank(s, ("甲銀行", 50000))
+    say(s, SAID)
+    say(s, "甲銀行存五千")
+    w = s.waiting()["changes"][0]["warnings"]
+    assert any("前一份還沒按，不會寫" in x and "9991" in x for x in w)
+    s.ask({"kind": "stop", "stock": "9991", "price": 70})
+    say(s, SAID)
+    assert any("停損價" in x and "不會寫" in x for x in s.waiting()["changes"][0]["warnings"])
+    s.c.post("/api/voice/drop", json={"id": s.waiting()["id"]})
+    say(s, SAID)
+    assert "不會寫" not in str(s.waiting())
+
+
+def test_total_said_as_price(s):  # noqa: F811
+    s.hold("9991", 300, 80)
+    assert "說的如果是總價" in say(s, "1月5號買了9991一張十萬塊", 422)
+    assert "說的如果是總價" in say(s, "1月5號賣了9991一百股十塊", 422)
+
+
 def test_said_twice_asks_first(s):  # noqa: F811
     s.hold("9991", 300, 80)
-    s.yes(say(s, SAID)["id"])
-    r = say(s, SAID)
-    assert r["id"] is None and "可能記過了" in r["again"] and s.waiting() is None and s.held()["9991"][0] == 400
-    s.yes(say(s, SAID, again=True)["id"])
-    assert s.held()["9991"][0] == 500
+    s.hold("9992", 300, 80)
+    both = SAID + "，1月5號買了 9992 一百股，一百塊"
+    s.yes(say(s, both)["id"])
+    r = say(s, both)
+    assert r["id"] is None and r["n"] == 0 and "可能記過了" in r["again"] and s.waiting() is None and s.held()["9991"][0] == 400
+    r = say(s, both, again=[0])  # 只放行說過的那一項，另一項也重複要再問
+    assert r["id"] is None and r["n"] == 1 and "9992" in r["again"]
+    s.yes(say(s, both, again=[0, 1])["id"])
+    assert s.held()["9991"][0] == s.held()["9992"][0] == 500
 
 
 def test_undo_by_number_and_nothing_to_undo(s):  # noqa: F811
@@ -155,7 +204,7 @@ def test_what_was_said_is_not_kept(s):  # noqa: F811
     say(s, "1月5號買了9991一百股一百塊，甲銀行扣一萬")
     with api._engine.connect() as conn:
         r = dict(conn.execute(select(voice.voice_changes)).mappings().one())
-    assert "一百股" not in str(r) and "voice_changes" not in [t.name for t in backup.USER_TABLES]
+    assert "一百股" not in str(r) and "voice_changes" not in str(backup.USER_TABLES)
 
 
 def test_needs_password(s, monkeypatch):  # noqa: F811
@@ -195,3 +244,15 @@ def test_everything_in_one_breath(s):  # noqa: F811
     say(s, f"復原第 {rid} 筆")
     s.yes(s.waiting()["id"])
     assert world() == was and money.saved(api._engine)["cash"][0]["amount"] == 50000
+
+
+@pytest.mark.skipif(not PG, reason="同時準備要用 Postgres 才測得出來")
+def test_two_at_once_leaves_one_waiting(s):  # noqa: F811
+    from concurrent.futures import ThreadPoolExecutor
+
+    s.hold("9991", 300, 80)
+    for _ in range(10):
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(lambda n: say(s, f"9991 停損設{n}塊"), (71, 72, 73, 74)))
+        with api._engine.connect() as conn:
+            assert len(conn.execute(select(voice.voice_changes.c.id).where(voice.voice_changes.c.status == "pending")).all()) == 1
