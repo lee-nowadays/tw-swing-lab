@@ -1,6 +1,439 @@
 {
  "rows": [
   {
+   "id": "breakout",
+   "name": "新高突破",
+   "kind": "paper",
+   "status": "paper",
+   "recovery": false,
+   "proposed_status": null,
+   "proposal": null,
+   "window": {
+    "start": "2026-12-18",
+    "end": "2027-12-17",
+    "trading_days_done": 4,
+    "trading_days_left": 238
+   },
+   "data_through": "2026-12-24",
+   "ledger": "replay",
+   "live_run": {
+    "L0": null,
+    "live_days": 0,
+    "backfilled_days": 0,
+    "ratio": null,
+    "streak": 0,
+    "met": false
+   },
+   "e9": {
+    "state": "pending",
+    "reason": "",
+    "progress": [
+     {
+      "id": "C1",
+      "value": 4,
+      "limit": 242
+     },
+     {
+      "id": "C3",
+      "value": 0,
+      "limit": 30
+     }
+    ],
+    "final": false,
+    "failed": []
+   },
+   "e10": {
+    "state": "ok",
+    "checks": [
+     {
+      "id": "dd",
+      "value": -0.027250995827490132,
+      "limit": -1.0328406848011606,
+      "impossible": true
+     },
+     {
+      "id": "pf12",
+      "value": null,
+      "n": 0,
+      "min_trades": 5
+     },
+     {
+      "id": "lag_a",
+      "items": [
+       {
+        "bench": "0050",
+        "streak": 0,
+        "value": 0.0
+       }
+      ]
+     },
+     {
+      "id": "lag_b",
+      "items": [
+       {
+        "bench": "0050",
+        "value": null
+       }
+      ]
+     }
+    ],
+    "first_trigger": null,
+    "triggers": []
+   },
+   "c2": {
+    "same_ledger": true,
+    "two_versions": false
+   },
+   "oc": {
+    "pass_if_edge": 0.08256880733944955,
+    "pass_if_no_edge": 0.009174311926605505,
+    "e10_false_kill": 0.7706422018348624
+   },
+   "execution": {
+    "state": null,
+    "fills": 0,
+    "verified": 0,
+    "mean_d": null,
+    "mean_abs_d": null,
+    "odd_lot_unverified": 0,
+    "skipped": {
+     "buy_gap_up": 3,
+     "buy_open_limit_up": 1
+    }
+   },
+   "issues": [],
+   "backfilled_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24"
+   ],
+   "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+   "disclosure": {
+    "show": true,
+    "d1_extended": true,
+    "d8_signed": true
+   },
+   "live_streak_need": 60,
+   "n_closed": 0,
+   "c3_limit": 30,
+   "pace_note": "",
+   "window_months": 12,
+   "pf_window_months": 12,
+   "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+   },
+   "needs_user": false,
+   "plain": "新高突破（模擬，不是真錢）：12/18 起跑，跑了 4 個交易日，還有 238 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：跌幅那條因為回測本來就跌很深，實際上不會碰到；另外兩條目前沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "provisional": false,
+   "provisional_trigger": false
+  },
+  {
+   "id": "core_satellite",
+   "name": "核心加衛星（七成 ETF 換檔規則＋三成個股）",
+   "kind": "paper",
+   "status": "paper",
+   "recovery": false,
+   "proposed_status": null,
+   "proposal": null,
+   "window": {
+    "start": "2026-12-18",
+    "end": "2027-12-17",
+    "trading_days_done": 4,
+    "trading_days_left": 238
+   },
+   "data_through": "2026-12-24",
+   "ledger": "replay",
+   "live_run": {
+    "L0": null,
+    "live_days": 0,
+    "backfilled_days": 0,
+    "ratio": null,
+    "streak": 0,
+    "met": false
+   },
+   "e9": {
+    "state": "pending",
+    "reason": "",
+    "progress": [
+     {
+      "id": "C1",
+      "value": 4,
+      "limit": 242
+     },
+     {
+      "id": "C3",
+      "value": 0,
+      "limit": 30
+     }
+    ],
+    "final": false,
+    "failed": []
+   },
+   "e10": {
+    "state": "ok",
+    "checks": [
+     {
+      "id": "dd",
+      "value": -0.054028640875206535,
+      "limit": -0.6718575178964201,
+      "impossible": false
+     },
+     {
+      "id": "pf12",
+      "value": null,
+      "n": 0,
+      "min_trades": 5
+     },
+     {
+      "id": "lag_a",
+      "items": [
+       {
+        "bench": "0050",
+        "streak": 0,
+        "value": 0.0
+       },
+       {
+        "bench": "comp",
+        "streak": 0,
+        "value": 0.0
+       }
+      ]
+     },
+     {
+      "id": "lag_b",
+      "items": [
+       {
+        "bench": "0050",
+        "value": null
+       },
+       {
+        "bench": "comp",
+        "value": null
+       }
+      ]
+     }
+    ],
+    "first_trigger": null,
+    "triggers": []
+   },
+   "c2": {
+    "same_ledger": true,
+    "two_versions": false
+   },
+   "oc": {
+    "pass_if_edge": 0.08256880733944955,
+    "pass_if_no_edge": 0.009174311926605505,
+    "e10_false_kill": 0.7706422018348624
+   },
+   "execution": {
+    "state": null,
+    "fills": 0,
+    "verified": 0,
+    "mean_d": null,
+    "mean_abs_d": null,
+    "odd_lot_unverified": 0,
+    "skipped": {
+     "buy_gap_up": 3,
+     "buy_open_limit_up": 1
+    }
+   },
+   "issues": [],
+   "backfilled_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24"
+   ],
+   "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+   "disclosure": {
+    "show": true,
+    "d1_extended": true,
+    "d8_signed": true
+   },
+   "live_streak_need": 60,
+   "n_closed": 0,
+   "c3_limit": 30,
+   "pace_note": "",
+   "window_months": 12,
+   "pf_window_months": 12,
+   "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+   },
+   "needs_user": false,
+   "plain": "核心加衛星（七成 ETF 換檔規則＋三成個股）（模擬，不是真錢）：12/18 起跑，跑了 4 個交易日，還有 238 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：退場條件目前都沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "provisional": false,
+   "provisional_trigger": false
+  },
+  {
+   "id": "etf",
+   "name": "ETF 換檔規則",
+   "kind": "live",
+   "status": "live",
+   "recovery": false,
+   "proposed_status": null,
+   "proposal": null,
+   "window": {
+    "start": "2026-12-18",
+    "end": "2027-06-18",
+    "trading_days_done": 4,
+    "trading_days_left": 112
+   },
+   "data_through": "2026-12-24",
+   "ledger": "replay",
+   "live_run": {
+    "L0": null,
+    "live_days": 0,
+    "backfilled_days": 0,
+    "ratio": null,
+    "streak": 0,
+    "met": false
+   },
+   "e9": {
+    "state": "pending",
+    "reason": "",
+    "progress": [
+     {
+      "id": "C1",
+      "value": 4,
+      "limit": 116
+     }
+    ],
+    "final": false,
+    "failed": []
+   },
+   "e10": {
+    "state": "ok",
+    "checks": [
+     {
+      "id": "dd",
+      "value": -0.06539266479678862,
+      "limit": null,
+      "impossible": null
+     },
+     {
+      "id": "pf12",
+      "value": null,
+      "n": 0,
+      "min_trades": 5
+     },
+     {
+      "id": "lag_a",
+      "items": [
+       {
+        "bench": "0050",
+        "streak": 0,
+        "value": 0.0
+       }
+      ]
+     },
+     {
+      "id": "lag_b",
+      "items": [
+       {
+        "bench": "0050",
+        "value": null
+       }
+      ]
+     }
+    ],
+    "first_trigger": null,
+    "triggers": []
+   },
+   "c2": {
+    "same_ledger": true,
+    "two_versions": false
+   },
+   "oc": {
+    "pass_if_edge": null,
+    "pass_if_no_edge": null,
+    "e10_false_kill": null
+   },
+   "execution": {
+    "state": null,
+    "fills": 0,
+    "verified": 0,
+    "mean_d": null,
+    "mean_abs_d": null,
+    "odd_lot_unverified": 0,
+    "skipped": {}
+   },
+   "issues": [],
+   "backfilled_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24"
+   ],
+   "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+   "disclosure": {
+    "show": false,
+    "d1_extended": true,
+    "d8_signed": true
+   },
+   "live_streak_need": 60,
+   "n_closed": 0,
+   "c3_limit": null,
+   "pace_note": "",
+   "window_months": 6,
+   "pf_window_months": 12,
+   "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+   },
+   "needs_user": false,
+   "plain": "ETF 換檔規則（模擬，不是真錢）：12/18 起跑，跑了 4 個交易日，還有 112 天到 6/18。退場條件：退場條件目前都沒碰到。期滿才判定。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "provisional": false,
+   "provisional_trigger": false
+  },
+  {
    "id": "qld_vol",
    "name": "QLD 波動度版",
    "kind": "paper",
@@ -277,6 +710,12 @@
    "through": "2026-12-24",
    "formal_through": "2026-12-24",
    "checked_at": "2026-12-28T16:03:53+08:00",
+   "notes": []
+  },
+  "tw": {
+   "through": "2026-12-24",
+   "formal_through": "2026-12-24",
+   "checked_at": "2026-12-28T16:04:47+08:00",
    "notes": []
   }
  }
