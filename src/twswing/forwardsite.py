@@ -37,7 +37,7 @@ INTRO = ("前瞻檢查：規則在登記那天就寫死，之後每天照規則�
 DISCLOSURE = ("期滿「全部過」只代表可以開始談要不要用真錢，不是建議投入；"
               "這套檢查本身也分不太出好壞（過的機會有多大，還沒算出來）。碰到條件時網站只標「碰到條件，等你決定」，你說好之前什麼都不改。")
 
-DISCLOSURE_FILE = ("期滿「過了」只代表可以開始談要不要用真錢，不是建議投入。碰到條件、沒過、無法判定，網站都只標出來，你說好之前什麼都不改。"
+DISCLOSURE_FILE = ("期滿「通過」只代表可以開始談要不要用真錢，不是建議投入。碰到條件、沒通過、無法判定，網站都只標出來，你說好之前什麼都不改。"
                    "台股平日的進度是用當天的收盤先暫算，每週日用完整資料重算一次，那次才算數。")
 
 # 每條檢查在看什麼（spec-v3 3.3、3.4、2.2 的白話版）；只寫規則，不寫回測或演練的數字
@@ -189,7 +189,7 @@ def file_rows(status_file) -> dict[str, dict]:
 # 期滿沒過、無法判定的每一條，說成他看得懂的一句（{b}＝比較對象）；和 forward.e9_verdict 的檢查代號對應
 BENCH_NAMES = {"0050": "一直拿 0050", "QQQ": "一直拿 QQQ", "comp": "七成 ETF 換檔規則＋三成 0050"}
 FAILED = {
-    "C1": "有交易日沒算到", "C3": "完整交易不到 30 筆", "C4": "模擬的成交價跟另一家對不上",
+    "C1": "有交易日沒算到", "C4": "模擬的成交價跟另一家對不上",
     "C5": "賺的沒有比賠的多一成", "C6": "年報酬不到{b} 的一半", "C7": "比過去最差的那一成還差",
     "C8": "跟{b} 比，差得比過去最差的那一成還多", "C9": "中途碰到退場條件", "C10": "網站帳戶沒照規則下單", "C11": "有資料問題沒解決",
 }
@@ -228,14 +228,14 @@ def _state(row: dict, today: str = "") -> tuple[str, str]:
     if hit and s9 == "pending":
         return ("maybe", "暫算碰到退場條件，週日再算一次") if row.get("provisional_trigger") else ("needs_user", "碰到退場條件，等你決定")
     if s9 == "pass":
-        return "pass", "期滿，過了"
+        return "pass", "期滿，通過"
     if s9 == "fail":
-        return "fail", "期滿，沒過"
+        return "fail", "期滿，沒通過"
     if s9 == "undetermined" and e9.get("final") is not False:
         return "undetermined", "期滿，無法判定"
     if s9 == "undetermined" or (end and today > end and row.get("kind") != "live"):
-        return "waiting_data", "期滿，等資料"
-    return "checking", "檢查中"
+        return "waiting_data", "期滿，等資料補齊"
+    return "checking", "進行中"
 
 
 def _int(x) -> int | None:
@@ -246,16 +246,17 @@ def _lines(row: dict, state: str) -> list[str]:
     """狀態底下那一兩列：碰到哪一條、哪一條沒過、為什麼判不了。只寫是哪一條，不寫數字多少。"""
     out = _hit_lines(row)
     e9 = row.get("e9") or {}
-    if state == "fail":
-        out += [_failed_text(k) for k in e9.get("failed") or [] if not (k == "C9" and out)]
+    if state == "fail":  # 交易不到 30 筆那條，上面「出場幾筆」已經看得到
+        shown = {"C3"} | ({"C9"} if out else set())
+        out += [_failed_text(k) for k in e9.get("failed") or [] if k not in shown]
     if state == "undetermined":
         ex = row.get("execution") or {}
-        out.append(f"{ex['fills']} 筆成交只有 {ex['verified']} 筆核對到另一家的開盤價" if ex.get("state") == "unverified"
-                   and _int(ex.get("fills")) and _int(ex.get("verified")) is not None else "資料不齊，不是規則的問題")
+        out.append(f"資料不夠：{ex['fills']} 筆成交只有 {ex['verified']} 筆查得到另一家的開盤價" if ex.get("state") == "unverified"
+                   and _int(ex.get("fills")) and _int(ex.get("verified")) is not None else "資料不夠，不是規則的問題")
     if row.get("proposed_status") == "removed":
-        out.append("照規則建議移除這個模擬實驗")
+        out.append("規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）")
     elif state == "pass":
-        out.append("可以開始談要不要用真錢")
+        out.append("模擬達標，不是叫你買")
     return out
 
 
@@ -303,7 +304,7 @@ def rule_row(key: str, row: dict | None, today: str = "", tw_holidays: set[str] 
         if key == "qqq_200ma":
             state, text = "report_only", "碰到條件（只報告）"
         else:
-            extra, lines = ETF_DECIDE, [*lines, "要決定的是網站模擬要不要改，不是叫你買賣"]
+            extra, lines = ETF_DECIDE, [*lines, "網站模擬的規則要不要改，跟 Claude 說（不用買賣）"]
     return {"id": key, "name": display_name(key), "state": state, "state_text": text, "lines": lines,
             "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "data_through": through,
             "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}

@@ -177,6 +177,16 @@ def not_looser(e9: fw.Verdict, e10: fw.E10Result, win: fw.Window) -> fw.Verdict:
     return replace(e9, state="fail", final=True, checks=checks, reasons=("沒過：C9（中途記過退場條件，資料修正後不收回）", *e9.reasons))
 
 
+def after_limit(e9: fw.Verdict, cal: Sequence[str], win: fw.Window, grace: int, today: str) -> fw.Verdict:
+    """增補 S6：期滿後第 grace 個交易日還沒定案就是無法判定，之後才補齊也不能翻成過（沒過照樣是沒過）。"""
+    after = [d for d in cal if d > win.end]
+    if len(after) < grace or today <= after[grace - 1] or e9.state not in ("pass", "undetermined") or \
+            (e9.state == "undetermined" and e9.final):
+        return e9
+    return replace(e9, state="undetermined", final=True, reasons=(
+        f"期滿後第 {grace} 個交易日還沒定案；照共識不延期，建議移除；原因不是策略本身；要不要移除由你決定", *e9.reasons))
+
+
 # ---------------------------------------------------------------- 事件檔
 
 def check_events(events: Sequence[Mapping], today: str) -> None:
@@ -302,7 +312,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
             keys = ("exp_id", "calendar", "nav", "bench_nav", "fills", "divs", "marks", "exit_cost")
             pair = [{**{k: xs[v][k] for k in keys}, **base} for v in ("locked", "current")]
             e9, two = fw.e9_two_versions(pair[0], pair[1], reg)
-            e9 = not_looser(e9, e10, win)
+            e9 = after_limit(not_looser(e9, e10, win), cal, win, reg["thresholds"]["undetermined_grace_days"], today)
             if two and e9.final:
                 extra.append({**two, "trigger_date": win.end})
             verdicts[i] = e9
@@ -336,7 +346,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
             fresh = [d for d in bf if d not in seen and d <= min(through, win.end)]
             if fresh:
                 extra.append({"kind": "backfill", "trigger_date": fresh[-1], "values": {"days": fresh}})
-            if c2.state == "two_versions":
+            if c2.state == "two_versions" and not any(e["kind"] == "code_change" and e["strategy"] == i for e in all_events):
                 extra.append({"kind": "code_change", "trigger_date": through, "values": {"lock": "r_lock"}})
         meta = {"id": i, "name": display_name(i), "kind": exp["kind"], "status": statuses[i], "window": win,
                 "asof": min(through, win.end), "data_through": through, "registration_sha": reg_sha, "oc": oc_of(oc, i),

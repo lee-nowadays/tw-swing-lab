@@ -10,7 +10,7 @@ const through = (x) => (!x.data_through ? "" : `算到 ${md(x.data_through)}${!x
 
 export function experimentCard(x) {
   const period = `${md(x.since)} 起，到 ${slash(x.until)}${x.months ? `（${x.months} 個月）` : ""}`;
-  const progress = x.days_done == null && x.days_left == null ? ""
+  const progress = (x.days_done == null && x.days_left == null) || x.days_left === 0 ? ""
     : `已經過 ${x.days_done ?? "—"} 個交易日，還有 ${x.days_left ?? "—"} 個交易日${x.exact === false ? "（還不知道明年的國定假日，先照平日算）" : ""}`;
   const trades = x.trades ? `出場 ${x.trades.done} 筆（期滿要 ${x.trades.need} 筆）` : "";
   return {

@@ -316,10 +316,16 @@ def run_us(frozen, store: Store, now: datetime, fetch=None, get=_get) -> None:
         return
     px, rf, fx = (fetch or (lambda: (data_.fetch_us(), data_.fetch_fred("DTB3"), data_.fetch_fred("DEXTAUS"))))()
     if px["date"].max() < want:
-        if not overdue(frozen, store, "us", px["date"].max(), now):
+        if not overdue(frozen, store, "us", now):
             raise NotReady(f"Yahoo 還沒有 {want} 的收盤")
         want = px["date"].max()  # 期滿後等太久了：照規則用現有的資料定案成無法判定
-    px = data_.us_through(px, want)
+    try:
+        px = data_.us_through(px, want)
+    except data_.DataProblem:
+        if not overdue(frozen, store, "us", now):
+            raise
+        want = data_.us_complete_until(px[px["date"] <= want])
+        px = data_.us_through(px, want)
     rf, fx = rf[rf.index <= want], fx[fx.index <= want]
     frames = fr.us_frames(px)
     t0 = reg["experiments"]["qld_vol"]["t0"]
@@ -333,13 +339,13 @@ def run_us(frozen, store: Store, now: datetime, fetch=None, get=_get) -> None:
           {t: f["open"].astype(float) for t, f in frames.items()}, splits, get, close_through=min(want, known))
 
 
-def overdue(frozen, store: Store, market: str, through: str, now: datetime) -> bool:
-    """有模擬實驗期滿了、資料一直補不齊，而且已經過了上限（第 20 個交易日）還沒定案。"""
+def overdue(frozen, store: Store, market: str, now: datetime) -> bool:
+    """有模擬實驗期滿了、過了上限（第 20 個交易日）還沒定案：資料再缺也要用手上有的算一次，照規則定案。"""
     reg, dist = frozen[0], frozen[2]
     today, done = now.astimezone(fc.TAIPEI).date().isoformat(), {e["strategy"] for e in store.events() if e["kind"] == "e9_verdict"}
     for i in fc.MARKET_IDS[market]:
         e = reg["experiments"][i]
-        if e["kind"] == "paper" and i not in done and through < e["t_end"] < today:
+        if e["kind"] == "paper" and i not in done and e["t_end"] < today:
             left = [d for d in fc.planned_days(e["t_end"], today, market, dist["calendar"]["tw_closed_after_t0"]) if d < today]
             if len(left) >= reg["thresholds"]["undetermined_grace_days"]:
                 return True
@@ -383,7 +389,12 @@ def run_tw(frozen, store: Store, now: datetime, db: str, mirror: str | None, wor
     t0 = reg["experiments"]["breakout"]["t0"]
     since = (date.fromisoformat(t0) - timedelta(days=fr.tw_window_days(reg) + 30)).isoformat()
     today = now.astimezone(fc.TAIPEI).date().isoformat()
-    base = data_.load_finmind(db, today, since)
+    try:
+        base = data_.load_finmind(db, today, since)
+    except data_.DataProblem:
+        if not overdue(frozen, store, "tw", now):
+            raise
+        base = data_.load_finmind(db, data_.tw_complete_until(db, today), since)
     cal = fr.tw_calendar(base.prices)
     base = fr.TwData(base.prices, base.actions, cal[-1], stocks=base.stocks)
     conn = sqlite3.connect(f"{Path(db).resolve().as_uri()}?mode=ro", uri=True)
@@ -394,7 +405,7 @@ def run_tw(frozen, store: Store, now: datetime, db: str, mirror: str | None, wor
     mk = (store.read("forward_status.json", {}).get("markets") or {}).get("tw", {})
     if cal[-1] <= t0:
         print(f"完整資料庫只到 {cal[-1]}，還沒有前瞻的日子")
-    elif (mk.get("formal_through") or "") < cal[-1] or overdue(frozen, store, "tw", cal[-1], now):
+    elif (mk.get("formal_through") or "") < cal[-1] or overdue(frozen, store, "tw", now):
         days = fr.tw_replay_days(base, t0, cal[-1])
         cur = fd.run_tw_windows(reg, base, [(t0, cal[-1])], workers=workers)[(t0, cal[-1])]
         locked = locked_ledgers(reg, {"market": "tw", "prices": base.prices, "actions": base.actions, "stocks": base.stocks,

@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: "20 12 * * 1-5"   # 平日 20:20
     - cron: "20 15 * * 1-5"   # 平日備援 23:20
-    - cron: "0 10 * * 0"      # 週日 18:00：這時完整資料庫該好了，還沒算到就變紅
+    - cron: "0 14 * * 0"      # 週日 22:00：這時完整資料庫該好了，還沒算到就變紅
   workflow_run:
     workflows: ["下載資料"]
     types: [completed]
@@ -29,5 +29,5 @@ jobs:
     uses: ./.github/workflows/forward-run.yml
     with:
       market: tw
-      last: ${{ inputs.last == true || contains(fromJSON('["20 15 * * 1-5","0 10 * * 0"]'), github.event.schedule) }}
+      last: ${{ inputs.last == true || contains(fromJSON('["20 15 * * 1-5","0 14 * * 0"]'), github.event.schedule) }}
     secrets: inherit
