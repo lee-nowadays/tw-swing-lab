@@ -1013,7 +1013,7 @@ def bank_group(g: list[Tok], w: World) -> Made:
     if way == {"move"}:
         return no("從哪一家轉到哪一家？說「甲銀行轉五千到乙銀行」這樣", 1)
     if way and "set" in by:
-        if any(t.raw not in ("是", "有") for t in by["set"]) or any(t.role == "set" for t in nums):  # 甲銀行進帳後有五萬：是剩五萬
+        if any(t.raw not in ("是", "有") for t in by["set"]) or any(t.at > v.at for t in by["set"] for k in ("minus", "plus", "tin", "add") for v in by.get(k, []) if nums and t.at < nums[0].at):  # 甲銀行進帳後有五萬：是剩五萬
             return no(f"{B}是改成多少，還是增減多少？說一種", 2)
     if way:
         sign = -1 if way == {"minus"} else 1
@@ -1056,6 +1056,8 @@ def moves(toks: list[Tok]) -> list[Tok]:
                     toks, k, j, tail = toks[:k - 1] + toks[k:], k - 1, j - 1, tail - 1
                 if len(nums) != 1:
                     raise Unclear("要轉多少？說「甲銀行轉五千到乙銀行」這樣")
+                if "move" not in kinds and any(t.kind in ("buy", "sell", "div") for t in toks[:k]) and (not toks[k].pause or len(mid) > 1 and {mid[0].kind, mid[1].kind} <= {"minus", "led", "plus", "tin"}):
+                    raise Unclear(f"{spaced(str(toks[k].val))}的錢是買賣的，還是轉到{toks[j].val}？分開說，轉帳說「轉」")  # 買了…甲銀行扣存五千到乙銀行
                 a, b, n = toks[k], toks[j], replace(nums[0])
                 way = [t.kind for t in mid if t.kind in ("move", "minus", "led", "plus", "tin")]
                 if way[0] in ("plus", "tin") and way[-1] in ("minus", "led"):  # 甲銀行存五千扣乙銀行：錢是從乙到甲
@@ -1229,7 +1231,7 @@ def fill_cash(changes: list[dict], w: World) -> list[tuple[int, str]]:
             else:
                 mine = trades
             if len(mine) > 1 and len({x["kind"] == "cash_dividend" for x in mine}) > 1:
-                raise Unclear(f"{spaced(c['bank'])}進的是哪一筆的錢？金額說出來，或每一筆分開說")
+                raise Unclear(f"{spaced(c['bank'])}是哪一筆的錢？金額說出來，或每一筆分開說")
             if {out(x) for x in mine} != {sign}:
                 raise Unclear("買賣和錢的方向對不起來：買了是扣錢，賣了、領到配息是進帳。是買還是賣，再說一次")
             us = {is_us(sid_of(w, x["stock"])) for x in mine}
