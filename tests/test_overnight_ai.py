@@ -450,3 +450,15 @@ def test_rest_ids():
     f = lambda s, t, ds: pd.DataFrame({"stock_id": s, "date": ds, "open": 1.0, "close": 1.0, "turnover": t})  # noqa: E731
     p = pd.concat([f("1111", 3e7, days), f("2222", 1e7, days), f("3333", 3e7, days[:-1]), f("4444", 3e7, days), f("0050", 9e9, days)])
     assert ai.rest_ids(days[-1], p, ["4444"]) == ["1111"]
+
+
+def test_trial_touches_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(oa.db, "get_engine", lambda *a: 1 / 0)
+    for k in oa.KEYS:
+        monkeypatch.delenv(k, raising=False)
+    assert oa.trial() == 1
+    fake_cli(tmp_path, monkeypatch, f"print(json.dumps({{'is_error': False, 'total_cost_usd': .02, 'modelUsage': {{'claude-opus-5-6': {{}}}}, 'structured_output': {ans('none', '沒把握')!r}}}))")
+    monkeypatch.setattr("sys.argv", ["x", "trial"])
+    assert oa.main() == 0 and "通了" in capsys.readouterr().out
+    fake_cli(tmp_path, monkeypatch, "print(json.dumps({'is_error': True, 'result': 'Invalid bearer token'}))")
+    assert oa.main() == 1 and "Invalid bearer token" in capsys.readouterr().out

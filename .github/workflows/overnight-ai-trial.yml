@@ -1,0 +1,33 @@
+name: 隔日沖 AI 版試跑
+
+# 只有手動按才會跑：用編的題目問 AI 一次，看帳號通不通。沒有給資料庫的密鑰，不會記任何東西。
+# 跟正式那支（overnight-ai.yml）分開：常駐工作會看正式那支今天跑過沒有，試跑不能被當成跑過。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝
+        run: |
+          pip install -e ".[web,us]"
+          npm install -g "@anthropic-ai/claude-code@$(python -c 'import json; print(json.load(open("config/overnight_ai_registration.json"))["ai"]["cli"])')"
+
+      - name: 問一次
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m twswing.web.overnight_ai trial
