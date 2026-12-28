@@ -57,7 +57,7 @@ SOUND = [
     (rf"(?<=[{NUMCH}半])\s*[古鼓谷骨](?![{NUMCH}]*[A-Z])", "股"), (rf"(?<=[{NUMCH}])\s*章", "張"), (rf"(?<=[{NUMCH}])\s*[快筷]", "塊"),
     ("軍價|君價|均架", "均價"), ("成交架", "成交價"), ("配習|賠息|配西", "配息"), ("心貸|信帶|新貸|信代", "信貸"), ("獻金", "現金"), ("停孫|停筍|停榫", "停損"),
     ("[釦]", "扣"), ("周(?=[一二三四五六日天末])", "週"), ("(?<=[上下這本])(個?)周", r"\1週"),
-    (r"[零〇O0]{2}\s*(?:五零|五十|50)(?!\d)", "0050"), ("(?:元大)?台灣(?:五十|五零)", "台灣50"), ("元大(?:五十|五零|50)", "台灣50"), ("富邦台(?:五十|五零)", "富邦台50"),
+    (rf"(?<![{NUMCH}])[零〇O0]{{2}}\s*(?:五零|五十|50)(?!\d)", "0050"), ("(?:元大)?台灣(?:五十|五零)", "台灣50"), ("元大(?:五十|五零|50)", "台灣50"), ("富邦台(?:五十|五零)", "富邦台50"),
     ("[卷劵圈]商", "券商"), ("買近", "買進"), ("賣初", "賣出"), ("覆原|復元|復園", "復原"), ("正[貳兩]", "正二"), ("字選", "自選"),
 ]
 
@@ -147,6 +147,8 @@ def number_at(s: str, i: int) -> tuple[float, int] | None:
     if not m:
         return None
     r = m[0]
+    if len(r) > 30:
+        raise Unclear("數字太長了，再說一次")
     if re.search(r"\d十", r):  # 89十二張
         raise Unclear(f"「{r}」分不出是哪兩個數字，中間停一下再說")
     # 阿拉伯數字和國字只有中間隔著單位才是同一個數字（8千9、20萬）；50一百 是兩個
@@ -185,7 +187,7 @@ def words(kind: str, text: str, val: object = None) -> None:
 
 
 words("buy", "加碼買進了 加碼買進 加碼買了 我有買 有買 入手 買回來 買回 買進了 買進 買入 買到 買了 加買 加碼 購買 購入 買")
-words("sell", "出掉 減碼 賣掉了 賣掉 賣出 賣出了 賣了 賣")
+words("sell", "我有賣 有賣掉了 有賣掉 有賣出 有賣了 有賣 出掉 減碼 賣掉了 賣掉 賣出 賣出了 賣了 賣")
 words("sell_all", "賣光 賣光了 全賣 全部賣掉 全部賣出 全賣掉 出清 清空 全部賣")
 words("match", "照券商改成 照券商改 照券商 跟券商一樣 券商上面是 券商上是 券商顯示 券商寫 券商是 券商")
 words("div", "現金股利 現金股息 配息 股息 領息 股利")
@@ -197,7 +199,7 @@ words("stop", "停損價 停損點 停損")
 words("watch", "自選股 自選 觀察名單 觀察清單 關注清單")
 words("add", "加入 加到 加進 放進 放到 放入 新增")
 words("remove", "拿掉 移除 刪掉 刪除 取消 清掉 移出 去掉")
-words("minus", "減 還款 扣款 扣掉 扣了 扣除 扣 付款 付了 付 領出來 領出 提領 提款 提出 轉出 匯出 花掉 花了 花 支出 減少 少了 少 繳")
+words("minus", "提了 提走 減 還款 扣款 扣掉 扣了 扣除 扣 付款 付了 付 領出來 領出 提領 提款 提出 轉出 匯出 花掉 花了 花 支出 減少 少了 少 繳")
 words("plus", "存入 存進 存了 存到 存 入帳 進帳 匯入 匯進 進來 增加 多了 多 加 進 入 收")
 words("led", "領到 領了 領 收到 拿到")
 words("move", "轉到 轉去 轉給 轉帳到 轉帳 匯 匯到 匯給 轉了 轉")
@@ -224,7 +226,7 @@ words("half", "一半")
 words("bankword", "銀行 帳戶 戶頭")
 words("fill", "我 幫 請 了 的 把 從 在 用 以 到 去 給 跟 和 與 還 也 又 再 另外 然後 接著 接下來 就 那 個 錢 這筆 那筆 剛剛 剛才 早上 下午 中午 晚上 盤中 收盤 開盤 "
       "零股 整股 股票 個股 記帳 記錄 紀錄 記 一下 喔 哦 啊 呢 啦 嗯 呃 欸 哈囉 成交 裡面 裡 定期定額 民國 整 認賠 要記 我要記 股數 耶 這樣 而已 就是 齁 嘛 嘿 於 由 並 而且 "
-      "別家券商 別的券商 別家 其他券商 元大證券 證券 直接 於是 好 US NT ETF 剛 已經 這次 那檔 這檔 一檔 活存 活期 上午 市價 我的 完成 分批 存摺 網路銀行 網銀 特別股 這家 那家 我們 目前 現在 後")
+      "別家券商 別的券商 別家 其他券商 元大證券 證券 直接 於是 好 US NT ETF 剛 已經 這次 那檔 這檔 一檔 活存 活期 上午 市價 我的 完成 分批 存摺 網路銀行 網銀 手上的 剩下的 被 出來 後來 這家 那家 我們 目前 現在 後")
 LONGEST = max(map(len, WORDS))
 
 # 有名的銀行：沒登記過的也認得出是銀行（名字後面再接「銀行」的不用列）
@@ -244,8 +246,10 @@ HOLD = [  # 整句先看：不是在說一件已經發生的事，就不記
     (r"幫我買|幫我賣|替我買|替我賣|掛單|委託|下單|請買|請賣|限價", NO_ORDER),
     (rf"^(?!.*(?:{DONE})).*(?:幫我|替我|請).*(?:買|賣|出清)", NO_ORDER),
     (r"想買|想賣|打算|準備要?買|準備要?賣|預計|明天|(?<!大)後天|下個?週|下個?禮拜|下個?星期|下個?月|如果|要是|假如|考慮|應該買|應該賣|要買|要賣|會買|會賣|要[用把在以].*[買賣]", NOT_YET),
-    (r"[就再去來](?:買|賣|加碼|出清|全部賣|全賣)(?!了|進了|掉了|出了|到)|(?<!然)後再?(?:買|賣)(?!了|進了|掉了|出了|到)", NOT_YET),
+    (r"(?:[就再去]|(?<!後)來)(?:買|賣|加碼|出清|全部賣|全賣)(?!了|進了|掉了|出了|到)|(?<!然)後再?(?:買|賣)(?!了|進了|掉了|出了|到)", NOT_YET),
     (rf"^(?=.*[買賣清]).*(?<![買賣])到\s*[{NUMCH}.點]+\s*[塊元]", "聽起來是設條件，還沒成交。成交了再說「買了…」「賣了…」"),
+    (rf"(?<![買賣領收拿存轉匯])到\s*[{NUMCH}.點]+\s*[塊元]?\s*(?:就|再|的?時候?)?\s*(?:買|賣|加碼|出清)", "聽起來是設條件，還沒成交。成交了再說「買了…」「賣了…」"),
+    (rf"就十|是十[{DIGITS}]?\s*[塊元股張]", "「就十」「是十」聽不出是十還是九十、四十。前面不要加「就」「是」，再說一次"),
     (r"(?:好了|吧)[\s。.!！]*$", "聽起來還在想。成交了再說「買了…」「賣了…」"),
     (r"以為|聽說|據說|假裝|測試|開玩笑", "聽起來不確定有沒有成交，確定的再說"),
     (r"負(?![責擔])|(?<![\d/.])[-−]\s*(?:NT|US)?\s*\$?\s*\d", "聽到負的數字。變少就說「扣」或「領出」多少"),
@@ -254,7 +258,7 @@ HOLD = [  # 整句先看：不是在說一件已經發生的事，就不記
     (rf"大概|大約|左右|差不多|好像|可能|以下|以上|上下|之間", "要說確定的數字，不能大概"),
     (rf"(?:加|加碼)到\s*[{NUMCH}]+\s*[股張]", "是一共變成幾股，還是這次買了幾股？買的就說「買了幾股」，一共的就說「照券商改成幾股」"),
 ]
-UNDO = re.compile(rf"^(?:幫我|請|我要|把)*\s*(?:復原|還原|撤銷|取消|刪掉)?\s*(?:最近|上面|剛剛|剛才)?(?:記)?的?(?:上一筆|前一筆|那一筆|這一筆|那筆|這筆|一筆|(第?)\s*([{NUMCH}]+)\s*[筆號次])?\s*(?:記錄|紀錄)?\s*(?:復原|還原|撤銷|取消|不要了|不算|刪掉)?[。.!！ ]*$")
+UNDO = re.compile(rf"^(?:幫我|請|我要|把)*\s*(?:復原|還原|撤銷|取消|刪掉)?\s*(?:最近|最後|上面|剛剛|剛才)?(?:記)?的?(?:上一筆|前一筆|那一筆|這一筆|那筆|這筆|一筆|(第?)\s*([{NUMCH}]+)\s*[筆號次])?\s*(?:記錄|紀錄)?\s*(?:復原|還原|撤銷|取消|不要了|不算|刪掉)?[。.!！ ]*$")
 UNDO_WORD = re.compile(r"復原|還原|撤銷|(?:取消|刪掉).{0,4}(?:剛剛|剛才|上一筆|那筆|這筆|第)|(?:剛剛|剛才|上一筆|那筆|這筆).{0,6}(?:取消|不要了|不算|刪掉)")
 PAID = re.compile(r"(?:這|那)?(?:是|就是|算)(?:剛剛|剛才|之前|上次|前面|昨天|前天|今天|那天)*的?(?:買賣?|賣).{0,14}?的(?:錢|那筆錢?)|買賣的錢")
 
@@ -453,8 +457,12 @@ class Lexer:
         wl, sl, bl = len(word or ""), stock[1] - i if stock else 0, bank[1] - i if bank else 0
         if lst := self.named(self.lists, i):
             if lst[1] - i > max(wl, sl, bl) - (1 if any(t.kind == "watch" for t in self.out) else 0) and re.search("自選|觀察|關注", s):
+                if "自選" in lst[0] and not any(t.kind == "watch" for t in self.out) and "自選" not in s[lst[1]:]:  # 加到我的自選：組名本身就說了是自選股
+                    self.add("watch", None, i, i)
                 return self.add("list", lst[0], i, lst[1])
         if bl and bl >= wl and bl >= sl:
+            if j := re.compile(r"\s*(?:證券|券商)").match(s, bank[1]):  # 用國泰證券買：是券商，不是銀行
+                return j.end()
             j = re.compile(r"\s*(?:商業銀行|銀行|帳戶|戶頭)").match(s, bank[1])
             return self.add("bank", self.banks[bank[0]], i, j.end() if j else bank[1], role="both" if bl == sl else "")
         if sl > wl:
@@ -478,7 +486,7 @@ class Lexer:
                 return self.add("stock", t, i, i + len(t))
             if t in ("USD", "TWD", "NTD"):
                 return self.add("ccy", "USD" if t == "USD" else "TWD", i, i + len(t))
-        after = lambda j: re.compile(r"\s*(?:股(?![息利票價數])|張|塊|元|圓|點|萬|億|%|趴|\.\d)").match(s, j)  # noqa: E731
+        after = lambda j: re.compile(r"\s*(?:股(?![息利票數]|價(?![格錢位]))|張|塊|元|圓|點|萬|億|%|趴|\.\d)").match(s, j)  # noqa: E731
         if m := re.compile(r"\d{4,6}[A-Z]?(?![\dA-Z])").match(s, i):
             t = m[0]
             if not after(m.end()):
@@ -504,18 +512,18 @@ class Lexer:
             m = re.compile(r"\s*(?:" + p + ")").match(s, j)
             k = m and m.end() - 1
             return None if m and s[k] == "元" and self.named(self.stocks.get("元", ()), k) else m  # 三千 元大高股息：元是名字的，不是錢
-        if re.fullmatch(rf".*[百千萬][{DIGITS[2:]}]", s[i:j]) and after("零股|股(?![息利票價數])|張"):  # 一千二百一張：1,210 張，還是 1,200 塊、一張
+        if re.fullmatch(rf".*[百千萬][{DIGITS[2:]}]", s[i:j]) and after("零股|股(?![息利票數]|價(?![格錢位]))|張"):  # 一千二百一張：1,210 張，還是 1,200 塊、一張
             raise Unclear(f"「{s[i:j]}{after('零股|股|張')[0].strip()}」分不出是幾，價錢後面說「塊」再說一次")
-        if j - i > 1 and all(c in DIGITS for c in s[i:j]) and after("零股|股(?![息利票價數])|張"):  # 五一張：前面多半還有一個價錢的零頭
+        if j - i > 1 and all(c in DIGITS for c in s[i:j]) and after("零股|股(?![息利票數]|價(?![格錢位]))|張"):  # 五一張：前面多半還有一個價錢的零頭
             raise Unclear(f"「{s[i:j]}{after('零股|股|張')[0].strip()}」聽不出是幾，中間停一下再說")
         # 數字後面直接是股、張，中間又有小數點：四十點五兩張
-        if "點" in s[i:j] and after("零股|股(?![息利票價數])|張"):
+        if "點" in s[i:j] and after("零股|股(?![息利票數]|價(?![格錢位]))|張"):
             r = s[i:j]
             cut = [k for k in range(r.index("點") + 2, len(r)) if proper(r[k:])]
             if len(cut) != 1:
                 raise Unclear(f"「{r}」分不出價錢和股數，中間停一下再說")
             return self.add("bare", cn_value(r[:cut[0]]), i, i + cut[0])
-        if m := after("零股|股(?![息利票價數])"):
+        if m := after("零股|股(?![息利票數]|價(?![格錢位]))"):
             if re.fullmatch(r"0\d{4,}|\d{7,}", s[i:j]):
                 raise Unclear(f"「{s[i:m.end()]}」分不出代號和股數。代號後面停一下，或打成「0050，100 股」這樣")
             return self.add("shares", v, i, m.end())
@@ -539,7 +547,7 @@ class Lexer:
         if v != int(v):
             return None
         s, d = self.s, r"[一二兩三四五六七八九1-9]"
-        unit = re.compile(r"\s*(?:零股|股(?![息利票價數])|張)")
+        unit = re.compile(r"\s*(?:零股|股(?![息利票數]|價(?![格錢位]))|張)")
         found: list[tuple[str, int]] = []
         run = re.compile(rf"[{NUMCH}]*").match(s, j)[0]
         if m := re.compile(rf"({d})[毛角]").match(s, j):
@@ -578,7 +586,7 @@ class Lexer:
         """1張350股、一張又五十股。中間停頓、又沒說「又」的，可能是下一檔的股數，不接。"""
         if m := re.compile(r"\s*(?:又|零|加|跟|和)\s*|").match(self.s, j):
             n = number_at(self.s, m.end())
-            if n and (e := re.compile(r"\s*(?:零股|股(?![息利票價數]))").match(self.s, n[1])) and n[0] < 1000 and v % 1000 == 0 \
+            if n and (e := re.compile(r"\s*(?:零股|股(?![息利票數]|價(?![格錢位])))").match(self.s, n[1])) and n[0] < 1000 and v % 1000 == 0 \
                     and not (n[0] == 1 and re.compile(rf"\s*(?:是|要)?\s*[{NUMCH}]").match(self.s, e.end())):  # 一張一股八十九塊：一股是「每股」
                 return self.add("shares", v + n[0], i, e.end(), role="lots" if m[0].strip() else "joined")
         return self.add("shares", v, i, j, role="lots")
@@ -602,7 +610,19 @@ class Lexer:
         pick = iter(codes)
         for t in toks:
             if t.kind == "maybe":
-                t.kind, t.val = ("stock", t.raw) if next(pick) else ("bare", float(t.raw))
+                t.kind, t.val, t.role = ("stock", t.raw, "code") if next(pick) else ("bare", float(t.raw), "code")
+        line = [t for t in toks if t.kind not in ("fill", "stopmark")]
+        for a, t, b in zip([None, *line], line, [*line[1:], None]):
+            if t.role != "code":
+                continue
+            t.role, left, right = "", a.kind if a else "", b.kind if b else ""
+            used = re.search(r"[用以]\s*$", s[:t.at])
+            must = not used and "的" not in s[t.end:t.end + 2] and (
+                right == "stock" and left in ("", "buy", "sell", "stock", "div", "stop", "watch")  # 買了 2330 跟 0050 一百股
+                or right == "shares" and left in ("buy", "sell", "match")  # 買 2330 一張 1216
+                or right in ("stop", "div", "sdiv", "match", "split") and not left or left in ("stop", "div") and right in ("set", "money", "bare", "maybe"))
+            if must and t.kind == "bare" or used and right in ("buy", "sell") and t.kind == "stock":
+                raise Unclear(f"「{t.raw}」是代號還是價錢？價錢後面說「塊」再說一次")
         # 丁丁銀行：不認得的字接「銀行」就是一家銀行
         out: list[Tok] = []
         for t in toks:
@@ -819,6 +839,11 @@ def stock_group(g: list[Tok], w: World, before: dict | None) -> Made:
         return no("要說一股多少錢，不是一張多少錢", 2, acts)
     if act in ("buy", "sell") and (odd := [t for t in by.get("set", []) if t.raw != "是"]):
         return no(f"聽到「{odd[0].raw}」，分不出是{DO[act][0]}了幾股，還是{DO[act][0]}完剩幾股、改成幾股。只說{DO[act][0]}了幾股", 2, acts)
+    loose = by.get("plus", []) + by.get("add", []) + (by.get("led", []) if act != "div" else []) if act in ("buy", "sell", "div") else []
+    if loose := [t for t in loose if act == "buy" or t.raw not in ("入帳", "進帳", "進來", *(("多了", "多", "增加") if act == "div" else ()))]:  # 賣了甲，然後進了乙兩百股：不是又賣了乙
+        return no(f"「{loose[0].raw}」是買了什麼，還是錢存進哪一家？買的就說「買了」", 2, acts)
+    if act == "tin" and before and any(t.raw.startswith("轉進") for t in by["tin"]):  # 賣掉甲，轉進乙
+        return no(f"{S}是買了，還是從別家券商轉來的？買的就說「買了」", 2, acts)
     if act == "sell" and "sell" in by and any(t.raw == "均價" and t.at < by["sell"][0].at for t in by.get("price", [])):
         return no(f"{S}的均價是成本還是賣的價錢？賣的價錢說「成交價」", 2, acts)
     if by.get("remove") and act not in ("stop", "watch"):
@@ -988,7 +1013,7 @@ def bank_group(g: list[Tok], w: World) -> Made:
     if way == {"move"}:
         return no("從哪一家轉到哪一家？說「甲銀行轉五千到乙銀行」這樣", 1)
     if way and "set" in by:
-        if any(t.raw not in ("是", "有") for t in by["set"]):
+        if any(t.raw not in ("是", "有") for t in by["set"]) or any(t.role == "set" for t in nums):  # 甲銀行進帳後有五萬：是剩五萬
             return no(f"{B}是改成多少，還是增減多少？說一種", 2)
     if way:
         sign = -1 if way == {"minus"} else 1
@@ -1019,9 +1044,16 @@ def moves(toks: list[Tok]) -> list[Tok]:
             tail = j + 1
             own = nums and tail < len(toks) and toks[tail].kind in ("money", "bare")  # 甲扣五千、進乙三千：各有各的金額，不是轉帳
             kinds = {t.kind for t in mid}
+            stop = next((x for x, t in enumerate(mid) if t.pause and x), None)
+            if stop and "move" not in {t.kind for t in mid[:stop]} and not any(t.kind in ("money", "bare") for t in mid[:stop]) and any(t.kind in ("buy", "sell", "div") for t in toks[:k]):
+                k += 1  # 買了…，甲銀行扣，存五千到乙銀行：扣的是買的錢，不是轉帳
+                continue
             if j < len(toks) and toks[j].kind == "bank" and not own and (kinds & {"move"} or kinds & {"minus", "led"} and kinds & {"plus", "tin"}):
                 if not nums and tail < len(toks) and toks[tail].kind in ("money", "bare"):
                     nums, tail = [toks[tail]], tail + 1
+                if not nums and k and toks[k - 1].kind in ("money", "bare") and (k == 1 or toks[k - 1].pause):  # 把五萬從甲銀行轉到乙銀行
+                    nums = [toks[k - 1]]
+                    toks, k, j, tail = toks[:k - 1] + toks[k:], k - 1, j - 1, tail - 1
                 if len(nums) != 1:
                     raise Unclear("要轉多少？說「甲銀行轉五千到乙銀行」這樣")
                 a, b, n = toks[k], toks[j], replace(nums[0])
@@ -1032,6 +1064,8 @@ def moves(toks: list[Tok]) -> list[Tok]:
                 while tail < len(toks) and toks[tail].kind in ("cash", "ccy") and not toks[tail].pause:  # 轉五千到乙銀行現金
                     coin += [toks[tail]] if toks[tail].kind == "ccy" else []
                     tail += 1
+                if len({t.val for t in coin} | {n.ccy or (coin[0].val if coin else None)}) > 1:
+                    raise Unclear("台幣和美元之間換錢，兩家各多少分開說")
                 n.ccy = n.ccy or next((t.val for t in coin), None)
                 verb = lambda kind, t: Tok(kind, None, "", t.end, t.end)  # noqa: E731
                 again = lambda: Tok(n.kind, n.val, n.raw, n.at, n.end, "", n.ccy)  # noqa: E731
@@ -1184,21 +1218,31 @@ def fill_cash(changes: list[dict], w: World) -> list[tuple[int, str]]:
         if "delta" in c and c["delta"] is None:
             if not trades:
                 raise Unclear(f"{c['bank']} 要{'扣' if sign < 0 else '加'}多少？")
+            near = [x for x in changes[max((j + 1 for j in range(k) if changes[j]["kind"] == "cash"), default=0):k] if x in trades]  # 前一家之後說的那幾筆
             if sum(x["kind"] == "cash" and ("delta" in x) for x in changes) > 1:
-                raise Unclear("每一家各多少錢，要說出來")
-            if {out(x) for x in trades} != {sign}:
+                if not near:
+                    raise Unclear(f"{spaced(c['bank'])}{'扣' if sign < 0 else '加'}多少？每一家各多少錢，要說出來")
+                after = [j for j in range(k + 1, len(changes)) if changes[j] in trades]
+                if after and not any(x["kind"] == "cash" for x in changes[after[-1]:]):
+                    raise Unclear(f"{spaced(c['bank'])}是哪一筆的錢？金額說出來，或每一筆分開說")
+                mine = near
+            else:
+                mine = trades
+            if len(mine) > 1 and len({x["kind"] == "cash_dividend" for x in mine}) > 1:
+                raise Unclear(f"{spaced(c['bank'])}進的是哪一筆的錢？金額說出來，或每一筆分開說")
+            if {out(x) for x in mine} != {sign}:
                 raise Unclear("買賣和錢的方向對不起來：買了是扣錢，賣了、領到配息是進帳。是買還是賣，再說一次")
-            us = {is_us(sid_of(w, x["stock"])) for x in trades}
+            us = {is_us(sid_of(w, x["stock"])) for x in mine}
             if len(us) > 1:
                 raise Unclear("台股和美股一起講時，每一家扣多少要說出來")
-            if len(trades) > 1 and any(x["kind"] in ("buy", "sell", "cash_dividend") for x in changes[k + 1:]):
+            if mine is trades and len(trades) > 1 and any(x["kind"] in ("buy", "sell", "cash_dividend") for x in changes[k + 1:]):
                 raise Unclear(f"{spaced(c['bank'])}是哪一筆的錢？金額說出來，或每一筆分開說")
-            c["delta"] = whole(round(sign * sum(worth(x) for x in trades), 2))
+            c["delta"] = whole(round(sign * sum(worth(x) for x in mine), 2))
             if us == {True}:
                 c.setdefault("ccy", "USD")
-            if any(x["kind"] != "cash_dividend" for x in trades):
-                notes.append((k, ("這幾筆加起來，" if len(trades) > 1 else "") + "照成交價算的，還沒算手續費和稅"))
-        elif c.get("delta") and any(abs(abs(c["delta"]) / worth(x) - 1) <= 0.02 and (c["delta"] > 0) != (out(x) > 0) for x in trades if worth(x)):
+            if any(x["kind"] != "cash_dividend" for x in mine):
+                notes.append((k, ("這幾筆加起來，" if len(mine) > 1 else "") + "照成交價算的，還沒算手續費和稅"))
+        elif c.get("delta") and not any(x.get("delta") == -c["delta"] for x in changes if x["kind"] == "cash") and any(abs(abs(c["delta"]) / worth(x) - 1) <= 0.02 and (c["delta"] > 0) != (out(x) > 0) for x in trades if worth(x)):
             raise Unclear("買賣和錢的方向對不起來：買了是扣錢，賣了、領到配息是進帳。是買還是賣，再說一次")
     return notes
 
@@ -1242,8 +1286,11 @@ def hear(text: str, w: World) -> dict:
         raise Unclear("沒有聽到東西，再說一次")
     if (u := undo_of(s)) is not None:
         return u
+    plain = s  # 名字裡的字不算在講什麼
+    for x in sorted((x for x in (*w.names, *w.banks, *w.lists) if len(x) >= 2 and x in s), key=len, reverse=True):
+        plain = plain.replace(x, "□")
     for pattern, why in HOLD:
-        if re.search(pattern, s):
+        if re.search(pattern, plain):
             raise Unclear(why)
     lex = Lexer(s, w)
     lex.run()
@@ -1263,6 +1310,8 @@ def hear(text: str, w: World) -> dict:
     if not got:
         raise first or Unclear("聽不懂這句")
     if len(got) > 1:
+        if maybe:
+            raise Unclear(f"「{'」「'.join(t.raw for t in lex.out if t.kind == 'maybe')}」是代號還是價錢？價錢後面說「塊」再說一次")
         raise Unclear("這句有兩種意思都說得通，分開說，一件一件來")
     made, aside = got[0]
     changes = [dict(m.change) for m in made]

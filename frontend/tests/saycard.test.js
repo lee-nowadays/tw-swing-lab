@@ -103,7 +103,7 @@ test("寫進去了但回應斷掉，接著講下一句：新的那張要說前�
   await S.press(true);
   hook = {};
   await speak("賣 C");
-  assert.deepEqual([what(), S.note.value, rows[0].times, rows[1].s, talk.text], ["賣 C", "前一份寫好了，是第 1 筆。", 1, "pending", "賣 C"]);
+  assert.deepEqual([what(), S.note.value, rows[0].times, rows[1].s, talk.text], ["賣 C", "前一份：寫好了，是第 1 筆。", 1, "pending", "賣 C"]);
   hook = { confirm: { before: cut } };
   await S.press(true);
   hook = {};
@@ -139,7 +139,7 @@ test("寫到一半又講一句：兩件都說清楚", async () => {
   await wait(5);
   const q = speak("賣 D");
   await p; await q;
-  assert.deepEqual([what(), S.note.value, talk.text, rows[0].times], ["賣 D", "寫好了，是第 1 筆。", "賣 D", 1]);
+  assert.deepEqual([what(), S.note.value, talk.text, rows[0].times], ["賣 D", "前一份：寫好了，是第 1 筆。", "賣 D", 1]);
 });
 
 test("選銀行：餘額不夠可以再選；換好之後是新的一張，寫好會清空框", async () => {
@@ -182,4 +182,37 @@ test("講的回應斷掉但準備好了：拿得到，錯誤收掉", async () =>
   assert.deepEqual([what(), talk.error], ["賣 A", ""]);
   await S.press(true);
   assert.equal(talk.text, "");
+});
+
+test("按的時候剛好輪到自動看一次：結果不會跑到之後不相干的那一張", async () => {
+  await speak("賣 A");
+  hook = { confirm: { after: () => wait(40) } };
+  const p = S.press(true);
+  await wait(5);
+  await S.look();
+  await p;
+  hook = {};
+  assert.equal(S.done.value, "寫好了，是第 1 筆。");
+  await speak("賣 Z");
+  assert.deepEqual([what(), S.note.value], ["賣 Z", ""]);
+});
+
+test("在別台按掉的：這台要說寫好了，不能說過了時間沒有寫；問不到就說不確定", async () => {
+  await speak("賣 A");
+  API.confirm({ id: 1 });
+  await S.look();
+  assert.deepEqual([S.job.value, S.done.value, S.undoId.value, wrote], [null, "寫好了，是第 1 筆。", 1, 1]);
+  await speak("賣 B");
+  API.confirm({ id: 2 });
+  hook = { drop: { before: cut } };
+  await S.look();
+  assert.match(S.done.value, /看一下持倉和資產頁/);
+});
+
+test("已經在別台寫掉、又有新的一份在等：兩件都看得到", async () => {
+  await speak("買 A");
+  API.confirm({ id: 1 });
+  add({ what: "賣 B" });
+  await S.pick("乙");
+  assert.deepEqual([what(), S.note.value], ["賣 B", "前一份：這一份剛才已經寫進去了，是第 1 筆，沒有再動"]);
 });

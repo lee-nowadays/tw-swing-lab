@@ -29,7 +29,7 @@ const el = ref(null);
 const keep = () => { talk.text = el.value.value; };
 onMounted(() => { el.value.value = talk.text; });
 onBeforeUnmount(keep); // 講完還沒送就換頁：字留著
-watch(() => talk.text, (t) => { if (el.value && el.value.value !== t) el.value.value = t; }); // 寫好了會清空
+watch(() => talk.text, (t) => { if (el.value && el.value.value !== t) el.value.value = t; }, { flush: "sync" }); // 寫好了會清空。要馬上清：接著整頁重抓，舊的框收掉前會把裡面的字存回去
 
 async function send() {
   if (talk.busy) return;

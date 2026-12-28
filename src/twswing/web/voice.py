@@ -1090,6 +1090,7 @@ def drop(body: PressIn):
 # ---------- 在網站上自己講（使用者 12/28） ----------
 
 class SayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     text: str = Field(max_length=300)
     again: list[int] = Field(default=[], max_length=10)  # 說可能記過了，他按「真的又有一筆」的是第幾項（0 起算）
 
@@ -1128,13 +1129,13 @@ def check_price(conn, changes: list[dict]) -> None:
     """把總價說成一股的價錢（買了 0050 一張八萬九）：除以股數（或 1,000）剛好是那時的行情，就不收，不只是提醒。"""
     rows = held(conn, lock=False)
     for c in changes:
-        if c["kind"] not in ("buy", "sell") or c["shares"] == 1:
+        if c["kind"] not in ("buy", "sell", "have", "transfer_in", "match") or not c.get("price") or c.get("shares") == 1:
             continue
         sid, day = find_stock(conn, c["stock"], rows)[0], c.get("date") or today()
         bar = bar_on(conn, sid, day)
         if bar is None or bar[0] < (date.fromisoformat(day) - timedelta(days=14)).isoformat():
             continue
-        if any(abs(c["price"] / n / bar[3] - 1) <= 0.15 for n in (c["shares"], 1000)):
+        if any(abs(c["price"] / n / bar[3] - 1) <= 0.15 for n in (c.get("shares") or 1000, 1000)):
             raise bad(f"{sid} {name_of(conn, sid)} 一股 {num(c['price'])}，可是 {bar[0]} 收盤是 {num(bar[3])}。說的如果是總價，改說一股多少錢")
 
 

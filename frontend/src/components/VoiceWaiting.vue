@@ -48,6 +48,7 @@ async function mine() {
   since = Date.now();
   if (!await fetchNew()) return;
   await nextTick();
+  if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return; // 他已經在講下一句：不搶
   title.value?.focus({ preventScroll: true });
 }
 function wake() {
