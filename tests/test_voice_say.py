@@ -142,7 +142,70 @@ def test_the_one_before_is_not_lost_quietly(s):  # noqa: F811
 def test_total_said_as_price(s):  # noqa: F811
     s.hold("9991", 300, 80)
     assert "說的如果是總價" in say(s, "1月5號買了9991一張十萬塊", 422)
-    assert "說的如果是總價" in say(s, "1月5號賣了9991一百股十塊", 422)
+    assert "說的如果是總價" in say(s, "1月5號賣了9991一百股一萬塊", 422)
+    say(s, "1月5號賣了9991一百股十塊")  # 差很多、但不像總價：不擋，照樣提醒
+    assert any("10 不在裡面" in x for x in s.waiting()["changes"][0]["warnings"])
+
+
+def test_no_recent_price_does_not_block(s):  # noqa: F811
+    """網站沒有行情（新上市、美股沒收錄）或行情太舊，不能拿來擋。"""
+    with api._engine.begin() as conn:
+        conn.execute(db.prices.insert().values(stock_id="9993", date="2025-11-03", open=100.0, high=100.0, low=100.0, close=100.0))
+    for text in ("1月5號買了測試乙二一百股一萬塊", "1月5號買了ZZZZ 10股五百塊美元"):
+        say(s, text)
+        assert any("沒辦法幫你核對" in x for x in s.waiting()["changes"][0]["warnings"]), text
+
+
+def test_pick_a_bank_with_other_things(s):  # noqa: F811
+    """同一句還有停損、信貸：選了銀行，那些都還在；寫好之後一次復原全部。"""
+    s.hold("9991", 300, 80)
+    bank(s, ("甲", 50000), ("甲銀行", 30000), loans=[{"bank": "丙銀行", "left": 9000, "on": DAY}])
+    was = world()
+    rid = say(s, SAID + "，9991 停損設七十，丙銀行信貸還剩八千九")["id"]
+    assert s.waiting()["banks"] == ["甲", "甲銀行"]  # 名字很像的兩家，選哪一家就是哪一家
+    new = pick(s, rid, "甲銀行")
+    assert len(s.waiting()["changes"]) == 4
+    s.yes(new)
+    assert [c["amount"] for c in world()["cash"]] == [50000, 20000] and world()["loans"][0]["left"] == 8900 and s.held()["9991"] == (400, 85)
+    assert "已經寫進去了" in pick(s, new, "甲", 409)
+    say(s, f"復原第 {new} 筆")
+    s.yes(s.waiting()["id"])
+    assert world() == was
+    assert "復原" in pick(s, new, "甲", 409)
+
+
+def test_pick_a_bank_twice_asks_first(s):  # noqa: F811
+    """買賣說過是真的又有一筆，選了銀行也不會再問那一項；那家剛剛扣過一樣的，要問。"""
+    s.hold("9991", 300, 80)
+    bank(s, ("甲銀行", 50000))
+    s.yes(pick(s, say(s, SAID)["id"], "甲銀行"))
+    assert say(s, SAID)["n"] == 0
+    rid = say(s, SAID, again=[0])["id"]
+    r = s.c.post("/api/voice/bank", json={"id": rid, "bank": "甲銀行"}).json()
+    assert r["id"] is None and r["n"] == 1 and "可能記過了" in r["again"] and s.waiting()["id"] == rid
+    r = s.c.post("/api/voice/bank", json={"id": rid, "bank": "甲銀行", "again": [1]}).json()
+    s.yes(r["id"])
+    assert world()["cash"][0]["amount"] == 30000 and s.held()["9991"][0] == 500
+
+
+def test_said_broker_then_picked_a_bank(s):  # noqa: F811
+    """「用甲銀行買」說的是在哪裡買，現金沒動；之後選了銀行，那句提醒就不對了。"""
+    s.hold("9991", 300, 80)
+    bank(s, ("甲銀行", 50000))
+    rid = say(s, "1月5號用甲銀行買了9991一百股一百塊")["id"]
+    assert "的現金沒有動" in str(s.waiting()["changes"])
+    pick(s, rid, "甲銀行")
+    assert "沒有動" not in str(s.waiting()["changes"])
+
+
+def test_drop_says_if_it_was_already_written(s):  # noqa: F811
+    s.hold("9991", 300, 80)
+    drop = lambda i: s.c.post("/api/voice/drop", json={"id": i}).json()  # noqa: E731
+    a = say(s, SAID)["id"]
+    s.yes(a)
+    assert drop(a) == {"dropped": False, "saved": True} and s.held()["9991"][0] == 400
+    b = say(s, "9991 停損設七十")["id"]
+    assert drop(b) == {"dropped": True, "saved": False} and drop(b) == {"dropped": False, "saved": False}
 
 
 def test_said_twice_asks_first(s):  # noqa: F811
