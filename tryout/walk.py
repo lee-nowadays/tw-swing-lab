@@ -62,6 +62,21 @@ def walk(p, engine, width, height):
     t = page.locator(".saybox textarea"); t.fill("甲銀行領出五百"); t.press("Enter"); t.press("Enter"); card.wait_for(); say("甲銀行領出六百"); page.wait_for_function("document.querySelector('section.say')?.innerText.includes('600')"); page.wait_for_timeout(1100)
     card.get_by_role("button", name="寫進去").dblclick(); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 連按只寫一次", cash()["甲銀行"] == was_cash["甲銀行"] - 600, cash())
     say("復原剛剛那筆"); card.wait_for(); press("復原"); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 又復原了", held() == was and cash() == was_cash, (held(), cash()))
+    # 選的那家不夠扣：說出來，還能改選
+    open_("/holdings"); say("買了 0050 五千股，一百塊"); card.wait_for(); page.wait_for_timeout(1100); card.get_by_role("button", name="乙郵局").click(); card.locator("p.error").wait_for()
+    check(f"{tag} 不夠扣說出來", "負的" in card.locator("p.error").inner_text() and card.get_by_role("button", name="甲銀行").count() == 1); shot("12-不夠扣")
+    # 沒按就講下一件：第二張要說前一份不會寫
+    say("甲銀行存入三千"); page.wait_for_function("document.querySelector('section.say')?.innerText.includes('前一份還沒按')"); page.wait_for_timeout(1100); shot("13-前一份還沒按")
+    # 按了「寫進去」、回應斷在半路：再切回來會自己問清楚，只寫一次
+    cut = []
+    def broken(route):
+        if cut: route.continue_(); return
+        cut.append(1); route.fetch(); route.abort()
+    page.route("**/api/voice/confirm", broken); before = cash()["甲銀行"]
+    card.get_by_role("button", name="寫進去").click(); card.locator("p.error").wait_for(); page.evaluate("window.dispatchEvent(new Event('focus'))"); page.wait_for_selector(".said"); page.wait_for_timeout(500)
+    check(f"{tag} 斷線也只寫一次", cash()["甲銀行"] == before + 3000 and "寫好了" in page.locator(".said").inner_text(), cash()); page.unroute("**/api/voice/confirm")
+    page.locator(".said").get_by_role("button", name="復原").click(); card.wait_for(); press("復原"); page.wait_for_selector(".said"); page.wait_for_timeout(500); check(f"{tag} 最後跟一開始一樣", held() == was and cash() == was_cash)
+    errs[:] = [e for e in errs if "ERR_FAILED" not in e and "Failed to load resource" not in e and "access control" not in e]
     check(f"{tag} 沒有頁面錯誤", not errs, errs[:5])
     b.close()
 
