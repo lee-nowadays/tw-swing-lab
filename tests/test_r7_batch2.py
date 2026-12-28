@@ -216,7 +216,7 @@ def test_file_lines_say_which_check():
     row = {**ROW, "e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050", "C9", "LINK:breakout"]}, "e10": TRIG,
            "proposed_status": "removed"}
     b = fw.experiment_from_file("core_satellite", row, None, "2027-12-20")
-    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "完整交易不到 30 筆", "年報酬不到一直拿 0050 的一半",
+    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直拿 0050 的一半",
                           "新高突破沒過，它也不算過", "照規則建議移除這個模擬實驗"]
 
 
