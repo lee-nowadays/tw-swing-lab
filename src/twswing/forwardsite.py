@@ -2,7 +2,7 @@
 
 - 期限從 config/forward_windows.json 讀（T-decisions-v3 B1：新高突破、核心加衛星 12 個月到 2027-12-17；QLD 照原登記）。
   status.py 是登記過的檔（EXPERIMENT_MONTHS 還是 6），不改它；網站一律以設定檔為準，status.experiment 只在設定檔壞掉時當備援。
-- 有 results/forward_status.json（r6 forward.py 產生；自動檢查還沒接上）就照它；還沒有時用登記日和交易日曆算佔位：
+- 有檢查結果（web/forward_io.py 每天寫進資料庫 kv「forward_status」）就照它；還沒有時用登記日和交易日曆算佔位：
   期限、已經過幾個交易日、還剩幾個交易日，狀態寫「自動檢查還沒接上」；過了期限還沒有結果就寫「期限已到，還沒判定」、列進要你看的事。
 - 不放任何回測或演練的績效數字：每條檢查只用白話說它在看什麼。檔案裡的數字欄位（跌幅、PF、落後幾個百分點）不帶到網站，
   只帶進度（交易日、出場筆數）、狀態和 forward.py 照登記範本寫的白話說明（plain）。
@@ -37,6 +37,9 @@ INTRO = ("前瞻檢查：規則在登記那天就寫死，之後每天照規則�
 DISCLOSURE = ("期滿「全部過」只代表可以開始談要不要用真錢，不是建議投入；"
               "這套檢查本身也分不太出好壞（過的機會有多大，還沒算出來）。碰到條件時網站只標「碰到條件，等你決定」，你說好之前什麼都不改。")
 
+DISCLOSURE_FILE = ("期滿「通過」只代表可以開始談要不要用真錢，不是建議投入。碰到條件、沒通過、無法判定，網站都只標出來，你說好之前什麼都不改。"
+                   "台股平日的進度是用當天的收盤先暫算，每週日用完整資料重算一次，那次才算數。")
+
 # 每條檢查在看什麼（spec-v3 3.3、3.4、2.2 的白話版）；只寫規則，不寫回測或演練的數字
 CHECKS = (
     {"key": "period", "title": "跑滿期限", "text": "每個交易日都要算到，跑到期限那天才判定；中途不會提早說「過了」。"},
@@ -64,9 +67,10 @@ EXTRA = {
     "qld_vol": "美股沒有網站模擬帳戶，正式成績要用重放（照規則把每一天重算一遍）算。",
 }
 RULE_TEXT = {
-    "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多（第一次是 12/31，自動檢查接上後才算得出來）。",
+    "etf": "ETF 換檔規則：每個月底看一次有沒有落後一直拿 0050 太多。",
     "qqq_200ma": "QQQ 200 日線：只報告，不會變成正式事件。",
 }
+RULE_WAITING = {"etf": "第一次是 12/31，自動檢查接上後才算得出來。"}
 ETF_DECIDE = "要決定的是網站模擬裡這條規則要不要改，不是叫你買賣你的 0050／00631L；你說好之前什麼都不改。"
 
 
@@ -182,61 +186,128 @@ def file_rows(status_file) -> dict[str, dict]:
     return out
 
 
-def _state(row: dict) -> tuple[str, str]:
-    """檔案裡的一列 → (state, 網站上的白話狀態)。needs_user 一律優先。"""
-    e9 = (row.get("e9") or {}).get("state") or "pending"
-    e10 = (row.get("e10") or {}).get("state") or "ok"
-    if row.get("needs_user"):
-        return "needs_user", "碰到條件，等你決定"
-    if e9 == "pass":
-        return "pass", "期滿，全部檢查都過（只代表可以開始談，不是建議投入）"
-    if e9 == "fail":
-        return "fail", "期滿沒過"
-    if e9 == "undetermined":
-        return "undetermined", "無法判定"
-    if e10 == "triggered":
-        return "needs_user", "碰到條件，等你決定"
-    return "checking", "檢查中，目前沒碰到退場條件"
+# 期滿沒過、無法判定的每一條，說成他看得懂的一句（{b}＝比較對象）；和 forward.e9_verdict 的檢查代號對應
+BENCH_NAMES = {"0050": "一直拿 0050", "QQQ": "一直拿 QQQ", "comp": "七成 ETF 換檔規則＋三成 0050"}
+FAILED = {
+    "C1": "有交易日沒算到", "C4": "模擬的成交價跟另一家對不上",
+    "C5": "賺的沒有比賠的多一成", "C6": "年報酬不到{b} 的一半", "C7": "比過去最差的那一成還差",
+    "C8": "跟{b} 比，差得比過去最差的那一成還多", "C9": "中途碰到退場條件", "C10": "網站帳戶沒照規則下單", "C11": "有資料問題沒解決",
+}
+HIT = {"dd": "從最高點跌太深", "pf12": "最近 12 個月賺的不夠賠的", "lag_a": "連續 6 個月底落後{b} 太多", "lag_b": "近半年落後{b} 太多"}
+STALE_DAYS = 3  # 超過幾個交易日沒算就要講
+
+
+def _bench(b) -> str:
+    return BENCH_NAMES.get(str(b), str(b))
+
+
+def _failed_text(key: str) -> str:
+    if key.startswith("LINK:"):
+        return f"{display_name(key.split(':', 1)[1])}沒過，它也不算過"
+    k, _, b = key.partition(":")
+    return FAILED.get(k, k).format(b=_bench(b))
+
+
+def _triggers(row: dict) -> list[dict]:
+    return [t for t in (row.get("e10") or {}).get("triggers") or [] if isinstance(t, dict) and t.get("kind") in HIT and t.get("date")]
+
+
+def _hit_lines(row: dict) -> list[str]:
+    late = set(row.get("backfilled_dates") or [])
+    return [f"{_md(t['date'])} {HIT[t['kind']].format(b=_bench(t.get('bench')))}{'（事後補算）' if t['date'] in late else ''}"
+            for t in _triggers(row)]
+
+
+def _state(row: dict, today: str = "") -> tuple[str, str]:
+    """檔案裡的一列 → (state, 網站上的狀態)。先看退場條件，再看期滿結果；期滿了資料還沒齊就是「等資料」。
+    台股平日是暫算的：碰到條件先不算數，週末用完整資料算出來一樣才算。"""
+    e9 = row.get("e9") or {}
+    s9 = e9.get("state") or "pending"
+    hit = ((row.get("e10") or {}).get("state") or "ok") == "triggered" or bool(row.get("needs_user"))
+    end = (row.get("window") or {}).get("end") or ""
+    if hit and s9 == "pending":
+        return ("maybe", "暫算碰到退場條件，週日再算一次") if row.get("provisional_trigger") else ("needs_user", "碰到退場條件，等你決定")
+    if s9 == "pass":
+        return "pass", "期滿，通過"
+    if s9 == "fail":
+        return "fail", "期滿，沒通過"
+    if s9 == "undetermined" and e9.get("final") is not False:
+        return "undetermined", "期滿，無法判定"
+    if s9 == "undetermined" or (end and today > end and row.get("kind") != "live"):
+        return "waiting_data", "期滿，等資料補齊"
+    return "checking", "進行中"
 
 
 def _int(x) -> int | None:
     return x if type(x) is int and x >= 0 else None
 
 
-def experiment_from_file(key: str, row: dict, win: dict | None) -> dict:
-    """forward_status.json 的一列 → 網站的一列。只帶進度、狀態、白話（plain）；跌幅、PF、落後幾點這些數字欄位不帶。"""
+def _lines(row: dict, state: str) -> list[str]:
+    """狀態底下那一兩列：碰到哪一條、哪一條沒過、為什麼判不了。只寫是哪一條，不寫數字多少。"""
+    out = _hit_lines(row)
+    e9 = row.get("e9") or {}
+    if state == "fail":  # 交易不到 30 筆那條，上面「出場幾筆」已經看得到
+        shown = {"C3"} | ({"C9"} if out else set())
+        out += [_failed_text(k) for k in e9.get("failed") or [] if k not in shown]
+    if state == "undetermined":
+        ex = row.get("execution") or {}
+        out.append(f"資料不夠：{ex['fills']} 筆成交只有 {ex['verified']} 筆查得到另一家的開盤價" if ex.get("state") == "unverified"
+                   and _int(ex.get("fills")) and _int(ex.get("verified")) is not None else "資料不夠，不是規則的問題")
+    if row.get("proposed_status") == "removed":
+        out.append("規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）")
+    elif state == "pass":
+        out.append("模擬達標，不是叫你買")
+    return out
+
+
+def _stale(through: str | None, market: str, today: str, hol: set[str], end: str | None) -> bool:
+    if not through or (end and through >= end):
+        return False
+    return len(trading_days(through, min(today, end) if end else today, market, hol)) > STALE_DAYS
+
+
+def experiment_from_file(key: str, row: dict, win: dict | None, today: str = "", tw_holidays: set[str] | None = None) -> dict:
+    """forward_status.json 的一列 → 網站的一列。只帶進度、狀態、哪一條、白話（plain）；跌幅、PF、落後幾點這些數字欄位不帶。"""
     w = row.get("window") or {}
     since = w.get("start") or (win or {}).get("since")
     until = w.get("end") or (win or {}).get("until")
-    state, text = _state(row)
+    market = (win or {}).get("market") or ("us" if key == "qld_vol" else "tw")
+    state, text = _state(row, today)
+    through = row.get("data_through") or None
+    if state == "checking" and today and _stale(through, market, today, set(tw_holidays or ()), until):
+        state, text = "stale", f"停在 {_md(through)}，後面還沒算"
     trades = None
     for p in (row.get("e9") or {}).get("progress") or []:
         if isinstance(p, dict) and p.get("id") == "C3" and _int(p.get("value")) is not None and _int(p.get("limit")):
             trades = {"done": p["value"], "need": p["limit"]}
-    return {"id": key, "name": display_name(key), "market": (win or {}).get("market"), "since": since, "until": until,
+    return {"id": key, "name": display_name(key), "market": market, "since": since, "until": until,
             "months": (win or {}).get("months"), "basis": (win or {}).get("basis", ""),
             "days_done": _int(w.get("trading_days_done")), "days_left": _int(w.get("trading_days_left")),
-            "exact": True, "state": state, "state_text": text, "needs_user": state == "needs_user",
-            "plain": str(row.get("plain") or ""), "trades": trades, "data_through": row.get("data_through") or None,
-            "source": "file"}
+            "exact": True, "state": state, "state_text": text, "lines": _lines(row, state),
+            "needs_user": state in ("needs_user", "pass", "fail", "undetermined"),
+            "plain": str(row.get("plain") or ""), "trades": trades, "data_through": through,
+            "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}
 
 
-def rule_row(key: str, row: dict | None) -> dict:
+def rule_row(key: str, row: dict | None, today: str = "", tw_holidays: set[str] | None = None) -> dict:
     """網站每天照算的兩條規則：只列狀態，不帶 plain（含對真錢的說法），也不帶任何數字。
     QQQ 那條照 B6：只報告，不產生正式事件（不算進要你決定的事）。"""
     if row is None:
         return {"id": key, "name": display_name(key), "state": "waiting", "state_text": START_TEXT,
-                "needs_user": False, "text": f"{RULE_TEXT[key]}{NOT_ADVICE}", "source": "placeholder"}
-    state, text = _state(row)
-    extra = ""
+                "needs_user": False, "text": f"{RULE_TEXT[key]}{RULE_WAITING.get(key, '')}{NOT_ADVICE}", "source": "placeholder"}
+    state, text = _state(row, today)
+    through = row.get("data_through") or None
+    if state == "checking" and today and _stale(through, "us" if key == "qqq_200ma" else "tw", today, set(tw_holidays or ()), None):
+        state, text = "stale", f"停在 {_md(through)}，後面還沒算"
+    extra, lines = "", _hit_lines(row)
     if state == "needs_user":
         if key == "qqq_200ma":
             state, text = "report_only", "碰到條件（只報告）"
         else:
-            text = "碰到條件，等你決定"
-            extra = ETF_DECIDE
-    return {"id": key, "name": display_name(key), "state": state, "state_text": text,
-            "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "source": "file"}
+            extra, lines = ETF_DECIDE, [*lines, "網站模擬的規則要不要改，跟 Claude 說（不用買賣）"]
+    return {"id": key, "name": display_name(key), "state": state, "state_text": text, "lines": lines,
+            "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "data_through": through,
+            "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}
 
 
 def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str] | None = None,
@@ -246,6 +317,8 @@ def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str
     paused：資料暫停公告還在顯示（siteinfo.notice_state）。"""
     hol = set(tw_holidays or ())
     rows = file_rows(status_file) if status_file is not None else {}
+    formal = (((status_file.get("markets") if isinstance(status_file, dict) else None) or {}).get("tw") or {}).get("formal_through")
+    rows = {k: {**r, "formal_through": formal} if r.get("provisional") else r for k, r in rows.items()}
     exps = []
     for key in EXPERIMENT_IDS:
         win = experiment(key, cfg)
@@ -253,12 +326,12 @@ def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str
             win = {**windows(cfg).get(key, {}), **win, "market": (windows(cfg).get(key) or {}).get("market")
                    or ("us" if key == "qld_vol" else "tw")}
         if key in rows:
-            exps.append(experiment_from_file(key, rows[key], win))
+            exps.append(experiment_from_file(key, rows[key], win, today, hol))
         elif win is not None:
             exps.append(placeholder_row(key, win, today, hol, paused))
-    rules = [rule_row(k, rows.get(k)) for k in RULE_IDS]
+    rules = [rule_row(k, rows.get(k), today, hol) for k in RULE_IDS]
     return {"source": "file" if rows else "placeholder", "start_text": START_TEXT, "intro": INTRO,
-            "disclosure": DISCLOSURE, "checks": [dict(c) for c in CHECKS], "experiments": exps, "rules": rules,
+            "disclosure": DISCLOSURE if not rows else DISCLOSURE_FILE, "checks": [dict(c) for c in CHECKS], "experiments": exps, "rules": rules,
             "needs_user": sum(1 for r in exps + rules if r["needs_user"]), "today": today}
 
 

@@ -17,8 +17,8 @@
         <div class="muted small">{{ x.period }}</div>
         <div v-if="x.progress" class="small">{{ x.progress }}</div>
         <div v-if="x.trades" class="small">{{ x.trades }}</div>
-        <!-- 還沒開始檢查時，這段只是把上面的日期和天數再寫一次 -->
-        <p v-if="x.plain && !page.placeholder" class="plain">{{ x.plain }}</p>
+        <div v-for="l in x.lines" :key="l" class="small hit">{{ l }}</div>
+        <div v-if="x.through" class="muted small">{{ x.through }}</div>
       </div>
     </div>
 
@@ -29,7 +29,9 @@
           <strong>{{ r.name }}</strong>
           <span class="chip" :class="`t-${r.tone}`">{{ r.chip }}</span>
         </div>
-        <p class="plain">{{ r.text }}</p>
+        <div v-for="l in r.lines" :key="l" class="small hit">{{ l }}</div>
+        <div v-if="r.through" class="muted small">{{ r.through }}</div>
+        <p v-if="page.placeholder" class="plain">{{ r.text }}</p>
       </div>
     </div>
 
@@ -42,6 +44,11 @@
           <dd>{{ c.text }}</dd>
         </template>
       </dl>
+      <!-- 登記時定好的白話說明（含過的機會有多大），每個實驗一段 -->
+      <template v-if="!page.placeholder">
+        <p v-for="r in page.rules" :key="r.id" class="plain">{{ r.text }}</p>
+        <p v-for="x in page.experiments" :key="x.id" class="plain pre">{{ x.plain }}</p>
+      </template>
     </details>
     <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
   </template>
@@ -82,6 +89,7 @@ onMounted(() => load());
 .chip.t-on { color: var(--on); }
 .small { font-size: var(--fs-small); }
 .plain { margin: 4px 0 0; line-height: 1.55; font-size: var(--fs-body); }
+.pre { white-space: pre-line; margin-top: 10px; }
 .checks { margin: 10px 0 0; font-size: var(--fs-body); line-height: 1.5; }
 .checks dt { font-weight: 600; margin-top: 10px; }
 .checks dt:first-child { margin-top: 0; }

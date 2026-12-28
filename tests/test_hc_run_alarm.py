@@ -25,5 +25,5 @@ def test_us_update_has_no_monday_or_sunday():
 
 
 def test_taiwan_updates_stay_on_weekdays():
-    assert {wf for _, wf, _ in k.due(at("2026-12-26T23:50:00"))} == {"us-daily.yml"}
+    assert {wf for _, wf, _ in k.due(at("2026-12-26T23:50:00"))} == {"us-daily.yml", "forward-us.yml"}  # 週六早上是美股週五的收盤
     assert k.due(at("2026-12-27T23:50:00")) == []

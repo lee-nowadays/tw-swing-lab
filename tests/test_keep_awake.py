@@ -25,7 +25,7 @@ class FakeApi(k.GitHub):
     def __init__(self, clock, runs=(), takes=4, fail=(), drop=0):
         super().__init__("o/r", "t")
         self.clock, self.runs, self.takes, self.fail, self.drop = clock, list(runs), takes, list(fail), drop
-        self.pressed = []
+        self.pressed, self.forward = [], []  # 前瞻檢查另外記，下面有自己的測試
 
     def _call(self, path, body=None):
         if self.fail and self.fail[0] in path:
@@ -38,7 +38,7 @@ class FakeApi(k.GitHub):
             cancelled = wf == k.DAILY and self.drop > 0
             self.drop -= cancelled
             self.runs.append((wf, now, "workflow_dispatch", "cancelled" if cancelled else None))
-            self.pressed.append((f"{now.astimezone(k.TAIPEI):%H:%M}", wf, body["inputs"]))
+            (self.forward if wf in (k.FORWARD, k.FORWARD_US) else self.pressed).append((f"{now.astimezone(k.TAIPEI):%H:%M}", wf, body["inputs"]))
             return {}
         q = dict(x.split("=", 1) for x in rest.partition("?")[2].split("&") if x)
         assert q["branch"] == "main"
@@ -215,9 +215,24 @@ def test_slots_match_workflow_schedules():
     """時間和各 workflow 的排程一致；按的 input 也真的存在。"""
     for h, m, wf, inputs in k.SLOTS:
         text = (ROOT / ".github" / "workflows" / wf).read_text(encoding="utf-8")
-        assert f'cron: "{m} {(h - 8) % 24} * * 1-5"' in text, (h, m, wf)  # 清晨的是前一天的 UTC
-        assert list(k.WEEKDAYS.get(wf, range(5))) == [d + (h < 8) for d in range(5)]
+        days = [d + 1 - (h < 8) for d in k.WEEKDAYS.get(wf, range(5))]  # 清晨的是前一天的 UTC
+        assert f'cron: "{m} {(h - 8) % 24} * * {days[0]}-{days[-1]}"' in text, (h, m, wf)
         for name in inputs:
             assert f"      {name}:\n" in text
     text = (ROOT / ".github" / "workflows" / k.SELF).read_text(encoding="utf-8")
     assert "actions: write" in text and "workflow_dispatch:" in text and "keep-awake-${{ github.ref }}" in text
+
+
+def test_forward_check_waits_for_daily_and_says_when_it_is_the_last():
+    gh, _, _ = simulate("2026-12-28T20:15:00", takes=25)
+    assert gh.forward[0][:2] == ("20:45", k.FORWARD) and gh.forward[-1][1:] == (k.FORWARD, {"last": "true"})
+    gh, _, _ = simulate("2026-12-29T08:00:00")
+    assert gh.forward[0] == ("08:00", k.FORWARD_US, {"last": "false"}) and ("10:40", k.FORWARD_US, {"last": "true"}) in gh.forward
+    gh, _, _ = simulate("2026-12-27T17:00:00")  # 週日的正式那次接在「下載資料」後面，不用按
+    assert gh.forward == []
+
+
+def test_late_scheduled_forward_does_not_replace_the_last_one():
+    late = [(k.FORWARD, at("2026-12-28T23:22:00"), "schedule", None), (k.DAILY, at("2026-12-28T21:35:00"), "schedule", None)]
+    gh, _, _ = simulate("2026-12-28T23:25:00", late)
+    assert (k.FORWARD, {"last": "true"}) in [p[1:] for p in gh.forward]

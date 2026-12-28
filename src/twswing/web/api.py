@@ -1266,12 +1266,18 @@ def push_test(body: PushEndpoint):
 
 @app.get("/api/forward", dependencies=[Depends(check_key)])
 def forward():
-    """前瞻檢查（第七輪第 10 項）：有 results/forward_status.json 就照它，還沒有就用登記日和交易日曆算佔位。
-    怎麼組在 forwardsite.forward_view（有測試）；這裡只讀檔、讀休市日。"""
-    try:  # 檔案可能是清單（每策略一筆），所以不用 load_json（它只收物件）
-        status = json.loads(forwardsite.STATUS_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        status = None
+    """前瞻檢查（第七輪第 10 項）：有檢查結果（forward_io 每天寫的 kv，或 results/forward_status.json）就照它，
+    還沒有就用登記日和交易日曆算佔位。怎麼組在 forwardsite.forward_view（有測試）；這裡只讀，不算。"""
+    status = None
+    try:
+        status = db.get_kv(engine(), "forward_status")
+    except Exception:  # noqa: BLE001  資料庫讀不到：退回檔案或佔位
+        pass
+    if status is None:
+        try:  # 檔案可能是清單（每策略一筆），所以不用 load_json（它只收物件）
+            status = json.loads(forwardsite.STATUS_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
     try:
         holidays = tw_holidays(engine())
     except Exception:  # noqa: BLE001  資料庫讀不到：休市日當成不知道，期限照平日算（頁面會寫「先照平日算」）

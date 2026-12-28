@@ -541,7 +541,7 @@
       "src/twswing/sim/stock_strategy.py": "b9d3a095cbc8fff1e29ad15e18d4e19b2b003b6e709da6896104d32781e553b0",
       "src/twswing/status.py": "577c7da27e3148642c44f1f2008e67e08a0252db8b4b16addbd7a7edf4c0ca89"
     },
-    "ref_ledger_sha": null,
+    "ref_ledger_sha": "cd7481cdd54d99b8f629ddbafabfabfeb68d031ddc2188233f28e65fc96b95b1",
     "env": {
       "python": "3.12.16",
       "numpy": "2.5.5",
@@ -622,7 +622,7 @@
         null
       ]
     ],
-    "dist_sha": null
+    "dist_sha": "60cac0f007850368fc9756a2feadfe7fa175b7c1f132bf1eba3e7839a0ccafb6"
   },
   "oc": {
     "seed_trade": 20261218,
@@ -643,7 +643,7 @@
     ],
     "shift_tol": 1e-06,
     "ci_level": 0.9,
-    "oc_sha": null
+    "oc_sha": "0de130b3b7c25b15f8af713b475889c1ca124e4213fc3148f8eb3a0808ef2f1b"
   },
   "sources": {
     "breakout": {
@@ -987,6 +987,30 @@
     "本規格依賴的漏除權息修正（b0df7bde、467d63fb；改寫歷史前 57f7308、aa001b9）：r_lock.commit 必須含它們（基底檢查）。",
     "R 的美股訊號函式是 web/us_daily.py 的逐字複製（us_daily 在模組層 import sqlalchemy，R 不能 import）；測試核對 AST 一字不差，us_daily 之後改了不影響 R，只讓那個測試失敗。"
   ],
-  "amendments": [],
+  "amendments": [
+    {
+      "what": "填三個算出來的檢查碼（4.3 第 2 步，每個只能填一次）",
+      "old": {
+        "distribution.dist_sha": null,
+        "oc.oc_sha": null,
+        "r_lock.ref_ledger_sha": null
+      },
+      "new": {
+        "distribution.dist_sha": "60cac0f007850368fc9756a2feadfe7fa175b7c1f132bf1eba3e7839a0ccafb6",
+        "oc.oc_sha": "0de130b3b7c25b15f8af713b475889c1ca124e4213fc3148f8eb3a0808ef2f1b",
+        "r_lock.ref_ledger_sha": "cd7481cdd54d99b8f629ddbafabfabfeb68d031ddc2188233f28e65fc96b95b1"
+      },
+      "why": "過去最差那條線、作業特性、參考帳本算好了，只用 2026-12-18 以前的資料；在這之前沒有算過任何前瞻結果。台股第一個起點是 2016 年 8 月不是 2015 年：重放器要起點往前 600 天的日K，資料從 2015-01-05 起",
+      "at": "2026-12-28T15:47:23+08:00",
+      "known_market_cutoff": {
+        "tw": "2026-12-28",
+        "us": "2026-12-24",
+        "forward_days_elapsed": {
+          "tw": 5,
+          "us": 4
+        }
+      }
+    }
+  ],
   "draft_sha256": "e72f834a3cac73652f7f8d0857c6699647a561fed5cab841ddbd919da2632bdb"
 }

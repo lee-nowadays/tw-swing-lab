@@ -1,0 +1,80 @@
+name: 前瞻檢查：算過去最差那條線
+
+# docs/r6/after-registration.md 第 2 步：只用 2026-12-18 以前的資料，算「過去最差」那條線、作業特性、參考帳本。
+# 結果放 Artifact，看過、核過才會進 repo；登記檔不在這裡改。填過登記檔之後就不用再跑，留著給人重算核對；只能手動按。
+# 執行紀錄是公開的：不印價格，也不用 DATABASE_URL、不碰 FinMind 額度（用每週「下載資料」已經存好的那份）。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: forward-freeze
+  cancel-in-progress: true
+
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝
+        run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - name: 下載完整資料庫（已經存好的，不抓 FinMind）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: |
+          scripts/get_full_db.sh | tee db.txt
+          echo "DB_RUN_ID=$(grep -oE '執行 [0-9]+' db.txt | grep -oE '[0-9]+')" >> "$GITHUB_ENV"
+      # 重放要一個多小時：存一份在快取（不公開），後面出錯時重跑不用從頭來
+      - uses: actions/cache/restore@v4
+        with:
+          path: keep
+          key: r6-freeze-none
+          restore-keys: r6-freeze-
+      - name: 計算
+        run: python scripts/r6_freeze.py compute --db data/twswing.sqlite --out freeze --keep keep
+      - uses: actions/cache/save@v4
+        if: ${{ always() && hashFiles('keep/*.pkl') != '' }}
+        with:
+          path: keep
+          key: r6-freeze-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r6-freeze
+          path: freeze/
+          if-no-files-found: error
+
+  verify:
+    needs: compute
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝
+        run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - name: 下載完整資料庫（已經存好的，不抓 FinMind）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: scripts/get_full_db.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: r6-freeze
+          path: freeze
+      - name: 用 R 原本的程式重跑一段，帳本要一字不差
+        run: python scripts/r6_freeze.py verify --db data/twswing.sqlite --dir freeze --part ${{ matrix.part }}

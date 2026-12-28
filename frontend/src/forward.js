@@ -4,24 +4,25 @@
 const slash = (d) => (d ? d.replace(/-/g, "/") : "—");
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
 
-// 狀態 → 顏色（chip 的 class）：needs_user、期限過了還沒判定用醒目的顏色，其他都是灰的
-const TONE = { needs_user: "warn", expired: "warn", pass: "on", fail: "muted", undetermined: "muted", checking: "muted", waiting: "muted" };
+// 狀態 → 顏色（chip 的 class）：要他決定的、停住沒算的用醒目的顏色，過了用綠的，其他都是灰的
+const TONE = { needs_user: "warn", expired: "warn", stale: "warn", fail: "warn", undetermined: "warn", pass: "on" };
+const through = (x) => (!x.data_through ? "" : `算到 ${md(x.data_through)}${!x.provisional ? "" : x.formal_through ? `（${md(x.formal_through)} 後面是暫算）` : "（暫算）"}`);
 
 export function experimentCard(x) {
   const period = `${md(x.since)} 起，到 ${slash(x.until)}${x.months ? `（${x.months} 個月）` : ""}`;
-  const progress = x.days_done == null && x.days_left == null ? ""
+  const progress = (x.days_done == null && x.days_left == null) || x.days_left === 0 ? ""
     : `已經過 ${x.days_done ?? "—"} 個交易日，還有 ${x.days_left ?? "—"} 個交易日${x.exact === false ? "（還不知道明年的國定假日，先照平日算）" : ""}`;
   const trades = x.trades ? `出場 ${x.trades.done} 筆（期滿要 ${x.trades.need} 筆）` : "";
   return {
     id: x.id, name: x.name || x.id, chip: x.state_text || "", tone: TONE[x.state] || "muted",
-    needsUser: x.needs_user === true, period, progress, trades, plain: x.plain || "", basis: x.basis || "",
+    needsUser: x.needs_user === true, through: through(x), lines: x.lines || [], period, progress, trades, plain: x.plain || "", basis: x.basis || "",
     market: x.market === "us" ? "美股" : "台股",
   };
 }
 
 export function ruleCard(r) {
   return { id: r.id, name: r.name || r.id, chip: r.state_text || "", tone: TONE[r.state] || "muted",
-    needsUser: r.needs_user === true, text: r.text || "" };
+    needsUser: r.needs_user === true, through: through(r), lines: r.lines || [], text: r.text || "" };
 }
 
 // 整頁：讀不到（舊後端沒有 /api/forward）就回 null，頁面顯示「讀不到」

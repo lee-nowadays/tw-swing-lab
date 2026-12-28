@@ -194,17 +194,52 @@ def test_file_formats():
         assert "breakout" in fw.file_rows(f), f
 
 
-@pytest.mark.parametrize("patch,state,text", [
-    ({"needs_user": True}, "needs_user", "碰到條件，等你決定"),
-    ({"e10": {"state": "triggered"}}, "needs_user", "碰到條件，等你決定"),
-    ({"e9": {"state": "pass"}}, "pass", "期滿，全部檢查都過（只代表可以開始談，不是建議投入）"),
-    ({"e9": {"state": "fail"}}, "fail", "期滿沒過"),
-    ({"e9": {"state": "undetermined"}}, "undetermined", "無法判定"),
+TRIG = {"state": "triggered", "triggers": [{"kind": "pf12", "date": "2027-02-26", "value": 0.8, "limit": 1.0, "bench": None}]}
+
+
+@pytest.mark.parametrize("patch,state,text,needs", [
+    ({}, "checking", "進行中", False),
+    ({"e10": TRIG}, "needs_user", "碰到退場條件，等你決定", True),
+    ({"e10": TRIG, "provisional": True, "provisional_trigger": True}, "maybe", "暫算碰到退場條件，週日再算一次", False),
+    ({"e9": {"state": "pass", "final": True}}, "pass", "期滿，通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050"]}}, "fail", "期滿，沒通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C9"]}, "e10": TRIG}, "fail", "期滿，沒通過", True),
+    ({"e9": {"state": "undetermined", "final": True}}, "undetermined", "期滿，無法判定", True),
+    ({"e9": {"state": "undetermined", "final": False}}, "waiting_data", "期滿，等資料補齊", False),
 ])
-def test_file_states(patch, state, text):
-    b = fw.experiment_from_file("breakout", {**ROW, **patch}, fw.experiment("breakout", CFG))
-    assert (b["state"], b["state_text"]) == (state, text)
-    assert b["needs_user"] is (state == "needs_user")
+def test_file_states(patch, state, text, needs):
+    b = fw.experiment_from_file("breakout", {**ROW, **patch}, fw.experiment("breakout", CFG), "2027-03-01")
+    assert (b["state"], b["state_text"], b["needs_user"]) == (state, text, needs)
+
+
+def test_file_lines_say_which_check():
+    row = {**ROW, "e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050", "C9", "LINK:breakout"]}, "e10": TRIG,
+           "proposed_status": "removed"}
+    b = fw.experiment_from_file("core_satellite", row, None, "2027-12-20")
+    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直拿 0050 的一半",
+                          "新高突破沒過，它也不算過", "規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）"]
+
+
+def test_file_expired_waits_and_stale_is_said():
+    late = fw.experiment_from_file("breakout", {**ROW, "data_through": "2027-12-17"}, None, "2027-12-18")
+    assert late["state_text"] == "期滿，等資料補齊"
+    old = fw.experiment_from_file("breakout", ROW, None, "2027-03-05", NO_HOL)
+    assert old["state_text"] == "停在 2/26，後面還沒算"
+    assert fw.experiment_from_file("breakout", ROW, None, "2027-03-03", NO_HOL)["state"] == "checking"
+
+
+def test_states_from_real_status_rows():
+    """用 forward.status_row 真的產生的列，不是手寫的。"""
+    from twswing import forward as judge
+    win = judge.Window("breakout", "tw", "2026-12-18", "2027-12-17", "2026-12-21", ("2026-12-18", "2026-12-21", "2027-12-17"))
+    meta = {"id": "breakout", "kind": "paper", "status": "paper", "window": win, "asof": "2027-12-17", "data_through": "2027-12-17",
+            "window_months": 12, "pf_window_months": 12, "thresholds": {}, "c3_limit": 30, "n_closed": 31, "live_streak_need": 60}
+    chk = {"C5": {"applies": True, "required": True, "pass": False, "value": 1.0, "limit": 1.1, "note": ""}}
+    ok, hit = judge.E10Result((), {}), judge.E10Result((judge.Trigger("lag_b", "2027-06-30", -0.2, -0.15, "0050"),), {})
+    got = [fw.experiment_from_file("breakout", judge.status_row(v, e, meta), None, "2027-12-20")["state_text"] for v, e in (
+        (judge.Verdict("pass", {}, (), True), ok), (judge.Verdict("fail", chk, ("沒過：C5",), True), ok),
+        (judge.Verdict("undetermined", {}, ("缺",), True), ok), (judge.Verdict("undetermined", {}, ("缺",), False), ok), (None, hit))]
+    assert got == ["期滿，通過", "期滿，沒通過", "期滿，無法判定", "期滿，等資料補齊", "碰到退場條件，等你決定"]
 
 
 def test_live_rules_never_show_file_plain():
@@ -213,7 +248,7 @@ def test_live_rules_never_show_file_plain():
            "plain": "ETF 換檔規則（你真的在照做的）在 12/31 碰到『落後 0050』條件：差距 21.0 個百分點。照規則建議退回模擬 6 個月，那份錢照規則出場狀態放 0050"}
     v = fw.forward_view([etf], CFG, "2027-01-05", NO_HOL)
     r = next(x for x in v["rules"] if x["id"] == "etf")
-    assert r["needs_user"] is True and r["state_text"] == "碰到條件，等你決定" and "plain" not in r
+    assert r["needs_user"] is True and r["state_text"] == "碰到退場條件，等你決定" and "plain" not in r
     assert "放 0050" not in json.dumps(v, ensure_ascii=False) and "21.0" not in json.dumps(v)
     assert v["needs_user"] == 1
 

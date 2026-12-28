@@ -1,0 +1,33 @@
+name: 前瞻檢查
+
+# 2027 前瞻檢查，台股（docs/r6/after-registration.md）：每個交易日照登記時鎖住的規則往前算一次，月底結一次，期滿那天判定。
+# 平日用每日更新留的價格先「暫算」；週日「下載資料」存好完整資料庫後才算正式的（事件、月結、期滿都只看正式的）。
+# GitHub 的排程常晚好幾個小時，平日由 scripts/keep_awake.py 準時按，這裡的排程當備援。
+
+on:
+  schedule:
+    - cron: "20 12 * * 1-5"   # 平日 20:20
+    - cron: "20 15 * * 1-5"   # 平日備援 23:20
+    - cron: "0 14 * * 0"      # 週日 22:00：這時完整資料庫該好了，還沒算到就變紅
+  workflow_run:
+    workflows: ["下載資料"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      last:
+        description: "今天最後一次：還沒有資料就算失敗"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  check:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    uses: ./.github/workflows/forward-run.yml
+    with:
+      market: tw
+      last: ${{ inputs.last == true || contains(fromJSON('["20 15 * * 1-5","0 14 * * 0"]'), github.event.schedule) }}
+    secrets: inherit

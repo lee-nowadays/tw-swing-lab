@@ -1,0 +1,89 @@
+name: 前瞻檢查（共用步驟）
+
+# forward.yml（台股）、forward-us.yml（美股）叫的。結果存在 forward-results 分支（不動 main，網站不會重新部署），再寫一筆到網站的資料庫。
+# 登記檔的三個檢查碼還沒填之前一律拒絕跑。變紅＝那次沒算完；下一次會從登記那天起整段重算，不會漏。
+
+on:
+  workflow_call:
+    inputs:
+      market:
+        type: string
+        required: true
+      last:
+        type: boolean
+        required: true
+
+permissions:
+  contents: write   # 只推 forward-results 分支
+  actions: read
+
+jobs:
+  run:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    concurrency:
+      group: forward-results
+      cancel-in-progress: false
+    env:
+      MARKET: ${{ inputs.market }}
+      LAST: ${{ inputs.last }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 要從登記時的 commit 取出鎖定版程式
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝（numpy、pandas 照登記時的版本）
+        run: pip install -q -e ".[web,us]" numpy==2.5.5 pandas==3.1.2
+
+      - name: 拿出之前的結果
+        run: |
+          if git ls-remote --exit-code --heads origin forward-results >/dev/null; then
+            git worktree add store forward-results 2>/dev/null || git worktree add -B forward-results store origin/forward-results
+          else
+            git worktree add --detach store
+            git -C store switch --orphan forward-results
+          fi
+
+      - name: 拿出每日更新留的價格
+        if: ${{ env.MARKET == 'tw' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: data/mirror.sqlite
+          key: web-mirror-none
+          restore-keys: web-mirror-
+
+      - name: 下載完整資料庫
+        if: ${{ env.MARKET == 'tw' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: scripts/get_full_db.sh
+
+      - name: 檢查
+        shell: bash
+        env:
+          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
+        run: |
+          python -m twswing.web.forward_io run --market "$MARKET" --store store $([ "$LAST" = true ] && echo --last) \
+            --db data/twswing.sqlite --mirror data/mirror.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 存結果   # 檢查那一步變紅也存：正式的算好了、只是暫算出錯時，不能把正式的丟掉
+        id: save
+        if: ${{ !cancelled() }}
+        run: |
+          cd store
+          git add -A
+          if git diff --cached --quiet; then echo "沒有新的結果"; exit 0; fi
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "前瞻檢查結果 $(TZ=Asia/Taipei date '+%F %H:%M') [CI Skip]"
+          git push -q origin HEAD:forward-results
+
+      - name: 放到網站
+        if: ${{ !cancelled() && steps.save.outcome == 'success' }}   # 每次都寫：上次寫失敗的這次會補上
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m twswing.web.forward_io publish --store store
