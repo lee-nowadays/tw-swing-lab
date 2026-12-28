@@ -477,5 +477,12 @@
 "/exposure?all=1",
 "",
 ""
+],
+[
+"exposure-etf",
+"tw",
+"/exposure",
+"",
+"etf"
 ]
 ]
