@@ -8,7 +8,7 @@
       <p class="muted">{{ md(S0.date) }} 收盤</p>
     </header>
     <UsStale :date="S0.date" :fresh="S0.fresh" />
-    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k, v: undefined })" />
+    <TabBar :value="preset" :tabs="shown.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k, v: undefined })" />
     <WatchGroups v-if="preset === 'watch'" />
     <p v-if="current.why" class="why">{{ current.why }}</p>
 
@@ -31,10 +31,11 @@
       <SortTable v-else :key="`${preset}-${view}`" :cols="cols" :rows="rows" :sort="sortCol" :asc="!!current.asc && sortBy === current.sort" :limit="100" :remember="`us-${preset}-${view}`" sticky :compact="phone && !allCols" :row-key="(r) => r.id" />
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
-    <Terms :keys="['Beta', 'RS', '200 日線']">
+    <Terms :keys="['Beta', 'RS', '200 日線']" v-if="full.on">
       <p class="muted howto">名單是標普 500、那斯達克 100、台灣 ADR 和常用 ETF，只是照數字排，不是買進名單。回測過的是突破、拉回、跳空、強勢股這幾種美股個股做法，扣掉成本後都沒有穩定贏過直接買 SPY。</p>
       <p class="muted howto">1 日漲跌是收盤價的變化；5 日以上的報酬含股息。均線和一年高點用收盤價。RS＝近半年報酬（不含最近一週）在這些個股裡的百分位，99 最強，ETF 不算。成交值是 20 日平均，單位億美元。Beta 和標普 500（SPY）比，用最近 120 個交易日。季營收年增是最近一季和去年同季比，用 Yahoo 整理的季報，有時比公司公布晚好幾週；各公司的季別不一樣，季底超過 140 天的不列。本益比是收盤價除以最近四季每股盈餘合計（公司公告的數字，含一次性的賺賠）；近四季合計虧損、缺一季、財報太舊、剛做過分割的不算，格子裡會寫原因。下次財報是美國日期，寫「約」的是 Yahoo 估的，都可能會變。放空是 FINRA 每月兩次的結算，會晚一個多星期。</p>
     </Terms>
+    <Terms v-else :keys="['Beta', 'RS', '200 日線']" />
   </div>
 </template>
 
@@ -44,6 +45,7 @@ import { computed, onMounted, ref, watch as vwatch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Loading from "../components/Loading.vue";
 import Terms from "../components/Terms.vue";
+import { full } from "../full.js";
 import WatchGroups from "../components/WatchGroups.vue";
 import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
@@ -62,21 +64,23 @@ async function load() {
 }
 onMounted(load);
 
+// full: true＝Claude 看的，平常不列（full.js）
 const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", any: true },
   { k: "strong", n: "強勢股", why: "RS 90 以上，而且在 50 日線和 200 日線上：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離一年最高收盤 3% 以內，而且在 50 日線上。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "spike", n: "爆量", why: "最近一天成交值是前 20 天平均的 2 倍以上、漲跌超過 3%，常是財報或消息。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
-  { k: "back", n: "強勢拉回", why: "在 200 日線上、近半年 RS 70 以上，但跌到 20 日線下。", f: (r) => r.rs >= 70 && r.d200 > 0 && r.d20 < 0, sort: "rs" },
-  { k: "calm", n: "波動小", why: "年化波動 20% 以下，而且在 200 日線上。", f: (r) => r.vol != null && r.vol <= 20 && r.d200 > 0, sort: "vol", asc: true },
+  { k: "back", full: true, n: "強勢拉回", why: "在 200 日線上、近半年 RS 70 以上，但跌到 20 日線下。", f: (r) => r.rs >= 70 && r.d200 > 0 && r.d20 < 0, sort: "rs" },
+  { k: "calm", full: true, n: "波動小", why: "年化波動 20% 以下，而且在 200 日線上。", f: (r) => r.vol != null && r.vol <= 20 && r.d200 > 0, sort: "vol", asc: true },
   { k: "grow", n: "營收成長", why: "最近一季營收比去年同季多 20% 以上。只是把財報數字排出來，沒有回測過。", f: (r) => r.ry >= 20, sort: "ry", view: "fin" },
   { k: "pe", n: "本益比", why: "近四季本益比由低排到高。低不代表便宜、也不代表會漲，常是獲利正要變差。加 * 的是有一季特別高或特別低，可能是一次性的賺賠，本益比會失真。虧損和財報不全的不列。只是把數字排出來，沒有回測過。", f: (r) => r.pe != null, sort: "pe", asc: true, view: "fin" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 15%。", f: (r) => r.r20 <= -15, sort: "r20", asc: true },
   { k: "etf", n: "ETF", why: "大盤、類股、債券、商品、槓桿等常用 ETF。", f: (r) => r.etf, sort: "to", etf: true },
 ];
-const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
-const current = computed(() => presets.find((p) => p.k === preset.value));
+const shown = presets.filter((p) => full.on || !p.full);
+const preset = computed(() => (shown.some((p) => p.k === route.query.p) ? route.query.p : "all"));
+const current = computed(() => shown.find((p) => p.k === preset.value));
 function setQ(x) {
   history.replaceState({ ...history.state, table: null }, "");
   router.replace({ query: { ...route.query, ...x } });

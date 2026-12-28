@@ -15,9 +15,10 @@ test("前瞻檢查：後端沒給開始那句時不寫月份；期限到了還�
   assert.deepEqual([x.tone, x.needsUser, x.chip], ["warn", true, "期限已到，還沒判定"]);
 });
 
-test("今天要看的事：前瞻檢查不只是碰到條件，也可能是期限到了", () => {
-  const t = todayTodo({ forwardNeeds: 1 });
-  assert.equal(t.items[0].text, "前瞻檢查有 1 項等你看");
+test("模擬實驗碰到條件或期限到了是 Claude 看的：不列進今天、不亮紅點（使用者 12/28）", () => {
+  assert.equal(todayTodo({ forwardNeeds: 1 }).count, 0);
+  assert.ok(!read("frontend/src/views/TodayView.vue").includes("forwardNeeds"));
+  assert.ok(!read("frontend/src/todo.js").includes("needs_user"));
 });
 
 test("模擬帳戶頁的備用句子和後端一字不差，不寫 1 月起", () => {

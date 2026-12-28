@@ -42,7 +42,7 @@ test("部位分析：金額用完整的元、沒有收盤價不是 0、全部 ET
   const t = template(E);
   assert.ok(!/萬|損益|未實現/.test(t));
   assert.ok(!/value[:=] ?\(x\.close \|\| 0\)/.test(E.replace(/\s+= /g, "=")));
-  assert.match(t, /v-if="!allEtf" class="card"/);
+  assert.match(t, /<div v-if="!allEtf">/);
   assert.match(E, /x\.w >= 30 && !isEtf\(x\)/);
   assert.ok(!t.includes("要等今晚"));
 });

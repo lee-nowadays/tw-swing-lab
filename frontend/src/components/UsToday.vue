@@ -34,13 +34,14 @@
       </div>
     </div>
 
-    <RouterLink v-if="B" to="/us" class="card mkt">
+    <!-- 以下是 Claude 看的（full.js）：市場怎樣在「市場」那頁就有 -->
+    <RouterLink v-if="full.on && B" to="/us" class="card mkt">
       <strong>市場怎樣</strong>
       <p>{{ B }}</p>
       <span class="go">看美股市場 →</span>
     </RouterLink>
-    <details v-if="notes.length" class="card notes"><summary class="muted">這次更新有 {{ notes.length }} 項要說明</summary><ul class="muted"><li v-for="n in notes" :key="n">{{ n }}</li></ul></details>
-    <Terms :keys="['200 日線']" />
+    <details v-if="full.on && notes.length" class="card notes"><summary class="muted">這次更新有 {{ notes.length }} 項要說明</summary><ul class="muted"><li v-for="n in notes" :key="n">{{ n }}</li></ul></details>
+    <Terms :keys="['200 日線']" v-if="full.on" />
   </template>
 </template>
 
@@ -53,6 +54,7 @@ import Terms from "./Terms.vue";
 import { getUsScreener } from "./market/data.js";
 import { N, md } from "./market/fmt.js";
 import { api, getToday, pct, price, sign } from "../api.js";
+import { full } from "../full.js";
 import { gapsText, signedMoney, totals } from "../holdings.js";
 import { holdingTodos } from "../look.js";
 import { only, setMarket, stockLink } from "../market.js";

@@ -11,7 +11,7 @@
         <LineChart :series="series" :height="200" money />
       </template>
 
-      <table v-if="versus.length" class="cmp vs">
+      <table v-if="full.on && versus.length" class="cmp vs">
         <thead><tr><th>同樣的 {{ vs.days }} 天</th><th>每天平均</th><th>報酬</th><th>最多跌</th></tr></thead>
         <tbody>
           <tr v-for="x in versus" :key="x.id"><td>{{ x.name }}</td><td v-for="k in ['avg_day', 'return', 'max_drawdown']" :key="k" class="num" :class="sign(x[k], 2)">{{ pct(x[k], 2) }}</td></tr>
@@ -53,7 +53,7 @@
       </table>
       <NButton v-if="days.length > shown.length" block secondary class="more" @click="limit += 30">看更早的</NButton>
 
-      <table v-if="compare.length > 1" class="cmp">
+      <table v-if="full.on && compare.length > 1" class="cmp">
         <thead><tr><th>如果</th><th>每筆平均</th><th>報酬</th></tr></thead>
         <tbody>
           <tr v-for="x in compare" :key="x.id"><td>{{ x.name }}</td><td class="num" :class="sign(x.avg_net, 2)">{{ pct(x.avg_net, 2) }}</td><td class="num" :class="sign(x.return, 2)">{{ pct(x.return, 2) }}</td></tr>
@@ -105,6 +105,7 @@ import { NButton } from "naive-ui";
 import { computed, ref } from "vue";
 import LineChart from "./LineChart.vue";
 import { pct, price, sign } from "../api.js";
+import { full } from "../full.js";
 import { shortDay } from "../dates.js";
 import { AI, compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE, votesText } from "../overnight.js";
 

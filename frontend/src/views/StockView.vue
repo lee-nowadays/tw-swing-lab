@@ -106,7 +106,7 @@
             <SortTable :cols="revCols" :rows="D.revenue.slice(-6).reverse()" />
           </section>
 
-          <section v-if="!isEtf" class="sec">
+          <section v-if="full.on && !isEtf" class="sec">
             <h3>相對大盤</h3>
             <p class="why">股價除以加權指數（兩邊都不含股息），一年前＝100。往上代表比大盤強。</p>
             <LineBars :dates="dates" :height="180" :refs="[100]" :series="[{ n: '相對大盤', c: 'var(--c1)', v: col('rel') }]" />
@@ -121,7 +121,7 @@
               { n: '自營商', c: 'var(--c3)', v: cum('dl') }]" :tfmt="(v) => S(v, 2)" />
           </section>
 
-          <section v-if="!isEtf && D.credit && D.credit.length" class="sec">
+          <section v-if="full.on && !isEtf && D.credit && D.credit.length" class="sec">
             <h3>融資、融券、借券賣出</h3>
             <p class="why">{{ creditLine }}</p>
             <p v-if="crGap" class="why">中間有一段日子沒抓到資料，圖上那段是空的（線斷開），不是融資突然變多或變少。</p>
@@ -144,13 +144,14 @@
           </section>
           <p v-else-if="isEtf" class="small"><RouterLink :to="{ path: '/screen', query: { ind: 'ETF', etf: 1 } }">在選股表看其他 ETF</RouterLink></p>
 
-          <section v-if="D.picks.length" class="sec">
+          <section v-if="full.on && D.picks.length" class="sec">
             <h3>策略選過這檔</h3>
             <ul class="list">
               <li v-for="p in D.picks" :key="p.date">{{ md(p.date) }}：{{ p.reason }}（收盤 {{ N(p.close, 2) }}，停損 {{ N(p.stop, 2) }}）</li>
             </ul>
           </section>
-          <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" />
+          <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" v-if="full.on" />
+          <Terms v-else :keys="['Beta', 'RS', '200 日線']" />
         </details>
       </template>
     </template>
@@ -173,6 +174,7 @@ import { accumText, getFreshness, instLag, pctHead, priorTag } from "../freshnes
 import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import Terms from "../components/Terms.vue";
+import { full } from "../full.js";
 import StaleNote from "../components/StaleNote.vue";
 import WatchGroups from "../components/WatchGroups.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
@@ -291,7 +293,7 @@ const moreLabel = computed(() => {
   if (etfHold.value.length) x.unshift("成分");
   if (!isEtf.value && d.revenue.length) x.unshift("營收");
   if (d.flows.length) x.push("法人");
-  if (!isEtf.value && d.credit?.length) x.push("融資券");
+  if (full.on && !isEtf.value && d.credit?.length) x.push("融資券");
   if (!isEtf.value && d.peers?.length) x.push("同產業");
   return x.join("、");
 });

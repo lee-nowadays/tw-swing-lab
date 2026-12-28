@@ -87,7 +87,7 @@
     </section>
 
     <NetHistory v-if="log && (log.length > 1 || logErr)" :days="log" :today="today" :why="why" :err="logErr" @drop="drop" />
-    <Terms :keys="['淨資產', '曝險']" />
+    <Terms :keys="['淨資產', '曝險']" v-if="full.on" />
   </div>
 
   <Sheet v-if="edit" :title="edit.kind === 'all' ? '一次更新金額' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
@@ -108,6 +108,7 @@ import MoneyForm from "../components/MoneyForm.vue";
 import NetHistory from "../components/NetHistory.vue";
 import NumField from "../components/NumField.vue";
 import Terms from "../components/Terms.vue";
+import { full } from "../full.js";
 import Sheet from "../components/holdings/Sheet.vue";
 import { N } from "../components/market/fmt.js";
 import { api, getToday, money } from "../api.js";

@@ -7,7 +7,7 @@
       <h1 class="hide">部位分析</h1>
       <template v-if="here.length">
         <p v-if="closeText" class="muted">{{ closeText }}</p>
-        <NButton text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
+        <NButton v-if="full.on" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
       </template>
     </header>
     <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
@@ -17,7 +17,8 @@
     <UsExposure v-else-if="market.us" :list="here" :scr="usScr" :compact="phone && !explain.on" />
 
     <template v-else>
-      <div class="tiles">
+      <!-- 市值、賺賠在持倉，大盤跌 10% 在資產；數字格和每一檔的表只剩 Claude 看（full.js） -->
+      <div v-if="full.on" class="tiles">
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
         <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
@@ -30,6 +31,14 @@
           <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
         <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ P(above50) }}</div>
           <div class="d">{{ lacking(above50W) }}</div></div>
+      </div>
+
+      <div v-if="flags.length || (full.on && revWait)" class="card">
+        <h3>要注意的</h3>
+        <ul v-if="flags.length" class="list">
+          <li v-for="f in flags" :key="f">{{ f }}</li>
+        </ul>
+        <p v-if="full.on && revWait" class="muted small">{{ revWait }}</p>
       </div>
 
       <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
@@ -47,9 +56,11 @@
       </div>
       <p v-else-if="ltFailed && hasEtf" class="card muted small">讀不到 ETF 裡面有哪些股票。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
 
-      <div :class="{ grid2: !allEtf }">
+      <p v-if="lt && !full.on && !flags.length && !through.split && !(ltFailed && hasEtf) && allEtf" class="card">讀不到 ETF 裡面有哪些股票。</p>
+
+      <div v-if="!allEtf">
         <!-- 全部都是 ETF 時只會有一條「ETF 100%」，不用畫 -->
-        <div v-if="!allEtf" class="card">
+        <div class="card">
           <h3>錢分在哪些產業</h3>
           <div v-for="g in sectors" :key="g.ind" class="bar">
             <span class="lbl">{{ g.ind }}</span>
@@ -57,22 +68,15 @@
             <span class="val">{{ N(g.w, 0) }}%</span>
           </div>
         </div>
-        <div v-if="flags.length || revWait" class="card">
-          <h3>要注意的</h3>
-          <ul v-if="flags.length" class="list">
-            <li v-for="f in flags" :key="f">{{ f }}</li>
-          </ul>
-          <p v-if="revWait" class="muted small">{{ revWait }}</p>
-        </div>
       </div>
 
-      <div class="card">
+      <div v-if="full.on" class="card">
         <h3>每一檔</h3>
         <SortTable :cols="cols" :rows="tw" :sort="2" :compact="phone && !explain.on" :row-key="(r) => r.id" />
       </div>
     </template>
 
-    <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="tw.length && !market.us" />
+    <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="full.on && tw.length && !market.us" />
   </div>
 </template>
 
@@ -80,6 +84,7 @@
 import { NButton } from "naive-ui";
 import { computed, onMounted, ref, watch } from "vue";
 import { explain } from "../explain.js";
+import { full } from "../full.js";
 import { api } from "../api.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";

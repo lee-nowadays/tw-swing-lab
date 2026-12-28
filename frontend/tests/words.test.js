@@ -1,7 +1,7 @@
 // 不加小標、不加說明句（docs/design-rules.md）。使用者講過三次：
 //   12/22「這種小標一點也不重要」、12/22「多餘的說明還有數據好多不知道看什麼」、12/27「你每次新增東西就一堆小標 我都不知道你在幹嘛」
 // 掃每個 .vue 的畫面部分：看得到的灰字句子和標題都要在 words.json 裡，多一句就不過。
-// 收在 <details>（按了才打開）裡的、class="why"（按「看更多數字」才出現）的不算；用程式組出來的字這裡看不到，要用眼睛看（design-rules.md 第 3 節）。
+// 收在 <details>（按了才打開）裡的、v-if="full.on"（Claude 看的，full.js）的、class="why"（按「看更多數字」才出現）的不算；用程式組出來的字這裡看不到，要用眼睛看（design-rules.md 第 3 節）。
 // 真的要加：先看 design-rules.md 第 1 節，只有「資料日期」和「會讓他看錯的事」可以；跑 UPDATE_WORDS=1 之後把原因寫在那一句後面。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ export function words(text) {
       continue;
     }
     if (attrs.trimEnd().endsWith("/") || VOID.has(name)) continue;
-    const cls = /(?:^|\s)class="([^"]*)"/.exec(attrs)?.[1] || "", shut = stack.some((x) => x.shut) || name === "details" || name === "Terms", held = stack.some((x) => x.keep);
+    const cls = /(?:^|\s)class="([^"]*)"/.exec(attrs)?.[1] || "", shut = stack.some((x) => x.shut) || name === "details" || name === "Terms" || /\bv-if="full\.on(?: &&|")/.test(attrs), held = stack.some((x) => x.keep);
     const keep = shut || held ? "" : HEAD.test(name) && !/\bhide\b/.test(cls) ? "heads" : GRAY.test(cls) ? "gray" : "";
     stack.push({ name, keep, shut, text: "" });
   }
@@ -38,7 +38,7 @@ export function words(text) {
 }
 
 test("看得懂畫面檔：灰字、標題、收起來的不算", () => {
-  const x = words('<template><h2>標題</h2><p class="muted small">這一句是多出來的說明 {{ a ? "還沒填現金" : b }}</p><p class="muted">12/24 收盤</p><details class="how"><summary>怎麼算的</summary><p class="muted">收起來的說明不算在裡面</p></details><p class="muted">外面 <b>粗體的字也要算進來</b></p></template><script>');
+  const x = words('<template><h2>標題</h2><p class="muted small">這一句是多出來的說明 {{ a ? "還沒填現金" : b }}</p><p class="muted">12/24 收盤</p><details class="how"><summary>怎麼算的</summary><p class="muted">收起來的說明不算在裡面</p></details><div v-if="full.on && x"><h3>Claude 看的標題</h3></div><p class="muted">外面 <b>粗體的字也要算進來</b></p></template><script>');
   assert.deepEqual(x, { heads: ["標題"], gray: ["這一句是多出來的說明 還沒填現金", "外面 <b>粗體的字也要算進來".replace("<b>", "")] });
 });
 

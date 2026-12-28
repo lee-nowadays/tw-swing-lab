@@ -8,7 +8,7 @@
     </header>
     <StaleNote :date="S0.date" what="選股表" />
 
-    <TabBar :value="preset" :tabs="presets.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
+    <TabBar :value="preset" :tabs="shown.map((p) => [p.k, p.n, p.k === 'watch' && watch.loaded ? hereIds().length : null])" aria-label="篩選" @update:value="(k) => setQ({ p: k })" />
     <WatchGroups v-if="preset === 'watch'" />
     <p v-if="current.why" class="why">{{ current.why }}</p>
     <p v-if="caveat" class="why warn">{{ caveat }}</p>
@@ -41,12 +41,13 @@
       <p v-if="view === 'cr' && S0.credit_date" class="muted small">融資券是 {{ S0.credit_date }} 的。</p>
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
-    <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']">
+    <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" v-if="full.on">
       <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距一年高點、均線都用還原權值的價格；距一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
       Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
       融資券欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
     </Terms>
+    <Terms v-else :keys="['Beta', 'RS']" />
   </div>
 </template>
 
@@ -65,6 +66,7 @@ import { N, S, cls, md } from "../components/market/fmt.js";
 import { getScreener, hereIds, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, getFreshness, instLag, priorTag, revenueCaveat } from "../freshness.js";
 import Terms from "../components/Terms.vue";
+import { full } from "../full.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -79,6 +81,7 @@ async function load() {
 }
 onMounted(() => { load(); getFreshness().then((f) => (fresh.value = f)).catch(() => {}); });
 
+// full: true＝Claude 看的（融資、借券），平常不列（full.js）
 const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
@@ -87,15 +90,16 @@ const presets = [
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0 && !r.rvm, sort: "ry", view: "rev", rev: true },
   { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
-  { k: "sbl", n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
-  { k: "cover", n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr", need: 6 },
-  { k: "squeeze", n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
-  { k: "mout", n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
+  { k: "sbl", full: true, n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
+  { k: "cover", full: true, n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr", need: 6 },
+  { k: "squeeze", full: true, n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
+  { k: "mout", full: true, n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
   { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20", asc: true },
 ];
-const preset = computed(() => (presets.some((p) => p.k === route.query.p) ? route.query.p : "all"));
-const current = computed(() => presets.find((p) => p.k === preset.value));
+const shown = presets.filter((p) => full.on || !p.full);
+const preset = computed(() => (shown.some((p) => p.k === route.query.p) ? route.query.p : "all"));
+const current = computed(() => shown.find((p) => p.k === preset.value));
 // 資料還不夠或還沒收齊的篩選，先說一聲，免得以為「沒有股票符合」
 const caveat = computed(() => {
   const p = current.value, s = S0.value;
@@ -104,7 +108,7 @@ const caveat = computed(() => {
   }
   return p.rev || view.value === "rev" ? revenueCaveat(s.rev_coverage, s.rev_month, !!p.rev) : "";
 });
-const views = [["px", "價量"], ["flow", "法人"], ["cr", "融資券"], ["rev", "營收"]];
+const views = [["px", "價量"], ["flow", "法人"], ...(full.on ? [["cr", "融資券"]] : []), ["rev", "營收"]];
 const view = computed(() => (views.some((v) => v[0] === route.query.v) ? route.query.v : current.value.view || "px"));
 function setQ(x) {
   const next = { ...route.query, ...x };

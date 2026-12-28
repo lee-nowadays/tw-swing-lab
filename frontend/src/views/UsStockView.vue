@@ -77,7 +77,7 @@
         </div>
 
         <details class="card morebox" @toggle="more = $event.target.open">
-          <summary>看更多數字：{{ isEtf ? "波動、相對標普 500" : "波動、相對標普 500、同類股" }}</summary>
+          <summary>看更多數字：{{ isEtf ? "均線、波動、同一類 ETF" : "均線、波動、同類股" }}</summary>
           <div v-if="M" class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(M.d50)">{{ pctOr(M.d50) }}</div><div class="d">200 日線 <span :class="cls(M.d200)">{{ pctOr(M.d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
             <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs, D.adr_like) }}</div></div>
@@ -85,7 +85,7 @@
             <div v-if="D.soon?.short" class="tile"><div class="k">放空餘額</div><div class="v">{{ D.soon.short.pct == null ? "—" : `${N(D.soon.short.pct, 1)}%` }}</div><div class="d">{{ shortText(D.soon.short) }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億美元</div><div v-if="M.vr != null" class="d">{{ md(D.date) }} 是平常的 {{ N(M.vr, 1) }} 倍</div></div>
           </div>
-          <section v-if="D.id !== 'SPY' && hasRel" class="sec"><h3>相對標普 500</h3>
+          <section v-if="full.on && D.id !== 'SPY' && hasRel" class="sec"><h3>相對標普 500</h3>
             <p class="why">股價除以 SPY（兩邊都不含股息），圖的第一天＝100。往上代表比大盤強。</p>
             <LineBars :dates="dates" :height="180" :refs="[100]" :series="[{ n: '相對標普 500', c: 'var(--c1)', v: col('rel') }]" /></section>
           <section v-if="D.peers.length > 1" class="sec"><h3>{{ isEtf ? "同一類 ETF" : "同類股" }}：{{ D.ind }}</h3>
@@ -107,6 +107,7 @@ import Icon from "../components/Icon.vue";
 import Loading from "../components/Loading.vue";
 import StockPicker from "../components/StockPicker.vue";
 import Terms from "../components/Terms.vue";
+import { full } from "../full.js";
 import WatchGroups from "../components/WatchGroups.vue";
 import Legend from "../components/market/Legend.js";
 import LineBars from "../components/market/LineBars.vue";

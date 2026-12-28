@@ -51,6 +51,7 @@ import NumField from "../NumField.vue";
 import NowBox from "./NowBox.vue";
 import { price } from "../../api.js";
 import { ask } from "../../ask.js";
+import { full } from "../../full.js";
 import { capitalOffer, draft, drafts, openDraft, flow, keyOf, noteCapital, start, write } from "../../flow.js";
 import { isUs, sharesText } from "../../holdings.js";
 import { scaledText, sharesOn } from "../../ledger.js";
@@ -160,7 +161,7 @@ async function save(more) {
     if (r.sale) noteCapital(r.sale.trade, false);
     if (more) { start({ kind: "have", step: 2, added: done, day: n.date }); return; }
     start({ done });
-    if (r.sale) capitalOffer(r.sale).then((o) => { if (flow.done?.at === done.at) flow.done.offer = o; });
+    if (full.on && r.sale) capitalOffer(r.sale).then((o) => { if (flow.done?.at === done.at) flow.done.offer = o; });
   } catch (e) {
     flow.err = e.half ? e.message : failText(e);
     if (e.half || e.unsure || e.moved) await book.reload(h.value?.id);

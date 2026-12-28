@@ -47,7 +47,7 @@ import { useRoute } from "vue-router";
 import MarketBar from "./components/MarketBar.vue";
 import VoiceWaiting from "./components/VoiceWaiting.vue";
 import { homeOf, market, screenOf, stockOf } from "./market.js";
-import { ME_HOME, ME_TABS, badgeCount } from "./site.js";
+import { CLAUDE_TABS, ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 import { moneyRev } from "./moneystore.js";
 import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
@@ -60,9 +60,9 @@ import { darkOverrides, isDark, lightOverrides } from "./theme.js";
 
 const route = useRoute();
 // 每一頁同一個寬度（使用者 12/22：畫面寬度不一致）
-const mine = computed(() => ME_TABS.some((t) => t[0] === route.path));
+const mine = computed(() => [...ME_TABS, ...CLAUDE_TABS].some((t) => t[0] === route.path));
 
-// 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、舊配法說明、前瞻檢查碰到條件）。
+// 「我的」分頁上的數字：今天有幾件事要你看（site.js todayTodo：登記持股、停損價、風險線）。
 // 網站不對你的真錢出買賣提醒，所以不再算幾檔要賣。讀不到就不顯示，不影響其他頁。
 const todoCount = ref(0);
 async function countTodo() {
@@ -70,8 +70,8 @@ async function countTodo() {
 }
 onMounted(countTodo);
 onMounted(() => window.addEventListener("api-fresh", countTodo));
-// 按了「台股都登記完了」「知道了」紅點馬上跟著變（以前要重新整理）
-watch(() => [settings.holdings_done, settings.plan_note, moneyRev.n], countTodo);
+// 按了「台股都登記完了」紅點馬上跟著變（以前要重新整理）
+watch(() => [settings.holdings_done, moneyRev.n], countTodo);
 
 // 資料過期、沒收齊的提示放在「今天要做的事」標題下一行小字，不再在每頁最上面放橘色橫條（使用者 12/22：不要這條）
 const freshKey = ref(0);

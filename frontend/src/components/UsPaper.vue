@@ -27,15 +27,16 @@
       <template v-else>
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>最多跌過</th></tr></thead>
-          <tbody><tr v-for="a in rows" :key="a.n"><td>{{ a.n }}</td><td class="num" :class="sign(a.r.return, 2)">{{ signed(a.r.equity - a.r.capital) }}</td>
+          <tbody><tr v-for="a in rows" :key="a.n" @click="a.r === rule && (look = true)"><td><button v-if="a.r === rule" type="button" class="acct">{{ a.n }}<span aria-hidden="true">&nbsp;›</span></button><template v-else>{{ a.n }}</template></td><td class="num" :class="sign(a.r.return, 2)">{{ signed(a.r.equity - a.r.capital) }}</td>
             <td class="num" :class="sign(a.r.return, 2)">{{ pct(a.r.return, 2) }}</td><td class="num">{{ drop(a.r.mdd) }}</td></tr></tbody>
         </table>
-        <p>{{ usPaperLine(rule, hold) }}</p>
+        <p v-if="full.on || rule.curve.length < 2">{{ usPaperLine(rule, hold) }}</p>
       </template>
       <p class="small" :class="d.stale ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="d.stale">，{{ md(d.expected) }} 的還沒更新到</template></p>
     </div>
 
-    <template v-if="rule">
+    <!-- 跟台股一樣：點「照規則」才從下面滑上來 -->
+    <Sheet v-if="rule && look" title="照規則（假錢）" :side="wide ? 'right' : 'bottom'" @close="look = false"><div class="uspaper">
       <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
       <div class="card">
         <p v-if="!rule.order" class="muted none">不用動，{{ rule.position ? "繼續拿著 QQQ" : "繼續放現金" }}。</p>
@@ -70,9 +71,10 @@
         </div>
         <p v-for="x in rule.skipped" :key="x.date" class="muted small">{{ md(x.date) }}：{{ x.reason }}</p>
       </div>
-    </template>
+    </div></Sheet>
 
-    <details class="card how">
+    <!-- Claude 看的（full.js） -->
+    <details v-if="full.on" class="card how">
       <summary>模擬怎麼算</summary>
       <ul>
         <li>規則：QQQ 收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
@@ -80,7 +82,7 @@
         <li>只買整股，買完剩的留現金。現金沒算利息，所以規則放現金的時候會少算一點。</li>
         <li>全部用美元算，沒算換匯的成本和匯率漲跌。</li>
         <li>每次都從開始那天重算；QQQ 分割或補到股息時，以前的數字會跟著小改。</li>
-        <li>這裡不會送出任何真的單。QLD 模擬實驗的進度在台股的模擬帳戶頁最下面。</li>
+        <li>這裡不會送出任何真的單。</li>
       </ul>
     </details>
   </div>
@@ -91,16 +93,20 @@ import { NButton, NDatePicker, NInputNumber } from "naive-ui";
 import { computed, onMounted, ref, watch } from "vue";
 import Icon from "./Icon.vue";
 import Loading from "./Loading.vue";
+import "./holdings/holdings.css";
+import Sheet from "./holdings/Sheet.vue";
 import LineBars from "./market/LineBars.vue";
 import { N, md } from "./market/fmt.js";
 import { api, pct, sign } from "../api.js";
 import { ymdLocal } from "../dates.js";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import { fmtMoney, moneyIn, parseMoney, signedMoney } from "../holdings.js";
+import { full } from "../full.js";
+import { useWide } from "../media.js";
 import { usPaperLine } from "../us.js";
 
 const SIDE = { buy: "買", sell: "賣", dividend: "股息" };
-const d = ref(null), loading = ref(true), error = ref("");
+const d = ref(null), loading = ref(true), error = ref(""), look = ref(false), wide = useWide();
 const rule = computed(() => d.value?.rule), hold = computed(() => d.value?.hold);
 const rows = computed(() => [{ n: "照規則", r: rule.value }, { n: "一直抱 QQQ", r: hold.value }]);
 const deals = computed(() => rule.value.trades.filter((t) => t.side !== "dividend").length);
@@ -139,6 +145,8 @@ async function restart() {
 .setup .setbtns { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
+.acct { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.acct > span { color: var(--muted); }
 @media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } }
 @media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2) { display: none; } }
 .row { padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -155,4 +163,8 @@ async function restart() {
 .small { font-size: var(--fs-small); }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
+/* 面板（holdings.css）也有 .line、h2，這裡蓋回來 */
+.uspaper h2 { margin: 22px 0 8px; }
+.uspaper h2:first-child { margin-top: 4px; }
+.uspaper .line { min-height: 0; border-top: 0; padding-top: 0; }
 </style>

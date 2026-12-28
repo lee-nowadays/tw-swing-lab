@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { deadlineText, experimentCard, forwardPage, ruleCard } from "../src/forward.js";
 import { GLOSSARY, JARGON, termsFor, termsIn } from "../src/terms.js";
 import {
-  ME_HOME, ME_TABS, RULE_NOT_ADVICE, holdingRuleCards, todayTodo, usRuleCard,
+  CLAUDE_TABS, ME_HOME, ME_TABS, RULE_NOT_ADVICE, holdingRuleCards, todayTodo, usRuleCard,
 } from "../src/site.js";
 
 const root = new URL("../../", import.meta.url);
@@ -79,24 +79,25 @@ test("ForwardView.vue 只呼叫 forward.js、沒有自己算數字", () => {
   assert.match(v, /forwardPage\(await getForward\(fresh\)\)/);
   assert.match(v, /<Terms /);
   assert.ok(!/pct\(|toFixed|\* 100/.test(v));
-  // 12/22 起併進模擬帳戶頁最下面，舊網址轉過去
-  assert.match(read("frontend/src/main.js"), /\{ path: "\/forward", redirect: \{ path: "\/paper", hash: "#forward" \} \}/);
-  assert.match(read("frontend/src/views/PaperView.vue"), /<ForwardView \/>/);
+  // 12/28 起是 Claude 看的：自己一頁、不在選單，也不放在模擬帳戶頁裡
+  assert.match(read("frontend/src/main.js"), /\{ path: "\/forward", component: \(\) => import\("\.\/views\/ForwardView\.vue"\)/);
+  assert.ok(!read("frontend/src/views/PaperView.vue").includes("ForwardView"));
 });
 
 // ---------- 「我的」預設、MeTabs、今天卡、紅點（第 7 項） ----------
 
-test("「我的」預設到今天，MeTabs 第一個是今天，前瞻檢查也在裡面", () => {
+test("「我的」預設到今天，MeTabs 第一個是今天，Claude 看的不在選單裡", () => {
   assert.equal(ME_HOME, "/today");
-  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/money", "/exposure", "/details"]);
-  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機六個分頁才放得下
+  assert.deepEqual(ME_TABS.map((t) => t[0]), ["/today", "/paper", "/holdings", "/money", "/exposure"]);
+  assert.deepEqual(CLAUDE_TABS.map((t) => t[0]), ["/details", "/forward"]);
+  assert.equal(ME_TABS[0][1], "今天"); // 12/24：短一點，手機五個分頁才放得下
   const app = read("frontend/src/App.vue");
   assert.match(app, /<RouterLink :to="ME_HOME"/);
   assert.ok(!app.includes('to="/paper"'));
-  assert.match(app, /ME_TABS\.some\(/);
+  assert.match(app, /\[\.\.\.ME_TABS, \.\.\.CLAUDE_TABS\]\.some\(/);
   assert.match(app, /const t = await loadTodo\(\); if \(t\) todoCount\.value = badgeCount\(t\)/);
   assert.ok(!app.includes("該賣"));
-  assert.match(read("frontend/src/components/MeTabs.vue"), /const tabs = ME_TABS;/);
+  assert.match(read("frontend/src/components/MeTabs.vue"), /const tabs = full\.on \? \[\.\.\.ME_TABS, \.\.\.CLAUDE_TABS\] : ME_TABS;/);
 });
 
 test("今天要做的事：只列要你看、要你決定的事，沒有買賣", () => {
@@ -106,10 +107,9 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
   assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新；今天沒有要你看的事");
   assert.equal(todayTodo({ ready: false }).headline, "還沒有資料");
   const all = todayTodo({ registerKind: "empty", legacyNote: "x", forwardNeeds: 2, paused: true });
-  assert.equal(all.count, 3);
-  assert.equal(all.headline, "今天有 3 件事要你看");
-  assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"], ["legacy", "/today"], ["forward", "/paper#forward"]]);
-  assert.equal(all.items[2].text, "前瞻檢查有 2 項等你看");
+  assert.equal(all.count, 1); // 模擬實驗、舊配法是 Claude 看的（使用者 12/28），不算進來也不亮紅點
+  assert.equal(all.headline, "今天有 1 件事要你看");
+  assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"]]);
   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
   for (const t of [none, all]) {
     const s = JSON.stringify(t);
@@ -120,7 +120,7 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
 test("市場首頁的今天卡、紅點、今天頁標題都用同一個 todayTodo", () => {
   const m = read("frontend/src/views/MarketView.vue");
   assert.match(m, /loadTodo\(\)\.then\(\(t\) => \(todo\.value = t\)\)/);
-  assert.match(m, /<RouterLink v-if="todo" to="\/today" class="card todaycard"/);
+  assert.match(m, /<RouterLink v-if="todo\?\.count" to="\/today" class="card todaycard has"/);
   assert.ok(!m.includes("檔該賣"));
   const t = read("frontend/src/views/TodayView.vue");
   assert.match(t, /const todo = computed\(\(\) => todayTodo\(\{/);

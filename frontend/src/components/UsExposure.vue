@@ -2,7 +2,7 @@
 <template>
   <UsStale v-if="scr" :date="scr.date" :fresh="scr.fresh" />
   <p v-else class="stale-line">讀不到美股選股資料，類股、Beta、波動先空著。</p>
-  <div class="tiles">
+  <div v-if="full.on" class="tiles">
     <div class="tile"><div class="k">美股市值</div><div class="v">{{ total ? `US$${N(total, 0)}` : "—" }}</div>
       <div class="d">{{ rows.length }} 檔<template v-if="total">・最大一檔占 {{ N(rows[0].w, 0) }}%</template></div></div>
     <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(t?.pnl)">{{ t?.ret == null ? "—" : signedMoney(t.pnl, "US$") }}</div>
@@ -15,13 +15,14 @@
       <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
   </div>
   <div class="grid2">
-    <div class="card"><h3>錢分在哪些類股</h3>
+    <div v-if="full.on || sectors.some((g) => g.ind !== 'ETF')" class="card"><h3>錢分在哪些類股</h3>
       <div v-for="g in sectors" :key="g.ind" class="bar"><span class="lbl">{{ g.ind }}</span><span class="track"><i :style="{ width: `${g.w}%` }" /></span><span class="val num">{{ N(g.w, 0) }}%</span></div></div>
     <div v-if="flags.length" class="card"><h3>要注意的</h3>
       <ul class="list"><li v-for="f in flags" :key="f">{{ f }}</li></ul></div>
+    <p v-else-if="!full.on && sectors.every((g) => g.ind === 'ETF')" class="card">讀不到 ETF 裡面有哪些股票。</p>
   </div>
-  <div class="card"><h3>每一檔（美元）</h3><SortTable :cols="cols" :rows="rows" :sort="1" :compact="compact" :row-key="(r) => r.id" /></div>
-  <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" />
+  <div v-if="full.on" class="card"><h3>每一檔（美元）</h3><SortTable :cols="cols" :rows="rows" :sort="1" :compact="compact" :row-key="(r) => r.id" /></div>
+  <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="full.on" />
 </template>
 
 <script setup>
@@ -31,6 +32,7 @@ import SortTable from "./market/SortTable.vue";
 import UsStale from "./market/UsStale.vue";
 import { N, S, cls } from "./market/fmt.js";
 import { weighted } from "../exposure.js";
+import { full } from "../full.js";
 import { gapsText, ofStock, signedMoney, totals } from "../holdings.js";
 import { stockLink } from "../market.js";
 import { leverOf } from "../us.js";

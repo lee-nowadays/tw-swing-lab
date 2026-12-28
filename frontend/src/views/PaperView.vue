@@ -44,8 +44,8 @@
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
-            <tr v-for="a in tableRows" :key="a.id" :class="{ sel: a.id === picked }" @click="!a.benchmark && (choose(a.id), foldOpen = true)">
-              <td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始{{ a.base != null ? `，0050 同期 ${pct(a.base, 2)}` : "" }}</span></td>
+            <tr v-for="a in tableRows" :key="a.id" @click="!a.benchmark && show(a.id)">
+              <td><button v-if="!a.benchmark" type="button" class="acct">{{ a.name }}<span aria-hidden="true">&nbsp;›</span></button><template v-else>{{ a.name }}</template><span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始{{ a.base != null ? `，0050 同期 ${pct(a.base, 2)}` : "" }}</span></td>
               <td v-if="a.waiting" colspan="3" class="muted wait">還沒開始</td>
               <template v-else>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
@@ -62,10 +62,10 @@
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
-    <!-- 一個帳戶的細節（持股、排好的單、成交）收起來；最上面的狀態卡已經有每個帳戶賺賠（設計審查 12） -->
-    <details v-if="started || overs.length" class="card fold" :open="foldOpen" @toggle="foldOpen = $event.target.open">
-      <summary>{{ started ? "看一個帳戶的持股、排好的單和成交" : (pickedOver || overs[0]).row.name }}</summary>
-    <nav v-if="started" ref="plans" class="plans" aria-label="配法">
+    <!-- 他看的就是上面那張表（使用者 12/28）；點一列才從下面滑上來那個帳戶的持股、排好的單和成交 -->
+    <Sheet v-if="foldOpen && (pickedOver || acc?.started_on)" :title="`${nameOfPicked}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="foldOpen = false">
+    <div class="paper">
+    <nav v-if="full.on && started" ref="plans" class="plans" aria-label="配法">
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === picked }" :aria-pressed="a.id === picked" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
         <span v-if="a.return != null" class="num" :class="sign(a.return)">{{ pct(a.return) }}</span>
@@ -76,7 +76,7 @@
     <!-- 還沒開始時上面的狀態卡已經說了 -->
     <OvernightDetail v-if="pickedOver" :key="picked" :o="pickedOver.o" :row="pickedOver.row" :capital="d.config.capital" />
     <template v-else-if="acc?.started_on">
-      <div class="tiles">
+      <div v-if="full.on" class="tiles">
         <div class="tile">
           <div class="k">現在淨值</div>
           <div class="v num">{{ wan(acc.equity, 1) }} 萬</div>
@@ -159,7 +159,7 @@
         <NButton v-if="tradeDays.length > shownDays.length" block secondary class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</NButton>
       </div>
 
-      <template v-if="(det.skipped || []).length">
+      <template v-if="full.on && (det.skipped || []).length">
         <h2>沒成交 <span class="count">{{ det.skipped.length }} 筆</span></h2>
         <div class="card">
           <div v-for="(x, k) in shownSkipped" :key="k" class="row">
@@ -173,9 +173,11 @@
         </div>
       </template>
     </template>
-    </details>
+    </div>
+    </Sheet>
 
-    <details class="card how">
+    <!-- 以下是 Claude 看的（full.js） -->
+    <details v-if="full.on" class="card how">
       <summary>模擬怎麼算、數字從哪來</summary>
       <p class="muted">{{ paperSource }}</p>
       <p v-if="ledgerNote" class="muted">{{ ledgerNote }}</p>
@@ -188,11 +190,7 @@
         <li>這裡不會送出任何真的單。</li>
       </ul>
     </details>
-    <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" />
-    <details class="card fold" :open="route.hash === '#forward'">
-      <summary>模擬實驗跑得怎樣</summary>
-      <ForwardView />
-    </details>
+    <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" v-if="full.on" />
   </div>
 </template>
 
@@ -205,7 +203,6 @@ import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
 import UsPaper from "../components/UsPaper.vue";
 import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
@@ -220,9 +217,12 @@ import { AI, ID as OVERNIGHT, IDS, overnightRow, VOTE, withOvernight } from "../
 import OvernightDetail from "../components/OvernightDetail.vue";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
-import ForwardView from "./ForwardView.vue";
+import "../components/holdings/holdings.css";
+import Sheet from "../components/holdings/Sheet.vue";
+import { full } from "../full.js";
+import { useWide } from "../media.js";
 
-const route = useRoute();
+const wide = useWide();
 const d = ref(null);
 const loading = ref(true);
 const error = ref("");
@@ -246,6 +246,7 @@ const picked = computed(() => pickedOver.value?.id || main.value);
 // 停止以後本來就不會再有新的，不算落後
 const overBehind = computed(() => overs.value.filter(({ o, row }) => !row.waiting && o.state !== "stopped" && o.data_date && d.value.data_date && o.data_date < d.value.data_date).map(({ o, row }) => ({ name: row.name, date: o.data_date })));
 function openOvernight(id) { overOpen.value = id; foldOpen.value = true; }
+function show(id) { choose(id); foldOpen.value = true; }
 const choices = computed(() => [...(d.value?.accounts || []).filter((a) => !a.benchmark), ...overs.value.map((x) => x.row)]);
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
@@ -275,6 +276,7 @@ const tradeDays = computed(() => {
 });
 const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
 const shownSkipped = computed(() => (allSkipped.value ? det.value?.skipped || [] : (det.value?.skipped || []).slice(0, 10)));
+const nameOfPicked = computed(() => (pickedOver.value?.row.name || acc.value?.name || "").replace(/（.*）$/, ""));
 const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 // 帳戶停在比「應該要有的那天」舊
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
@@ -368,8 +370,6 @@ onMounted(() => {
 .head p { margin: 0 4px 12px; }
 .status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.fold > summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); }
-.fold[open] > summary { margin-bottom: 12px; }
 .status p { margin: 0; line-height: 1.5; }
 .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
@@ -387,7 +387,9 @@ onMounted(() => {
 .tag { margin-left: 4px; padding: 1px 5px; vertical-align: 1px; white-space: nowrap; }
 .tag + .late { margin-left: 6px; }
 @media (max-width: 429px) { .tag + .late { display: block; margin-left: 0; } }
-.stbl tr.sel td { font-weight: 600; }
+/* 名稱本身是按鈕：看得出來可以點，鍵盤也按得到 */
+.acct { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.acct > span { color: var(--muted); }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }
 .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -422,4 +424,8 @@ onMounted(() => {
 .twin { font-size: var(--fs-micro); color: var(--muted); }
 .day-s { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
 .more { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font: inherit; cursor: pointer; }
+/* 面板（holdings.css）也有 .line、h2，這裡蓋回來 */
+.paper h2 { margin: 22px 0 8px; }
+.paper h2:first-child { margin-top: 4px; }
+.paper .line { min-height: 0; border-top: 0; padding-top: 0; }
 </style>

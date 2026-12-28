@@ -126,14 +126,12 @@ export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
 // ---------- 今天要做的事（今天頁的標題、市場首頁的今天卡、「我的」紅點共用） ----------
 
 // 只列要你看、要你決定的事；網站不對你的真錢出買賣卡，所以這裡不會有「買幾檔、賣幾檔」。
-export function todayTodo({ ready = true, registerKind = null, legacyNote = "", forwardNeeds = 0, paused = false,
-  stale = false, mine = [], riskUnread = false } = {}) {
+// 模擬實驗碰到條件是 Claude 看的（使用者 12/28），要他決定時 Claude 在對話裡說，不算進這裡和紅點。
+export function todayTodo({ ready = true, registerKind = null, paused = false, stale = false, mine = [], riskUnread = false } = {}) {
   const items = [];
   if (registerKind) items.push({ key: "register", to: "/holdings",
     text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
   items.push(...mine); // 持倉裡要看一下的（look.js holdingTodos）：分割還沒登記、碰到自己設的停損價
-  if (legacyNote) items.push({ key: "legacy", to: "/today", text: "看一下：你之前在網站選的配法已經拿掉" });
-  if (forwardNeeds > 0) items.push({ key: "forward", to: "/paper#forward", text: `前瞻檢查有 ${forwardNeeds} 項等你看` });
   const n = items.length;
   let headline;
   if (n) headline = `今天有 ${n} 件事要你看`;
@@ -145,12 +143,14 @@ export function todayTodo({ ready = true, registerKind = null, legacyNote = "", 
   return { count: n, items, headline };
 }
 
-// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）。名字短一點，390 寬六個剛好放得下
+// 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）
 export const ME_HOME = "/today";
 export const ME_TABS = [
   ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"], ["/money", "資產"],
-  ["/exposure", "部位分析"], ["/details", "策略回測"],
+  ["/exposure", "部位分析"],
 ];
+// Claude 看的，不在選單裡（full.js；網址還在）
+export const CLAUDE_TABS = [["/details", "策略回測"], ["/forward", "模擬實驗"]];
 
 // ---------- 持倉登記 ----------
 
@@ -232,6 +232,11 @@ export function planInfo(plan, names = {}, planNote = null) {
       ? `你之前在網站選的配法是「${name}」。這個選項已經拿掉；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
       : "",
   };
+}
+
+// 你登記的持股裡，收盤跌破規則那條均線的（停損價碰到的已經在 look.js holdingTodos）。還在線上的不用列
+export function brokenLines(cards) {
+  return (cards || []).map((c) => ({ ...c, lines: c.lines.filter((l) => /跌破這條線/.test(l)) })).filter((c) => c.lines.length);
 }
 
 // ---------- 其他 ----------

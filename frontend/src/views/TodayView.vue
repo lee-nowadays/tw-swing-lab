@@ -39,26 +39,44 @@
       <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">賺賠 {{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
         <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
     </RouterLink>
+    <!-- 你登記的個股收盤跌破規則那條均線：真的跌破才出現（停損價在上面那張） -->
+    <div v-if="broken.length" class="card list">
+      <RouterLink v-for="r in broken" :key="r.key" to="/holdings" class="item"><strong>{{ r.stock_id }}</strong> {{ r.name }}<div v-for="l in r.lines" :key="l" class="reason warn">{{ l }}</div></RouterLink>
+    </div>
     <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
     <div v-if="!otherTodos.some((x) => x.key === 'rule-off')" class="card rules row2"><strong>ETF 換檔規則</strong><b>{{ ruleShort }}</b></div>
     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
-    <div v-if="ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
-    <details v-if="notes.length" class="card notes">
+    <div v-if="full.on && ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
+    <details v-if="full.on && notes.length" class="card notes">
       <summary class="muted">這次更新有 {{ notes.length }} 項資料沒抓到</summary>
       <ul class="muted"><li v-for="n in notes" :key="n">{{ n }}</li></ul>
     </details>
 
-    <!-- 之前選了已拿掉的配法：說明一次，不自動改 -->
-    <div v-if="planNow.legacyNote" class="card">
+    <!-- 之前選了已拿掉的配法：配法只剩 Claude 看，所以說明也是 -->
+    <div v-if="full.on && planNow.legacyNote" class="card">
       <h2 class="inline">你之前選的配法已經拿掉</h2>
       <p class="plan">{{ planNow.legacyNote }}</p>
       <div class="acts"><NButton @click="seenLegacyPlan">知道了</NButton></div>
     </div>
 
-    <!-- 下半部收起來（使用者 12/22：今天頁下半部不知道要幹嘛）：要看再點開 -->
-    <details class="card more">
-      <summary>更多：本金、手續費折扣、市場狀態</summary>
+    <!-- 要你自己設的只有這兩樣 -->
+    <details class="card setup">
+      <summary>設定</summary>
+      <PushCard placement="bottom" />
+      <label class="capital" v-bind="zheEnter">
+        <span>手續費折扣</span>
+        <NInputNumber :value="feeDiscount === '' ? null : discountZhe(feeDiscount)" :show-button="false" :update-value-on-input="false" :parse="parseZhe"
+          :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
+          @update:value="(v) => v != null && (feeDiscount = v)"
+          @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
+        <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
+      </label>
+    </details>
+
+    <!-- 以下是 Claude 看的（full.js），他打開網站時沒有 -->
+    <details v-if="full.on" class="card more">
+      <summary>更多：本金、市場狀態</summary>
     <!-- 你登記的持股：規則現在的狀態（只是資訊；美股在 UsToday，都不出賣出卡） -->
     <template v-if="holdingRules.length">
       <h2>你登記的持股</h2>
@@ -117,14 +135,6 @@
       <div class="realmoney">
                 <p class="plan">{{ realMoneyLine(data.decisions) }}</p>
       </div>
-      <label class="capital" v-bind="zheEnter">
-        <span>手續費折扣</span>
-        <NInputNumber :value="feeDiscount === '' ? null : discountZhe(feeDiscount)" :show-button="false" :update-value-on-input="false" :parse="parseZhe"
-          :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
-          @update:value="(v) => v != null && (feeDiscount = v)"
-          @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
-        <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
-      </label>
       <p v-if="settings.unsaved && settings.error" class="error plan">剛才改的還沒存到網站上（{{ settings.error }}）。</p>
       <div v-if="exposure" class="riskbox">
         <strong>風險總覽（台股，照你登記的持股算）</strong>
@@ -161,8 +171,6 @@
     </div>
     <p v-if="whipsaw" class="card muted">{{ whipsaw }}</p>
 
-    <PushCard placement="bottom" />
-
     <!-- 說明 -->
     <details class="card help">
       <summary>名詞解析</summary>
@@ -173,7 +181,7 @@
         <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算，資產頁的風險線也照它算；不是叫你照這個比例買。</dd>
         <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
-        <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿前瞻檢查過了才會開始談要不要用真錢。</dd>
+        <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿檢查過了才會開始談要不要用真錢。</dd>
         <dt>200 日線</dt><dd>過去 200 個交易日（大約一年）收盤價的平均。指數在它上面，通常代表長期往上。</dd>
         <dt>緩衝帶</dt><dd>離 200 日線 2% 以內，規則先不換，避免來回換。</dd>
         <dt>20 日線</dt><dd>過去 20 個交易日（大約一個月）的平均價。個股的出場規則看收盤有沒有跌破它（有些型態用 50 日線，狀態那一行會寫是哪一條）。</dd>
@@ -209,9 +217,10 @@ import { market, only, setMarket } from "../market.js";
 import PushCard from "../components/PushCard.vue";
 import { splitStockPicks, stocksPlanNote } from "../picks.js";
 import {
-  LEGACY_SEEN, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
+  LEGACY_SEEN, brokenLines, etfRuleCard, holdingRuleCards, planInfo, planKey, realMoneyLine,
   registerDoneConfirm, registerState, registerText, todayTodo, twRuleWord, twUpdateLine, worstText } from "../site.js";
-import { getForward, riskTodos } from "../todo.js";
+import { riskTodos } from "../todo.js";
+import { full } from "../full.js";
 import { getMoney } from "../moneystore.js";
 import PLAN_STATS from "../plans.json";
 
@@ -227,7 +236,6 @@ const error = ref("");
 const open = ref("");
 const trades = ref(null); // 還沒讀到是 null
 const tradesFailed = ref("");
-const forwardNeeds = ref(0);
 const mineFailed = ref(false);
 const mine = ref(null); // 資產頁填的現金、信貸、風險線；讀不到就只比規則
 
@@ -261,9 +269,7 @@ async function load(fresh = false) {
   else if (!error.value) error.value = `讀不到你的持倉（${h.reason.message}）`;
   loadedAt = Date.now();
   loading.value = false;
-  // 前瞻檢查碰到條件、等你決定的件數（讀不到就當 0，不影響這頁）
   getMoney(fresh).then((m) => { mine.value = m; mineFailed.value = false; }).catch(() => { mineFailed.value = true; });
-  getForward(fresh).then((f) => (forwardNeeds.value = f?.needs_user || 0)).catch(() => {});
 }
 // 手機分頁常常開著好幾天：回到這頁時超過 30 分鐘就重抓，過期警告才會跟著更新
 let loadedAt = 0;
@@ -307,6 +313,7 @@ const ruleShort = computed(() => (T.value ? `${rule.value.state ? `${rule.value.
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
 // 你登記的持股：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
 const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts).filter((r) => r.market !== "us"));
+const broken = computed(() => brokenLines(holdingRules.value));
 // 台股持倉沒登記完（只看台股 ETF＋個股；按「台股都登記完了」之前都算沒登記完）
 const registerKind = computed(() => registerState({ holdings: holdings.value, done: settings.holdings_done === true }));
 const register = computed(() => registerKind.value !== null);
@@ -318,8 +325,7 @@ function markRegistered() {
 }
 // 今天要做的事（標題、清單）：和市場首頁的今天卡、「我的」紅點同一套
 const todo = computed(() => todayTodo({
-  ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, legacyNote: planNow.value.legacyNote,
-  forwardNeeds: forwardNeeds.value, paused: !!data.value?.notice, stale: twStale.value,
+  ready: !!(data.value?.ready || data.value?.us), registerKind: registerKind.value, paused: !!data.value?.notice, stale: twStale.value,
   riskUnread: mineFailed.value || (!mine.value && live.waking), // 後端在睡、還沒讀到金額：也不能先說沒事
   mine: [...holdingTodos(twHold.value), ...riskTodos(holdings.value, mine.value, data.value)], // 美股的列在美股那一邊（UsToday），這裡只說有幾件
 }));
@@ -397,7 +403,9 @@ const markets = computed(() => {
 .stalebox p { margin: 0 4px 8px; }
 .row2 { display: flex; justify-content: space-between; gap: 12px; }
 .row2 > strong { font-weight: 400; }
-.more > summary { cursor: pointer; font-weight: 600; }
+.more > summary, .setup > summary { cursor: pointer; font-weight: 600; }
+.setup .card { background: none; border: 0; box-shadow: none; padding: 8px 0; margin: 0; }
+.setup .capital { margin-top: 4px; }
 /* 「更多」裡面不再一層一層畫框（設計審查 r12-3）：第二層改淡底、不畫邊 */
 .more .card { background: var(--card-2); border: 0; box-shadow: none; border-radius: var(--r-inner); }
 .more[open] > summary { margin-bottom: 8px; }

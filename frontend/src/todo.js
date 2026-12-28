@@ -4,7 +4,7 @@ import { api, getToday, live, onFresh } from "./api.js";
 import { holdingTodos } from "./look.js";
 import { getMoney, noteDay } from "./moneystore.js";
 import { settingsKnown, settings } from "./settings.js";
-import { planInfo, registerState, todayTodo } from "./site.js";
+import { registerState, todayTodo } from "./site.js";
 import { warnings } from "./wealth.js";
 
 let forwardPromise = null;
@@ -22,7 +22,7 @@ export const riskTodos = (holdings, data, today) => warnings({ holdings, data, t
 
 // 不知道持倉登記了沒（讀不到）就回傳 null，不說「今天沒有要你看的事」
 export async function loadTodo() {
-  const [t, h, f, , m] = await Promise.allSettled([getToday(), api.get("/holdings"), getForward(), settingsKnown(), soon(getMoney())]);
+  const [t, h, , m] = await Promise.allSettled([getToday(), api.get("/holdings"), settingsKnown(), soon(getMoney())]);
   if (settings.holdings_done !== true && (h.status !== "fulfilled" || !settings.known)) return null;
   if (h.status !== "fulfilled") return null; // 也不知道有沒有碰到停損價
   const d = t.status === "fulfilled" ? t.value : null;
@@ -31,8 +31,6 @@ export async function loadTodo() {
   return todayTodo({
     ready: !!(d?.ready || d?.us),
     registerKind,
-    legacyNote: planInfo(settings.plan, d?.plan_names || {}, settings.plan_note).legacyNote,
-    forwardNeeds: f.status === "fulfilled" ? f.value?.needs_user || 0 : 0,
     paused: !!d?.notice,
     stale: !!(d?.ready && d.stale),
     riskUnread: !(m.status === "fulfilled" && m.value),

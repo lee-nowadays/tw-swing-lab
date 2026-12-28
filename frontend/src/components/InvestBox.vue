@@ -10,7 +10,7 @@
     </div>
     <template v-if="groups.length">
       <!-- 買到的東西一樣的配法併成一張（使用者 12/22：三張一模一樣看不出用意） -->
-      <p v-if="groups.length === 1 && cards.length > 1" class="small same">{{ sameText }}</p>
+      <p v-if="full.on && groups.length === 1 && cards.length > 1" class="small same">{{ sameText }}</p>
       <div class="cards" :class="{ one: groups.length === 1 }">
         <div v-for="g in groups" :key="g.sig" class="opt">
           <div v-if="groups.length > 1" class="names">
@@ -26,7 +26,7 @@
           </details>
         </div>
       </div>
-      <details v-if="cards.some((c) => c.cagr != null)" class="bt">
+      <details v-if="full.on && cards.some((c) => c.cagr != null)" class="bt">
         <summary>三種配法過去的表現（回測）</summary>
         <table class="bttbl">
           <thead><tr><th>配法</th><th>每年平均</th><th>最慘一次會少</th></tr></thead>
@@ -55,6 +55,7 @@ const budget = ref(null);
 import { NButton } from "naive-ui";
 import { computed, onMounted } from "vue";
 import { api } from "../api.js";
+import { full } from "../full.js";
 import { settings } from "../settings.js";
 import NumField from "./NumField.vue";
 import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";

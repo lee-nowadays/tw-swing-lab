@@ -17,15 +17,15 @@ const router = createRouter({
     { path: "/us", component: () => import("./views/UsMarketView.vue") },
     { path: "/us/screen", component: () => import("./views/UsScreenView.vue") },
     { path: "/us/stock/:id?", component: () => import("./views/UsStockView.vue") },
-    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、前瞻檢查、持倉、部位分析、策略回測
+    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、持倉、資產、部位分析
     { path: "/today", component: () => import("./views/TodayView.vue") },
     { path: "/paper", component: () => import("./views/PaperView.vue") },
-    // 前瞻檢查併進模擬帳戶頁最下面（使用者 12/22：看不出前瞻有什麼用）；舊網址轉過去
-    { path: "/forward", redirect: { path: "/paper", hash: "#forward" } },
     { path: "/holdings", component: () => import("./views/HoldingsView.vue") },
     { path: "/money", component: () => import("./views/MoneyView.vue") }, // 資產：現金、信貸、風險線（使用者 12/26）
     { path: "/exposure", component: () => import("./views/ExposureView.vue") },
+    // Claude 看的，不在選單裡（full.js、site.js CLAUDE_TABS）
     { path: "/details", component: () => import("./views/DetailsView.vue") },
+    { path: "/forward", component: () => import("./views/ForwardView.vue") },
     { path: "/:other(.*)*", redirect: "/" }, // 打錯網址：以前是空白頁
   ],
   scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),

@@ -130,6 +130,7 @@ import { LATE, TAKING, capitalBack, changeCapital, draft, drafts, dropDrafts, fi
 import { closeDays, gapsText, inTwd, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { market, marketOf, only, setMarket } from "../market.js";
 import { splitAct, splitNote, splitShort } from "../look.js";
+import { full } from "../full.js";
 import { useWide } from "../media.js";
 import { costText, doneText, label, records, stockLine, todos } from "../record.js";
 import { delHolding, failText, putStop } from "../sell.js";
@@ -185,6 +186,7 @@ provide("say", say);
 function hush() { if (said.value && !said.value.act && said.value.text !== TAKING) said.value = null; }
 // 賣出刪掉之後：問要不要把本金改回來
 async function askBack(t) {
+  if (!full.on) return; // 本金那欄只剩 Claude 看（使用者 12/28）
   const q = await capitalBack(t);
   if (q && (await ask(dialog, q.text, q))) await giveBack(q);
 }

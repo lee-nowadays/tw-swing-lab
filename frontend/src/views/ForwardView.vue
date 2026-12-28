@@ -1,8 +1,9 @@
 <template>
-  <!-- 併在模擬帳戶頁最下面（使用者 12/22：看不出前瞻檢查有什麼用），先用一句話說它在做什麼 -->
+  <!-- 模擬實驗的進度：Claude 看的，不在選單裡（使用者 12/28） -->
+  <MeTabs />
   <section id="forward">
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到前瞻檢查：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
+  <div v-else-if="error" class="card error">讀不到模擬實驗：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else-if="page">
     <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
 
@@ -52,7 +53,7 @@
     </details>
     <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
   </template>
-  <div v-else class="card">前瞻檢查還沒有資料</div>
+  <div v-else class="card">模擬實驗還沒有資料</div>
   </section>
 </template>
 
@@ -60,6 +61,7 @@
 import { NButton } from "naive-ui";
 import { onMounted, ref } from "vue";
 import Loading from "../components/Loading.vue";
+import MeTabs from "../components/MeTabs.vue";
 import Terms from "../components/Terms.vue";
 import { forwardPage } from "../forward.js";
 import { getForward } from "../todo.js";
