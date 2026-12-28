@@ -122,6 +122,28 @@ def test_update_fills_missing_days(store):
     assert len(http.calls) - n == 7
 
 
+def test_night_run_updates_freshness_dates(store, monkeypatch):
+    """12/28：晚上 22:40 籌碼進來了，但「資料到哪天」是傍晚每日更新記的，還寫停在前一個交易日。"""
+    days = ["2026-12-24", "2026-12-28", "2026-12-29"]  # 假資料的最後一天融資券還沒公布
+    db.upsert(store, db.prices, [{"stock_id": "TAIEX", "date": d, "close": 1.0} for d in days])
+    day = days[1]
+    old = {"expected": day, "complete": True, "last_run": {"date": day}, "notes": ["x"],
+           "datasets": {"prices": {"date": day, "rows": 9}, "dashboard": {"date": day}, "us": None,
+                        "credit": {"date": "2026-01-02", "days": 1}, "chips": None}}
+    monkeypatch.setattr(db, "get_engine", lambda *a: store)
+    monkeypatch.setattr(chips, "Http", lambda **k: FakeHttp(days))
+    db.set_kv(store, "freshness", old)
+    assert chips.main(["update", "--days", "3"]) == 0
+    f = db.get_kv(store, "freshness")
+    assert f["datasets"]["credit"] == {"date": day, "days": 2} and f["datasets"]["chips"]["date"] == days[-1]
+    same = lambda x: {**x, "datasets": {k: v for k, v in x["datasets"].items() if k not in ("credit", "chips")}}  # noqa: E731
+    assert same(f) == same(old)  # 其他照每日更新記的
+    # 每日更新從來沒記過：不要寫半份
+    db.set_kv(store, "freshness", None)
+    chips.note_freshness(store)
+    assert not db.get_kv(store, "freshness", None)
+
+
 def test_views_from_credit():
     mp = market_prices("2025-06-01")
     dates = sorted(mp.loc[mp.stock_id == "TAIEX", "date"].unique())

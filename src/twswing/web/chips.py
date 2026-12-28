@@ -480,6 +480,18 @@ def stock_series(store, sid: str, since: str) -> list[dict]:
 
 # ---------- 指令 ----------
 
+def note_freshness(engine) -> None:
+    """籌碼晚上才公布，22:40 抓到時每日更新早就記好「資料到哪天」了（12/28：籌碼進來了，還寫停在 12/24）。
+    只改融資券、籌碼這兩格，其他照每日更新記的；從來沒記過就不寫。"""
+    from twswing.web import daily, db
+    f = db.get_kv(engine, "freshness", None)
+    if not f:
+        return
+    f["datasets"] = {**(f.get("datasets") or {}), "credit": daily._latest_days(engine, db.credit),
+                     "chips": daily._latest_days(engine, db.market_chips)}
+    db.set_kv(engine, "freshness", f)
+
+
 def main(argv: list[str] | None = None) -> int:
     import os
 
@@ -498,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
     for n in update(store, days, Http(pause=2.0)):
         print(n, flush=True)
     prune(store, (date.fromisoformat(days[-1]) - timedelta(days=KEEP_DAYS)).isoformat())
+    if store is engine:
+        note_freshness(engine)
     return 0
 
 
