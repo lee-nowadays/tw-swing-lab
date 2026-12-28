@@ -217,6 +217,36 @@ def test_us_data_never_comes_is_closed_after_the_limit(reg, dist, tmp_path):
     assert [e["kind"] for e in store.events()].count("e9_verdict") == 1
 
 
+def test_us_hole_in_the_middle_cannot_pass_after_the_limit(reg, dist, tmp_path):
+    """中間缺一天：上限以前一直等，過了上限就定案，之後補齊也不會變成過。"""
+    px, rf, fx, cal = us_market()
+    flat = {d: 1.0 for d in cal[-300:-149]}
+    fz = rh.frozen(reg, dist, {"experiments": {}}, "us", cal[-150], cal[-40], {"qqq_200ma": {"qqq_200ma": flat, "bench:QQQ": flat}}, [])
+    hole = px[~((px["stock_id"] == "QLD") & (px["date"] == cal[-80]))]
+    store = io_.Store(tmp_path)
+    run = lambda k, x: io_.run_us(fz, store, rh.at(f"{cal[k]}T08:00"), fetch=lambda: (x[x["date"] <= cal[k - 1]], rf, fx), get=no_net)  # noqa: E731
+    with pytest.raises(data_.DataProblem):
+        run(-30, hole)
+    run(-15, hole)
+    run(-5, px)
+    e9 = {r["id"]: r for r in store.read("forward_status.json", None)["rows"]}["qld_vol"]["e9"]
+    assert e9["state"] == "undetermined" and e9["final"]
+
+
+def test_after_limit_never_passes():
+    cal = [f"2027-07-{d:02d}" for d in range(1, 31)]
+    win = fw.Window("qld_vol", "us", "2026-12-18", "2027-06-30", None, ())
+    ok, bad = fw.Verdict("pass", {}, (), True), fw.Verdict("fail", {}, (), True)
+    assert fc.after_limit(ok, cal, win, 20, "2027-07-20") is ok
+    assert fc.after_limit(ok, cal, win, 20, "2027-07-21").state == "undetermined"
+    assert fc.after_limit(bad, cal, win, 20, "2027-07-30") is bad
+
+
+def test_history_only_keeps_month_ends():
+    h = {"2026-10-30": 1.0, "2026-11-02": 1.1, "2026-11-30": 1.2, "2026-12-01": 1.3, "2026-12-18": 1.0}
+    assert z.month_ends_only(h) == {"2026-10-30": 1.0, "2026-11-30": 1.2, "2026-12-18": 1.0}
+
+
 # ---------------------------------------------------------------- 事件檔、日曆、第二來源
 
 def test_events_cannot_go_back_or_be_edited():

@@ -230,3 +230,9 @@ def test_forward_check_waits_for_daily_and_says_when_it_is_the_last():
     assert gh.forward[0] == ("08:00", k.FORWARD_US, {"last": "false"}) and ("10:40", k.FORWARD_US, {"last": "true"}) in gh.forward
     gh, _, _ = simulate("2026-12-27T17:00:00")  # 週日的正式那次接在「下載資料」後面，不用按
     assert gh.forward == []
+
+
+def test_late_scheduled_forward_does_not_replace_the_last_one():
+    late = [(k.FORWARD, at("2026-12-28T23:22:00"), "schedule", None), (k.DAILY, at("2026-12-28T21:35:00"), "schedule", None)]
+    gh, _, _ = simulate("2026-12-28T23:25:00", late)
+    assert (k.FORWARD, {"last": "true"}) in [p[1:] for p in gh.forward]

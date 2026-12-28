@@ -198,14 +198,14 @@ TRIG = {"state": "triggered", "triggers": [{"kind": "pf12", "date": "2027-02-26"
 
 
 @pytest.mark.parametrize("patch,state,text,needs", [
-    ({}, "checking", "檢查中", False),
+    ({}, "checking", "進行中", False),
     ({"e10": TRIG}, "needs_user", "碰到退場條件，等你決定", True),
     ({"e10": TRIG, "provisional": True, "provisional_trigger": True}, "maybe", "暫算碰到退場條件，週日再算一次", False),
-    ({"e9": {"state": "pass", "final": True}}, "pass", "期滿，過了", True),
-    ({"e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050"]}}, "fail", "期滿，沒過", True),
-    ({"e9": {"state": "fail", "final": True, "failed": ["C9"]}, "e10": TRIG}, "fail", "期滿，沒過", True),
+    ({"e9": {"state": "pass", "final": True}}, "pass", "期滿，通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050"]}}, "fail", "期滿，沒通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C9"]}, "e10": TRIG}, "fail", "期滿，沒通過", True),
     ({"e9": {"state": "undetermined", "final": True}}, "undetermined", "期滿，無法判定", True),
-    ({"e9": {"state": "undetermined", "final": False}}, "waiting_data", "期滿，等資料", False),
+    ({"e9": {"state": "undetermined", "final": False}}, "waiting_data", "期滿，等資料補齊", False),
 ])
 def test_file_states(patch, state, text, needs):
     b = fw.experiment_from_file("breakout", {**ROW, **patch}, fw.experiment("breakout", CFG), "2027-03-01")
@@ -217,12 +217,12 @@ def test_file_lines_say_which_check():
            "proposed_status": "removed"}
     b = fw.experiment_from_file("core_satellite", row, None, "2027-12-20")
     assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直拿 0050 的一半",
-                          "新高突破沒過，它也不算過", "照規則建議移除這個模擬實驗"]
+                          "新高突破沒過，它也不算過", "規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）"]
 
 
 def test_file_expired_waits_and_stale_is_said():
     late = fw.experiment_from_file("breakout", {**ROW, "data_through": "2027-12-17"}, None, "2027-12-18")
-    assert late["state_text"] == "期滿，等資料"
+    assert late["state_text"] == "期滿，等資料補齊"
     old = fw.experiment_from_file("breakout", ROW, None, "2027-03-05", NO_HOL)
     assert old["state_text"] == "停在 2/26，後面還沒算"
     assert fw.experiment_from_file("breakout", ROW, None, "2027-03-03", NO_HOL)["state"] == "checking"
@@ -239,7 +239,7 @@ def test_states_from_real_status_rows():
     got = [fw.experiment_from_file("breakout", judge.status_row(v, e, meta), None, "2027-12-20")["state_text"] for v, e in (
         (judge.Verdict("pass", {}, (), True), ok), (judge.Verdict("fail", chk, ("沒過：C5",), True), ok),
         (judge.Verdict("undetermined", {}, ("缺",), True), ok), (judge.Verdict("undetermined", {}, ("缺",), False), ok), (None, hit))]
-    assert got == ["期滿，過了", "期滿，沒過", "期滿，無法判定", "期滿，等資料", "碰到退場條件，等你決定"]
+    assert got == ["期滿，通過", "期滿，沒通過", "期滿，無法判定", "期滿，等資料補齊", "碰到退場條件，等你決定"]
 
 
 def test_live_rules_never_show_file_plain():
