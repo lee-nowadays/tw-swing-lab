@@ -35,24 +35,34 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
       if (mine !== asked) return;
     }
     if (!w) {
-      if (was) close(Date.now() > until ? "剛剛那一份過了時間，沒有寫。要記就再說一次。" : done.value);
+      carry = "";
+      if (was) await gone(was, mine);
       return;
     }
     until = Date.now() + w.seconds * 1000;
     minutes.value = Math.max(1, Math.floor(w.seconds / 60));
     if (was?.id === w.id) return;
     // 突然跳出來會把下面的東西往下推，正要按別的可能會按到：先等一秒才能按
-    ready.value = false; error.value = ""; done.value = ""; twice.value = null; job.value = w; note.value = carry; carry = ""; unsure = 0;
+    ready.value = false; error.value = ""; done.value = ""; twice.value = null; job.value = w; note.value = carry && `前一份：${carry}`; carry = ""; unsure = 0;
+    if (talk.lost) Object.assign(talk, { lost: false, id: w.id, error: "" }); // 講的時候回應斷了、其實準備好了
     clearTimeout(arm);
     arm = setTimeout(() => { ready.value = true; }, armMs);
     onNew();
   }
+  // 那一份不在等了：可能過期，也可能在別台按了。問過才說（按「不要」對寫好的沒有影響）
+  async function gone({ id, undo: back }, mine) {
+    let r = null;
+    try { r = await dropIt(id); } catch { /* 下面說不確定 */ }
+    if (mine !== asked || job.value?.id !== id) return;
+    close(!r ? "這一份已經不在等了，看一下持倉和資產頁有沒有寫到。" : Date.now() > until ? "剛剛那一份過了時間，沒有寫。要記就再說一次。" : "");
+    if (r?.saved) wrote(id, back);
+  }
   // 下一份已經來了，上一份到底寫了沒
-  async function settle({ id }) {
-    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `前一份（第 ${id} 筆）不確定有沒有寫到，看一下持倉和資產頁。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
+  async function settle({ id, undo: back }) {
+    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `第 ${id} 筆不確定有沒有寫到，看一下持倉和資產頁。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
     said(id);
     onWrote();
-    return `前一份寫好了，是第 ${id} 筆。`;
+    return back ? "復原好了。" : `寫好了，是第 ${id} 筆。`;
   }
 
   // 在輸入框講好了、換了銀行：馬上拿那一份，拿不到再試兩次（之後還有每 20 秒那一輪）。回傳有沒有拿到新的
@@ -63,7 +73,6 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
       await look();
     }
     if (!job.value || job.value.id === was) return false;
-    if (talk.lost) Object.assign(talk, { lost: false, id: job.value.id, error: "" }); // 回應斷了、其實準備好了
     return true;
   }
 
@@ -72,16 +81,16 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     const { id } = job.value;
     asked += 1;
     busy.value = true; error.value = ""; twice.value = null;
-    let r = null, gone = false;
+    let r = null, stale = false;
     try { r = await pickBank(id, bank, again); } catch (e) {
-      if (e.status === 409) { gone = true; close(e.message); onWrote(); } // 那一份已經寫了、復原了或作廢了：後端說清楚了
+      if (e.status === 409) { stale = true; close(e.message); carry = e.message; onWrote(); } // 那一份已經寫了、復原了或作廢了：後端說清楚了
       else error.value = `${e.message}。${bank}沒有選到`;
       if (refused(e)) r = {};
     } finally { busy.value = false; }
     if (r?.again) { twice.value = { text: r.again, bank, ok: again, n: r.n }; return; }
     const same = talk.id === id; // 框裡那一句現在是新的這一份
     if (r?.id && same) talk.id = r.id;
-    if (gone) await look();
+    if (stale) await look();
     else if ((!r || r.id) && await fetchNew() && !r && same) talk.id = job.value.id; // 回應斷在半路：可能已經換好了
   }
   const pickAgain = () => pick(twice.value.bank, [...twice.value.ok, twice.value.n]);

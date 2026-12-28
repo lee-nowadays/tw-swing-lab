@@ -143,6 +143,8 @@ def test_total_said_as_price(s):  # noqa: F811
     s.hold("9991", 300, 80)
     assert "說的如果是總價" in say(s, "1月5號買了9991一張十萬塊", 422)
     assert "說的如果是總價" in say(s, "1月5號賣了9991一百股一萬塊", 422)
+    for text in ("登記9992一張均價十萬塊", "9991照券商改成一千股，均價十萬塊", "1月5號轉入9991一張，均價十萬塊"):
+        assert "說的如果是總價" in say(s, text, 422), text
     say(s, "1月5號賣了9991一百股十塊")  # 差很多、但不像總價：不擋，照樣提醒
     assert any("10 不在裡面" in x for x in s.waiting()["changes"][0]["warnings"])
 

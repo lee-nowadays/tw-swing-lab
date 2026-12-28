@@ -101,6 +101,7 @@ test("持倉、資產頁上面有輸入框；送出時直接讀框裡的字，�
   const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8"), v = read("components/SayBox.vue");
   for (const p of ["HoldingsView", "MoneyView"]) assert.match(read(`views/${p}.vue`), /<SayBox \/>/);
   assert.match(v, /keep\(\);\s*await sayIt\(talk\.text\)/);
+  assert.match(v, /watch\(\(\) => talk\.text,[^\n]*flush: "sync"/); // 不馬上清的話，寫好後整頁重抓，舊的字會跑回來
   assert.match(v, /font-size: 16px/); // 小於 16px，iPhone 點進去會自動放大
   assert.doesNotMatch(v, /SpeechRecognition/);
 });
