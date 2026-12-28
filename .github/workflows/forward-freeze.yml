@@ -1,13 +1,10 @@
 name: 前瞻檢查：算過去最差那條線
 
 # docs/r6/after-registration.md 第 2 步：只用 2026-12-18 以前的資料，算「過去最差」那條線、作業特性、參考帳本。
-# 結果放 Artifact，看過、核過才會進 repo；登記檔不在這裡改。這個檔只在 forward-auto 分支推送時跑，不會自己排程。
+# 結果放 Artifact，看過、核過才會進 repo；登記檔不在這裡改。填過登記檔之後就不用再跑，留著給人重算核對；只能手動按。
 # 執行紀錄是公開的：不印價格，也不用 DATABASE_URL、不碰 FinMind 額度（用每週「下載資料」已經存好的那份）。
 
 on:
-  push:
-    branches: [forward-auto]
-    paths: [".github/workflows/forward-freeze.yml", "scripts/r6_freeze.py", "src/twswing/forward_dist.py", "src/twswing/forward_inputs.py", "src/twswing/forward_data.py"]
   workflow_dispatch:
 
 permissions:

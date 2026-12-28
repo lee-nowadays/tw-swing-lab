@@ -1,0 +1,26 @@
+name: 前瞻檢查（美股）
+
+# 2027 前瞻檢查，美股：紐約收盤後算一次，每天都是正式的。說明見 forward.yml。
+
+on:
+  schedule:
+    - cron: "10 23 * * 1-5"   # 台灣時間週二到週六 07:10
+    - cron: "40 2 * * 2-6"    # 備援 10:40，還沒有收盤就變紅
+  workflow_dispatch:
+    inputs:
+      last:
+        description: "今天最後一次：還沒有資料就算失敗"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/forward-run.yml
+    with:
+      market: us
+      last: ${{ inputs.last == true || github.event.schedule == '40 2 * * 2-6' }}
+    secrets: inherit

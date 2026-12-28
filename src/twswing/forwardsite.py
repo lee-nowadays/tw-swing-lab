@@ -213,7 +213,9 @@ def _triggers(row: dict) -> list[dict]:
 
 
 def _hit_lines(row: dict) -> list[str]:
-    return [f"{_md(t['date'])} {HIT[t['kind']].format(b=_bench(t.get('bench')))}" for t in _triggers(row)]
+    late = set(row.get("backfilled_dates") or [])
+    return [f"{_md(t['date'])} {HIT[t['kind']].format(b=_bench(t.get('bench')))}{'（事後補算）' if t['date'] in late else ''}"
+            for t in _triggers(row)]
 
 
 def _state(row: dict, today: str = "") -> tuple[str, str]:
@@ -283,7 +285,7 @@ def experiment_from_file(key: str, row: dict, win: dict | None, today: str = "",
             "exact": True, "state": state, "state_text": text, "lines": _lines(row, state),
             "needs_user": state in ("needs_user", "pass", "fail", "undetermined"),
             "plain": str(row.get("plain") or ""), "trades": trades, "data_through": through,
-            "provisional": row.get("provisional") is True, "source": "file"}
+            "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}
 
 
 def rule_row(key: str, row: dict | None, today: str = "", tw_holidays: set[str] | None = None) -> dict:
@@ -296,15 +298,15 @@ def rule_row(key: str, row: dict | None, today: str = "", tw_holidays: set[str] 
     through = row.get("data_through") or None
     if state == "checking" and today and _stale(through, "us" if key == "qqq_200ma" else "tw", today, set(tw_holidays or ()), None):
         state, text = "stale", f"停在 {_md(through)}，後面還沒算"
-    extra = ""
+    extra, lines = "", _hit_lines(row)
     if state == "needs_user":
         if key == "qqq_200ma":
             state, text = "report_only", "碰到條件（只報告）"
         else:
-            extra = ETF_DECIDE
-    return {"id": key, "name": display_name(key), "state": state, "state_text": text, "lines": _hit_lines(row),
+            extra, lines = ETF_DECIDE, [*lines, "要決定的是網站模擬要不要改，不是叫你買賣"]
+    return {"id": key, "name": display_name(key), "state": state, "state_text": text, "lines": lines,
             "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "data_through": through,
-            "provisional": row.get("provisional") is True, "source": "file"}
+            "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}
 
 
 def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str] | None = None,
@@ -314,6 +316,8 @@ def forward_view(status_file, cfg: dict | None, today: str, tw_holidays: set[str
     paused：資料暫停公告還在顯示（siteinfo.notice_state）。"""
     hol = set(tw_holidays or ())
     rows = file_rows(status_file) if status_file is not None else {}
+    formal = (((status_file.get("markets") if isinstance(status_file, dict) else None) or {}).get("tw") or {}).get("formal_through")
+    rows = {k: {**r, "formal_through": formal} if r.get("provisional") else r for k, r in rows.items()}
     exps = []
     for key in EXPERIMENT_IDS:
         win = experiment(key, cfg)

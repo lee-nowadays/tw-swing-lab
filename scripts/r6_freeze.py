@@ -214,7 +214,8 @@ def amended(reg: dict, dist_raw: bytes, oc_raw: bytes, at: datetime, cutoff: dic
         new[a][b] = v
     new["amendments"] = [*reg["amendments"], {
         "what": "填三個算出來的檢查碼（4.3 第 2 步，每個只能填一次）", "old": {k: None for k in fills}, "new": fills,
-        "why": "過去最差那條線、作業特性、參考帳本算好了，只用 2026-12-18 以前的資料；在這之前沒有算過任何前瞻結果",
+        "why": "過去最差那條線、作業特性、參考帳本算好了，只用 2026-12-18 以前的資料；在這之前沒有算過任何前瞻結果。"
+               "台股第一個起點是 2016 年 8 月不是 2015 年：重放器要起點往前 600 天的日K，資料從 2015-01-05 起",
         "at": at.astimezone(TAIPEI).isoformat(timespec="seconds"), "known_market_cutoff": cutoff}]
     ok, errs = fw.amendment_ok(reg, new)
     if not ok:
@@ -230,7 +231,7 @@ def dump_reg(reg: dict) -> bytes:
 
 def no_results_yet(repo: Path) -> None:
     """4.3：這個 commit 的歷史裡不能有任何前瞻結果檔。"""
-    seen = subprocess.run(["git", "log", "--format=%H", "--", *fw.FORWARD_RESULT_PATHS], cwd=repo, capture_output=True, text=True)
+    seen = subprocess.run(["git", "log", "--all", "--format=%H", "--", *fw.FORWARD_RESULT_PATHS], cwd=repo, capture_output=True, text=True)
     if seen.returncode or seen.stdout.strip() or not fw.freeze_order_ok(
             p for p in fw.FORWARD_RESULT_PATHS if (repo / p).exists()):
         raise SystemExit("歷史裡已經有前瞻結果：凍結順序不對，不能填")

@@ -73,7 +73,7 @@ def tw_store(reg, dist, db, market, tmp_path_factory):
     stops = [f"{dates[k + 1]}T07:00" for k in (-48, -21, -20, -4)]  # 每站都是隔天早上；第二站還差一天才期滿
     out = tmp_path_factory.mktemp("tw")
     plan = {"t0": t0, "t_end": t_end, "hist": dates[-215]}
-    return rh.rehearse_tw(reg, dist, {"experiments": {}}, str(db), out, 2, plan, stops, get=no_net), t0, t_end
+    return rh.rehearse_tw(reg, dist, {"experiments": {}}, str(db), out, 2, plan, stops, get=no_net, night=None), t0, t_end
 
 
 # ---------------------------------------------------------------- 分布：共用 Context 的跑法和 R 原本的一樣
@@ -135,11 +135,8 @@ def test_provisional_days_never_write_events(reg, dist, db, market, tmp_path):
     px, acts, stocks, dates = market
     t0, cut = dates[-30], dates[-10]
     small, mirror = tmp_path / "small.sqlite", tmp_path / "mirror.sqlite"
-    with sqlite3.connect(db) as a, sqlite3.connect(small) as b:
-        a.backup(b)
-        b.execute("DELETE FROM prices WHERE date > ?", (cut,))
-    with sqlite3.connect(db) as a, sqlite3.connect(mirror) as b:
-        a.backup(b)
+    rh.copy_db(db, small, "2023-01-01", cut)
+    rh.make_mirror(db, mirror, "2026-01-01", dates[-1])
     flat = {d: 1.0 for d in dates if dates[-215] <= d <= t0}
     fz = rh.frozen(reg, dist, {"experiments": {}}, "tw", t0, "2027-06-30", {"etf": {"etf": flat, "bench:0050": flat}}, [])
     store = io_.Store(tmp_path / "s")
@@ -151,6 +148,12 @@ def test_provisional_days_never_write_events(reg, dist, db, market, tmp_path):
     assert all(e["trigger_date"] <= cut for e in store.events())
     closed = store.read("forward_closings.json", {})
     assert all(k <= cut for v in closed.values() for k in v)
+    # 暫算那段出錯，前面算好的正式結果還在
+    broken, s2 = tmp_path / "broken.sqlite", io_.Store(tmp_path / "s2")
+    sqlite3.connect(broken).close()
+    with pytest.raises(Exception, match="no such table"):
+        io_.run_tw(fz, s2, now, str(small), str(broken), 2, get=no_net)
+    assert s2.read("forward_status.json", None)["markets"]["tw"]["formal_through"] == cut
 
 
 # ---------------------------------------------------------------- 美股
@@ -199,6 +202,21 @@ def test_us_waits_then_undetermined_without_second_source(reg, dist, tmp_path):
     assert store.events()
 
 
+def test_us_data_never_comes_is_closed_after_the_limit(reg, dist, tmp_path):
+    """期滿那幾天的資料一直沒來：第 19 個交易日還在等，第 20 個交易日照規則定案成無法判定。"""
+    px, rf, fx, cal = us_market()
+    flat = {d: 1.0 for d in cal[-300:-149]}
+    fz = rh.frozen(reg, dist, {"experiments": {}}, "us", cal[-150], cal[-40], {"qqq_200ma": {"qqq_200ma": flat, "bench:QQQ": flat}}, [])
+    short = px[px["date"] <= cal[-42]]
+    store, get = io_.Store(tmp_path), lambda: (short, rf, fx)
+    with pytest.raises(io_.NotReady):
+        io_.run_us(fz, store, rh.at(f"{cal[-20]}T08:00"), fetch=get, get=no_net)
+    io_.run_us(fz, store, rh.at(f"{cal[-19]}T08:00"), fetch=get, get=no_net)
+    e9 = {r["id"]: r for r in store.read("forward_status.json", None)["rows"]}["qld_vol"]["e9"]
+    assert e9["state"] == "undetermined" and e9["final"]
+    assert [e["kind"] for e in store.events()].count("e9_verdict") == 1
+
+
 # ---------------------------------------------------------------- 事件檔、日曆、第二來源
 
 def test_events_cannot_go_back_or_be_edited():
@@ -244,6 +262,51 @@ def test_recorded_trigger_is_never_withdrawn():
            "values": {"kind": "pf12", "date": "2027-03-31", "value": 0.8, "limit": 1.0, "bench": None}}]
     got = fc.merge_e10([fw.E10Result((), {})], ev, "breakout")
     assert got.state == "triggered" and got.triggers[0].date == "2027-03-31"
+
+
+def _trig(kind="lag_b", bench="0050", d="2027-06-30"):
+    return fw.Trigger(kind, d, -0.2, -0.15, bench)
+
+
+def test_two_triggers_same_day_are_one_event_and_do_not_grow():
+    row = {"id": "core_satellite", "e9": {"state": "pending"}, "execution": {}, "window": {"end": "2027-12-17"}, "thresholds": {}}
+    ev = []
+    for day in ("2027-07-04", "2027-07-11", "2027-07-18"):
+        e10 = fc.merge_e10([fw.E10Result((_trig(), _trig(bench="comp")), {})], ev, "core_satellite")
+        assert len(e10.triggers) == 2
+        trig = [{"kind": t.kind, "date": t.date, "value": t.value, "limit": t.limit, "bench": t.bench} for t in e10.triggers]
+        ev += fw.new_events(ev, {**row, "e10": {"triggers": fc.one_event_a_day(trig)}}, day)
+    assert len(ev) == 1 and ev[0]["values"]["also"][0]["bench"] == "comp"
+
+
+def test_recorded_trigger_keeps_pass_from_happening():
+    win = fw.Window("breakout", "tw", "2026-12-18", "2027-12-17", None, ())
+    ok = fw.Verdict("pass", {"C9": {"applies": True, "required": True, "pass": True, "value": 0, "limit": 0, "note": ""}}, (), True)
+    got = fc.not_looser(ok, fw.E10Result((_trig(),), {}), win)
+    assert got.state == "fail" and got.final and got.checks["C9"]["pass"] is False
+    assert fc.not_looser(ok, fw.E10Result((), {}), win) is ok
+
+
+def test_infinite_profit_factor_can_be_saved(tmp_path):
+    s = io_.Store(tmp_path)
+    s.write_all({"forward_status.json": {"rows": [{"value": float("inf")}]}}, [])
+    assert s.read("forward_status.json", None) == {"rows": [{"value": None}]}
+    with pytest.raises(ValueError):  # 事件不能有這種數；一出錯就什麼都不寫
+        s.write_all({"forward_status.json": {}}, [{"x": float("inf")}])
+    assert s.read("forward_status.json", None) == {"rows": [{"value": None}]}
+
+
+def test_second_opens_are_only_kept_encrypted(tmp_path, monkeypatch):
+    monkeypatch.setenv("MARKET_KEY", "test-only")
+    s = io_.Store(tmp_path)
+    s.evidence("opens-us", json.dumps({"2026-12-21|QLD": {"open": 1.5}}).encode())
+    assert s.opens("us") == {"2026-12-21|QLD": {"open": 1.5}} and s.opens("tw") == {}
+
+
+def test_tw_expected_day():
+    f = lambda s: io_.tw_expected(rh.at(s), "2026-12-18", ["2026-12-25", "2027-01-01"])  # noqa: E731
+    assert f("2026-12-28T23:20") == ("2026-12-28", False) and f("2026-12-29T07:00") == ("2026-12-28", False)
+    assert f("2027-01-03T18:00") == ("2026-12-31", True)
 
 
 # ---------------------------------------------------------------- 填登記檔（只排練，不寫檔）

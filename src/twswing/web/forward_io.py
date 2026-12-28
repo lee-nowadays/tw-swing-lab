@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import math
 import os
 import pickle
 import re
@@ -63,21 +64,19 @@ class Store:
         p = self._p(name)
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
 
-    def write(self, name: str, obj) -> None:
-        p = self._p(name)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(obj, ensure_ascii=False, indent=1, allow_nan=False, default=float) + "\n", encoding="utf-8")
+    def write_all(self, files: Mapping[str, object], events: list[dict]) -> None:
+        """先全部轉成文字，都沒問題才一起寫：不會寫到一半壞掉。獲利因子沒有賠錢的交易時是無限大，JSON 沒有這個數，寫成 null。"""
+        text = {n: json.dumps(plain(o), ensure_ascii=False, indent=1, allow_nan=False) + "\n" for n, o in files.items()}
+        lines = "".join(json.dumps(e, ensure_ascii=False, allow_nan=False) + "\n" for e in events)
+        self._p("x").parent.mkdir(parents=True, exist_ok=True)
+        for n, s in text.items():
+            self._p(n).write_text(s, encoding="utf-8")
+        with self._p("forward_events.jsonl").open("a", encoding="utf-8") as f:
+            f.write(lines)
 
     def events(self) -> list[dict]:
         p = self._p("forward_events.jsonl")
         return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
-
-    def add_events(self, new: list[dict]) -> None:
-        p = self._p("forward_events.jsonl")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with p.open("a", encoding="utf-8") as f:
-            for e in new:
-                f.write(json.dumps(e, ensure_ascii=False, allow_nan=False, default=float) + "\n")
 
     def evidence(self, name: str, raw: bytes) -> None:
         """行情不能公開散布：回應檔、帳本壓縮加密後才存（金鑰同 scripts/market_data.sh）。"""
@@ -87,6 +86,25 @@ class Store:
         p.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-salt", "-out", str(p),
                         "-pass", "env:MARKET_KEY"], input=gzip.compress(raw), check=True)
+
+    def opens(self, market: str) -> dict:
+        """查過的第二家開盤價（行情，不公開：和回應檔一樣加密存）。"""
+        p = self.root / "evidence" / f"opens-{market}.gz.enc"
+        if not p.exists():
+            return {}
+        raw = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-in", str(p),
+                              "-pass", "env:MARKET_KEY"], capture_output=True, check=True).stdout
+        return json.loads(gzip.decompress(raw))
+
+
+def plain(x):
+    if isinstance(x, Mapping):
+        return {str(k): plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [plain(v) for v in x]
+    if hasattr(x, "item"):  # numpy 的數字
+        x = x.item()
+    return None if isinstance(x, float) and not math.isfinite(x) else x
 
 
 # ---------------------------------------------------------------- 登記檔
@@ -188,6 +206,9 @@ def second_opens(market: str, need: set[tuple[str, str]], saved: dict, store: St
                 store.evidence(name, raw)
             for d in hit:
                 keep(d, sid, table[d], "stockanalysis", raw, name)
+            lack = sum(1 for d, s in todo if s == sid and d not in table)
+            if lack:
+                notes.append(f"{sid} 有 {lack} 筆成交日不在第二家的頁面上")
         return out, notes
     from twswing.web.sources import parse_tpex_quotes, parse_twse_quotes, same_day
     for d in sorted({x for x, _ in todo}):
@@ -223,9 +244,9 @@ def split_basis(opens: Mapping[str, Mapping], splits: Mapping[str, list[tuple[st
     """美股兩家都把分割以前的價格往回換：查完之後才發生的分割，存著的開盤價也要換成同一個基準。"""
     out = {}
     for k, v in opens.items():
-        r = 1.0
+        r, asked = 1.0, datetime.fromisoformat(v["queried_at"]).astimezone(fc.NEW_YORK).date().isoformat()
         for d, x in splits.get(k.split("|")[1], ()):
-            if d > v["queried_at"][:10]:
+            if d > asked:
                 r *= x
         out[k] = {**v, "open": v["open"] / r}
     return out
@@ -242,33 +263,26 @@ def last_us_session(now: datetime) -> str:
     return d.isoformat()
 
 
-def commit(store: Store, market: str, reg_sha: str, r: dict, now: datetime, formal: bool, opens: dict | None, notes: list[str]) -> None:
+def commit(store: Store, market: str, reg_sha: str, r: dict, now: datetime, formal: bool, notes: list[str]) -> None:
     st = store.read("forward_status.json", {"rows": []})
-    rows = {x["id"]: x for x in st["rows"]}
-    rows.update(r["rows"])
-    order = [i for ids in fc.MARKET_IDS.values() for i in ids]
-    st["rows"] = [rows[i] for i in order if i in rows]
-    st["registration_sha"] = reg_sha
+    rows = {**{x["id"]: x for x in st["rows"]}, **r["rows"]}
     old = (st.get("markets") or {}).get(market, {})
+    st["rows"] = [rows[i] for ids in fc.MARKET_IDS.values() for i in ids if i in rows]
+    st["registration_sha"] = reg_sha
     st.setdefault("markets", {})[market] = {
         "through": r["through"], "formal_through": r["through"] if formal else old.get("formal_through"),
         "checked_at": now.astimezone(fc.TAIPEI).isoformat(timespec="seconds"), "notes": notes}
-    store.write("forward_status.json", st)
-    runs = store.read("forward_runs.json", {})
-    runs[market] = r["runs"]
-    store.write("forward_runs.json", runs)
+    files = {"forward_status.json": st, "forward_runs.json": {**store.read("forward_runs.json", {}), market: r["runs"]}}
     if formal:
-        store.add_events(r["events"])
-        store.write("forward_closings.json", r["closings"])
-        if opens is not None:
-            store.write("forward_opens.json", {**store.read("forward_opens.json", {}), market: opens})
+        files["forward_closings.json"] = r["closings"]
+    store.write_all(files, r["events"])
 
 
 def judge(market: str, frozen, versions: dict, store: Store, now: datetime, formal: bool, closes, data_opens, splits=None,
-          get=_get) -> None:
+          get=_get, close_through: str | None = None) -> None:
     reg, reg_sha, dist, dist_bytes, oc = frozen
     from twswing.status import EXPERIMENTS
-    saved = store.read("forward_opens.json", {}).get(market, {})
+    saved = store.opens(market)
     opens, notes = saved, []
     ids = fc.MARKET_IDS[market]
     if formal:
@@ -280,12 +294,14 @@ def judge(market: str, frozen, versions: dict, store: Store, now: datetime, form
     r = fc.run_market(market, reg=reg, reg_sha=reg_sha, dist=dist, dist_bytes=dist_bytes, oc=oc, versions=versions, closes=closes,
                       data_opens=data_opens, second_opens={i: use for i in ids}, prev={x["id"]: x for x in st["rows"]},
                       events=store.events(), closings=store.read("forward_closings.json", {}),
-                      runs=store.read("forward_runs.json", {}).get(market, {}), now=now, formal=formal,
+                      runs=store.read("forward_runs.json", {}).get(market, {}), now=now, formal=formal, close_through=close_through,
                       statuses={i: "paper" if i in EXPERIMENTS else "live" for i in ids})
     if formal and os.environ.get("MARKET_KEY"):
         body = {v: {k: vars(x) for k, x in lg.items()} for v, lg in versions.items()}
         store.evidence(f"ledgers-{market}-{r['through']}", json.dumps(body, ensure_ascii=False, default=str).encode("utf-8"))
-    commit(store, market, reg_sha, r, now, formal, opens if formal else None, notes)
+        if opens != saved:
+            store.evidence(f"opens-{market}", json.dumps(opens, ensure_ascii=False).encode("utf-8"))
+    commit(store, market, reg_sha, r, now, formal, notes)
     for n in notes:
         print(f"- {n}")
     print(f"{'正式' if formal else '暫算'}：{market} 算到 {r['through']}，新事件 {len(r['events'])} 筆", flush=True)
@@ -300,7 +316,9 @@ def run_us(frozen, store: Store, now: datetime, fetch=None, get=_get) -> None:
         return
     px, rf, fx = (fetch or (lambda: (data_.fetch_us(), data_.fetch_fred("DTB3"), data_.fetch_fred("DEXTAUS"))))()
     if px["date"].max() < want:
-        raise NotReady(f"Yahoo 還沒有 {want} 的收盤")
+        if not overdue(frozen, store, "us", px["date"].max(), now):
+            raise NotReady(f"Yahoo 還沒有 {want} 的收盤")
+        want = px["date"].max()  # 期滿後等太久了：照規則用現有的資料定案成無法判定
     px = data_.us_through(px, want)
     rf, fx = rf[rf.index <= want], fx[fx.index <= want]
     frames = fr.us_frames(px)
@@ -309,9 +327,30 @@ def run_us(frozen, store: Store, now: datetime, fetch=None, get=_get) -> None:
     cur = fr.run_us_replay(reg, fr.us_data_for(frames, want), days, rf, fx, exp_ids=fc.MARKET_IDS["us"])
     locked = locked_ledgers(reg, {"market": "us", "frames": frames, "cutoff": want, "days": days, "rf": rf, "fx": fx,
                                   "exp_ids": fc.MARKET_IDS["us"]})
+    known = rf.dropna().index.max()  # 利率晚幾天才公布，之前先沿用前一筆：月底那天的利率出來了才結那個月，免得下次重算就變
     splits = {t: [(r.date, float(r.split)) for r in g.itertuples() if r.split > 0 and r.date > t0] for t, g in px.groupby("stock_id")}
     judge("us", frozen, {"locked": locked, "current": cur}, store, now, True, {t: f["close"].astype(float) for t, f in frames.items()},
-          {t: f["open"].astype(float) for t, f in frames.items()}, splits, get)
+          {t: f["open"].astype(float) for t, f in frames.items()}, splits, get, close_through=min(want, known))
+
+
+def overdue(frozen, store: Store, market: str, through: str, now: datetime) -> bool:
+    """有模擬實驗期滿了、資料一直補不齊，而且已經過了上限（第 20 個交易日）還沒定案。"""
+    reg, dist = frozen[0], frozen[2]
+    today, done = now.astimezone(fc.TAIPEI).date().isoformat(), {e["strategy"] for e in store.events() if e["kind"] == "e9_verdict"}
+    for i in fc.MARKET_IDS[market]:
+        e = reg["experiments"][i]
+        if e["kind"] == "paper" and i not in done and through < e["t_end"] < today:
+            left = [d for d in fc.planned_days(e["t_end"], today, market, dist["calendar"]["tw_closed_after_t0"]) if d < today]
+            if len(left) >= reg["thresholds"]["undetermined_grace_days"]:
+                return True
+    return False
+
+
+def tw_expected(now: datetime, t0: str, closed) -> tuple[str, bool]:
+    """(這時候該算到哪一天, 要不要是正式的)。平日晚上＝當天（暫算就好）；週末＝這週最後一個交易日，要完整資料庫。"""
+    day = (now.astimezone(fc.TAIPEI) - timedelta(hours=12)).date()  # GitHub 晚開始、過了午夜還是算前一天的
+    days = fc.planned_days(t0, day.isoformat(), "tw", closed)
+    return (days[-1] if days else t0), day.weekday() >= 5
 
 
 def opens_of(prices: pd.DataFrame, sids=("0050", "00631L")) -> dict[str, pd.Series]:
@@ -322,11 +361,12 @@ def splice(base: fr.TwData, mirror: str | Path, raw_stocks: pd.DataFrame) -> fr.
     """完整資料庫最後一天之後的日子，接上每日更新留的價格（只用來暫算）。沒有更新的日子 → None。"""
     import sqlite3
     last = base.cutoff
+    # 網站資料庫的股票清單沒有下市日：這幾天才下市的當作還不知道，週日完整資料庫會補上
     conn = sqlite3.connect(f"{Path(mirror).resolve().as_uri()}?mode=ro", uri=True)
     try:
         px = pd.read_sql_query(f"SELECT {', '.join(data_.PRICE_COLS)} FROM prices WHERE date > ?", conn, params=(last,))
         ac = pd.read_sql_query(f"SELECT {', '.join(data_.ACTION_COLS)} FROM corporate_actions WHERE date > ?", conn, params=(last,))
-        st = pd.read_sql_query("SELECT stock_id, name, market, industry, delisted_on FROM stocks", conn)
+        st = pd.read_sql_query("SELECT stock_id, name, market, industry FROM stocks", conn).assign(delisted_on=None)
     finally:
         conn.close()
     new = sorted(px.loc[px["stock_id"] == "TAIEX", "date"].unique())
@@ -354,7 +394,7 @@ def run_tw(frozen, store: Store, now: datetime, db: str, mirror: str | None, wor
     mk = (store.read("forward_status.json", {}).get("markets") or {}).get("tw", {})
     if cal[-1] <= t0:
         print(f"完整資料庫只到 {cal[-1]}，還沒有前瞻的日子")
-    elif (mk.get("formal_through") or "") < cal[-1]:
+    elif (mk.get("formal_through") or "") < cal[-1] or overdue(frozen, store, "tw", cal[-1], now):
         days = fr.tw_replay_days(base, t0, cal[-1])
         cur = fd.run_tw_windows(reg, base, [(t0, cal[-1])], workers=workers)[(t0, cal[-1])]
         locked = locked_ledgers(reg, {"market": "tw", "prices": base.prices, "actions": base.actions, "stocks": base.stocks,
@@ -362,6 +402,7 @@ def run_tw(frozen, store: Store, now: datetime, db: str, mirror: str | None, wor
         judge("tw", frozen, {"locked": locked, "current": cur}, store, now, True, fd.closes_of(base.prices), opens_of(base.prices), get=get)
         mk = store.read("forward_status.json", {})["markets"]["tw"]
     if not mirror or not Path(mirror).exists():
+        print("沒有每日更新留的價格，這次不暫算")
         return
     more = splice(base, mirror, raw_stocks)
     if more is None or more.cutoff <= max(mk.get("through") or "", t0):
@@ -405,6 +446,10 @@ def main(argv: list[str] | None = None) -> int:
             run_us(frozen, store, now)
         else:
             run_tw(frozen, store, now, a.db, a.mirror, a.workers)
+            want, formal = tw_expected(now, frozen[0]["experiments"]["breakout"]["t0"], frozen[2]["calendar"]["tw_closed_after_t0"])
+            got = (store.read("forward_status.json", {}).get("markets") or {}).get("tw", {}).get("formal_through" if formal else "through")
+            if (got or "") < want:
+                raise NotReady(f"台股{'正式' if formal else ''}只算到 {got or '還沒開始'}，該到 {want}（遇到颱風假不用管）")
     except NotReady as exc:
         print(f"{exc}，{'今天沒算到' if a.last else '晚一點再試'}")
         return int(a.last)

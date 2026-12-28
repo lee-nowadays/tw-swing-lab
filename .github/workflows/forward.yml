@@ -1,98 +1,33 @@
 name: 前瞻檢查
 
-# 2027 前瞻檢查（docs/r6/after-registration.md）：每個交易日照登記時鎖住的規則往前算一次，月底結一次，期滿那天判定。
-# 台股平日用每日更新留的價格先「暫算」，週日「下載資料」存好完整資料庫後才算正式的（事件、月結、期滿都只看正式的）。美股每天都是正式的。
-# 結果存在 forward-results 分支（不動 main，網站不會重新部署），再寫一筆到網站的資料庫。登記檔的三個檢查碼還沒填之前，這裡一律拒絕跑。
-# 變紅＝那次沒算完；下一個時段會從登記那天起整段重算，不會漏。網站停在哪一天，前瞻頁看得到。
+# 2027 前瞻檢查，台股（docs/r6/after-registration.md）：每個交易日照登記時鎖住的規則往前算一次，月底結一次，期滿那天判定。
+# 平日用每日更新留的價格先「暫算」；週日「下載資料」存好完整資料庫後才算正式的（事件、月結、期滿都只看正式的）。
+# GitHub 的排程常晚好幾個小時，平日由 scripts/keep_awake.py 準時按，這裡的排程當備援。
 
 on:
   schedule:
-    - cron: "10 23 * * 1-5"   # 美股：台灣時間週二到週六 07:10
-    - cron: "40 2 * * 2-6"    # 美股備援 10:40
-    - cron: "20 12 * * 1-5"   # 台股暫算：20:20
-    - cron: "20 15 * * 1-5"   # 台股暫算備援 23:20
-    - cron: "0 4 * * 0"       # 台股正式：週日 12:00
-    - cron: "0 10 * * 0"      # 台股正式備援 18:00
+    - cron: "20 12 * * 1-5"   # 平日 20:20
+    - cron: "20 15 * * 1-5"   # 平日備援 23:20
+    - cron: "0 10 * * 0"      # 週日 18:00：這時完整資料庫該好了，還沒算到就變紅
+  workflow_run:
+    workflows: ["下載資料"]
+    types: [completed]
   workflow_dispatch:
     inputs:
-      market:
-        description: "台股或美股"
-        type: choice
-        options: [tw, us]
-        default: tw
+      last:
+        description: "今天最後一次：還沒有資料就算失敗"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write   # 只推 forward-results 分支
+  contents: write
   actions: read
 
-concurrency:
-  group: forward
-  cancel-in-progress: false
-
 jobs:
-  run:
-    if: ${{ github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    env:
-      MARKET: ${{ inputs.market || (contains(fromJSON('["10 23 * * 1-5","40 2 * * 2-6"]'), github.event.schedule) && 'us' || 'tw') }}
-      LAST: ${{ contains(fromJSON('["40 2 * * 2-6","20 15 * * 1-5","0 10 * * 0"]'), github.event.schedule) && '--last' || '' }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # 要從登記時的 commit 取出鎖定版程式
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: 安裝（numpy、pandas 照登記時的版本）
-        run: pip install -q -e ".[web,us]" numpy==2.5.5 pandas==3.1.2
-
-      - name: 拿出之前的結果
-        run: |
-          if git ls-remote --exit-code --heads origin forward-results >/dev/null; then
-            git worktree add store forward-results 2>/dev/null || git worktree add -B forward-results store origin/forward-results
-          else
-            git worktree add --detach store
-            git -C store switch --orphan forward-results
-          fi
-
-      - name: 拿出每日更新留的價格
-        if: ${{ env.MARKET == 'tw' }}
-        uses: actions/cache/restore@v4
-        with:
-          path: data/mirror.sqlite
-          key: web-mirror-none
-          restore-keys: web-mirror-
-
-      - name: 下載完整資料庫
-        if: ${{ env.MARKET == 'tw' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
-        run: scripts/get_full_db.sh
-
-      - name: 檢查
-        shell: bash
-        env:
-          MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
-        run: |
-          python -m twswing.web.forward_io run --market "$MARKET" --store store $LAST \
-            --db data/twswing.sqlite --mirror data/mirror.sqlite | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: 存結果
-        id: save
-        run: |
-          cd store
-          git add -A
-          if git diff --cached --quiet; then echo "沒有新的結果"; exit 0; fi
-          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "前瞻檢查結果 $(TZ=Asia/Taipei date '+%F %H:%M') [CI Skip]"
-          git push -q origin HEAD:forward-results
-          echo "new=true" >> "$GITHUB_OUTPUT"
-
-      - name: 放到網站
-        if: ${{ steps.save.outputs.new == 'true' || github.event_name == 'workflow_dispatch' }}
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m twswing.web.forward_io publish --store store
+  check:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    uses: ./.github/workflows/forward-run.yml
+    with:
+      market: tw
+      last: ${{ inputs.last == true || contains(fromJSON('["20 15 * * 1-5","0 10 * * 0"]'), github.event.schedule) }}
+    secrets: inherit

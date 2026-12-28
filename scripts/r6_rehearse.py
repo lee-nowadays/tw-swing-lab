@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +21,7 @@ for p in (str(ROOT / "src"), str(ROOT / "scripts")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+import pandas as pd  # noqa: E402
 import r6_freeze as z  # noqa: E402
 
 from twswing import forward as fw  # noqa: E402
@@ -27,6 +29,7 @@ from twswing import forward_check as fc  # noqa: E402
 from twswing import forward_data as data_  # noqa: E402
 from twswing import forward_dist as fd  # noqa: E402
 from twswing import forward_replay as fr  # noqa: E402
+from twswing.web import db as webdb  # noqa: E402
 from twswing.web import forward_io as io_  # noqa: E402
 
 LAST = "2026-12-18"
@@ -34,6 +37,7 @@ TW = {"t0": "2025-12-08", "t_end": "2026-12-08", "hist": "2025-04-01"}
 US = {"t0": "2026-06-08", "t_end": "2026-12-08"}
 # 每一站：台北時間。台股是週日早上（完整資料庫剛存好），美股是早上（紐約收盤後）
 TW_STOPS = ("2025-12-21T11:00", "2026-01-11T11:00", "2026-04-12T11:00", "2026-12-13T11:00", "2026-12-18T20:00")
+TW_NIGHT = ("2026-01-11T11:00", "2026-01-09", "2026-01-14T20:30")  # 第二站之後，插一個平日晚上（暫算）
 US_STOPS = ("2026-06-10T08:00", "2026-07-02T08:00", "2026-10-01T08:00", "2026-12-09T08:00", "2026-12-18T08:00")
 
 
@@ -70,7 +74,40 @@ def tail_history(ledgers: dict, pairs) -> dict:
     return {i: {k: z.tail(ledgers[k], "0000") for k in (i, b)} for i, b in pairs}
 
 
-def rehearse_tw(reg, dist, oc, db: str, out: Path, workers: int, plan=TW, stops=TW_STOPS, get=io_._get) -> io_.Store:
+def copy_db(src, dst, since: str, through: str) -> None:
+    """完整資料庫的一小段（只留 since～through 的日K、through 以前的除權息）：當成那天的完整資料庫。"""
+    with sqlite3.connect(dst) as c:
+        c.execute("ATTACH DATABASE ? AS f", (str(src),))
+        c.execute("CREATE TABLE prices AS SELECT * FROM f.prices WHERE date >= ? AND date <= ?", (since, through))
+        c.execute("CREATE TABLE corporate_actions AS SELECT * FROM f.corporate_actions WHERE date <= ?", (through,))
+        c.execute("CREATE TABLE stocks AS SELECT * FROM f.stocks")
+
+
+def make_mirror(full, path, since: str, through: str) -> None:
+    """每日更新留的那份：用網站資料庫真的表（股票清單沒有下市日那一欄）。"""
+    m = webdb.get_engine(f"sqlite:///{path}")
+    webdb.init_db(m)
+    with sqlite3.connect(full) as c:
+        q = lambda sql, *a: pd.read_sql_query(sql, c, params=a)  # noqa: E731
+        webdb.upsert(m, webdb.prices, q(f"SELECT {', '.join(data_.PRICE_COLS)} FROM prices WHERE date >= ? AND date <= ?", since, through))
+        webdb.upsert(m, webdb.corporate_actions, q(f"SELECT {', '.join(data_.ACTION_COLS)} FROM corporate_actions WHERE date >= ? AND date <= ?", since, through))
+        webdb.upsert(m, webdb.stocks, q("SELECT stock_id, name, market, industry FROM stocks"))
+    m.dispose()
+
+
+def weekday_night(fz, db: str, out: Path, store: io_.Store, cut: str, now: str, workers: int, get) -> None:
+    """平日晚上：完整資料庫只到 cut，之後的用每日更新那份暫算。暫算不能多出事件、月結。"""
+    small, mirror = out / "small.sqlite", out / "mirror.sqlite"
+    copy_db(db, small, str(int(cut[:4]) - 3) + cut[4:], cut)
+    make_mirror(db, mirror, str(int(cut[:4]) - 1) + cut[4:], now[:10])
+    before = len(store.events()), store.read("forward_closings.json", {})
+    io_.run_tw(fz, store, at(now), str(small), str(mirror), workers, get=get)
+    m = store.read("forward_status.json", {})["markets"]["tw"]
+    assert before == (len(store.events()), store.read("forward_closings.json", {})) and m["through"] > m["formal_through"] == cut
+    report(store, now + "（暫算）")
+
+
+def rehearse_tw(reg, dist, oc, db: str, out: Path, workers: int, plan=TW, stops=TW_STOPS, get=io_._get, night=TW_NIGHT) -> io_.Store:
     tw = data_.load_finmind(db, LAST)
     cal = fr.tw_calendar(tw.prices)
     t0, hs = plan["t0"], next(d for d in cal if d >= plan["hist"])
@@ -82,6 +119,8 @@ def rehearse_tw(reg, dist, oc, db: str, out: Path, workers: int, plan=TW, stops=
     for s in stops:
         io_.run_tw(fz, store, at(s), db, None, workers, get=get)
         report(store, s)
+        if night and night[0] == s:
+            weekday_night(fz, db, out, store, *night[1:], workers, get)
     return store
 
 

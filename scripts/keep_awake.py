@@ -35,9 +35,12 @@ DAILY, GUARD, DASHBOARD, SELF = "daily.yml", "daily-guard.yml", "dashboard.yml",
 US_DAILY = "us-daily.yml"
 OVERNIGHT = "overnight.yml"  # 隔日沖紙上記錄：要等每日更新跑完
 OVERNIGHT_AI = "overnight-ai.yml"  # 隔日沖 AI 版：中午決定，13:25 以前要存好
-WEEKDAYS = {US_DAILY: range(1, 6)}  # 美股收盤是台北隔天清晨：週二到週六；其他都是週一到週五
+FORWARD, FORWARD_US = "forward.yml", "forward-us.yml"  # 前瞻檢查：台股晚上暫算，美股早上算
+WEEKDAYS = {US_DAILY: range(1, 6), FORWARD_US: range(1, 6)}  # 美股收盤是台北隔天清晨：週二到週六；其他都是週一到週五
 SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同樣的時間
     (6, 30, US_DAILY, {}),
+    (7, 10, FORWARD_US, {"last": "false"}),
+    (10, 40, FORWARD_US, {"last": "true"}),
     (8, 10, OVERNIGHT, {}),  # 昨天的還沒記到的最後機會（09:00 前要存好）
     (12, 50, OVERNIGHT_AI, {}),
     (13, 5, OVERNIGHT_AI, {}),  # 前一次沒成功才會再做，成功了馬上結束
@@ -45,11 +48,13 @@ SLOTS = [  # (時, 分, workflow, inputs)；和各 workflow 自己的排程同�
     (19, 30, DAILY, {"force": "false"}),
     (19, 50, OVERNIGHT, {}),
     (20, 10, GUARD, {"final": "false"}),
+    (20, 20, FORWARD, {"last": "false"}),
     (21, 10, OVERNIGHT, {}),
     (21, 30, DAILY, {"force": "false"}),
     (22, 10, GUARD, {"final": "false"}),
     (22, 20, OVERNIGHT, {}),
     (22, 40, DASHBOARD, {}),  # 融資融券、借券晚上才公布
+    (23, 20, FORWARD, {"last": "true"}),
     (23, 40, GUARD, {"final": "true"}),
     (24, 10, OVERNIGHT, {}),  # 23:40 才補好的那天
 ]
@@ -138,11 +143,11 @@ def tick(gh, now: datetime, pressed: dict) -> list[str]:
     """看一次：該按的按下去，回傳按了哪些。pressed：{(時間, workflow): [按下去的時間, …]}。
 
     剛按的等 RECHECK 再確認有沒有真的跑，沒跑（排隊時被擠掉）再按，同一個時間最多按 MAX_PRESS 次。
-    隔日沖和保險流程排最後：每日更新還沒確定跑過、或還在跑時先等著，不然它會看到「還沒更新」，最後那次還會推播；
+    隔日沖、前瞻檢查和保險流程排最後：每日更新還沒確定跑過、或還在跑時先等著，不然它會看到「還沒更新」，最後那次還會推播；
     按了 MAX_PRESS 次都沒跑成就不等了，讓它去說。任何錯誤只印出來、下一輪再試，不能讓整晚的鬧鐘停掉。"""
     out, daily_open = [], False
-    for at, wf, inputs in sorted(due(now), key=lambda x: (x[1] == GUARD, x[1] == OVERNIGHT)):
-        if wf in (GUARD, OVERNIGHT) and daily_open:
+    for at, wf, inputs in sorted(due(now), key=lambda x: (x[1] == GUARD, x[1] in (OVERNIGHT, FORWARD))):
+        if wf in (GUARD, OVERNIGHT, FORWARD) and daily_open:
             continue
         times = pressed.setdefault((at, wf), [])
         try:
@@ -152,7 +157,7 @@ def tick(gh, now: datetime, pressed: dict) -> list[str]:
             if waiting or len(times) >= MAX_PRESS:
                 daily_open |= wf == DAILY and waiting
                 continue
-            if wf in (GUARD, OVERNIGHT) and gh.active(DAILY):
+            if wf in (GUARD, OVERNIGHT, FORWARD) and gh.active(DAILY):
                 continue
             daily_open |= wf == DAILY
             gh.dispatch(wf, inputs)

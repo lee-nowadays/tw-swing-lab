@@ -6,7 +6,7 @@ const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "�
 
 // 狀態 → 顏色（chip 的 class）：要他決定的、停住沒算的用醒目的顏色，過了用綠的，其他都是灰的
 const TONE = { needs_user: "warn", expired: "warn", stale: "warn", fail: "warn", undetermined: "warn", pass: "on" };
-const through = (x) => (x.data_through ? `算到 ${md(x.data_through)}${x.provisional ? "（暫算）" : ""}` : "");
+const through = (x) => (!x.data_through ? "" : `算到 ${md(x.data_through)}${!x.provisional ? "" : x.formal_through ? `（${md(x.formal_through)} 後面是暫算）` : "（暫算）"}`);
 
 export function experimentCard(x) {
   const period = `${md(x.since)} 起，到 ${slash(x.until)}${x.months ? `（${x.months} 個月）` : ""}`;

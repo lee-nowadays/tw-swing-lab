@@ -117,6 +117,8 @@ def exp_inputs(exp_id: str, reg: Mapping, ledgers: Mapping, cal: Sequence[str], 
     lg, ratios = normalized(ledgers[exp_id])
     part = fw.E9_FILL_SLEEVE.get(exp_id)
     fills = [f for f in fi.only_sleeve(lg.fills, part) if f.get("side") in ("buy", "sell")]
+    if exp_id == "etf":  # spec-v3 1 節：ETF 換檔規則的一筆交易＝每次 00631L 進出
+        fills = [f for f in fills if str(f["sid"]) == "00631L"]
     mes = fw.complete_month_ends(cal)
     days = sorted({d for d in [exp["t0"], *mes, asof, max(x for x in cal if x <= exp["t_end"])] if exp["t0"] <= d <= asof})
     return {"exp_id": exp_id, "asof": asof, "calendar": list(cal), "nav": lg.equity(), "bench_nav": bench_navs(exp, ledgers),
@@ -148,11 +150,31 @@ def merge_e10(results: Sequence[fw.E10Result], events: Sequence[Mapping], exp_id
                 got[k] = t
     for e in events:
         if e.get("strategy") == exp_id and e.get("kind") == "e10_trigger":
-            v = e["values"]
-            k = (v["kind"], v.get("bench"))
-            if k not in got or v["date"] <= got[k].date:  # 同一天就用當初記的數字，不會一直多出更正
-                got[k] = fw.Trigger(v["kind"], v["date"], v["value"], v["limit"], v.get("bench"))
+            for v in (e["values"], *e["values"].get("also", ())):
+                k = (v["kind"], v.get("bench"))
+                if k not in got or v["date"] <= got[k].date:  # 同一天就用當初記的數字，不會一直多出更正
+                    got[k] = fw.Trigger(v["kind"], v["date"], v["value"], v["limit"], v.get("bench"))
     return fw.E10Result(tuple(sorted(got.values(), key=lambda t: (t.date, t.kind, t.bench or ""))), dict(results[0].checks))
+
+
+def one_event_a_day(triggers: Sequence[Mapping]) -> list[dict]:
+    """事件的鍵是（策略、種類、日期）：同一天碰到兩條（例如同時落後兩個基準）要合成一筆，不然兩筆會一直互相取代。"""
+    out: dict[str, dict] = {}
+    for t in triggers:
+        if t["date"] in out:
+            out[t["date"]].setdefault("also", []).append(dict(t))
+        else:
+            out[t["date"]] = dict(t)
+    return list(out.values())
+
+
+def not_looser(e9: fw.Verdict, e10: fw.E10Result, win: fw.Window) -> fw.Verdict:
+    """窗內記過退場觸發、後來資料修正又算不到了：C9 照記過的算（兩版取較嚴），不能因此變成過。"""
+    hit = [t for t in e10.triggers if win.start < t.date <= win.end]
+    if e9.state in ("pending", "fail") or not hit or not e9.checks.get("C9"):
+        return e9
+    checks = {**e9.checks, "C9": {**e9.checks["C9"], "pass": False, "value": len(hit), "note": "記過的退場條件，資料修正後不收回"}}
+    return replace(e9, state="fail", final=True, checks=checks, reasons=("沒過：C9（中途記過退場條件，資料修正後不收回）", *e9.reasons))
 
 
 # ---------------------------------------------------------------- 事件檔
@@ -187,6 +209,9 @@ def suspects(ledger, closes: Mapping[str, pd.Series], opens: Mapping[str, pd.Ser
                     else:
                         out.append({"kind": "missing_action_suspect", "trigger_date": d,
                                     "values": {"sid": sid, "gap": round(o / c - 1, 4)}})
+        for a in ledger.actions:
+            if a.get("side") == "split" and a["date"] == d:
+                pos[str(a["sid"])] = pos.get(str(a["sid"]), 0) + int(a["shares"])
         for f in fills.get(d, ()):
             sid = str(f["sid"])
             pos[sid] = pos.get(sid, 0) + (int(f["shares"]) if f["side"] == "buy" else -int(f["shares"]))
@@ -230,7 +255,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
                versions: Mapping[str, Mapping], closes: Mapping[str, pd.Series], data_opens: Mapping[str, pd.Series],
                second_opens: Mapping[str, Mapping[str, Mapping]], prev: Mapping[str, Mapping], events: Sequence[Mapping],
                closings: Mapping, runs: Mapping[str, str], now: datetime, formal: bool,
-               statuses: Mapping[str, str]) -> dict:
+               statuses: Mapping[str, str], close_through: str | None = None) -> dict:
     """versions：{"locked": {帳本}, "current": {帳本}}（暫算只給 current）。回傳 {rows, events（新增的）, closings, runs}。"""
     fw.require_frozen(reg)
     today = now.astimezone(TAIPEI).date().isoformat()
@@ -266,7 +291,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
               for v, lg in (("locked", locked), ("current", cur))}
         hist = dist.get("history") if exp["kind"] != "paper" else None
         e10 = merge_e10([e10_of(xs[v], reg, dist_bytes, hist, a10) for v in ("locked", "current")], all_events, i)
-        c2 = fw.c2_from_ledgers({v: xs[v]["ledger"] for v in xs}, reg, i)
+        c2 = fw.c2_from_ledgers({"locked": locked[i], "current": cur[i]}, reg, i)
         extra, issues = [], []
         e9 = None
         if formal and exp["kind"] == "paper" and (ended or late):
@@ -277,6 +302,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
             keys = ("exp_id", "calendar", "nav", "bench_nav", "fills", "divs", "marks", "exit_cost")
             pair = [{**{k: xs[v][k] for k in keys}, **base} for v in ("locked", "current")]
             e9, two = fw.e9_two_versions(pair[0], pair[1], reg)
+            e9 = not_looser(e9, e10, win)
             if two and e9.final:
                 extra.append({**two, "trigger_date": win.end})
             verdicts[i] = e9
@@ -295,7 +321,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
         if formal:
             bench = bench_navs(exp, locked)
             old = closings.get(i, {})
-            for m, c in month_close(i, locked[i], bench, xs["locked"]["month_ends"], through).items():
+            for m, c in month_close(i, locked[i], bench, xs["locked"]["month_ends"], min(through, close_through or through)).items():
                 was = old.get(m)
                 if was is None:
                     old[m] = {**c, "closed_on": today, "c2": c2.state}
@@ -322,11 +348,12 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
                 "disclosure": {"show": exp["kind"] == "paper", "d1_extended": True, "d8_signed": True}}
         row = fw.status_row(e9, e10, meta)
         row["provisional"] = not formal
-        known = {(e["values"]["kind"], e["values"].get("bench")) for e in all_events
-                 if e.get("strategy") == i and e.get("kind") == "e10_trigger"}
+        known = {(v["kind"], v.get("bench")) for e in all_events if e.get("strategy") == i and e.get("kind") == "e10_trigger"
+                 for v in (e["values"], *e["values"].get("also", ()))}
         row["provisional_trigger"] = not formal and bool(e10.triggers) and not any((t.kind, t.bench) in known for t in e10.triggers)
         if formal and i not in REPORT_ONLY:
-            got = fw.new_events(all_events, {**row, "extra_events": extra}, today,
+            merged = {**row["e10"], "triggers": one_event_a_day(row["e10"]["triggers"])}
+            got = fw.new_events(all_events, {**row, "e10": merged, "extra_events": extra}, today,
                                 fw.ledger_sha(*locked[i].sha_inputs()))
             all_events += got
             new += got
