@@ -133,7 +133,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
 
   test("程式裡沒有接網站用來寫的那幾個網址", async () => {
     const { readFile } = await import("node:fs/promises");
-    for (const f of ["record.js", "index.js", "look.js"]) assert.doesNotMatch(await readFile(new URL(`../src/${f}`, import.meta.url), "utf8"), /voice\/(confirm|waiting|drop)|"(confirm|waiting|drop)"/);
+    for (const f of ["record.js", "index.js", "look.js"]) assert.doesNotMatch(await readFile(new URL(`../src/${f}`, import.meta.url), "utf8"), /voice\/(confirm|waiting|drop|say)|"(confirm|waiting|drop)"/);
   });
 
   test("看不懂的數字、多出來的欄位：在連接器就擋下來", async () => {
