@@ -1,0 +1,283 @@
+{
+ "rows": [
+  {
+   "id": "qld_vol",
+   "name": "QLD 波動度版",
+   "kind": "paper",
+   "status": "paper",
+   "recovery": false,
+   "proposed_status": null,
+   "proposal": null,
+   "window": {
+    "start": "2026-12-18",
+    "end": "2027-06-17",
+    "trading_days_done": 4,
+    "trading_days_left": 119
+   },
+   "data_through": "2026-12-24",
+   "ledger": "replay",
+   "live_run": {
+    "L0": null,
+    "live_days": 0,
+    "backfilled_days": 0,
+    "ratio": null,
+    "streak": 0,
+    "met": false
+   },
+   "e9": {
+    "state": "pending",
+    "reason": "",
+    "progress": [
+     {
+      "id": "C1",
+      "value": 4,
+      "limit": 123
+     }
+    ],
+    "final": false,
+    "failed": []
+   },
+   "e10": {
+    "state": "ok",
+    "checks": [
+     {
+      "id": "dd",
+      "value": 0.0,
+      "limit": -0.5134464129371479,
+      "impossible": false
+     },
+     {
+      "id": "pf12",
+      "value": null,
+      "n": 0,
+      "min_trades": 5
+     },
+     {
+      "id": "lag_a",
+      "items": [
+       {
+        "bench": "QQQ",
+        "streak": 0,
+        "value": 0.0
+       }
+      ]
+     },
+     {
+      "id": "lag_b",
+      "items": [
+       {
+        "bench": "QQQ",
+        "value": null
+       }
+      ]
+     }
+    ],
+    "first_trigger": null,
+    "triggers": []
+   },
+   "c2": {
+    "same_ledger": true,
+    "two_versions": false
+   },
+   "oc": {
+    "pass_if_edge": 0.5791666666666667,
+    "pass_if_no_edge": 0.3541666666666667,
+    "e10_false_kill": 0.0875
+   },
+   "execution": {
+    "state": null,
+    "fills": 0,
+    "verified": 0,
+    "mean_d": null,
+    "mean_abs_d": null,
+    "odd_lot_unverified": 0,
+    "skipped": {}
+   },
+   "issues": [],
+   "backfilled_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23"
+   ],
+   "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+   "disclosure": {
+    "show": true,
+    "d1_extended": true,
+    "d8_signed": true
+   },
+   "live_streak_need": 60,
+   "n_closed": 0,
+   "c3_limit": null,
+   "pace_note": "",
+   "window_months": 6,
+   "pf_window_months": 12,
+   "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+   },
+   "needs_user": false,
+   "plain": "QLD 波動度版（模擬，不是真錢）：12/18 起跑，跑了 4 個交易日，還有 119 天到 6/17。退場條件：退場條件目前都沒碰到。期滿才判定。\nQLD 版不看交易次數；能不能過，取決於報酬檢查和『模擬成交價對不對』，後者要有第二家美股開盤價資料，找不到的話最多只能『無法判定』。\n就算策略真的跟回測一樣好，通過機會約 58%；完全沒優勢也有約 35% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "provisional": false,
+   "provisional_trigger": false
+  },
+  {
+   "id": "qqq_200ma",
+   "name": "QQQ 200 日線",
+   "kind": "live",
+   "status": "live",
+   "recovery": false,
+   "proposed_status": null,
+   "proposal": null,
+   "window": {
+    "start": "2026-12-18",
+    "end": "2027-06-17",
+    "trading_days_done": 4,
+    "trading_days_left": 119
+   },
+   "data_through": "2026-12-24",
+   "ledger": "replay",
+   "live_run": {
+    "L0": null,
+    "live_days": 0,
+    "backfilled_days": 0,
+    "ratio": null,
+    "streak": 0,
+    "met": false
+   },
+   "e9": {
+    "state": "pending",
+    "reason": "",
+    "progress": [
+     {
+      "id": "C1",
+      "value": 4,
+      "limit": 123
+     }
+    ],
+    "final": false,
+    "failed": []
+   },
+   "e10": {
+    "state": "ok",
+    "checks": [
+     {
+      "id": "dd",
+      "value": 0.0,
+      "limit": null,
+      "impossible": null
+     },
+     {
+      "id": "pf12",
+      "value": null,
+      "n": 0,
+      "min_trades": 5
+     },
+     {
+      "id": "lag_a",
+      "items": [
+       {
+        "bench": "QQQ",
+        "streak": 0,
+        "value": 0.0
+       }
+      ]
+     },
+     {
+      "id": "lag_b",
+      "items": [
+       {
+        "bench": "QQQ",
+        "value": null
+       }
+      ]
+     }
+    ],
+    "first_trigger": null,
+    "triggers": []
+   },
+   "c2": {
+    "same_ledger": true,
+    "two_versions": false
+   },
+   "oc": {
+    "pass_if_edge": null,
+    "pass_if_no_edge": null,
+    "e10_false_kill": null
+   },
+   "execution": {
+    "state": null,
+    "fills": 0,
+    "verified": 0,
+    "mean_d": null,
+    "mean_abs_d": null,
+    "odd_lot_unverified": 0,
+    "skipped": {}
+   },
+   "issues": [],
+   "backfilled_dates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23"
+   ],
+   "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+   "disclosure": {
+    "show": false,
+    "d1_extended": true,
+    "d8_signed": true
+   },
+   "live_streak_need": 60,
+   "n_closed": 0,
+   "c3_limit": null,
+   "pace_note": "",
+   "window_months": 6,
+   "pf_window_months": 12,
+   "thresholds": {
+    "c3_min_trades": 30,
+    "c5_min_pf": 1.1,
+    "c6_mult": 0.5,
+    "c6_rule": "u1_ratio",
+    "c4_tol": 0.001,
+    "c4_rule": "d12",
+    "c4_ci_level": 0.9,
+    "dd_mult": 1.5,
+    "pf_min": 1.0,
+    "min_trades": 5,
+    "pf_window_months": 12,
+    "lag_pp": 0.15,
+    "lag_months": 6,
+    "roll_months": 6,
+    "live_ratio": 0.95,
+    "live_streak": 60,
+    "undetermined_grace_days": 20
+   },
+   "needs_user": false,
+   "plain": "QQQ 200 日線（模擬，不是真錢）：12/18 起跑，跑了 4 個交易日，還有 119 天到 6/17。退場條件：退場條件目前都沒碰到。期滿才判定。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "provisional": false,
+   "provisional_trigger": false
+  }
+ ],
+ "registration_sha": "a773226730a25ee3e4770d5b0fa267e4dcb3745a897823eb68cf1d4684d588de",
+ "markets": {
+  "us": {
+   "through": "2026-12-24",
+   "formal_through": "2026-12-24",
+   "checked_at": "2026-12-28T16:03:53+08:00",
+   "notes": []
+  }
+ }
+}
