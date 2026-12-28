@@ -148,11 +148,20 @@ def compute(a) -> int:
             **{f"us:{k}": v for k, v in fd.ledger_shas(uled[uwins[-1]]).items()}}
     dist["ref_ledger"] = {"windows": {"tw": list(wins[-1]), "us": list(uwins[-1])}, "ledgers": shas,
                           "sha256": fd.combined_sha(shas)}
+    # 兩條「網站每天照算」的規則，落後條件 (b) 要看 T0 以前 6 個月底：從最早的起點一路跑到 T0 的淨值，留最後 8 個月（T0＝1）
+    whole_us = uled[(US_FIRST, cut["us"])]
+    dist["history"] = {i: {k: tail(x[k]) for k in (i, b)} for i, x, b in (("etf", led[full], "bench:0050"),
+                                                                       ("qqq_200ma", whole_us, "bench:QQQ"))}
     dist["check_windows"] = {"/".join(w): fd.ledger_shas(led[w]) for w in (wins[0], wins[len(wins) // 2], wins[-1])}
     (out / DIST.name).write_bytes(dump(dist))
     (out / OC.name).write_bytes(dump(oc))
     say(f"寫好：dist {fw._sha((out / DIST.name).read_bytes())}、oc {fw._sha((out / OC.name).read_bytes())}（{time.time() - t0:.0f} 秒）")
     return 0
+
+
+def tail(ledger, since: str = "2026-05-01") -> dict[str, float]:
+    x = ledger.equity()
+    return {d: float(v) for d, v in (x / float(x.iloc[-1])).items() if d >= since}
 
 
 def env() -> dict:
