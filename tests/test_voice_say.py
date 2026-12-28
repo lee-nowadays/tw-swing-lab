@@ -61,7 +61,7 @@ def test_not_heard_changes_nothing(s):  # noqa: F811
     first = say(s, SAID)
     was = world()
     assert "還缺成交價" in say(s, "買了 9991 一百股", 422)
-    assert "網站找不到「測試丁」" in say(s, "買了測試丁一百股八十九塊", 422)
+    assert "網站找不到「查無丁」" in say(s, "買了查無丁一百股八十九塊", 422)
     assert "持倉裡沒有" in say(s, "1月5號賣了9992一百股一百塊", 422)
     assert "作廢" not in str(s.waiting()) and s.waiting()["id"] == first["id"]  # 沒聽懂的不會把前一份弄丟
     assert world() == was
@@ -179,7 +179,7 @@ def test_pick_a_bank_with_other_things(s):  # noqa: F811
 
 def test_same_bank_twice_in_one_breath(s):  # noqa: F811
     """每一筆各說一次「甲銀行」：依序算，復原也倒著一筆一筆還。"""
-    s.hold("9991", 300, 80)
+    s.hold("9991", 300, 80, "2025-06-02")  # 跟這次不同天：同一天的話，最近買進日復原時故意留著（undo_last_buy）
     bank(s, ("甲銀行", 50000))
     was = world()
     rid = say(s, "1月5號買了9991一百股一百塊從甲銀行扣，買了9992一百股一百塊從甲銀行扣，甲銀行存五千")["id"]
