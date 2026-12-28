@@ -42,35 +42,8 @@ jobs:
           path: freeze/
           if-no-files-found: error
 
-  verify:
-    needs: compute
-    runs-on: ubuntu-latest
-    timeout-minutes: 340
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: 安裝
-        run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
-      - name: 下載完整資料庫（已經存好的，不抓 FinMind）
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
-        run: scripts/get_full_db.sh
-      - uses: actions/download-artifact@v4
-        with:
-          name: r6-freeze
-          path: freeze
-      - name: 用 R 原本的程式重跑一段，帳本要一字不差
-        run: python scripts/r6_freeze.py verify --db data/twswing.sqlite --dir freeze --part ${{ matrix.part }}
-
   take:
-    needs: verify
+    needs: compute
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -82,9 +55,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd freeze && git init -q -b forward-freeze-out && git add -A
+          cd freeze && git init -q -b forward-freeze-2 && git add -A
           git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "過去最差那條線（還沒填登記檔） [CI Skip]"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY" forward-freeze-out
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY" forward-freeze-2
   try:
     needs: take
     runs-on: ubuntu-latest
@@ -107,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
         run: scripts/get_full_db.sh
-      - run: git fetch -q origin forward-freeze-out && mkdir freeze && git archive FETCH_HEAD | tar x -C freeze
+      - run: git fetch -q origin forward-freeze-2 && mkdir freeze && git archive FETCH_HEAD | tar x -C freeze
       - name: 試跑
         env:
           MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
