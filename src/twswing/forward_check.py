@@ -253,12 +253,16 @@ def skipped_count(ledger, part: str | None) -> dict[str, int]:
     return out
 
 
-def oc_of(oc: Mapping | None, exp_id: str) -> dict:
+def oc_of(oc: Mapping | None, exp_id: str, linked_to: str | None = None) -> dict:
     """作業特性（期初揭露用，退場條件照真的判法算的那張表）：真的有用時過的機會、沒用時過的機會、有用卻碰到退場條件的機會。"""
     w = (((oc or {}).get("experiments") or {}).get(exp_id) or {}).get("full_rule")
     if not w:
         return {"pass_if_edge": None, "pass_if_no_edge": None, "e10_false_kill": None}
-    return {"pass_if_edge": w["h1"]["pass_rate"], "pass_if_no_edge": w["h0"]["pass_rate"], "e10_false_kill": w["h1"]["e10"]["pf12"]}
+    out = {"pass_if_edge": w["h1"]["pass_rate"], "pass_if_no_edge": w["h0"]["pass_rate"], "e10_false_kill": w["h1"]["e10"]["pf12"]}
+    if linked_to:  # 連動的那個沒過，它也不會過：機會不會比那個高
+        up = oc_of(oc, linked_to)
+        out.update({k: min(out[k], up[k]) for k in ("pass_if_edge", "pass_if_no_edge") if up[k] is not None})
+    return out
 
 
 def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_bytes: bytes, oc: Mapping | None,
@@ -349,7 +353,7 @@ def run_market(market: str, *, reg: Mapping, reg_sha: str, dist: Mapping, dist_b
             if c2.state == "two_versions" and not any(e["kind"] == "code_change" and e["strategy"] == i for e in all_events):
                 extra.append({"kind": "code_change", "trigger_date": through, "values": {"lock": "r_lock"}})
         meta = {"id": i, "name": display_name(i), "kind": exp["kind"], "status": statuses[i], "window": win,
-                "asof": min(through, win.end), "data_through": through, "registration_sha": reg_sha, "oc": oc_of(oc, i),
+                "asof": min(through, win.end), "data_through": through, "registration_sha": reg_sha, "oc": oc_of(oc, i, exp.get("linked_to")),
                 "issues": issues, "backfilled_dates": [d for d in bf if d <= win.end], "c2": c2,
                 "live_streak_need": reg["thresholds"]["live_streak"],
                 "n_closed": fw.n_closed(trades), "c3_limit": None if exp["e9_type"] == "etf" else reg["thresholds"]["c3_min_trades"],

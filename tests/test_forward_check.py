@@ -243,6 +243,13 @@ def test_after_limit_never_passes():
     assert fc.after_limit(bad, cal, win, 20, "2027-07-30") is bad
 
 
+def test_linked_experiment_is_not_easier_than_the_one_it_needs():
+    t = lambda a, b: {"full_rule": {"h1": {"pass_rate": a, "e10": {"pf12": 0.7}}, "h0": {"pass_rate": b}}}  # noqa: E731
+    oc = {"experiments": {"breakout": t(0.08, 0.01), "core_satellite": t(0.12, 0.03)}}
+    assert fc.oc_of(oc, "core_satellite", "breakout") == {"pass_if_edge": 0.08, "pass_if_no_edge": 0.01, "e10_false_kill": 0.7}
+    assert fc.oc_of({}, "breakout")["pass_if_edge"] is None
+
+
 def test_full_rule_counts_positions_still_held(reg, market):
     """「有多難過」那張表：月底還抱著的部位要照收盤算進去，和每天檢查用的 rolling_pf 一樣。"""
     px, acts, stocks, dates = market
