@@ -26,7 +26,7 @@ def step(name, title):
 
 def test_typed_inputs_come_from_env():
     found = [(f.name, s.get("name")) for f in sorted(FLOWS.glob("*.yml")) for job in load(f.name)["jobs"].values()
-             for s in job["steps"] if any(x in str(s.get("run", "")) for x in TYPED)]
+             for s in job.get("steps", []) if any(x in str(s.get("run", "")) for x in TYPED)]
     assert found == []
 
 
