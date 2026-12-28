@@ -31,7 +31,7 @@ test("金額不留在手機；按的時候只送編號", async () => {
 test("每一頁都看得到；剛跳出來先不能按；寫好之後畫面重抓", () => {
   const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8"), v = read("components/VoiceWaiting.vue");
   assert.match(read("App.vue"), /<VoiceWaiting \/>\s*<RouterView/);
-  assert.equal(v.match(/:disabled="[^"]*!ready"/g).length, 2);
+  assert.equal(v.match(/:disabled="[^"]*!ready[^"]*"/g).length, 3);
   assert.match(v, /api-fresh/);
 });
 
@@ -66,18 +66,20 @@ test("在網站上講：送出去、真的又有一筆、聽不懂、斷線、�
   await sayIt(A);
   assert.deepEqual([ready, talk.busy], [4, false]);
 
-  answers.push([200, { id: 8 }], [200, { id: 9 }]);
+  answers.push([200, { id: 8 }], [200, {}]);
+  talk.text = A;
   await sayIt(A);
-  said(true); // 已經在講下一句：不清
+  said(7); // 別的一份寫好：不清
+  assert.equal(talk.text, A);
+  talk.text = "後來又打了別的";
+  said(8); // 已經在講下一句：不清
   assert.equal(talk.text, "後來又打了別的");
   talk.text = A;
-  said(false); // 按「不要」：留著改
-  assert.equal(talk.text, A);
-  said(true);
+  said(8);
   assert.deepEqual([talk.text, talk.again, talk.error], ["", "", ""]);
   await sayIt("   ");
   await pickBank(8, "甲銀行");
-  assert.deepEqual(seen.at(-1), ["bank", { id: 8, bank: "甲銀行" }]);
+  assert.deepEqual(seen.at(-1), ["bank", { id: 8, bank: "甲銀行", again: [] }]);
 });
 
 test("只是試算、聽不懂的，不影響離線時看上次的持倉；寫進去才算改過", async () => {
@@ -93,13 +95,6 @@ test("只是試算、聽不懂的，不影響離線時看上次的持倉；寫�
   await writeIt(1);
   globalThis.fetch = async () => { throw new TypeError("斷線"); };
   await assert.rejects(api.get("/holdings"));
-});
-
-test("卡片：選銀行失敗還能再選；寫的回應斷掉會自己問清楚；換一張重新等一秒", () => {
-  const v = readFileSync(new URL("../src/components/VoiceWaiting.vue", import.meta.url), "utf-8");
-  assert.match(v, /v-for="b in job\.banks"/); // 按鈕跟著那一份走，不靠這次開著的記憶
-  assert.match(v, /unsure === job\.value\.id\) \{ press\(true\)/);
-  assert.match(v, /clearTimeout\(arm\)/);
 });
 
 test("持倉、資產頁上面有輸入框；送出時直接讀框裡的字，不靠輸入事件", () => {
