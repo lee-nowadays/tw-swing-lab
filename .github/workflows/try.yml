@@ -5,8 +5,44 @@ on:
 permissions:
   contents: write
   actions: read
+env:
+  FREEZE_RUN: "52206176463"
 jobs:
+  take:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -e ".[us]" numpy==2.5.5 pandas==3.1.2
+      - uses: actions/download-artifact@v4
+        with:
+          name: r6-freeze
+          path: freeze
+          run-id: ${{ env.FREEZE_RUN }}
+          github-token: ${{ github.token }}
+      - name: T0 以前的淨值只留月底，其他不動
+        run: |
+          python - <<'P'
+          import json, sys
+          sys.path.insert(0, "scripts")
+          import r6_freeze as z
+          p = "freeze/r6_forward_dist.json"
+          d = json.load(open(p))
+          d["history"] = {i: {k: z.month_ends_only(h) for k, h in v.items()} for i, v in d["history"].items()}
+          open(p, "wb").write(z.dump(d))
+          P
+          sha256sum freeze/*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd freeze && git init -q -b forward-freeze-out && git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "過去最差那條線（還沒填登記檔） [CI Skip]"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/$GITHUB_REPOSITORY" forward-freeze-out
   try:
+    needs: take
     runs-on: ubuntu-latest
     timeout-minutes: 340
     strategy:
@@ -26,20 +62,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
-        run: scripts/get_full_db.sh && ls -la data/*.sqlite
-      - name: 先用代替的「過去最差那條線」（只看流程跑不跑得完；真的算好再換）
-        run: |
-          mkdir -p freeze && python - <<'P'
-          import json
-          r = json.load(open("config/r6_forward_registration.json"))
-          ex = {i: {"p10": {"R": -0.3, "excess": {b: -0.3 for b in e["benchmarks"]}}, "mdd_bt": -0.4} for i, e in r["experiments"].items()}
-          json.dump({"calendar": {}, "experiments": ex}, open("freeze/r6_forward_dist.json", "w"))
-          json.dump({"experiments": {}}, open("freeze/r6_forward_oc.json", "w"))
-          P
+        run: scripts/get_full_db.sh
+      - run: git fetch -q origin forward-freeze-out && mkdir freeze && git archive FETCH_HEAD | tar x -C freeze
       - name: 試跑
         env:
           MARKET_KEY: ${{ secrets.DB_ZIP_PASSWORD }}
-        run: python scripts/r6_rehearse.py --market ${{ matrix.market }} --db data/twswing.sqlite --freeze freeze --out out --workers 4
-      - name: 結果有幾筆、存了什麼（不印內容）
+        run: python scripts/r6_rehearse.py --market ${{ matrix.market }} --freeze freeze --out out --workers 4 $([ "${{ matrix.market }}" = tw ] && echo --db data/twswing.sqlite)
+      - name: 存了什麼（不印內容）
         if: always()
         run: find out -type f -printf '%p %s\n' | sort | head -80
