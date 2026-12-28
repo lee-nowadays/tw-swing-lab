@@ -1,0 +1,31 @@
+name: 試語音輸入框（暫時，假資料）
+on:
+  push:
+    branches: [try/site-voice]
+permissions:
+  contents: write
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: sqlite:///data/try.sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q -e ".[web,us,dev]" playwright
+      - run: cd frontend && npm ci --no-audit --no-fund
+      - run: python tryout/seed.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null && playwright install --with-deps webkit > /dev/null
+      - run: |
+          (python -m uvicorn twswing.web.api:app --port 8000 > /tmp/api.log 2>&1 &)
+          (cd frontend && npx vite --port 5173 --host 127.0.0.1 > /tmp/web.log 2>&1 &)
+          for i in $(seq 40); do curl -sf http://127.0.0.1:5173/api/holdings > /dev/null && break; sleep 1; done
+          python tryout/walk.py; tail -20 /tmp/api.log
+      - if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=try -c user.email=try@users.noreply.github.com commit -qm "語音輸入框截圖（假資料，暫時）"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/try/site-voice-out
