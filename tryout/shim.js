@@ -18,6 +18,11 @@
   if (flags.includes("stop")) D["/holdings"].d[0].stop = D["/holdings"].d[0].close + 3; // 截圖用
   if (flags.includes("stale")) { D["/today"].d.stale = true; D["/today"].d.expected = "2026-12-29"; D["/freshness"].d.expected = "2026-12-29"; D["/freshness"].d.stale = true; } // 截圖用
   if (flags.includes("ok")) { D["/holdings"].d = D["/holdings"].d.filter((h) => h.stock_id !== "00631L"); D["/money"].d.loans = []; } // 截圖用
+  if (flags.includes("etf")) { // 截圖用：只有 ETF，成分是編的
+    D["/holdings"].d = D["/holdings"].d.filter((h) => /^00/.test(h.stock_id));
+    const w = [.42, .06, .05, .04, .03, ...Array(45).fill(.4 / 45)], holdings = w.map((x, i) => ({ id: String(1201 + i), name: `假公司${i + 1}`, w: x }));
+    D["/etf-lookthrough"].d = { at: "2026-12-28T11:00:00+00:00", date: "2026-12-28", method: "estimate_market_cap", top_n: 50, etfs: { "0050": { leverage: 1, holdings }, "00631L": { leverage: 2, holdings } } };
+  }
   window.fetch = async (u, o = {}) => {
     const s = typeof u === "string" ? u : u.url || String(u);
     if (!s.startsWith("/api")) return real(u, o);

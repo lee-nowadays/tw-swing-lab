@@ -449,5 +449,12 @@
 "tw",
 "/today",
 "const Z=(n)=>new Promise(r=>setTimeout(r,n));[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='5 萬').click();await Z(500)"
+],
+[
+"exposure-etf",
+"tw",
+"/exposure",
+"",
+"etf"
 ]
 ]
