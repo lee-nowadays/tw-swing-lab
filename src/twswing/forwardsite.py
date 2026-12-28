@@ -189,7 +189,7 @@ def file_rows(status_file) -> dict[str, dict]:
 # 期滿沒過、無法判定的每一條，說成他看得懂的一句（{b}＝比較對象）；和 forward.e9_verdict 的檢查代號對應
 BENCH_NAMES = {"0050": "一直拿 0050", "QQQ": "一直拿 QQQ", "comp": "七成 ETF 換檔規則＋三成 0050"}
 FAILED = {
-    "C1": "有交易日沒算到", "C3": "完整交易不到 30 筆", "C4": "模擬的成交價跟另一家對不上",
+    "C1": "有交易日沒算到", "C4": "模擬的成交價跟另一家對不上",
     "C5": "賺的沒有比賠的多一成", "C6": "年報酬不到{b} 的一半", "C7": "比過去最差的那一成還差",
     "C8": "跟{b} 比，差得比過去最差的那一成還多", "C9": "中途碰到退場條件", "C10": "網站帳戶沒照規則下單", "C11": "有資料問題沒解決",
 }
@@ -246,8 +246,9 @@ def _lines(row: dict, state: str) -> list[str]:
     """狀態底下那一兩列：碰到哪一條、哪一條沒過、為什麼判不了。只寫是哪一條，不寫數字多少。"""
     out = _hit_lines(row)
     e9 = row.get("e9") or {}
-    if state == "fail":
-        out += [_failed_text(k) for k in e9.get("failed") or [] if not (k == "C9" and out)]
+    if state == "fail":  # 交易不到 30 筆那條，上面「出場幾筆」已經看得到
+        shown = {"C3"} | ({"C9"} if out else set())
+        out += [_failed_text(k) for k in e9.get("failed") or [] if k not in shown]
     if state == "undetermined":
         ex = row.get("execution") or {}
         out.append(f"{ex['fills']} 筆成交只有 {ex['verified']} 筆核對到另一家的開盤價" if ex.get("state") == "unverified"
