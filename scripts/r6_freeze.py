@@ -144,13 +144,12 @@ def compute(a) -> int:
     oc = {"note": "作業特性（spec-v3 3.2）：策略真的有用、完全沒用時各有多少機會過。只揭露，不改門檻。", "experiments": {}}
     closes = fd.closes_of(tw.prices)
     uclose = {t: f["close"].astype(float) for t, f in frames.items()}
-    for i, results, whole, c, days in (
-            *((i, [fd.window_result(i, led[w], reg, closes) for w in wins], fd.window_result(i, led[full], reg, closes), cal, n)
-              for i in ("breakout", "core_satellite")),
-            ("qld_vol", [fd.window_result("qld_vol", uled[w], reg, uclose) for w in uwins],
-             fd.window_result("qld_vol", uled[(US_FIRST, cut["us"])], reg, uclose), ucal, m)):
+    for i, books, whole, cl, c, days in (*((i, [led[w] for w in wins], led[full], closes, cal, n) for i in ("breakout", "core_satellite")),
+                                         ("qld_vol", [uled[w] for w in uwins], uled[(US_FIRST, cut["us"])], uclose, ucal, m)):
+        results, whole = [fd.window_result(i, x, reg, cl) for x in books], fd.window_result(i, whole, reg, cl)
         dist["experiments"][i], df = fd.distribution(i, results, reg, c, days)
         oc["experiments"][i] = fd.operating(i, results, df, whole, dist["experiments"][i], reg, c)
+        oc["experiments"][i]["full_rule"] = fd.full_rule(i, books, results, dist["experiments"][i], reg, cl, c, oc["experiments"][i]["c0"])
         say(f"{i} 算好（{time.time() - t0:.0f} 秒）")
     oc["experiments"]["etf"] = {"lag_history": fd.etf_lag_history(led[full], reg, cal)}
     shas = {**{f"tw:{k}": v for k, v in fd.ledger_shas(led[wins[-1]]).items()},

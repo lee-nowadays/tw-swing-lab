@@ -243,6 +243,22 @@ def test_after_limit_never_passes():
     assert fc.after_limit(bad, cal, win, 20, "2027-07-30") is bad
 
 
+def test_full_rule_counts_positions_still_held(reg, market):
+    """「有多難過」那張表：月底還抱著的部位要照收盤算進去，和每天檢查用的 rolling_pf 一樣。"""
+    px, acts, stocks, dates = market
+    s, e = dates[-60], dates[-10]
+    led = fd.run_tw_windows(reg, fr.TwData(px, acts, "2026-12-16", stocks=stocks), [(s, e)], workers=2)[(s, e)]
+    cl, r = fd.closes_of(px), fd.window_result("breakout", led, reg, fd.closes_of(px))
+    d = {"p10": {"R": -0.9, "excess": {"0050": -0.9}}, "mdd_bt": -0.8}
+    got = fd.full_rule("breakout", [led], [r], d, reg, cl, dates, 0.0)
+    th, mes = reg["thresholds"], fw.month_ends(dates)
+    ms = [m for m in mes if s < m <= e]
+    marks = fi.marks_for(cl, [f["sid"] for f in led["breakout"].fills], [s, e, *ms])
+    want = any(fw.rolling_pf(led["breakout"].fills, fi.dividends(led["breakout"].actions), marks, m, s, th["pf_window_months"],
+                             th["min_trades"], th["pf_min"], mes, fi.exit_cost_for(reg["experiments"]["breakout"])).triggered for m in ms)
+    assert got["h1"]["e10"]["pf12"] == float(want) and got["h1"] == got["h0"]
+
+
 def test_data_shas_take_missing_values(market):
     px, acts, stocks, _ = market
     st = stocks.assign(delisted_on=[None] * (len(stocks) - 1) + ["2026-11-02"], market="twse", industry="x")
