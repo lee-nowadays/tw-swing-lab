@@ -11,14 +11,15 @@ const traded = [];
 export const onTrade = (fn) => traded.push(fn);
 
 // 回傳 { data, at }：at 有值＝service worker 連不上、拿上次存的來頂（x-offline），at 是那份的時間
-async function request(method, path, body) {
-  if (method !== "GET") touched[root(path)] = Date.now();
+async function request(method, path, body, ms) {
+  if (method !== "GET" && !/^\/voice\/(?!confirm)/.test(path)) touched[root(path)] = Date.now();
   let resp;
   try {
     resp = await fetch(`/api${path}`, {
       method,
       headers: body ? { "content-type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
+      signal: ms ? AbortSignal.timeout(ms) : undefined,
     });
   } catch { throw fail(NO_NET, 0, true); }
   if (resp.status === 401 && (resp.headers.get("content-type") || "").includes("json")) {
@@ -131,7 +132,7 @@ export const api = {
   get: (p) => getCached(p),
   // 只要網站上現在的，不拿存過的頂（設定要先讀再存，讀到舊的會蓋掉別台改的）
   getNow: (p) => request("GET", p).then((r) => { if (r.at) throw fail(NO_NET, 0, true); return r.data; }),
-  post: (p, b) => request("POST", p, b).then((r) => r.data),
+  post: (p, b, ms) => request("POST", p, b, ms).then((r) => r.data), // ms：最多等多久（後端醒來要 30～60 秒）
   put: (p, b) => request("PUT", p, b).then((r) => r.data),
   del: (p) => request("DELETE", p).then((r) => r.data),
 };

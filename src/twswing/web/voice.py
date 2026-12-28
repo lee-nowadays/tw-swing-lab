@@ -1,4 +1,5 @@
-"""用講的記一筆（使用者 12/26）：Claude 連接器把你講的話變成一份「準備好的紀錄」，你在網站上按了才寫進持倉或資產頁。
+"""用講的記一筆（使用者 12/26）：把你講的話變成一份「準備好的紀錄」，你在網站上按了才寫進持倉或資產頁。
+講的地方有兩個：Claude（連接器，/prepare）和網站自己的輸入框（12/28，/say，用 hear.py 的固定規則聽懂，不用 AI）。之後的試算、按、復原都是同一套。
 
 - 分兩步：prepare 只試算，回「原本多少、會變成多少」；寫進去要你自己在網站上按「寫進去」（App.vue 的 VoiceWaiting）。
   連接器沒有「確認」這個工具：Claude 被網頁、新聞裡的字騙到時，最多只能多準備一份，寫不進去（獨立檢查 12/26）。
@@ -25,12 +26,13 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import JSON, Column, Float, Integer, Table, Text, delete, func, select, update
 
-from twswing.web import db, ledger, money, push, us_pages
+from twswing.web import db, hear, ledger, money, push, us_pages
 from twswing.web.trading_calendar import TAIPEI, tw_open
 
 CODE_MINUTES = 15
 KEEP_DAYS = 90
-MAX_A_DAY = 40  # 一天最多準備幾次（復原另外算）：正常用不到，擋的是有東西一直亂叫、手機一直響
+LOCK = 0x766F6963  # Postgres 的鎖號（voic）
+MAX_A_DAY = 40  # Claude 一天最多準備幾次（復原另外算，在網站上自己講的不算）：正常用不到，擋的是有東西一直亂叫、手機一直響
 
 voice_changes = Table(
     "voice_changes", db.metadata,
@@ -592,12 +594,13 @@ def find_bank(rows: list[dict], c: Change) -> int | None:
     rows = [(i, r) for i, r in enumerate(rows) if c.kind == "loan" or c.ccy is None or r["ccy"] == c.ccy]
     same = [(i, r) for i, r in rows if bank_key(r["bank"]) == q]
     like = [(i, r) for i, r in rows if q in bank_key(r["bank"])]
+    exact = [(i, r) for i, r in same if flat(r["bank"]) == flat(c.bank)]  # 「甲」和「甲銀行」是兩家：一字不差的先
     show = lambda xs: "、".join(dict.fromkeys(r["bank"] + ("（美元）" if r.get("ccy") == "USD" else "") for _, r in xs))  # noqa: E731
     if c.new:
         if same:
             raise bad(f"「{show(same)}」的{what}已經有了，不用新增，直接說改成多少")
         return None
-    hit = same or like
+    hit = exact if len(exact) == 1 else same or like
     if len(hit) == 1:
         return hit[0][0]
     if hit:
@@ -943,13 +946,15 @@ def ask_cash(conn, changes: list[dict], shown: list[dict], left: list[str], area
                           "用增減（delta）記。台股買賣完兩個交易日後銀行才扣款、入帳，現在就先記，淨資產才對；這兩天會跟銀行的餘額不一樣，跟他說一聲"}
 
 
-def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
-    e, now = site().engine(), time.time()
+def prepare(job: dict, areas: list[str], later: BackgroundTasks | None, notes: list[tuple[int, str]] = (), instead: int | None = None) -> dict:
+    """later＝None：在網站上自己講的，人就在畫面前，不推播、不算次數。notes：聽的時候就要一起說的（第幾項, 要說的話）。
+    instead：這一份就是接著改那一份的（選了銀行），不用說那份作廢了。"""
+    e, now, here = site().engine(), time.time(), later is None
     v = voice_changes.c
     with e.begin() as conn:
         conn.execute(delete(voice_changes).where(too_old()))
         # 復原另外算：記到用完次數時，還是要能復原
-        if sum(("undo" in x) == ("undo" in job) for x in conn.execute(select(v.job).where(v.at > now - 86400)).scalars()) >= MAX_A_DAY:
+        if not here and sum("site" not in x and ("undo" in x) == ("undo" in job) for x in conn.execute(select(v.job).where(v.at > now - 86400)).scalars()) >= MAX_A_DAY:
             raise bad("一天之內準備太多次了，先到網站上記", 429)
     with e.connect() as conn:
         tx = conn.begin()
@@ -959,12 +964,21 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks) -> dict:
             tx.rollback()  # 只是試算，什麼都不留
         cash = ask_cash(conn, job["changes"], shown, snap["left"], areas) if snap else None
     allow(shown, areas)
+    for n, text in notes:
+        if text not in shown[n]["warnings"]:
+            shown[n]["warnings"].append(text)
+    if here:
+        job = {**job, "site": True}
     with e.begin() as conn:
-        was = conn.execute(select(v.id, v.at).where(v.status == "pending").with_for_update()).all()
+        if e.dialect.name == "postgresql":  # 兩份同時準備：排隊，後到的把先到的作廢，不會兩份都在等
+            conn.execute(select(func.pg_advisory_xact_lock(LOCK)))
+        was = conn.execute(select(v.id, v.at, v.shown).where(v.status == "pending").with_for_update()).all()
+        if here and (lost := [x["brief"] for w in was if fresh(w.at) and w.id != instead for x in w.shown]):  # 他可能以為兩份都會寫
+            shown[0]["warnings"].append(f"前一份還沒按，不會寫：{'；'.join(lost)}")
         conn.execute(update(voice_changes).where(v.id.in_([x.id for x in was])).values(status="old"))
         rid = conn.execute(voice_changes.insert().values(at=now, status="pending", job=job, shown=shown)).inserted_primary_key[0]
     try:
-        phone = bool(push.subs(e))
+        phone = not here and bool(push.subs(e))
     except Exception:  # noqa: BLE001 讀不到通知設定，不影響準備好的這份
         phone = False
     if phone:
@@ -1039,7 +1053,7 @@ def waiting():
         r = conn.execute(select(voice_changes).where(v.status == "pending").order_by(v.id.desc()).limit(1)).mappings().first()
     if r is None or not fresh(r["at"]):
         return {"waiting": None}
-    return {"waiting": {"id": r["id"], "seconds": round(CODE_MINUTES * 60 - (time.time() - r["at"])), "undo": "undo" in r["job"], "changes": out(r["shown"])}}
+    return {"waiting": {"id": r["id"], "seconds": round(CODE_MINUTES * 60 - (time.time() - r["at"])), "undo": "undo" in r["job"], "changes": out(r["shown"]), **ask_bank(r["job"])}}
 
 
 @router.post("/confirm")
@@ -1058,15 +1072,141 @@ def confirm(body: PressIn):
         _, shown, snap = run(conn, r["job"])
         seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized", "asking")} for x in rows]  # noqa: E731
         if seen(shown) != seen(r["shown"]):
-            raise bad("準備好之後，網站上的數字又變了，這次沒有寫。跟 Claude 再說一次", 409)
+            raise bad("準備好之後，網站上的數字又變了，這次沒有寫。再說一次", 409)
         conn.execute(update(voice_changes).where(v.id == r["id"]).values(status="done", done_at=time.time(), snap=snap))
     return {"saved": True, "id": r["id"], "changes": out(r["shown"])}
 
 
 @router.post("/drop")
 def drop(body: PressIn):
-    """按「不要」。已經寫進去的不受影響。"""
+    """按「不要」。已經寫進去的不受影響，saved 說清楚（剛才按了「寫進去」、回應斷在半路，再按「不要」的時候）。"""
     v = voice_changes.c
     with site().engine().begin() as conn:
         n = conn.execute(update(voice_changes).where(v.id == body.id, v.status == "pending").values(status="no")).rowcount
-    return {"dropped": bool(n)}
+        now = conn.execute(select(v.status).where(v.id == body.id)).scalar()
+    return {"dropped": bool(n), "saved": now == "done"}
+
+
+# ---------- 在網站上自己講（使用者 12/28） ----------
+
+class SayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(max_length=300)
+    again: list[int] = Field(default=[], max_length=10)  # 說可能記過了，他按「真的又有一筆」的是第幾項（0 起算）
+
+
+class BankIn(BaseModel):
+    id: int
+    bank: str = Field(min_length=1, max_length=20)
+    again: list[int] = Field(default=[], max_length=11)
+
+
+def world(conn) -> hear.World:
+    """現在認得的名字：全部的股票、手上的、資產頁的銀行、自選股的組。"""
+    names: dict[str, str] = {}
+    codes = set(conn.execute(select(db.us_series.c.stock_id)).scalars())
+    for t in (db.stocks, db.us_symbols):
+        for sid, name in conn.execute(select(t.c.stock_id, t.c.name)):
+            codes.add(sid)
+            if name and (k := hear.flat(name)) != sid:
+                names[k] = "" if k in names else sid  # 台股、美股同名的：認得是股票，哪一檔由 find_stock 問
+    saved = money.saved(Tx(conn))
+    return hear.World(today=date.fromisoformat(today()), names=names, codes=codes, held={r["stock_id"]: r["shares"] for r in held(conn, lock=False)},
+                      banks=list(dict.fromkeys(r["bank"] for f in ("cash", "loans") for r in saved[f] or [])),
+                      lists=[x["name"] for x in site().read_lists(Tx(conn))])
+
+
+def last_done(conn) -> int:
+    """「復原剛剛那筆」：最近寫進去、還沒復原的那一筆。"""
+    v = voice_changes.c
+    for rid, job in conn.execute(select(v.id, v.job).where(v.status == "done").order_by(v.done_at.desc(), v.id.desc()).limit(50)):
+        if "undo" not in job:
+            return rid
+    raise bad("沒有可以復原的。用「記一筆」記的，到那一筆上面改")
+
+
+def check_price(conn, changes: list[dict]) -> None:
+    """把總價說成一股的價錢（買了 0050 一張八萬九）：除以股數（或 1,000）剛好是那時的行情，就不收，不只是提醒。"""
+    rows = held(conn, lock=False)
+    for c in changes:
+        if c["kind"] not in ("buy", "sell", "have", "transfer_in", "match") or not c.get("price") or c.get("shares") == 1:
+            continue
+        sid, day = find_stock(conn, c["stock"], rows)[0], c.get("date") or today()
+        bar = bar_on(conn, sid, day)
+        if bar is None or bar[0] < (date.fromisoformat(day) - timedelta(days=14)).isoformat():
+            continue
+        if any(abs(c["price"] / n / bar[3] - 1) <= 0.15 for n in (c.get("shares") or 1000, 1000)):
+            raise bad(f"{sid} {name_of(conn, sid)} 一股 {num(c['price'])}，可是 {bar[0]} 收盤是 {num(bar[3])}。說的如果是總價，改說一股多少錢")
+
+
+def flows(changes: list[dict]) -> dict[str, float]:
+    """買賣、配息的錢，各幣別一共進出多少（負的是要扣的）。"""
+    sums: dict[str, float] = {}
+    for c in changes:
+        if c["kind"] in ("buy", "sell", "cash_dividend"):
+            ccy = "USD" if db.is_us(c["stock"]) else "TWD"
+            sums[ccy] = round(sums.get(ccy, 0) + (c["amount"] if c["kind"] == "cash_dividend" else c["shares"] * c["price"] * (-1 if c["kind"] == "buy" else 1)), 2)
+    return sums
+
+
+def ask_bank(job: dict) -> dict:
+    """在網站上講的買賣、配息沒說錢從哪一家扣（進哪一家）：卡片上列出來讓他選。"""
+    changes = job.get("changes") or []
+    if "site" not in job or any(c["kind"] == "cash" for c in changes) or len(sums := flows(changes)) != 1:
+        return {}
+    (ccy, total), = sums.items()
+    banks = list(dict.fromkeys(r["bank"] for r in money.saved(site().engine())["cash"] or [] if r["ccy"] == ccy)) if total else []
+    return {"banks": banks, "way": "out" if total < 0 else "in"} if banks else {}
+
+
+@router.post("/say")
+def say(body: SayIn):
+    """聽懂一句話 → 試算。還沒寫，之後一樣要按「寫進去」。聽不懂就說哪裡不懂，不猜。"""
+    with site().engine().connect() as conn:
+        try:
+            heard = hear.hear(body.text, world(conn))
+        except hear.Unclear as err:
+            raise bad(str(err)) from None
+        if "undo" in heard:
+            heard["undo"] = heard["undo"] or last_done(conn)
+        else:
+            check_price(conn, heard["changes"])
+    if "undo" in heard:
+        return {"id": prepare({"undo": heard["undo"]}, ["holdings", "money"], None)["id"]}
+    try:
+        changes = [Change(**c, **({"again": True} if n in body.again and "again" not in c else {})).model_dump(exclude_none=True) for n, c in enumerate(heard["changes"])]
+    except ValidationError:
+        raise bad("有一個數字大得不合理，再說一次") from None
+    return try_it(changes, heard["notes"])
+
+
+def try_it(changes: list[dict], notes: list[tuple[int, str]], instead: int | None = None) -> dict:
+    """試算。看起來記過了的不算錯：問他是不是真的又有一筆（n＝第幾項，0 起算）。"""
+    try:
+        return {"id": prepare({"changes": changes}, ["holdings", "money"], None, notes, instead)["id"]}
+    except HTTPException as err:
+        if err.status_code != 409 or "才再記" not in str(err.detail):
+            raise
+        n = re.match(r"第 (\d+) 項：", str(err.detail))
+        return {"id": None, "again": err.detail, "n": int(n[1]) - 1 if n else 0}
+
+
+@router.post("/bank")
+def pick_bank(body: BankIn):
+    """卡片上選了錢從哪一家扣：同一份加上那家的現金，重新試算一次。用的是那一份存的內容，日期、股數都不會因為重講而變。"""
+    v = voice_changes.c
+    with site().engine().connect() as conn:
+        r = conn.execute(select(voice_changes).where(v.id == body.id)).mappings().first()
+    if r and r["status"] in ("done", "undone"):
+        raise bad(f"這一份剛才已經寫進去了，是第 {r['id']} 筆，沒有再動" if r["status"] == "done" else f"這一份（第 {r['id']} 筆）寫過又復原了，沒有再寫", 409)
+    if r is None or r["status"] != "pending" or not fresh(r["at"]):
+        raise bad("這一份已經作廢了，沒有寫。要記就再說一次", 409)
+    if body.bank not in ask_bank(r["job"]).get("banks", []):
+        raise bad("這一份不用選這一家")
+    (ccy, total), = flows(r["job"]["changes"]).items()
+    changes = [{**c, "again": c.get("again", False) or n in body.again} for n, c in enumerate([*r["job"]["changes"], {"kind": "cash", "bank": body.bank, "ccy": ccy, "delta": total}])]
+    # 聽的時候說過的（五零對到 0050、日期跟前面一樣）要留著；「沒有改現金」「現金沒有動」現在不對了
+    notes = [(n, w) for n, x in enumerate(r["shown"]) for w in x["warnings"] if "這一份沒有改現金" not in w and "的現金沒有動。" not in w]
+    if any(c["kind"] != "cash_dividend" for c in r["job"]["changes"] if c["kind"] in ("buy", "sell", "cash_dividend")):
+        notes.append((len(changes) - 1, "照成交價算的，還沒算手續費和稅"))
+    return try_it(changes, notes, instead=body.id)

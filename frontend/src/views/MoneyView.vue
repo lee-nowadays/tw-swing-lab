@@ -4,6 +4,7 @@
 <template>
   <MeTabs />
   <h1 class="hide">資產</h1>
+  <SayBox />
   <Loading v-if="loading && !data" />
   <div v-else-if="error" class="card error" role="alert">{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk wealth">
@@ -101,6 +102,7 @@ import { NButton, useDialog } from "naive-ui";
 import "../components/holdings/holdings.css";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
+import SayBox from "../components/SayBox.vue";
 import MoneyAll from "../components/MoneyAll.vue";
 import MoneyForm from "../components/MoneyForm.vue";
 import NetHistory from "../components/NetHistory.vue";

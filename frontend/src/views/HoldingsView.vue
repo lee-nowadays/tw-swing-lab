@@ -2,6 +2,7 @@
 <template>
   <MeTabs />
   <h1 class="hide">持倉</h1>
+  <SayBox />
   <div class="hold page">
     <div class="content">
       <Loading v-if="loading && !loaded" />
@@ -113,6 +114,7 @@ import "../components/holdings/holdings.css";
 import Icon from "../components/Icon.vue";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
+import SayBox from "../components/SayBox.vue";
 import EntryEdit from "../components/holdings/EntryEdit.vue";
 import LogRow from "../components/holdings/LogRow.vue";
 import RecordFlow from "../components/holdings/RecordFlow.vue";
