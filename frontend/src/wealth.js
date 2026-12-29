@@ -70,23 +70,34 @@ export function crash(w, x) {
   const loss = w.items.reduce((s, h) => s + h.value * (1 - remain(h.lev, x)), 0);
   return { x, loss, left: w.net - loss, share: w.net > 0 ? loss / w.net : null };
 }
-// 大盤跌多少，賣光股票加上現金剛好只夠還信貸（淨資產 0）。跌光了也還得清（沒有信貸，或現金比信貸多）就是 null
+// 大盤再跌多少（0~1），賣光股票加上現金就不夠還信貸。現在就不夠是 0；怎麼跌都夠（沒信貸、現金就夠還）是 null
+// 一格一格往下找第一次不夠的地方：反向 ETF 會讓淨資產跌了又漲，只看頭尾會漏掉
 export function bust(w) {
+  if (!w.owes || w.cash >= w.debt) return null;
   if (w.net <= 0) return 0;
-  if (crash(w, 1).left >= 0) return null;
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 40; i += 1) { const m = (lo + hi) / 2; if (crash(w, m).left > 0) lo = m; else hi = m; }
-  return lo;
+  for (let k = 1; k <= 100; k += 1) {
+    if (crash(w, k / 100).left > 0) continue;
+    let lo = (k - 1) / 100, hi = k / 100;
+    for (let i = 0; i < 30; i += 1) { const m = (lo + hi) / 2; if (crash(w, m).left > 0) lo = m; else hi = m; }
+    return hi;
+  }
+  return null;
 }
 // 0050 全部換成正二的話（規則轉積極時的做法）
 export const allTwice = (w) => ({ ...w, items: w.items.map((h) => (h.id === "0050" ? { ...h, lev: 2 } : h)) });
 
 // ── 風險線（使用者 12/29：照我現有情況重新評估）。你自己改過的優先，伺服器只存改過的 ──
 // 會逼人在低點賣股票的是付不出信貸，不是股價下跌，所以看兩件事：現金撐多久、跌多深會賠光。
-// 兩個標準都是判斷，不是回測算的：6 個月是一般預備金的做法；50% 是底線（2008 年 0050 從最高點跌 56%），不是舒適線。
+// 兩個標準都是判斷，不是回測算的：6 個月是一般預備金的做法；0050 從最高點跌 56%（2008 年那次）還不會倒欠。
+// 用 0050 的價格、從最高點算，不用「再跌幾 %」：再跌幾 % 會越跌越難看，等於叫人在低點賣；價格只會因為還信貸、存錢、買賣而變。
 // 以前的「曝險 100% 以下」拿掉：有信貸時就算只拿 0050 也達不到，等於永遠亮著
-export const MONTHS = 6, BUST = 50;
-export const PLAN = { months_min: MONTHS, bust_min: BUST };
+export const MONTHS = 6, FALL = 0.56;
+// today＝/api/today：0050 現在的價格、最高點。讀不到就 null，那條先不比
+export function etfOf(today) {
+  const price = today?.core?.prices?.["0050"], peak = today?.core?.peak;
+  return price > 0 && peak?.price > 0 ? { price, peak: Math.max(price, peak.price), limit: Math.floor(Math.max(price, peak.price) * (1 - FALL) + 1e-6) } : null;
+}
+const bustPrice = (w, etf) => { const b = bust(w); return b == null ? null : Math.ceil(etf.price * (1 - b)); };
 
 // 大到沒有意義的百分比（淨資產快歸零）不寫一長串
 export const pctText = (x, d = 1) => (x == null ? "—" : x > 9.99 ? "超過 999%" : `${N(x * 100, d)}%`);
@@ -97,12 +108,12 @@ export const tenth = (ratio) => (ratio == null ? "—" : ratio > 9.99 ? "超過 
 const over = (now, max) => now - max > 0.05, under = (now, min) => min - now > 0.05;
 // 風險線。state：over 沒到標準、ok 有到、wait 還不能比（text 說缺什麼）、na 用不到
 // set＝你自己改過的，有改就用你的。曝險上限、現金占比網站不訂，以前自己填過的才列
-export function lines(w, set) {
+export function lines(w, set, etf = null) {
   // 有股票沒算進去時不能說「有到標準」：少算一檔正二，會差很多
   const s = set || {}, wait = !w.cashKnown ? "先填現金才能比" : w.needFx ? "讀不到美元匯率，先不比"
     : w.lost.length ? `${w.lost.join("、")} 還沒有收盤價，先不比` : w.split.length ? `${w.split.join("、")} 的分割還沒登記，先不比` : "";
   const debtWait = wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (w.assets > 0 ? "" : "還沒有資產可以比");
-  const out = [];
+  const out = [], none = w.loansKnown && !w.owes; // 沒有信貸：這兩條都用不到，不列（自己訂過的才列）
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     const mine = s[key] != null, state = waitText ? "wait" : bad ? "over" : "ok";
     out.push({ key, name, limit, mine, state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
@@ -111,19 +122,24 @@ export function lines(w, set) {
   const moneyWait = !w.cashKnown ? "先填現金才能比" : w.cashFx ? "讀不到美元匯率，先不比" : !w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "";
   const m = w.months, monthsWait = moneyWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
   const least = s.months_min ?? MONTHS;
-  if (w.loansKnown && !w.owes) out.push({ key: "months_min", name: "現金夠付信貸", limit: least, mine: s.months_min != null, state: "na", now: null, nowText: "沒有信貸", text: "" });
+  if (none) { if (s.months_min != null) out.push({ key: "months_min", name: "現金夠付信貸", limit: least, mine: true, state: "na", now: null, nowText: "沒有信貸", text: "" }); }
   else {
     const clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
     add("months_min", "現金夠付信貸", least, m, moneyWait || (clear ? "" : monthsWait), !clear && m != null && under(m, least),
       `現金夠付 ${N(m, 1)} 個月的信貸，${s.months_min != null ? `低於你改的 ${N(least, 1)} 個月` : `標準是 ${N(least, 1)} 個月`}`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
   }
-  const b = debtWait ? null : bust(w), at = b == null ? null : Math.floor(b * 100); // 往下取整數：不把 49.6% 寫成 50%
-  add("bust_min", "大盤跌多少會賠光", BUST, at, debtWait, at != null && at < BUST,
-    at === 0 ? "你的資產現在不夠還清信貸" : `大盤再跌大約 ${at}%，賣光股票和現金就只夠還信貸，標準是 ${BUST}% 以上`, at == null ? "不會" : at === 0 ? "已經不夠還" : `${at}%`);
+  if (!none) {
+    // 現金就夠還清、或現在就不夠還：不用等股價
+    const sure = w.cashKnown && w.loansKnown && !w.cashFx && w.cash >= w.debt, sunk = !wait && w.loansKnown && w.net < 0;
+    const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : "讀不到 0050 的價格，先不比");
+    const at = waitText || sure || sunk ? null : bustPrice(w, etf), max = etf?.limit ?? null;
+    add("bust", "0050 跌到多少會倒欠", max, at, waitText, sunk || (at != null && at > max),
+      sunk ? "賣光股票和現金，現在就不夠還信貸" : `0050 跌到 ${at} 元，賣光股票和現金也不夠還信貸，標準是 ${max} 元以下`, sunk ? "現在就是" : at == null ? "不會" : `${at} 元`);
+  }
   if (s.exposure_max != null) {
     const ratio = w.ratio == null ? null : w.ratio * 100, broke = w.net <= 0 && w.exposure > 0;
     add("exposure_max", "實際曝險", s.exposure_max, ratio, debtWait, broke || (ratio != null && over(ratio, s.exposure_max)),
-      `實際曝險${broke ? "" : ` ${pctText(w.ratio)}`}超過你改的 ${N(s.exposure_max, 1)}%`, broke ? "超過" : pctText(w.ratio));
+      `實際曝險${broke ? "" : ` ${pctText(w.ratio)}，`}超過你改的 ${N(s.exposure_max, 1)}%`, broke ? "淨資產不到 0" : pctText(w.ratio));
   }
   if (s.cash_min != null) {
     const share = w.cashShare == null ? null : w.cashShare * 100;
@@ -134,9 +150,10 @@ export function lines(w, set) {
 }
 
 // 沒到標準還差多少錢。存現金、每月還掉的信貸都算；股價變了會跟著變。只算，不說該怎麼做
-export function gapText(w, l) {
+export function gapText(w, l, etf = null) {
   if (l.state !== "over") return "";
-  const gap = l.key === "months_min" ? Math.min(l.limit * w.monthly, w.debt) - w.cash : l.key === "bust_min" ? -crash(w, BUST / 100).left : 0;
+  const gap = l.key === "months_min" ? Math.min(l.limit * w.monthly, w.debt) - w.cash
+    : l.key === "bust" && etf ? -crash(w, Math.max(0, 1 - l.limit / etf.price)).left : 0;
   return gap >= 1 ? `還差 ${moneyIn(gap)}` : "";
 }
 
@@ -173,19 +190,20 @@ export function ruleMatch(holdings, target, flipped = "") {
 
 // 要提醒的事：超過風險線、和規則不一樣。今天頁、紅點用整份，資產頁只挑現金和沒比的
 // flip：規則就是最新這天換的
-export function warnings({ holdings, data, target = null, date = null, flip = false }) {
+export function warnings({ holdings, data, target = null, date = null, flip = false, etf = null }) {
   const out = [], ask = askText(data);
   if (ask) out.push({ key: "cash-ask", to: "/money", text: ask });
   // 有線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
-  const w = data && wealth(holdings, data), list = data ? lines(w, data.lines) : [];
+  const w = data && wealth(holdings, data), list = data ? lines(w, data.lines, etf) : [];
   // 還沒開始填的人不用每天提醒他來填
   const blank = data && data.cash == null && data.loans == null && !list.some((l) => l.mine), waits = blank ? [] : list.filter((l) => l.state === "wait");
   if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
   for (const l of list) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
   const r = ruleMatch(holdings, target, flip ? date : "");
-  // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會賠光，提醒他換的那句要一起說
-  const all = r.state === "off" && target === "00631L" && w?.owes && list.some((l) => l.key === "bust_min" && !l.wait) ? bust(allTwice(w)) : null;
-  if (r.state === "off") out.push({ key: "rule-off", to: "/holdings", text: all == null ? r.text : `${r.text}。你有信貸，全部換的話大盤跌大約 ${Math.floor(all * 100)}% 就會賠光` }); // 資產頁不再列這條（12/29），點過去看持倉
+  // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會倒欠，提醒他換的那句要一起說
+  const all = r.state === "off" && target === "00631L" && etf && w?.net > 0 && list.some((l) => l.key === "bust" && !l.wait) ? bustPrice(allTwice(w), etf) : null;
+  const more = all != null && all > etf.limit ? `。你有信貸，全部換的話 0050 跌到 ${all} 元就會倒欠，超過 ${etf.limit} 元的標準` : "";
+  if (r.state === "off") out.push({ key: "rule-off", to: "/holdings", text: r.text + more }); // 資產頁不再列這條（12/29），點過去看持倉
   return out;
 }
 

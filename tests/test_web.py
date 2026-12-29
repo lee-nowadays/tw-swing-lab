@@ -87,6 +87,7 @@ def test_today_and_holdings(client):
     # 核心 ETF 永遠告訴前端該拿哪一檔和價錢（空手的人也知道要買什麼）
     assert t["core"]["target"] in ("0050", "00631L", None)
     assert set(t["core"]["prices"]) == {"0050", "00631L"}
+    assert t["core"]["peak"]["price"] >= round(t["core"]["prices"]["0050"], 2) and t["core"]["peak"]["date"] <= t["date"]
     assert t["stale"] == (t["date"] < t["expected"])
     assert t["health"]["failed_at"] is None and "tw_holidays" in t["calendar"]
     sid = "1101"
@@ -639,3 +640,17 @@ def test_etf_lookthrough_estimates_0050_from_market_cap(client, engine):
     assert {x["id"] for x in hold} == set(ids) and abs(sum(x["w"] for x in hold) - 1) < 1e-3
     assert r["etfs"]["00631L"]["leverage"] == 2.0 and r["date"] == "2026-12-16"
     db.set_kv(engine, etfthrough.KV, None)
+
+
+def test_peak_0050_after_split(tmp_path):
+    """資產頁的風險線從最高點往下算：分割前的 200 元還原成 50 元，不能拿來當最高點；還沒到的分割、之後的日子不算。"""
+    e = db.get_engine(f"sqlite:///{tmp_path / 'p.sqlite'}")
+    db.metadata.create_all(e)
+    assert api.peak_0050(e, "2026-01-08") is None
+    px = [("2026-01-05", 200.0), ("2026-01-06", 55.0), ("2026-01-07", 60.0), ("2026-01-08", 48.0), ("2026-01-09", 99.0)]
+    with e.begin() as c:
+        c.execute(db.prices.insert(), [{"date": d, "stock_id": "0050", "open": x, "high": x, "low": x, "close": x, "volume": 1} for d, x in px])
+        c.execute(db.corporate_actions.insert(), [
+            {"date": "2026-01-06", "stock_id": "0050", "kind": "split", "before_price": 200.0, "after_price": 50.0},
+            {"date": "2026-02-01", "stock_id": "0050", "kind": "split", "before_price": 48.0, "after_price": 12.0}])
+    assert api.peak_0050(e, "2026-01-08") == {"price": 60.0, "date": "2026-01-07"}

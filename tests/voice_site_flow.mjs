@@ -38,7 +38,7 @@ async function look() {
   const x = wealth.wealth(holdings, data);
   await store.noteDay(holdings, data);
   const log = await store.getLog();
-  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.planLines(t.core.target, false, x.owes)).map((l) => [l.key, l.state])),
+  return { x, data, holdings, today: log.find((d) => d.day === today) ?? null, lines: Object.fromEntries(wealth.lines(x, data.lines, wealth.etfOf(t)).map((l) => [l.key, l.state])),
     alerts: todo.riskTodos(holdings, data, t).map((a) => a.key), ask: wealth.askText(data) };
 }
 
@@ -81,7 +81,7 @@ test("從零開始用講的登記：資產頁和今天頁的數字都對", async
     { kind: "cash", bank: "乙銀行", ccy: "USD", amount: 1000, new: true }, { kind: "loan", bank: "丙銀行", amount: 60000, rate: 3, monthly: 5000, end: "2029-05", new: true });
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.debt, s.x.net, s.x.exposure], [100000, 130000, 60000, 170000, 100000]);
-  assert.deepEqual(s.lines, { exposure_max: "ok", cash_min: "unset", months_min: "ok" }); // 照策略訂的：現在保守，上限 100%
+  assert.deepEqual(s.lines, { months_min: "ok", bust: "ok" }); // 現金比信貸多，怎麼跌都還得清
   assert.deepEqual([s.alerts, s.ask], [[], ""]);
   assert.deepEqual([s.today.tw, s.today.cash, s.today.debt, s.today.exposure], [100000, 130000, 60000, 100000]);
 });
@@ -92,8 +92,8 @@ test("用講的買正二、同時扣現金：曝險、提醒、今天那一筆�
     { kind: "cash", bank: "甲", delta: -50000 });
   const s = await look();
   assert.deepEqual([s.x.tw, s.x.cash, s.x.net, s.x.exposure], [150000, 80000, 170000, 200000]);
-  assert.equal(s.lines.exposure_max, "over"); // 117.6%
-  assert.deepEqual(s.alerts, ["line-exposure_max", "rule-off"]); // 規則現在拿 0050
+  assert.deepEqual(s.lines, { months_min: "ok", bust: "ok" });
+  assert.deepEqual(s.alerts, ["rule-off"]); // 規則現在拿 0050
   assert.equal(s.ask, ""); // 現金一起改了，不會再問
   assert.deepEqual([s.today.tw, s.today.cash, s.today.exposure], [150000, 80000, 200000]);
   await undo(id);

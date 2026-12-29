@@ -37,12 +37,12 @@
       </table>
       <details class="how"><summary>怎麼算的</summary>
         <p>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
-        <p>大盤跌多少會賠光：跌到那裡，賣光股票加上現金，剛好只夠還信貸。50% 是底線，不是跌到那裡都沒事；2008 年 0050 從最高點跌了 56%。{{ gaps.bust_min }}</p>
-        <p>正二照過去六次大跌的實際跌幅算：大盤跌三成，大約跌五成半；跌五成，大約跌七成八。個股當成跟大盤跌一樣多，借來的錢也算在現金裡。拿來對照，不是叫你買賣。</p>
+        <p>倒欠：賣光股票加上現金，還不夠還信貸。標準是 0050 從最高點{{ etf ? ` ${N(etf.peak, 0)} 元` : "" }}跌 56%，2008 年那次的跌幅；台股 2000 年跌過 67%、1990 年跌過 80%，比這更深。有到標準只是不會倒欠，淨資產還是會少很多，看最下面那張表。{{ gaps.bust }}</p>
+        <p>正二（00631L）的跌幅是用過去幾次大跌估的，可能差 6、7 個百分點。個股和主動 ETF 當成跟大盤跌一樣多。拿來對照，不是叫你買賣。</p>
         <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
       </details>
       <form v-if="edits" class="setlines" @submit.prevent="saveLines">
-        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="PLAN[k] ? `空白就用 ${PLAN[k]}` : '空白就不訂'" :max="MAX[k]" />
+        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="k === 'months_min' ? `空白就用 ${MONTHS}` : '空白就不訂'" :max="MAX[k]" />
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
         <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒存</span></div>
       </form>
@@ -77,7 +77,7 @@
         <thead><tr><th>大盤跌</th><th>大約少</th><th v-if="w.filled">淨資產剩</th></tr></thead>
         <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ c.loss < 0 ? "多 " : "" }}{{ moneyIn(Math.abs(c.loss)) }}</td><td v-if="w.filled" class="num" :class="{ warn: c.left < 0 }">{{ minus(c.left) }}{{ moneyIn(Math.abs(c.left)) }}</td></tr></tbody>
       </table>
-      <details class="how"><summary>怎麼算的</summary><p>台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。正二照過去六次大跌的實際跌幅算，來回震盪會賠更多。</p></details>
+      <details class="how"><summary>怎麼算的</summary><p>台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。正二的跌幅是用過去幾次大跌估的，來回震盪會賠更多。</p></details>
     </section>
 
     <NetHistory v-if="log && (log.length > 1 || logErr)" :days="log" :today="today" :why="why" :err="logErr" @drop="drop" />
@@ -113,7 +113,7 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, PLAN, crash, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
+import { DROPS, MONTHS, crash, etfOf, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
@@ -166,9 +166,9 @@ const target = computed(() => now.value?.core?.target ?? now.value?.detail?.etf_
 const w = computed(() => wealth(holdings.value, data.value)), alloc = computed(() => parts(w.value)), missing = computed(() => missingText(w.value));
 const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKnown && "信貸"].filter(Boolean).join("和"));
 const blank = computed(() => !w.value.cashKnown && !w.value.loansKnown); // 現金和信貸都還沒填：這個數字只是股票，不叫淨資產
-const checks = computed(() => lines(w.value, data.value.lines)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
+const etf = computed(() => etfOf(now.value)), checks = computed(() => lines(w.value, data.value.lines, etf.value)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
 const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
-const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value }));
+const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value, etf: etf.value }));
 const asks = computed(() => alerts.value.filter((x) => ["cash-ask", "line-wait"].includes(x.key)));
 const stale = computed(() => staleText(data.value, today));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
@@ -182,9 +182,9 @@ const boxes = computed(() => {
       { key, name, pct: pct[key], text: known ? `${minus(v)}${money(Math.abs(v))}` : "還沒填" }]);
 });
 // 風險線那張表：還沒填錢的時候不列比不了的；你改過的寫出來
-const shownLines = computed(() => checks.value.filter((l) => !(blank.value && l.wait)));
-const limitText = (l) => `${Number(Number(l.limit).toFixed(1))}${{ months_min: " 個月以上", exposure_max: "% 以下" }[l.key] || "% 以上"}${l.mine ? "（你改的）" : ""}`;
-const gaps = computed(() => Object.fromEntries(checks.value.map((l) => [l.key, gapText(w.value, l) && `你${gapText(w.value, l)}。`])));
+const shownLines = computed(() => checks.value.filter((l) => l.mine || !(blank.value && l.wait)));
+const limitText = (l) => (l.limit == null ? "—" : `${Number(Number(l.limit).toFixed(1))}${{ months_min: " 個月以上", exposure_max: "% 以下", bust: " 元以下" }[l.key] || "% 以上"}${l.mine ? "（你改的）" : ""}`);
+const gaps = computed(() => Object.fromEntries(checks.value.map((l) => { const t = gapText(w.value, l, etf.value); return [l.key, t && `你${t}。`]; })));
 // 曝險、現金占比網站不訂：以前自己填過的才給改
 const fields = computed(() => ["months_min", "exposure_max", "cash_min"].filter((k) => k === "months_min" || data.value.lines[k] != null || form[k] != null));
 const minus = (x) => (x < 0 ? "−" : "");

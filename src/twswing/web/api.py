@@ -243,6 +243,19 @@ def run_health(last_run: dict, last_error: dict | None) -> dict:
     return {"failed_at": last_error["at"] if failed else None, "notes": last_run.get("notes") or []}
 
 
+def peak_0050(e, day: str) -> dict | None:
+    """0050 收盤最高的那天（資料庫裡有的日子；分割還原，除息不還原）。資產頁的風險線從這裡往下算。"""
+    from twswing.data.adjust import adjust_prices
+    p = db.read_df(e, select(db.prices).where(db.prices.c.stock_id == "0050").where(db.prices.c.date <= day).order_by(db.prices.c.date))
+    if p.empty:
+        return None
+    ca = db.corporate_actions.c
+    p = adjust_prices(p, db.read_df(e, select(db.corporate_actions).where(ca.stock_id == "0050").where(ca.kind != "dividend")
+                                    .where(ca.date <= day)))  # 還沒到的分割不能先算
+    top = p.loc[p["adj_close"].idxmax()]
+    return {"price": round(float(top["adj_close"]), 2), "date": top["date"]}
+
+
 def core_info(e, day: str, target: str | None) -> dict:
     """核心 ETF：現在應該拿哪一檔、兩檔當天的實際收盤價（算股數用，分割後也對），
     最近 30 個交易日換了幾次（來回換就是在界線附近打轉），和規則的指紋。"""
@@ -262,7 +275,7 @@ def core_info(e, day: str, target: str | None) -> dict:
     except (OSError, KeyError, ValueError):
         rule = None
     return {"target": target or None, "prices": {r.stock_id: float(r.close) for r in px.itertuples(index=False)},
-            "switches_30d": switches, "rule": rule, "rule_id": rule_id(rule) if rule else None}
+            "peak": peak_0050(e, day), "switches_30d": switches, "rule": rule, "rule_id": rule_id(rule) if rule else None}
 
 
 def us_latest(e) -> dict | None:

@@ -5,7 +5,7 @@ import { holdingTodos } from "./look.js";
 import { getMoney, noteDay } from "./moneystore.js";
 import { settingsKnown, settings } from "./settings.js";
 import { registerState, todayTodo } from "./site.js";
-import { warnings } from "./wealth.js";
+import { etfOf, warnings } from "./wealth.js";
 
 let forwardPromise = null;
 onFresh(() => { forwardPromise = null; });
@@ -17,7 +17,7 @@ export function getForward(fresh = false) {
 // 後端在睡時持倉先用上次存的，金額沒有存在手機上：這時最多等 4 秒，不讓整張卡卡住（醒來後 api-fresh 會重算）
 const soon = (p) => Promise.race([p, new Promise((ok) => setTimeout(() => { if (live.waking) ok(null); }, 4000))]);
 // 超過風險線、和 ETF 換檔規則不一樣（資產頁同一套）；今天頁也用這個
-export const riskTodos = (holdings, data, today) => warnings({ holdings, data, target: today?.core?.target ?? today?.detail?.etf_target ?? null,
+export const riskTodos = (holdings, data, today) => warnings({ holdings, data, etf: etfOf(today), target: today?.core?.target ?? today?.detail?.etf_target ?? null,
   date: today?.date, flip: !!today?.date && (today?.core?.switches_30d || []).at(-1)?.date === today.date });
 
 // 不知道持倉登記了沒（讀不到）就回傳 null，不說「今天沒有要你看的事」
