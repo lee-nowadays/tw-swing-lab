@@ -69,6 +69,9 @@
         <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" :disabled="busy" @click="none('loans')">我沒有信貸</NButton></div>
       </section>
     </div>
+    <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
+    <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
+
     <section class="card book">
       <div class="rowhead"><h2>每月收支</h2><b v-if="w.spare != null" class="num" :class="{ warn: w.spare < 0 }">{{ w.spare < 0 ? "不夠" : "剩" }} {{ moneyIn(Math.abs(w.spare)) }}</b></div>
       <template v-if="data.budget">
@@ -78,8 +81,6 @@
       </template>
       <div class="acts"><NButton @click="open('budget')">{{ data.budget ? "改薪水和花費" : "填薪水和每月花費" }}</NButton></div>
     </section>
-    <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
-    <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
 
     <section v-if="w.items.length" class="card">
       <h2>如果大盤下跌</h2>
