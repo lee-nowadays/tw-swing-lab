@@ -79,9 +79,41 @@ def us_market():
             "sectors": sectors, "up": move("up"), "down": move("down"), "qqq_rule": rule}
 
 
+DID = {"bought": "買", "none": "不買", "not_filled": "選了但鎖漲停，沒買到", "held": "前一檔還沒賣掉，不買", "missed": "漏記", "today": "今天收盤買，晚上記帳"}
+
+
+def overnight_look(e, days: int = 5) -> list[dict]:
+    """隔日沖三版（假錢，docs/overnight.md）：成績和最近幾天各選了什麼、為什麼。只讀，叫的是網站那一頁同一支 view()。
+    新聞標題是別人寫的字，不放；理由是 AI 自己寫的。"""
+    from twswing.web import overnight, overnight_ai
+    pct = lambda x: None if x is None else round(x * 100, 2)  # noqa: E731
+    out = []
+    for tr, view in ((overnight.MAIN, overnight.view), (overnight.VOTE, lambda e: overnight.view(e, overnight.VOTE)), (overnight_ai.AI, overnight_ai.view)):
+        v, saved = view(e), overnight.rows_of(e, "main", tr)
+        m, guess = v["main"], dict(zip(saved["date"], saved["pred"]))
+        rows = []
+        for r in v["rows"][:days]:
+            ai = r.get("ai")
+            x = {"date": r["date"], "did": DID.get(r["status"], r["status"]), "stock": f"{r['stock_id']} {r.get('name') or ''}".strip() if r["stock_id"] else None,
+                 "why": (ai or {}).get("why") or r["reason"]}
+            if guess.get(r["date"]) is not None and tr is not overnight_ai.AI:
+                x["why"] = f"模型猜它隔天開盤漲最多，約 {pct(guess[r['date']])}%"
+            if ai:
+                x |= {"votes": f"問 {ai['asks']} 次，{ai['votes']} 次一樣" if ai["votes"] else f"問 {ai['asks']} 次，每次都不一樣", "worry": ai["against"], "saved_at": ai["saved_at"]}
+            if r["buy"] is not None and r["status"] == "bought":
+                x |= {"buy": r["buy"], "sold_on": r["sell_date"], "sell": r["sell"], "net_pct": pct(r["net"])}
+            if r.get("flag"):
+                x["warning"] = r["flag"]
+            rows.append({k: y for k, y in x.items() if y is not None})
+        out.append({"name": v["name"], "state": v["state_text"], "since": v["start_on"], "date": v["data_date"], "return_pct": pct(m["return"]), "same_time_0050_pct": pct(v["hold0050"]["return"]),
+                    "win_rate_pct": pct(m["win_rate"]), "sold": m["closed"], "worst_drop_pct": pct(m["max_drawdown"]),
+                    "days": {DID[k]: int(n) for k, n in saved["status"].value_counts().items() if k in DID}, "recent": rows})
+    return out
+
+
 @router.get("/paper")
 def paper():
-    """模擬帳戶（假錢）：台股每個配法、美股照規則和一直抱，各賺賠多少。"""
+    """模擬帳戶（假錢）：台股每個配法、隔日沖三版、美股照規則和一直抱，各賺賠多少。"""
     api = voice.site()
     d = api.read_paper()
     main = d["config"]["main"]
@@ -93,6 +125,10 @@ def paper():
                   "holding": [held(p) for p in (d["detail"].get(main) or {}).get("positions") or []]}}
     if d["config"].get("restart_pending"):
         out["tw"]["pending"] = "剛改過設定，等下一次每日更新才會重新開始算"
+    try:
+        out["overnight"] = overnight_look(api.engine())
+    except Exception as err:  # noqa: BLE001 這塊壞了，其他帳戶照常
+        out["overnight"] = {"missing": f"隔日沖讀不到（{type(err).__name__}）"}
     try:
         u = api.us_paper_read()
     except HTTPException as err:

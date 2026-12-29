@@ -160,3 +160,35 @@ def test_needs_key(mine, monkeypatch):
     for path in ("stock?q=0050", "us", "paper", "sold", "worth"):
         assert mine[1].get(f"/api/look/{path}").status_code == 401
         assert mine[1].post(f"/api/look/{path}").status_code in (401, 405)
+
+
+def test_overnight_in_paper(mine, monkeypatch):
+    """隔日沖三版：最近幾天選了什麼、為什麼；只讀，壞了不影響其他帳戶；新聞標題不放。"""
+    from datetime import datetime, timezone
+    from sqlalchemy import select
+    from twswing.overnight import ai
+    from twswing.web import look, overnight as ov, overnight_ai as oa
+    e, c = mine
+    empty = c.get("/api/look/paper").json()
+    assert [x["name"] for x in empty["overnight"]] == [ov.registration(t)["name"] for t in (ov.MAIN, ov.VOTE, oa.AI)] and all(x["recent"] == [] for x in empty["overnight"])
+    now = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
+    sid = "9991"
+    for tr in (ov.MAIN, ov.VOTE):
+        db.set_kv(e, tr.kv, {"start": "2026-12-28"})
+        ov.save_rows(e, ov.stamp([{"variant": "main", "date": "2026-12-28", "status": "bought", "stock_id": sid, "pred": .0123, "price_1324": 10.0, "buy": 10.1}], now, "x"), tr)
+    db.set_kv(e, oa.AI.kv, {"start": "2026-12-28"})
+    p = {"date": "2026-12-28", "status": "none", "stock_id": None, "price": None, "why": "扣掉成本不會賺", "recorded_at": "2026-12-28T04:54:36+00:00",
+         "detail": {"at": "12:35", "cands": {"A": sid}, "votes": ["none", "A", "none"], "top3": [], "against": "可能錯過", "news": [{"title": "別人寫的標題", "source": "Yahoo 股市", "at": "x", "url": None}]}}
+    with e.begin() as conn:
+        conn.execute(db.overnight_ai_picks.insert().values(**p, prev_sha=None, sha=ai.chain(None, oa.record_of(p))))
+    ov.save_rows(e, ov.stamp([{"variant": "main", "date": "2026-12-28", "status": "none", "reason": p["why"]}], now, "x"), oa.AI)
+    before = {t.name: len(db.read_df(e, select(t))) for t in db.metadata.sorted_tables}
+    r = c.get("/api/look/paper")
+    a, b, d = r.json()["overnight"]
+    assert a["recent"][0]["stock"].startswith(sid) and "1.23%" in a["recent"][0]["why"] and a["recent"][0]["buy"] == 10.1 and b["days"] == {"買": 1}
+    assert (d["recent"][0]["did"], d["recent"][0]["why"], d["recent"][0]["votes"], d["recent"][0]["saved_at"]) == ("不買", p["why"], "問 3 次，2 次一樣", "12:54")
+    assert "別人寫的標題" not in r.text and len(r.text) < 6000
+    assert before == {t.name: len(db.read_df(e, select(t))) for t in db.metadata.sorted_tables}  # 讀了不會多寫任何東西
+    monkeypatch.setattr(look, "overnight_look", lambda e: 1 / 0)
+    x = c.get("/api/look/paper").json()
+    assert "讀不到" in x["overnight"]["missing"] and x["tw"] == empty["tw"]

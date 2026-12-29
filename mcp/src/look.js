@@ -20,7 +20,7 @@ export function registerLook(server, areas, site) {
   tool("get_stock", "查一檔股票", "一檔台股、美股或 ETF 的近況：收盤、漲跌、離均線和一年高點多遠、最近 10 天收盤；台股有法人和月營收，美股有本益比和下次財報日。數字是最近一個收盤日的，不是即時。",
     { q: z.string().min(1).max(40).describe("代號或名字，口語的也可以：0050、台積電、正二、NVDA") }, "stock");
   tool("get_us_market", "美股大盤", "美股最近一個收盤日：指數、標普 500 有幾成在均線上、類股、漲跌最多的、QQQ 200 日線規則現在的狀態。", null, "us");
-  tool("get_paper_accounts", "模擬帳戶", "網站的模擬帳戶（假錢，不是使用者的持倉）：台股每個配法、美股照規則和一直抱，各賺賠多少。", null, "paper");
+  tool("get_paper_accounts", "模擬帳戶", "網站的模擬帳戶（假錢，不是使用者的持倉）：台股每個配法、美股照規則和一直抱，各賺賠多少；還有隔日沖三版（overnight）的成績，和最近 5 天各選了哪一檔或不買、為什麼。", null, "paper");
   if (areas.includes("holdings")) {
     tool("get_sold", "賣出的賺賠", "使用者已經賣掉的股票賺賠多少。沒說期間就是今年到今天；可以只看一檔。", {
       since: DAY.describe("從哪天 YYYY-MM-DD"), until: DAY.describe("到哪天 YYYY-MM-DD"), q: z.string().max(40).optional().describe("只看哪一檔：代號或名字") }, "sold");
