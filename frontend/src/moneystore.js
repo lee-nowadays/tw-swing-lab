@@ -14,9 +14,9 @@ export function getMoney(fresh = false) {
   if (fresh || !promise) promise = api.getNow(`/money?t=${Date.now()}`).catch((e) => { promise = null; throw e; });
   return promise;
 }
-// change(現在的) → 要存的 { cash, loans, lines }。版本不對（別台剛改過）會丟錯，重讀之後讓人再改一次
+// change(現在的) → 要存的 { cash, loans, budget, lines }。版本不對（別台剛改過）會丟錯，重讀之後讓人再改一次
 export async function saveMoney(now, change) {
-  const body = { cash: now.cash, loans: now.loans, lines: now.lines, ...change, rev: now.rev };
+  const body = { cash: now.cash, loans: now.loans, budget: now.budget ?? null, lines: now.lines, ...change, rev: now.rev };
   try { return { ...now, ...(await api.put("/money", body)) }; }
   finally { promise = null; moneyRev.n += 1; }
 }

@@ -283,3 +283,16 @@ def test_future_time_does_not_silence_later_trades(c):
     c.post("/api/money/settled", json={"upto": "2099-01-01T00:00:00Z"})
     c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": today(), "shares": 10, "price": 60})
     assert ask(c)["stocks"] == ["0050"]
+
+
+BUDGET = {"pay": 30000, "costs": [{"name": "房租", "ccy": "TWD", "amount": 8000}, {"name": "訂閱", "ccy": "USD", "amount": 20}]}
+
+
+def test_budget_kept_when_old_page_saves(c):
+    """薪水和每月花費：存得進去；還沒更新的舊網頁沒送這一欄，存現金不會把它洗掉；明確送 null 才清掉。"""
+    assert c.get("/api/money").json()["budget"] is None
+    assert c.put("/api/money", json={"cash": [CASH], "budget": BUDGET, "rev": 0}).json()["budget"] == BUDGET
+    assert c.put("/api/money", json={"cash": [], "loans": [LOAN], "rev": 1}).json()["budget"] == BUDGET
+    assert c.put("/api/money", json={"cash": [], "budget": None, "rev": 2}).json()["budget"] is None
+    for bad in ({"pay": -1}, {"costs": [{"name": " ", "amount": 1}]}, {"costs": [{"name": "房租", "amount": -1}]}, {"costs": [{"name": "房租", "ccy": "JPY", "amount": 1}]}):
+        assert c.put("/api/money", json={"budget": bad, "rev": 3}).status_code == 422

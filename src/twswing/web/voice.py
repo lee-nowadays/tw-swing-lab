@@ -74,7 +74,7 @@ def site():
 # ---------- 收到的內容 ----------
 
 STOCK_KINDS = ("buy", "sell", "match", "cash_dividend", "stock_dividend", "have", "split", "transfer_in", "stop", "watch")
-MONEY_KINDS = ("cash", "loan")
+MONEY_KINDS = ("cash", "loan", "budget")
 TOTALS = ("shares", "amount", "left")  # before、after 裡面會影響總資產的
 # 每一種：一定要有的、可以有的
 FIELDS = {
@@ -90,9 +90,13 @@ FIELDS = {
     "watch": ({"stock"}, {"list", "remove"}),
     "cash": ({"bank"}, {"amount", "delta", "ccy", "new", "remove", "paid"}),
     "loan": ({"bank"}, {"amount", "rate", "monthly", "end", "new", "remove"}),
+    "budget": (set(), {"pay", "costs"}),
 }
 ZH = {"stock": "哪一檔", "shares": "股數", "price": "價格", "amount": "金額", "date": "日期", "bank": "哪一家銀行", "delta": "增減多少",
-      "ccy": "幣別", "new": "新的一家", "ratio": "一股變幾股", "list": "哪一組自選", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月"}
+      "ccy": "幣別", "new": "新的一家", "ratio": "一股變幾股", "list": "哪一組自選", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月", "pay": "薪水", "costs": "每月花費"}
+
+
+list_of = list  # Change 裡有一個欄位就叫 list
 
 
 class Change(BaseModel):
@@ -111,6 +115,8 @@ class Change(BaseModel):
     rate: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
     monthly: float | None = Field(default=None, ge=0, le=money.MAX, allow_inf_nan=False)
     end: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    pay: float | None = Field(default=None, ge=0, le=money.MAX, allow_inf_nan=False)  # 薪水實拿多少
+    costs: list_of[money.CostIn] | None = Field(default=None, min_length=1, max_length=20)  # 每月花費：同名的換成新的金額，0 是拿掉
     new: bool | None = None  # 網站上還沒有的銀行
     remove: bool | None = None
     paid: bool | None = None  # 網站還在問的那幾筆買賣，錢已經算在這次的現金裡
@@ -153,6 +159,8 @@ def check_fields(c: Change) -> None:
         raise bad("停損價要說設多少，或拿掉")
     if c.kind == "cash" and len(got & {"amount", "delta", "remove"}) != 1:
         raise bad("現金要說改成多少、增減多少，或拿掉，三種選一種")
+    if c.kind == "budget" and not got:
+        raise bad("薪水和每月花費至少要說一種")
     if c.kind == "loan":
         rest = got & {"amount", "rate", "monthly", "end"}
         if bool(rest) == ("remove" in got):
@@ -583,7 +591,7 @@ def lock_money(conn) -> dict:
     return money.saved(Tx(conn))
 
 
-def save_money(conn, now: dict, field: str, rows: list[dict] | None) -> None:
+def save_money(conn, now: dict, field: str, rows: list[dict] | dict | None) -> None:
     # 整份原樣帶回去、只換這一段：資產頁以後多存別的欄位也不會被洗掉
     money.write(Tx(conn), money.MoneyIn(**{**now, field: rows}))
 
@@ -676,6 +684,40 @@ def do_money(conn, c: Change) -> tuple[dict, dict]:
                                                        "none": now[field] == []}
 
 
+def do_budget(conn, c: Change) -> tuple[dict, dict]:
+    """薪水、每月花費。說到的才改；花費照名字對，沒有的就加一項。"""
+    now = lock_money(conn)
+    old = now["budget"]
+    pay, costs = (old or {}).get("pay"), list((old or {}).get("costs") or [])
+    said, notes = [], []
+    show = lambda x: f"{num(x['amount'])}{' 美元' if x['ccy'] == 'USD' else ''}"  # noqa: E731
+    if c.pay is not None:
+        said.append(f"薪水實拿 {num(c.pay)}{f'（原本 {num(pay)}）' if pay is not None and pay != c.pay else ''}")
+        notes.append((n := jump(pay, c.pay)) and f"薪水{n}")
+        pay = c.pay
+    for x in c.costs or []:
+        x = x.model_dump()
+        i = next((i for i, r in enumerate(costs) if flat(r["name"]) == flat(x["name"])), None)
+        was = costs[i] if i is not None else None
+        if x["amount"] == 0:
+            if was is None:
+                continue  # 說「保險 0」：本來就沒有，不用記
+            said.append(f"拿掉 {was['name']}（原本 {show(was)}）")
+            costs.pop(i)
+            continue
+        said.append(f"{x['name']} {show(x)}{f'（原本 {show(was)}）' if was and was != x else ''}")
+        if was:
+            notes.append(was["ccy"] == x["ccy"] and (n := jump(was["amount"], x["amount"])) and f"{x['name']}{n}")
+            costs[i] = {**x, "name": was["name"]}
+        else:
+            costs.append(x)
+    if not said:
+        raise bad("說的都是 0，網站上本來就沒有，不用記")
+    save_money(conn, now, "budget", {"pay": pay, "costs": costs if costs or c.costs else (old or {}).get("costs")})
+    return (item(c, "每月收支：" + "、".join(said), "改薪水和每月花費", {}, {}, notes),
+            {"field": "budget", "before": old, "after": money.saved(Tx(conn))["budget"]})
+
+
 def done_today(conn) -> list[dict]:
     v = voice_changes.c
     return [c for job in conn.execute(select(v.job).where(v.status == "done", v.done_at > time.time() - 86400)).scalars()
@@ -735,6 +777,10 @@ def undo_stocks(conn, s: dict) -> None:
 
 def undo_money(conn, m: dict) -> None:
     now = lock_money(conn)
+    if m["field"] == "budget":  # 整份一起放回去
+        if now["budget"] != m["after"]:
+            raise bad(f"薪水和每月花費 {CHANGED}", 409)
+        return save_money(conn, now, "budget", m["before"])
     rows = list(now[m["field"]] or [])
     if m["after"] is None:  # 拿掉的放回去；那一家後來又自己加了就不動
         if any(r["bank"] == m["before"]["bank"] and r.get("ccy") == m["before"].get("ccy") for r in rows):
@@ -787,7 +833,7 @@ def run_changes(conn, changes: list[dict]) -> tuple[dict, list[dict], dict]:
         elif c.stock:
             shown.append((do_stop if c.kind == "stop" else do_stock)(conn, c, guess[id(c)]))
         else:
-            x, m = do_money(conn, c)
+            x, m = (do_budget if c.kind == "budget" else do_money)(conn, c)
             shown.append(x)
             moneys.append(m)
 

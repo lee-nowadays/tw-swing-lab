@@ -36,13 +36,14 @@
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
-        <p>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
+        <p v-if="w.costs">沒有薪水，現金能撐：現金除以每月花費加信貸。3 個月是第一步，一般說要留 3 到 6 個月。{{ gaps.months_min }}</p>
+        <p v-else>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
         <p>還不清信貸：賣光股票加上現金，還不夠還。標準是 0050 從最高點{{ etf ? ` ${N(etf.peak, 0)} 元` : "" }}跌 56%，2008 年那次的跌幅；台股 2000 年跌過 67%、1990 年跌過 80%，比這更深。有到標準只是還得清，淨資產還是會少很多，看最下面那張表。{{ gaps.bust }}</p>
         <p>正二（00631L）的跌幅是用過去幾次大跌估的，可能差 6、7 個百分點。個股和主動 ETF 當成跟大盤跌一樣多。拿來對照，不是叫你買賣。</p>
         <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
       </details>
       <form v-if="edits" class="setlines" @submit.prevent="saveLines">
-        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="k === 'months_min' ? `空白就用 ${MONTHS}` : '空白就不訂'" :max="MAX[k]" />
+        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="k === 'months_min' ? `空白就用 ${w.costs ? STEP : MONTHS}` : '空白就不訂'" :max="MAX[k]" />
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
         <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒存</span></div>
       </form>
@@ -68,6 +69,15 @@
         <div class="acts"><NButton @click="open('loans')">加一筆信貸</NButton><NButton v-if="!data.loans" :disabled="busy" @click="none('loans')">我沒有信貸</NButton></div>
       </section>
     </div>
+    <section class="card book">
+      <div class="rowhead"><h2>每月收支</h2><b v-if="w.spare != null" class="num" :class="{ warn: w.spare < 0 }">{{ w.spare < 0 ? "不夠" : "剩" }} {{ moneyIn(Math.abs(w.spare)) }}</b></div>
+      <template v-if="data.budget">
+        <div v-if="w.pay != null" class="line flat"><span>薪水</span><b class="num">{{ money(w.pay) }}</b></div>
+        <div v-for="(c, i) in w.costs || []" :key="i" class="line flat"><span>{{ c.name }}</span><b class="num">−{{ c.ccy === "USD" ? moneyIn(c.amount, "US$") : money(c.amount) }}</b></div>
+        <div v-if="w.monthly" class="line flat"><span>信貸</span><b class="num">−{{ money(w.monthly) }}</b></div>
+      </template>
+      <div class="acts"><NButton @click="open('budget')">{{ data.budget ? "改薪水和花費" : "填薪水和每月花費" }}</NButton></div>
+    </section>
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
     <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
 
@@ -84,8 +94,9 @@
     <Terms :keys="['淨資產', '曝險']" v-if="full.on" />
   </div>
 
-  <Sheet v-if="edit" :title="edit.kind === 'all' ? '一次更新金額' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
+  <Sheet v-if="edit" :title="edit.kind === 'all' ? '一次更新金額' : edit.kind === 'budget' ? '薪水和每月花費' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
     <MoneyAll v-if="edit.kind === 'all'" :key="data.rev" ref="formEl" :cash="data.cash || []" :loans="data.loans || []" :today="today" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveAll" />
+    <BudgetForm v-else-if="edit.kind === 'budget'" ref="formEl" :budget="data.budget" :busy="busy" :err="formErr" @save="saveBudget" />
     <MoneyForm v-else ref="formEl" :loan="edit.kind === 'loans'" :row="edit.row" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveRow" @remove="removeRow" />
   </Sheet>
 </template>
@@ -97,6 +108,7 @@ import "../components/holdings/holdings.css";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import SayBox from "../components/SayBox.vue";
+import BudgetForm from "../components/BudgetForm.vue";
 import MoneyAll from "../components/MoneyAll.vue";
 import MoneyForm from "../components/MoneyForm.vue";
 import NetHistory from "../components/NetHistory.vue";
@@ -113,11 +125,11 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, MONTHS, crash, etfOf, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
+import { DROPS, MONTHS, STEP, crash, etfOf, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
-const LABEL = { exposure_max: "實際曝險上限", cash_min: "現金最少占總資產", months_min: "現金最少夠付信貸" };
+const LABEL = { exposure_max: "實際曝險上限", cash_min: "現金最少占總資產", months_min: "現金最少撐幾個月" };
 const dialog = useDialog(), wide = useWide(), today = todayTaipei();
 const data = ref(null), holdings = ref([]), now = ref(null), loading = ref(true), error = ref("");
 const form = reactive({ exposure_max: null, cash_min: null, months_min: null });
@@ -207,6 +219,7 @@ async function put(change) {
   } finally { busy.value = false; }
 }
 function open(kind, i = null) { formErr.value = ""; sent = []; edit.value = { kind, i, row: i == null ? null : data.value[kind][i] }; }
+async function saveBudget(budget) { formErr.value = await put({ budget }); if (!formErr.value) edit.value = null; }
 // 打到一半不小心碰到外面：先問
 const formEl = ref(null);
 async function shut() { if (!formEl.value?.dirty() || (await ask(dialog, "打的還沒存，要關掉嗎？", { yes: "關掉", no: "繼續填" }))) edit.value = null; }
@@ -274,6 +287,7 @@ i.tw { background: var(--c1); } i.us { background: var(--c5); } i.cash { backgro
 .book { gap: 0; }
 .book .rowhead { padding-bottom: 10px; }
 .wealth .line { display: grid; gap: 8px; align-items: center; width: 100%; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.wealth .flat { grid-template-columns: minmax(0, 1fr) auto; }
 .wealth .cash { grid-template-columns: minmax(0, 1fr) auto minmax(6.5em, auto); }
 .wealth .loan { grid-template-columns: minmax(0, 1fr) 68px 50px 42px 52px; font-size: 14px; }
 .wealth .line > :nth-child(n + 2) { text-align: right; white-space: nowrap; }

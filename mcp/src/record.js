@@ -9,12 +9,12 @@ export const AREAS = ["holdings", "money"]; // 登入頁可以勾的：持倉、
 export const opened = (props) => AREAS.filter((a) => Array.isArray(props?.record) && props.record.includes(a));
 
 const STOCK = ["buy", "sell", "match", "cash_dividend", "stock_dividend", "have", ...(on("split") ? ["split", "transfer_in"] : []), ...(on("watch") ? ["stop", "watch"] : [])];
-const MONEY = ["cash", "loan"];
+const MONEY = ["cash", "loan", "budget"];
 const HOW = {
   holdings: "buy 買進、sell 賣出（shares、price 成交價）；match 照券商改（shares、price 均價，只給要改的）；cash_dividend 領到配息（amount 總額）；stock_dividend 配股（shares）；have 登記本來就有、網站上還沒有的（shares，price 均價可不給）" +
     (on("split") ? "；split 分割（ratio 一股變幾股，或 shares 分割後一共幾股；date 分割那天，沒說就不給，網站會找）；transfer_in 從別家券商轉來（shares，price 均價可不給）" : "") +
     (on("watch") ? "；stop 停損價（price，或 remove 拿掉；只是提醒，不會自動賣，要跟他說）；watch 自選股、觀察名單（加進去，或 remove 拿掉；list 是哪一組，他沒說就不給）" : ""),
-  money: "cash 銀行現金（bank，amount 改成多少，或 delta 增減多少；買賣的錢用 delta，或 remove）；loan 信貸（bank，amount 還剩多少本金、rate 年利率 %、monthly 每月還多少、end 還到 YYYY-MM，只給要改的，或 remove）",
+  money: "cash 銀行現金（bank，amount 改成多少，或 delta 增減多少；買賣的錢用 delta，或 remove）；loan 信貸（bank，amount 還剩多少本金、rate 年利率 %、monthly 每月還多少、end 還到 YYYY-MM，只給要改的，或 remove）；budget 薪水和每月花費（pay 每月實拿多少台幣，costs 每一項花費，只給說到的；信貸的月付不放進 costs）",
 };
 
 export const RULES =
@@ -39,6 +39,9 @@ const change = (areas) => z.object({
     bank: z.string().max(20).optional().describe("銀行名字，不要帳號"),
     ccy: z.enum(["TWD", "USD"]).optional().describe("台幣或美元；使用者說了幣別就要給"),
     delta: z.number().optional().describe("現金增加（正）或減少（負）多少"),
+    pay: z.number().min(0).optional().describe("只給 budget：薪水每月實拿，台幣"),
+    costs: z.array(z.object({ name: z.string().min(1).max(20), amount: z.number().min(0), ccy: z.enum(["TWD", "USD"]).optional() }).strict()).min(1).max(20).optional()
+      .describe("只給 budget：房租、吃飯、訂閱這些，每月多少；同名的會換成新的金額，0 是拿掉"),
     rate: z.number().min(0).max(100).optional(),
     monthly: z.number().min(0).optional(),
     end: z.string().regex(/^\d{4}-\d{2}$/).optional(),
@@ -76,7 +79,7 @@ export function registerRecord(server, areas, site) {
 
   server.registerTool("prepare_record", {
     title: "準備記一筆（還不會寫）", annotations: DRAFT,
-    description: `使用者說他買賣了什麼、哪家銀行剩多少時，先試算「原本多少、會變成多少」，放到網站上等他按「寫進去」，這個工具自己不會寫。一次可以放好幾項，會一起寫或一起不寫；同時只有一份在等，再準備一次就換成新的。種類：${areas.map((a) => HOW[a]).join("；")}。數字、哪一檔、是張還是股沒聽清楚就先問使用者，不要猜。`,
+    description: `使用者說他買賣了什麼、哪家銀行剩多少、薪水或每月花費多少時，先試算「原本多少、會變成多少」，放到網站上等他按「寫進去」，這個工具自己不會寫。一次可以放好幾項，會一起寫或一起不寫；同時只有一份在等，再準備一次就換成新的。種類：${areas.map((a) => HOW[a]).join("；")}。數字、哪一檔、是張還是股沒聽清楚就先問使用者，不要猜。`,
     inputSchema: { changes: z.array(change(areas)).min(1).max(10) },
   }, ({ changes }) => call("prepare", { changes }));
 
@@ -88,7 +91,7 @@ export function registerRecord(server, areas, site) {
 
   server.registerTool("list_records", {
     title: "寫進去了沒、記過哪些", annotations: { readOnlyHint: true },
-    description: "latest 是最近準備的那一份寫進去了沒（還在等、寫好了、他按了不要、作廢）；records 是最近寫進去的：編號、時間、改了什麼、能不能復原。現金和信貸只寫改了哪一家，不列金額。唯讀。",
+    description: "latest 是最近準備的那一份寫進去了沒（還在等、寫好了、他按了不要、作廢）；records 是最近寫進去的：編號、時間、改了什麼、能不能復原。現金、信貸、薪水和花費只寫改了什麼，不列金額。唯讀。",
     inputSchema: { limit: z.number().int().min(1).max(30).optional() },
   }, ({ limit }) => call(`log?areas=${areas.join(",")}&limit=${limit ?? 10}`));
 }

@@ -92,6 +92,26 @@ test("正二加反向：淨資產跌了又漲，中間不夠還也要抓到；�
   assert.deepEqual(lines(wealth([], { ...D, cash: [], loans: [] }), {}, E), []);
 });
 
+test("薪水和每月花費：沒有薪水能撐幾個月、每月剩多少、照剩的存多久；美元照匯率", () => {
+  const budget = { pay: 30000, costs: [{ name: "房租", ccy: "TWD", amount: 8000 }, { name: "訂閱", ccy: "USD", amount: 100 }] };
+  const d = { ...D, cash: [D.cash[0]], loans: [{ ...D.loans[0], left: 200000, monthly: 9000 }], budget }, w = wealth(H, d); // 8,000＋3,000＋信貸 9,000＝2 萬
+  assert.deepEqual([w.living, w.spend, w.spare, w.last], [11000, 20000, 10000, 5]);
+  const row = (x, set = {}) => lines(wealth(H, x), set, E)[0], low = { ...d, cash: [{ ...D.cash[0], amount: 35000 }] };
+  assert.deepEqual([row(d).name, row(d).nowText, row(d).limit, row(d).state], ["沒有薪水，現金能撐", "5 個月", 3, "ok"]);
+  assert.equal(row(low).text, "沒有薪水的話，現金只撐 1.8 個月，標準是 3 個月");
+  assert.equal(gapText(wealth(H, low), row(low), E), "還差 NT$25,000，每月剩的全存起來，大約 3 個月");
+  const poor = { ...low, budget: { ...budget, pay: 20000 } };
+  assert.equal(gapText(wealth(H, poor), row(poor), E), "還差 NT$25,000，可是現在每月沒有剩");
+  assert.equal(gapText(wealth(H, { ...low, budget: { costs: budget.costs } }), row(low), E), "還差 NT$25,000"); // 沒填薪水就不估
+  assert.equal(row(low, { months_min: 1 }).state, "ok");
+  // 花費沒填：照舊只看信貸，不當成 0；美元讀不到匯率：先不比
+  assert.deepEqual([row({ ...low, budget: { pay: 1, costs: null } }).name, wealth(H, { ...low, budget: null }).spare], ["現金夠付信貸", null]);
+  assert.equal(row({ ...low, fx: null }).nowText, "讀不到美元匯率，先不比");
+  // 沒有信貸也看得到能撐幾個月；沒有信貸也沒有花費就不列
+  assert.equal(row({ ...low, loans: [] }).name, "沒有薪水，現金能撐");
+  assert.deepEqual(lines(wealth(H, { ...low, loans: [], budget: { pay: 1, costs: [] } }), {}, E), []);
+});
+
 test("還沒填、讀不到匯率、沒填月付：不比，也說缺什麼", () => {
   const st = (d) => lines(wealth(H, { ...D, ...d }), {}, E).map((l) => l.state);
   assert.deepEqual(st({ cash: null, loans: null }), ["wait", "wait"]);

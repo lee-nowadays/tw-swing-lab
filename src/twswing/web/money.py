@@ -1,9 +1,9 @@
-"""資產頁：各家銀行現金、信貸和風險線（使用者 12/26 要的）。金額你自己填，或用講的記（voice.py）。
+"""資產頁：各家銀行現金、信貸、薪水和每月花費（12/29）、風險線（使用者 12/26 要的）。金額你自己填，或用講的記（voice.py）。
 
 存在 kv "money"，只有登入後的網站讀得到。金額是你的私人資料：
 - 連同每天的總數（money_log）都不放進每天的備份（backup.PRIVATE_KV）：repo 是公開的，備份雖然加密，還是誰都能下載。
 - 連接器只有登入時勾了「現金和信貸」才讀寫（voice.py）；推播、每日更新不讀這一份。
-三段都是 None＝還沒填；空的清單＝你說沒有。
+每一段都是 None＝還沒填；空的清單＝你說沒有。
 """
 
 from __future__ import annotations
@@ -59,16 +59,37 @@ class LoanIn(BaseModel):
     _bank = field_validator("bank")(_name)
 
 
+class CostIn(BaseModel):
+    """每月固定花費的一項：房租、吃飯、訂閱。信貸的月付不放這裡（資產頁自己會加）。"""
+    name: str = Field(max_length=20)
+    ccy: str = Field(default="TWD", pattern="^(TWD|USD)$")
+    amount: float = Field(ge=0, le=MAX, allow_inf_nan=False)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        if not (v := v.strip()):
+            raise ValueError("要寫是什麼花費")
+        return v
+
+
+class BudgetIn(BaseModel):
+    """薪水（實拿，台幣）和每月花費。沒填的是 None。"""
+    pay: float | None = Field(default=None, ge=0, le=MAX, allow_inf_nan=False)
+    costs: list[CostIn] | None = Field(default=None, max_length=40)
+
+
 class LinesIn(BaseModel):
-    """風險線：照策略訂的數字在前端 wealth.js planLine（跟著規則狀態變）；這裡只存你自己改過的，None＝照策略。"""
+    """風險線：標準的數字在前端 wealth.js；這裡只存你自己改過的，None＝用網站的標準。"""
     exposure_max: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)  # 實際曝險最多是淨資產的幾 %
     cash_min: float | None = Field(default=None, gt=0, le=100, allow_inf_nan=False)  # 現金最少占總資產幾 %
-    months_min: float | None = Field(default=None, gt=0, le=600, allow_inf_nan=False)  # 現金最少夠付幾個月信貸
+    months_min: float | None = Field(default=None, gt=0, le=600, allow_inf_nan=False)  # 現金最少撐幾個月
 
 
 class MoneyIn(BaseModel):
     cash: list[CashIn] | None = Field(default=None, max_length=40)
     loans: list[LoanIn] | None = Field(default=None, max_length=40)
+    budget: BudgetIn | None = None  # 沒送這一欄（還沒更新的舊網頁）就留著原本的，不會洗掉
     lines: LinesIn = Field(default_factory=LinesIn)
     settled: datetime | None = None  # 這次連現金一起對過了：到哪個時間為止記的買賣不用再問（unsettled 的 upto）
     rev: int = Field(default=0, ge=0)  # 你改的是哪一版：跟網站上的不一樣就不存，免得蓋掉別台裝置剛改的
@@ -90,7 +111,7 @@ class Stale(Exception):
 
 def _tidy(x) -> dict:
     x = x if isinstance(x, dict) else {}
-    return {"cash": x.get("cash"), "loans": x.get("loans"), "lines": {**LinesIn().model_dump(), **(x.get("lines") or {})},
+    return {"cash": x.get("cash"), "loans": x.get("loans"), "budget": x.get("budget"), "lines": {**LinesIn().model_dump(), **(x.get("lines") or {})},
             "rev": x.get("rev") or 0}
 
 
@@ -216,6 +237,8 @@ def write(e, body: MoneyIn) -> dict:
         now, new = _tidy(x), body.model_dump(exclude={"settled"})
         if body.rev != now["rev"]:
             raise Stale
+        if "budget" not in body.model_fields_set:
+            new["budget"] = now["budget"]
         put({**new, "cash_at": (x or {}).get("cash_at") if new["cash"] == now["cash"] else _now(), "rev": now["rev"] + 1,
              "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     if body.settled:

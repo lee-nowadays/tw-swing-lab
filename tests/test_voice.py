@@ -535,6 +535,34 @@ def test_loan(m):
     assert len(m.c.get("/api/money").json()["loans"]) == 1
 
 
+def test_pay_and_costs(m):
+    """薪水和每月花費：說到的才改、同名的換金額、0 是拿掉；現金和信貸不動，復原回到原本。"""
+    get = lambda: m.c.get("/api/money").json()  # noqa: E731
+    was, cost = get(), lambda name, amount, ccy="TWD": {"name": name, "ccy": ccy, "amount": amount}
+    first = m.do({"kind": "budget", "pay": 30000, "costs": [cost("房租", 8000), cost("訂閱", 20, "USD"), cost("保險", 0)]})
+    assert first["changes"][0]["what"] == "每月收支：薪水實拿 30,000、房租 8,000、訂閱 20 美元"
+    x = get()
+    assert x["budget"] == {"pay": 30000, "costs": [cost("房租", 8000), cost("訂閱", 20, "USD")]}
+    assert (x["cash"], x["loans"]) == (was["cash"], was["loans"])
+    r = m.do({"kind": "budget", "costs": [cost("房租", 9000), cost("訂閱", 0)]})
+    assert r["changes"][0]["what"] == "每月收支：房租 9,000（原本 8,000）、拿掉 訂閱（原本 20 美元）"
+    assert get()["budget"] == {"pay": 30000, "costs": [cost("房租", 9000)]}
+    assert "10 倍" in "".join(m.ask({"kind": "budget", "pay": 300000})["changes"][0]["warnings"])
+    assert m.log()["records"][0]["what"] == ["改薪水和每月花費"]  # 紀錄清單不列金額
+    m.undo(r["id"])
+    assert len(get()["budget"]["costs"]) == 2
+    m.undo(first["id"])
+    assert get()["budget"] is None
+    assert "至少要說一種" in m.ask({"kind": "budget"}, status=422) and "不用記" in m.ask({"kind": "budget", "costs": [cost("保險", 0)]}, status=422)
+    # 記現金不會把薪水和花費洗掉；在網頁上改過之後，復原要擋
+    again = m.do({"kind": "budget", "pay": 1000})
+    m.do({"kind": "cash", "bank": "甲", "delta": 1})
+    assert get()["budget"]["pay"] == 1000
+    now = get()
+    m.c.put("/api/money", json={**{k: now[k] for k in ("cash", "loans", "lines", "rev")}, "budget": {"pay": 2000}})
+    assert "蓋掉" in m.undo(again["id"], 409)
+
+
 def test_first_bank_ever(s):
     rid = s.do({"kind": "cash", "bank": "甲銀行", "amount": 5, "new": True})["id"]
     x = s.c.get("/api/money").json()

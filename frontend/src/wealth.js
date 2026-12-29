@@ -43,11 +43,16 @@ export function wealth(holdings, d) {
   const owed = loans.filter((x) => x.left > 0);
   const monthly = owed.reduce((s, x) => s + (x.monthly || 0), 0), noMonthly = owed.filter((x) => !(x.monthly > 0)).map((x) => x.bank);
   const interest = owed.reduce((s, x) => s + (x.left * (x.rate || 0)) / 100, 0), noRate = owed.filter((x) => x.rate == null).map((x) => x.bank);
+  // 薪水、每月花費（12/29）。花費沒填就是 null，不當成 0；美元的照現在匯率
+  const costs = d?.budget?.costs ?? null, costFx = !rate && (costs || []).some((c) => c.ccy === "USD" && c.amount);
+  const living = costs && !costFx ? costs.reduce((s, c) => s + c.amount * (c.ccy === "USD" ? rate : 1), 0) : null;
+  const spend = living == null || noMonthly.length ? null : living + monthly, pay = d?.budget?.pay ?? null;
   const exposure = items.reduce((s, x) => s + x.value * x.lev, 0);
   return { tw, us, cash, assets, debt, net, items, exposure, rate, fxDate: d?.fx?.date || null, needFx, cashFx, lost: [...new Set(lost)], split: [...new Set(split)],
-    cashKnown: d?.cash != null, loansKnown: d?.loans != null, filled: d?.cash != null && d?.loans != null, owes: owed.length > 0, monthly, noMonthly, interest, noRate,
+    cashKnown: d?.cash != null, loansKnown: d?.loans != null, filled: d?.cash != null && d?.loans != null, owes: owed.length > 0, monthly, noMonthly, pay, costs, costFx, living, spend, spare: pay == null || spend == null || d?.loans == null ? null : pay - spend, interest, noRate,
     ratio: net > 0 ? exposure / net : null, cashShare: assets > 0 ? cash / assets : null,
-    months: owed.length && monthly > 0 && !noMonthly.length ? cash / monthly : null };
+    months: owed.length && monthly > 0 && !noMonthly.length ? cash / monthly : null, // 只算信貸
+    last: spend > 0 ? cash / spend : null }; // 沒有薪水的話，現金撐幾個月（信貸加每月花費）
 }
 
 // 台股、美股、現金各占總資產多少；百分比加起來一定是 100
@@ -88,10 +93,11 @@ export const allTwice = (w) => ({ ...w, items: w.items.map((h) => (h.id === "005
 
 // ── 風險線（使用者 12/29：照我現有情況重新評估）。你自己改過的優先，伺服器只存改過的 ──
 // 會逼人在低點賣股票的是付不出信貸，不是股價下跌，所以看兩件事：現金撐多久、跌多深會賠光。
-// 兩個標準都是判斷，不是回測算的：6 個月是一般預備金的做法；0050 從最高點跌 56%（2008 年那次）還不會倒欠。
+// 標準都是判斷，不是回測算的：每月花費有填，就看沒有薪水能撐幾個月，3 個月是第一步（一般預備金說 3 到 6 個月，6 個月對他太遠，股票也賣得掉）；
+// 花費還沒填，只看信貸，用 6 個月。0050 從最高點跌 56%（2008 年那次）還不會倒欠。
 // 用 0050 的價格、從最高點算，不用「再跌幾 %」：再跌幾 % 會越跌越難看，等於叫人在低點賣；價格只會因為還信貸、存錢、買賣而變。
 // 以前的「曝險 100% 以下」拿掉：有信貸時就算只拿 0050 也達不到，等於永遠亮著
-export const MONTHS = 6, FALL = 0.56;
+export const MONTHS = 6, STEP = 3, FALL = 0.56;
 // today＝/api/today：0050 現在的價格、最高點。讀不到就 null，那條先不比
 export function etfOf(today) {
   const price = today?.core?.prices?.["0050"], peak = today?.core?.peak;
@@ -121,12 +127,17 @@ export function lines(w, set, etf = null) {
   };
   // 這條只跟現金和信貸有關：股票缺價、沒登記分割都照樣比
   const moneyWait = !w.cashKnown ? "先填現金才能比" : w.cashFx ? "讀不到美元匯率，先不比" : !w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "";
-  const m = w.months, monthsWait = moneyWait || (w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "");
-  const least = s.months_min ?? MONTHS;
-  if (none) { if (s.months_min != null) out.push({ key: "months_min", name: "現金夠付信貸", limit: least, mine: true, state: "na", now: null, nowText: "沒有信貸", text: "" }); }
-  else {
-    const clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
-    add("months_min", "現金夠付信貸", least, m, moneyWait || (clear ? "" : monthsWait), !clear && m != null && under(m, least),
+  const lost1 = w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "";
+  if (w.costs && w.spend !== 0) {
+    // 有填每月花費：連生活費一起算
+    const least = s.months_min ?? STEP, m = w.last;
+    add("months_min", "沒有薪水，現金能撐", least, m, moneyWait || lost1 || (w.costFx ? "讀不到美元匯率，先不比" : ""), m != null && under(m, least),
+      `沒有薪水的話，現金只撐 ${N(m, 1)} 個月，${s.months_min != null ? `低於你改的 ${N(least, 1)} 個月` : `標準是 ${N(least, 1)} 個月`}`, m == null ? "—" : `${N(m, 1)} 個月`);
+  } else if (none) {
+    if (s.months_min != null) out.push({ key: "months_min", name: "現金夠付信貸", limit: s.months_min, mine: true, state: "na", now: null, nowText: "沒有信貸", text: "" });
+  } else {
+    const least = s.months_min ?? MONTHS, m = w.months, clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
+    add("months_min", "現金夠付信貸", least, m, moneyWait || (clear ? "" : lost1), !clear && m != null && under(m, least),
       `現金夠付 ${N(m, 1)} 個月的信貸，${s.months_min != null ? `低於你改的 ${N(least, 1)} 個月` : `標準是 ${N(least, 1)} 個月`}`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
   }
   if (!none) {
@@ -153,9 +164,12 @@ export function lines(w, set, etf = null) {
 // 沒到標準還差多少錢。存現金、每月還掉的信貸都算；股價變了會跟著變。只算，不說該怎麼做
 export function gapText(w, l, etf = null) {
   if (l.state !== "over") return "";
-  const gap = l.key === "months_min" ? Math.min(l.limit * w.monthly, w.debt) - w.cash
+  const gap = l.key === "months_min" ? (w.costs ? l.limit * w.spend : Math.min(l.limit * w.monthly, w.debt)) - w.cash
     : l.key === "bust" && etf ? -crash(w, Math.max(0, 1 - l.limit / etf.price)).left : 0;
-  return gap >= 1 ? `還差 ${moneyIn(gap)}` : "";
+  if (!(gap >= 1)) return "";
+  // 有填薪水：照每月剩的錢存，要多久。剩的是 0 或負的就到不了
+  const far = l.key !== "months_min" || w.spare == null ? "" : w.spare > 0 ? `，每月剩的全存起來，大約 ${N(Math.ceil(gap / w.spare))} 個月` : "，可是現在每月沒有剩";
+  return `還差 ${moneyIn(gap)}${far}`;
 }
 
 // 記過買賣，還沒說現金跟著改了（後端 money.unsettled）：買了沒扣，淨資產和占比看起來都會比真的好
