@@ -43,8 +43,8 @@ export function wealth(holdings, d) {
   const owed = loans.filter((x) => x.left > 0);
   const monthly = owed.reduce((s, x) => s + (x.monthly || 0), 0), noMonthly = owed.filter((x) => !(x.monthly > 0)).map((x) => x.bank);
   const interest = owed.reduce((s, x) => s + (x.left * (x.rate || 0)) / 100, 0), noRate = owed.filter((x) => x.rate == null).map((x) => x.bank);
-  // 薪水、每月花費（12/29）。花費沒填就是 null，不當成 0；美元的照現在匯率
-  const costs = d?.budget?.costs ?? null, costFx = !rate && (costs || []).some((c) => c.ccy === "USD" && c.amount);
+  // 薪水、每月花費（12/29）。花費沒填、或全是 0 就是 null，不當成「沒有花費」；美元的照現在匯率
+  const costs = d?.budget?.costs?.some((c) => c.amount > 0) ? d.budget.costs : null, costFx = !rate && (costs || []).some((c) => c.ccy === "USD" && c.amount);
   const living = costs && !costFx ? costs.reduce((s, c) => s + c.amount * (c.ccy === "USD" ? rate : 1), 0) : null;
   const spend = living == null || noMonthly.length ? null : living + monthly, pay = d?.budget?.pay ?? null;
   const exposure = items.reduce((s, x) => s + x.value * x.lev, 0);
@@ -52,7 +52,8 @@ export function wealth(holdings, d) {
     cashKnown: d?.cash != null, loansKnown: d?.loans != null, filled: d?.cash != null && d?.loans != null, owes: owed.length > 0, monthly, noMonthly, pay, costs, costFx, living, spend, spare: pay == null || spend == null || d?.loans == null ? null : pay - spend, interest, noRate,
     ratio: net > 0 ? exposure / net : null, cashShare: assets > 0 ? cash / assets : null,
     months: owed.length && monthly > 0 && !noMonthly.length ? cash / monthly : null, // 只算信貸
-    last: spend > 0 ? cash / spend : null }; // 沒有薪水的話，現金撐幾個月（信貸加每月花費）
+    // 沒有薪水的話，現金撐幾個月（信貸加每月花費）。信貸最多還到還清，快還完時才不會誤報
+    last: spend > 0 ? (cash / spend) * monthly <= debt ? cash / spend : (cash - debt) / living : null };
 }
 
 // 台股、美股、現金各占總資產多少；百分比加起來一定是 100
@@ -128,7 +129,7 @@ export function lines(w, set, etf = null) {
   // 這條只跟現金和信貸有關：股票缺價、沒登記分割都照樣比
   const moneyWait = !w.cashKnown ? "先填現金才能比" : w.cashFx ? "讀不到美元匯率，先不比" : !w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "";
   const lost1 = w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "";
-  if (w.costs && w.spend !== 0) {
+  if (w.costs) {
     // 有填每月花費：連生活費一起算
     const least = s.months_min ?? STEP, m = w.last;
     add("months_min", "沒有薪水，現金能撐", least, m, moneyWait || lost1 || (w.costFx ? "讀不到美元匯率，先不比" : ""), m != null && under(m, least),
@@ -164,7 +165,7 @@ export function lines(w, set, etf = null) {
 // 沒到標準還差多少錢。存現金、每月還掉的信貸都算；股價變了會跟著變。只算，不說該怎麼做
 export function gapText(w, l, etf = null) {
   if (l.state !== "over") return "";
-  const gap = l.key === "months_min" ? (w.costs ? l.limit * w.spend : Math.min(l.limit * w.monthly, w.debt)) - w.cash
+  const gap = l.key === "months_min" ? (w.costs ? l.limit * w.living : 0) + Math.min(l.limit * w.monthly, w.debt) - w.cash
     : l.key === "bust" && etf ? -crash(w, Math.max(0, 1 - l.limit / etf.price)).left : 0;
   if (!(gap >= 1)) return "";
   // 有填薪水：照每月剩的錢存，要多久。剩的是 0 或負的就到不了

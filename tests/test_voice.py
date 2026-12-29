@@ -554,6 +554,11 @@ def test_pay_and_costs(m):
     m.undo(first["id"])
     assert get()["budget"] is None
     assert "至少要說一種" in m.ask({"kind": "budget"}, status=422) and "不用記" in m.ask({"kind": "budget", "costs": [cost("保險", 0)]}, status=422)
+    # 只說「保險 0」不等於沒有花費；同一次說兩個同名的要擋，不然只會留最後一個
+    zero = m.do({"kind": "budget", "pay": 30000, "costs": [cost("保險", 0)]})
+    assert get()["budget"] == {"pay": 30000, "costs": None}
+    m.undo(zero["id"])
+    assert "說了兩次" in m.ask({"kind": "budget", "costs": [cost("訂閱", 400), cost("訂閱", 90)]}, status=422)
     # 記現金不會把薪水和花費洗掉；在網頁上改過之後，復原要擋
     again = m.do({"kind": "budget", "pay": 1000})
     m.do({"kind": "cash", "bank": "甲", "delta": 1})

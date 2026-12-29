@@ -695,6 +695,9 @@ def do_budget(conn, c: Change) -> tuple[dict, dict]:
         said.append(f"薪水實拿 {num(c.pay)}{f'（原本 {num(pay)}）' if pay is not None and pay != c.pay else ''}")
         notes.append((n := jump(pay, c.pay)) and f"薪水{n}")
         pay = c.pay
+    names = [flat(x.name) for x in c.costs or []]
+    if len(set(names)) < len(names):
+        raise bad("同一個名字說了兩次，分開取名字，或加起來說一個數字")
     for x in c.costs or []:
         x = x.model_dump()
         i = next((i for i, r in enumerate(costs) if flat(r["name"]) == flat(x["name"])), None)
@@ -713,7 +716,7 @@ def do_budget(conn, c: Change) -> tuple[dict, dict]:
             costs.append(x)
     if not said:
         raise bad("說的都是 0，網站上本來就沒有，不用記")
-    save_money(conn, now, "budget", {"pay": pay, "costs": costs if costs or c.costs else (old or {}).get("costs")})
+    save_money(conn, now, "budget", {"pay": pay, "costs": costs or None})
     return (item(c, "每月收支：" + "、".join(said), "改薪水和每月花費", {}, {}, notes),
             {"field": "budget", "before": old, "after": money.saved(Tx(conn))["budget"]})
 

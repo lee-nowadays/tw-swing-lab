@@ -241,7 +241,7 @@ const mcpHandler = createMcpHandler(createServer);
 
 const LABEL = {
   holdings: `持倉：買進、賣出、照券商改、配息、配股${GROUPS.includes("split") ? "、分割、轉入" : ""}${GROUPS.includes("watch") ? "、停損價、自選股" : ""}${GROUPS.includes("look") ? "。也查得到賣出的賺賠" : ""}`,
-  money: `各家銀行的現金和信貸。勾了，Claude 就查得到每一家的金額，改的時候會出現在你和它的對話裡${GROUPS.includes("look") ? "，也查得到淨資產的變化" : ""}`,
+  money: `各家銀行的現金和信貸、薪水和每月花費。勾了，Claude 就查得到每一家的金額，記薪水和花費時也看得到原本的數字，改的時候會出現在你和它的對話裡${GROUPS.includes("look") ? "，也查得到淨資產的變化" : ""}`,
 };
 
 function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {

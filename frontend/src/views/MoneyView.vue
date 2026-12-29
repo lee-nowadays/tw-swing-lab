@@ -38,7 +38,7 @@
       <details class="how"><summary>怎麼算的</summary>
         <p v-if="w.costs">沒有薪水，現金能撐：現金除以每月花費加信貸。3 個月是第一步，一般說要留 3 到 6 個月。{{ gaps.months_min }}</p>
         <p v-else>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
-        <p>還不清信貸：賣光股票加上現金，還不夠還。標準是 0050 從最高點{{ etf ? ` ${N(etf.peak, 0)} 元` : "" }}跌 56%，2008 年那次的跌幅；台股 2000 年跌過 67%、1990 年跌過 80%，比這更深。有到標準只是還得清，淨資產還是會少很多，看最下面那張表。{{ gaps.bust }}</p>
+        <p v-if="w.owes || !w.loansKnown">還不清信貸：賣光股票加上現金，還不夠還。標準是 0050 從最高點{{ etf ? ` ${N(etf.peak, 0)} 元` : "" }}跌 56%，2008 年那次的跌幅；台股 2000 年跌過 67%、1990 年跌過 80%，比這更深。有到標準只是還得清，淨資產還是會少很多，看最下面那張表。{{ gaps.bust }}</p>
         <p>正二（00631L）的跌幅是用過去幾次大跌估的，可能差 6、7 個百分點。個股和主動 ETF 當成跟大盤跌一樣多。拿來對照，不是叫你買賣。</p>
         <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
       </details>
@@ -74,6 +74,7 @@
 
     <section class="card book">
       <div class="rowhead"><h2>每月收支</h2><b v-if="w.spare != null" class="num" :class="{ warn: w.spare < 0 }">{{ w.spare < 0 ? "不夠" : "剩" }} {{ moneyIn(Math.abs(w.spare)) }}</b></div>
+      <p v-if="noSpare" class="warn small">{{ noSpare }}</p>
       <template v-if="data.budget">
         <div v-if="w.pay != null" class="line flat"><span>薪水</span><b class="num">{{ money(w.pay) }}</b></div>
         <div v-for="(c, i) in w.costs || []" :key="i" class="line flat"><span>{{ c.name }}</span><b class="num">−{{ c.ccy === "USD" ? moneyIn(c.amount, "US$") : money(c.amount) }}</b></div>
@@ -97,7 +98,7 @@
 
   <Sheet v-if="edit" :title="edit.kind === 'all' ? '一次更新金額' : edit.kind === 'budget' ? '薪水和每月花費' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
     <MoneyAll v-if="edit.kind === 'all'" :key="data.rev" ref="formEl" :cash="data.cash || []" :loans="data.loans || []" :today="today" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveAll" />
-    <BudgetForm v-else-if="edit.kind === 'budget'" ref="formEl" :budget="data.budget" :busy="busy" :err="formErr" @save="saveBudget" />
+    <BudgetForm v-else-if="edit.kind === 'budget'" :key="data.rev" ref="formEl" :budget="data.budget" :busy="busy" :err="formErr" @save="saveBudget" />
     <MoneyForm v-else ref="formEl" :loan="edit.kind === 'loans'" :row="edit.row" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveRow" @remove="removeRow" />
   </Sheet>
 </template>
@@ -200,6 +201,8 @@ const limitText = (l) => (l.limit == null ? "—" : `${Number(Number(l.limit).to
 const gaps = computed(() => Object.fromEntries(checks.value.map((l) => { const t = gapText(w.value, l, etf.value); return [l.key, t && `你${t}。`]; })));
 // 曝險、現金占比網站不訂：以前自己填過的才給改
 const fields = computed(() => ["months_min", "exposure_max", "cash_min"].filter((k) => k === "months_min" || data.value.lines[k] != null || form[k] != null));
+// 薪水和花費都填了，卻算不出每月剩多少：說缺什麼
+const noSpare = computed(() => { const x = w.value; return x.spare != null || x.pay == null || !x.costs ? "" : x.costFx ? "讀不到美元匯率，先不算剩多少" : !x.loansKnown ? "先填信貸才算得出剩多少（沒有就按「沒有」）" : `${x.noMonthly.join("、")} 沒填每月還多少，先不算剩多少`; });
 const minus = (x) => (x < 0 ? "−" : "");
 
 // ── 存 ──────────────

@@ -110,6 +110,12 @@ test("薪水和每月花費：沒有薪水能撐幾個月、每月剩多少、�
   // 沒有信貸也看得到能撐幾個月；沒有信貸也沒有花費就不列
   assert.equal(row({ ...low, loans: [] }).name, "沒有薪水，現金能撐");
   assert.deepEqual(lines(wealth(H, { ...low, loans: [], budget: { pay: 1, costs: [] } }), {}, E), []);
+  // 花費是空的或全是 0：當成沒填，還是用只看信貸的那條
+  for (const costs of [[], [{ name: "保險", ccy: "TWD", amount: 0 }]]) assert.equal(row({ ...low, budget: { pay: 1, costs } }).name, "現金夠付信貸");
+  // 信貸快還完：只算到還清為止
+  const end = { ...low, cash: [{ ...low.cash[0], ccy: "TWD", amount: 65000 }], loans: [{ ...low.loans[0], left: 5000, monthly: 18000 }], budget: { pay: 1, costs: [{ name: "a", ccy: "TWD", amount: 20000 }] } };
+  assert.deepEqual([wealth(H, end).last, row(end).state], [3, "ok"]);
+  assert.equal(gapText(wealth(H, { ...end, cash: [{ ...end.cash[0], amount: 45000 }], budget: { costs: end.budget.costs } }), row({ ...end, cash: [{ ...end.cash[0], amount: 45000 }] }), E), "還差 NT$20,000");
 });
 
 test("還沒填、讀不到匯率、沒填月付：不比，也說缺什麼", () => {
