@@ -200,7 +200,7 @@ export function ruleMatch(holdings, target, flipped = "") {
   return twice ? { state: base ? "both" : "ok", mine, text: "" } : { state: "off", mine, text: `${now}，你只有 0050` };
 }
 
-// 要提醒的事：超過風險線、和規則不一樣。資產頁最上面、今天頁、紅點都用這一份
+// 要提醒的事：超過風險線、和規則不一樣。今天頁、紅點用整份，資產頁只挑現金和沒比的
 // flip：規則就是最新這天換的
 export function warnings({ holdings, data, target = null, date = null, flip = false }) {
   const out = [], ask = askText(data);
@@ -212,7 +212,7 @@ export function warnings({ holdings, data, target = null, date = null, flip = fa
   if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
   for (const l of list) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
   const r = ruleMatch(holdings, target, flip ? date : "");
-  if (r.state === "off") out.push({ key: "rule-off", to: "/money", text: r.text });
+  if (r.state === "off") out.push({ key: "rule-off", to: "/holdings", text: r.text }); // 資產頁不再列這條（12/29），點過去看持倉
   return out;
 }
 

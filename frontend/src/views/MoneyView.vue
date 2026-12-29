@@ -1,4 +1,4 @@
-<!-- 資產（使用者 12/26）：台股、美股、各家銀行的現金、信貸放在一起，算淨資產和實際曝險，再和照策略訂的風險線、規則的狀態比。
+<!-- 資產（使用者 12/26）：台股、美股、各家銀行的現金、信貸放在一起，算淨資產和實際曝險，再和照策略訂的風險線比。
      只講事實，不說該買賣什麼；金額自己填，不連銀行，也不放進每天的備份。
      12/27 照他的券商 App 重排：上面摘要、下面一筆一列；說明句都收進「怎麼算的」（docs/design-rules.md）。 -->
 <template>
@@ -19,7 +19,7 @@
       <p v-if="missing" class="warn small">{{ missing }}。</p>
     </section>
 
-    <!-- 要看一下的事：真的有才出現。超過風險線、跟規則不一樣的在下面那張表用顏色標，不再寫一次 -->
+    <!-- 要看一下的事：真的有才出現。超過風險線的在下面那張表用顏色標，不再寫一次；跟 ETF 規則不一樣只在今天頁說（12/29：那是對規則，不是風險） -->
     <section v-if="asks.length || stale" class="card now" aria-label="要看一下">
       <template v-for="x in asks" :key="x.key"><p class="warn">{{ x.text }}</p>
         <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><NButton v-if="count" quaternary @click="openAll">一次更新金額</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
@@ -27,13 +27,12 @@
       <div v-if="stale && !data.unsettled" class="acts"><NButton @click="openAll">一次更新金額</NButton></div>
     </section>
 
-    <section class="card">
+    <section v-if="shownLines.length || edits" class="card">
       <h2>風險線（暫定）</h2>
       <table class="risk">
         <thead><tr><th /><th>你現在</th><th>標準</th></tr></thead>
         <tbody>
           <tr v-for="l in shownLines" :key="l.key"><td>{{ NAME[l.key] }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : nowOf(l) }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
-          <tr><td>0050 或正二</td><td class="num" :class="{ warn: rule.state === 'off' }"><b>{{ rule.mine || "都沒有" }}</b></td><td class="num">{{ target ? `只拿 ${target}` : "讀不到" }}</td></tr>
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
@@ -119,7 +118,7 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, crash, isOld, lineMeans, lines, missingText, monthText, parts, pctText, planLines, planWhy, roomText, ruleMatch, sameData, staleText, tenth, warnings, wealth } from "../wealth.js";
+import { DROPS, crash, isOld, lineMeans, lines, missingText, monthText, parts, pctText, planLines, planWhy, roomText, sameData, staleText, tenth, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
@@ -173,7 +172,6 @@ const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKn
 const blank = computed(() => !w.value.cashKnown && !w.value.loansKnown); // 現金和信貸都還沒填：這個數字只是股票，不叫淨資產
 const plan = computed(() => planLines(target.value, flip.value, w.value.owes)), checks = computed(() => lines(w.value, data.value.lines, plan.value)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
 const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
-const rule = computed(() => ruleMatch(holdings.value, target.value, flip.value ? now.value.date : ""));
 const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value }));
 const asks = computed(() => alerts.value.filter((x) => ["cash-ask", "line-wait"].includes(x.key)));
 const stale = computed(() => staleText(data.value, today));
