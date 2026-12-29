@@ -28,26 +28,21 @@
     </section>
 
     <section v-if="shownLines.length || edits" class="card">
-      <h2>風險線（暫定）</h2>
+      <h2>風險線</h2>
       <table class="risk">
         <thead><tr><th /><th>你現在</th><th>標準</th></tr></thead>
         <tbody>
-          <tr v-for="l in shownLines" :key="l.key"><td>{{ NAME[l.key] }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : nowOf(l) }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
+          <tr v-for="l in shownLines" :key="l.key"><td>{{ l.name }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : l.nowText }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
-        <p v-if="w.ratio != null">「大盤跌 10%，淨資產少幾 %」就是實際曝險的十分之一，你現在的實際曝險是 {{ pctText(w.ratio) }}。</p>
-        <p>實際曝險＝股票市值（正二算 2 倍）除以淨資產{{ levered.length ? `，${levered.join("、")}` : "" }}。借來的錢也算在現金裡，付信貸沒算生活費。拿來對照，不是叫你買賣；在線內也不代表安全。</p>
-        <template v-for="l in checks" :key="l.key">
-          <h4>{{ l.name }}{{ l.mine && plan[l.key] ? `（照策略是 ${plan[l.key]}${l.key === "months_min" ? " 個月" : "%"}）` : "" }}</h4>
-          <p v-if="roomText(w, l)">{{ roomText(w, l) }}。</p>
-          <p v-for="t in planWhy(l.key, target, plan)" :key="t">{{ t }}</p>
-          <p v-if="l.key === 'exposure_max' && l.limit">{{ lineMeans(l.limit) }}。</p>
-        </template>
+        <p>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
+        <p>大盤跌多少會賠光：跌到那裡，賣光股票加上現金，剛好只夠還信貸。50% 是底線，不是跌到那裡都沒事；2008 年 0050 從最高點跌了 56%。{{ gaps.bust_min }}</p>
+        <p>正二照過去六次大跌的實際跌幅算：大盤跌三成，大約跌五成半；跌五成，大約跌七成八。個股當成跟大盤跌一樣多，借來的錢也算在現金裡。拿來對照，不是叫你買賣。</p>
         <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
       </details>
       <form v-if="edits" class="setlines" @submit.prevent="saveLines">
-        <NumField v-for="l in checks" :key="l.key" v-model="form[l.key]" :label="l.name" :unit="UNIT[l.key]" :placeholder="plan[l.key] ? `空白就照策略：${plan[l.key]}` : '空白就不訂'" :max="MAX[l.key]" />
+        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="PLAN[k] ? `空白就用 ${PLAN[k]}` : '空白就不訂'" :max="MAX[k]" />
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
         <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒存</span></div>
       </form>
@@ -82,7 +77,7 @@
         <thead><tr><th>大盤跌</th><th>大約少</th><th v-if="w.filled">淨資產剩</th></tr></thead>
         <tbody><tr v-for="c in crashes" :key="c.x"><td>{{ N(c.x * 100, 0) }}%</td><td class="num">{{ c.loss < 0 ? "多 " : "" }}{{ moneyIn(Math.abs(c.loss)) }}</td><td v-if="w.filled" class="num" :class="{ warn: c.left < 0 }">{{ minus(c.left) }}{{ moneyIn(Math.abs(c.left)) }}</td></tr></tbody>
       </table>
-      <details class="how"><summary>怎麼算的</summary><p>台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。槓桿 ETF 直接乘倍數：一路跌會比這裡少一點，來回震盪可能比這裡多。</p></details>
+      <details class="how"><summary>怎麼算的</summary><p>台股美股一起跌，個股跟大盤跌一樣多，匯率不變，信貸也不會變少。正二照過去六次大跌的實際跌幅算，來回震盪會賠更多。</p></details>
     </section>
 
     <NetHistory v-if="log && (log.length > 1 || logErr)" :days="log" :today="today" :why="why" :err="logErr" @drop="drop" />
@@ -118,10 +113,11 @@ import { closeDays, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
-import { DROPS, crash, isOld, lineMeans, lines, missingText, monthText, parts, pctText, planLines, planWhy, roomText, sameData, staleText, tenth, warnings, wealth } from "../wealth.js";
+import { DROPS, PLAN, crash, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
 import { dayRow } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
+const LABEL = { exposure_max: "實際曝險上限", cash_min: "現金最少占總資產", months_min: "現金最少夠付信貸" };
 const dialog = useDialog(), wide = useWide(), today = todayTaipei();
 const data = ref(null), holdings = ref([]), now = ref(null), loading = ref(true), error = ref("");
 const form = reactive({ exposure_max: null, cash_min: null, months_min: null });
@@ -170,12 +166,11 @@ const target = computed(() => now.value?.core?.target ?? now.value?.detail?.etf_
 const w = computed(() => wealth(holdings.value, data.value)), alloc = computed(() => parts(w.value)), missing = computed(() => missingText(w.value));
 const partial = computed(() => [!w.value.cashKnown && "現金", !w.value.loansKnown && "信貸"].filter(Boolean).join("和"));
 const blank = computed(() => !w.value.cashKnown && !w.value.loansKnown); // 現金和信貸都還沒填：這個數字只是股票，不叫淨資產
-const plan = computed(() => planLines(target.value, flip.value, w.value.owes)), checks = computed(() => lines(w.value, data.value.lines, plan.value)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
+const checks = computed(() => lines(w.value, data.value.lines)), crashes = computed(() => DROPS.map((x) => crash(w.value, x)));
 const flip = computed(() => !!now.value?.date && (now.value?.core?.switches_30d || []).at(-1)?.date === now.value.date);
 const alerts = computed(() => warnings({ holdings: holdings.value, data: data.value, target: target.value, date: now.value?.date, flip: flip.value }));
 const asks = computed(() => alerts.value.filter((x) => ["cash-ask", "line-wait"].includes(x.key)));
 const stale = computed(() => staleText(data.value, today));
-const levered = computed(() => [...new Map(w.value.items.filter((x) => x.lev !== 1).map((x) => [x.id, x.lev]))].map(([id, l]) => `${id} 算 ${l < 0 ? `反向 ${-l}` : l} 倍`));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
 const asOf = computed(() => [closeDays(holdings.value) && `${closeDays(holdings.value)} 收盤`, usesFx.value && `1 美元 ${w.value.rate.toFixed(2)}`].filter(Boolean).join("，"));
 // 摘要：台股、美股（有才放）、現金，合計，再減信貸。照順序加減就是上面的淨資產，百分比也看得出是占哪個數字
@@ -186,11 +181,12 @@ const boxes = computed(() => {
     .flatMap(([key, name, v, known]) => [...(key === "debt" ? [{ key: "all", name: "合計", pct: x.assets > 0 ? 100 : null, text: money(x.assets) }] : []),
       { key, name, pct: pct[key], text: known ? `${minus(v)}${money(Math.abs(v))}` : "還沒填" }]);
 });
-// 風險線那張表：沒訂的那條不列；你改過的寫出來
-const NAME = { exposure_max: "如果大盤跌 10%，淨資產少", cash_min: "現金占總資產", months_min: "現金夠付信貸" };
-const shownLines = computed(() => checks.value.filter((l) => l.state !== "unset" && !(blank.value && l.wait)));
-const nowOf = (l) => (l.key === "exposure_max" && w.value.ratio != null ? tenth(w.value.ratio) : l.nowText);
-const limitText = (l) => (l.limit == null ? "—" : `${Number((l.key === "exposure_max" ? l.limit / 10 : Number(l.limit)).toFixed(1))}${l.key === "months_min" ? " 個月以上" : l.key === "cash_min" ? "% 以上" : "% 以下"}${l.mine ? "（你改的）" : ""}`);
+// 風險線那張表：還沒填錢的時候不列比不了的；你改過的寫出來
+const shownLines = computed(() => checks.value.filter((l) => !(blank.value && l.wait)));
+const limitText = (l) => `${Number(Number(l.limit).toFixed(1))}${{ months_min: " 個月以上", exposure_max: "% 以下" }[l.key] || "% 以上"}${l.mine ? "（你改的）" : ""}`;
+const gaps = computed(() => Object.fromEntries(checks.value.map((l) => [l.key, gapText(w.value, l) && `你${gapText(w.value, l)}。`])));
+// 曝險、現金占比網站不訂：以前自己填過的才給改
+const fields = computed(() => ["months_min", "exposure_max", "cash_min"].filter((k) => k === "months_min" || data.value.lines[k] != null || form[k] != null));
 const minus = (x) => (x < 0 ? "−" : "");
 
 // ── 存 ──────────────
@@ -249,7 +245,7 @@ async function none(kind) { const bad = await put({ [kind]: [] }); fillErr.value
 async function saveLines() {
   lineErr.value = "";
   const v = { ...form };
-  if (Object.values(v).some((x) => Number.isNaN(x) || x === 0)) { lineErr.value = "數字要大於 0；要照策略就清空"; return; }
+  if (Object.values(v).some((x) => Number.isNaN(x) || x === 0)) { lineErr.value = "數字要大於 0；要用原本的標準就清空"; return; }
   lineErr.value = await put({ lines: v });
   if (!lineErr.value) { fill(); edits.value = false; }
 }
