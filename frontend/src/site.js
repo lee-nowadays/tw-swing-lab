@@ -14,7 +14,7 @@
 export const HEADER_SHORT = "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。";
 // 以下三句和 config/site_notice.json 的 decisions 一字不差（site.test.js 核對）
 export const FALLBACK_HEADER = "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。";
-export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險線是照規則幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
+export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險線是照你的現況幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
 export const FALLBACK_A3 = "這題管的是你的真錢，我們沒有替你答，等你回來。";
 
 // API 帶的 decisions（siteinfo.site_texts）→ 畫面用的；讀不到（舊後端、設定檔壞掉）就用內建的頁首、第 1 題、真錢三句
@@ -227,7 +227,7 @@ export function planInfo(plan, names = {}, planNote = null) {
     legacy,
     parts: parts.filter((p) => p.share > 0),
     current: `網站算數字用的配法：${name}${legacy ? "（你之前在網站選的）" : ""}。`,
-    later: "這是網站算數字用的假設，資產頁的曝險上限也照它算；不是叫你照這個比例買，比例 1 月由你選。",
+    later: "這是網站算數字用的假設；不是叫你照這個比例買，比例 1 月由你選。",
     legacyNote: legacy && planNote !== LEGACY_SEEN
       ? `你之前在網站選的配法是「${name}」。這個選項已經拿掉；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
       : "",

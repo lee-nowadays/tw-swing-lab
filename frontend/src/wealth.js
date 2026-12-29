@@ -97,6 +97,7 @@ export function etfOf(today) {
   const price = today?.core?.prices?.["0050"], peak = today?.core?.peak;
   return price > 0 && peak?.price > 0 ? { price, peak: Math.max(price, peak.price), limit: Math.floor(Math.max(price, peak.price) * (1 - FALL) + 1e-6) } : null;
 }
+const NO_ETF = "讀不到 0050 的價格，先不比"; // 只在資產頁說：今天頁自己會說資料讀不到，剛上線、後端還在睡時也不要多亮一個紅點
 const bustPrice = (w, etf) => { const b = bust(w); return b == null ? null : Math.ceil(etf.price * (1 - b)); };
 
 // 大到沒有意義的百分比（淨資產快歸零）不寫一長串
@@ -131,9 +132,9 @@ export function lines(w, set, etf = null) {
   if (!none) {
     // 現金就夠還清、或現在就不夠還：不用等股價
     const sure = w.cashKnown && w.loansKnown && !w.cashFx && w.cash >= w.debt, sunk = !wait && w.loansKnown && w.net < 0;
-    const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : "讀不到 0050 的價格，先不比");
+    const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : NO_ETF);
     const at = waitText || sure || sunk ? null : bustPrice(w, etf), max = etf?.limit ?? null;
-    add("bust", "0050 跌到多少會倒欠", max, at, waitText, sunk || (at != null && at > max),
+    add("bust", "0050 跌到多少會還不清信貸", max, at, waitText, sunk || (at != null && at > max),
       sunk ? "賣光股票和現金，現在就不夠還信貸" : `0050 跌到 ${at} 元，賣光股票和現金也不夠還信貸，標準是 ${max} 元以下`, sunk ? "現在就是" : at == null ? "不會" : `${at} 元`);
   }
   if (s.exposure_max != null) {
@@ -196,13 +197,13 @@ export function warnings({ holdings, data, target = null, date = null, flip = fa
   // 有線卻沒辦法比的也要說，不然看起來像沒事。同一個原因的寫在一起
   const w = data && wealth(holdings, data), list = data ? lines(w, data.lines, etf) : [];
   // 還沒開始填的人不用每天提醒他來填
-  const blank = data && data.cash == null && data.loans == null && !list.some((l) => l.mine), waits = blank ? [] : list.filter((l) => l.state === "wait");
+  const blank = data && data.cash == null && data.loans == null && !list.some((l) => l.mine), waits = blank ? [] : list.filter((l) => l.state === "wait" && l.nowText !== NO_ETF);
   if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
   for (const l of list) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
   const r = ruleMatch(holdings, target, flip ? date : "");
-  // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會倒欠，提醒他換的那句要一起說
+  // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會還不清，提醒他換的那句要一起說
   const all = r.state === "off" && target === "00631L" && etf && w?.net > 0 && list.some((l) => l.key === "bust" && !l.wait) ? bustPrice(allTwice(w), etf) : null;
-  const more = all != null && all > etf.limit ? `。你有信貸，全部換的話 0050 跌到 ${all} 元就會倒欠，超過 ${etf.limit} 元的標準` : "";
+  const more = all != null && all > etf.limit ? `。你有信貸，全部換的話 0050 跌到 ${all} 元就還不清信貸，標準是 ${etf.limit} 元以下` : "";
   if (r.state === "off") out.push({ key: "rule-off", to: "/holdings", text: r.text + more }); // 資產頁不再列這條（12/29），點過去看持倉
   return out;
 }

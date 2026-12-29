@@ -48,7 +48,7 @@ test("正二的跌幅：跟過去六次大跌（0050 跌多少、正二跌多少
   assert.ok(Math.abs(gap.reduce((a, b) => a + b, 0) / gap.length) < 0.015);
 });
 
-test("風險線：現金夠付幾個月、0050 跌到多少會倒欠；剛好等於不算沒到", () => {
+test("風險線：現金夠付幾個月、0050 跌到多少會還不清信貸；剛好等於不算沒到", () => {
   const w = wealth(H, { ...D, loans: [{ ...D.loans[0], left: 160000 }] }), by = (s) => Object.fromEntries(lines(w, s, E).map((l) => [l.key, l.state]));
   assert.equal(E.limit, 55);
   assert.deepEqual(by({}), { months_min: "ok", bust: "ok" });
@@ -57,7 +57,7 @@ test("風險線：現金夠付幾個月、0050 跌到多少會倒欠；剛好等
   assert.deepEqual(t, ["現金夠付 26 個月的信貸，低於你改的 30 個月", "實際曝險 195%，超過你改的 120%", "現金占總資產 36.1%，低於你改的 40%"]);
 });
 
-test("跌到多少會倒欠：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就是", () => {
+test("跌到多少會還不清信貸：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就是", () => {
   const d = (left, cash = 100000) => ({ ...D, cash: cash ? [{ ...D.cash[0], amount: cash }] : [], loans: [{ ...D.loans[0], left }] }), h = H.slice(0, 2); // 股票 20 萬
   const one = (left, cash, hs = h, etf = E) => lines(wealth(hs, d(left, cash)), {}, etf).find((l) => l.key === "bust");
   const w = wealth(h, d(200000)), b = bust(w), p = Math.ceil(100 * (1 - b));
@@ -73,11 +73,12 @@ test("跌到多少會倒欠：算回去淨資產真的是 0；現金夠還就不
   // 缺價、讀不到 0050：先不比；但現金就夠還清的，不用等股價（審查）
   assert.equal(one(200000, 100000, [h[0], { ...h[1], close: null }]).state, "wait");
   assert.equal(one(200000, 100000, h, null).nowText, "讀不到 0050 的價格，先不比");
+  assert.deepEqual(warnings({ holdings: h, data: d(200000), target: null }), []); // 舊後端沒有最高點：不多亮一個紅點
   assert.equal(one(90000, 100000, [h[0], { ...h[1], close: null }]).nowText, "不會");
   assert.equal(one(50000, 0, []).nowText, "現在就是"); // 沒有股票也沒有現金
 });
 
-test("再跌也不會改變「倒欠的價格」：不會越跌越難看（審查：以前那種等於叫人低點賣）", () => {
+test("再跌也不會改變「還不清的價格」：不會越跌越難看（審查：以前那種等於叫人低點賣）", () => {
   const h = H.slice(0, 2), d = { ...D, cash: [D.cash[0]], loans: [{ ...D.loans[0], left: 200000 }] };
   const at = (x) => { const hs = [{ ...h[0], close: 100 * (1 - x) }, { ...h[1], close: 50 * remain(2, x) }]; return (1 - bust(wealth(hs, d))) * 100 * (1 - x); };
   for (const x of [0.05, 0.1, 0.2]) assert.ok(Math.abs(at(x) - at(0)) < 0.01, `${x} ${at(x)}`);
@@ -273,11 +274,11 @@ test("記完買賣：現金那份馬上重讀，不用等重新整理", async ()
   } finally { globalThis.fetch = real; }
 });
 
-test("有信貸、規則轉積極：全部換正二會太早倒欠才多說一句；沒信貸、離得遠不說", () => {
+test("有信貸、規則轉積極：全部換正二會太早還不清才多說一句；沒信貸、離得遠不說", () => {
   const h = [H[0]], go = (loans, etf = E) => warnings({ holdings: h, data: { ...D, cash: [], lines: {}, loans }, target: "00631L", etf }).find((x) => x.key === "rule-off").text;
   const L = (left) => [{ ...D.loans[0], left }], w = wealth(h, { ...D, cash: [], loans: L(50000) });
   const p = Math.ceil(100 * (1 - bust(allTwice(w))));
-  assert.ok(p > 55 && go(L(50000)).endsWith(`。你有信貸，全部換的話 0050 跌到 ${p} 元就會倒欠，超過 55 元的標準`));
+  assert.ok(p > 55 && go(L(50000)).endsWith(`。你有信貸，全部換的話 0050 跌到 ${p} 元就還不清信貸，標準是 55 元以下`));
   for (const t of [go([]), go(L(5000)), go(L(50000), null), go(L(200000))]) assert.doesNotMatch(t, /你有信貸/);
   assert.doesNotMatch(go(L(50000)), /建議|應該|該賣|該買/);
 });

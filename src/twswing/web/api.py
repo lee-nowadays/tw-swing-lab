@@ -252,6 +252,9 @@ def peak_0050(e, day: str) -> dict | None:
     ca = db.corporate_actions.c
     p = adjust_prices(p, db.read_df(e, select(db.corporate_actions).where(ca.stock_id == "0050").where(ca.kind != "dividend")
                                     .where(ca.date <= day)))  # 還沒到的分割不能先算
+    p = p[p["adj_close"].between(0, 1e6, inclusive="neither")]  # 缺收盤、事件價錯成 0 的不算，不讓整個今天頁讀不到
+    if p.empty:
+        return None
     top = p.loc[p["adj_close"].idxmax()]
     return {"price": round(float(top["adj_close"]), 2), "date": top["date"]}
 

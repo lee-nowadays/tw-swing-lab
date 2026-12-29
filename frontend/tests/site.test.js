@@ -31,7 +31,7 @@ test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），
   for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
     assert.equal(line, FALLBACK_MONEY);
     assert.doesNotMatch(line, /00631L|你說過/);
-    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險線是照規則幫你訂的，只拿來對照，不保證/);
+    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險線是照你的現況幫你訂的，只拿來對照，不保證/);
     assert.doesNotMatch(line, /建議維持|建議改/);
   }
   const api = { short: "s", header: "h", money: "m", items: [{ key: "a1", title: "t", text: "x", label: "l" }] };
