@@ -561,7 +561,7 @@ def test_pay_and_costs(m):
     assert "說了兩次" in m.ask({"kind": "budget", "costs": [cost("訂閱", 400), cost("訂閱", 90)]}, status=422)
     # 記現金不會把薪水和花費洗掉；在網頁上改過之後，復原要擋
     again = m.do({"kind": "budget", "pay": 1000})
-    m.do({"kind": "cash", "bank": "甲", "delta": 1})
+    m.do({"kind": "cash", "bank": "乙", "delta": 1})
     assert get()["budget"]["pay"] == 1000
     now = get()
     m.c.put("/api/money", json={**{k: now[k] for k in ("cash", "loans", "lines", "rev")}, "budget": {"pay": 2000}})
