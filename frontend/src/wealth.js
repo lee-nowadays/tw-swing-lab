@@ -134,7 +134,7 @@ export function lines(w, set, etf = null) {
     const sure = w.cashKnown && w.loansKnown && !w.cashFx && w.cash >= w.debt, sunk = !wait && w.loansKnown && w.net < 0;
     const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : NO_ETF);
     const at = waitText || sure || sunk ? null : bustPrice(w, etf), max = etf?.limit ?? null;
-    add("bust", "0050 跌到多少會還不清信貸", max, at, waitText, sunk || (at != null && at > max),
+    add("bust", "0050 跌到多少還不清信貸", max, at, waitText, sunk || (at != null && at > max),
       sunk ? "賣光股票和現金，現在就不夠還信貸" : `0050 跌到 ${at} 元，賣光股票和現金也不夠還信貸，標準是 ${max} 元以下`, sunk ? "現在就是" : at == null ? "不會" : `${at} 元`);
   }
   if (s.exposure_max != null) {

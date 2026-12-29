@@ -48,7 +48,7 @@ test("正二的跌幅：跟過去六次大跌（0050 跌多少、正二跌多少
   assert.ok(Math.abs(gap.reduce((a, b) => a + b, 0) / gap.length) < 0.015);
 });
 
-test("風險線：現金夠付幾個月、0050 跌到多少會還不清信貸；剛好等於不算沒到", () => {
+test("風險線：現金夠付幾個月、0050 跌到多少還不清信貸；剛好等於不算沒到", () => {
   const w = wealth(H, { ...D, loans: [{ ...D.loans[0], left: 160000 }] }), by = (s) => Object.fromEntries(lines(w, s, E).map((l) => [l.key, l.state]));
   assert.equal(E.limit, 55);
   assert.deepEqual(by({}), { months_min: "ok", bust: "ok" });
@@ -57,7 +57,7 @@ test("風險線：現金夠付幾個月、0050 跌到多少會還不清信貸；
   assert.deepEqual(t, ["現金夠付 26 個月的信貸，低於你改的 30 個月", "實際曝險 195%，超過你改的 120%", "現金占總資產 36.1%，低於你改的 40%"]);
 });
 
-test("跌到多少會還不清信貸：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就是", () => {
+test("跌到多少還不清信貸：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就是", () => {
   const d = (left, cash = 100000) => ({ ...D, cash: cash ? [{ ...D.cash[0], amount: cash }] : [], loans: [{ ...D.loans[0], left }] }), h = H.slice(0, 2); // 股票 20 萬
   const one = (left, cash, hs = h, etf = E) => lines(wealth(hs, d(left, cash)), {}, etf).find((l) => l.key === "bust");
   const w = wealth(h, d(200000)), b = bust(w), p = Math.ceil(100 * (1 - b));
