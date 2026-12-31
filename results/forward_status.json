@@ -11,10 +11,10 @@
    "window": {
     "start": "2026-12-18",
     "end": "2027-12-17",
-    "trading_days_done": 7,
-    "trading_days_left": 235
+    "trading_days_done": 8,
+    "trading_days_left": 234
    },
-   "data_through": "2026-12-30",
+   "data_through": "2026-12-31",
    "ledger": "replay",
    "live_run": {
     "L0": null,
@@ -30,7 +30,7 @@
     "progress": [
      {
       "id": "C1",
-      "value": 7,
+      "value": 8,
       "limit": 242
      },
      {
@@ -53,7 +53,7 @@
      },
      {
       "id": "pf12",
-      "value": null,
+      "value": 9.95545962996377,
       "n": 0,
       "min_trades": 5
      },
@@ -63,7 +63,7 @@
        {
         "bench": "0050",
         "streak": 0,
-        "value": 0.0
+        "value": 0.13382861550335412
        }
       ]
      },
@@ -140,7 +140,7 @@
     "undetermined_grace_days": 20
    },
    "needs_user": false,
-   "plain": "新高突破（模擬，不是真錢）：12/18 起跑，跑了 7 個交易日，還有 235 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：跌幅那條因為回測本來就跌很深，實際上不會碰到；另外兩條目前沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "plain": "新高突破（模擬，不是真錢）：12/18 起跑，跑了 8 個交易日，還有 234 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：跌幅那條因為回測本來就跌很深，實際上不會碰到；另外兩條目前沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
    "provisional": true,
    "provisional_trigger": false
   },
@@ -155,10 +155,10 @@
    "window": {
     "start": "2026-12-18",
     "end": "2027-12-17",
-    "trading_days_done": 7,
-    "trading_days_left": 235
+    "trading_days_done": 8,
+    "trading_days_left": 234
    },
-   "data_through": "2026-12-30",
+   "data_through": "2026-12-31",
    "ledger": "replay",
    "live_run": {
     "L0": null,
@@ -174,7 +174,7 @@
     "progress": [
      {
       "id": "C1",
-      "value": 7,
+      "value": 8,
       "limit": 242
      },
      {
@@ -197,7 +197,7 @@
      },
      {
       "id": "pf12",
-      "value": null,
+      "value": 9.95545962996377,
       "n": 0,
       "min_trades": 5
      },
@@ -207,12 +207,12 @@
        {
         "bench": "0050",
         "streak": 0,
-        "value": 0.0
+        "value": 0.04014908725144983
        },
        {
         "bench": "comp",
         "streak": 0,
-        "value": 0.0
+        "value": 0.04014908725144983
        }
       ]
      },
@@ -293,7 +293,7 @@
     "undetermined_grace_days": 20
    },
    "needs_user": false,
-   "plain": "核心加衛星（七成 ETF 換檔規則＋三成個股）（模擬，不是真錢）：12/18 起跑，跑了 7 個交易日，還有 235 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：退場條件目前都沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "plain": "核心加衛星（七成 ETF 換檔規則＋三成個股）（模擬，不是真錢）：12/18 起跑，跑了 8 個交易日，還有 234 天到 12/17。出場 0 筆（期滿要 30 筆）。退場條件：退場條件目前都沒碰到。期滿才判定。\n延長到 2027/12/17，粗估約五成到九成多的機會湊滿 30 次。\n就算策略真的跟回測一樣好，通過機會約 8%；完全沒優勢也有約 1% 會過——這套檢查分不太出好壞。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
    "provisional": true,
    "provisional_trigger": false
   },
@@ -303,15 +303,15 @@
    "kind": "live",
    "status": "live",
    "recovery": false,
-   "proposed_status": null,
-   "proposal": null,
+   "proposed_status": "paper",
+   "proposal": "e10_demote",
    "window": {
     "start": "2026-12-18",
     "end": "2027-06-18",
-    "trading_days_done": 7,
-    "trading_days_left": 109
+    "trading_days_done": 8,
+    "trading_days_left": 108
    },
-   "data_through": "2026-12-30",
+   "data_through": "2026-12-31",
    "ledger": "replay",
    "live_run": {
     "L0": null,
@@ -327,7 +327,7 @@
     "progress": [
      {
       "id": "C1",
-      "value": 7,
+      "value": 8,
       "limit": 116
      }
     ],
@@ -335,7 +335,7 @@
     "failed": []
    },
    "e10": {
-    "state": "ok",
+    "state": "triggered",
     "checks": [
      {
       "id": "dd",
@@ -364,13 +364,26 @@
       "items": [
        {
         "bench": "0050",
-        "value": null
+        "value": -0.21586063252245014
        }
       ]
      }
     ],
-    "first_trigger": null,
-    "triggers": []
+    "first_trigger": {
+     "kind": "lag_b",
+     "date": "2026-12-31",
+     "value": -0.21586063252245014,
+     "bench": "0050"
+    },
+    "triggers": [
+     {
+      "kind": "lag_b",
+      "date": "2026-12-31",
+      "value": -0.21586063252245014,
+      "limit": -0.15,
+      "bench": "0050"
+     }
+    ]
    },
    "c2": {
     "same_ledger": true,
@@ -428,10 +441,10 @@
     "live_streak": 60,
     "undetermined_grace_days": 20
    },
-   "needs_user": false,
-   "plain": "ETF 換檔規則（模擬，不是真錢）：12/18 起跑，跑了 7 個交易日，還有 109 天到 6/18。退場條件：退場條件目前都沒碰到。期滿才判定。\n這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。",
+   "needs_user": true,
+   "plain": "這幾天是事後補算的。規則沒改所以照樣算數，但那幾天如果真要照做，當時其實沒有訊號可看。\nETF 換檔規則（你真的在照做的）在 12/31 碰到『落後 0050』條件：差距 -21.6 個百分點。照規則建議退回模擬 6 個月，那份錢照規則出場狀態放 0050（不賣成現金）。你同意前什麼都不動。",
    "provisional": true,
-   "provisional_trigger": false
+   "provisional_trigger": true
   },
   {
    "id": "qld_vol",
@@ -713,9 +726,9 @@
    "notes": []
   },
   "tw": {
-   "through": "2026-12-30",
+   "through": "2026-12-31",
    "formal_through": "2026-12-24",
-   "checked_at": "2026-12-30T20:22:11+08:00",
+   "checked_at": "2026-12-31T20:27:50+08:00",
    "notes": []
   }
  }
