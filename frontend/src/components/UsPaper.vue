@@ -33,7 +33,7 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/ |(?=（)/)" :key="x">{{ x }} </i><small v-if="a.id === 'own' && a.weights">{{ mixText(a.weights) }}</small></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=[（＋])/)" :key="x">{{ x }}</i><small v-if="a.id === 'own' && a.weights"><i v-for="x in mixText(a.weights).split(/(?<=、)/)" :key="x">{{ x }}</i></small></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
               <td class="num" :class="sign(a.return, 1)">{{ pct(a.return, big(a.return)) }}</td>
@@ -202,7 +202,7 @@ async function saveMix() {
 .acct { display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
 .acct::before { content: ""; flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .acct.dash::before { border-radius: 0; background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 6px); }
-.acct i { display: inline-block; margin-right: 0.25em; font-style: normal; white-space: nowrap; }
+.acct i { display: inline-block; font-style: normal; white-space: nowrap; }
 .acct small { display: block; color: var(--muted); font-size: var(--fs-small); }
 .fill { color: var(--accent); font-weight: 600; }
 @media (max-width: 429px) { .stbl { font-size: var(--fs-small); } .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .acct { gap: 5px; } .acct::before { width: 10px; } }
