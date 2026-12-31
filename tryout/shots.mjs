@@ -59,7 +59,7 @@ for (const [w, h, m] of VW) {
   if (w !== 320) await (await visit("改前", 8301, w, h, m)).close();
   const P = await visit("改後-1今年", 8302, w, h, m);
   await P.ev(tap("[...document.querySelectorAll('.quick button')].at(-1)")); await zz(2500); await snap(P, `${w}-改後-5從2008`, w, h, m);
-  await P.ev(row("＋現金五成")); await zz(700); await snap(P, `${w}-改後-6點開一種`, w, h, m, false); await P.ev(tap("document.querySelector('.sheet header button')")); await zz(300);
+  await P.ev(row("VIG 七成")); await zz(700); await snap(P, `${w}-改後-6點開一種`, w, h, m, false); await P.ev(tap("document.querySelector('.sheet header button')")); await zz(300);
   await P.ev(tap("[...document.querySelectorAll('.quick button')][1]")); await zz(2500); await snap(P, `${w}-改後-7近5年`, w, h, m);
   await P.ev(tap("[...document.querySelectorAll('.top button')].at(-1)")); await zz(600); await snap(P, `${w}-改後-8改設定`, w, h, m); await P.close();
   if (w === 390) await (await visit("改後-9全部", 8302, w, h, m, "?all=1")).close();
