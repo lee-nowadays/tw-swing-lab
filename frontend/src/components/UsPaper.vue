@@ -33,12 +33,12 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>從高點<br />最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: DASH.has(a.id) }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span><b v-if="a.id === calm" class="chip buy">跌最少</b></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
               <td class="num" :class="sign(a.return, 1)">{{ big ? grouped(pct(a.return, 0)) : pct(a.return, 1) }}</td>
               <td class="num" :class="a.id !== 'spy' && sign(a.vs, 1)">{{ a.id === "spy" ? "基準" : points(a.vs) }}</td>
-              <td class="num">{{ drop(a.mdd) }}</td>
+              <td class="num" :class="{ calm: a.id === calm }">{{ drop(a.mdd) }}</td>
             </template>
             <td v-else colspan="4" class="muted">還沒開始</td>
           </tr>
@@ -111,15 +111,18 @@ import { selectOnEnter, trackEditing } from "../fields.js";
 import { fmtMoney, moneyIn, parseMoney, signedMoney } from "../holdings.js";
 import { full } from "../full.js";
 import { useWide } from "../media.js";
-import { starts } from "../us.js";
+import { calmest, starts } from "../us.js";
 
-const SIDE = { buy: "買", sell: "賣", dividend: "股息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", SHY: "短債" };
-const INK = { vt: "var(--c1)", spy: "var(--c0)", vt_qqq: "var(--c2)", vt_shy: "var(--c3)", qqq: "var(--c5)", rule: "var(--c6)" };
+const SIDE = { buy: "買", sell: "賣", dividend: "股息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", GLD: "黃金", IEF: "公債" };
+// 同一家的顏色一樣，另一種用虛線：公債黃綠、黃金青綠
+const INK = { vt: "var(--c1)", spy: "var(--c0)", qqq: "var(--c5)", vt_qqq: "var(--c2)", vt_gld: "var(--c3)", half_gld: "var(--c3)", spy_ief: "var(--c4)", half: "var(--c4)", rule: "var(--c6)" };
+const DASH = new Set(["rule", "half_gld", "spy_ief"]);
 const d = ref(null), loading = ref(true), error = ref(""), look = ref(""), more = ref(20), wide = useWide();
 const acc = computed(() => d.value?.accounts.find((a) => a.id === look.value));
 const started = computed(() => d.value.accounts.find((a) => a.started_on)?.started_on);
 const deals = computed(() => acc.value.trades.filter((t) => t.side !== "dividend"));
-const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: 1.7, dash: a.id === "rule" ? "4 3" : "" })));
+const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: a.id === calm.value ? 3 : 1.5, dash: DASH.has(a.id) ? "4 3" : "" })));
+const calm = computed(() => calmest(d.value.accounts, d.value.data_date));
 const quick = computed(() => starts(d.value.data_date, d.value.config.earliest_start));
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
 const drop = (x) => (x > -0.0005 ? "沒跌過" : pct(x, 1));
@@ -157,7 +160,7 @@ watch(look, () => { more.value = 20; });
 
 <style scoped>
 /* 圖上每條線的顏色（網站只有深色底）：用色弱模擬驗過分得開 */
-.uspaper { --c0: #b6bcc6; --c1: #4a9bf5; --c2: #e76624; --c3: #00a888; --c5: #e24d8b; --c6: #d28e05; }
+.uspaper { --c0: #b6bcc6; --c1: #4a9bf5; --c2: #e76624; --c3: #00a888; --c4: #d8e858; --c5: #e24d8b; --c6: #d28e05; }
 .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
 .status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .status p { margin: 0; line-height: 1.5; }
@@ -177,6 +180,7 @@ watch(look, () => { more.value = 20; });
 .acct { display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
 .acct::before { content: ""; flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .acct.dash::before { border-radius: 0; background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 6px); }
+.calm { font-weight: 700; }
 .acct i { display: inline-block; font-style: normal; white-space: nowrap; }
 .acct small { display: block; color: var(--muted); font-size: var(--fs-small); }
 @media (max-width: 429px) { .stbl { font-size: var(--fs-small); } .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .acct { gap: 5px; } .acct::before { width: 10px; } }

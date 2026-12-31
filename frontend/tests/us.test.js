@@ -5,7 +5,7 @@ import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
 import { inTwd } from "../src/holdings.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, finText, inYi, nextText, shortText, peCell, peText, quarterText, starts, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, finText, calmest, inYi, nextText, shortText, peCell, peText, quarterText, starts, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -129,6 +129,14 @@ test("美股模擬帳戶：開始日期的快速選項", () => {
   assert.deepEqual(starts("2026-12-30", "2008-06-26"), [["今年", "2026-01-02"], ["近 5 年", "2021-12-30"], ["2008 年起", "2008-06-26"]]);
   assert.deepEqual(starts("2026-12-30", "2025-12-05").map((x) => x[0]), ["今年", "2025 年起"]);
   assert.equal(starts("2028-02-29", "2008-06-26")[1][1], "2023-02-28");
+});
+
+test("美股模擬帳戶：標出這段期間從高點跌最少的；太短、一樣就不標", () => {
+  const a = (id, mdd) => ({ id, mdd, started_on: "2026-01-02" });
+  assert.equal(calmest([a("x", -0.2), a("y", -0.05), a("z", -0.1), { id: "w" }], "2026-12-30"), "y");
+  assert.equal(calmest([a("x", -0.2), a("y", -0.05)], "2026-03-01"), "");
+  assert.equal(calmest([a("x", 0), a("y", 0)], "2026-12-30"), "");
+  assert.equal(calmest([{ id: "x" }], "2026-12-30"), "");
 });
 
 test("下次財報日、放空餘額：估的說是估的，沒有的不寫", () => {

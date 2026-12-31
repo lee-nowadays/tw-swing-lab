@@ -103,6 +103,14 @@ export function starts(last, earliest) {
   return [["今年", `${y}-01-02`], ["近 5 年", five], [`${earliest.slice(0, 4)} 年起`, earliest]].filter(([, d], i) => d >= earliest && d <= last && (i === 2 || d !== earliest));
 }
 
+// 這段期間從高點跌最少的那一個帳戶。不到三個月、或有兩個一樣，就不標
+export function calmest(accounts, last) {
+  const on = accounts.filter((a) => a.mdd != null), first = on[0]?.started_on;
+  if (on.length < 2 || !first || (Date.parse(last) - Date.parse(first)) / 864e5 < 90) return "";
+  const [a, b] = [...on].sort((p, q) => q.mdd - p.mdd);
+  return a.mdd - b.mdd > 1e-9 ? a.id : "";
+}
+
 // 本益比。算不準的寫原因，不給數字
 const PE_WHY = { 沒財報: "沒有財報資料", 外幣: "這家不用美元記帳，每股盈餘換算不確定", 太舊: "最近一季的財報太舊", 缺季: "近四季的每股盈餘不齊", 剛分割: "最近做過股票分割，每股盈餘可能還沒跟著改", 沒收盤: "沒有收盤價" };
 export function peText(p) {
