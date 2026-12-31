@@ -1,4 +1,5 @@
 set -e
+(pip install -q pytest httpx && python -m pytest -q tests/test_us_mix_web.py tests/test_us_paper.py tests/test_us_mix.py > out/tests.txt 2>&1; true)
 S=$PWD/tryout; O=/tmp/ov; mkdir -p $O; export PYTHONPATH=$PWD/src
 python $S/seed.py $O 2>&1 | tee out/seed.txt
 # 價格只給自己核對用，加密後才放上去（公開 repo 不散布）
