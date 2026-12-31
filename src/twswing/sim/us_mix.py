@@ -2,6 +2,7 @@
 
 算法寫死，每種比例都一樣，成本和照 QQQ 規則那個帳戶（us_paper）同一套：
 - 開始那天收盤決定，下一個交易日開盤買。只買整股，買不完的留現金，現金不算利息。
+- 比例加起來不到 1 的，少的那一塊就是一直留著的現金。
 - 每年第一個交易日的開盤看一次：前一天收盤時，有任何一檔（或現金）和原本的比例差 2 個百分點以上，就全部調回；不到就不動。
 - 配息先扣 30% 稅，留成現金，等到那一天一起買回去。
 """
@@ -18,7 +19,7 @@ DRIFT = 0.02
 def off(shares: dict[str, int], px: dict[str, float], cash: float, weights: dict[str, float]) -> bool:
     """有任何一檔、或現金，和原本的比例差 DRIFT 以上。"""
     total = cash + sum(n * px[s] for s, n in shares.items())
-    return cash / total >= DRIFT or any(abs(shares[s] * px[s] / total - w) >= DRIFT for s, w in weights.items())
+    return abs(cash / total - (1 - sum(weights.values()))) >= DRIFT or any(abs(shares[s] * px[s] / total - w) >= DRIFT for s, w in weights.items())
 
 
 def deal(shares: dict[str, int], px: dict[str, float], cash: float, weights: dict[str, float]) -> tuple[list[tuple[str, str, int, float, float]], float]:
@@ -44,7 +45,7 @@ def deal(shares: dict[str, int], px: dict[str, float], cash: float, weights: dic
 
 
 def replay(book: dict, weights: dict[str, float], start: str, capital: float, following: str | None = None) -> dict | None:
-    """book＝{ days: [日期], px: { 代號: { o: [開盤], c: [收盤] } }, divs: { 代號: { 除息日: 每股 } } }，weights＝{ 代號: 0～1，加起來 1 }。
+    """book＝{ days: [日期], px: { 代號: { o: [開盤], c: [收盤] } }, divs: { 代號: { 除息日: 每股 } } }，weights＝{ 代號: 0～1，加起來最多 1，少的是現金 }。
     following＝最後一天的下一個交易日，用來看那天開盤有沒有要做的。"""
     days, px = book["days"], {s: book["px"][s] for s in weights}
     first = next((i for i, d in enumerate(days) if d >= start), None)
