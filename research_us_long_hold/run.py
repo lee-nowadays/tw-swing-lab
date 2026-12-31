@@ -44,6 +44,10 @@ def build(mode, after):
                 r[dd[j - 1] + 1:dd[j] + 1] = np.exp(q / (dd[j] - dd[j - 1])) - 1 + div
         f = X.F.get(e); lf = f.filed.max() if f is not None else X.last[e]; lm = X.last[e]
         end = lm if lf <= (pd.Timestamp(lm) + pd.Timedelta(days=200)).strftime("%Y-%m-%d") else (pd.Timestamp(lf) + pd.Timedelta(days=60)).strftime("%Y-%m-%d")
+        bk = next((BROKE[t] for t in X.eM[e].ticker if t in BROKE), None) if X.fate[e] == "B" else None
+        if bk:
+            end = bk
+            if fl is not None: z = fl[(fl["d"] <= bk) & (fl["sd"] <= bk)]["d"]; r = np.where(np.arange(T_) > cal.searchsorted(z.iloc[-1] if len(z) else bk), 0.0, r)
         b = min(cal.searchsorted(end), T_ - 1)
         if mode == "c": r = r - .10 / 252
         if b < T_ - 5:
@@ -51,6 +55,8 @@ def build(mode, after):
             r[b] = (1 + r[b]) * (1 + term) - 1; r[b + 1:] = aft[b + 1:]
         R[:, k] = r
     return R
+BROKE = {"ANR": "2015-08-03", "BBBY": "2023-04-23", "BIG": "2024-09-09", "BTU": "2016-04-13", "CHK": "2020-06-29", "DF": "2019-11-12", "DNR": "2020-07-31", "DO": "2020-04-27", "ENDP": "2022-08-17", "ESV": "2020-08-20",
+         "FTR": "2020-04-15", "JCP": "2020-05-18", "MNK": "2020-10-13", "NE": "2020-08-03", "RSH": "2015-02-05", "SHLD": "2018-10-15", "SIVB": "2023-03-10", "SBNY": "2023-03-10", "FRC": "2023-05-01", "WFR": "2016-04-21", "WIN": "2019-02-25"}      # 破產日（檢查後加）：之後新公司的市值不算給舊股東
 CUM = {}
 for mode in "abc":
     for after in ("spy", "cash"):
@@ -112,10 +118,11 @@ def fwd(ks, d, yrs, mode="b"):
     if tgt > ENDD: return None
     t1 = cal.searchsorted(tgt); _, v = h1(ks, d, mode, t1); return float(cagr(v)), float(cagr(etf("SPY", t0, t1)))
 # 隨便挑
-def rand_h1(d, mode, end=None, nn=N, nr=NR):
-    P = pool(d, mode); t0 = ix(d) + 1; t1 = T_ - 1 if end is None else end; g = np.exp(CUM[mode, "spy"][0][t1, P] - CUM[mode, "spy"][0][t0, P]); c = COST["main"]
+def rand_h1(d, mode, end=None, nn=N, nr=NR, drop=None):
+    P = pool(d, mode); P = P[P != drop]; t0 = ix(d) + 1; t1 = T_ - 1 if end is None else end; g = np.exp(CUM[mode, "spy"][0][t1, P] - CUM[mode, "spy"][0][t0, P]); c = COST["main"]
     pick = np.argsort(rng.random((nr, len(P))), axis=1)[:, :nn]; f = g[pick].mean(1) * ((1 - c["st"]) * (1 - c["fx"])) ** 2; return f ** (252 / (t1 - t0)) - 1
 RH1 = rand_h1(D6[0], "b")
+RH1N = rand_h1(D6[0], "b", drop=next(col[e] for e in ents if "NVDA" in set(X.eM[e].ticker)))
 RES["random_H1"] = {q: round(float(np.quantile(RH1, p)), 4) for q, p in (("p5", .05), ("p50", .5), ("p95", .95))} | {"beat_spy": round(float((RH1 > cagr(SP6)).mean()), 3)}
 def rand_h2(rep, days, mode, nr=NR):
     out = np.empty(nr); Ps = [pool(d, mode) for d in days]
@@ -152,6 +159,9 @@ for r in RULES:
     # 隨便挑
     o["H1"]["p"] = round(float((1 + (RH1 >= o["H1"]["b"]["cagr"]).sum()) / (NR + 1)), 4); q = rand_h2(RP, D6, "b"); o["H2"]["p"] = round(float((1 + (q >= o["H2"]["b"]["cagr"]).sum()) / (NR + 1)), 4)
     o["H2"]["random"] = {a: round(float(np.quantile(q, p)), 4) for a, p in (("p5", .05), ("p50", .5), ("p95", .95))}
+    ys, yb = RES["bench"]["SPY"]["main"]["years"], None
+    for h in ("H1", "H2"): yb = o[h]["b"]["years"]; o[h]["years_beat_spy"] = [sum(yb[y] > ys[y] for y in ys), len(ys)]
+    q1 = RH1N if "NVDA" not in [t for k in KS for t in X.eM[ents[k]].ticker] else RH1; o["H1"]["p_without_nvda"] = round(float((1 + (q1 >= o["H1"]["b"]["cagr"]).sum()) / (NR + 1)), 4)      # 看完結果才加，不判定
     # 單一公司
     t0 = ix(D6[0]) + 1; g = np.exp(CUM["b", "spy"][0][-1, KS] - CUM["b", "spy"][0][t0, KS]); j = np.sort(g); o["H1"]["single"] = {"best_mult": round(float(j[-1]), 2), "worst_mult": round(float(j[0]), 3), "share_of_final_best": round(float(j[-1] / j.sum()), 3), "cagr_wo_best": round(float(j[:-1].mean() ** (252 / (T_ - 1 - t0)) - 1), 4), "lose_to_spy": int((g < np.exp(SPYL[-1] - SPYL[t0])).sum()), "below_cost": int((g < 1).sum())}
     for nn in (10, 30):

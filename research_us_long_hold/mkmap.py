@@ -38,6 +38,7 @@ for t, a, b in m.values:
         ks = [k.upper().replace('.', '').replace(',', '') for k in old[t][1].split(';')]
         c = [int(x) for x in s[s.N.apply(lambda n: any(n.startswith(k) for k in ks))].cik]
         assert len(c) == 1, (t, c)
+    if t == 'AA': b = '2016-10-31'
     rows.append((t, a, b, c, 'B' if t in B else 'A' if t in old and old[t][2] == 'A' else 'L'))
 o = pd.DataFrame(rows, columns=['ticker', 'from', 'to', 'cl', 'fate'])
 o['ent'] = [f"C{c[-1]}" + ('old' if t == 'CHK' else '') if c else f"T{t}" for t, c in zip(o.ticker, o.cl)]
@@ -45,4 +46,13 @@ o['ciks'] = [' '.join(map(str, c)) for c in o.cl]; o = o.drop(columns='cl')
 bad = o.groupby('ent').ciks.nunique(); print('同一公司 CIK 串不同:', bad[bad > 1].to_dict())
 for e in bad[bad > 1].index: print(o[o.ent == e].to_string(header=False))
 g = o.groupby('ent').ticker.agg(lambda x: ' '.join(sorted(set(x)))); print('一家多代號', len(g[g.str.contains(' ')])); print('; '.join(g[g.str.contains(' ')]))
+# 檢查後修正：中途離開又回來的公司，用多段區間（members_iv.csv），不能當成一直都在
+iv = pd.read_csv('check/members_iv.csv', keep_default_na=False, dtype=str); z = []
+for r in o.itertuples(index=False):
+    later = o[(o.ticker == r.ticker) & (o['from'] > r[1])]['from'].min()
+    for a, b in iv[iv.ticker == r.ticker][['from', 'to']].values:
+        lo = max(a, r[1]); hi = b
+        if isinstance(later, str): hi = min(hi, (pd.Timestamp(later) - pd.Timedelta(days=1)).strftime('%Y-%m-%d'))
+        if lo <= hi: z.append(r._replace(**{'_1': lo, 'to': hi}))
+o = pd.DataFrame([tuple(x) for x in z], columns=o.columns)
 o.to_csv('map.csv', index=False); print(len(o), o.ent.nunique(), o.fate.value_counts().to_dict())

@@ -30,7 +30,7 @@ class Data:
         s.F = {e: pd.concat(v).sort_values(["filed", "end"], kind="stable") for e, v in s.F.items()}
         s.fate = {e: ("B" if "B" in set(g.fate) else g.sort_values("to").fate.iloc[-1]) for e, g in s.eM.items()}
         s.last = {e: g["to"].max() for e, g in s.eM.items()}
-        s.END = s.M['to'].max(); s.G = {}; s._float(); s._match()
+        s.END = s.M['to'].max(); s.G = {}; s._float(); s._match(); s._fix()
 
     # ---- 年報上的公眾持股市值、股數 ----
     def _float(s):
@@ -79,6 +79,14 @@ class Data:
                 s.chk.append((e, y, len(q), None if not q else round(m, 2), inside, ok, c.index[0], c.index[-1]))
                 if ok and inside and (best is None or inside > best[1]): best = (y, inside)
             if best: s.sym[e] = best[0]
+
+    def _fix(s):
+        """檢查後修正：舊杜邦、舊 Chubb、舊 Johnson Controls 的代號現在是別家公司；AA 2016-11 起接 HWM；DHR 分拆那天股利重複算；TECH 只剩一天股價。"""
+        for e in ("C30554", "C20171", "C53669"): s.sym.pop(e, None)
+        k = s.cal.searchsorted("2016-11-01")
+        for M in (s.C, s.R, s.FUT, s.DV): a = M["AA"].to_numpy().copy(); a[k:] = M["HWM"].to_numpy()[k:]; M["AAx"] = a
+        s.sym["C4281"] = "AAx"; i = s.cal.get_loc("2016-07-05"); s.R.loc["2016-07-05", "DHR"] = s.C["DHR"].iloc[i] / s.C["DHR"].iloc[i - 1] - 1
+        for e in [e for e, y in s.sym.items() if s.C[y].notna().sum() < 50 and s.C[y].first_valid_index() < s.cal[-60]]: s.sym.pop(e)
 
     # ---- 選股日 d：只看 filed < d ----
     def members(s, d):
@@ -154,9 +162,8 @@ class Data:
             if np.isfinite(v) and abs(v) > 1 and np.isfinite(alt) and abs(alt) < abs(v) / 4: v = alt      # EPS 單位打錯
             if np.isfinite(v) and abs(v) > 1 and np.isfinite(raw):                # 還是不合理：公眾市值原始數字換單位再試，換不到就照舊（例：AIG 2010 一次性獲利）
                 z = [r.ni / (raw / k) for k in (1, 1e3, 1e6, 1e-3, 1e-6) if abs(r.ni / (raw / k)) <= .6 and 1e9 <= raw / k <= 5e12]; v = z[0] if z else v
-                if z: T.at[e, "flt"] = r.ni / v
             ep.append(v)
-        T["px"], T["ep"] = px, ep
+        T["px"], T["ep"] = px, ep; T.loc[T.flt > 1e13, "flt"] = np.nan          # 超過 10 兆美元一定是打錯
         return T
 
     @staticmethod

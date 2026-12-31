@@ -12,7 +12,16 @@ def fr(n):
     x = pd.read_csv(io.StringIO("\n".join(rows)), index_col=0); x.columns = [c.strip() for c in x.columns]; x.index = x.index.astype(str); return x.where(x > -99) / 100
 F = fr("F-F_Research_Data_Factors"); MKT = F["Mkt-RF"] + F["RF"]
 op, bm, tri = fr("6_Portfolios_ME_OP_2x3"), fr("6_Portfolios_2x3"), fr("32_Portfolios_ME_BEME_OP_2x4x4"); print(list(op.columns), list(bm.columns), list(tri.columns), sep="\n")
-big = {"大公司裡最會賺錢的三成": op["BIG HiOP"], "大公司裡最便宜的三成": bm["BIG HiBM"], "大公司裡又賺錢又便宜": tri[[c for c in tri.columns if c.startswith("BIG") and "HiBM" in c and "HiOP" in c][0]], "大公司裡最不會賺錢的三成": op["BIG LoOP"], "全市場": MKT}
+big = {"大公司裡最會賺錢的三成": op["BIG HiOP"], "大公司裡最便宜的三成": bm["BIG HiBM"], "大公司裡最不會賺錢的三成": op["BIG LoOP"], "全市場": MKT}
+def part(n, head):
+    t = open(f"{D}/french/{n}.csv").read().splitlines(); i = next(k for k, l in enumerate(t) if head in l); j = next(k for k in range(i, len(t)) if t[k].startswith(",")); L = [t[j]]
+    for l in t[j + 1:]:
+        a = l.split(",")[0].strip()
+        if len(a) == 6 and a.isdigit(): L.append(l)
+        else: break
+    x = pd.read_csv(io.StringIO("\n".join(L)), index_col=0); x.columns = [c.strip() for c in x.columns]; x.index = x.index.astype(str); return x
+# 原規格的單一格（最便宜×最賺錢）中位數只有 6 家公司，不能用；檢查後改成四格合併（便宜的一半×賺錢的一半，市值加權）
+c4 = ["ME2 BM3 OP3", "ME2 BM3 OP4", "ME2 BM4 OP3", "BIG HiBM HiOP"]; n32 = "32_Portfolios_ME_BEME_OP_2x4x4"; W4 = (part(n32, "Number of Firms")[c4] * part(n32, "Average Market Cap")[c4]).where(tri[c4].notna()); big["大公司裡便宜又賺錢（四格合併）"] = (tri[c4] * W4).sum(axis=1) / W4.sum(axis=1)
 def st(r):
     r = r.dropna(); w = np.r_[1, np.cumprod(1 + r)]; pk = np.maximum.accumulate(w); g = np.diff(np.r_[np.flatnonzero(w >= pk), len(w) - 1]).max() / 12
     return {"cagr": round(float(w[-1] ** (12 / len(r)) - 1), 4), "mdd": round(float((w / pk - 1).min()), 3), "under_yrs": round(float(g), 1), "n": len(r)}
