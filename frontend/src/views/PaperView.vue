@@ -33,8 +33,7 @@
           <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
           <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
         </div>
-        <table class="stbl"><tbody><tr v-for="a in tableRows" :key="a.id" @click="a.tag && openOvernight(a.id)"><td>{{ a.name }}<span v-if="a.tag" class="chip tag">{{ a.tag }}</span></td>
-          <td v-if="a.tag && !a.waiting" class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td><td v-else class="muted">還沒開始</td></tr></tbody></table>
+        <table class="stbl"><tbody><tr v-for="a in statusRows" :key="a.id"><td>{{ a.name }}</td><td class="muted">還沒開始</td></tr></tbody></table>
       </template>
       <template v-else>
         <div class="top">
@@ -44,29 +43,27 @@
         <table class="stbl">
           <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
           <tbody>
-            <tr v-for="a in tableRows" :key="a.id" @click="!a.benchmark && show(a.id)">
-              <td><button v-if="!a.benchmark" type="button" class="acct">{{ a.name }}<span aria-hidden="true">&nbsp;›</span></button><template v-else>{{ a.name }}</template><span v-if="a.tag" class="chip tag">{{ a.tag }}</span><span v-if="a.started_on && a.started_on !== started" class="muted late">{{ a.tag ? "" : "・" }}{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始{{ a.base != null ? `，0050 同期 ${pct(a.base, 2)}` : "" }}</span></td>
-              <td v-if="a.waiting" colspan="3" class="muted wait">還沒開始</td>
-              <template v-else>
+            <tr v-for="a in statusRows" :key="a.id" @click="!a.benchmark && show(a.id)">
+              <td><button v-if="!a.benchmark" type="button" class="acct">{{ a.name }}<span aria-hidden="true">&nbsp;›</span></button><template v-else>{{ a.name }}</template><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
               <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2).replace("-", "−")} 點` }}</td>
-              </template>
             </tr>
           </tbody>
         </table>
       </template>
       <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 的還沒更新到</template></p>
-      <p v-for="x in overBehind" :key="x.name" class="small warn">{{ x.name }}只到 {{ md(x.date) }}</p>
+      <!-- 隔日沖三版每天的結果自己一頁（使用者 12/31），這裡只留去那一頁的入口 -->
+      <RouterLink to="/overnight" class="small">看隔日沖 ›</RouterLink>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
 
     <!-- 他看的就是上面那張表（使用者 12/28）；點一列才從下面滑上來那個帳戶的持股、排好的單和成交 -->
-    <Sheet v-if="foldOpen && (pickedOver || acc?.started_on)" :title="`${nameOfPicked}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="foldOpen = false">
+    <Sheet v-if="foldOpen && acc?.started_on" :title="`${nameOfPicked}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="foldOpen = false">
     <div class="paper">
-    <nav v-if="full.on && started" ref="plans" class="plans" aria-label="配法">
-      <button v-for="a in choices" :key="a.id" :class="{ on: a.id === picked }" :aria-pressed="a.id === picked" @click="choose(a.id)">
+    <nav v-if="full.on && started" class="plans" aria-label="配法">
+      <button v-for="a in choices" :key="a.id" :class="{ on: a.id === main }" :aria-pressed="a.id === main" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
         <span v-if="a.return != null" class="num" :class="sign(a.return)">{{ pct(a.return) }}</span>
         <span v-if="a.same_as" class="twin">持股同「{{ nameOf(a.same_as) }}」</span>
@@ -74,8 +71,7 @@
     </nav>
 
     <!-- 還沒開始時上面的狀態卡已經說了 -->
-    <OvernightDetail v-if="pickedOver" :key="picked" :o="pickedOver.o" :row="pickedOver.row" :capital="d.config.capital" />
-    <template v-else-if="acc?.started_on">
+    <template v-if="acc?.started_on">
       <div v-if="full.on" class="tiles">
         <div class="tile">
           <div class="k">現在淨值</div>
@@ -202,7 +198,7 @@ import { todayTaipei } from "../when.js";
 import { fmtMoney, parseMoney } from "../holdings.js";
 import { ask } from "../ask.js";
 const dialog = useDialog();
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import UsPaper from "../components/UsPaper.vue";
 import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
@@ -213,8 +209,6 @@ import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
 import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
-import { AI, ID as OVERNIGHT, IDS, overnightRow, VOTE, withOvernight } from "../overnight.js";
-import OvernightDetail from "../components/OvernightDetail.vue";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import "../components/holdings/holdings.css";
@@ -236,18 +230,8 @@ const fresh = ref(null);
 const SIDE = { buy: "買", sell: "賣", dividend: "股利", split: "分割" };
 
 const foldOpen = ref(false);
-// 隔日沖、投票版、AI 版（紙上記錄）：各自一支 /api/overnight、/api/overnight-vote、/api/overnight-ai，讀不到就沒有那一列，其他帳戶照常
-const over = ref(null), overVote = ref(null), overAi = ref(null);
-const overOpen = ref(""); // 現在看的是哪一個隔日沖；只換畫面，不存進 /paper 的 main
-const overs = computed(() => [[OVERNIGHT, over.value], [VOTE, overVote.value], [AI, overAi.value]].map(([id, o]) => ({ id, o, row: overnightRow(o, d.value?.config.capital, id) })).filter((x) => x.row));
-const tableRows = computed(() => overs.value.reduce((rows, x) => withOvernight(rows, x.row), statusRows.value));
-const pickedOver = computed(() => overs.value.find((x) => x.id === overOpen.value) || (started.value ? null : overs.value[0]) || null);
-const picked = computed(() => pickedOver.value?.id || main.value);
-// 停止以後本來就不會再有新的，不算落後
-const overBehind = computed(() => overs.value.filter(({ o, row }) => !row.waiting && o.state !== "stopped" && o.data_date && d.value.data_date && o.data_date < d.value.data_date).map(({ o, row }) => ({ name: row.name, date: o.data_date })));
-function openOvernight(id) { overOpen.value = id; foldOpen.value = true; }
 function show(id) { choose(id); foldOpen.value = true; }
-const choices = computed(() => [...(d.value?.accounts || []).filter((a) => !a.benchmark), ...overs.value.map((x) => x.row)]);
+const choices = computed(() => (d.value?.accounts || []).filter((a) => !a.benchmark));
 const acc = computed(() => d.value?.accounts.find((a) => a.id === main.value));
 const bench = computed(() => d.value?.accounts.find((a) => a.benchmark));
 const det = computed(() => d.value?.detail?.[main.value]);
@@ -276,7 +260,7 @@ const tradeDays = computed(() => {
 });
 const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
 const shownSkipped = computed(() => (allSkipped.value ? det.value?.skipped || [] : (det.value?.skipped || []).slice(0, 10)));
-const nameOfPicked = computed(() => (pickedOver.value?.row.name || acc.value?.name || "").replace(/（.*）$/, ""));
+const nameOfPicked = computed(() => (acc.value?.name || "").replace(/（.*）$/, ""));
 const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 // 帳戶停在比「應該要有的那天」舊
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
@@ -310,8 +294,6 @@ async function load() {
 }
 
 async function choose(id) {
-  overOpen.value = IDS.includes(id) ? id : "";
-  if (overOpen.value) return;
   if (id === main.value) return;
   main.value = id;
   try { await api.put("/paper", { main: id }); } catch { /* 只是記住先看哪個，存不了下次再選就好 */ }
@@ -346,20 +328,8 @@ async function restart() {
   }
 }
 
-// 隔日沖排在最後面，手機上在畫面外：選到它就捲過去，才看得出現在看的是哪一個。watch 一建立就會算一次，要放在 started、main 後面
-const plans = ref(null);
-watch(() => pickedOver.value && foldOpen.value && picked.value, async (id) => {
-  if (!id) return;
-  await nextTick();
-  const on = plans.value?.querySelector(".on");
-  if (on) plans.value.scrollLeft = on.offsetLeft - plans.value.offsetLeft - 8;
-});
-
 onMounted(() => {
   load();
-  api.get("/overnight").then((x) => (over.value = x)).catch(() => {});
-  api.get("/overnight-vote").then((x) => (overVote.value = x)).catch(() => {});
-  api.get("/overnight-ai").then((x) => (overAi.value = x)).catch(() => {});
   getFreshness().then((f) => (fresh.value = f)).catch(() => {});
 });
 </script>
@@ -379,14 +349,11 @@ onMounted(() => {
 .setup { max-width: 760px; }
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
-.stbl tr { cursor: pointer; }
+.stbl thead + tbody tr { cursor: pointer; }
 /* 手機：欄距小一點、「才開始」可以換行；很窄的不列金額（本金都一樣，看報酬就好），不然最右邊的「比 0050」會跑出卡片被切掉 */
 @media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } .stbl .late { white-space: normal; } }
 @media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2):not(:last-child) { display: none; } }
 .late { font-size: var(--fs-micro); }
-.tag { margin-left: 4px; padding: 1px 5px; vertical-align: 1px; white-space: nowrap; }
-.tag + .late { margin-left: 6px; }
-@media (max-width: 429px) { .tag + .late { display: block; margin-left: 0; } }
 /* 名稱本身是按鈕：看得出來可以點，鍵盤也按得到 */
 .acct { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .acct > span { color: var(--muted); }

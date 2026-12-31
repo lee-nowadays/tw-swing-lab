@@ -17,9 +17,10 @@ const router = createRouter({
     { path: "/us", component: () => import("./views/UsMarketView.vue") },
     { path: "/us/screen", component: () => import("./views/UsScreenView.vue") },
     { path: "/us/stock/:id?", component: () => import("./views/UsStockView.vue") },
-    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、持倉、資產、部位分析
+    // 「我的」：今天（「我的」預設頁）、模擬帳戶（策略自己跑）、隔日沖、持倉、資產、部位分析
     { path: "/today", component: () => import("./views/TodayView.vue") },
     { path: "/paper", component: () => import("./views/PaperView.vue") },
+    { path: "/overnight", component: () => import("./views/OvernightView.vue") }, // 隔日沖三版每天的結果（使用者 12/31）
     { path: "/holdings", component: () => import("./views/HoldingsView.vue") },
     { path: "/money", component: () => import("./views/MoneyView.vue") }, // 資產：現金、信貸、風險線（使用者 12/26）
     { path: "/exposure", component: () => import("./views/ExposureView.vue") },

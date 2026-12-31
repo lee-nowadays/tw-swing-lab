@@ -1,13 +1,13 @@
-<!-- 隔日沖的細節（模擬帳戶頁「看一個帳戶」裡面）：數字格、走勢、一天一列的紀錄、換個成本差多少、怎麼算的 -->
+<!-- 隔日沖的細節（隔日沖頁點一版打開的面板）：數字格、走勢、一天一列的紀錄、換個成本差多少、怎麼算的 -->
 <template>
   <div>
     <template v-if="!row.waiting">
-      <dl class="nums">
+      <dl v-if="o.main.closed" class="nums">
         <div v-for="x in nums" :key="x.k"><dt>{{ x.k }}</dt><dd class="num" :class="x.c">{{ x.v }}</dd></div>
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }} {{ pct(row.return, 2) }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
+        <div class="keys"><span class="on">{{ row.name }}{{ row.return == null ? "" : ` ${pct(row.return, 2)}` }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
         <LineChart :series="series" :height="200" money />
       </template>
 
@@ -19,7 +19,7 @@
       </table>
 
       <table v-if="days.length" class="log">
-        <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣費後</th></tr></thead>
+        <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣成本後</th></tr></thead>
         <tbody>
           <template v-for="r in shown" :key="r.date">
           <tr :class="{ has: r.why }">
