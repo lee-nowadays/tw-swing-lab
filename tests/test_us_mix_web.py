@@ -7,14 +7,14 @@ from twswing.data.us import nyse_open
 from twswing.web import api, db, look, us_paper
 
 DAYS = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-02", "2026-12-21") if nyse_open(d.strftime("%Y-%m-%d"))]
-PRICE = {"VT": 100, "SPY": 500, "QQQ": 400, "GLD": 180}
+PRICE = {"VT": 100, "SPY": 500, "QQQ": 400, "VIG": 200}
 
 
 def frame(days=DAYS, scale=None):
     out = []
     for t, p in PRICE.items():
         c = [p * (1 + 0.0005 * DAYS.index(d)) * (scale or {}).get(t, 1) for d in days]
-        out.append(pd.DataFrame({"stock_id": t, "date": days, "open": c, "close": c, "div": [0.5 if t != "GLD" and d.endswith("-15") else 0.0 for d in days]}))
+        out.append(pd.DataFrame({"stock_id": t, "date": days, "open": c, "close": c, "div": [0.5 if d.endswith("-15") else 0.0 for d in days]}))
     return pd.concat(out, ignore_index=True)
 
 
@@ -49,10 +49,9 @@ def test_accounts_start_from_january_when_nobody_picked_a_day(site):
     fill(site)
     v = us_paper.view(site)
     a = by(v)
-    assert list(a) == ["vt", "spy", "qqq", "vt_qqq", "vt_gld", "spy_gld", "spy_gld_cash", "spy_cash", "rule"] and v["config"]["start_on"] == "2026-01-02"
+    assert list(a) == ["vt", "spy", "qqq", "vig", "vt_qqq", "spy_qqq", "spy_qqq_half", "vig_qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
     assert db.get_kv(site, "us_paper")["start_on"] == DAYS[-1]  # 存著的設定沒被改掉，退回舊版就跟原來一樣
-    assert a["spy"]["vs"] == 0 and a["spy_cash"]["return"] < a["spy_gld_cash"]["return"] < a["spy"]["return"]
-    assert a["spy_cash"]["cash"] == pytest.approx(15_000, abs=600) and not a["spy_cash"]["orders"]
+    assert a["spy"]["vs"] == 0 and {p["sid"] for p in a["vig_qqq"]["positions"]} == {"VIG", "QQQ"}
     assert all(len(x["curve"]) == len(v["dates"]) for x in v["accounts"] if "curve" in x) and v["dates"][-1] == DAYS[-1]
     assert a["rule"]["started_on"] == "2026-01-02"  # 網站存的只從 6 月開始，前面用長的那份補
 
@@ -126,14 +125,13 @@ def test_connector_lists_every_account(site, monkeypatch):
     monkeypatch.setattr(api, "engine", lambda: site)
     monkeypatch.setattr(api, "read_paper", lambda: {"config": {"main": "x"}, "data_date": None, "accounts": [], "detail": {}})
     us = look.paper()["us"]
-    assert [a["name"] for a in us["accounts"]] == ["全買全球 VT", "全買美國 SPY", "全買科技 QQQ", "VT 七成＋QQQ 三成", "VT 七成＋黃金三成",
-                                                 "SPY 五成＋黃金五成", "SPY 五成＋黃金三成＋現金二成", "SPY 五成＋現金五成", "QQQ 照 200 日線"]
-    assert us["accounts"][3]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0
-    assert us["accounts"][6]["weights_pct"] == {"SPY": 50, "GLD": 30, "現金": 20} and us["accounts"][8]["weights_pct"] is None
+    assert [a["name"] for a in us["accounts"]] == ["全買全球 VT", "全買美國 SPY", "全買科技 QQQ", "全買股息成長 VIG", "VT 七成＋QQQ 三成",
+                                                 "SPY 七成＋QQQ 三成", "SPY 五成＋QQQ 五成", "VIG 七成＋QQQ 三成", "QQQ 照 200 日線"]
+    assert us["accounts"][4]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0
 
 
 def old_book(e):
-    """換標的以前存的：有 SHY，沒有 GLD。"""
+    """換標的以前存的：有 SHY，沒有 VIG。"""
     fill(e, frame(DAYS[:-2]))
     b = db.get_kv(e, "us_mix_bars")
     n = len(b["days"])
@@ -144,7 +142,7 @@ def old_book(e):
 
 def test_new_tickers_appear_after_the_next_download(site):
     old_book(site)
-    assert [a["id"] for a in us_paper.view(site)["accounts"]] == ["vt", "spy", "qqq", "vt_qqq", "spy_cash", "rule"]  # 還沒重抓：先少幾種，不會壞
+    assert [a["id"] for a in us_paper.view(site)["accounts"]] == ["vt", "spy", "qqq", "vt_qqq", "spy_qqq", "spy_qqq_half", "rule"]  # 還沒重抓：先少幾種，不會壞
     fill(site)
     assert len(us_paper.view(site)["accounts"]) == 9 and set(db.get_kv(site, "us_mix_bars")["px"]) == set(us_paper.SIDS)
 

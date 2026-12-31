@@ -4,7 +4,7 @@
 
 兩份資料：
 - us_paper_bars：QQQ 的開盤、收盤和網站當天存的 200 日線燈號（照規則那個帳戶用）。
-- us_mix_bars：VT、SPY、QQQ、GLD 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
+- us_mix_bars：VT、SPY、QQQ、VIG 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
 設定：本金、開始日在 us_paper。和台股模擬帳戶、真的持倉都分開。
 """
 
@@ -28,24 +28,24 @@ from twswing.web.trading_calendar import expected_us_day
 CONFIG, BARS, DIVIDENDS, MIX_BARS = "us_paper", "us_paper_bars", "us_dividends", "us_mix_bars"
 CAPITAL, MIN_CAPITAL, MAX_CAPITAL = 30_000, 5_000, 10_000_000
 START = "2026-01-02"      # 沒選過開始日時，和台股模擬帳戶同一天
-SIDS = ("VT", "SPY", "QQQ", "GLD")
+SIDS = ("VT", "SPY", "QQQ", "VIG")
 SINCE = "2007-06-01"      # VT 2008-06 上市；多抓一年，那時候 QQQ 才算得出 200 日線
 FIRST = "2008-07-01"      # VT 剛上市那兩天的開盤價比前一天收盤高 4%，SPY 沒動，不能當買進價
 # Yahoo 漏掉的配息（另外兩個網站都有）。Yahoo 補上就用 Yahoo 的
 LOST = {"VT": {"2026-12-18": 1.1642}, "QQQ": {"2020-09-21": 0.3882}}
 POINTS = 400              # 走勢圖最多幾個點
-# 使用者不買債券（12/31），只用股票、黃金、現金；加起來不到 100 的是一直留著的現金，不算利息。
-# 股票至少五成、一成一格的 721 種比過，2008/7 到 2026/12：放現金的 SPY 五成＋現金五成從高點最多跌 25.6%（最低的四樣混搭 24.2%，近 5 年反而多跌 3.7 點），
-# 近 5 年它最低（12.2%）；不放現金的 SPY 五成＋黃金五成最低（31.0%）
+# 只放股票，不放債券、黃金、固定的現金（使用者 12/31）。VIG＝連續十年以上加股息的美國公司，三百多檔。
+# 2008/7 到 2026/12：VT、SPY、QQQ 怎麼配（一成一格 66 種）從高點都最多跌 46～50%，差不多；加上 DIA、VYM、VIG 比過 861 種，全買 VIG 跌最少（40.9%）。
+# VYM 近 5 年跌得更少，但 2008 那次跌 48%；低波動的 USMV、SPLV 2011 年才有，沒經過 2008，不放
 FIXED = (
     ("vt", "全買全球 VT", {"VT": 100}),
     ("spy", "全買美國 SPY", {"SPY": 100}),
     ("qqq", "全買科技 QQQ", {"QQQ": 100}),
+    ("vig", "全買股息成長 VIG", {"VIG": 100}),
     ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
-    ("vt_gld", "VT 七成＋黃金三成", {"VT": 70, "GLD": 30}),
-    ("spy_gld", "SPY 五成＋黃金五成", {"SPY": 50, "GLD": 50}),
-    ("spy_gld_cash", "SPY 五成＋黃金三成＋現金二成", {"SPY": 50, "GLD": 30}),
-    ("spy_cash", "SPY 五成＋現金五成", {"SPY": 50}),
+    ("spy_qqq", "SPY 七成＋QQQ 三成", {"SPY": 70, "QQQ": 30}),
+    ("spy_qqq_half", "SPY 五成＋QQQ 五成", {"SPY": 50, "QQQ": 50}),
+    ("vig_qqq", "VIG 七成＋QQQ 三成", {"VIG": 70, "QQQ": 30}),
 )
 RULE_NAME = "QQQ 照 200 日線"
 

@@ -133,8 +133,7 @@ def paper():
         u = api.us_paper_read()
     except HTTPException as err:
         return {**out, "us": {"missing": err.detail}}
-    mix = lambda w: {**w, "現金": 100 - sum(w.values())} if w and sum(w.values()) < 100 else w  # noqa: E731
-    row = lambda a: {"name": a["name"], "weights_pct": mix(a["weights"]), "since": a["started_on"], "capital": a["capital"], "now": round(a["equity"]), "return_pct": pct(a["return"]),  # noqa: E731
+    row = lambda a: {"name": a["name"], "weights_pct": a["weights"], "since": a["started_on"], "capital": a["capital"], "now": round(a["equity"]), "return_pct": pct(a["return"]),  # noqa: E731
                      "vs_spy_points": pct(a["vs"]), "worst_drop_pct": pct(a["mdd"]), "holding": {p["sid"]: p["shares"] for p in a["positions"]}}
     return {**out, "us": {"date": u["data_date"], "stale": u["stale"], "currency": "美元", "accounts": [row(a) for a in u["accounts"] if a.get("equity") is not None]}}
 

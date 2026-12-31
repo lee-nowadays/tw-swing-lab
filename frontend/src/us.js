@@ -103,9 +103,9 @@ export function starts(last, earliest) {
   return [["今年", `${y}-01-02`], ["近 5 年", five], [`${earliest.slice(0, 4)} 年起`, earliest]].filter(([, d], i) => d >= earliest && d <= last && (i === 2 || d !== earliest));
 }
 
-// 這段期間從高點跌最少的那一個帳戶。不到三個月、或有兩個一樣，就不標
+// 這段期間從高點跌最少的那一種，只比買了一直抱著的（照規則那個有時候放現金，不一起比）。不到三個月、或有兩個一樣，就不標
 export function calmest(accounts, last) {
-  const on = accounts.filter((a) => a.mdd != null), first = on[0]?.started_on;
+  const on = accounts.filter((a) => a.mdd != null && a.id !== "rule"), first = on[0]?.started_on;
   if (on.length < 2 || !first || (Date.parse(last) - Date.parse(first)) / 864e5 < 90) return "";
   const [a, b] = [...on].sort((p, q) => q.mdd - p.mdd);
   return a.mdd - b.mdd > 1e-9 ? a.id : "";
