@@ -5,7 +5,7 @@ import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
 import { inTwd } from "../src/holdings.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, finText, inYi, nextText, shortText, peCell, peText, quarterText, usPaperLine, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { adrText, change, finText, inYi, nextText, shortText, peCell, peText, quarterText, mixLeft, mixText, starts, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -125,12 +125,16 @@ test("本益比：有數字才寫，沒有就寫原因；和同類股中位數�
   assert.deepEqual([peCell(20, {}), peCell(null, { pw: "虧損" }), peCell(null, {})], ["20.0", "虧損", "—"]);
 });
 
-test("美股模擬帳戶的一句話", () => {
-  const a = (r, n = 5) => ({ return: r, curve: Array(n) });
-  assert.equal(usPaperLine(a(0.1), a(0.052)), "到現在，照規則的報酬比一直抱 QQQ 多 4.8 個百分點。");
-  assert.equal(usPaperLine(a(-0.02), a(0.05)), "到現在，照規則的報酬比一直抱 QQQ 少 7.0 個百分點。");
-  assert.equal(usPaperLine(a(0.05), a(0.0501)), "到現在兩邊差不多。");
-  assert.match(usPaperLine(a(0, 1), a(0, 1)), /剛開始/);
+test("美股模擬帳戶：比例用成說、自己填的要剛好 10 成、開始日期的快速選項", () => {
+  assert.equal(mixText({ VT: 70, QQQ: 30, SPY: 0 }), "VT 七成、QQQ 三成");
+  assert.equal(mixText({ SPY: 100 }), "SPY 十成");
+  assert.equal(mixText({ SPY: 55, VT: 45 }), "SPY 55%、VT 45%");
+  assert.equal(mixLeft({ VT: 7, SPY: 3 }), "");
+  assert.equal(mixLeft({ VT: 7, SPY: null }), "還差 3 成");
+  assert.equal(mixLeft({ VT: 7, SPY: 5 }), "多了 2 成");
+  assert.deepEqual(starts("2026-12-30", "2008-06-26"), [["今年", "2026-01-02"], ["近 5 年", "2021-12-30"], ["2008 年起", "2008-06-26"]]);
+  assert.deepEqual(starts("2026-12-30", "2025-12-05").map((x) => x[0]), ["今年", "2025 年起"]);
+  assert.equal(starts("2028-02-29", "2008-06-26")[1][1], "2023-02-28");
 });
 
 test("下次財報日、放空餘額：估的說是估的，沒有的不寫", () => {

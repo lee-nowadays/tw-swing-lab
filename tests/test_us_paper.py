@@ -73,18 +73,22 @@ def site(tmp_path):
     return e
 
 
+def account(v, key):
+    return next(a for a in v["accounts"] if a["id"] == key)
+
+
 def test_first_run_starts_on_the_latest_day(site):
     assert us_paper.view(site) is None
     us_paper.step(site)
     v = us_paper.view(site)
     assert v["config"]["start_on"] == v["data_date"] == D[-1] and v["config"]["earliest_start"] == D[1]
-    assert v["next_session"] == "2026-12-22" and len(v["rule"]["curve"]) == 1
+    assert v["next_session"] == "2026-12-22" and len(account(v, "rule")["curve"]) == 1
     db.set_kv(site, "us_dividends", {"QQQ": {D[3]: 1.0}})
     us_paper.set_config(site, 20_000, D[1])
     us_paper.step(site)  # 再跑不會改設定
     v = us_paper.view(site)
-    assert v["config"]["capital"] == 20_000 and v["rule"]["started_on"] == D[1]
-    assert v["hold"]["dividends_total"] > 0
+    assert v["config"]["capital"] == 20_000 and account(v, "rule")["started_on"] == D[1]
+    assert account(v, "qqq")["dividends_total"] > 0
 
 
 def test_old_rows_survive_the_two_year_cleanup(site):
@@ -102,4 +106,4 @@ def test_config_limits(site):
         with pytest.raises(ValueError):
             us_paper.set_config(site, cap, day)
     assert us_paper.set_config(site, 30_000, None)["start_on"] == "2026-12-22"
-    assert us_paper.view(site)["rule"] is None
+    assert "equity" not in account(us_paper.view(site), "rule")

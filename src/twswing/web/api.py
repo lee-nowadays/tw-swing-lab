@@ -1563,7 +1563,7 @@ class UsPaperIn(BaseModel):
 
 @app.get("/api/us/paper", dependencies=[Depends(check_key)])
 def us_paper_read():
-    """美股模擬帳戶：照 QQQ 200 日線規則，和一直抱 QQQ 比。假錢，和台股的模擬帳戶分開。"""
+    """美股模擬帳戶：幾種買大盤的比例、自己填的比例、照 QQQ 200 日線規則，並排比。假錢，和台股的模擬帳戶分開。"""
     return ready(us_paper.view(engine()), "美股模擬帳戶")
 
 
@@ -1571,6 +1571,18 @@ def us_paper_read():
 def us_paper_write(body: UsPaperIn):
     try:
         return us_paper.set_config(engine(), body.capital, body.start_on or None)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class UsMixIn(BaseModel):
+    weights: dict[str, int] = Field(max_length=10)  # { 代號: % }，加起來 100
+
+
+@app.put("/api/us/paper/mix", dependencies=[Depends(check_key)])
+def us_mix_write(body: UsMixIn):
+    try:
+        return us_paper.set_mix(engine(), body.weights)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

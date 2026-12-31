@@ -1,0 +1,115 @@
+"""美股模擬帳戶的大盤配法：抓價格、設定、網站和連接器讀到的。假資料，不連網路。"""
+
+import pandas as pd
+import pytest
+
+from twswing.data.us import nyse_open
+from twswing.web import api, db, look, us_paper
+
+DAYS = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-02", "2026-12-21") if nyse_open(d.strftime("%Y-%m-%d"))]
+PRICE = {"VT": 100, "SPY": 500, "QQQ": 400, "SHY": 80}
+
+
+def frame(days=DAYS, scale=None):
+    out = []
+    for t, p in PRICE.items():
+        c = [p * (1 + 0.0005 * DAYS.index(d) * (t != "SHY")) * (scale or {}).get(t, 1) for d in days]
+        out.append(pd.DataFrame({"stock_id": t, "date": days, "open": c, "close": c, "div": [0.5 if d.endswith("-15") else 0.0 for d in days]}))
+    return pd.concat(out, ignore_index=True)
+
+
+@pytest.fixture
+def site(tmp_path):
+    e = db.get_engine(f"sqlite:///{tmp_path}/x.sqlite")
+    db.init_db(e)
+    q = frame().query("stock_id == 'QQQ'")
+    recent = q[q["date"] >= "2026-06-01"]
+    db.upsert(e, db.us_prices, [{"stock_id": "QQQ", "date": r.date, "open": r.open, "high": r.open, "low": r.open, "close": r.close,
+                                 "adj_close": r.close, "volume": 1} for r in recent.itertuples()])
+    db.upsert(e, db.us_daily, [{"date": r.date, "on": 1, "exposure": 1.0, "detail": {"dist": 0.05}} for r in recent.itertuples()])
+    us_paper.step(e)
+    return e
+
+
+def no_backup(since):
+    raise OSError("沒有網路")
+
+
+def fill(e, df=None, backup=no_backup):
+    return us_paper.step_mix(e, lambda: frame() if df is None else df, backup, DAYS[-1])
+
+
+def by(v):
+    return {a["id"]: a for a in v["accounts"]}
+
+
+def test_accounts_start_from_january_when_nobody_picked_a_day(site):
+    before = by(us_paper.view(site))
+    assert set(before) == {"qqq", "rule"} and before["qqq"]["started_on"] == DAYS[-1]  # 價格還沒抓到：照舊
+    fill(site)
+    v = us_paper.view(site)
+    a = by(v)
+    assert list(a) == ["vt", "spy", "vt_qqq", "vt_shy", "own", "qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
+    assert db.get_kv(site, "us_paper")["start_on"] == DAYS[-1]  # 存著的設定沒被改掉，退回舊版就跟原來一樣
+    assert a["own"] == {"id": "own", "name": "自己配", "weights": None}
+    assert a["spy"]["vs"] == 0 and a["vt_shy"]["return"] < a["vt"]["return"]
+    assert all(len(x["curve"]) == len(v["dates"]) for x in v["accounts"] if "curve" in x) and v["dates"][-1] == DAYS[-1]
+    assert a["rule"]["started_on"] == "2026-01-02"  # 網站存的只從 6 月開始，前面用長的那份補
+
+
+def test_own_mix_is_saved_apart_from_settings_and_holdings(site):
+    fill(site)
+    us_paper.set_mix(site, {"VT": 50, "SPY": 50, "QQQ": 0, "SHY": 0})
+    us_paper.set_config(site, 50_000, "2026-03-02")
+    v = us_paper.view(site)
+    assert by(v)["own"]["weights"] == {"VT": 50, "SPY": 50} and by(v)["own"]["capital"] == 50_000 and by(v)["vt"]["started_on"] == "2026-03-02"
+    assert db.read_df(site, db.holdings.select()).empty
+    for bad in ({"VT": 90}, {"VT": 110}, {"VT": 110, "SPY": -10}, {"TSLA": 100}, {}):
+        with pytest.raises(ValueError):
+            us_paper.set_mix(site, bad)
+    assert by(us_paper.view(site))["own"]["weights"] == {"VT": 50, "SPY": 50}
+
+
+def test_rule_account_is_unchanged_by_the_new_accounts(site):
+    us_paper.set_config(site, 30_000, "2026-06-01")
+    was = by(us_paper.view(site))["rule"]
+    fill(site)
+    now = by(us_paper.view(site))["rule"]
+    assert now["equity"] == was["equity"] and now["trades"] == was["trades"] and now["mdd"] == was["mdd"]
+
+
+def test_bad_download_never_replaces_good_prices(site):
+    fill(site)
+    good = db.get_kv(site, "us_mix_bars")
+    for bad in (frame(DAYS[300:]), frame()[lambda d: d["stock_id"] != "VT"], frame()[["stock_id", "date"]]):
+        fill(site, bad)
+        assert db.get_kv(site, "us_mix_bars") == good
+
+
+def test_backup_only_adds_days_on_the_same_scale(site):
+    us_paper.step_mix(site, lambda: frame(DAYS[:-3]), no_backup, DAYS[-4])
+    def down():
+        raise OSError("壞了")
+    us_paper.step_mix(site, down, lambda since: frame([d for d in DAYS if d >= since], {"SPY": 0.5}), DAYS[-1])
+    assert db.get_kv(site, "us_mix_bars")["days"][-1] == DAYS[-4]  # 對不起來：不接
+    us_paper.step_mix(site, down, lambda since: frame([d for d in DAYS if d >= since]), DAYS[-1])
+    b = db.get_kv(site, "us_mix_bars")
+    assert b["days"][-1] == DAYS[-1] and all(len(x) == len(b["days"]) for p in b["px"].values() for x in p.values())
+    assert by(us_paper.view(site))["vt"]["date"] == DAYS[-1]
+
+
+def test_days_line_up_when_one_side_misses_a_day(site):
+    fill(site, frame([d for d in DAYS if d != "2026-08-12"]))
+    v = us_paper.view(site)
+    assert all(len(a["curve"]) == len(v["dates"]) for a in v["accounts"] if "curve" in a)
+    fill(site, frame(DAYS))
+    assert len(us_paper.view(site)["dates"]) == len(v["dates"]) + 1
+
+
+def test_connector_lists_every_account(site, monkeypatch):
+    fill(site)
+    monkeypatch.setattr(api, "engine", lambda: site)
+    monkeypatch.setattr(api, "read_paper", lambda: {"config": {"main": "x"}, "data_date": None, "accounts": [], "detail": {}})
+    us = look.paper()["us"]
+    assert [a["name"] for a in us["accounts"]] == ["全買 VT（全球）", "全買 SPY（美國）", "VT 七成 QQQ 三成", "VT 七成 短債三成", "全買 QQQ（科技）", "QQQ 照規則進出"]
+    assert us["accounts"][2]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0

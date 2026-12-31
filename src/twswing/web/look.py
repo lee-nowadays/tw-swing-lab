@@ -113,7 +113,7 @@ def overnight_look(e, days: int = 5) -> list[dict]:
 
 @router.get("/paper")
 def paper():
-    """模擬帳戶（假錢）：台股每個配法、隔日沖三版、美股照規則和一直抱，各賺賠多少。"""
+    """模擬帳戶（假錢）：台股每個配法、隔日沖三版、美股每種大盤比例和照 QQQ 規則，各賺賠多少。"""
     api = voice.site()
     d = api.read_paper()
     main = d["config"]["main"]
@@ -133,9 +133,9 @@ def paper():
         u = api.us_paper_read()
     except HTTPException as err:
         return {**out, "us": {"missing": err.detail}}
-    row = lambda name, x: x and {"name": name, "since": x["started_on"], "capital": x["capital"], "now": round(x["equity"]), "return_pct": pct(x["return"]),  # noqa: E731
-                                 "worst_drop_pct": pct(x["mdd"]), "holding_qqq": (x["position"] or {}).get("shares", 0)}
-    return {**out, "us": {"date": u["data_date"], "stale": u["stale"], "currency": "美元", "accounts": [x for x in (row("照 QQQ 200 日線規則", u["rule"]), row("一直抱 QQQ", u["hold"])) if x]}}
+    row = lambda a: {"name": a["name"], "weights_pct": a["weights"], "since": a["started_on"], "capital": a["capital"], "now": round(a["equity"]), "return_pct": pct(a["return"]),  # noqa: E731
+                     "vs_spy_points": pct(a["vs"]), "worst_drop_pct": pct(a["mdd"]), "holding": {p["sid"]: p["shares"] for p in a["positions"]}}
+    return {**out, "us": {"date": u["data_date"], "stale": u["stale"], "currency": "美元", "accounts": [row(a) for a in u["accounts"] if a.get("equity") is not None]}}
 
 
 @router.get("/sold")
