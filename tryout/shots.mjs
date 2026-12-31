@@ -47,16 +47,19 @@ async function visit(tag, port, w, h, m, q = "") {
   await P.cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m }); await P.cmd("Emulation.setTouchEmulationEnabled", { enabled: m });
   const base = `http://127.0.0.1:${port}`;
   await P.cmd("Page.navigate", { url: base + "/icons/none.txt" }); await zz(200); await P.ev("localStorage.setItem('market','us')");
-  await P.cmd("Page.navigate", { url: base + "/paper" + q });
+  await P.cmd("Page.navigate", { url: base + "/paper" + q }); await zz(1500);
+  if ((await P.ev("localStorage.getItem('market')")) !== "us" || !(await P.ev("!!document.querySelector('.uspaper')"))) { await P.ev("localStorage.setItem('market','us')"); await P.cmd("Page.navigate", { url: base + "/paper" + (q || "?x=1") }); }
   for (let i = 0; i < 60; i++) { await zz(250); if (await P.ev("!!document.querySelector('.stbl')")) break; } await zz(900);
   await snap(P, `${w}-${tag}`, w, h, m); return P;
 }
+await (await visit("暖機", 8301, 390, 844, true)).close(); await zz(300);
 const VW = [[390, 844, true], [320, 640, true], [1280, 860, false]];
 const row = (n) => tap(`[...document.querySelectorAll('.stbl tbody tr')].find((r) => r.innerText.includes('${n}'))`);
 for (const [w, h, m] of VW) {
   if (w !== 320) await (await visit("改前", 8301, w, h, m)).close();
   const P = await visit("改後-1今年", 8302, w, h, m);
   await P.ev(row("自己配")); await zz(700); await snap(P, `${w}-改後-2填比例`, w, h, m, false);
+  for (let i = 0; i < 10; i++) if (await P.ev("!document.querySelectorAll('.mix .step')[0].disabled")) await P.ev(tap("document.querySelectorAll('.mix .step')[0]"));
   for (let i = 0; i < 6; i++) await P.ev(tap("document.querySelectorAll('.mix .step')[1]")); await zz(200); await snap(P, `${w}-改後-3還差`, w, h, m, false);
   for (let i = 0; i < 4; i++) await P.ev(tap("document.querySelectorAll('.mix .step')[3]")); await zz(200);
   await P.ev(tap("document.querySelector('.mix button[type=submit]')")); await zz(1500); await snap(P, `${w}-改後-4自己配好`, w, h, m);
