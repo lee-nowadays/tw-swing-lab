@@ -9,4 +9,4 @@ mkdir -p /tmp/old && git archive origin/main | tar x -C /tmp/old
 (DATABASE_URL=sqlite:///$O/new.sqlite python $S/serve.py 8102 > /tmp/b.log 2>&1 &)
 for q in 8101 8102; do for i in $(seq 60); do curl -sf localhost:$q/api/health -o /dev/null && break; sleep 1; done; done
 node $S/shots.mjs /tmp/old/frontend/dist frontend/dist out || true
-tail -20 /tmp/a.log /tmp/b.log > out/logs.txt
+tail -n 20 /tmp/a.log /tmp/b.log > out/logs.txt
