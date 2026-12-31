@@ -1,0 +1,413 @@
+{
+ "2011": {
+  "day": "2011-05-31",
+  "members": 502,
+  "price": 354,
+  "fund": 475,
+  "ep_gt_50pct": 13,
+  "float": 469,
+  "elig": {
+   "P1 賺錢穩": 349,
+   "P2 便宜": 446,
+   "P3 好又便宜": 349,
+   "P4 成長": 318,
+   "P5 最大20家": 469
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 8,
+   "P3 好又便宜": 10,
+   "P4 成長": 4,
+   "P5 最大20家": 1
+  },
+  "no_price_names": "SNDK LXK CEG YHOO TIE SEE ETFC MRO S MWW Q PXD LLL JNPR RTN CVC BRCM CVH BTU JNS EP LIFE RHT PGN TWX QEP MON DNB BMS AET POM COL MWV X JCP MHS HSP RAI WIN FOX/FOXA/NWSA/TFCF/TFCFA SHLD VIA.B/VIAB WYN NYX SE TWC PBCT COV DFS MI LO SNI DISCA/DISCK/WBD MJN CFN NE DTV CCE MMI ESRX ACT/AGN/WPI WAG/WBA STJ VAR FTR SLE CMA RRD ESV HOT TLAB FDO TE IGT FLIR CA FRX GCI/TGNA GR HES HNZ ANDV/TSO IPG K LEG MOLX LSI LM NSM EA/ERTS AGL/GAS TSS NBL JWN SWN XLNX STI SCG PLL ALTR BIG APC BEAM/FO EMC SPLS LLTC PCP HAR JOY/JOYG ARG CERN CELG DELL BMC NVLS PCL AGN RDC COG/CTRA CPWR SWY SRCL WFM CEPH AES XL CTXS BBBY AVP PDCO CHK SIAL NFX AVB TEG AKS HCBK APOL DF CAM WFR DNR DO SUN SVU RSH TIF BCR",
+  "no_fund_names": "EL NTAP PLD ED QEP POM MJN CFN BF.B MMI KLAC FDO TE MOLX NSM MU CTAS ES/NU DV XLNX PLL LLTC PCL PDCO JBL JDSU SJM"
+ },
+ "2012": {
+  "day": "2012-05-31",
+  "members": 503,
+  "price": 366,
+  "fund": 497,
+  "ep_gt_50pct": 9,
+  "float": 488,
+  "elig": {
+   "P1 賺錢穩": 405,
+   "P2 便宜": 466,
+   "P3 好又便宜": 403,
+   "P4 成長": 369,
+   "P5 最大20家": 488
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 6,
+   "P2 便宜": 6,
+   "P3 好又便宜": 9,
+   "P4 成長": 3,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK LXK CEG YHOO TIE SEE ETFC MRO S Q PXD LLL JNPR RTN CVC BRCM CVH BTU LIFE RHT PGN TWX QEP MON DNB BMS AET POM COL CBE MWV X JCP HSP RAI WIN ANR FOX/FOXA/NWSA/TFCF/TFCFA SHLD VIA.B/VIAB WYN NYX SE TWC PBCT COV DFS LO SNI DISCA/DISCK/WBD MJN CFN NE DTV CCE WPX ESRX ACT/AGN/WPI WAG/WBA STJ VAR FTR SLE CMA RRD ESV HOT FDO TE IGT FLIR CA FRX GCI/TGNA GR HES HNZ ANDV/TSO IPG K LEG MOLX LSI LM EA/ERTS AGL/GAS TSS NBL JWN SWN XLNX STI SCG PLL ALTR BIG APC BEAM/FO EMC SPLS LLTC PCP HAR JOY/JOYG ARG CERN CELG DELL BMC PCL AGN RDC COG/CTRA SWY SRCL WFM AES XL CTXS BBBY AVP PDCO CHK ALXN SIAL NFX AVB TEG HCBK APOL DF CAM DNR DO SUN TIF BCR",
+  "no_fund_names": "WAT HST CFN WPX PSX PCL"
+ },
+ "2013": {
+  "day": "2013-05-31",
+  "members": 502,
+  "price": 375,
+  "fund": 494,
+  "ep_gt_50pct": 6,
+  "float": 488,
+  "elig": {
+   "P1 賺錢穩": 436,
+   "P2 便宜": 454,
+   "P3 好又便宜": 433,
+   "P4 成長": 398,
+   "P5 最大20家": 488
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 1,
+   "P2 便宜": 13,
+   "P3 好又便宜": 7,
+   "P4 成長": 4,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK YHOO SEE ETFC MRO S Q PXD LLL JNPR RTN CVC BRCM BTU LIFE RHT TWX QEP MON DNB BMS AET POM COL MWV X JCP HSP RAI WIN FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB WYN NYX SE TWC PBCT COV DFS LO SNI DISCA/DISCK/WBD MJN CFN NE DTV CCE WPX ESRX KRFT ADT ACT/AGN/WPI WAG/WBA CEG STJ VAR FTR CMA ESV HOT FDO TE IGT FLIR CA FRX GCI/TGNA HES ANDV/TSO IPG KSU K LEG MOLX LSI LM EA/ERTS AGL/GAS TSS NBL JWN SWN XLNX STI SCG PLL ALTR APC BEAM/FO EMC SPLS LLTC PCP HAR JOY/JOYG ARG CERN CELG DELL BMC PCL AGN RDC COG/CTRA SWY SRCL PETM WFM AES XL CTXS BBBY AVP PDCO CHK ALXN SIAL NFX AVB TEG HCBK APOL CAM DNR DO TIF BCR",
+  "no_fund_names": "WAT HST ADT ABBV CEG LM AGL/GAS PCL"
+ },
+ "2014": {
+  "day": "2014-05-30",
+  "members": 505,
+  "price": 386,
+  "fund": 497,
+  "ep_gt_50pct": 3,
+  "float": 492,
+  "elig": {
+   "P1 賺錢穩": 440,
+   "P2 便宜": 475,
+   "P3 好又便宜": 439,
+   "P4 成長": 408,
+   "P5 最大20家": 492
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 1,
+   "P2 便宜": 11,
+   "P3 好又便宜": 7,
+   "P4 成長": 6,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK YHOO SEE ETFC MRO Q PXD LLL JNPR RTN CVC BRCM BTU RHT TWX QEP MON DNB BMS AET POM COL MWV X HSP RAI WIN FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB WYN SE TWC PBCT COV DFS LO SNI DISCA/DISCK/WBD MJN CFN NE DTV CCE NLSN GGP ESRX KRFT ADT ACT/AGN/WPI WAG/WBA CEG STJ VAR FTR CMA ESV HOT FDO TE FLIR CA FRX GCI/TGNA HES ANDV/TSO IPG KSU K LEG LM EA/ERTS AGL/GAS TSS NBL JWN SWN XLNX STI SCG PLL ALTR APC EMC SPLS LLTC PCP HAR JOY/JOYG ARG CERN CELG DELL PCL AGN RDC COG/CTRA SWY SRCL PETM WFM AES XL CTXS BBBY AVP PDCO CHK ALXN SIAL GMCR NFX AVB TEG HCBK CAM DNR DO TIF BCR",
+  "no_fund_names": "WAT NWS/NWSA ALLE NAVI CEG LM AGL/GAS PCL"
+ },
+ "2015": {
+  "day": "2015-05-29",
+  "members": 507,
+  "price": 396,
+  "fund": 501,
+  "ep_gt_50pct": 3,
+  "float": 496,
+  "elig": {
+   "P1 賺錢穩": 444,
+   "P2 便宜": 479,
+   "P3 好又便宜": 442,
+   "P4 成長": 409,
+   "P5 最大20家": 496
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 1,
+   "P2 便宜": 7,
+   "P3 好又便宜": 4,
+   "P4 成長": 3,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK YHOO SEE ETFC MRO PXD LLL JNPR RTN CVC BRCM RHT TWX QEP MON DNB BMS AET POM COL MWV XEC HSP RAI FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB HBI WYN SE TWC PBCT DFS SNI DISCA/DISCK/WBD MJN NE DTV CCE NLSN GGP ESRX KRFT ADT MNK DELL ACT/AGN/WPI ENDP WAG/WBA CEG STJ VAR FTR Q CMA ESV HOT FDO TE FLIR CA GCI/TGNA HES ANDV/TSO IPG KSU K LEG LM EA/ERTS AGL/GAS TSS NBL JWN SWN XLNX STI SCG PLL ALTR APC EMC SPLS LLTC LVLT PCP HAR JOY/JOYG ARG CERN CELG PCL COG/CTRA SRCL WFM AES XL CTXS BBBY PDCO CHK ALXN SIAL GMCR NFX AVB TEG HCBK CAM DO TIF BCR",
+  "no_fund_names": "DELL CEG Q LM AGL/GAS PCL"
+ },
+ "2016": {
+  "day": "2016-05-31",
+  "members": 509,
+  "price": 413,
+  "fund": 503,
+  "ep_gt_50pct": 1,
+  "float": 492,
+  "elig": {
+   "P1 賺錢穩": 441,
+   "P2 便宜": 454,
+   "P3 好又便宜": 436,
+   "P4 成長": 402,
+   "P5 最大20家": 492
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 2,
+   "P3 好又便宜": 4,
+   "P4 成長": 2,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK YHOO SEE ETFC MRO PXD LLL JNPR RTN CVC RHT TWX MON DNB BMS AET COL XEC RAI FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB CXO HBI WYN SE PBCT DFS SNI DISCA/DISCK/WBD MJN NLSN GGP ESRX MNK DELL ACT/AGN/WPI ENDP QRVO WAG/WBA BXLT CPGX CSRA WRK CEG STJ VAR FTR Q CMA HOT TE FLIR CA GCI/TGNA HES ANDV/TSO IPG KSU K LEG LM EA/ERTS ATVI AGL/GAS TSS NBL JWN SWN XLNX STI SCG APC EMC SPLS LLTC LVLT HAR CERN CELG FL COG/CTRA HOLX SRCL WFM AES XL CTXS BBBY PDCO CHK ALXN NFX AVB DO TIF BCR",
+  "no_fund_names": "DELL KHC CEG Q LM AGL/GAS"
+ },
+ "2017": {
+  "day": "2017-05-31",
+  "members": 508,
+  "price": 429,
+  "fund": 504,
+  "ep_gt_50pct": 1,
+  "float": 499,
+  "elig": {
+   "P1 賺錢穩": 424,
+   "P2 便宜": 445,
+   "P3 好又便宜": 422,
+   "P4 成長": 387,
+   "P5 最大20家": 499
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 6,
+   "P3 好又便宜": 4,
+   "P4 成長": 4,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "SNDK DISH YHOO SEE ETFC MRO PXD LLL JNPR RTN RHT TWX MON BMS AET COL XEC RAI FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB CXO HBI WYN PBCT DFS SNI DISCA/DISCK/WBD MJN NLSN GGP ESRX MNK ACT/AGN/WPI QRVO WAG/WBA CSRA EVHC WRK CEG VAR Q CMA FLIR CA HES ANDV/TSO IPG KSU K LEG EA/ERTS ATVI TSS NBL JWN XLNX STI SCG APC SPLS LVLT CERN CELG FL COG/CTRA HOLX SRCL WFM AES XL CTXS BBBY PDCO CHK ALXN NFX AVB TIF BCR",
+  "no_fund_names": "CEG Q REG MAA"
+ },
+ "2018": {
+  "day": "2018-05-31",
+  "members": 510,
+  "price": 439,
+  "fund": 504,
+  "ep_gt_50pct": 3,
+  "float": 497,
+  "elig": {
+   "P1 賺錢穩": 415,
+   "P2 便宜": 456,
+   "P3 好又便宜": 413,
+   "P4 成長": 378,
+   "P5 最大20家": 497
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 3,
+   "P2 便宜": 2,
+   "P3 好又便宜": 3,
+   "P4 成長": 4,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS ETFC MRO PXD LLL JNPR RTN RHT TWX MON BMS AET COL XEC FOX/FOXA/NWSA/TFCF/TFCFA VIA.B/VIAB CXO HBI PBCT DFS DISCA/DISCK/WBD NLSN GGP ESRX ACT/AGN/WPI INFO QRVO WAG/WBA EVHC WRK DOW CEG SNDK VAR Q CMA FLIR CA HES ANDV/TSO IPG KSU K LEG EA/ERTS ATVI SIVB TSS NBL JWN XLNX STI SCG APC DRE CERN ABMD CELG FL COG/CTRA HOLX SRCL AES XL CTXS ALXN NFX AVB TIF",
+  "no_fund_names": "DOW CEG SNDK Q REG MAA"
+ },
+ "2019": {
+  "day": "2019-05-31",
+  "members": 510,
+  "price": 450,
+  "fund": 502,
+  "ep_gt_50pct": 4,
+  "float": 496,
+  "elig": {
+   "P1 賺錢穩": 412,
+   "P2 便宜": 472,
+   "P3 好又便宜": 411,
+   "P4 成長": 401,
+   "P5 最大20家": 496
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 2,
+   "P3 好又便宜": 1,
+   "P4 成長": 1,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS ETFC MRO PXD LLL JNPR RTN RHT BMS XEC WCG VIA.B/VIAB CXO HBI PBCT DFS TWTR DISCA/DISCK/WBD NLSN ACT/AGN/WPI INFO QRVO WAG/WBA WRK CEG SNDK VAR Q CMA FLIR HES IPG KSU K LEG EA/ERTS ATVI SIVB TSS NBL JWN MXIM XLNX STI APC DRE CERN ABMD CELG FL COG/CTRA HOLX AES CTXS ALXN AVB TIF FRC",
+  "no_fund_names": "DOW FOX/FOXA CEG SNDK Q REG MAA FRC"
+ },
+ "2020": {
+  "day": "2020-05-29",
+  "members": 507,
+  "price": 460,
+  "fund": 501,
+  "ep_gt_50pct": 4,
+  "float": 492,
+  "elig": {
+   "P1 賺錢穩": 425,
+   "P2 便宜": 471,
+   "P3 好又便宜": 425,
+   "P4 成長": 414,
+   "P5 最大20家": 492
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 0,
+   "P3 好又便宜": 2,
+   "P4 成長": 1,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS ETFC MRO PXD JNPR MKTX CXO HBI PBCT DFS TWTR DISCA/DISCK/WBD NLSN INFO QRVO WAG/WBA WRK CEG SNDK VAR Q CMA FLIR HES IPG KSU K LEG EA/ERTS ATVI SIVB NBL MXIM XLNX DRE CERN ABMD COG/CTRA HOLX AES CTXS ALXN AVB TIF FRC",
+  "no_fund_names": "OTIS CARR CEG SNDK Q FRC"
+ },
+ "2021": {
+  "day": "2021-05-28",
+  "members": 509,
+  "price": 467,
+  "fund": 505,
+  "ep_gt_50pct": 2,
+  "float": 497,
+  "elig": {
+   "P1 賺錢穩": 393,
+   "P2 便宜": 421,
+   "P3 好又便宜": 392,
+   "P4 成長": 386,
+   "P5 最大20家": 497
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 5,
+   "P3 好又便宜": 2,
+   "P4 成長": 2,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS MRO PXD JNPR MKTX HBI PBCT DFS TWTR DISCA/DISCK/WBD NLSN CTLT INFO QRVO WAG/WBA WRK CEG SNDK Q CMA HES IPG KSU K LEG EA/ERTS ATVI SIVB MXIM XLNX DRE CERN ABMD COG/CTRA HOLX AES CTXS ALXN AVB FRC",
+  "no_fund_names": "CEG SNDK Q FRC"
+ },
+ "2022": {
+  "day": "2022-05-31",
+  "members": 507,
+  "price": 471,
+  "fund": 502,
+  "ep_gt_50pct": 4,
+  "float": 495,
+  "elig": {
+   "P1 賺錢穩": 404,
+   "P2 便宜": 479,
+   "P3 好又便宜": 403,
+   "P4 成長": 398,
+   "P5 最大20家": 495
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 1,
+   "P2 便宜": 1,
+   "P3 好又便宜": 2,
+   "P4 成長": 1,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS MRO PXD JNPR MKTX DFS TWTR DISCA/DISCK/WBD NLSN CTLT QRVO WAG/WBA CDAY/DAY WRK OGN SNDK Q CMA HES IPG K EA/ERTS ATVI SIVB DRE ABMD TECH COG/CTRA HOLX AES CTXS AVB FRC SBNY",
+  "no_fund_names": "CEG SNDK Q FRC SBNY"
+ },
+ "2023": {
+  "day": "2023-05-31",
+  "members": 505,
+  "price": 477,
+  "fund": 501,
+  "ep_gt_50pct": 6,
+  "float": 495,
+  "elig": {
+   "P1 賺錢穩": 402,
+   "P2 便宜": 465,
+   "P3 好又便宜": 402,
+   "P4 成長": 393,
+   "P5 最大20家": 495
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 2,
+   "P2 便宜": 3,
+   "P3 好又便宜": 2,
+   "P4 成長": 1,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISH SEE ANSS MRO PXD JNPR MKTX DFS DISCA/DISCK/WBD CTLT QRVO WAG/WBA CDAY/DAY WRK OGN SNDK Q CMA HES IPG K EA/ERTS ATVI TECH COG/CTRA HOLX AES AVB",
+  "no_fund_names": "GEHC BG SNDK Q"
+ },
+ "2024": {
+  "day": "2024-05-31",
+  "members": 502,
+  "price": 479,
+  "fund": 498,
+  "ep_gt_50pct": 3,
+  "float": 491,
+  "elig": {
+   "P1 賺錢穩": 430,
+   "P2 便宜": 467,
+   "P3 好又便宜": 430,
+   "P4 成長": 422,
+   "P5 最大20家": 491
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 0,
+   "P2 便宜": 1,
+   "P3 好又便宜": 2,
+   "P4 成長": 1,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "ANSS MRO JNPR MKTX DFS DISCA/DISCK/WBD CTLT QRVO WAG/WBA CDAY/DAY WRK KVUE SNDK Q HES IPG K EA/ERTS TECH COG/CTRA HOLX AES AVB",
+  "no_fund_names": "SOLV GEV SNDK Q"
+ },
+ "2025": {
+  "day": "2025-05-30",
+  "members": 503,
+  "price": 487,
+  "fund": 501,
+  "ep_gt_50pct": 2,
+  "float": 494,
+  "elig": {
+   "P1 賺錢穩": 431,
+   "P2 便宜": 477,
+   "P3 好又便宜": 431,
+   "P4 成長": 424,
+   "P5 最大20家": 494
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 1,
+   "P2 便宜": 1,
+   "P3 好又便宜": 0,
+   "P4 成長": 0,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "ANSS MKTX DISCA/DISCK/WBD WAG/WBA CDAY/DAY KVUE Q HES IPG K EA/ERTS TECH COG/CTRA HOLX AES AVB",
+  "no_fund_names": "SNDK Q"
+ },
+ "2026": {
+  "day": "2026-05-29",
+  "members": 501,
+  "price": 495,
+  "fund": 501,
+  "ep_gt_50pct": 2,
+  "float": 496,
+  "elig": {
+   "P1 賺錢穩": 441,
+   "P2 便宜": 472,
+   "P3 好又便宜": 440,
+   "P4 成長": 433,
+   "P5 最大20家": 496
+  },
+  "top20_no_price": {
+   "P1 賺錢穩": 0,
+   "P2 便宜": 1,
+   "P3 好又便宜": 0,
+   "P4 成長": 0,
+   "P5 最大20家": 0
+  },
+  "no_price_names": "DISCA/DISCK/WBD KVUE EA/ERTS TECH AES AVB",
+  "no_fund_names": ""
+ },
+ "extreme_days": [
+  [
+   "2021-01-27",
+   "GME",
+   1.35
+  ],
+  [
+   "2021-02-24",
+   "GME",
+   1.04
+  ],
+  [
+   "2022-03-14",
+   "NKTR",
+   -0.61
+  ],
+  [
+   "2025-06-24",
+   "NKTR",
+   1.56
+  ],
+  [
+   "2026-08-19",
+   "MRNA",
+   1.77
+  ]
+ ]
+}
