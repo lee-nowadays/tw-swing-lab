@@ -30,13 +30,13 @@
       <p v-if="!started">{{ md(d.config.start_on) }} 美股收盤後開始，下一個交易日開盤第一次買賣，之後這裡就有賺賠。</p>
 
       <table class="stbl">
-        <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>最多跌</th></tr></thead>
+        <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>從高點<br />最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=[（＋])/)" :key="x">{{ x }}</i><small v-if="a.id === 'own' && a.weights"><i v-for="x in mixText(a.weights).split(/(?<=、)/)" :key="x">{{ x }}</i></small></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋|200)/)" :key="x">{{ x }}</i><small v-if="a.id === 'own' && a.weights"><i v-for="x in mixText(a.weights).split(/(?<=、)/)" :key="x">{{ x }}</i></small><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
-              <td class="num" :class="sign(a.return, 1)">{{ pct(a.return, big(a.return)) }}</td>
+              <td class="num" :class="sign(a.return, 1)">{{ big ? grouped(pct(a.return, 0)) : pct(a.return, 1) }}</td>
               <td class="num" :class="a.id !== 'spy' && sign(a.vs, 1)">{{ a.id === "spy" ? "基準" : points(a.vs) }}</td>
               <td class="num">{{ drop(a.mdd) }}</td>
             </template>
@@ -57,11 +57,12 @@
           <output class="num" :aria-label="s">{{ mix[s] }} 成</output>
           <button type="button" class="step" :aria-label="`${s} 多一成`" :disabled="mix[s] >= 10" @click="mix[s] += 1">＋</button>
         </div>
-        <NButton type="primary" attr-type="submit" block :loading="saving" :disabled="!!mixLeft(mix)">{{ mixLeft(mix) || "用這個比例算" }}</NButton>
+        <div class="line total"><span class="sid plain">加起來</span><b class="num" :class="{ warn: mixLeft(mix) }">{{ total }} 成<template v-if="mixLeft(mix)">，{{ mixLeft(mix) }}</template></b></div>
+        <NButton type="primary" attr-type="submit" block :loading="saving" :disabled="!!mixLeft(mix)">用這個比例算</NButton>
         <p v-if="mixMsg" class="small error">{{ mixMsg }}</p>
       </form>
 
-      <template v-if="acc.curve">
+      <template v-if="acc.curve && !changed">
         <template v-if="acc.orders.length && !d.stale">
           <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
           <div class="card">
@@ -99,7 +100,7 @@
       <summary>模擬怎麼算</summary>
       <ul>
         <li>買大盤的：開始那天收盤決定，下一個交易日開盤買。每年第一個交易日看一次，有一檔或現金差 {{ N(d.costs.drift * 100, 0) }} 個百分點以上才調回原本的比例，平常不動。</li>
-        <li>QQQ 照規則進出：收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
+        <li>QQQ 看 200 日線進出：收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
         <li>成本：手續費 {{ N(d.costs.fee_rate * 100, 2) }}%、最低 {{ usd(d.costs.fee_min) }}，買貴賣便宜各 {{ N(d.costs.slippage * 100, 2) }}%，股息先扣 {{ N(d.costs.dividend_tax * 100, 0) }}% 稅，留到隔年第一個交易日一起買。每個帳戶算法一樣。</li>
         <li>只買整股，買完剩的留現金。現金沒算利息。</li>
         <li>全部用美元算，沒算換匯的成本和匯率漲跌。</li>
@@ -137,8 +138,9 @@ const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) =>
 const quick = computed(() => starts(d.value.data_date, d.value.config.earliest_start));
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
 const drop = (x) => (x > -0.0005 ? "沒跌過" : pct(x, 1));
-const big = (x) => (Math.abs(x) >= 1 ? 0 : 1); // 上百的不寫小數，手機一列才放得下
-const points = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(big(x)).replace("-", "−")} 點`);
+const big = computed(() => d.value.accounts.some((a) => Math.abs(a.return) >= 1)); // 有一個上百，整張表都不寫小數，手機一列才放得下
+const grouped = (s) => s.replace(/\d+/, (n) => Number(n).toLocaleString("en-US"));
+const points = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(big.value ? 0 : 1).replace("-", "−")} 點`);
 const ymd = (s) => (s ? `${+s.slice(0, 4)}/${md(s)}` : "—");
 
 async function load() {
@@ -168,6 +170,8 @@ function restart() {
 
 // 自己配：以成為單位，加起來剛好 10 成才能按
 const mix = ref({}), mixMsg = ref("");
+const total = computed(() => Object.values(mix.value).reduce((a, b) => a + b, 0));
+const changed = computed(() => acc.value?.id === "own" && d.value.choices.some((s) => (mix.value[s] || 0) * 10 !== (acc.value.weights?.[s] || 0))); // 改到一半：底下上次那份持股先收起來
 watch(look, () => {
   more.value = 20; mixMsg.value = "";
   if (acc.value?.id === "own") mix.value = Object.fromEntries(d.value.choices.map((s) => [s, Math.round((acc.value.weights?.[s] || 0) / 10)]));
@@ -196,6 +200,7 @@ async function saveMix() {
 .setup .setbtns { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
 .setup p { grid-column: 1 / -1; }
 .stbl tbody tr { cursor: pointer; }
+.stbl th { vertical-align: bottom; line-height: 1.3; }
 .stbl td { vertical-align: middle; }
 .stbl td:first-child { white-space: normal; }
 /* 名稱前面那一小段就是圖上那條線的顏色和虛實，不另外寫圖例 */
@@ -218,13 +223,14 @@ async function saveMix() {
 .none { margin: 0; }
 .small { font-size: var(--fs-small); }
 .mix { display: grid; gap: 10px; }
+.mix .total { min-height: 32px; }
 .mix output { min-width: 3.2em; text-align: center; font-weight: 600; }
 .mix button.step.step { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; border: 1px solid var(--muted); background: none; color: var(--text); font-size: var(--fs-title); cursor: pointer; }
 .mix button.step.step:disabled { opacity: 0.35; cursor: default; }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
 /* 面板（holdings.css）也有 .line、h2，這裡蓋回來 */
-.uspaper h2 { margin: 22px 0 8px; }
+.uspaper h2 { flex-wrap: wrap; margin: 22px 0 8px; }
 .uspaper h2:first-child { margin-top: 4px; }
 .uspaper .line { min-height: 0; border-top: 0; padding-top: 0; }
 </style>

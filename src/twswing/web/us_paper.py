@@ -36,14 +36,14 @@ LOST = {"VT": {"2026-12-18": 1.1642}, "QQQ": {"2020-09-21": 0.3882}}
 POINTS = 400              # 走勢圖最多幾個點
 # 每一種回答一個問題：全球還是只押美國、同樣三成換成科技或短債差多少、全押科技、看 200 日線進出有沒有用
 FIXED = (
-    ("vt", "全買 VT（全球）", {"VT": 100}),
-    ("spy", "全買 SPY（美國）", {"SPY": 100}),
+    ("vt", "全買全球 VT", {"VT": 100}),
+    ("spy", "全買美國 SPY", {"SPY": 100}),
     ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
     ("vt_shy", "VT 七成＋短債三成", {"VT": 70, "SHY": 30}),
     ("own", "自己配", None),
-    ("qqq", "全買 QQQ（科技）", {"QQQ": 100}),
+    ("qqq", "全買科技 QQQ", {"QQQ": 100}),
 )
-RULE_NAME = "QQQ 照規則進出"
+RULE_NAME = "QQQ 看 200 日線進出"
 
 
 def next_session(day: str) -> str:
@@ -242,7 +242,7 @@ def view(engine) -> dict | None:
         r = weights and us_mix.replay(mix, {s: w / 100 for s, w in weights.items()}, cfg["start_on"], cfg["capital"], following)
         runs.append((key, name, weights, r))
     if not mix:  # 價格還沒抓到（剛上線、來源壞了）：先照舊只有 QQQ
-        runs.append(("qqq", "全買 QQQ（科技）", {"QQQ": 100}, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], False))))
+        runs.append(("qqq", "全買科技 QQQ", {"QQQ": 100}, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], False))))
     runs.append(("rule", RULE_NAME, None, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], True))))
     base = next((r for key, _, _, r in runs if key == "spy"), None)
     ran = next((r for *_, r in runs if r), None)
