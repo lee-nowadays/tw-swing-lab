@@ -6,16 +6,10 @@ from twswing.web import db, us_daily, us_paper
 O = sys.argv[1]; S = us_daily.last_session()
 df = us_paper.fetch_yahoo(); df.to_csv("/tmp/px.csv", index=False)
 print(df.groupby("stock_id").agg(n=("date", "size"), a=("date", "min"), b=("date", "max"), d=("div", lambda x: (x > 0).sum())))
-def base(name, mix):
-    e = db.get_engine(f"sqlite:///{O}/{name}.sqlite"); db.init_db(e)
-    q = us_daily.fetch_yfinance(["QQQ", "SPY"], us_daily.full_start(S)); us_daily.store(e, q, S); us_daily.compute_and_store(e)
-    d = df[(df.stock_id == "QQQ") & (df["div"] > 0) & (df.date >= (date.fromisoformat(S) - timedelta(days=800)).isoformat())]
-    db.set_kv(e, "us_dividends", {"QQQ": dict(zip(d.date, d["div"].round(6)))})
-    db.set_kv(e, "us_paper", {"capital": 30000, "start_on": "2026-12-24"})
-    us_paper.step(e)
-    if mix: print(us_paper.step_mix(e, lambda: df, us_paper.fetch_backup, S))
-    return e
-base("old", False); e = base("new", True)
+import shutil
+shutil.copy(f"{O}/old.sqlite", f"{O}/new.sqlite"); e = db.get_engine(f"sqlite:///{O}/new.sqlite")
+print("換版後、還沒重抓：", [a["name"] for a in us_paper.view(e)["accounts"]])
+print(us_paper.step_mix(e, lambda: df, us_paper.fetch_backup, S))
 import time
 out = {}
 for n, start in (("今年", "2026-01-02"), ("5年", "2021-12-30"), ("10年", "2016-12-30"), ("2008", None)):
