@@ -30,10 +30,11 @@ class Data:
         s.F = {e: pd.concat(v).sort_values(["filed", "end"], kind="stable") for e, v in s.F.items()}
         s.fate = {e: ("B" if "B" in set(g.fate) else g.sort_values("to").fate.iloc[-1]) for e, g in s.eM.items()}
         s.last = {e: g["to"].max() for e, g in s.eM.items()}
-        s.G = {}; s._float(); s._match()
+        s.END = s.M['to'].max(); s.G = {}; s._float(); s._match()
 
     # ---- 年報上的公眾持股市值、股數 ----
     def _float(s):
+        """每年公眾市值和股數（下市股推價用）；單位打錯的先改回來。"""
         s.FL = {}
         for e, f in s.F.items():
             fl = f[(f.tag == "EntityPublicFloat") & (f.val > 1e7)].drop_duplicates("end", keep="last").set_index("end").val.sort_index()
@@ -48,7 +49,9 @@ class Data:
                 if abs((pd.Timestamp(sh.index[i]) - pd.Timestamp(d)).days) <= 300: rows.append((d, v, sh.index[i], sh.iloc[i]))
             r = pd.DataFrame(rows, columns=["d", "float", "sd", "sh"])
             if len(r):
-                med = r["float"].rolling(3, center=True, min_periods=1).median(); r = r[(r["float"] / med).between(1 / 6, 6)]   # 明顯打錯單位的
+                k = r["float"] / r["sh"]; k2 = k.where(k.between(2, 1500)); base = k2.median()
+                for z in (1e3, 1e6, 1e-3, 1e-6): r["float"] = r["float"].where((r["float"] / r["sh"] / base).between(1 / 30, 30), r["float"].where(~(r["float"] / z / r["sh"] / base).between(1 / 30, 30), r["float"] / z))
+                r = r[(r["float"] / r["sh"] / base).between(1 / 30, 30)]
             s.FL[e] = r.reset_index(drop=True)
 
     # ---- Yahoo 代號的身分檢查 ----
@@ -56,9 +59,9 @@ class Data:
         s.sym, s.chk = {}, []
         for e, g in s.eM.items():
             ciks = sorted({int(c) for x in g.ciks for c in x.split()}); cand = [t.replace(".", "-") for t in g.sort_values("to", ascending=False).ticker]
-            for c in ciks:
+            for c in ciks:                                                       # 公司現在的主要代號（SEC 列的第一個；特別股、債不要）
                 t = s.U.tickers.get(c) if c in s.U.index else None
-                if isinstance(t, str): cand += [x for x in t.split() if x not in cand]
+                if isinstance(t, str) and "-P" not in t.split()[0] and t.split()[0] not in cand: cand.append(t.split()[0])
             r = s.FL.get(e); best = None
             for y in dict.fromkeys(cand):
                 if y not in s.C.columns: continue
@@ -71,7 +74,8 @@ class Data:
                         if i < 0 or not np.isfinite(s.C[y].iloc[i]): continue
                         q.append(s.C[y].iloc[i] * sh * s.FUT[y].iloc[j] / v)
                 m = float(np.median(q)) if q else np.nan; inside = c[(c.index >= g["from"].min()) & (c.index <= g["to"].max()) & (c.index >= HOLD0)].size
-                ok = 0.5 <= m <= 3 if q else (s.fate[e] == "L" and y == cand[0])
+                now = s.fate[e] == "L" and y == cand[0] and s.last[e] == s.END      # 現在還在指數裡、代號就是它自己
+                ok = now or (0.5 <= m <= 3 if q else (s.fate[e] == "L" and y == cand[0]))
                 s.chk.append((e, y, len(q), None if not q else round(m, 2), inside, ok, c.index[0], c.index[-1]))
                 if ok and inside and (best is None or inside > best[1]): best = (y, inside)
             if best: s.sym[e] = best[0]
@@ -120,13 +124,10 @@ class Data:
         for tg in ("EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted", "EarningsPerShareBasic"):
             y = one(tg).get(E0)
             if y: o["eps"], o["epsf"] = y; break
+        if not o["epsf"]: o["epsf"] = one("Assets")[E0][1]                          # 沒有 EPS：記下年報申報日，之後用淨利÷市值
         o["wsh"] = one("WeightedAverageNumberOfDilutedSharesOutstanding").get(E0, (np.nan,))[0]
-        fl = {a: b for a, (b, _) in one("EntityPublicFloat").items() if b > 1e7}; o["flt"] = np.nan
-        if fl:
-            x = max(fl)
-            if x >= (pd.Timestamp(d) - pd.Timedelta(days=760)).strftime("%Y-%m-%d"):
-                o["flt"] = fl[x]; p = sorted(fl.values())
-                if len(p) >= 3 and not 1 / 8 <= fl[x] / np.median(p[-5:] if len(p) < 6 else p) <= 8: o["flt"] = p[len(p) // 2]      # 打錯單位
+        fl = {a: b for a, (b, _) in one("EntityPublicFloat").items() if b > 1e6}; o["flt"] = np.nan
+        if fl and max(fl) >= (pd.Timestamp(d) - pd.Timedelta(days=760)).strftime("%Y-%m-%d"): o["flt"] = fl[max(fl)]
         return o
 
     def table(s, d):
@@ -138,10 +139,16 @@ class Data:
         px, ep = [], []
         for e, r in T.iterrows():
             y = s.sym.get(e); p = s.C[y].iloc[i] if y else np.nan; px.append(p); v = np.nan
+            cap = p * r.wsh * s.FUT[y].iloc[min(s.cal.searchsorted(r.epsf), len(s.cal) - 1)] if np.isfinite(p) and np.isfinite(r.wsh) and r.epsf else np.nan
+            if np.isfinite(r.flt) and np.isfinite(r.wsh):                       # 公眾市值單位打錯（多或少乘 1,000、1,000,000）：用股價或每股合理範圍改回來
+                k = [r.flt / z for z in (1, 1e3, 1e6, 1e-3, 1e-6)]
+                if np.isfinite(cap): fx = [z for z in k if .15 <= z / cap <= 4]; T.at[e, "flt"] = fx[0] if fx else (r.flt if e == "C1067983" else cap)
+                else: fx = [z for z in k if 2 <= z / r.wsh <= 1500]; T.at[e, "flt"] = fx[0] if fx else np.nan
+                r = T.loc[e]
             if np.isfinite(p) and np.isfinite(r.eps):
                 j = min(s.cal.searchsorted(r.epsf), len(s.cal) - 1); v = r.eps / (s.FUT[y].iloc[j] * p)
                 if np.isfinite(r.wsh) and r.ni and not 1 / 3 <= abs(r.eps * r.wsh / r.ni) <= 3: v = np.nan      # EPS 或股數單位打錯
-            if not np.isfinite(v) and np.isfinite(r.flt): v = r.ni / r.flt
+            if not np.isfinite(v): v = r.ni / cap if np.isfinite(cap) and cap > 0 else r.ni / r.flt
             ep.append(v)
         T["px"], T["ep"] = px, ep
         return T
