@@ -97,15 +97,6 @@ export function finText(fin) {
   return [rev, eps];
 }
 
-// 美股模擬帳戶：比例用「成」說（70 → 七成）；每種配法固定一個顏色，表和圖同一個
-const TEN = "零一二三四五六七八九十";
-export const tenths = (w) => (w % 10 ? `${w}%` : `${TEN[w / 10]}成`);
-export const mixText = (w) => Object.entries(w || {}).filter(([, x]) => x).map(([s, x]) => `${s} ${tenths(x)}`).join("、");
-// 自己填的那格：加起來要剛好 10 成
-export function mixLeft(w) {
-  const left = 10 - Object.values(w).reduce((a, b) => a + (b || 0), 0);
-  return left === 0 ? "" : left > 0 ? `還差 ${left} 成` : `多了 ${-left} 成`;
-}
 // 開始日期的快速選項：[名稱, 日期]。資料到哪天就從那天往回算
 export function starts(last, earliest) {
   const y = Number(last.slice(0, 4)), five = `${y - 5}${last.slice(4).replace("-02-29", "-02-28")}`;

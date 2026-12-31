@@ -5,7 +5,7 @@
 兩份資料：
 - us_paper_bars：QQQ 的開盤、收盤和網站當天存的 200 日線燈號（照規則那個帳戶用）。
 - us_mix_bars：VT、SPY、QQQ、SHY 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
-設定：本金、開始日在 us_paper，自己填的比例在 us_paper_mix。和台股模擬帳戶、真的持倉都分開。
+設定：本金、開始日在 us_paper。和台股模擬帳戶、真的持倉都分開。
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from twswing.sim import us_mix, us_paper as sim
 from twswing.web import db
 from twswing.web.trading_calendar import expected_us_day
 
-CONFIG, BARS, DIVIDENDS, MIX, MIX_BARS = "us_paper", "us_paper_bars", "us_dividends", "us_paper_mix", "us_mix_bars"
+CONFIG, BARS, DIVIDENDS, MIX_BARS = "us_paper", "us_paper_bars", "us_dividends", "us_mix_bars"
 CAPITAL, MIN_CAPITAL, MAX_CAPITAL = 30_000, 5_000, 10_000_000
 START = "2026-01-02"      # 沒選過開始日時，和台股模擬帳戶同一天
 SIDS = ("VT", "SPY", "QQQ", "SHY")
@@ -40,7 +40,6 @@ FIXED = (
     ("spy", "全買美國 SPY", {"SPY": 100}),
     ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
     ("vt_shy", "VT 七成＋短債三成", {"VT": 70, "SHY": 30}),
-    ("own", "自己配", None),
     ("qqq", "全買科技 QQQ", {"QQQ": 100}),
 )
 RULE_NAME = "QQQ 照 200 日線"
@@ -235,11 +234,9 @@ def view(engine) -> dict | None:
         rows, mix = same_days(rows, mix)  # 兩份停在不同天、中間少一天時，只比兩邊都有的日子
     last = rows[-1]["d"]
     cfg, following, want = settings(engine, mix, last), next_session(last), expected_us_day()
-    own = db.get_kv(engine, MIX, None)
     runs = []
     for key, name, weights in FIXED if mix else ():
-        weights = own if key == "own" else weights
-        r = weights and us_mix.replay(mix, {s: w / 100 for s, w in weights.items()}, cfg["start_on"], cfg["capital"], following)
+        r = us_mix.replay(mix, {s: w / 100 for s, w in weights.items()}, cfg["start_on"], cfg["capital"], following)
         runs.append((key, name, weights, r))
     if not mix:  # 價格還沒抓到（剛上線、來源壞了）：先照舊只有 QQQ
         runs.append(("qqq", "全買科技 QQQ", {"QQQ": 100}, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], False))))
@@ -252,7 +249,7 @@ def view(engine) -> dict | None:
         **{k: v for k, v in r.items() if k != "curve"}, "vs": base and r["return"] - base["return"],
         "curve": [round(r["curve"][i] / r["capital"] - 1, 5) for i in pick]})} for key, name, weights, r in runs]
     return {"config": {**cfg, "earliest_start": rows[0]["d"]}, "data_date": last, "next_session": following, "stale": last < want, "expected": want,
-            "dates": [days[i] for i in pick], "accounts": accounts, "choices": list(SIDS),
+            "dates": [days[i] for i in pick], "accounts": accounts,
             "costs": {"fee_rate": sim.FEE_RATE, "fee_min": sim.FEE_MIN, "slippage": sim.SLIPPAGE, "dividend_tax": sim.DIVIDEND_TAX, "drift": us_mix.DRIFT}}
 
 
@@ -287,17 +284,6 @@ def set_config(engine, capital: float, start_on: str | None) -> dict:
            "requested_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     db.set_kv(engine, CONFIG, cfg)
     return cfg
-
-
-def set_mix(engine, weights: dict[str, int]) -> dict:
-    """自己填的比例（%）。0 的不存。"""
-    weights = {s: int(weights[s]) for s in SIDS if weights.get(s)} if set(weights) <= set(SIDS) else {}
-    if not weights or min(weights.values()) < 0:
-        raise ValueError(f"只能填 {'、'.join(SIDS)}，每一檔 0 到 10 成")
-    if sum(weights.values()) != 100:
-        raise ValueError(f"加起來要剛好 10 成，現在是 {sum(weights.values()) / 10:g} 成")
-    db.set_kv(engine, MIX, weights)
-    return weights
 
 
 def main() -> int:
