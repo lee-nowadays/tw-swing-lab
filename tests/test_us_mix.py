@@ -45,16 +45,6 @@ def test_rebalances_only_on_the_first_session_of_a_year_and_only_when_off():
     assert len(run(book(VT=[100] * 7, QQQ=[100, 100, 100, 105, 105, 105, 105]), {"VT": 0.7, "QQQ": 0.3})["trades"]) == 2
 
 
-def test_the_part_left_in_cash_stays_cash_and_is_topped_up_in_january():
-    w = {"VT": 0.5}
-    r = run(book(VT=[100] * 7), w)
-    assert len(r["trades"]) == 1 and r["cash"] == pytest.approx(15_000, abs=100)  # 價格沒動：一半現金不算跑掉，不買
-    r = run(book(VT=[100, 100, 100, 100, 50, 50, 50]), w)
-    assert [(t["date"], t["side"]) for t in r["trades"]] == [(D[5], "buy"), (D[1], "buy")]
-    assert r["cash"] / r["equity"] == pytest.approx(0.5, abs=0.01)
-    assert r["mdd"] == pytest.approx(-0.25, abs=0.005)  # 股票跌一半，只放一半就跌四分之一
-
-
 def test_dividends_are_taxed_and_go_back_in_next_january():
     b = book(VT=[100] * 7)
     b["divs"]["VT"] = {D[1]: 9.0, "2026-06-01": 5.0}  # 買進當天除息的拿不到；資料沒有那一天的也不漏

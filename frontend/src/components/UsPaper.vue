@@ -33,7 +33,7 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>從高點<br />最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><b v-if="a.id === calm" class="chip buy">跌最少</b></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><b v-if="a.id === calm" class="chip buy">一直抱著跌最少</b></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
               <td class="num" :class="sign(a.return, 1)">{{ big ? grouped(pct(a.return, 0)) : pct(a.return, 1) }}</td>
@@ -52,7 +52,7 @@
       <template v-if="acc.orders.length && !d.stale">
         <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
         <div class="card">
-          <div v-for="(o, i) in acc.orders" :key="i" class="row"><div class="line"><span class="chip" :class="o.side">{{ SIDE[o.side] }}</span><RouterLink :to="`/us/stock/${o.sid}`" class="sid">{{ o.sid }}</RouterLink>
+          <div v-for="(o, i) in acc.orders" :key="i" class="row"><div class="line"><span class="chip" :class="o.side">{{ SIDE[o.side] }}</span><RouterLink v-if="PAGE.has(o.sid)" :to="`/us/stock/${o.sid}`" class="sid">{{ o.sid }}</RouterLink><span v-else class="sid plain">{{ o.sid }}</span>
             <span class="amt num">{{ o.shares ? `${o.shares} 股` : "用全部現金" }}</span></div></div>
         </div>
       </template>
@@ -60,7 +60,7 @@
       <h2>持倉 <span class="count">{{ md(acc.date) }} 收盤</span></h2>
       <div class="card">
         <div v-for="p in acc.positions" :key="p.sid" class="row">
-          <div class="line"><RouterLink :to="`/us/stock/${p.sid}`" class="sid">{{ p.sid }} {{ WHAT[p.sid] }}</RouterLink><span class="amt num">{{ usd(p.value) }}</span></div>
+          <div class="line"><RouterLink v-if="PAGE.has(p.sid)" :to="`/us/stock/${p.sid}`" class="sid">{{ p.sid }} {{ WHAT[p.sid] }}</RouterLink><span v-else class="sid plain">{{ p.sid }} {{ WHAT[p.sid] }}</span><span class="amt num">{{ usd(p.value) }}</span></div>
           <div class="meta"><span>{{ p.shares }} 股・占 {{ Math.round((p.value / acc.equity) * 100) }}%</span>
             <span class="num" :class="sign(p.pnl_pct)">{{ signed(p.pnl) }}（{{ pct(p.pnl_pct) }}）</span></div>
         </div>
@@ -113,8 +113,9 @@ import { full } from "../full.js";
 import { useWide } from "../media.js";
 import { calmest, starts } from "../us.js";
 
-const SIDE = { buy: "買", sell: "賣", dividend: "股息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", GLD: "黃金" };
-const INK = { vt: "var(--c1)", spy: "var(--c0)", qqq: "var(--c5)", vt_qqq: "var(--c2)", vt_gld: "var(--c3)", spy_gld: "var(--c4)", spy_gld_cash: "var(--c7)", spy_cash: "var(--c8)", rule: "var(--c6)" };
+const SIDE = { buy: "買", sell: "賣", dividend: "股息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", VIG: "股息成長" };
+const PAGE = new Set(["VT", "SPY", "QQQ"]); // 有個股頁的才連過去
+const INK = { vt: "var(--c1)", spy: "var(--c0)", qqq: "var(--c5)", vig: "var(--c8)", vt_qqq: "var(--c2)", spy_qqq: "var(--c3)", spy_qqq_half: "var(--c7)", vig_qqq: "var(--c4)", rule: "var(--c6)" };
 const d = ref(null), loading = ref(true), error = ref(""), look = ref(""), more = ref(20), wide = useWide();
 const acc = computed(() => d.value?.accounts.find((a) => a.id === look.value));
 const started = computed(() => d.value.accounts.find((a) => a.started_on)?.started_on);
