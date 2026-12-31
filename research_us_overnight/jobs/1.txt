@@ -1,2 +1,3 @@
 main research_us_overnight/usov.py research_us_overnight/out/main.json
 recalc research_us_overnight/check/recalc.py research_us_overnight/check/recalc.json
+post research_us_overnight/post.py research_us_overnight/out/post.json
