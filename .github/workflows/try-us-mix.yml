@@ -13,7 +13,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v5
         with: { node-version: "22" }
-      - run: sudo apt-get install -y fonts-noto-cjk >/dev/null 2>&1; fc-list | grep -c -i cjk || true
+      - run: for i in 1 2 3; do sudo timeout -k 5 60 apt-get install -y fonts-noto-cjk >/dev/null 2>&1 && break; done; fc-list | grep -c -i cjk || true
       - run: pip install -q -e ".[web,us]"
       - run: mkdir out && bash tryout/run.sh
       - name: 放到暫時分支
