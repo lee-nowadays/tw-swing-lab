@@ -139,6 +139,8 @@ class Data:
         px, ep = [], []
         for e, r in T.iterrows():
             y = s.sym.get(e); p = s.C[y].iloc[i] if y else np.nan; px.append(p); v = np.nan
+            if np.isfinite(r.eps) and np.isfinite(r.wsh) and r.eps and r.ni:         # 股數單位打錯（少寫千、百萬）：用 EPS×股數≈淨利改回來
+                z = [k for k in (1, 1e3, 1e6, 1e-3, 1e-6) if 1 / 3 <= abs(r.eps * r.wsh * k / r.ni) <= 3]; T.at[e, "wsh"] = r.wsh * z[0] if z else np.nan; r = T.loc[e]
             cap = p * r.wsh * s.FUT[y].iloc[min(s.cal.searchsorted(r.epsf), len(s.cal) - 1)] if np.isfinite(p) and np.isfinite(r.wsh) and r.epsf else np.nan
             if np.isfinite(r.flt) and np.isfinite(r.wsh):                       # 公眾市值單位打錯（多或少乘 1,000、1,000,000）：用股價或每股合理範圍改回來
                 k = [r.flt / z for z in (1, 1e3, 1e6, 1e-3, 1e-6)]
@@ -147,8 +149,9 @@ class Data:
                 r = T.loc[e]
             if np.isfinite(p) and np.isfinite(r.eps):
                 j = min(s.cal.searchsorted(r.epsf), len(s.cal) - 1); v = r.eps / (s.FUT[y].iloc[j] * p)
-                if np.isfinite(r.wsh) and r.ni and not 1 / 3 <= abs(r.eps * r.wsh / r.ni) <= 3: v = np.nan      # EPS 或股數單位打錯
             if not np.isfinite(v): v = r.ni / cap if np.isfinite(cap) and cap > 0 else r.ni / r.flt
+            alt = r.ni / r.flt if np.isfinite(r.flt) else np.nan
+            if np.isfinite(v) and abs(v) > 1 and np.isfinite(alt) and abs(alt) < abs(v) / 4: v = alt      # EPS 單位打錯
             ep.append(v)
         T["px"], T["ep"] = px, ep
         return T
