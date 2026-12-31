@@ -1,0 +1,45 @@
+name: 試 node24 版的官方動作（只讀）
+# 只看新版讀不讀得到舊版存的快取、上傳下載通不通。不碰資料庫、不用 secret。
+on:
+  push:
+    branches: [try/node24-probe]
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        id: m4
+        with: { path: data/mirror.sqlite, key: web-mirror-none, restore-keys: web-mirror-, lookup-only: true }
+      - uses: actions/cache/restore@v5
+        id: m5
+        with: { path: data/mirror.sqlite, key: web-mirror-none, restore-keys: web-mirror-, lookup-only: true }
+      - uses: actions/cache/restore@v4
+        id: d4
+        with: { path: data/twswing.sqlite, key: twswing-db-none, restore-keys: twswing-db-, lookup-only: true }
+      - uses: actions/cache/restore@v5
+        id: d5
+        with: { path: data/twswing.sqlite, key: twswing-db-none, restore-keys: twswing-db-, lookup-only: true }
+      - uses: actions/cache/restore@v5
+        id: real
+        with: { path: data/mirror.sqlite, key: web-mirror-none, restore-keys: web-mirror- }
+      - run: |
+          echo "mirror v4=${{ steps.m4.outputs.cache-matched-key }} v5=${{ steps.m5.outputs.cache-matched-key }}"
+          echo "db v4=${{ steps.d4.outputs.cache-matched-key }} v5=${{ steps.d5.outputs.cache-matched-key }}"
+          ls -l data/mirror.sqlite && head -c 15 data/mirror.sqlite && echo
+          mkdir freeze small && echo hello > freeze/x.txt && echo hi > small/y.txt
+      - uses: actions/cache/save@v5
+        with: { path: small, key: "try-node24-${{ github.run_id }}" }
+      - uses: actions/upload-artifact@v6
+        with: { name: r6-freeze-try, path: freeze/, if-no-files-found: error, retention-days: 1 }
+  b:
+    needs: a
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { name: r6-freeze-try, path: freeze }
+      - uses: actions/cache/restore@v5
+        with: { path: small, key: "try-node24-${{ github.run_id }}", fail-on-cache-miss: true }
+      - run: test "$(cat freeze/x.txt)" = hello && test "$(cat small/y.txt)" = hi && echo OK
