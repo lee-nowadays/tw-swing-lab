@@ -148,7 +148,7 @@ class W:
             if mode == "a": continue
             r = s.pool.copy(); L = s.ps.get(e, []); f = s.F.get(e); lm = max(b for _, b in s.mem[e]); lf = f.filed.max() if f is not None else lm
             bk = next((BROKE[t] for t in s.E[e].ticker if t in BROKE), None) if broke == "real" and s.fate[e] == "B" else None
-            if bk: L = [x for x in L if x[0] <= bk]                                         # 破產重整後新公司的市值不能算給舊股東
+            if bk: L = [x for x in L if x[0] <= bk and x[2] <= bk]                                         # 破產重整後新公司的市值不能算給舊股東
             for (d0, f0, _, s0), (d1, f1, _, s1) in zip(L, L[1:]):
                 i, j = np.searchsorted(s.cal, d0), np.searchsorted(s.cal, d1)
                 if j - i < 100 or i >= s.n: continue

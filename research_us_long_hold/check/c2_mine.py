@@ -70,6 +70,7 @@ for name, kw, pk in (("照原樣", dict(true_mem=False, fix_co=False), dict(path
             f = rnd(w, RR, tabs, d6, new, rng, NR); PS[r, "H2"] = (1 + (f >= c["H2"]["b"]["cagr"]).sum()) / (NR + 1); c["H2"]["rand"] = [round(float(z), 4) for z in np.quantile(f, [.05, .5, .95])]
         if mode == "b":
             f = rnd1(w, RR, tabs[d6[0]], d6[0], rng, 5000); q["random_H1_p995"] = round(float(np.quantile(f, .995)), 4); q["random_H1"] = [round(float(z), 4) for z in np.quantile(f, [.05, .5, .95])] + [round(float((f > q["bench"]["SPY"]["cagr"]).mean()), 3)]
+            tx = tabs[d6[0]].drop(index=[e for e in tabs[d6[0]].index if nm(e) == "NVDA"]); fx = rnd1(w, RR, tx, d6[0], rng, 5000); q["random_H1_noNVDA"] = [round(float(z), 4) for z in np.quantile(fx, [.05, .5, .95, .995])] + [round(float((fx > q["bench"]["SPY"]["cagr"]).mean()), 3)]; q["p_H1_noNVDA"] = {r: round(float((1 + (fx >= q["combo"][r]["H1"]["b"]["cagr"]).sum()) / 5001), 4) for r in RULE}; q["top_mult"] = sorted(((nm(e), round(float(w.nav(RR, e, t6, w.n - 1, "spy")[-1]), 1)) for e in tabs[d6[0]].index if w.can(RR, e, t6, d6[0], "b")), key=lambda x: -x[1])[:12]
             for r in RULE: PS[r, "H1"] = (1 + (f >= q["combo"][r]["H1"]["b"]["cagr"]).sum()) / 5001
             q["missing_path"] = {}
             for d in d6:

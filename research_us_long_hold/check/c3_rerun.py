@@ -15,7 +15,7 @@ for v in ("1 只換成分股區間", "2 區間＋破產＋錯公司＋P5單位",
         for M in (s.C, s.R, s.FUT, s.DV): a = M["AA"].to_numpy().copy(); a[k:] = M["HWM"].to_numpy()[k:]; M["AAx"] = a
         s.sym["C4281"] = "AAx"; i = s.cal.get_loc("2016-07-05"); s.R.loc["2016-07-05", "DHR"] = s.C["DHR"].iloc[i] / s.C["DHR"].iloc[i - 1] - 1
 ''' + "\n    # ---- 選股日 d：只看 filed < d ----"); open(p, "w").write(s)
-        p = f"{T}/{B}/run.py"; s = open(p).read(); s = sub(s, "        b = min(cal.searchsorted(end), T_ - 1)\n", f"        BK = {BROKE!r}; bk = next((BK[t] for t in X.eM[e].ticker if t in BK and X.fate[e] == 'B'), None); end = bk or end\n        if bk is not None and fl is not None:\n            z = [x for x in fl['d'] if x <= bk]; r = np.where(np.arange(T_) > cal.searchsorted(z[-1] if z else bk), 0.0, r)\n        b = min(cal.searchsorted(end), T_ - 1)\n")
+        p = f"{T}/{B}/run.py"; s = open(p).read(); s = sub(s, "        b = min(cal.searchsorted(end), T_ - 1)\n", f"        BK = {BROKE!r}; bk = next((BK[t] for t in X.eM[e].ticker if t in BK and X.fate[e] == 'B'), None); end = bk or end\n        if bk is not None and fl is not None:\n            fl = fl[(fl['d'] <= bk) & (fl['sd'] <= bk)]; z = list(fl['d']); r = np.where(np.arange(T_) > cal.searchsorted(z[-1] if z else bk), 0.0, r)\n        b = min(cal.searchsorted(end), T_ - 1)\n")
         if k == 3: s = sub(s, "q = g - h if abs(g - h) <= abs(g) else g", "q = g if abs(h) > .3 and abs(g) < abs(g - h) else g - h")
         open(p, "w").write(s)
     r = subprocess.run([sys.executable, f"{B}/run.py", D, f"{B}/out/run.json"], cwd=T, capture_output=True, text=True, env=os.environ | {"PYTHONWARNINGS": "ignore"})
