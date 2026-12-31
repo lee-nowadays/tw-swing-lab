@@ -31,6 +31,7 @@ def one(c):
                     for e in L:
                         if not e["form"].startswith(("10-K", "10-Q" if tg in ("EntityCommonStockSharesOutstanding",) else "10-K", "20-F")): continue
                         if tg in FLOW:
+                            if not e.get("start"): continue
                             n = (pd.Timestamp(e["end"]) - pd.Timestamp(e["start"])).days
                             if not 340 <= n <= 385: continue
                         r.append((c, tg, e.get("start", ""), e["end"], e["val"], e["form"], e["filed"], e["accn"]))
