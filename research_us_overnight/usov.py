@@ -6,8 +6,10 @@ ML = os.environ.get("NO_ML") != "1"
 B = pd.read_csv(f"{D}/bars.csv.gz").drop_duplicates(["ticker", "date"], keep="last")
 idx = pd.Index(sorted(B.loc[B.ticker == "SPY", "date"].unique()))
 B = B[B.date.isin(idx)]
-P = {k: B.pivot(index="date", columns="ticker", values=k).reindex(idx) for k in ("open", "high", "low", "close", "volume", "div")}
+P = {k: B.pivot(index="date", columns="ticker", values=k).reindex(idx) for k in ("open", "high", "low", "close", "volume", "div", "split")}
 O, H, L, C, V, DV = (P[k] for k in ("open", "high", "low", "close", "volume", "div"))
+sp = P["split"].fillna(0.0); sp = sp.where(sp > 0, 1.0)
+RAWC = C * sp.iloc[::-1].cumprod().iloc[::-1].shift(-1).fillna(1.0)   # 當時真正的股價：把之後的分割倒回去（5 美元門檻用）
 DV = DV.fillna(0.0)
 ETFS = ["SPY", "QQQ", "IWM", "SMH", "TQQQ"]
 SEG = {"front": ("2005-01-01", "2015-12-31"), "back": ("2016-01-01", "2099-12-31"), "early": ("1993-01-01", "2004-12-31")}
@@ -18,7 +20,7 @@ SLIP = {"SPY": (1, 3), "QQQ": (1, 3), "IWM": (2, 5), "SMH": (2, 5), "TQQQ": (2, 
 badO = (O <= 0) | (O > H * 1.001) | (O < L * 0.999)
 R0 = (O.where(~badO).shift(-1) + 0.7 * DV.shift(-1)) / C - 1
 badR = (R0 < -0.6) | (R0 > 1.0)
-R = R0.where(~badR)
+R = R0.where(~badR); R0RAW = (O.where(O > 0).shift(-1) + 0.7 * DV.shift(-1)) / C - 1   # R0RAW：不刪任何極端值，另外報
 HOLD = (C.shift(-1) + 0.7 * DV.shift(-1)) / C - 1   # t 收盤抱到 t+1 收盤
 
 stk = [c for c in C.columns if c not in ETFS and not c.startswith("^")]
@@ -31,7 +33,7 @@ MEM = MM.reindex(MM.index.union(idx)).ffill().reindex(idx).fillna(False).astype(
 NMEM = nmem.reindex(nmem.index.union(idx)).ffill().reindex(idx)
 hist = Cs.notna().cumsum()
 # 母體：前一天是成分股、前一天收盤 ≥5、前一天為止 ≥252 天歷史、今天有收盤（買得到）
-ELIG = MEM.shift(1).fillna(False).astype(bool) & (Cs.shift(1) >= 5) & (hist.shift(1) >= 252) & Cs.notna()
+ELIG = MEM.shift(1).fillna(False).astype(bool) & (RAWC[stk].shift(1) >= 5) & (hist.shift(1) >= 252) & Cs.notna()
 
 # ---- 特徵（索引 t＝用到 t 收盤為止）----
 ADJ = (1 + ((Cs + DV[stk]) / Cs.shift(1) - 1).fillna(0)).cumprod().where(Cs.notna())   # 含息還原，只用過去
@@ -84,7 +86,7 @@ NET, RES = {}, {}
 seg_mask = {k: (idx >= a) & (idx <= b) for k, (a, b) in SEG.items()}
 def evaluate(name, W, Rm, kind, segs=("front", "back")):
     """W：t 收盤要買的權重；Rm：對應的 R。買了但隔夜報酬無效 → 當天那份不算（當現金），報筆數。"""
-    Rm = np.asarray(Rm, float); ok = np.isfinite(Rm)
+    Rm_cols = list(Rm.columns); Rm = np.asarray(Rm, float); ok = np.isfinite(Rm)
     out = {"kind": kind}; W2 = np.where(ok, W, 0.0); X = np.where(ok, Rm, 0.0)
     gross = (W2 * X).sum(1); used = W2.sum(1); s0, s1 = SLIP[kind]
     NET[name] = {"A": gross - used * (ACC["A"] + s0) / 1e4}
@@ -98,6 +100,7 @@ def evaluate(name, W, Rm, kind, segs=("front", "back")):
         for ac, fee in ACC.items():
             for nm, sl in (("main", s0), ("stress", s1)):
                 c = (fee + sl) / 1e4; o[f"{ac}_{nm}"] = perf(gross[k] - used[k] * c) | {"trade_net_bps": round(float(tr.mean() - c) * 1e4, 2), "win": round(float((tr - c > 0).mean()) * 100, 1)}
+        z = np.asarray(R0RAW[Rm_cols], float); zz = z[k][(W[k] > 0) & np.isfinite(z[k])]; o["gross_trade_bps_keep_extreme"] = round(float(zz.mean()) * 1e4, 2)
         yy = pd.Series(np.asarray(idx)[k]).str[:4].to_numpy(); g = np.where(used[k] > 0, gross[k] / np.where(used[k] > 0, used[k], 1), np.nan)
         o["year_gross_bps"] = {y: round(float(np.nanmean(g[yy == y])) * 1e4, 1) for y in sorted(set(yy)) if np.isfinite(g[yy == y]).any()}
         out[sg] = o

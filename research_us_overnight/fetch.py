@@ -2,7 +2,7 @@
 import io, json, os, re, sys, time, urllib.parse
 import pandas as pd, requests, yfinance as yf
 D, OUT = os.environ["DATA"], sys.argv[1]
-os.makedirs(D, exist_ok=True)
+os.makedirs(D, exist_ok=True); os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
 LS = requests.get("https://api.github.com/repos/fja05680/sp500/contents/", timeout=60); print("contents", LS.status_code)
 best = None
 for f in LS.json() if LS.ok else []:

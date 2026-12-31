@@ -40,12 +40,16 @@ jobs:
         shell: bash
         run: |
           (cd .usov && sha256sum *)
-          cat research_us_overnight/jobs/*.txt | grep -v '^#' | while read -r id script out; do
+          one() {
+            echo "== $1"; mkdir -p "$(dirname "$3")"
+            python -u "$2" "$DATA" "$3" > "/tmp/$1.txt" 2>&1 < /dev/null || tail -60 "/tmp/$1.txt" > "$3.fail.txt"
+            echo "== $1 完"; tail -80 "/tmp/$1.txt"
+          }
+          while read -r id script out; do
             [ -n "$out" ] && [ -f "$script" ] && [ ! -f "$out" ] || continue
-            echo "== $id"; mkdir -p "$(dirname "$out")"
-            python -u "$script" "$DATA" "$out" > /tmp/log.txt 2>&1 < /dev/null || { tail -60 /tmp/log.txt > "$out.fail.txt"; }
-            tail -80 /tmp/log.txt
-          done
+            one "$id" "$script" "$out" &
+          done < <(cat research_us_overnight/jobs/*.txt | grep -v '^#')
+          wait
       - name: 存回分支
         if: always()
         run: |
