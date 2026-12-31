@@ -33,7 +33,7 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>從高點<br />最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: DASH.has(a.id) }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span><b v-if="a.id === calm" class="chip buy">跌最少</b></button></td>
+            <td><button type="button" class="acct" :class="{ dash: DASH.has(a.id) }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><b v-if="a.id === calm" class="chip buy">跌最少</b></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
               <td class="num" :class="sign(a.return, 1)">{{ big ? grouped(pct(a.return, 0)) : pct(a.return, 1) }}</td>
@@ -121,7 +121,7 @@ const d = ref(null), loading = ref(true), error = ref(""), look = ref(""), more 
 const acc = computed(() => d.value?.accounts.find((a) => a.id === look.value));
 const started = computed(() => d.value.accounts.find((a) => a.started_on)?.started_on);
 const deals = computed(() => acc.value.trades.filter((t) => t.side !== "dividend"));
-const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: a.id === calm.value ? 3 : 1.5, dash: DASH.has(a.id) ? "4 3" : "" })));
+const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: a.id === calm.value ? 2.8 : 1.5, dash: DASH.has(a.id) ? "4 3" : "" })));
 const calm = computed(() => calmest(d.value.accounts, d.value.data_date));
 const quick = computed(() => starts(d.value.data_date, d.value.config.earliest_start));
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
@@ -181,6 +181,9 @@ watch(look, () => { more.value = 20; });
 .acct::before { content: ""; flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .acct.dash::before { border-radius: 0; background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 6px); }
 .calm { font-weight: 700; }
+.acct .chip { padding: 3px 7px; }
+@media (max-width: 429px) { .acct .chip { display: block; width: fit-content; margin-top: 3px; } }
+@media (min-width: 430px) { .acct i + .chip { margin-left: 8px; } }
 .acct i { display: inline-block; font-style: normal; white-space: nowrap; }
 .acct small { display: block; color: var(--muted); font-size: var(--fs-small); }
 @media (max-width: 429px) { .stbl { font-size: var(--fs-small); } .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .acct { gap: 5px; } .acct::before { width: 10px; } }
