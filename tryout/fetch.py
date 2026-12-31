@@ -1,5 +1,5 @@
 import pandas as pd, yfinance as yf
-T = ["VT","SPY","QQQ","GLD","IEF","TLT","BND","AGG","SHY","XLP","XLV","VTI","IWM","VYM","LQD","IAU"]
+T = ["VT","SPY","QQQ","VTI","DIA","VYM","VIG","SCHD","SPLV","USMV","RSP","VTV"]
 raw = yf.download(T, start="2004-11-01", auto_adjust=False, actions=True, progress=False, group_by="ticker", threads=False)
 o = []
 for t in T:
