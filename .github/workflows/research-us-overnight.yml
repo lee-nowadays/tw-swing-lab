@@ -1,0 +1,56 @@
+name: 美股隔日沖研究（研究分支用）
+
+# 只在推到 research/us-overnight、改到 jobs/*.txt 時跑。每行：代號 腳本 輸出檔；輸出檔已存在就略過。
+# 抓來的 Yahoo 日K 只放 Actions 快取（公開 repo，不散布），分支只存彙總數字。不用任何密鑰、不碰正式資料庫。
+on:
+  push:
+    branches: [research/us-overnight]
+    paths: ["research_us_overnight/jobs/**"]
+permissions:
+  contents: write
+concurrency:
+  group: research-us-overnight
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DATA: ${{ github.workspace }}/.usov
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy scikit-learn yfinance requests
+      - id: c
+        uses: actions/cache/restore@v4
+        with:
+          path: .usov
+          key: usov-data-v1
+      - name: 抓資料
+        if: steps.c.outputs.cache-hit != 'true'
+        run: python -u research_us_overnight/fetch.py research_us_overnight/out/fetch.json
+      - if: steps.c.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .usov
+          key: usov-data-v1
+      - name: 跑還沒有結果的工作
+        shell: bash
+        run: |
+          (cd .usov && sha256sum *)
+          cat research_us_overnight/jobs/*.txt | grep -v '^#' | while read -r id script out; do
+            [ -n "$out" ] && [ -f "$script" ] && [ ! -f "$out" ] || continue
+            echo "== $id"; mkdir -p "$(dirname "$out")"
+            python -u "$script" "$DATA" "$out" > /tmp/log.txt 2>&1 < /dev/null || { tail -60 /tmp/log.txt > "$out.fail.txt"; }
+            tail -80 /tmp/log.txt
+          done
+      - name: 存回分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research_us_overnight/out research_us_overnight/check
+          git commit -m "美股隔日沖研究結果（Actions）" || exit 0
+          git pull --rebase origin research/us-overnight && git push origin HEAD:research/us-overnight
