@@ -316,4 +316,3 @@ IBKR Tiered  = 2 × min(max(0.35, 0.0035 S), 0.01 N)
 | SEC FY2027 Section 31 費率 | SEC 公告列表，沒有 |
 | IBKR 匯出匯款費、台灣客戶融資戶最低淨值 | 說明頁打不開或沒寫明適用對象 |
 
-計算程式：`/home/user/us-overnight-work/costs_calc.py`
