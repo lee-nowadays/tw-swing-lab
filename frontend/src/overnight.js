@@ -57,10 +57,10 @@ export function versusRows(o) {
 export const versusText = (o) => o?.three ? { ai: "比完了：AI 版比隔日沖好。", main: "比完了：隔日沖比 AI 版好。", same: "比完了：AI 版和隔日沖分不出誰好。" }[o.three.state] || "" : ({ vote: "比完了：投票版比隔日沖好。", main: "比完了：隔日沖比投票版好。", same: "比完了：兩版分不出誰好。" })[o?.versus?.state] || "";
 
 // ---------- 「隔日沖」那一頁：一天一張，三版排在一起（使用者 12/31：文字回報「有點不清楚」） ----------
-// 四種「沒有數字」要分得出來：還沒更新（晚上才記）、賣不掉（還抱著）、不買（自己決定的）、漏記（那天沒跑成，沒買，之後不補）。
-// 12/31 找人第一次看：「還沒記到」和「漏記」會搞混，所以前者寫還沒更新；原版、投票版的理由一字不差看起來矛盾，所以寫出各是幾個模型。
+// 四種「沒有數字」要分得出來：還沒更新（晚上才記）、賣不掉（還抱著）、不買（自己決定的）、沒跑成（沒買，之後不補，資料庫裡叫漏記）。
+// 12/31 找人第一次看：「還沒記到」「漏記」會搞混，漏記又像買了忘了寫，所以改成這樣；原版、投票版的理由一字不差看起來矛盾，所以寫出各是幾個模型。
 export const VERSIONS = [[ID, "原版"], [VOTE, "投票版"], [AI, "AI 版"]];
-const NOT_YET = { kind: "wait", text: "還沒更新" }, MISSED = { kind: "missed", text: "漏記，沒買" };
+const NOT_YET = { kind: "wait", text: "還沒更新" }, MISSED = { kind: "missed", text: "沒跑成，沒買" };
 const GUESS = { [ID]: "1 個電腦模型猜它隔天漲最多", [VOTE]: "8 個電腦模型平均，猜它隔天漲最多" };
 const MAX_ROWS = 120; // 後端一版最多給幾天（overnight.py）
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
@@ -92,7 +92,7 @@ export function soldOn(o, day, prev, id = ID) {
   const held = o.rows.find((x) => x.status === "bought" && x.date < day && (!x.sell_date || x.sell_date > day));
   if (held) {
     const h = { stock_id: held.stock_id, name: held.name, buy: held.buy };
-    if (!booked(o, day) && !stopped) return { ...h, ...NOT_YET };
+    if (!booked(o, day) && !stopped) return { ...h, kind: "wait", text: "結果還沒更新" };
     // 那天沒跑成，賣掉了沒要等之後補（AI 版等資料收齊才記，不會這樣）
     return { ...h, kind: "held", text: r?.status === "missed" && !held.sell_date && id !== AI ? "賣了沒還不知道" : "賣不掉，還抱著" };
   }
@@ -141,5 +141,5 @@ export function waitingText(os, now, holidays) {
   if (n && day === today && hm <= "22:20") return { text: `${what}，晚上 10:20 前會更新`, warn: false };
   if (n && !tooLate(day, now, holidays)) return { text: `${what}，${md(stepDay(day, 1, holidays))} 早上 9 點前還會再試`, warn: true };
   if (n === 1) return { text: `${md(day)} 沒有更新到`, warn: true };
-  return early && lack(today) ? { text: `${md(today)} 還沒更新，今晚 7:50 開始`, warn: false } : null;
+  return early && lack(today) ? { text: `${md(today)} 還沒更新，今晚 7:50 後更新`, warn: false } : null;
 }
