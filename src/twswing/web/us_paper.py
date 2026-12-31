@@ -43,7 +43,7 @@ FIXED = (
     ("own", "自己配", None),
     ("qqq", "全買科技 QQQ", {"QQQ": 100}),
 )
-RULE_NAME = "QQQ 看 200 日線進出"
+RULE_NAME = "QQQ 照 200 日線"
 
 
 def next_session(day: str) -> str:

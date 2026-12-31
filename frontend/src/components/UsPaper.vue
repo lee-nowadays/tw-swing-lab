@@ -33,7 +33,7 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>從高點<br />最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋|200)/)" :key="x">{{ x }}</i><small v-if="a.id === 'own' && a.weights"><i v-for="x in mixText(a.weights).split(/(?<=、)/)" :key="x">{{ x }}</i></small><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'own' && a.weights"><i v-for="x in mixText(a.weights).split(/(?<=、)/)" :key="x">{{ x }}</i></small><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
               <td class="num" :class="sign(a.return, 1)">{{ big ? grouped(pct(a.return, 0)) : pct(a.return, 1) }}</td>
@@ -100,7 +100,7 @@
       <summary>模擬怎麼算</summary>
       <ul>
         <li>買大盤的：開始那天收盤決定，下一個交易日開盤買。每年第一個交易日看一次，有一檔或現金差 {{ N(d.costs.drift * 100, 0) }} 個百分點以上才調回原本的比例，平常不動。</li>
-        <li>QQQ 看 200 日線進出：收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
+        <li>QQQ 照 200 日線：收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
         <li>成本：手續費 {{ N(d.costs.fee_rate * 100, 2) }}%、最低 {{ usd(d.costs.fee_min) }}，買貴賣便宜各 {{ N(d.costs.slippage * 100, 2) }}%，股息先扣 {{ N(d.costs.dividend_tax * 100, 0) }}% 稅，留到隔年第一個交易日一起買。每個帳戶算法一樣。</li>
         <li>只買整股，買完剩的留現金。現金沒算利息。</li>
         <li>全部用美元算，沒算換匯的成本和匯率漲跌。</li>
