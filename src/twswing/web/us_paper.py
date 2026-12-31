@@ -4,7 +4,7 @@
 
 兩份資料：
 - us_paper_bars：QQQ 的開盤、收盤和網站當天存的 200 日線燈號（照規則那個帳戶用）。
-- us_mix_bars：VT、SPY、QQQ、SHY 從 2008 年 VT 上市起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
+- us_mix_bars：VT、SPY、QQQ、SHY 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
 設定：本金、開始日在 us_paper，自己填的比例在 us_paper_mix。和台股模擬帳戶、真的持倉都分開。
 """
 
@@ -30,6 +30,9 @@ CAPITAL, MIN_CAPITAL, MAX_CAPITAL = 30_000, 5_000, 10_000_000
 START = "2026-01-02"      # 沒選過開始日時，和台股模擬帳戶同一天
 SIDS = ("VT", "SPY", "QQQ", "SHY")
 SINCE = "2007-06-01"      # VT 2008-06 上市；多抓一年，那時候 QQQ 才算得出 200 日線
+FIRST = "2008-07-01"      # VT 剛上市那兩天的開盤價比前一天收盤高 4%，SPY 沒動，不能當買進價
+# Yahoo 漏掉的配息（另外兩個網站都有）。Yahoo 補上就用 Yahoo 的
+LOST = {"VT": {"2026-12-18": 1.1642}, "QQQ": {"2020-09-21": 0.3882}}
 POINTS = 400              # 走勢圖最多幾個點
 # 每一種回答一個問題：全球還是只押美國、同樣三成換成科技或短債差多少、全押科技、看 200 日線進出有沒有用
 FIXED = (
@@ -92,12 +95,48 @@ def to_book(df: pd.DataFrame, session: str) -> dict:
         raise ValueError("有一檔整段沒抓到")
     qqq = c["QQQ"].dropna()
     on, away = band_trend(qqq), qqq / qqq.rolling(200).mean() - 1
-    days = [d for d in c.dropna(subset=list(SIDS)).index if nyse_open(d) and pd.notna(away[d])]
+    days = [d for d in c.dropna(subset=list(SIDS)).index if d >= FIRST and nyse_open(d) and pd.notna(away[d])]
     num = lambda x: round(float(x), 4) if pd.notna(x) and x > 0 else None  # noqa: E731
     paid = df[df["div"] > 0]
+    divs = {t: {r.date: round(float(r.div), 6) for r in paid[paid["stock_id"] == t].itertuples()} for t in SIDS}
+    for t, more in LOST.items():
+        divs[t] |= {d: v for d, v in more.items() if d <= session and not near(divs[t], d, 7)}
     return {"days": days, "px": {t: {"o": [num(x) for x in o.loc[days, t]], "c": [num(x) for x in c.loc[days, t]]} for t in SIDS},
-            "divs": {t: {r.date: round(float(r.div), 6) for r in paid[paid["stock_id"] == t].itertuples()} for t in SIDS},
+            "divs": divs,
             "on": [int(x) for x in on[days]], "x": [round(float(x), 4) for x in away[days]]}
+
+
+def near(divs: dict[str, float], day: str, gap: int) -> bool:
+    d = date.fromisoformat(day)
+    return any(abs((date.fromisoformat(x) - d).days) <= gap for x in divs)
+
+
+def no_dividend(book: dict) -> list[str]:
+    """去年這時候有配息、今年過了二十天還沒有的：只寫進執行紀錄，提醒去查是不是來源漏了。"""
+    last, out = date.fromisoformat(book["days"][-1]), []
+    for t, divs in book["divs"].items():
+        for x in divs:
+            due = date.fromisoformat(x) + timedelta(days=364)
+            if timedelta(days=20) < last - due < timedelta(days=385) and not near(divs, due.isoformat(), 20):
+                out.append(f"{t} {due.isoformat()[:7]}")
+    return out
+
+
+def check(book: dict, old: dict | None) -> None:
+    """抓回來的有問題就不換掉存著的（一樣長、但內容壞掉的也擋）。"""
+    if any(v.count(None) > len(v) / 100 for p in book["px"].values() for v in p.values()):
+        raise ValueError("缺太多價格")
+    if not old:
+        return
+    at = {d: i for i, d in enumerate(book["days"])}
+    if any(d not in at for d in old["days"]):
+        raise ValueError("少了以前有的日子")
+    for t in SIDS:
+        k = pd.Series([book["px"][t]["c"][at[d]] / c for d, c in zip(old["days"], old["px"][t]["c"])])
+        if ((k / k.iloc[-1] - 1).abs() > sim.RESCALED).sum() > 5:  # 整段一起換比例是分割，只有一段不一樣就是壞的
+            raise ValueError(f"{t} 以前的價格對不起來")
+        if sum(not near(book["divs"][t], d, 7) for d in old["divs"][t]) > 2:
+            raise ValueError(f"{t} 以前的配息不見了")
 
 
 def extend(old: dict, df: pd.DataFrame, session: str) -> dict:
@@ -116,15 +155,14 @@ def extend(old: dict, df: pd.DataFrame, session: str) -> dict:
 
 
 def step_mix(engine, fetch=fetch_yahoo, backup=fetch_backup, session: str | None = None) -> str:
-    """回傳一句寫進執行紀錄的話。抓回來的比存著的短就不換，不拿殘缺的蓋掉好的。"""
+    """回傳一句寫進執行紀錄的話。"""
     from twswing.web.us_daily import last_session
     session, old, note = session or last_session(), db.get_kv(engine, MIX_BARS, None), ""
     try:
         book = to_book(fetch(), session)
-        if old and (len(book["days"]) < len(old["days"]) or book["days"][0] > old["days"][0]):
-            raise ValueError("抓回來的比存著的短")
+        check(book, old)
     except Exception as exc:  # noqa: BLE001
-        book, note = old, f"（Yahoo：{type(exc).__name__}）"
+        book, note = old, f"（Yahoo：{exc if type(exc) is ValueError else type(exc).__name__}）"
     if book and book["days"][-1] < session:
         try:
             book = extend(book, backup((date.fromisoformat(book["days"][-1]) - timedelta(days=5)).isoformat()), session)
@@ -134,7 +172,8 @@ def step_mix(engine, fetch=fetch_yahoo, backup=fetch_backup, session: str | None
         return f"大盤配法：抓不到價格，這次先沒有{note}"
     if book != old:
         db.set_kv(engine, MIX_BARS, book)
-    return f"大盤配法：{len(book['days'])} 天，{book['days'][0]} 到 {book['days'][-1]}{note}"
+    lost = no_dividend(book)
+    return f"大盤配法：{len(book['days'])} 天，{book['days'][0]} 到 {book['days'][-1]}{note}" + (f"（配息可能漏了：{'、'.join(lost)}）" if lost else "")
 
 
 def step(engine) -> dict:
