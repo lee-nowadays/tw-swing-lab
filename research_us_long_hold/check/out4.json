@@ -1,0 +1,194 @@
+{
+ "2011-05-31": {
+  "scrambled_facts": 374776,
+  "sym_changed_by_future": [
+   "C1021860",
+   "C1163739",
+   "C1688568",
+   "C1770450",
+   "C216228",
+   "C30625",
+   "C315213",
+   "C315852",
+   "C4281",
+   "C5513",
+   "C717423",
+   "C885639",
+   "C899689",
+   "C912615",
+   "C96223"
+  ],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [
+    "C1275283",
+    "C1688568"
+   ],
+   "P3 好又便宜": [
+    "C717423",
+    "C764065"
+   ],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ },
+ "2014-05-30": {
+  "scrambled_facts": 298545,
+  "sym_changed_by_future": [
+   "C1163739",
+   "C1593538",
+   "C350698",
+   "C851968"
+  ],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [
+    "C350698",
+    "C896159"
+   ],
+   "P3 好又便宜": [],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ },
+ "2016-05-31": {
+  "scrambled_facts": 246953,
+  "sym_changed_by_future": [
+   "C1526520",
+   "C350698",
+   "C6201"
+  ],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [],
+   "P3 好又便宜": [],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ },
+ "2018-11-30": {
+  "scrambled_facts": 192331,
+  "sym_changed_by_future": [
+   "C1024305"
+  ],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [],
+   "P3 好又便宜": [],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ },
+ "2021-05-28": {
+  "scrambled_facts": 123532,
+  "sym_changed_by_future": [],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [],
+   "P3 好又便宜": [],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ },
+ "2024-05-31": {
+  "scrambled_facts": 51518,
+  "sym_changed_by_future": [],
+  "cells_changed": {},
+  "top40_same_matching_fixed": {
+   "P1 賺錢穩": true,
+   "P2 便宜": true,
+   "P3 好又便宜": true,
+   "P4 成長": true,
+   "P5 最大20家": true
+  },
+  "top20_same_matching_redone": {
+   "P1 賺錢穩": [],
+   "P2 便宜": [],
+   "P3 好又便宜": [],
+   "P4 成長": [],
+   "P5 最大20家": []
+  },
+  "same_names": {
+   "P1 賺錢穩": 20,
+   "P2 便宜": 20,
+   "P3 好又便宜": 20,
+   "P4 成長": 20,
+   "P5 最大20家": 20
+  }
+ }
+}
