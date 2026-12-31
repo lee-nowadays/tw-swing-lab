@@ -138,7 +138,7 @@ class Data:
         T = pd.DataFrame(t).T; num = [c for c in T.columns if c not in ("fy", "epsf")]; T[num] = T[num].astype(float); i = s.cal.get_loc(d)
         px, ep = [], []
         for e, r in T.iterrows():
-            y = s.sym.get(e); p = s.C[y].iloc[i] if y else np.nan; px.append(p); v = np.nan
+            y = s.sym.get(e); p = s.C[y].iloc[i] if y else np.nan; px.append(p); v = np.nan; raw = r.flt
             if np.isfinite(r.eps) and np.isfinite(r.wsh) and r.eps and r.ni:         # 股數單位打錯（少寫千、百萬）：用 EPS×股數≈淨利改回來
                 z = [k for k in (1, 1e3, 1e6, 1e-3, 1e-6) if 1 / 3 <= abs(r.eps * r.wsh * k / r.ni) <= 3]; T.at[e, "wsh"] = r.wsh * z[0] if z else np.nan; r = T.loc[e]
             cap = p * r.wsh * s.FUT[y].iloc[min(s.cal.searchsorted(r.epsf), len(s.cal) - 1)] if np.isfinite(p) and np.isfinite(r.wsh) and r.epsf else np.nan
@@ -152,6 +152,9 @@ class Data:
             if not np.isfinite(v): v = r.ni / cap if np.isfinite(cap) and cap > 0 else r.ni / r.flt
             alt = r.ni / r.flt if np.isfinite(r.flt) else np.nan
             if np.isfinite(v) and abs(v) > 1 and np.isfinite(alt) and abs(alt) < abs(v) / 4: v = alt      # EPS 單位打錯
+            if np.isfinite(v) and abs(v) > 1 and np.isfinite(raw):                # 還是不合理：公眾市值原始數字換單位再試，換不到就照舊（例：AIG 2010 一次性獲利）
+                z = [r.ni / (raw / k) for k in (1, 1e3, 1e6, 1e-3, 1e-6) if abs(r.ni / (raw / k)) <= .6 and 1e9 <= raw / k <= 5e12]; v = z[0] if z else v
+                if z: T.at[e, "flt"] = r.ni / v
             ep.append(v)
         T["px"], T["ep"] = px, ep
         return T
