@@ -39,9 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -59,7 +59,7 @@ jobs:
 
       - name: 接上次的進度
         if: ${{ !inputs.fresh }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/twswing.sqlite
           key: twswing-db-${{ github.run_id }}-${{ github.run_attempt }}
@@ -119,7 +119,7 @@ jobs:
 
       - name: 存進度  # key 帶第幾次：按 Re-run 時 run_id 一樣，快取又不能覆蓋
         if: ${{ always() && steps.download.outputs.saved == 'true' && hashFiles('data/twswing.sqlite') != '' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: data/twswing.sqlite
           key: twswing-db-${{ github.run_id }}-${{ github.run_attempt }}
@@ -145,7 +145,7 @@ jobs:
 
       - name: 上傳資料庫
         if: ${{ steps.download.outputs.done == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: twswing-sqlite-encrypted
           path: data/twswing.sqlite.7z

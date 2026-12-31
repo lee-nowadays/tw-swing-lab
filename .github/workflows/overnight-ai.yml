@@ -26,9 +26,9 @@ jobs:
     env:
       MIRROR_DB: data/mirror.sqlite
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -38,7 +38,7 @@ jobs:
           npm install -g "@anthropic-ai/claude-code@$(python -c 'import json; print(json.load(open("config/overnight_ai_registration.json"))["ai"]["cli"])')"
 
       - name: 拿出每日更新的本機資料
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-none

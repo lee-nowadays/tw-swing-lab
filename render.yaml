@@ -21,7 +21,7 @@ services:
         - data/industry.csv
     envVars:
       - key: PYTHON_VERSION
-        value: "3.12.8"
+        value: "3.12.16"
       - key: DATABASE_URL
         sync: false
       - key: API_KEY

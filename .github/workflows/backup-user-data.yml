@@ -19,8 +19,8 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install -e ".[web]"
@@ -33,7 +33,7 @@ jobs:
           7z a -t7z -mhe=on "-p$DB_ZIP_PASSWORD" user-data.7z /tmp/user-data.json > /dev/null
           7z t "-p$DB_ZIP_PASSWORD" user-data.7z > /dev/null
           rm /tmp/user-data.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: user-data-${{ github.run_id }}
           path: user-data.7z

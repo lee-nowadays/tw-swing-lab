@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: 安裝
@@ -34,19 +34,19 @@ jobs:
           scripts/get_full_db.sh | tee db.txt
           echo "DB_RUN_ID=$(grep -oE '執行 [0-9]+' db.txt | grep -oE '[0-9]+')" >> "$GITHUB_ENV"
       # 重放要一個多小時：存一份在快取（不公開），後面出錯時重跑不用從頭來
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         with:
           path: keep
           key: r6-freeze-none
           restore-keys: r6-freeze-
       - name: 計算
         run: python scripts/r6_freeze.py compute --db data/twswing.sqlite --out freeze --keep keep
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: ${{ always() && hashFiles('keep/*.pkl') != '' }}
         with:
           path: keep
           key: r6-freeze-${{ github.run_id }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: r6-freeze
           path: freeze/
@@ -61,8 +61,8 @@ jobs:
       matrix:
         part: [0, 1, 2]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: 安裝
@@ -72,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DB_ZIP_PASSWORD: ${{ secrets.DB_ZIP_PASSWORD }}
         run: scripts/get_full_db.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: r6-freeze
           path: freeze

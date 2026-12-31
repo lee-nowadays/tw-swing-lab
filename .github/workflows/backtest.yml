@@ -34,9 +34,9 @@ jobs:
       # 1 月重新驗證（分支名稱是 revalidate- 開頭）用修正後的算法；main 和其他分支照舊。見 docs/revalidate-2027-01.md
       CORRECTED: ${{ startsWith(github.ref_name, 'revalidate-') && '--corrected' || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -63,7 +63,7 @@ jobs:
       - name: 沒有 Artifact 就用「下載資料」存的進度
         id: cache
         if: ${{ steps.db.outputs.ok != 'true' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/twswing.sqlite
           key: twswing-db-none

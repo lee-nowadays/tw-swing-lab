@@ -34,14 +34,14 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       MIRROR_DB: data/mirror.sqlite
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: 安裝
         run: pip install -e ".[web]"
       - name: 拿出上次的本機資料
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-none

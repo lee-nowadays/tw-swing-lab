@@ -29,11 +29,11 @@ jobs:
       MARKET: ${{ inputs.market }}
       LAST: ${{ inputs.last }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # 要從登記時的 commit 取出鎖定版程式
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -51,7 +51,7 @@ jobs:
 
       - name: 拿出每日更新留的價格
         if: ${{ env.MARKET == 'tw' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-none

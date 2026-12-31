@@ -32,9 +32,9 @@ jobs:
       # 每日更新在快取留的近兩年行情：只從 Neon 補最近幾天，省免費方案的傳輸量。這裡只拿、不存回去
       MIRROR_DB: data/mirror.sqlite
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -49,7 +49,7 @@ jobs:
           fi
 
       - name: 拿出每日更新的本機資料
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-none

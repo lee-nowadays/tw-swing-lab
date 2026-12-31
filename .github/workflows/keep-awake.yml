@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 358
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 叫醒後端、到時間按更新
         env:
           GH_TOKEN: ${{ github.token }}

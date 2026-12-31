@@ -43,9 +43,9 @@ jobs:
       # 計算用的近兩年資料在本機留一份（存在快取），每天只從 Neon 拿新的一天，省免費方案的傳輸量
       MIRROR_DB: data/mirror.sqlite
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -65,7 +65,7 @@ jobs:
           fi
 
       - name: 拿出上次的本機資料
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-${{ github.run_id }}
@@ -81,7 +81,7 @@ jobs:
 
       - name: 沒有 Artifact 就用「下載資料」存的進度
         if: ${{ inputs.bootstrap && steps.db.outputs.ok != 'true' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: data/twswing.sqlite
           key: twswing-db-none
@@ -118,7 +118,7 @@ jobs:
 
       - name: 存本機資料
         if: ${{ always() && hashFiles('data/mirror.sqlite') != '' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: data/mirror.sqlite
           key: web-mirror-${{ github.run_id }}
