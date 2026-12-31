@@ -3,15 +3,17 @@ import io, json, os, re, sys, time, urllib.parse
 import pandas as pd, requests, yfinance as yf
 D, OUT = os.environ["DATA"], sys.argv[1]
 os.makedirs(D, exist_ok=True)
-FN = "S&P 500 Historical Components & Changes (Updated).csv"
-txt = None
-for br in ("master", "main"):
-    r = requests.get(f"https://raw.githubusercontent.com/fja05680/sp500/{br}/" + urllib.parse.quote(FN), timeout=60)
-    print(br, r.status_code, len(r.text))
-    if r.ok:
-        txt = r.text; break
-if txt is None: sys.exit("沒有成分股檔")
-h = pd.read_csv(io.StringIO(txt)); h.to_csv(f"{D}/members.csv", index=False)
+LS = requests.get("https://api.github.com/repos/fja05680/sp500/contents/", timeout=60); print("contents", LS.status_code)
+best = None
+for f in LS.json() if LS.ok else []:
+    print(f["name"], f["size"])
+    if f["name"].endswith(".csv") and "Historical Components" in f["name"]:
+        x = pd.read_csv(io.StringIO(requests.get(f["download_url"], timeout=60).text))
+        if {"date", "tickers"} <= set(x.columns):
+            x["date"] = pd.to_datetime(x["date"]).dt.strftime("%Y-%m-%d")
+            if best is None or x["date"].max() > best[1]["date"].max(): best = (f["name"], x)
+if best is None: sys.exit("沒有成分股檔")
+h = best[1]; h.to_csv(f"{D}/members.csv", index=False)
 h = h[h["date"] >= "2000-12-01"]
 tick = sorted({t.strip() for s in h["tickers"] for t in s.split(",") if t.strip()})
 ymap = {t: t.replace(".", "-") for t in tick}
@@ -40,6 +42,6 @@ for t, g in got.items():
     rows.append(pd.DataFrame({"ticker": t, "date": pd.to_datetime(g["Date"]).dt.strftime("%Y-%m-%d"), "open": g["Open"], "high": g["High"], "low": g["Low"],
         "close": g["Close"], "volume": g["Volume"], "div": g["Dividends"].fillna(0) if "Dividends" in g else 0.0, "split": g["Stock Splits"].fillna(0) if "Stock Splits" in g else 0.0}))
 b = pd.concat(rows, ignore_index=True); b.to_csv(f"{D}/bars.csv.gz", index=False)
-info = {"yfinance": yf.__version__, "members_last": str(h["date"].max()), "tickers_wanted": len(tick), "tickers_got": len([t for t in ymap.values() if t in got]),
+info = {"members_file": best[0], "yfinance": yf.__version__, "members_last": str(h["date"].max()), "tickers_wanted": len(tick), "tickers_got": len([t for t in ymap.values() if t in got]),
         "rows": len(b), "last": b["date"].max(), "etf_first": {t: got[t].index.min().strftime("%Y-%m-%d") for t in ETF if t in got}}
 json.dump(info, open(OUT, "w"), ensure_ascii=False, indent=1); print(info)

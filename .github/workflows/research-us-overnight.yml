@@ -51,6 +51,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research_us_overnight/out research_us_overnight/check
+          git add research_us_overnight
           git commit -m "美股隔日沖研究結果（Actions）" || exit 0
           git pull --rebase origin research/us-overnight && git push origin HEAD:research/us-overnight
