@@ -1,0 +1,16 @@
+name: 暫時抓候選標的（用完刪）
+on: { push: { branches: [try/us-mix], paths: [tryout/fetch.py] } }
+permissions: { contents: write }
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install -q pandas yfinance && python tryout/fetch.py
+      - run: |
+          mkdir out; openssl rand -hex 32 > /tmp/k; gzip -k /tmp/cand.csv; openssl enc -aes-256-cbc -pbkdf2 -in /tmp/cand.csv.gz -out out/cand.enc -pass file:/tmp/k; openssl pkeyutl -encrypt -pubin -inkey tryout/pub.pem -in /tmp/k -out out/ck.enc
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r out /tmp/res; git switch --orphan try/us-mix-data; git rm -rfq . || true; cp -r /tmp/res/* .; git add -f cand.enc ck.enc; git commit -qm "候選標的（加密）[skip ci]"; git push -f origin try/us-mix-data
