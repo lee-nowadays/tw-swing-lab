@@ -4,7 +4,7 @@ sys.path.insert(0, "research_us_long_hold/check"); from mine import *
 D, OUT = os.path.abspath(sys.argv[1]), sys.argv[2]; res = {}
 true_map = W(D, true_mem=True).M
 def sub(s, a, b): assert s.count(a) == 1, (s.count(a), a); return s.replace(a, b)
-for v in ("0 原樣", "1 只換成分股區間", "2 區間＋破產＋錯公司＋P5單位", "3 同2＋買回股票算進推價"):
+for v in ("1 只換成分股區間", "2 區間＋破產＋錯公司＋P5單位", "3 同2＋買回股票算進推價"):
     T = f"/tmp/re{v[0]}"; shutil.rmtree(T, ignore_errors=True); shutil.copytree(B, f"{T}/{B}"); k = int(v[0])
     if k >= 1: true_map.to_csv(f"{T}/{B}/map.csv", index=False)
     if k >= 2:
@@ -15,7 +15,7 @@ for v in ("0 原樣", "1 只換成分股區間", "2 區間＋破產＋錯公司�
         for M in (s.C, s.R, s.FUT, s.DV): a = M["AA"].to_numpy().copy(); a[k:] = M["HWM"].to_numpy()[k:]; M["AAx"] = a
         s.sym["C4281"] = "AAx"; i = s.cal.get_loc("2016-07-05"); s.R.loc["2016-07-05", "DHR"] = s.C["DHR"].iloc[i] / s.C["DHR"].iloc[i - 1] - 1
 ''' + "\n    # ---- 選股日 d：只看 filed < d ----"); open(p, "w").write(s)
-        p = f"{T}/{B}/run.py"; s = open(p).read(); s = sub(s, "        b = min(cal.searchsorted(end), T_ - 1)\n", f"        BK = {BROKE!r}; end = next((BK[t] for t in X.eM[e].ticker if t in BK and X.fate[e] == 'B'), end)\n        b = min(cal.searchsorted(end), T_ - 1)\n")
+        p = f"{T}/{B}/run.py"; s = open(p).read(); s = sub(s, "        b = min(cal.searchsorted(end), T_ - 1)\n", f"        BK = {BROKE!r}; bk = next((BK[t] for t in X.eM[e].ticker if t in BK and X.fate[e] == 'B'), None); end = bk or end\n        if bk is not None and fl is not None:\n            z = [x for x in fl['d'] if x <= bk]; r = np.where(np.arange(T_) > cal.searchsorted(z[-1] if z else bk), 0.0, r)\n        b = min(cal.searchsorted(end), T_ - 1)\n")
         if k == 3: s = sub(s, "q = g - h if abs(g - h) <= abs(g) else g", "q = g if abs(h) > .3 and abs(g) < abs(g - h) else g - h")
         open(p, "w").write(s)
     r = subprocess.run([sys.executable, f"{B}/run.py", D, f"{B}/out/run.json"], cwd=T, capture_output=True, text=True, env=os.environ | {"PYTHONWARNINGS": "ignore"})

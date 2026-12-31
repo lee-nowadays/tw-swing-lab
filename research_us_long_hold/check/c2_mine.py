@@ -69,7 +69,7 @@ for name, kw, pk in (("照原樣", dict(true_mem=False, fix_co=False), dict(path
             for m, ds in MM.items(): t0m, vm, _, _ = w.h2(RR, MT, ds, r, "b"); y = w.etf("SPY", t0m); c["H2"]["months"][m] = [round(float(z[-1] ** (252 / (len(z) - 1)) - 1), 4) for z in (vm, y)]
             f = rnd(w, RR, tabs, d6, new, rng, NR); PS[r, "H2"] = (1 + (f >= c["H2"]["b"]["cagr"]).sum()) / (NR + 1); c["H2"]["rand"] = [round(float(z), 4) for z in np.quantile(f, [.05, .5, .95])]
         if mode == "b":
-            f = rnd1(w, RR, tabs[d6[0]], d6[0], rng, 5000); q["random_H1"] = [round(float(z), 4) for z in np.quantile(f, [.05, .5, .95])] + [round(float((f > q["bench"]["SPY"]["cagr"]).mean()), 3)]
+            f = rnd1(w, RR, tabs[d6[0]], d6[0], rng, 5000); q["random_H1_p995"] = round(float(np.quantile(f, .995)), 4); q["random_H1"] = [round(float(z), 4) for z in np.quantile(f, [.05, .5, .95])] + [round(float((f > q["bench"]["SPY"]["cagr"]).mean()), 3)]
             for r in RULE: PS[r, "H1"] = (1 + (f >= q["combo"][r]["H1"]["b"]["cagr"]).sum()) / 5001
             q["missing_path"] = {}
             for d in d6:

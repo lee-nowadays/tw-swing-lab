@@ -105,7 +105,7 @@ class W:
         L = at(li, 0); r = dict(fy=E0, ni0=ni[E0][0], ni1=at(ni, 1), ni2=at(ni, 2), a0=A[E0][0], a1=at(A, 1), a2=at(A, 2), cfo=at(cfo, 0), li=L if np.isfinite(L) else A[E0][0] - at(eq, 0), r0=at(rv, 0), r2=at(rv, 2))
         r["eps"], r["epsf"] = eps.get(E0, (np.nan, A[E0][1])); fl = {a: b for a, (b, _) in last("EntityPublicFloat").items() if b > 0 and (pd.Timestamp(d) - pd.Timestamp(a)).days <= 760}
         f = s.F[e]; q = f[(f.tag == "EntityCommonStockSharesOutstanding") & (f.filed < d) & (f.val > 0)]; w = last("WeightedAverageNumberOfDilutedSharesOutstanding").get(E0, (np.nan, A[E0][1]))
-        r["flt"] = fl[max(fl)] if fl else np.nan; r["sh"], r["shd"] = (np.nan, d); hist = q.val[q.val > 1e6]; md = hist.median() if len(hist) else w[0]
+        r["flt"] = fl[max(fl)] if fl else np.nan; r["sh"], r["shd"] = (np.nan, d); hist = q.val[q.val > 1e6]; md = hist.iloc[-6:].median() if len(hist) else w[0]
         if len(q): v = q.val.iloc[-1]; r["sh"], r["shd"] = min((v * k for k in (1, 1e3, 1e-3, 1e6, 1e-6)), key=lambda z: abs(np.log(z / md))) if md > 0 else v, q.filed.iloc[-1]
         elif np.isfinite(w[0]): r["sh"], r["shd"] = w
         return r
@@ -116,10 +116,11 @@ class W:
             if r is None: continue
             y = s.sym.get(e); p = s.px[y][0][i] if y else np.nan; a = s.px[y][2] if y else None; r["px"] = p; un = (1, 1e3, 1e-3, 1e6, 1e-6); cap = np.nan
             if np.isfinite(p) and r["sh"] > 0: cap = p * r["sh"] * a[min(np.searchsorted(s.cal, r["shd"]), s.n - 1)]
+            if e == "C1067983": r["eps"] = r["sh"] = cap = np.nan                                  # 波克夏：EPS、股數是 A 股，股價是 B 股 → 用淨利÷公眾市值
             if np.isfinite(r["flt"]):                                                       # 公眾市值換單位：有市值就取最接近市值的，不然看每股合不合理；都沒有就要求 10 億～10 兆
                 z = [r["flt"] * k for k in un]
                 if np.isfinite(cap) and cap > 1e8: r["flt"] = min(z, key=lambda v: abs(np.log(v / cap)))
-                elif r["sh"] > 0: z = [v for v in z if 2 <= v / r["sh"] <= 1500]; r["flt"] = z[0] if z else np.nan
+                elif r["sh"] > 0: z = [v for v in z if 2 <= v / r["sh"] <= 1500]; r["flt"] = min(z, key=lambda v: abs(np.log(v / r["sh"] / 40))) if z else np.nan
                 if not 3e8 <= r["flt"] <= 1e13: r["flt"] = np.nan
             v = np.nan
             if np.isfinite(p) and np.isfinite(r["eps"]): v = r["eps"] / a[min(np.searchsorted(s.cal, r["epsf"]), s.n - 1)] / p
@@ -146,6 +147,8 @@ class W:
                 c, r, _ = s.px[s.sym[e]]; f = np.flatnonzero(np.isfinite(c)); q = np.where(np.isfinite(r), r, 0.0); q[:f[0] + 1] = np.nan; s.end[e] = f[-1] if f[-1] < s.n - 5 else None; out[e] = q; continue
             if mode == "a": continue
             r = s.pool.copy(); L = s.ps.get(e, []); f = s.F.get(e); lm = max(b for _, b in s.mem[e]); lf = f.filed.max() if f is not None else lm
+            bk = next((BROKE[t] for t in s.E[e].ticker if t in BROKE), None) if broke == "real" and s.fate[e] == "B" else None
+            if bk: L = [x for x in L if x[0] <= bk]                                         # 破產重整後新公司的市值不能算給舊股東
             for (d0, f0, _, s0), (d1, f1, _, s1) in zip(L, L[1:]):
                 i, j = np.searchsorted(s.cal, d0), np.searchsorted(s.cal, d1)
                 if j - i < 100 or i >= s.n: continue
@@ -157,6 +160,7 @@ class W:
             if broke == "real":
                 for t in s.E[e].ticker: end = BROKE.get(t, end) if fa == "B" else end
             b = min(int(np.searchsorted(s.cal, end)), s.n - 1)
+            if bk and L: r[min(np.searchsorted(s.cal, L[-1][0]), s.n - 1) + 1:] = 0.0            # 最後一份年報到破產之間當成不動，再 −95%
             if mode == "c": r = r - .10 / 252
             if b < s.n - 5: r[b] = (1 + r[b]) * (.05 if fa == "B" else 1.2 if fa == "A" and mode == "b" else 1) - 1; s.end[e] = b
             else: s.end[e] = None

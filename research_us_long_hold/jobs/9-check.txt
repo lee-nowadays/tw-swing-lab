@@ -1,4 +1,6 @@
+# retry k4
 k1 research_us_long_hold/check/c1_diag.py research_us_long_hold/check/out1.json
 k4 research_us_long_hold/check/c4_tamper.py research_us_long_hold/check/out4.json
-k2 research_us_long_hold/check/c2_mine.py research_us_long_hold/check/out2.json
-k3 research_us_long_hold/check/c3_rerun.py research_us_long_hold/check/out3.json
+k2 research_us_long_hold/check/c2_mine.py research_us_long_hold/check/out2b.json
+k3 research_us_long_hold/check/c3_rerun.py research_us_long_hold/check/out3b.json
+k5 research_us_long_hold/check/c5_french.py research_us_long_hold/check/out5.json
