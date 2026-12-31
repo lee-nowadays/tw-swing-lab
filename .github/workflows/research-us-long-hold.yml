@@ -1,0 +1,55 @@
+name: 美股長期持有研究（研究分支用）
+
+# 只在推到 research/us-long-hold、改到 jobs/*.txt 時跑。每行：代號 腳本 輸出檔；輸出檔已存在就略過，照順序跑。
+# 抓來的資料只放 Actions 快取（公開 repo，不散布），分支只存彙總數字。不用任何密鑰、不碰正式資料庫。
+on:
+  push:
+    branches: [research/us-long-hold]
+    paths: ["research_us_long_hold/jobs/**"]
+permissions:
+  contents: write
+concurrency:
+  group: research-us-long-hold
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      DATA: ${{ github.workspace }}/.uslh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas numpy yfinance requests pyarrow lxml
+      - uses: actions/cache/restore@v4
+        with:
+          path: .uslh
+          key: uslh-none
+          restore-keys: uslh-
+      - name: 跑還沒有結果的工作
+        shell: bash
+        run: |
+          mkdir -p .uslh
+          while read -r id script out; do
+            [ -n "$out" ] && [ -f "$script" ] && [ ! -f "$out" ] || continue
+            echo "== $id"; mkdir -p "$(dirname "$out")"
+            python -u "$script" "$DATA" "$out" > "/tmp/$id.txt" 2>&1 < /dev/null || tail -60 "/tmp/$id.txt" > "$out.fail.txt"
+            tail -150 "/tmp/$id.txt"
+            [ "$id" = probe ] && cp "/tmp/$id.txt" "$out"
+          done < <(cat research_us_long_hold/jobs/*.txt | grep -v '^#')
+          ls -la .uslh; du -sh .uslh
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .uslh
+          key: uslh-${{ github.run_id }}
+      - name: 存回分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research_us_long_hold
+          git commit -m "美股長期持有研究結果（Actions）" || exit 0
+          git pull --rebase origin research/us-long-hold && git push origin HEAD:research/us-long-hold
