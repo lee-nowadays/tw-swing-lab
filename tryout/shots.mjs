@@ -58,17 +58,11 @@ const row = (n) => tap(`[...document.querySelectorAll('.stbl tbody tr')].find((r
 for (const [w, h, m] of VW) {
   if (w !== 320) await (await visit("改前", 8301, w, h, m)).close();
   const P = await visit("改後-1今年", 8302, w, h, m);
-  await P.ev(row("自己配")); await zz(700); await snap(P, `${w}-改後-2填比例`, w, h, m, false);
-  for (let i = 0; i < 10; i++) if (await P.ev("!document.querySelectorAll('.mix .step')[0].disabled")) await P.ev(tap("document.querySelectorAll('.mix .step')[0]"));
-  for (let i = 0; i < 6; i++) await P.ev(tap("document.querySelectorAll('.mix .step')[1]")); await zz(200); await snap(P, `${w}-改後-3還差`, w, h, m, false);
-  for (let i = 0; i < 4; i++) await P.ev(tap("document.querySelectorAll('.mix .step')[3]")); await zz(200);
-  await P.ev(tap("document.querySelector('.mix button[type=submit]')")); await zz(1500); await snap(P, `${w}-改後-4自己配好`, w, h, m);
   await P.ev(tap("[...document.querySelectorAll('.quick button')].at(-1)")); await zz(2500); await snap(P, `${w}-改後-5從2008`, w, h, m);
   await P.ev(row("QQQ 三成")); await zz(700); await snap(P, `${w}-改後-6點開一種`, w, h, m, false); await P.ev(tap("document.querySelector('.sheet header button')")); await zz(300);
   await P.ev(tap("[...document.querySelectorAll('.quick button')][1]")); await zz(2500); await snap(P, `${w}-改後-7近5年`, w, h, m);
   await P.ev(tap("[...document.querySelectorAll('.top button')].at(-1)")); await zz(600); await snap(P, `${w}-改後-8改設定`, w, h, m); await P.close();
   if (w === 390) await (await visit("改後-9全部", 8302, w, h, m, "?all=1")).close();
   await put("", { capital: 30000, start_on: "2026-01-02" });
-  await put("/mix", { weights: { VT: 100 } });
 }
 fs.writeFileSync(`${OUT}/report.json`, JSON.stringify(rep, null, 1)); ch.kill(); process.exit(0);

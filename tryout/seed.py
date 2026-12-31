@@ -20,7 +20,7 @@ import time
 out = {}
 for n, start in (("今年", "2026-01-02"), ("5年", "2021-12-30"), ("10年", "2016-12-30"), ("2008", None)):
     v = us_paper.view(e); start = start or v["config"]["earliest_start"]
-    us_paper.set_config(e, 30000, start); us_paper.set_mix(e, {"VT": 50, "SPY": 50})
+    us_paper.set_config(e, 30000, start)
     t = time.time(); v = us_paper.view(e); t = time.time() - t
     out[n] = {a["id"]: {k: a[k] for k in ("name", "started_on", "date", "equity", "return", "vs", "mdd", "fees_total", "dividends_total", "cash", "orders", "short")} | {"held": {p["sid"]: p["shares"] for p in a["positions"]}, "deals": sum(t["side"] != "dividend" for t in a["trades"])} for a in v["accounts"]}
     print(n, round(t, 2), "秒", len(json.dumps(v)), "bytes", v["data_date"], v["stale"])
@@ -29,4 +29,3 @@ json.dump(out, open("out/numbers.json", "w"), ensure_ascii=False, indent=1)
 print("mix kv", len(json.dumps(db.get_kv(e, "us_mix_bars"))))
 json.dump({k: db.get_kv(e, k) for k in ("us_paper_bars", "us_mix_bars")}, open("/tmp/book.json", "w"))
 db.set_kv(e, "us_paper", {"capital": 30000, "start_on": "2026-12-24"})
-with e.begin() as c: c.execute(db.kv.delete().where(db.kv.c.key == "us_paper_mix"))
