@@ -33,10 +33,10 @@
         <thead><tr><th>帳戶</th><th>賺賠 US$</th><th>報酬</th><th>比 SPY</th><th>最多跌</th></tr></thead>
         <tbody>
           <tr v-for="a in d.accounts" :key="a.id" @click="look = a.id">
-            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span>{{ a.name }}<small v-if="a.id === 'own' && a.weights">{{ mixText(a.weights) }}</small></span></button></td>
+            <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }"><span><i v-for="x in a.name.split(/ |(?=（)/)" :key="x">{{ x }} </i><small v-if="a.id === 'own' && a.weights">{{ mixText(a.weights) }}</small></span></button></td>
             <template v-if="a.curve">
               <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
-              <td class="num" :class="sign(a.return, 1)">{{ pct(a.return, 1) }}</td>
+              <td class="num" :class="sign(a.return, 1)">{{ pct(a.return, big(a.return)) }}</td>
               <td class="num" :class="a.id !== 'spy' && sign(a.vs, 1)">{{ a.id === "spy" ? "基準" : points(a.vs) }}</td>
               <td class="num">{{ drop(a.mdd) }}</td>
             </template>
@@ -137,7 +137,8 @@ const series = computed(() => d.value.accounts.filter((a) => a.curve).map((a) =>
 const quick = computed(() => starts(d.value.data_date, d.value.config.earliest_start));
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
 const drop = (x) => (x > -0.0005 ? "沒跌過" : pct(x, 1));
-const points = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(1).replace("-", "−")} 點`);
+const big = (x) => (Math.abs(x) >= 1 ? 0 : 1); // 上百的不寫小數，手機一列才放得下
+const points = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${(x * 100).toFixed(big(x)).replace("-", "−")} 點`);
 const ymd = (s) => (s ? `${+s.slice(0, 4)}/${md(s)}` : "—");
 
 async function load() {
@@ -201,6 +202,7 @@ async function saveMix() {
 .acct { display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: inherit; font: inherit; line-height: 1.35; text-align: left; cursor: pointer; }
 .acct::before { content: ""; flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .acct.dash::before { border-radius: 0; background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 6px); }
+.acct i { display: inline-block; margin-right: 0.25em; font-style: normal; white-space: nowrap; }
 .acct small { display: block; color: var(--muted); font-size: var(--fs-small); }
 .fill { color: var(--accent); font-weight: 600; }
 @media (max-width: 429px) { .stbl { font-size: var(--fs-small); } .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .acct { gap: 5px; } .acct::before { width: 10px; } }
@@ -217,8 +219,8 @@ async function saveMix() {
 .small { font-size: var(--fs-small); }
 .mix { display: grid; gap: 10px; }
 .mix output { min-width: 3.2em; text-align: center; font-weight: 600; }
-.step { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: none; color: var(--text); font-size: var(--fs-title); cursor: pointer; }
-.step:disabled { opacity: 0.35; cursor: default; }
+.mix button.step.step { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; border: 1px solid var(--muted); background: none; color: var(--text); font-size: var(--fs-title); cursor: pointer; }
+.mix button.step.step:disabled { opacity: 0.35; cursor: default; }
 .how summary { cursor: pointer; font-weight: 600; }
 .how ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: var(--fs-small); line-height: 1.6; }
 /* 面板（holdings.css）也有 .line、h2，這裡蓋回來 */
