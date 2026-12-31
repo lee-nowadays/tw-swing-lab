@@ -26,7 +26,7 @@
             <tr v-for="{ id, name, s } in rows" :key="id">
               <td>{{ name }}</td>
               <template v-if="s.stock_id">
-                <td class="who"><Stock :x="s" short /><small v-if="s.note">{{ s.note }}</small></td>
+                <td class="who"><Stock :x="s" /><small v-if="s.note">{{ s.note }}</small></td>
                 <td class="num">{{ price(s.buy) }}</td>
                 <template v-if="s.kind === 'sold'"><td class="num">{{ price(s.sell) }}</td><td class="num big" :class="sign(s.net, 2)">{{ pct(s.net, 2) }}</td></template>
                 <td v-else colspan="2" class="off">{{ s.text }}</td>
@@ -39,7 +39,7 @@
 
       <div class="card">
         <table>
-          <thead><tr><th colspan="2">下午收盤買</th><th>買價</th></tr></thead>
+          <thead><tr><th colspan="3">下午收盤買</th></tr></thead>
           <tbody>
             <tr v-for="{ id, name, b } in rows" :key="id">
               <td>{{ name }}</td>
@@ -54,16 +54,17 @@
       </div>
 
       <div class="card sum">
-        <b>{{ since ? `${md(since)}～${md(upto)} 累計` : `到 ${md(upto)} 累計` }}</b>
+        <b>累計</b>
         <div class="cells">
           <component :is="o ? 'button' : 'div'" v-for="{ id, name, t, o } in rows" :key="id" :type="o ? 'button' : null" class="cell" @click="o && (open = id)">
-            <span class="nm">{{ name }}<template v-if="o">&nbsp;›</template></span>
+            <span class="nm" :class="{ dash: id === VOTE }" :style="{ '--ink': INK[id] }">{{ name }}<template v-if="o">&nbsp;›</template></span>
             <span v-if="t.text" class="off">{{ t.text }}</span>
-            <template v-else><span class="num big" :class="sign(t.ret, 2)">{{ pct(t.ret, 2) }}</span><small>賣過 {{ t.sold }} 筆</small></template>
+            <span v-else class="num big" :class="sign(t.ret, 2)">{{ pct(t.ret, 2) }}</span>
             <span v-if="t.tag" class="chip tag">{{ t.tag }}</span>
           </component>
-          <div v-for="x in bases" :key="x.since" class="cell"><span class="nm">{{ x.name }}</span><span class="num big" :class="sign(x.ret, 2)">{{ pct(x.ret, 2) }}</span><small>一直抱著</small></div>
+          <div v-for="x in bases" :key="x.since" class="cell"><span class="nm" :style="{ '--ink': INK.base }">{{ x.name }}</span><span class="num big" :class="sign(x.ret, 2)">{{ pct(x.ret, 2) }}</span></div>
         </div>
+        <LineChart v-if="series.length" :series="series" :height="wide ? 220 : 150" percent />
       </div>
     </div>
 
@@ -78,6 +79,7 @@ import { NButton } from "naive-ui";
 import { computed, h, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { api, pct, price, sign } from "../api.js";
+import LineChart from "../components/LineChart.vue";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import OnlyTw from "../components/OnlyTw.vue";
@@ -86,7 +88,7 @@ import "../components/holdings/holdings.css";
 import Sheet from "../components/holdings/Sheet.vue";
 import { market } from "../market.js";
 import { useWide } from "../media.js";
-import { AI, baseRows, boardDays, boughtOn, ID, lastBooked, overnightRow, soldOn, stepDay, tooLate, totalOn, VERSIONS, VOTE, waitingText } from "../overnight.js";
+import { AI, baseRows, boardDays, boardSeries, boughtOn, ID, INK, lastBooked, overnightRow, soldOn, stepDay, tooLate, totalOn, VERSIONS, VOTE, waitingText } from "../overnight.js";
 
 const PATH = { [ID]: "/overnight", [VOTE]: "/overnight-vote", [AI]: "/overnight-ai" };
 const wide = useWide(), now = Date.now();
@@ -105,14 +107,14 @@ const late = computed(() => !!holidays.value && !!day.value && tooLate(day.value
 const upto = computed(() => (day.value < last.value ? day.value : last.value)); // 累計最多算到記好的那天
 const rows = computed(() => list.value.map((x) => ({ ...x, s: soldOn(x.o, day.value, prev.value, x.id), b: boughtOn(x.o, day.value, x.id, late.value), t: totalOn(x.o, upto.value) })));
 const bases = computed(() => baseRows(rows.value.map((x) => x.t)));
-const since = computed(() => (bases.value.length === 1 ? bases.value[0].since : ""));
+const series = computed(() => boardSeries(list.value, upto.value));
 const waiting = computed(() => holidays.value && waitingText(os.value, now, holidays.value));
 const picked = computed(() => { const o = open.value && got.value[open.value]; return o ? { o, name: open.value === ID ? "隔日沖原版" : o.name, row: overnightRow(o, capital.value, open.value) } : null; });
 
 const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
 const label = (s) => `${md(s)}（${"日一二三四五六"[new Date(`${s}T00:00:00Z`).getUTCDay()]}）`;
-const Stock = ({ x, short }) => [h(RouterLink, { to: `/stock/${x.stock_id}` }, () => (x.name && short === undefined ? [x.name, " ", h("span", { class: "id" }, x.stock_id)] : x.name || x.stock_id)), x.flag ? h("span", { class: "chip flag" }, x.flag) : null];
-Stock.props = ["x", "short"];
+const Stock = ({ x }) => [h(RouterLink, { to: `/stock/${x.stock_id}` }, () => x.name || x.stock_id), x.flag ? h("span", { class: "chip flag" }, x.flag) : null];
+Stock.props = ["x"];
 
 async function load() {
   loading.value = true;
@@ -145,7 +147,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .c1 { width: 3.8em; } .c3 { width: 3.7em; } .c5 { width: 4.9em; }
 td:first-child { width: 3.8em; color: var(--muted); }
 .who { text-align: left; white-space: normal; }
-.who :deep(.id) { color: var(--muted); font-size: var(--fs-micro); }
 .who small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-small); line-height: 1.5; }
 .who :deep(.flag) { margin-left: 4px; padding: 1px 6px; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .off, .wait { color: var(--muted); font-weight: 400; }
@@ -153,11 +154,13 @@ td:first-child { width: 3.8em; color: var(--muted); }
 .big { font-weight: 600; }
 .sum.sum { padding: 12px 14px; }
 .sum > b { font-size: var(--fs-small); padding: 0 4px; }
-.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 4px; margin-top: 8px; }
+.cells { white-space: nowrap; display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 4px; margin-top: 8px; }
 .cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px; border: 0; background: none; font-size: var(--fs-body); text-align: left; }
 .cell .nm { color: var(--muted); font-size: var(--fs-small); }
-button.cell .nm { color: var(--accent); }
-.cell small { color: var(--muted); font-size: var(--fs-micro); }
+button.cell .nm { color: var(--text); }
+/* 名稱前面那一小段就是圖上那條線的顏色和虛實，不另外寫圖例 */
+.nm::before { content: ""; display: inline-block; width: 14px; height: 2px; margin-right: 5px; vertical-align: middle; background: var(--ink); }
+.nm.dash::before { background: repeating-linear-gradient(to right, var(--ink) 0 3px, transparent 3px 5.5px); }
 .cell .off { line-height: 22px; font-size: var(--fs-small); }
 .tag { padding: 1px 5px; }
 @media (max-width: 374px) { table { font-size: var(--fs-small); } th, td { padding-left: 2px; padding-right: 2px; } .head.head { flex-wrap: wrap; } .cells { grid-template-columns: 1fr 1fr; } }

@@ -58,10 +58,10 @@ export const versusText = (o) => o?.three ? { ai: "比完了：AI 版比隔日�
 
 // ---------- 「隔日沖」那一頁：一天一張，三版排在一起（使用者 12/31：文字回報「有點不清楚」） ----------
 // 四種「沒有數字」要分得出來：還沒更新（晚上才記）、賣不掉（還抱著）、不買（自己決定的）、沒跑成（沒買，之後不補，資料庫裡叫漏記）。
-// 12/31 找人第一次看：「還沒記到」「漏記」會搞混，漏記又像買了忘了寫，所以改成這樣；原版、投票版的理由一字不差看起來矛盾，所以寫出各是幾個模型。
+// 12/31 找人第一次看：「還沒記到」「漏記」會搞混，漏記又像買了忘了寫，所以改成這樣。
+// 使用者 12/31 看圖：「為什麼又一堆小標」→ 每天一樣的理由、上面已經說過的原因都不寫，灰色小字只剩 AI 版那天自己寫的理由。
 export const VERSIONS = [[ID, "原版"], [VOTE, "投票版"], [AI, "AI 版"]];
 const NOT_YET = { kind: "wait", text: "還沒更新" }, MISSED = { kind: "missed", text: "沒跑成，沒買" };
-const GUESS = { [ID]: "1 個電腦模型猜它隔天漲最多", [VOTE]: "8 個電腦模型平均，猜它隔天漲最多" };
 const MAX_ROWS = 120; // 後端一版最多給幾天（overnight.py）
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
 const idle = (o, day) => (!o ? "讀不到" : o.state === "waiting" || !o.start_on || day < o.start_on ? "還沒開始" : "");
@@ -102,22 +102,30 @@ export function soldOn(o, day, prev, id = ID) {
   return { kind: "none", text: "沒有要賣的" };
 }
 
-// 那天下午買的：買了哪檔、不買、沒買到、漏記，各有一句為什麼。late＝過了期限（tooLate）
+// 那天下午買的：買了哪檔、不買、沒買到、沒跑成。why 只有 AI 版有（它那天寫的）。late＝過了期限（tooLate）
 export function boughtOn(o, day, id, late = false) {
   const off = idle(o, day);
   if (off) return { kind: "off", text: off };
   const r = at(o, day), ai = id === AI;
   if (!r) return o.state === "stopped" ? { kind: "off", text: "已停" } : late && !ai ? MISSED : NOT_YET; // AI 版中午存過的，晚幾天還會補記
   const x = { stock_id: r.stock_id, name: r.name, buy: r.buy, flag: r.flag || "" };
-  if (r.status === "bought") return { ...x, kind: "buy", why: ai ? whyOf(r) : /^前面/.test(r.reason || "") ? `${r.reason}，輪到它` : GUESS[id] };
+  if (r.status === "bought") return { ...x, kind: "buy", why: ai ? whyOf(r) : "" };
   if (r.status === "today") return { ...x, kind: "today", text: "預定收盤買", why: whyOf(r) };
-  if (r.status === "not_filled") return { ...x, buy: null, kind: "none", text: "沒買到", why: ai ? "收盤鎖漲停或沒有成交" : "收盤鎖漲停" };
-  if (r.status === "held") return { kind: "none", text: "不買", why: { close: "前一檔到收盤才賣掉", forced: "前一檔賣不掉" }[o.rows.find((y) => y.sell_date === day)?.sell_at] || "前一檔還沒賣掉" };
-  if (r.status === "none") return { kind: "none", text: "不買", why: (ai ? whyOf(r) : r.reason) || "電腦猜沒有一檔會漲超過 0.7%" };
-  return { ...MISSED, why: r.reason || "" };
+  if (r.status === "not_filled") return { ...x, buy: null, kind: "none", text: "沒買到" };
+  if (r.status === "none" || r.status === "held") return { kind: "none", text: "不買", why: ai && r.status === "none" ? whyOf(r) : "" };
+  return MISSED;
 }
 
-// 累計到那天：賣過幾筆、賺賠、同一段日子的 0050。day 用最新記好的那天為止
+// 累計走勢（%）：三版和 0050 畫在同一張，到 day 為止；少於兩天不畫。原版和投票版常常買同一檔、線疊在一起，所以投票版畫虛線
+// 三個顏色在卡片底色上色盲也分得開（量過），也避開漲跌的紅綠
+export const INK = { [ID]: "#3987e5", [VOTE]: "#c98500", [AI]: "#d64f9a", base: "#9ba1ab" };
+export function boardSeries(list, day) {
+  const line = (c) => (c || []).filter((p) => p.date <= day && p.ret != null).map((p) => ({ time: p.date, value: p.ret * 100 }));
+  const base = list.map((x) => x.o).filter(Boolean).sort((a, b) => ((a.start_on || "9") < (b.start_on || "9") ? -1 : 1))[0]; // 0050 從最早開始的那版算起
+  return [{ name: "0050", color: INK.base, data: line(base?.hold0050?.curve) }, ...list.map(({ id, name, o }) => ({ name, color: INK[id], dashed: id === VOTE, data: line(o?.main?.curve) }))].filter((x) => x.data.length > 1);
+}
+
+// 累計到那天：賺賠、同一段日子的 0050。day 用最新記好的那天為止
 export function totalOn(o, day) {
   const off = idle(o, day);
   if (off) return { text: off, sold: null, ret: null, base: null };
@@ -141,5 +149,5 @@ export function waitingText(os, now, holidays) {
   if (n && day === today && hm <= "22:20") return { text: `${what}，晚上 10:20 前會更新`, warn: false };
   if (n && !tooLate(day, now, holidays)) return { text: `${what}，${md(stepDay(day, 1, holidays))} 早上 9 點前還會再試`, warn: true };
   if (n === 1) return { text: `${md(day)} 沒有更新到`, warn: true };
-  return early && lack(today) ? { text: `${md(today)} 還沒更新，今晚 7:50 後更新`, warn: false } : null;
+  return early && lack(today) ? { text: `${md(today)} 今晚 7:50 後更新`, warn: false } : null;
 }

@@ -46,27 +46,30 @@ test("早上賣：賣掉的有價錢和賺賠；賣不掉、還沒更新、沒�
   assert.equal(O.soldOn(one([sold1], { data_date: "2026-12-29" }), "2026-12-30", "2026-12-29").text, "還沒更新"); // 前一天的也還沒記到
   const shut = one([r("2026-12-30", "held"), buy("2026-12-29", "9902", { sell_date: "2026-12-30", sell: 91, net: -0.09, sell_at: "close" })]); // 開盤跌停、收盤才賣掉
   assert.equal(O.soldOn(shut, "2026-12-30", "2026-12-29").note, "開盤賣不掉，收盤才賣");
-  assert.equal(O.boughtOn(shut, "2026-12-30", O.ID).why, "前一檔到收盤才賣掉");
 });
 
-test("下午買：買了、不買、沒買到、漏記、還沒更新，各有自己的字和一句為什麼", () => {
+test("下午買：買了、不買、沒買到、沒跑成、還沒更新各有自己的字；灰色的理由只有 AI 版那天自己寫的", () => {
   const on = (row, id = O.ID, x) => O.boughtOn(one(row ? [row] : [], x), "2026-12-30", id);
-  assert.deepEqual([on(buy("2026-12-30", "9901"))].map((b) => [b.kind, b.stock_id, b.buy, b.why]), [["buy", "9901", 100, "1 個電腦模型猜它隔天漲最多"]]);
-  assert.equal(on(buy("2026-12-30", "9901"), O.VOTE).why, "8 個電腦模型平均，猜它隔天漲最多");
-  assert.equal(on(buy("2026-12-30", "9901", { reason: "前面 2 檔隔天除權息" })).why, "前面 2 檔隔天除權息，輪到它");
-  assert.equal(on(r("2026-12-30", "none", { reason: "前面 2 檔隔天除權息" })).why, "前面 2 檔隔天除權息");
-  assert.deepEqual([on(r("2026-12-30", "none"))].map((b) => [b.text, b.why]), [["不買", "電腦猜沒有一檔會漲超過 0.7%"]]);
+  assert.deepEqual([on(buy("2026-12-30", "9901"))].map((b) => [b.kind, b.stock_id, b.buy, b.why]), [["buy", "9901", 100, ""]]);
+  for (const row of [r("2026-12-30", "none"), r("2026-12-30", "held", { reason: "前一檔還沒賣掉" })]) assert.deepEqual([on(row)].map((b) => [b.text, b.why]), [["不買", ""]]);
   assert.deepEqual([on(r("2026-12-30", "none", { ai: { why: "太亂" } }), O.AI)].map((b) => [b.text, b.why]), [["不買", "太亂"]]);
-  assert.deepEqual([on(r("2026-12-30", "held"))].map((b) => [b.text, b.why]), [["不買", "前一檔還沒賣掉"]]);
+  assert.equal(on(buy("2026-12-30", "9901", { ai: { why: "有題材" } }), O.AI).why, "有題材");
   assert.deepEqual([on(r("2026-12-30", "not_filled", { stock_id: "9901" }))].map((b) => [b.stock_id, b.text, b.buy]), [["9901", "沒買到", null]]);
-  assert.deepEqual([on(r("2026-12-30", "missed", { reason: "盤中資料沒抓到" }))].map((b) => [b.kind, b.text, b.why]), [["missed", "沒跑成，沒買", "盤中資料沒抓到"]]);
+  assert.deepEqual([on(r("2026-12-30", "missed", { reason: "盤中資料沒抓到" }))].map((b) => [b.kind, b.text, b.why]), [["missed", "沒跑成，沒買", undefined]]);
   assert.deepEqual([O.ID, O.AI].map((id) => O.boughtOn(one([]), "2026-12-30", id, true).text), ["沒跑成，沒買", "還沒更新"]); // 過了期限還沒有那一列
   assert.deepEqual([on(null)].map((b) => [b.kind, b.text]), [["wait", "還沒更新"]]);
   assert.equal(on(null, O.ID, { state: "stopped" }).text, "已停");
   assert.equal(on(null, O.ID, { state: "waiting" }).text, "還沒開始");
   assert.equal(O.boughtOn(null, "2026-12-30", O.ID).text, "讀不到");
-  const rule = JSON.parse(readFileSync(new URL("../../config/overnight_registration.json", import.meta.url), "utf-8")).rule;
-  assert.ok(on(r("2026-12-30", "none")).why.includes(`${(rule.min_pred * 100).toFixed(1)}%`));
+});
+
+test("走勢圖：三版和 0050 一張，看哪天就畫到哪天；投票版虛線，跟原版疊在一起也看得到", () => {
+  const o = one([sold1]), list = [[O.ID, o], [O.VOTE, o], [O.AI, null]].map(([id, x]) => ({ id, name: id, o: x }));
+  const s = O.boardSeries(list, "2026-12-30");
+  assert.deepEqual(s.map((x) => [x.name, !!x.dashed, x.data.length]), [["0050", false, 3], [O.ID, false, 3], [O.VOTE, true, 3]]);
+  assert.deepEqual(s[1].data.at(-1), { time: "2026-12-30", value: -3 });
+  assert.equal(O.boardSeries(list, "2026-12-29")[1].data.length, 2);
+  assert.deepEqual(O.boardSeries(list, "2026-12-28"), []); // 第一天只有一點，不畫
 });
 
 test("AI 版中午先有今天的決定：看得到，但不算記好了，一打開還是停在記好的那天", () => {
@@ -92,7 +95,7 @@ test("累計：往回看就算到那天；還沒賣過不寫 0；0050 同一天�
 test("最近一個交易日還沒記到要說；時間照台灣，休市不催", () => {
   const o = one([buy("2026-12-30", "9903")]), at = (t) => Date.parse(`${t}:00+08:00`), hol = ["2027-01-01"];
   const say = (t, x = o) => O.waitingText([x, null], at(t), hol);
-  assert.deepEqual(say("2026-12-31T09:20"), { text: "12/31 還沒更新，今晚 7:50 後更新", warn: false });
+  assert.deepEqual(say("2026-12-31T09:20"), { text: "12/31 今晚 7:50 後更新", warn: false });
   assert.deepEqual(say("2026-12-31T20:30"), { text: "12/31 還沒更新，晚上 10:20 前會更新", warn: false });
   assert.deepEqual(say("2026-12-31T23:00"), { text: "12/31 還沒更新，1/4 早上 9 點前還會再試", warn: true });
   assert.deepEqual(say("2027-01-02T12:00"), { text: "12/31 還沒更新，1/4 早上 9 點前還會再試", warn: true });
