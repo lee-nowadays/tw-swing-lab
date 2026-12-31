@@ -1,0 +1,25 @@
+name: 暫時截圖 美股配法（用完刪）
+on: { push: { branches: [try/us-mix] } }
+permissions: { contents: write }
+concurrency: { group: try-us-mix, cancel-in-progress: true }
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - run: sudo apt-get install -y fonts-noto-cjk >/dev/null 2>&1; fc-list | grep -c -i cjk || true
+      - run: pip install -q -e ".[web,us]"
+      - run: mkdir out && bash tryout/run.sh
+      - name: 放到暫時分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r out /tmp/res; git switch --orphan try/us-mix-out; git rm -rfq . || true; cp -r /tmp/res/* .; git add -f $(ls /tmp/res)
+          git commit -qm "截圖和彙總數字 [skip ci]"; git push -f origin try/us-mix-out
