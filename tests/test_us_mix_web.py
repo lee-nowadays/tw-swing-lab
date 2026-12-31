@@ -49,25 +49,18 @@ def test_accounts_start_from_january_when_nobody_picked_a_day(site):
     fill(site)
     v = us_paper.view(site)
     a = by(v)
-    assert list(a) == ["vt", "spy", "vt_qqq", "vt_shy", "own", "qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
+    assert list(a) == ["vt", "spy", "vt_qqq", "vt_shy", "qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
     assert db.get_kv(site, "us_paper")["start_on"] == DAYS[-1]  # 存著的設定沒被改掉，退回舊版就跟原來一樣
-    assert a["own"] == {"id": "own", "name": "自己配", "weights": None}
     assert a["spy"]["vs"] == 0 and a["vt_shy"]["return"] < a["vt"]["return"]
     assert all(len(x["curve"]) == len(v["dates"]) for x in v["accounts"] if "curve" in x) and v["dates"][-1] == DAYS[-1]
     assert a["rule"]["started_on"] == "2026-01-02"  # 網站存的只從 6 月開始，前面用長的那份補
 
 
-def test_own_mix_is_saved_apart_from_settings_and_holdings(site):
+def test_picked_day_and_capital_apply_to_every_account(site):
     fill(site)
-    us_paper.set_mix(site, {"VT": 50, "SPY": 50, "QQQ": 0, "SHY": 0})
     us_paper.set_config(site, 50_000, "2026-03-02")
-    v = us_paper.view(site)
-    assert by(v)["own"]["weights"] == {"VT": 50, "SPY": 50} and by(v)["own"]["capital"] == 50_000 and by(v)["vt"]["started_on"] == "2026-03-02"
+    assert {(a["started_on"], a["capital"]) for a in us_paper.view(site)["accounts"]} == {("2026-03-02", 50_000)}
     assert db.read_df(site, db.holdings.select()).empty
-    for bad in ({"VT": 90}, {"VT": 110}, {"VT": 110, "SPY": -10}, {"TSLA": 100}, {}):
-        with pytest.raises(ValueError):
-            us_paper.set_mix(site, bad)
-    assert by(us_paper.view(site))["own"]["weights"] == {"VT": 50, "SPY": 50}
 
 
 def test_rule_account_is_unchanged_by_the_new_accounts(site):
