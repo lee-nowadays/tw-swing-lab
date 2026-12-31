@@ -1,0 +1,17 @@
+{
+ "members_file": "S&P 500 Historical Components.csv",
+ "yfinance": "1.9.0",
+ "members_last": "2026-12-21",
+ "tickers_wanted": 1144,
+ "tickers_got": 739,
+ "rows": 4593932,
+ "last": "2026-12-30",
+ "etf_first": {
+  "SPY": "1993-01-29",
+  "QQQ": "1999-03-10",
+  "IWM": "2000-05-26",
+  "SMH": "2000-06-05",
+  "TQQQ": "2010-02-11",
+  "^VIX": "1993-01-04"
+ }
+}
