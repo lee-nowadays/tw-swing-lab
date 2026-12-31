@@ -4,7 +4,7 @@
 
 兩份資料：
 - us_paper_bars：QQQ 的開盤、收盤和網站當天存的 200 日線燈號（照規則那個帳戶用）。
-- us_mix_bars：VT、SPY、QQQ、SHY 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
+- us_mix_bars：VT、SPY、QQQ、GLD、IEF 從 2008 年 7 月（VT 剛上市）起的開盤、收盤、配息，每次整段重抓（分割、補到的配息自動就對了）。
 設定：本金、開始日在 us_paper。和台股模擬帳戶、真的持倉都分開。
 """
 
@@ -28,19 +28,23 @@ from twswing.web.trading_calendar import expected_us_day
 CONFIG, BARS, DIVIDENDS, MIX_BARS = "us_paper", "us_paper_bars", "us_dividends", "us_mix_bars"
 CAPITAL, MIN_CAPITAL, MAX_CAPITAL = 30_000, 5_000, 10_000_000
 START = "2026-01-02"      # 沒選過開始日時，和台股模擬帳戶同一天
-SIDS = ("VT", "SPY", "QQQ", "SHY")
+SIDS = ("VT", "SPY", "QQQ", "GLD", "IEF")
 SINCE = "2007-06-01"      # VT 2008-06 上市；多抓一年，那時候 QQQ 才算得出 200 日線
 FIRST = "2008-07-01"      # VT 剛上市那兩天的開盤價比前一天收盤高 4%，SPY 沒動，不能當買進價
 # Yahoo 漏掉的配息（另外兩個網站都有）。Yahoo 補上就用 Yahoo 的
 LOST = {"VT": {"2026-12-18": 1.1642}, "QQQ": {"2020-09-21": 0.3882}}
 POINTS = 400              # 走勢圖最多幾個點
-# 每一種回答一個問題：全球還是只押美國、同樣三成換成科技或短債差多少、全押科技、看 200 日線進出有沒有用
+# 不含規則的 2,006 種（股票至少五成、一成一格、最多四檔）比過，2008/7 到 2026/12 從高點跌最少的是 SPY 五成＋公債五成（−21.9%；
+# 有兩種四檔的少跌 0.3 點，當成一樣）。其餘幾種：三成換科技、換黃金、換公債差多少，一半股票再放一點黃金差多少（使用者 12/31）
 FIXED = (
     ("vt", "全買全球 VT", {"VT": 100}),
     ("spy", "全買美國 SPY", {"SPY": 100}),
-    ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
-    ("vt_shy", "VT 七成＋短債三成", {"VT": 70, "SHY": 30}),
     ("qqq", "全買科技 QQQ", {"QQQ": 100}),
+    ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
+    ("vt_gld", "VT 七成＋黃金三成", {"VT": 70, "GLD": 30}),
+    ("spy_ief", "SPY 七成＋公債三成", {"SPY": 70, "IEF": 30}),
+    ("half", "SPY 五成＋公債五成", {"SPY": 50, "IEF": 50}),
+    ("half_gld", "SPY 五成＋黃金二成＋公債三成", {"SPY": 50, "GLD": 20, "IEF": 30}),
 )
 RULE_NAME = "QQQ 照 200 日線"
 
@@ -85,7 +89,7 @@ def fetch_backup(since: str) -> pd.DataFrame:
 
 
 def to_book(df: pd.DataFrame, session: str) -> dict:
-    """長表 → us_mix_bars。四檔都有收盤的日子才留；200 日線的燈號用 us_daily 同一個算法。"""
+    """長表 → us_mix_bars。每一檔都有收盤的日子才留；200 日線的燈號用 us_daily 同一個算法。"""
     from twswing.web.us_daily import band_trend
     df = df[(df["close"] > 0) & (df["date"] <= session)].drop_duplicates(["stock_id", "date"], keep="last")
     c = df.pivot(index="date", columns="stock_id", values="close").sort_index()
@@ -121,6 +125,11 @@ def no_dividend(book: dict) -> list[str]:
     return out
 
 
+def both(old: dict) -> list[str]:
+    """換過標的後，存著的舊資料還沒有新的那幾檔：只比兩邊都有的。"""
+    return [t for t in SIDS if t in old["px"]]
+
+
 def check(book: dict, old: dict | None) -> None:
     """抓回來的有問題就不換掉存著的（一樣長、但內容壞掉的也擋）。"""
     if any(v.count(None) > len(v) / 100 for p in book["px"].values() for v in p.values()):
@@ -130,7 +139,7 @@ def check(book: dict, old: dict | None) -> None:
     at = {d: i for i, d in enumerate(book["days"])}
     if any(d not in at for d in old["days"]):
         raise ValueError("少了以前有的日子")
-    for t in SIDS:
+    for t in both(old):
         k = pd.Series([book["px"][t]["c"][at[d]] / c for d, c in zip(old["days"], old["px"][t]["c"])])
         if ((k / k.iloc[-1] - 1).abs() > sim.RESCALED).sum() > 5:  # 整段一起換比例是分割，只有一段不一樣就是壞的
             raise ValueError(f"{t} 以前的價格對不起來")
@@ -140,16 +149,16 @@ def check(book: dict, old: dict | None) -> None:
 
 def extend(old: dict, df: pd.DataFrame, session: str) -> dict:
     """備援：只接在舊的後面。以前的價格對不起來（多半是分割）就不接。"""
-    last = old["days"][-1]
+    last, sids = old["days"][-1], both(old)
     df = df[(df["close"] > 0) & (df["date"] >= last) & (df["date"] <= session)]
-    c = df.pivot_table(index="date", columns="stock_id", values="close").reindex(columns=SIDS).dropna()
-    o = df.pivot_table(index="date", columns="stock_id", values="open").reindex(columns=SIDS)
-    if last not in c.index or any(abs(c.loc[last, t] / old["px"][t]["c"][-1] - 1) > sim.RESCALED for t in SIDS):
+    c = df.pivot_table(index="date", columns="stock_id", values="close").reindex(columns=sids).dropna()
+    o = df.pivot_table(index="date", columns="stock_id", values="open").reindex(columns=sids)
+    if last not in c.index or any(abs(c.loc[last, t] / old["px"][t]["c"][-1] - 1) > sim.RESCALED for t in sids):
         return old
     new = [d for d in c.index if d > last and nyse_open(d)]
     return {**old, "days": old["days"] + new,
             "px": {t: {"o": old["px"][t]["o"] + [float(o.loc[d, t]) if o.loc[d, t] > 0 else None for d in new],
-                       "c": old["px"][t]["c"] + [float(c.loc[d, t]) for d in new]} for t in SIDS},
+                       "c": old["px"][t]["c"] + [float(c.loc[d, t]) for d in new]} for t in sids},
             "on": old["on"] + [None] * len(new), "x": old["x"] + [None] * len(new)}  # 最近這幾天照規則的燈號在 us_paper_bars
 
 
@@ -236,6 +245,8 @@ def view(engine) -> dict | None:
     cfg, following, want = settings(engine, mix, last), next_session(last), expected_us_day()
     runs = []
     for key, name, weights in FIXED if mix else ():
+        if set(weights) - set(mix["px"]):  # 剛換標的、還沒重抓：先少這幾種
+            continue
         r = us_mix.replay(mix, {s: w / 100 for s, w in weights.items()}, cfg["start_on"], cfg["capital"], following)
         runs.append((key, name, weights, r))
     if not mix:  # 價格還沒抓到（剛上線、來源壞了）：先照舊只有 QQQ

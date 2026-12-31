@@ -7,14 +7,14 @@ from twswing.data.us import nyse_open
 from twswing.web import api, db, look, us_paper
 
 DAYS = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2025-01-02", "2026-12-21") if nyse_open(d.strftime("%Y-%m-%d"))]
-PRICE = {"VT": 100, "SPY": 500, "QQQ": 400, "SHY": 80}
+PRICE = {"VT": 100, "SPY": 500, "QQQ": 400, "GLD": 180, "IEF": 95}
 
 
 def frame(days=DAYS, scale=None):
     out = []
     for t, p in PRICE.items():
-        c = [p * (1 + 0.0005 * DAYS.index(d) * (t != "SHY")) * (scale or {}).get(t, 1) for d in days]
-        out.append(pd.DataFrame({"stock_id": t, "date": days, "open": c, "close": c, "div": [0.5 if d.endswith("-15") else 0.0 for d in days]}))
+        c = [p * (1 + 0.0005 * DAYS.index(d) * (t != "IEF")) * (scale or {}).get(t, 1) for d in days]
+        out.append(pd.DataFrame({"stock_id": t, "date": days, "open": c, "close": c, "div": [0.5 if t != "GLD" and d.endswith("-15") else 0.0 for d in days]}))
     return pd.concat(out, ignore_index=True)
 
 
@@ -49,9 +49,9 @@ def test_accounts_start_from_january_when_nobody_picked_a_day(site):
     fill(site)
     v = us_paper.view(site)
     a = by(v)
-    assert list(a) == ["vt", "spy", "vt_qqq", "vt_shy", "qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
+    assert list(a) == ["vt", "spy", "qqq", "vt_qqq", "vt_gld", "spy_ief", "half", "half_gld", "rule"] and v["config"]["start_on"] == "2026-01-02"
     assert db.get_kv(site, "us_paper")["start_on"] == DAYS[-1]  # 存著的設定沒被改掉，退回舊版就跟原來一樣
-    assert a["spy"]["vs"] == 0 and a["vt_shy"]["return"] < a["vt"]["return"]
+    assert a["spy"]["vs"] == 0 and a["half"]["return"] < a["spy_ief"]["return"] < a["spy"]["return"]
     assert all(len(x["curve"]) == len(v["dates"]) for x in v["accounts"] if "curve" in x) and v["dates"][-1] == DAYS[-1]
     assert a["rule"]["started_on"] == "2026-01-02"  # 網站存的只從 6 月開始，前面用長的那份補
 
@@ -125,5 +125,33 @@ def test_connector_lists_every_account(site, monkeypatch):
     monkeypatch.setattr(api, "engine", lambda: site)
     monkeypatch.setattr(api, "read_paper", lambda: {"config": {"main": "x"}, "data_date": None, "accounts": [], "detail": {}})
     us = look.paper()["us"]
-    assert [a["name"] for a in us["accounts"]] == ["全買全球 VT", "全買美國 SPY", "VT 七成＋QQQ 三成", "VT 七成＋短債三成", "全買科技 QQQ", "QQQ 照 200 日線"]
-    assert us["accounts"][2]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0
+    assert [a["name"] for a in us["accounts"]] == ["全買全球 VT", "全買美國 SPY", "全買科技 QQQ", "VT 七成＋QQQ 三成", "VT 七成＋黃金三成",
+                                                 "SPY 七成＋公債三成", "SPY 五成＋公債五成", "SPY 五成＋黃金二成＋公債三成", "QQQ 照 200 日線"]
+    assert us["accounts"][3]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0
+
+
+def old_book(e):
+    """換標的以前存的：有 SHY，沒有 GLD、IEF。"""
+    fill(e, frame(DAYS[:-2]))
+    b = db.get_kv(e, "us_mix_bars")
+    n = len(b["days"])
+    b["px"] = {t: b["px"][t] for t in ("VT", "SPY", "QQQ")} | {"SHY": {"o": [80.0] * n, "c": [80.0] * n}}
+    b["divs"] = {t: b["divs"][t] for t in ("VT", "SPY", "QQQ")} | {"SHY": {}}
+    db.set_kv(e, "us_mix_bars", b)
+
+
+def test_new_tickers_appear_after_the_next_download(site):
+    old_book(site)
+    assert [a["id"] for a in us_paper.view(site)["accounts"]] == ["vt", "spy", "qqq", "vt_qqq", "rule"]  # 還沒重抓：先少幾種，不會壞
+    fill(site)
+    assert len(us_paper.view(site)["accounts"]) == 9 and set(db.get_kv(site, "us_mix_bars")["px"]) == set(us_paper.SIDS)
+
+
+def test_backup_works_on_prices_saved_before_the_tickers_changed(site):
+    old_book(site)
+    def down():
+        raise OSError("壞了")
+    us_paper.step_mix(site, down, lambda since: frame([d for d in DAYS if d >= since]), DAYS[-1])
+    b = db.get_kv(site, "us_mix_bars")
+    assert b["days"][-1] == DAYS[-1] and set(b["px"]) == {"VT", "SPY", "QQQ"}
+    assert by(us_paper.view(site))["vt"]["date"] == DAYS[-1]
