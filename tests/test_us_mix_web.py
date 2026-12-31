@@ -144,7 +144,7 @@ def old_book(e):
 
 def test_new_tickers_appear_after_the_next_download(site):
     old_book(site)
-    assert [a["id"] for a in us_paper.view(site)["accounts"]] == ["vt", "spy", "qqq", "vt_qqq", "rule"]  # 還沒重抓：先少幾種，不會壞
+    assert [a["id"] for a in us_paper.view(site)["accounts"]] == ["vt", "spy", "qqq", "vt_qqq", "spy_cash", "rule"]  # 還沒重抓：先少幾種，不會壞
     fill(site)
     assert len(us_paper.view(site)["accounts"]) == 9 and set(db.get_kv(site, "us_mix_bars")["px"]) == set(us_paper.SIDS)
 
