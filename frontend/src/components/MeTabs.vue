@@ -10,7 +10,7 @@
 import { onMounted, onUnmounted, ref } from "vue";
 import { full } from "../full.js";
 import { CLAUDE_TABS, ME_TABS } from "../site.js";
-// 「我的」底下的分頁（site.js ME_TABS）：今天放第一個，接著模擬帳戶、持倉、資產、部位分析
+// 「我的」底下的分頁（site.js ME_TABS）：今天放第一個，接著模擬帳戶、隔日沖、持倉、資產、部位分析
 const tabs = full.on ? [...ME_TABS, ...CLAUDE_TABS] : ME_TABS;
 // 放不下時：選中的那個捲進畫面；右邊還有才淡出（以前固定淡出，最後一個選中也看不清楚）
 const bar = ref(null);

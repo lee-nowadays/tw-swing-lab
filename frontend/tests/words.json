@@ -212,6 +212,12 @@
   ],
   "gray": {}
  },
+ "views/OvernightView.vue": {
+  "heads": [
+   "隔日沖（假錢）"
+  ],
+  "gray": {}
+ },
  "views/PaperView.vue": {
   "heads": [
    "模擬帳戶（假錢）",

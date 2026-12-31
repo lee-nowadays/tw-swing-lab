@@ -1,16 +1,15 @@
-// 隔日沖放進模擬帳戶頁：跟其他策略同一種欄位，沒買、買不到、漏記都列出來，讀不到時其他帳戶照常
+// 隔日沖自己一頁：一天一張、三版排在一起；還沒更新、賣不掉、不買、漏記要分得出來，一版讀不到其他版照常
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as O from "../src/overnight.js";
-import { accountRows } from "../src/paper.js";
 
-const view = readFileSync(new URL("../src/views/PaperView.vue", import.meta.url), "utf-8");
+const view = readFileSync(new URL("../src/views/OvernightView.vue", import.meta.url), "utf-8");
 const detail = readFileSync(new URL("../src/components/OvernightDetail.vue", import.meta.url), "utf-8");
 const run = { state: "running", start_on: "2027-01-04", name: "隔日沖", main: { return: 0.05, avg_net: 0.001, curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.05 }] },
   hold0050: { return: 0.02, curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.02 }] }, compare: [{ id: "slip2", name: "每邊多差 0.1%", avg_net: -0.001, return: 0.01 }] };
 
-test("那一列：同樣本金乘報酬，比 0050 減同一天開始的 0050，一直標著測試中", () => {
+test("一版的累計：同樣本金乘報酬，比 0050 減同一天開始的 0050，一直標著測試中", () => {
   const r = O.overnightRow(run, 1e6);
   assert.equal(Math.round(r.pnl), 50000);
   assert.ok(Math.abs(r.vs - 0.03) < 1e-12);
@@ -25,17 +24,97 @@ test("那一列：同樣本金乘報酬，比 0050 減同一天開始的 0050，
   assert.deepEqual([none.waiting, none.pnl, none.vs], [false, null, null]);
 });
 
-test("排在 0050 前面；讀不到時表格和原本一模一樣", () => {
-  const rows = accountRows([{ id: "half", started_on: "2026-11-02", capital: 1, equity: 1.1, return: 0.1 }, { id: "0050", benchmark: true, started_on: "2026-11-02", capital: 1, equity: 1, return: 0 }]);
-  assert.deepEqual(O.withOvernight(rows, O.overnightRow(run, 1)).map((a) => a.id), ["half", "overnight", "0050"]);
-  assert.equal(O.withOvernight(rows, O.overnightRow(null, 1)), rows);
-  assert.equal(O.overnightRow({ detail: "Not Found" }, 1), null);
-  assert.match(view, /api\.get\("\/overnight"\)\.then\(.*\)\.catch\(\(\) => \{\}\)/);
+// 假資料：12/28 開始，12/31 是交易日、1/1 休市
+const r = (date, status, x = {}) => ({ date, status, stock_id: null, buy: null, sell_date: null, sell: null, net: null, ...x });
+const buy = (date, id, x = {}) => r(date, "bought", { stock_id: id, name: `假${id}`, buy: 100, ...x });
+const one = (rows, x = {}) => ({ state: "running", start_on: "2026-12-28", data_date: "2026-12-30", rows, main: { closed: rows.filter((y) => y.net != null).length, return: -0.03, curve: [{ date: "2026-12-28", ret: 0 }, { date: "2026-12-29", ret: -0.01 }, { date: "2026-12-30", ret: -0.03 }] },
+  hold0050: { curve: [{ date: "2026-12-28", ret: 0 }, { date: "2026-12-29", ret: 0.01 }, { date: "2026-12-30", ret: 0.02 }] }, ...x });
+const sold1 = buy("2026-12-28", "9901", { sell_date: "2026-12-29", sell: 99, net: -0.01 });
+
+test("早上賣：賣掉的有價錢和賺賠；賣不掉、還沒更新、沒有要賣的分得出來", () => {
+  const o = one([buy("2026-12-30", "9903"), buy("2026-12-29", "9902", { sell_date: "2026-12-30", sell: 98, net: -0.02 }), sold1]);
+  const s = O.soldOn(o, "2026-12-30", "2026-12-29");
+  assert.deepEqual([s.kind, s.stock_id, s.buy, s.sell, s.net, s.note], ["sold", "9902", 100, 98, -0.02, ""]);
+  assert.equal(O.soldOn(o, "2026-12-28", "").text, "沒有要賣的"); // 第一天
+  assert.deepEqual([O.soldOn(o, "2026-12-31", "2026-12-30")].map((x) => [x.kind, x.stock_id, x.text]), [["wait", "9903", "結果還沒更新"]]); // 晚上才記
+  const stuck = one([r("2026-12-30", "held"), buy("2026-12-29", "9902"), sold1]);
+  assert.deepEqual([O.soldOn(stuck, "2026-12-30", "2026-12-29")].map((x) => [x.kind, x.stock_id, x.text]), [["held", "9902", "賣不掉，還抱著"]]);
+  assert.equal(O.soldOn(one([r("2026-12-30", "missed", { reason: "沒有在期限前跑完" }), buy("2026-12-29", "9902")]), "2026-12-30", "2026-12-29").text, "賣了沒還不知道");
+  assert.equal(O.soldOn(one([r("2026-12-30", "none"), r("2026-12-29", "none")]), "2026-12-30", "2026-12-29").text, "沒有要賣的");
+  const late = one([r("2026-12-29", "held"), buy("2026-12-28", "9901", { sell_date: "2026-12-30", sell: 90, net: -0.1, sell_at: "forced" })]);
+  assert.equal(O.soldOn(late, "2026-12-30", "2026-12-29").note, "12/28 買的，賣不掉，打 9 折算");
+  assert.equal(O.soldOn(one([sold1], { data_date: "2026-12-29" }), "2026-12-30", "2026-12-29").text, "還沒更新"); // 前一天的也還沒記到
+  const shut = one([r("2026-12-30", "held"), buy("2026-12-29", "9902", { sell_date: "2026-12-30", sell: 91, net: -0.09, sell_at: "close" })]); // 開盤跌停、收盤才賣掉
+  assert.equal(O.soldOn(shut, "2026-12-30", "2026-12-29").note, "開盤賣不掉，收盤才賣");
 });
 
-test("選隔日沖不會存進舊模擬帳戶的設定", () => {
-  const f = view.slice(view.indexOf("async function choose"), view.indexOf("const setupOpen"));
-  assert.ok(f.indexOf("if (overOpen.value) return;") > 0 && f.indexOf("if (overOpen.value) return;") < f.indexOf("api.put"));
+test("下午買：買了、不買、沒買到、沒跑成、還沒更新各有自己的字；灰色的理由只有 AI 版那天自己寫的", () => {
+  const on = (row, id = O.ID, x) => O.boughtOn(one(row ? [row] : [], x), "2026-12-30", id);
+  assert.deepEqual([on(buy("2026-12-30", "9901"))].map((b) => [b.kind, b.stock_id, b.buy, b.why]), [["buy", "9901", 100, ""]]);
+  for (const row of [r("2026-12-30", "none"), r("2026-12-30", "held", { reason: "前一檔還沒賣掉" })]) assert.deepEqual([on(row)].map((b) => [b.text, b.why]), [["不買", ""]]);
+  assert.deepEqual([on(r("2026-12-30", "none", { ai: { why: "太亂" } }), O.AI)].map((b) => [b.text, b.why]), [["不買", "太亂"]]);
+  assert.equal(on(buy("2026-12-30", "9901", { ai: { why: "有題材" } }), O.AI).why, "有題材");
+  assert.deepEqual([on(r("2026-12-30", "not_filled", { stock_id: "9901" }))].map((b) => [b.stock_id, b.text, b.buy]), [["9901", "沒買到", null]]);
+  assert.deepEqual([on(r("2026-12-30", "missed", { reason: "盤中資料沒抓到" }))].map((b) => [b.kind, b.text, b.why]), [["missed", "沒跑成，沒買", undefined]]);
+  assert.deepEqual([O.ID, O.AI].map((id) => O.boughtOn(one([]), "2026-12-30", id, true).text), ["沒跑成，沒買", "還沒更新"]); // 過了期限還沒有那一列
+  assert.deepEqual([on(null)].map((b) => [b.kind, b.text]), [["wait", "還沒更新"]]);
+  assert.equal(on(null, O.ID, { state: "stopped" }).text, "已停");
+  assert.equal(on(null, O.ID, { state: "waiting" }).text, "還沒開始");
+  assert.equal(O.boughtOn(null, "2026-12-30", O.ID).text, "讀不到");
+});
+
+test("走勢圖：三版和 0050 一張，看哪天就畫到哪天；投票版虛線，跟原版疊在一起也看得到", () => {
+  const o = one([sold1]), list = [[O.ID, o], [O.VOTE, o], [O.AI, null]].map(([id, x]) => ({ id, name: id, o: x }));
+  const s = O.boardSeries(list, "2026-12-30");
+  assert.deepEqual(s.map((x) => [x.name, !!x.dashed, x.data.length]), [["0050", false, 3], [O.ID, false, 3], [O.VOTE, true, 3]]);
+  assert.deepEqual(s[1].data.at(-1), { time: "2026-12-30", value: -3 });
+  assert.equal(O.boardSeries(list, "2026-12-29")[1].data.length, 2);
+  assert.deepEqual(O.boardSeries(list, "2026-12-28"), []); // 第一天只有一點，不畫
+});
+
+test("AI 版中午先有今天的決定：看得到，但不算記好了，一打開還是停在記好的那天", () => {
+  const o = one([r("2026-12-31", "today", { stock_id: "9904", ai: { why: "有題材" } }), buy("2026-12-30", "9903")]);
+  assert.deepEqual([O.boughtOn(o, "2026-12-31", O.AI)].map((b) => [b.kind, b.text, b.why]), [["today", "預定收盤買", "有題材"]]);
+  assert.equal(O.soldOn(o, "2026-12-31", "2026-12-30").text, "結果還沒更新");
+  assert.equal(O.lastBooked([o, null]), "2026-12-30");
+  assert.deepEqual(O.boardDays([o, null]), ["2026-12-30", "2026-12-31"]);
+  const many = one(Array.from({ length: 120 }, (_, i) => r(new Date(Date.UTC(2027, 5, 30 - i)).toISOString().slice(0, 10), "none")));
+  assert.equal(O.boardDays([many, o]).length, 119); // 滿 120 天：最舊那天和更早的不列，前一筆已經看不到
+});
+
+test("累計：往回看就算到那天；還沒賣過不寫 0；0050 同一天開始只列一列", () => {
+  const o = one([buy("2026-12-30", "9903"), buy("2026-12-29", "9902", { sell_date: "2026-12-30", sell: 98, net: -0.02 }), sold1]);
+  assert.deepEqual([O.totalOn(o, "2026-12-30")].map((t) => [t.sold, t.ret, t.base]), [[2, -0.03, 0.02]]);
+  assert.deepEqual([O.totalOn(o, "2026-12-29")].map((t) => [t.sold, t.ret, t.base]), [[1, -0.01, 0.01]]);
+  assert.deepEqual([O.totalOn(o, "2026-12-28")].map((t) => [t.text, t.ret]), [["還沒賣過", null]]);
+  const t = O.totalOn(o, "2026-12-30");
+  assert.deepEqual(O.baseRows([t, t, { text: "讀不到" }]), [{ since: "2026-12-28", ret: 0.02, name: "0050" }]);
+  assert.deepEqual(O.baseRows([t, { ...t, since: "2027-03-01", base: 0.01 }]).map((x) => x.name), ["0050（12/28 起）", "0050（3/1 起）"]);
+});
+
+test("最近一個交易日還沒記到要說；時間照台灣，休市不催", () => {
+  const o = one([buy("2026-12-30", "9903")]), at = (t) => Date.parse(`${t}:00+08:00`), hol = ["2027-01-01"];
+  const say = (t, x = o) => O.waitingText([x, null], at(t), hol);
+  assert.deepEqual(say("2026-12-31T09:20"), { text: "12/31 今晚 7:50 後更新", warn: false });
+  assert.deepEqual(say("2026-12-31T20:30"), { text: "12/31 還沒更新，晚上 10:20 前會更新", warn: false });
+  assert.deepEqual(say("2026-12-31T23:00"), { text: "12/31 還沒更新，1/4 早上 9 點前還會再試", warn: true });
+  assert.deepEqual(say("2027-01-02T12:00"), { text: "12/31 還沒更新，1/4 早上 9 點前還會再試", warn: true });
+  assert.deepEqual(say("2027-01-04T10:00"), { text: "12/31 沒有更新到", warn: true });
+  const done = one([buy("2026-12-31", "9904"), ...o.rows], { data_date: "2026-12-31" });
+  for (const t of ["2026-12-31T21:00", "2027-01-02T12:00"]) assert.equal(say(t, done), null);
+  assert.equal(O.waitingText([done, o], at("2026-12-31T23:00"), hol).text, "12/31 還沒更新完，1/4 早上 9 點前還會再試"); // 只有一版記好
+  const half = { ...o, data_date: "2026-12-31" }; // 結算了前一檔，新的還沒挑
+  assert.match(say("2026-12-31T23:00", half).text, /還沒更新/);
+  assert.equal(say("2026-12-31T23:00", { ...o, state: "stopped" }), null);
+  assert.deepEqual([O.tooLate("2026-12-31", at("2027-01-04T08:59"), hol), O.tooLate("2026-12-31", at("2027-01-04T09:00"), hol), O.stepDay("2027-01-04", -1, hol)], [false, true, "2026-12-31"]);
+});
+
+test("三版各自讀，一版壞了其他版照常；假錢寫在標題；模擬帳戶頁不再列這三版", () => {
+  assert.match(view, /api\.get\(PATH\[id\]\)\.then\(.*\(\) => \[id, null\]\)/);
+  for (const p of ["/overnight", "/overnight-vote", "/overnight-ai"]) assert.ok(view.includes(`: "${p}"`), p);
+  assert.match(view, /<h1>隔日沖（假錢）<\/h1>/);
+  const paper = readFileSync(new URL("../src/views/PaperView.vue", import.meta.url), "utf-8");
+  assert.ok(!paper.includes("overnight.js") && paper.includes('to="/overnight"'));
 });
 
 test("一天一列：不買、買不到、漏記、前一檔沒賣掉都說出來；晚賣的寫哪天賣", () => {
@@ -73,15 +152,6 @@ const cfg = (f) => JSON.parse(readFileSync(new URL(`../../config/${f}`, import.m
 const voted = { ...run, name: "隔日沖投票版", versus: { state: "running", days: 40, both: 30, same: 22, judge_on: "2028-01-04", vote: { avg_day: 0.002, return: 0.08, max_drawdown: -0.03 }, main: { avg_day: 0.001, return: 0.04, max_drawdown: -0.05 },
   main_curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.04 }] } };
 
-test("投票版：自己一列排在隔日沖後面、0050 前面；一版讀不到，另一版照常", () => {
-  const rows = accountRows([{ id: "half", started_on: "2026-11-02", capital: 1, equity: 1.1, return: 0.1 }, { id: "0050", benchmark: true, started_on: "2026-11-02", capital: 1, equity: 1, return: 0 }]);
-  const put = (a, b) => [O.overnightRow(a, 1), O.overnightRow(b, 1, O.VOTE)].filter(Boolean).reduce((r, x) => O.withOvernight(r, x), rows).map((a) => a.id);
-  assert.deepEqual(put(run, voted), ["half", O.ID, O.VOTE, "0050"]);
-  assert.deepEqual(put(null, voted), ["half", O.VOTE, "0050"]);
-  assert.deepEqual(put(run, null), ["half", O.ID, "0050"]);
-  assert.match(view, /api\.get\("\/overnight-vote"\)\.then\(.*\)\.catch\(\(\) => \{\}\)/);
-});
-
 test("投票版的走勢多一條同一段日子的隔日沖；比較只有這兩列，有結論才寫誰好", () => {
   assert.deepEqual(O.overnightSeries(voted, 1e6).map((x) => x.name), ["0050", "隔日沖", "隔日沖投票版"]);
   assert.deepEqual(O.versusRows(voted).map((x) => [x.name, x.return]), [["投票版", 0.08], ["隔日沖", 0.04]]);
@@ -97,24 +167,15 @@ test("投票版的規則：數字和登記的一樣，賺賠和成本跟隔日�
   for (const t of ["8 個電腦模型", `超過 ${(v.rule.min_pred * 100).toFixed(1)}%`, `滿 ${v.compare.months} 個月`, `滿 ${v.compare.min_days} 天`, `${v.compare.max_months} 個月`, "不會真的下單"]) assert.ok(part.includes(t), t);
 });
 
-test("捲到選中那個的 watch 放在它用到的東西後面：不然一打開頁面就先出錯", () => {
-  const at = view.indexOf("watch(() => pickedOver.value");
-  for (const x of ["const started =", "const main =", "const statusRows =", "const pickedOver ="]) assert.ok(view.indexOf(x) > 0 && view.indexOf(x) < at, x);
-});
-
 const day = { saved_at: "12:55", votes: 2, asks: 3, against: "漲太多", top3: [{ stock_id: "9901", name: "假", good: "好", bad: "壞" }], news: [] };
 const ai = { ...run, name: "隔日沖 AI 版", three: { state: "running", days: 40, both: 30, same: 12, judge_on: "2028-01-04", ai: { avg_day: 0.003, return: 0.1, max_drawdown: -0.02 }, vote: { avg_day: 0.002, return: 0.08, max_drawdown: -0.03 }, main: { avg_day: 0.001, return: 0.04, max_drawdown: -0.05 },
   main_curve: voted.versus.main_curve, vote_curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.08 }] } };
 
-test("AI 版：排在投票版後面，三版同一段日子一起比，走勢多兩條", () => {
-  const rows = accountRows([{ id: "0050", benchmark: true, started_on: "2026-11-02", capital: 1, equity: 1, return: 0 }]);
-  const got = [[run, O.ID], [voted, O.VOTE], [ai, O.AI]].map(([o, id]) => O.overnightRow(o, 1, id)).reduce((r, x) => O.withOvernight(r, x), rows).map((a) => a.id);
-  assert.deepEqual(got, [...O.IDS, "0050"]);
+test("AI 版：三版同一段日子一起比，走勢多兩條", () => {
   assert.deepEqual(O.versusRows(ai).map((x) => [x.name, x.return]), [["AI 版", 0.1], ["投票版", 0.08], ["隔日沖", 0.04]]);
   assert.deepEqual(O.overnightSeries(ai, 1e6).map((x) => x.name), ["0050", "隔日沖", "投票版", "隔日沖 AI 版"]);
   assert.equal(O.versusText(ai), "");
   assert.match(O.versusText({ three: { state: "ai" } }), /AI 版比隔日沖好/);
-  assert.match(view, /api\.get\("\/overnight-ai"\)\.then\(.*\)\.catch\(\(\) => \{\}\)/);
 });
 
 test("AI 版每天寫得出理由：買哪檔、不買、今天剛決定、沒跑成都有；另外兩版不多字", () => {

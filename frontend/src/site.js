@@ -146,7 +146,7 @@ export function todayTodo({ ready = true, registerKind = null, paused = false, s
 // 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）
 export const ME_HOME = "/today";
 export const ME_TABS = [
-  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/holdings", "持倉"], ["/money", "資產"],
+  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/overnight", "隔日沖"], ["/holdings", "持倉"], ["/money", "資產"],
   ["/exposure", "部位分析"],
 ];
 // Claude 看的，不在選單裡（full.js；網址還在）
