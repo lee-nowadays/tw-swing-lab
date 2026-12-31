@@ -81,9 +81,30 @@ def test_rule_account_is_unchanged_by_the_new_accounts(site):
 def test_bad_download_never_replaces_good_prices(site):
     fill(site)
     good = db.get_kv(site, "us_mix_bars")
-    for bad in (frame(DAYS[300:]), frame()[lambda d: d["stock_id"] != "VT"], frame()[["stock_id", "date"]]):
-        fill(site, bad)
+    half = frame()
+    half.loc[(half["stock_id"] == "SPY") & (half["date"] < "2026-01-01"), ["open", "close"]] /= 2
+    blank = frame()
+    blank.loc[blank["stock_id"] == "VT", "open"] = float("nan")
+    for bad in (frame(DAYS[300:]), frame()[lambda d: d["stock_id"] != "VT"], frame()[["stock_id", "date"]], half, blank,
+                frame().assign(div=0.0), frame([d for d in DAYS if d != "2026-05-12"])):
+        assert "Yahoo" in fill(site, bad)
         assert db.get_kv(site, "us_mix_bars") == good
+    fill(site, frame(scale={"QQQ": 0.5}))  # 整段一起換比例＝分割，要換
+    assert db.get_kv(site, "us_mix_bars")["px"]["QQQ"]["c"][0] == pytest.approx(good["px"]["QQQ"]["c"][0] / 2, abs=1e-3)
+
+
+def test_a_dividend_yahoo_lost_is_filled_in_once():
+    b = us_paper.to_book(frame().assign(div=0.0), DAYS[-1])
+    assert b["divs"]["VT"] == {"2026-12-18": 1.1642}
+    x = frame().assign(div=0.0)
+    x.loc[(x["stock_id"] == "VT") & (x["date"] == "2026-12-17"), "div"] = 1.2
+    assert us_paper.to_book(x, DAYS[-1])["divs"]["VT"] == {"2026-12-17": 1.2}
+
+
+def test_a_missing_dividend_is_mentioned_in_the_log(site):
+    x = frame()
+    x.loc[(x["stock_id"] == "SPY") & (x["date"] > "2026-06-01") & (x["date"] < "2026-10-01"), "div"] = 0.0
+    assert "SPY 2026-08" in us_paper.step_mix(site, lambda: x, no_backup, DAYS[-1])
 
 
 def test_backup_only_adds_days_on_the_same_scale(site):
@@ -102,7 +123,7 @@ def test_days_line_up_when_one_side_misses_a_day(site):
     fill(site, frame([d for d in DAYS if d != "2026-08-12"]))
     v = us_paper.view(site)
     assert all(len(a["curve"]) == len(v["dates"]) for a in v["accounts"] if "curve" in a)
-    fill(site, frame(DAYS))
+    fill(site)
     assert len(us_paper.view(site)["dates"]) == len(v["dates"]) + 1
 
 

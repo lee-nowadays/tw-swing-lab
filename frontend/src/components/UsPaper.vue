@@ -62,7 +62,7 @@
       </form>
 
       <template v-if="acc.curve">
-        <template v-if="acc.orders.length">
+        <template v-if="acc.orders.length && !d.stale">
           <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
           <div class="card">
             <div v-for="(o, i) in acc.orders" :key="i" class="row"><div class="line"><span class="chip" :class="o.side">{{ SIDE[o.side] }}</span><RouterLink :to="`/us/stock/${o.sid}`" class="sid">{{ o.sid }}</RouterLink>
