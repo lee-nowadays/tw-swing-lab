@@ -35,6 +35,12 @@ def test_which_months_are_due():
     assert rf.due_months(date(2027, 1, 15), set())[0] == (2026, 12)
 
 
+@pytest.mark.parametrize("text", ["115/9", "115/09", " 115 / 9 "])
+def test_single_digit_month(text):
+    raw = sheet(2026, 9, 1000).replace(b"115/9", text.encode())
+    assert set(rf.parse_file(raw, 2026, 9)["date"]) == {"2026-10-01"}
+
+
 def test_only_missing_companies_are_added(e, capsys, monkeypatch):
     monkeypatch.setattr(rf, "MONTHS", 2)
     db.upsert(e, db.month_revenue, [{"stock_id": str(1000 + k), "date": "2026-11-01", "revenue_year": 2026, "revenue_month": 10,

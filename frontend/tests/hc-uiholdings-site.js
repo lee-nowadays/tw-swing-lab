@@ -18,7 +18,7 @@ function handle(m, p, b) {
   if (m === "DELETE" && p.startsWith("/trades/")) { const t = srv.trades.find((x) => x.id === id); srv.trades = srv.trades.filter((x) => x !== t); return { ok: true, pnl: t.pnl, restored: t.shares }; }
   if (/entries\/\d+$/.test(p)) {
     const eid = Number(p.split("/").at(-1));
-    if (m === "DELETE") srv.entries = srv.entries.filter((e) => e.id !== eid); else Object.assign(srv.entries.find((e) => e.id === eid), b);
+    if (m === "DELETE") srv.entries = srv.entries.filter((e) => e.id !== eid); else { const e = Object.assign(srv.entries.find((x) => x.id === eid), b); if (e.kind === "buy" && e.fee == null) e.fee = 99; } // 和真的網站一樣：沒給手續費就自己估
   }
   if (m === "POST" && /entries$/.test(p)) {
     if (!srv.entries.length) srv.entries.push({ id: 1, kind: "open", date: "2025-01-02", shares: srv.holdings[0].shares, price: srv.holdings[0].cost });

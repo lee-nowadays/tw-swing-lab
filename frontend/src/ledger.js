@@ -42,6 +42,10 @@ export function derive(entries) {
 
 // 「買了」填的是成交價：補上估的買進手續費，均價才和券商 App 的同一種（api.py with_buy_fee）。賣出就只扣賣出那邊的（sellCost）
 const withFee = (e, id, discount) => (e.kind !== "buy" || e.fee != null || isUs(id) || !e.shares || !e.price ? e : { ...e, fee: fee(e.shares * e.price, e.shares, discount) });
+const edited = (e, body, id, discount) => { // 股數或價錢變了，手續費才重估；只改日期的照原本存的（api.py edited）
+  const x = { ...e, fee: null, ...body };
+  return x.fee == null && x.shares === e.shares && x.price === e.price ? { ...x, fee: e.fee ?? null } : withFee(x, id, discount);
+};
 
 // ── 和分割的先後順序：和後端 web/split_order.py 同一套，說明看那邊；兩邊跑同一份例子（tests/fixtures/split-order-cases.json）──
 const md = (d) => d.replaceAll("-", "/"), KNOWN = ["match", "cost_adjust"];
@@ -103,7 +107,7 @@ export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
     const cost = withFee({ kind, shares, price }, act.stock_id, discount).fee;
     return { h: { shares, cost: cost == null ? price : round4(price + cost / shares), bought_on: date }, entries: [], dividends: 0 };
   }
-  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? withFee({ ...e, fee: null, ...act.body }, h.stock_id, discount) : e)), entries);
+  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? edited(e, act.body, h.stock_id, discount) : e)), entries);
   if (kind === "drop") return withRows(h, entries.filter((e) => e.id !== act.id), entries);
   if (kind === "sell") {
     need(shares <= h.shares, `最多只有 ${sharesText(h.shares)}`);

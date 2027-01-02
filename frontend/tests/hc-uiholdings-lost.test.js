@@ -29,7 +29,8 @@ test("改、刪一筆明細，存停損價，移出：回應丟掉時一樣先�
     srv.entries = [{ id: 1, kind: "open", date: "2026-10-01", shares: 2000, price: 110, fee: null, amount: null, note: null }, { id: 2, kind: "buy", date: "2026-12-01", shares: 1000, price: 200, fee: null, amount: null, note: null }]; };
   const body = { date: "2026-12-01", shares: 1500, price: 200, amount: null, fee: null, note: null };
   seed({ lost: /^PUT/ });
-  assert.equal((await sell.putEntry(1, 2, body)).entries[1].shares, 1500);
+  const put = (await sell.putEntry(1, 2, body)).entries[1];
+  assert.deepEqual([put.shares, put.fee], [1500, 99]); // 網站自己補了手續費，還是認得出存好了
   seed({ fail: /^PUT/ });
   await assert.rejects(sell.putEntry(1, 2, body), /後端沒回應/);
   seed({ lost: /^DELETE/ });

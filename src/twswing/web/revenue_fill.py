@@ -42,7 +42,10 @@ def due_months(today: date, have: set[str]) -> list[tuple[int, int]]:
 def parse_file(raw: bytes, y: int, m: int) -> pd.DataFrame:
     """一份檔案。欄位名稱和每天抓的公開資料一樣，只差年月寫成 115/10。不是這個月的、家數太少的當成沒抓到。"""
     rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
-    df = parse_revenue([{**x, "資料年月": str(x.get("資料年月") or "").replace("/", "").strip()} for x in rows])
+    def ym(x):  # 115/9、115/09 都認
+        a, _, b = str(x.get("資料年月") or "").strip().partition("/")
+        return f"{a.strip()}{b.strip():>02}"
+    df = parse_revenue([{**x, "資料年月": ym(x)} for x in rows])
     if len(df) < MIN_ROWS or set(zip(df["revenue_year"], df["revenue_month"])) != {(y, m)}:
         raise ValueError(f"檔案不是 {y}-{m:02d} 的月營收（{len(df)} 家）")
     return df.drop_duplicates("stock_id", keep="last")
