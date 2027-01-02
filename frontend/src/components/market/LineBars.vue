@@ -18,7 +18,7 @@
           </template>
         </g>
         <template v-else>
-          <path :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :stroke-width="s.sw || 2"
+          <path :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :opacity="near == null || near === si ? null : 0.2" :stroke-width="s.sw || 2"
             stroke-linejoin="round" :stroke-dasharray="s.dash || ''" />
           <!-- 前後都沒資料的單獨一天畫不出線，畫一個小點 -->
           <circle v-for="i in isolated(s.v)" :key="'p' + i" :cx="x(i)" :cy="y(s.v[i])" r="2.5" :style="{ fill: s.c }" />
@@ -27,14 +27,14 @@
       <template v-if="hover != null">
         <line :x1="x(hover)" :x2="x(hover)" :y1="m.t" :y2="m.t + ih" class="cross" />
         <template v-for="(s, si) in series" :key="'d' + si">
-          <circle v-if="s.type !== 'bar' && s.v[hover] != null" :cx="x(hover)" :cy="y(s.v[hover])" r="4"
+          <circle v-if="s.type !== 'bar' && s.v[hover] != null && (near == null || near === si)" :cx="x(hover)" :cy="y(s.v[hover])" r="4"
             :style="{ fill: s.c }" class="dot" />
         </template>
       </template>
     </svg>
     <div v-if="hover != null" class="tip" :style="tipStyle">
       <b>{{ dates[hover] }}</b>
-      <div v-for="(s, si) in series" :key="si">{{ s.n }}：<b>{{ tfmt ? tfmt(s.v[hover], s) : N(s.v[hover], 1) }}</b></div>
+      <div v-for="(s, si) in told" :key="si"><i v-if="pick" :style="{ background: s.c }" />{{ s.n }}：<b>{{ tfmt ? tfmt(s.v[hover], s) : N(s.v[hover], 1) }}</b></div>
       <div v-if="extra">{{ extra(hover) }}</div>
     </div>
   </div>
@@ -45,7 +45,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { N, md } from "./fmt.js";
 import { isTouch, useTapAway } from "./tap.js";
-import { axisTicks } from "./ticks.js";
+import { axisTicks, closest, growth, growthTicks } from "./ticks.js";
 
 const props = defineProps({
   dates: { type: Array, required: true },
@@ -56,12 +56,16 @@ const props = defineProps({
   refs: { type: Array, default: () => [] },
   join: Boolean, // 中間沒資料的日子直接連過去（不是每天都有的紀錄），滑過去只停在有資料的那幾天
   shadeTo: Number, // 這一天以前塗灰（資料不完整）
+  log: Boolean, // v 是賺賠 %，用倍數刻度：一樣的距離是一樣的倍數，很久以前的大跌才看得到
+  pick: Boolean, // 線太多時：點到哪裡只亮最近的那一條，數字只寫它和 base 那條（series 的 base: true）
   yfmt: Function, tfmt: Function, extra: Function, xfmt: Function,
 });
 const box = ref(null);
 const W = ref(600);
 const m = { l: 46, r: 10, t: 8, b: 22 };
 const hover = ref(null);
+const near = ref(null);
+const told = computed(() => (near.value == null ? props.series : props.series.filter((s, i) => i === near.value || s.base)));
 const tipStyle = ref({});
 let ro;
 onMounted(() => {
@@ -73,9 +77,10 @@ onUnmounted(() => ro && ro.disconnect());
 const n = computed(() => props.dates.length);
 const iw = computed(() => W.value - m.l - m.r);
 const ih = computed(() => props.height - m.t - m.b);
+const scale = (v) => (props.log ? growth(v) : v);
 const range = computed(() => {
   let lo = Infinity, hi = -Infinity;
-  for (const s of props.series) for (const v of s.v) if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  for (const s of props.series) for (const x of s.v) if (x != null) { const v = scale(x); lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
   if (props.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   const pad = (hi - lo || 1) * 0.05;
@@ -83,10 +88,10 @@ const range = computed(() => {
 });
 const span = computed(() => range.value[1] - range.value[0]);
 const x = (i) => m.l + (n.value <= 1 ? iw.value / 2 : (i * iw.value) / (n.value - 1));
-const y = (v) => m.t + ih.value - ((v - range.value[0]) / (span.value || 1)) * ih.value;
+const y = (v) => m.t + ih.value - ((scale(v) - range.value[0]) / (span.value || 1)) * ih.value;
 const bw = computed(() => Math.max(1, iw.value / Math.max(1, n.value) - 1.5));
 const shadeX = computed(() => (props.shadeTo > 0 ? x(props.shadeTo) : 0));
-const axis = computed(() => axisTicks(...range.value));
+const axis = computed(() => (props.log ? growthTicks : axisTicks)(...range.value));
 // 日期刻度：第一個和跨年的那一個加上年份（使用者 12/23：一年的圖頭尾都是 12/x，分不出哪一年）
 const tickText = (k) => {
   const d = String(props.dates[xTicks.value[k]] || "");
@@ -116,10 +121,15 @@ function move(e) {
   hover.value = Math.max(0, Math.min(n.value - 1, Math.round(((px - m.l) / iw.value) * (n.value - 1))));
   if (props.join) hover.value = nearest(props.series[0].v, hover.value);
   const left = e.clientX - r.left, right = left > r.width / 2;
+  if (props.pick) {
+    near.value = closest(props.series.map((s) => (s.v[hover.value] == null ? null : y(s.v[hover.value]))), ((e.clientY - r.top) * props.height) / r.height);
+    tipStyle.value = { [right ? "left" : "right"]: W.value < 440 ? 0 : `${right ? m.l : 0}px`, top: 0 }; // 放在手指的另一邊，窄螢幕也不會切掉
+    return;
+  }
   tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
 }
 const nearest = (v, i) => { for (let k = 0; k < v.length; k++) { if (v[i - k] != null) return i - k; if (v[i + k] != null) return i + k; } return null; };
-const leave = () => (hover.value = null);
+const leave = () => { hover.value = near.value = null; };
 useTapAway(box, leave);
 </script>
 
@@ -130,6 +140,7 @@ text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; 
 .grid { stroke: var(--line); stroke-dasharray: 2 3; }
 .grid.zero { stroke-dasharray: none; }
 .ref { stroke: var(--muted); stroke-width: 1; }
+.tip i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .cross { stroke: var(--muted); }
 .dot { stroke: var(--card); stroke-width: 2; }
 .shade { fill: var(--card-2); }

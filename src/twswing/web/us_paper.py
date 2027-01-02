@@ -27,13 +27,13 @@ from twswing.web.trading_calendar import expected_us_day
 
 CONFIG, BARS, DIVIDENDS, MIX_BARS = "us_paper", "us_paper_bars", "us_dividends", "us_mix_bars"
 CAPITAL, MIN_CAPITAL, MAX_CAPITAL = 30_000, 5_000, 10_000_000
-START = "2026-01-02"      # 沒選過開始日時，和台股模擬帳戶同一天
 SIDS = ("VT", "SPY", "QQQ", "VIG")
 SINCE = "2007-06-01"      # VT 2008-06 上市；多抓一年，那時候 QQQ 才算得出 200 日線
 FIRST = "2008-07-01"      # VT 剛上市那兩天的開盤價比前一天收盤高 4%，SPY 沒動，不能當買進價
 # Yahoo 漏掉的配息（另外兩個網站都有）。Yahoo 補上就用 Yahoo 的
 LOST = {"VT": {"2026-12-18": 1.1642}, "QQQ": {"2020-09-21": 0.3882}}
 POINTS = 400              # 走勢圖最多幾個點
+LONG = 2                  # 滿幾年就多給「一年平均」
 # 只放股票，不放債券、黃金、固定的現金（使用者 12/31）。VIG＝連續十年以上加股息的美國公司，三百多檔。
 # 2008/7 到 2026/12：VT、SPY、QQQ 怎麼配（一成一格 66 種）從高點都最多跌 46～50%，差不多；加上 DIA、VYM、VIG 比過 861 種，全買 VIG 跌最少（40.9%）。
 # VYM 近 5 年跌得更少，但 2008 那次跌 48%；低波動的 USMV、SPLV 2011 年才有，沒經過 2008，不放
@@ -220,12 +220,25 @@ def same_days(rows: list[dict], mix: dict) -> tuple[list[dict], dict]:
         "days": days, "divs": mix["divs"], "px": {t: {k: [v[i] for i in keep] for k, v in p.items()} for t, p in mix["px"].items()}}
 
 
-def settings(engine, mix: dict, last: str) -> dict:
-    """選過開始日就照他選的；沒選過從 START 開始。"""
+def spans(days: list[str]) -> list[dict]:
+    """畫面上選期間的按鈕。開始日是固定的，不會每天跟著跑；從前一年最後一個交易日收盤算起，才是整年的賺賠。
+    新的一年滿三個月才換過去（一月只有幾天，每一種都差不多是 0）。"""
+    y = int(days[-1][:4]) - (days[-1][5:] < "04-01")
+    out = [{"id": "all", "name": f"{days[0][:4]} 年起", "start_on": days[0]}]
+    for key, first in (("five", y - 4), ("year", y)):
+        before = [d for d in days if d < f"{first}-01-01"]
+        if before:
+            out.append({"id": key, "name": f"{first} 年起", "start_on": before[-1]})
+    return out
+
+
+def settings(engine, mix: dict, last: str, picks: list[dict], span: str | None) -> dict:
+    """看哪一段：按鈕選的只是看，不存。沒按就照他存的開始日；沒存過看最近這一年。"""
     cfg = {"capital": CAPITAL, "start_on": last, **(db.get_kv(engine, CONFIG, None) or {})}
-    if mix and not cfg.get("requested_at"):
-        cfg["start_on"] = min(max(START, mix["days"][0]), last)
-    return cfg
+    hit = next((p for p in picks if p["id"] == span), None)
+    if not hit and mix and not cfg.get("requested_at"):
+        hit = picks[-1]
+    return {**cfg, "start_on": hit["start_on"]} if hit else cfg
 
 
 def thin(n: int) -> list[int]:
@@ -234,7 +247,7 @@ def thin(n: int) -> list[int]:
     return sorted({*range(0, n, gap), n - 1})
 
 
-def view(engine) -> dict | None:
+def view(engine, span: str | None = None) -> dict | None:
     book, mix = db.get_kv(engine, BARS, None), db.get_kv(engine, MIX_BARS, None)
     if not book or not book["rows"]:
         return None
@@ -243,7 +256,8 @@ def view(engine) -> dict | None:
         rows, divs = rule_rows(rows, divs, mix)
         rows, mix = same_days(rows, mix)  # 兩份停在不同天、中間少一天時，只比兩邊都有的日子
     last = rows[-1]["d"]
-    cfg, following, want = settings(engine, mix, last), next_session(last), expected_us_day()
+    picks = spans([r["d"] for r in rows])
+    cfg, following, want = settings(engine, mix, last, picks, span), next_session(last), expected_us_day()
     runs = []
     for key, name, weights in FIXED if mix else ():
         if set(weights) - set(mix["px"]):  # 剛換標的、還沒重抓：先少這幾種
@@ -257,11 +271,13 @@ def view(engine) -> dict | None:
     ran = next((r for *_, r in runs if r), None)
     days = [r["d"] for r in rows if ran and r["d"] >= ran["started_on"]]
     pick = thin(len(days)) if days else []
+    years = (date.fromisoformat(days[-1]) - date.fromisoformat(days[0])).days / 365.25 if days else 0
     accounts = [{"id": key, "name": name, "weights": weights, **({} if not r else {
         **{k: v for k, v in r.items() if k != "curve"}, "vs": base and r["return"] - base["return"],
+        "annual": (1 + r["return"]) ** (1 / years) - 1 if years >= LONG else None,
         "curve": [round(r["curve"][i] / r["capital"] - 1, 5) for i in pick]})} for key, name, weights, r in runs]
     return {"config": {**cfg, "earliest_start": rows[0]["d"]}, "data_date": last, "next_session": following, "stale": last < want, "expected": want,
-            "dates": [days[i] for i in pick], "accounts": accounts,
+            "spans": picks, "dates": [days[i] for i in pick], "accounts": accounts,
             "costs": {"fee_rate": sim.FEE_RATE, "fee_min": sim.FEE_MIN, "slippage": sim.SLIPPAGE, "dividend_tax": sim.DIVIDEND_TAX, "drift": us_mix.DRIFT}}
 
 

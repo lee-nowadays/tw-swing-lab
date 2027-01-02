@@ -1562,9 +1562,10 @@ class UsPaperIn(BaseModel):
 
 
 @app.get("/api/us/paper", dependencies=[Depends(check_key)])
-def us_paper_read():
-    """美股模擬帳戶：幾種買大盤的比例、照 QQQ 200 日線規則，並排比。假錢，和台股的模擬帳戶分開。"""
-    return ready(us_paper.view(engine()), "美股模擬帳戶")
+def us_paper_read(span: str | None = None):
+    """美股模擬帳戶：幾種買大盤的比例、照 QQQ 200 日線規則，並排比。假錢，和台股的模擬帳戶分開。
+    span＝看哪一段（all／five／year），只是看，不改存著的開始日。"""
+    return ready(us_paper.view(engine(), span), "美股模擬帳戶")
 
 
 @app.put("/api/us/paper", dependencies=[Depends(check_key)])

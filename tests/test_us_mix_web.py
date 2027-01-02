@@ -49,11 +49,40 @@ def test_accounts_start_from_january_when_nobody_picked_a_day(site):
     fill(site)
     v = us_paper.view(site)
     a = by(v)
-    assert list(a) == ["vt", "spy", "qqq", "vig", "vt_qqq", "spy_qqq", "spy_qqq_half", "vig_qqq", "rule"] and v["config"]["start_on"] == "2026-01-02"
+    assert list(a) == ["vt", "spy", "qqq", "vig", "vt_qqq", "spy_qqq", "spy_qqq_half", "vig_qqq", "rule"] and v["config"]["start_on"] == "2025-12-31"
     assert db.get_kv(site, "us_paper")["start_on"] == DAYS[-1]  # 存著的設定沒被改掉，退回舊版就跟原來一樣
     assert a["spy"]["vs"] == 0 and {p["sid"] for p in a["vig_qqq"]["positions"]} == {"VIG", "QQQ"}
     assert all(len(x["curve"]) == len(v["dates"]) for x in v["accounts"] if "curve" in x) and v["dates"][-1] == DAYS[-1]
-    assert a["rule"]["started_on"] == "2026-01-02"  # 網站存的只從 6 月開始，前面用長的那份補
+    assert a["rule"]["started_on"] == "2025-12-31"  # 網站存的只從 6 月開始，前面用長的那份補
+
+
+def test_spans_start_at_a_year_end_and_change_in_april():
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2008-07-01", "2027-06-30") if nyse_open(d.strftime("%Y-%m-%d"))]
+    at = lambda last: [(s["name"], s["start_on"]) for s in us_paper.spans([d for d in days if d <= last])]  # noqa: E731
+    now = [("2008 年起", "2008-07-01"), ("2022 年起", "2021-12-31"), ("2026 年起", "2025-12-31")]
+    assert at("2026-12-31") == at("2027-01-04") == at("2027-03-31") == now  # 隔天、剛換年都不會跑掉
+    assert at("2027-04-01") == [now[0], ("2023 年起", "2022-12-30"), ("2027 年起", "2026-12-31")]  # 12/31 是週六就用前一個交易日
+    assert us_paper.spans(["2026-06-01", "2026-06-02"]) == [{"id": "all", "name": "2026 年起", "start_on": "2026-06-01"}]
+
+
+def test_looking_at_a_span_changes_nothing_that_is_saved(site):
+    fill(site)
+    us_paper.set_config(site, 50_000, "2026-03-02")
+    saved = db.get_kv(site, "us_paper")
+    v = us_paper.view(site, "all")
+    assert {(a["started_on"], a["capital"]) for a in v["accounts"]} == {(v["config"]["earliest_start"], 50_000)} and db.get_kv(site, "us_paper") == saved
+    for span in (None, "set", "亂寫"):
+        assert us_paper.view(site, span)["config"]["start_on"] == "2026-03-02"
+
+
+def test_annual_return_only_after_two_years(site):
+    fill(site)
+    assert all(a["annual"] is None for a in us_paper.view(site, "all")["accounts"])
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(us_paper, "LONG", 1)
+        a = by(us_paper.view(site, "all"))["spy"]
+    years = (pd.Timestamp(a["date"]) - pd.Timestamp(a["started_on"])).days / 365.25
+    assert (1 + a["annual"]) ** years == pytest.approx(1 + a["return"])
 
 
 def test_picked_day_and_capital_apply_to_every_account(site):
