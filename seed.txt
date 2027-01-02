@@ -1,0 +1,49 @@
+             n           a           b   d
+stock_id                                  
+QQQ       4928  2007-06-01  2026-12-31  82
+SPY       4928  2007-06-01  2026-12-31  79
+VIG       4928  2007-06-01  2026-12-31  79
+VT        4658  2008-06-26  2026-12-31  61
+換版後、還沒重抓： ['全買全球 VT', '全買美國 SPY', '全買科技 QQQ', '全買股息成長 VIG', 'VT 七成＋QQQ 三成', 'SPY 七成＋QQQ 三成', 'SPY 五成＋QQQ 五成', 'VIG 七成＋QQQ 三成', 'QQQ 照 200 日線']
+大盤配法：4655 天，2008-07-01 到 2026-12-31
+今年 0.02 秒 40257 bytes 2026-12-31 False
+  vt        +4.70% vs   -1.09% mdd -12.26% fee 75 deals 1 {'VT': 209} cash 440 []
+  spy       +5.78% vs   +0.00% mdd -11.43% fee 74 deals 1 {'SPY': 43} cash 629 []
+  qqq       +7.00% vs   +1.22% mdd -19.76% fee 74 deals 1 {'QQQ': 48} cash 300 []
+  vig       +9.91% vs   +4.12% mdd  -7.99% fee 75 deals 1 {'VIG': 135} cash 444 []
+  vt_qqq    +5.35% vs   -0.44% mdd -14.00% fee 74 deals 2 {'VT': 147, 'QQQ': 14} cash 547 []
+  spy_qqq   +6.08% vs   +0.29% mdd -13.78% fee 73 deals 2 {'SPY': 30, 'QQQ': 14} cash 846 []
+  spy_qqq_half   +6.33% vs   +0.54% mdd -15.57% fee 73 deals 2 {'SPY': 21, 'QQQ': 24} cash 806 [{'side': 'buy', 'sid': 'SPY', 'shares': 1}]
+  vig_qqq   +9.02% vs   +3.23% mdd  -8.24% fee 74 deals 2 {'VIG': 95, 'QQQ': 14} cash 539 []
+  rule      -0.68% vs   -6.46% mdd -16.08% fee 442 deals 6 {} cash 29797 []
+5年 0.05 秒 78399 bytes 2026-12-31 False
+  vt       +45.86% vs  -11.73% mdd -26.33% fee 105 deals 3 {'VT': 291} cash 637 []
+  spy      +57.59% vs   +0.00% mdd -24.35% fee 104 deals 3 {'SPY': 64} cash 977 [{'side': 'buy', 'sid': 'SPY', 'shares': 1}]
+  qqq      +68.21% vs  +10.63% mdd -34.50% fee 89 deals 2 {'QQQ': 75} cash 775 []
+  vig      +48.14% vs   -9.44% mdd -20.61% fee 105 deals 3 {'VIG': 182} cash 590 []
+  vt_qqq   +53.31% vs   -4.28% mdd -28.75% fee 195 deals 10 {'VT': 213, 'QQQ': 21} cash 517 []
+  spy_qqq  +61.10% vs   +3.51% mdd -27.38% fee 134 deals 6 {'SPY': 45, 'QQQ': 22} cash 1201 [{'side': 'sell', 'sid': 'QQQ', 'shares': 1}, {'side': 'buy', 'sid': 'SPY', 'shares': 1}]
+  spy_qqq_half  +63.48% vs   +5.89% mdd -29.29% fee 149 deals 7 {'SPY': 33, 'QQQ': 37} cash 657 []
+  vig_qqq  +55.79% vs   -1.80% mdd -24.37% fee 194 deals 10 {'VIG': 135, 'QQQ': 20} cash 957 [{'side': 'buy', 'sid': 'QQQ', 'shares': 1}]
+  rule     +74.79% vs  +17.20% mdd -16.22% fee 1070 deals 10 {} cash 52436 []
+10年 0.1 秒 122298 bytes 2026-12-31 False
+  vt      +175.78% vs  -76.79% mdd -33.75% fee 135 deals 5 {'VT': 545} cash 1976 [{'side': 'buy', 'sid': 'VT', 'shares': 13}]
+  spy     +252.57% vs   +0.00% mdd -33.34% fee 134 deals 5 {'SPY': 145} cash 876 []
+  qqq     +472.95% vs +220.38% mdd -34.71% fee 90 deals 2 {'QQQ': 256} cash 2279 []
+  vig     +215.89% vs  -36.68% mdd -31.33% fee 135 deals 5 {'VIG': 385} cash 2001 [{'side': 'buy', 'sid': 'VIG', 'shares': 8}]
+  vt_qqq  +249.33% vs   -3.24% mdd -32.19% fee 315 deals 18 {'VT': 482, 'QQQ': 47} cash 2238 [{'side': 'buy', 'sid': 'VT', 'shares': 13}]
+  spy_qqq +314.10% vs  +61.53% mdd -31.82% fee 255 deals 14 {'SPY': 116, 'QQQ': 57} cash 2549 [{'side': 'sell', 'sid': 'QQQ', 'shares': 1}, {'side': 'buy', 'sid': 'SPY', 'shares': 4}]
+  spy_qqq_half +357.19% vs +104.62% mdd -30.78% fee 254 deals 14 {'SPY': 90, 'QQQ': 105} cash 2484 [{'side': 'sell', 'sid': 'QQQ', 'shares': 2}, {'side': 'buy', 'sid': 'SPY', 'shares': 4}]
+  vig_qqq +286.95% vs  +34.38% mdd -30.46% fee 285 deals 16 {'VIG': 336, 'QQQ': 51} cash 1336 []
+  rule    +356.88% vs +104.31% mdd -24.20% fee 3933 deals 22 {} cash 137064 []
+2008 0.17 秒 195472 bytes 2026-12-31 False
+  vt      +284.55% vs -301.45% mdd -50.34% fee 195 deals 9 {'VT': 760} cash 2749 [{'side': 'buy', 'sid': 'VT', 'shares': 18}]
+  spy     +586.00% vs   +0.00% mdd -47.09% fee 195 deals 9 {'SPY': 282} cash 1799 []
+  qqq     +1459.00% vs +873.00% mdd -46.92% fee 120 deals 4 {'QQQ': 697} cash 5925 []
+  vig     +502.73% vs  -83.28% mdd -40.89% fee 195 deals 9 {'VIG': 734} cash 3961 [{'side': 'buy', 'sid': 'VIG', 'shares': 16}]
+  vt_qqq  +500.12% vs  -85.89% mdd -48.44% fee 498 deals 30 {'VT': 829, 'QQQ': 81} cash 3530 []
+  spy_qqq +800.42% vs +214.42% mdd -46.84% fee 449 deals 26 {'SPY': 252, 'QQQ': 125} cash 5012 [{'side': 'sell', 'sid': 'QQQ', 'shares': 3}, {'side': 'buy', 'sid': 'SPY', 'shares': 9}]
+  spy_qqq_half +966.63% vs +380.62% mdd -46.57% fee 444 deals 24 {'SPY': 211, 'QQQ': 245} cash 5031 [{'side': 'sell', 'sid': 'QQQ', 'shares': 4}, {'side': 'buy', 'sid': 'SPY', 'shares': 10}]
+  vig_qqq +739.51% vs +153.50% mdd -42.35% fee 533 deals 30 {'VIG': 730, 'QQQ': 111} cash 2418 []
+  rule    +688.73% vs +102.73% mdd -24.63% fee 9860 deals 54 {} cash 236620 []
+mix kv 401295
