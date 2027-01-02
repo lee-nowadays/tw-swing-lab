@@ -30,7 +30,8 @@ async function page() {
 
 const LOOK = `(() => { const w = document.documentElement.clientWidth, over = [], seen = (e) => e.getClientRects().length;
   for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(); if (!seen(e) || !r.width) continue; if (r.right > w + 1 || r.left < -1) over.push(e.tagName + '.' + e.className + ' ' + Math.round(r.left) + '~' + Math.round(r.right)); }
-  return { sw: document.documentElement.scrollWidth, w, over: over.slice(0, 6), rows: [...document.querySelectorAll('.stbl tr')].map((r) => [...r.children].map((c) => c.innerText.trim().replace(/\\s+/g, ' '))), warn: [...document.querySelectorAll('.warn,.error')].filter(seen).map((e) => e.innerText.slice(0, 80)) }; })()`;
+  const t = document.querySelector('.stbl'), c = t?.closest('.card'); const cut = t && c ? Math.round(t.getBoundingClientRect().right - (c.getBoundingClientRect().right - parseFloat(getComputedStyle(c).paddingRight))) : null;
+  return { cut, sw: document.documentElement.scrollWidth, w, over: over.slice(0, 6), rows: [...document.querySelectorAll('.stbl tr')].map((r) => [...r.children].map((c) => c.innerText.trim().replace(/\\s+/g, ' '))), warn: [...document.querySelectorAll('.warn,.error')].filter(seen).map((e) => e.innerText.slice(0, 80)) }; })()`;
 const tap = (x) => `(() => { const e = ${x}; if (!e) throw new Error('找不到'); e.click(); })()`;
 const rep = {};
 async function snap(P, name, w, h, mobile, tall = true) {
@@ -57,12 +58,15 @@ const VW = [[390, 844, true], [320, 640, true], [1280, 860, false]];
 const row = (n) => tap(`[...document.querySelectorAll('.stbl tbody tr')].find((r) => r.innerText.includes('${n}'))`);
 for (const [w, h, m] of VW) {
   if (w !== 320) await (await visit("改前", 8301, w, h, m)).close();
-  const P = await visit("改後-1今年", 8302, w, h, m);
-  await P.ev(tap("[...document.querySelectorAll('.quick button')].at(-1)")); await zz(2500); await snap(P, `${w}-改後-5從2008`, w, h, m);
-  await P.ev(row("VIG 七成")); await zz(700); await snap(P, `${w}-改後-6點開一種`, w, h, m, false); await P.ev(tap("document.querySelector('.sheet header button')")); await zz(300);
-  await P.ev(tap("[...document.querySelectorAll('.quick button')][1]")); await zz(2500); await snap(P, `${w}-改後-7近5年`, w, h, m);
-  await P.ev(tap("[...document.querySelectorAll('.top button')].at(-1)")); await zz(600); await snap(P, `${w}-改後-8改設定`, w, h, m); await P.close();
-  if (w === 390) await (await visit("改後-9全部", 8302, w, h, m, "?all=1")).close();
+  const P = await visit("改後-1從2008", 8302, w, h, m);
+  const touch = async (fx, fy) => { const b = await P.ev("(() => { const e = document.querySelector('.cmp .lb svg'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; })()"); const x = b[0] + b[2] * fx, y = b[1] + b[3] * fy;
+    if (m) { await P.cmd("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await P.cmd("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); } else await P.cmd("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }); await zz(400); };
+  await touch(0.45, 0.5); await snap(P, `${w}-改後-2點圖中間`, w, h, m, false); await touch(0.9, 0.25); await snap(P, `${w}-改後-3點圖右上`, w, h, m, false);
+  await P.ev("window.scrollTo(0, 0)"); await P.ev("document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))");
+  await P.ev(row("VIG 七成")); await zz(900); await snap(P, `${w}-改後-4點開一種`, w, h, m, false); await P.ev(tap("document.querySelector('.sheet header button')")); await zz(300);
+  await P.ev(tap("[...document.querySelectorAll('.quick button')][1]")); await zz(2500); await snap(P, `${w}-改後-5從2022`, w, h, m);
+  await P.ev(tap("[...document.querySelectorAll('.quick button')][2]")); await zz(2500); await snap(P, `${w}-改後-6從2026`, w, h, m);
+  await P.ev(tap("document.querySelector('.top button')")); await zz(600); await snap(P, `${w}-改後-7改設定`, w, h, m); rep[`${w}-存著的`] = await fetch("http://127.0.0.1:8102/api/us/paper").then((r) => r.json()).then((x) => x.config); await P.close();
   await put("", { capital: 30000, start_on: "2026-01-02" });
 }
 fs.writeFileSync(`${OUT}/report.json`, JSON.stringify(rep, null, 1)); ch.kill(); process.exit(0);
