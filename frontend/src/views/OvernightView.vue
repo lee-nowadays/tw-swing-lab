@@ -64,12 +64,13 @@
           </component>
           <div v-for="x in bases" :key="x.since" class="cell"><span class="nm" :style="{ '--ink': INK.base }">{{ x.name }}</span><span class="num big" :class="sign(x.ret, 2)">{{ pct(x.ret, 2) }}</span></div>
         </div>
-        <LineChart v-if="series.length" :series="series" :height="wide ? 220 : 150" percent />
+        <!-- 只有三、四天時每天畫一個點（join），不然看不出有幾天 -->
+        <LineBars v-if="series.length" :dates="chart.dates" :series="chart.series" :height="side ? 320 : 160" zero :join="chart.dates.length <= 5" :yfmt="axisPct" :tfmt="(v) => pct(v / 100, 2)" />
       </div>
     </div>
 
     <Sheet v-if="picked" :title="`${picked.name}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="open = ''">
-      <OvernightDetail :key="open" :o="picked.o" :row="picked.row" :capital="capital" />
+      <OvernightDetail :key="open" :o="picked.o" :row="picked.row" />
     </Sheet>
   </div>
 </template>
@@ -79,8 +80,8 @@ import { NButton } from "naive-ui";
 import { computed, h, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { api, pct, price, sign } from "../api.js";
-import LineChart from "../components/LineChart.vue";
 import Loading from "../components/Loading.vue";
+import LineBars from "../components/market/LineBars.vue";
 import MeTabs from "../components/MeTabs.vue";
 import OnlyTw from "../components/OnlyTw.vue";
 import OvernightDetail from "../components/OvernightDetail.vue";
@@ -88,10 +89,11 @@ import "../components/holdings/holdings.css";
 import Sheet from "../components/holdings/Sheet.vue";
 import { market } from "../market.js";
 import { useWide } from "../media.js";
-import { AI, baseRows, boardDays, boardSeries, boughtOn, ID, INK, lastBooked, overnightRow, soldOn, stepDay, tooLate, totalOn, VERSIONS, VOTE, waitingText } from "../overnight.js";
+import { toLines } from "../paper.js";
+import { AI, axisPct, baseRows, boardDays, boardSeries, boughtOn, ID, INK, lastBooked, overnightRow, soldOn, stepDay, tooLate, totalOn, VERSIONS, VOTE, waitingText } from "../overnight.js";
 
 const PATH = { [ID]: "/overnight", [VOTE]: "/overnight-vote", [AI]: "/overnight-ai" };
-const wide = useWide(), now = Date.now();
+const wide = useWide(), side = useWide("(min-width: 900px)"), now = Date.now();
 const loading = ref(true), got = ref({}), capital = ref(1e6), holidays = ref(null); // 休市日還沒讀到就不說「還沒更新」，免得休市那天亂催
 const pick = ref(""), open = ref("");
 
@@ -108,6 +110,7 @@ const upto = computed(() => (day.value < last.value ? day.value : last.value)); 
 const rows = computed(() => list.value.map((x) => ({ ...x, s: soldOn(x.o, day.value, prev.value, x.id), b: boughtOn(x.o, day.value, x.id, late.value), t: totalOn(x.o, upto.value) })));
 const bases = computed(() => baseRows(rows.value.map((x) => x.t)));
 const series = computed(() => boardSeries(list.value, upto.value));
+const chart = computed(() => toLines(series.value));
 const waiting = computed(() => holidays.value && waitingText(os.value, now, holidays.value));
 const picked = computed(() => { const o = open.value && got.value[open.value]; return o ? { o, name: open.value === ID ? "隔日沖原版" : o.name, row: overnightRow(o, capital.value, open.value) } : null; });
 
@@ -132,14 +135,14 @@ onMounted(() => {
 .head.head { display: flex; align-items: center !important; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 0 4px; }
 .head.head h1 { font-size: var(--fs-h1); margin: 0; white-space: nowrap; }
 .day { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.day button { width: 40px; height: 40px; padding: 0; font-size: var(--fs-h1); line-height: 1; }
+.day button { width: 44px; height: 44px; padding: 0; font-size: var(--fs-h1); line-height: 1; }
 .day button:disabled { opacity: 0.3; cursor: default; }
 .next { margin: 0 4px 8px; color: var(--muted); font-size: var(--fs-small); }
 .next.warn { color: var(--warn); }
-.three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; max-width: 760px; }
+.three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
 .three .card { margin: 0; padding: 4px 14px; }
 table { font-size: var(--fs-body); }
-th, td { padding: 9px 4px; vertical-align: top; }
+th, td { padding: 11px 4px; vertical-align: top; }
 th { font-size: var(--fs-small); }
 th:first-child { color: var(--text); font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
@@ -147,6 +150,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .c1 { width: 3.8em; } .c3 { width: 3.7em; } .c5 { width: 4.9em; }
 td:first-child { width: 3.8em; color: var(--muted); }
 .who { text-align: left; white-space: normal; }
+/* 股票連結的點按範圍是整列那麼高（44px），字和版面不變 */
+.who :deep(a) { position: relative; }
+.who :deep(a)::after { content: ""; position: absolute; inset: -12px -4px; }
 .who small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-small); line-height: 1.5; }
 .who :deep(.flag) { margin-left: 4px; padding: 1px 6px; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .off, .wait { color: var(--muted); font-weight: 400; }
@@ -165,5 +171,7 @@ button.cell .nm { color: var(--text); }
 .tag { padding: 1px 5px; }
 @media (max-width: 374px) { table { font-size: var(--fs-small); } th, td { padding-left: 2px; padding-right: 2px; } .head.head { flex-wrap: wrap; } .cells { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) { .head.head { justify-content: flex-start; gap: 20px; } }
-@media (min-width: 1200px) { .three { grid-template-columns: 1fr 1fr; max-width: 1100px; } .sum { grid-column: 1 / -1; } }
+/* 電腦版跟其他頁一樣寬：左邊兩張表（不拉寬，名稱和數字才不會離太遠）、右邊走勢圖，跟美股模擬帳戶同一種排法 */
+@media (min-width: 900px) { .three { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; } .sum { grid-column: 2; grid-row: 1 / 3; } }
+@media (min-width: 1200px) { .three { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); } }
 </style>

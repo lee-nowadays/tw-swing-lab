@@ -29,8 +29,34 @@ export function accountRows(accounts) {
     const base = benchReturn(a, bench);
     return { ...a,
       pnl: a.equity != null && a.capital ? a.equity - a.capital : null,
+      drop: maxDrop(a.curve, a.capital),
       vs: a.benchmark || a.return == null || base == null ? null : a.return - base };
   });
+}
+
+// 從高點最多跌：每天收盤的淨值和那天以前最高的比，跌最深的那次（和美股那頁 us_mix.worst 同一種算法，起點是本金）。
+// 不到兩天、或沒有數字就是 null；一路往上是 0
+export function maxDrop(curve, capital = 0) {
+  const v = (curve || []).map((p) => p.equity).filter((x) => x != null);
+  if (v.length < 2) return null;
+  let top = capital || 0, low = 0;
+  for (const x of v) {
+    top = Math.max(top, x);
+    if (top > 0) low = Math.min(low, x / top - 1);
+  }
+  return low;
+}
+
+// 帳戶名稱照意思切開，手機才會在（、＋、、的地方換行，不會斷在詞的中間
+export const nameParts = (name) => String(name || "").match(/[＋（]?[^＋（、]+、?|./g) || [];
+
+// 走勢圖（LineBars）要的樣子：幾條線對到同一組日期，哪天沒有那條線的數字就是 null
+export function toLines(series) {
+  const dates = [...new Set(series.flatMap((s) => s.data.map((p) => p.time)))].sort();
+  return { dates, series: series.map((s) => {
+    const at = new Map(s.data.map((p) => [p.time, p.value]));
+    return { n: s.name, c: s.color.startsWith("--") ? `var(${s.color})` : s.color, dash: s.dashed ? "4 3" : "", v: dates.map((d) => at.get(d) ?? null) };
+  }) };
 }
 
 const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;

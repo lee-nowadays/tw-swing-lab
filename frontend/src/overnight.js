@@ -16,9 +16,9 @@ export function overnightRow(o, capital, id = ID) {
     pnl: ret == null || !capital ? null : ret * capital, vs: ret == null || base == null ? null : ret - base, base: waiting ? null : base ?? null };
 }
 
-// 走勢線：同樣的本金從開始日畫起；少於兩天不畫。投票版多一條同一段日子的隔日沖，AI 版多兩版
-export function overnightSeries(o, capital) {
-  const line = (c) => (c || []).filter((p) => p.ret != null).map((p) => ({ time: p.date, value: capital * (1 + p.ret) }));
+// 走勢線（%）：從開始日畫起，跟圖上面那排數字同一種寫法；少於兩天不畫。投票版多一條同一段日子的隔日沖，AI 版多兩版
+export function overnightSeries(o) {
+  const line = (c) => (c || []).filter((p) => p.ret != null).map((p) => ({ time: p.date, value: p.ret * 100 }));
   const main = line(o?.main?.curve), hold = line(o?.hold0050?.curve), other = line((o?.versus || o?.three)?.main_curve), vote = line(o?.three?.vote_curve);
   if (main.length < 2) return [];
   return [...(hold.length > 1 ? [{ name: "0050", color: "--off", data: hold }] : []), ...(other.length > 1 ? [{ name: "隔日沖", color: "--warn", data: other }] : []), ...(vote.length > 1 ? [{ name: "投票版", color: "--third", data: vote }] : []), { name: o.name || "隔日沖", color: "--on", data: main }];
@@ -124,6 +124,9 @@ export function boardSeries(list, day) {
   const base = list.map((x) => x.o).filter(Boolean).sort((a, b) => ((a.start_on || "9") < (b.start_on || "9") ? -1 : 1))[0]; // 0050 從最早開始的那版算起
   return [{ name: "0050", color: INK.base, data: line(base?.hold0050?.curve) }, ...list.map(({ id, name, o }) => ({ name, color: INK[id], dashed: id === VOTE, data: line(o?.main?.curve) }))].filter((x) => x.data.length > 1);
 }
+
+// 圖左邊的刻度：+2.5%、0%、−5%
+export const axisPct = (v) => `${v > 0 ? "+" : ""}${String(+v.toFixed(2)).replace("-", "−")}%`;
 
 // 累計到那天：賺賠、同一段日子的 0050。day 用最新記好的那天為止
 export function totalOn(o, day) {

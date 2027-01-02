@@ -8,7 +8,7 @@
 
       <template v-if="series.length">
         <div class="keys"><span class="on">{{ row.name }}{{ row.return == null ? "" : ` ${pct(row.return, 2)}` }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
-        <LineChart :series="series" :height="200" money />
+        <LineBars :dates="chart.dates" :series="chart.series" :height="200" zero :join="chart.dates.length <= 5" :yfmt="axisPct" :tfmt="(v) => pct(v / 100, 2)" />
       </template>
 
       <table v-if="full.on && versus.length" class="cmp vs">
@@ -103,14 +103,15 @@
 <script setup>
 import { NButton } from "naive-ui";
 import { computed, ref } from "vue";
-import LineChart from "./LineChart.vue";
+import LineBars from "./market/LineBars.vue";
 import { pct, price, sign } from "../api.js";
 import { full } from "../full.js";
 import { shortDay } from "../dates.js";
-import { AI, compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE, votesText } from "../overnight.js";
+import { toLines } from "../paper.js";
+import { AI, axisPct, compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE, votesText } from "../overnight.js";
 
 // o＝/api/overnight、/api/overnight-vote 或 /api/overnight-ai；row＝狀態卡的那一列（overnightRow）
-const props = defineProps({ o: { type: Object, required: true }, row: { type: Object, required: true }, capital: { type: Number, default: 0 } });
+const props = defineProps({ o: { type: Object, required: true }, row: { type: Object, required: true } });
 const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "—");
 const nums = computed(() => {
   const m = props.o.main, up = (x) => ({ v: pct(x, 2), c: sign(x, 2) });
@@ -126,7 +127,7 @@ const nums = computed(() => {
 // 有結果了（過、沒過、已停、分不出來）：後端寫的那句放最前面
 const ended = computed(() => !!props.o.state_text && !["waiting", "running"].includes(props.o.state));
 const judge = computed(() => (props.o.judge_on && !ended.value ? `${shortDay(props.o.judge_on)} ` : "開始滿 12 個月"));
-const series = computed(() => overnightSeries(props.o, props.capital));
+const series = computed(() => overnightSeries(props.o)), chart = computed(() => toLines(series.value));
 const days = computed(() => overnightDays(props.o.rows, props.row.id === AI));
 const limit = ref(10);
 const shown = computed(() => days.value.slice(0, limit.value));
@@ -152,14 +153,18 @@ const vs = computed(() => props.o.versus || props.o.three);
 .log .who a { margin-right: 6px; }
 .log .off { color: var(--muted); }
 .log .off.warn { color: var(--warn); }
-.log td { vertical-align: top; }
-.log .has td { border-bottom: 0; padding-bottom: 2px; }
-.log .whyrow td { text-align: left; white-space: normal; padding-top: 0; color: var(--muted); font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; }
-.why summary { color: var(--text); }
+.log td { vertical-align: top; padding-top: 12px; padding-bottom: 12px; }
+/* 股票連結的點按範圍是整列那麼高（44px），版面不變 */
+.log .who a { position: relative; }
+.log .who a::after { content: ""; position: absolute; inset: -14px -4px; }
+.log .has td { border-bottom: 0; }
+.log .whyrow td { text-align: left; white-space: normal; padding-top: 0; padding-bottom: 14px; color: var(--muted); font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; }
+.why summary { color: var(--text); padding-top: 6px; }
+.why summary::after { inset: 0 0 -14px; } /* 不蓋到上面那檔股票的連結 */
 .why ul { margin: 4px 0 6px; padding-left: 18px; }
 .flag { white-space: nowrap; padding: 1px 6px; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .late { display: block; color: var(--muted); font-size: var(--fs-micro); }
-.more { margin-top: 10px; }
+.more { margin-top: 10px; min-height: 44px; }
 .cmp { margin-top: 22px; }
 .cmp.vs { margin-top: 14px; }
 .cmp td:first-child { white-space: normal; }
