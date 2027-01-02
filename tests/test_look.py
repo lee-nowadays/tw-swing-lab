@@ -119,7 +119,7 @@ def mine(tmp_path, monkeypatch):
     e.dispose()
 
 
-def test_sold(mine):
+def test_sold(mine, monkeypatch):
     e, c = mine
     t = {"shares": 10, "price": 5.0, "cost": 4.0, "bought_on": "2025-01-02", "fees": 1.0}
     with e.begin() as conn:
@@ -133,6 +133,11 @@ def test_sold(mine):
     assert [r["sold_on"] for r in x["recent"]] == ["2026-03-06", "2026-03-05", "2026-02-05", "2026-01-05"]
     x = get(since="2025-01-01", q="測試甲")
     assert x["count"] == 2 and x["台股（台幣）"]["pnl"] == 199.5 and "美股（美元）" not in x
+    for day, since in (("2026-01-02", "2025-01-01"), ("2026-03-31", "2025-01-01"), ("2026-04-01", "2026-01-01")):  # 剛過年：去年賣的也要看得到
+        monkeypatch.setattr(voice, "today", lambda d=day: d)
+        assert (get()["since"], get()["until"]) == (since, day)
+    assert get(since="2026-01-01", until="2026-01-31")["count"] == 1  # 自己說了期間就照說的
+    monkeypatch.setattr(voice, "today", lambda: "2026-06-30")
     assert get(since="2027-01-01")["detail"].startswith("開始的日期")
     assert c.get("/api/look/sold", params={"since": "昨天"}).status_code == 422
     with e.connect() as conn:

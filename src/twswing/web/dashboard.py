@@ -19,6 +19,7 @@ import pandas as pd
 
 from twswing.analysis.panel import build_panel
 from twswing.analysis.regime import compute_regime
+from twswing.data.adjust import adjustment_factors
 
 SERIES_DAYS = 250
 LIQUID_TURNOVER = 50_000_000
@@ -27,6 +28,7 @@ EQ_MIN_TURNOVER = 20_000_000
 EQ_PERIODS = (60, 120, 250)
 # 52 週新高：首頁家數和選股表「距 52 週高」同一個口徑：上市滿 250 個交易日，收盤（還原）≥ 近 250 天最高收盤
 H52_DAYS = 250
+LIMIT = 0.095  # 漲跌停：跳動單位的關係，實際落在 9.5%～10%
 REVENUE_COMPLETE = 0.95  # 最新月份家數不到上個月的 95% 算還沒收齊（和每日更新的 freshness 一樣）
 INDUSTRY_CSV = Path(__file__).resolve().parents[3] / "data" / "industry.csv"
 
@@ -52,6 +54,25 @@ def usual_turnover(TO: pd.DataFrame, C: pd.DataFrame) -> pd.Series:
     TO 沒資料的日子是 0，剛上市的會被還沒上市的那幾天拉低、變成假的爆量。停牌的日子照舊算 0。"""
     before = TO.where(C.notna().cumsum() > 0).iloc[-21:-1]
     return before.mean().where(before.notna().sum() >= 15)
+
+
+def no_dividend_close(raw: pd.DataFrame, actions: pd.DataFrame | None) -> pd.DataFrame:
+    """只還原分割、減資，不還原除息的收盤價：要跟加權指數（價格指數，不含股息）比的時候用，和個股頁的相對大盤同一個做法。"""
+    out = raw.copy()
+    if actions is None or actions.empty:
+        return out
+    acts = actions[actions["kind"] != "dividend"] if "kind" in actions else actions
+    for sid, a in acts.groupby(acts["stock_id"].astype(str)):
+        if sid in out:
+            out[sid] = out[sid] * adjustment_factors(pd.Series(out.index), a)
+    return out
+
+
+def top_moves(ret: pd.Series, turnover: pd.Series, up: bool, k: int = 10) -> pd.Index:
+    """漲（跌）最多的前 k 檔。漲停、跌停的一律當同名次，照成交值排：9.96% 和 9.65% 都是漲停，差別只是跳動單位。"""
+    capped = ret.clip(upper=LIMIT) if up else -ret.clip(lower=-LIMIT)
+    return pd.DataFrame({"move": capped, "to": turnover.reindex(ret.index)}).sort_values(
+        ["move", "to"], ascending=False, kind="stable").index[:k]
 
 
 def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=None, chips=None) -> dict:
@@ -82,8 +103,10 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     }
     tw_ret = m / m.shift(1) - 1
     out["taiex_index"] = series((1 + tw_ret.fillna(0).iloc[-SERIES_DAYS:]).cumprod() * 100, 2)
+    # 加權指數不含股息，一般股票也要用不含股息的，不然一般股票每年白贏一個殖利率
+    C_px = no_dividend_close(raw, actions)
     out["eq_vs_index"] = {"min_turnover": EQ_MIN_TURNOVER,
-                          "periods": {str(k): equal_vs_index(C, TO, m, k) for k in EQ_PERIODS if len(C) > k}}
+                          "periods": {str(k): equal_vs_index(C_px, TO, m, k) for k in EQ_PERIODS if len(C) > k}}
 
     # ---------- 寬度 ----------
     br = {}
@@ -110,8 +133,8 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     br["hl_universe"] = series(hi250.notna().sum(axis=1), 0)
     up_to = TO.where(ret > 0.0001).sum(axis=1)
     br["up_volume_pct"] = series(up_to / TO.where(traded).sum(axis=1).replace(0, np.nan) * 100, 1)
-    lim_up = ((ret >= 0.095) & ~fresh).sum(axis=1)
-    lim_dn = ((ret <= -0.095) & ~fresh).sum(axis=1)
+    lim_up = ((ret >= LIMIT) & ~fresh).sum(axis=1)
+    lim_dn = ((ret <= -LIMIT) & ~fresh).sum(axis=1)
     br["limit_up"] = series(lim_up, 0)
     br["limit_down"] = series(lim_dn, 0)
     out["breadth"] = br
@@ -215,7 +238,8 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
             continue
         def gret(k):
             rr = (C[ids].iloc[-1] / C[ids].iloc[-1 - k] - 1)
-            w = TO[ids].iloc[-20:].mean()
+            # 權重用這段期間開始前 20 天的成交值：用最近 20 天的話，剛爆量大漲的會自己把權重撐大
+            w = TO[ids].iloc[:-k].iloc[-20:].mean()
             ok = rr.notna() & (w > 0)
             return (r(rr.median() * 100, 2), r((rr[ok] * w[ok]).sum() / w[ok].sum() * 100, 2) if ok.any() else None)
         v50 = ma50[ids].iloc[-1].notna()
@@ -240,20 +264,24 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     lastret = ret.iloc[-1]
     to20 = usual_turnover(TO, C)
     spike = TO.iloc[-1] / to20
+    # 成交值排行也列 ETF，所以每一列直接從全部的股票拿，不是只有普通股
+    etfs = [c for c in panel.close.columns if c.startswith("00") and c not in C]
+    etf_to = panel.turnover[etfs]
+    times = pd.concat([spike, etf_to.iloc[-1] / usual_turnover(etf_to, panel.close[etfs])])
     def info(i):
-        return {"id": i, "name": panel.names.get(i, ""), "ind": ind.get(i, ""), "close": r(raw[i].iloc[-1], 2),
-                "ret": r(lastret.get(i) * 100, 2) if pd.notna(lastret.get(i)) else None,
-                "to": r(TO[i].iloc[-1] / 1e8, 2), "spike": r(spike.get(i), 1),
-                "ret5": r((C[i].iloc[-1] / C[i].iloc[-6] - 1) * 100, 2) if pd.notna(C[i].iloc[-6]) else None}
+        c, was = panel.close[i].iloc[-1], panel.close[i].iloc[[-2, -6]].to_numpy()
+        return {"id": i, "name": panel.names.get(i, ""), "ind": "ETF" if i in etfs else ind.get(i, ""),
+                "close": r(panel.raw_close[i].iloc[-1], 2), "ret": r((c / was[0] - 1) * 100, 2),
+                "to": r(panel.turnover[i].iloc[-1] / 1e8, 2), "spike": r(times.get(i), 1), "ret5": r((c / was[1] - 1) * 100, 2)}
     liq_last = liquid.iloc[-1]
-    lr_ = lastret[liq_last & lastret.notna()]
+    lr_, to1 = lastret[liq_last & lastret.notna()], TO.iloc[-1]
     out["movers"] = {
-        "up": [info(i) for i in lr_.nlargest(10).index],
-        "down": [info(i) for i in lr_.nsmallest(10).index],
+        "up": [info(i) for i in top_moves(lr_, to1, up=True)],
+        "down": [info(i) for i in top_moves(lr_, to1, up=False)],
         "spikes": [info(i) for i in spike[(spike >= 3) & (lastret.abs() >= 0.05) & (TO.iloc[-1] >= 1e8)]
                    .sort_values(ascending=False).head(15).index],
-        "turnover_top": [info(i) for i in TO.iloc[-1].nlargest(15).index],
-        "limit_up": [info(i) for i in lastret[(lastret >= 0.095) & ~fresh.iloc[-1]].sort_values(ascending=False).index[:30]],
+        "turnover_top": [info(i) for i in pd.concat([to1, etf_to.iloc[-1]]).nlargest(15).index],
+        "limit_up": [info(i) for i in lastret[(lastret >= LIMIT) & ~fresh.iloc[-1]].sort_values(ascending=False).index[:30]],
     }
     mom = (C.shift(5) / C.shift(126) - 1).iloc[-1][liq_last].dropna()
     leaders = mom[mom >= mom.quantile(0.9)]
@@ -462,7 +490,9 @@ def revenue_metrics(revenue: pd.DataFrame) -> tuple[int, int | None, pd.DataFram
     prior_yoy = pd.concat([get(ym_shift(latest, k)) / get(ym_shift(latest, 12 + k)) - 1 for k in (1, 2, 3)], axis=1).mean(axis=1)
     accel = yoy - prior_yoy
     hist12 = w.loc[[y for y in (ym_shift(latest, k) for k in range(12)) if y in w.index]]
-    high12 = (cur >= hist12.max().reindex(cur.index)) & (hist12.notna().sum().reindex(cur.index) >= 12)
+    # 不滿 12 個月的不知道是不是新高：留空，不能寫成「不是」
+    full = hist12.notna().sum().reindex(cur.index) >= 12
+    high12 = (cur >= hist12.max().reindex(cur.index)).astype("boolean").where(full)
     df = pd.DataFrame({"rev": cur, "yoy": yoy, "mom": mom, "yoy3": yoy3, "accel": accel, "high12": high12})
     df["ly"] = ly.reindex(df.index)
     return latest, prev, df[df["rev"].notna()], w
@@ -492,7 +522,7 @@ def revenue_view(revenue, stocks, ind, panel, C) -> dict:
     def rows(sub):
         return [{"id": i, "name": x["name"], "ind": x["ind"], "rev": r(x["rev"] / 1e8, 2), "yoy": r(x["yoy"] * 100, 1),
                  "mom": r(x["mom"] * 100, 1), "yoy3": r(x["yoy3"] * 100, 1), "accel": r(x["accel"] * 100, 1),
-                 "high12": bool(x["high12"]) if pd.notna(x["high12"]) else False, "ret20": r(x["ret20"] * 100, 1)}
+                 "high12": bool(x["high12"]) if pd.notna(x["high12"]) else None, "ret20": r(x["ret20"] * 100, 1)}
                 for i, x in sub.iterrows()]
     # 去年同月太小的（基期低，年增動輒幾千 %）不放進加速、創高名單
     big = df[(df["rev"] >= 1e8) & has_yoy & (df["ly"] >= 5e7)]

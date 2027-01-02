@@ -17,7 +17,7 @@ from sqlalchemy import func, select, update
 
 from twswing.data import us_universe as uni
 from twswing.web import db, us_pages
-from twswing.web.trading_calendar import TAIPEI, next_tw_day, saved_holidays
+from twswing.web.trading_calendar import TAIPEI, next_tw_day, saved_holidays, settle_only
 
 KEY = "money"
 BUY_KEY = "money_last_buy"  # 最近一次「買了」沒登記過的股票是哪一天；buys＝沒寫進明細的買賣，只有日期和代號
@@ -183,8 +183,9 @@ def _today() -> str:
 
 
 def _pays(day: str, stock: str, closed: set[str]) -> str:
-    """買賣的錢哪一天才扣款、入帳：台股是兩個交易日後，美股也抓兩個上班日。"""
+    """買賣的錢哪一天才扣款、入帳：台股是兩個交易日後，美股也抓兩個上班日。春節前不交易但照樣交割的兩天也要數。"""
     try:
+        closed = closed - settle_only(closed)
         for _ in range(2):
             day = next_tw_day(day, set() if db.is_us(stock) else closed)
     except ValueError:  # 日期寫法怪的

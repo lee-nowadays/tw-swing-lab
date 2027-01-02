@@ -140,9 +140,11 @@ def paper():
 
 @router.get("/sold")
 def sold(since: DAY = "", until: DAY = "", q: Annotated[str, Field(max_length=40)] = ""):
-    """已經賣掉的賺賠。沒說期間就是今年。台股、美股分開加，不換算。"""
+    """已經賣掉的賺賠。沒說期間就是今年；1～3 月從去年 1/1 算起，不然剛過年會回 0 筆，聽起來像沒賺沒賠（和美股模擬帳戶同一條）。
+    台股、美股分開加，不換算。"""
     api = voice.site()
-    since, until = since or f"{voice.today()[:4]}-01-01", until or voice.today()
+    now = voice.today()
+    since, until = since or f"{int(now[:4]) - (now[5:] < '04-01')}-01-01", until or now
     if since > until:
         raise HTTPException(422, "開始的日期比結束的還晚")
     sid = None

@@ -86,6 +86,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     let at = await boot(["holdings"]);
     let list = names(await w.tools(at));
     assert.ok(list.includes("get_sold") && !list.includes("get_net_worth"));
+    assert.match((await w.tools(at)).find((t) => t.name === "get_sold").description, /1～3 月是去年 1\/1 到今天/); // 和後端 look.py 同一個規則
     w.world.answer = () => Response.json({ ok: 1 });
     await w.call(at, "get_stock", { q: "台積電" });
     await w.call(at, "get_sold", { since: "2026-01-01", q: "a&b=c" });

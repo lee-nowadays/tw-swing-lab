@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from twswing.web.trading_calendar import (expected_tw_day, expected_us_day, parse_twse_holidays, to_iso,
+from twswing.web.trading_calendar import (expected_tw_day, expected_us_day, parse_twse_holidays, settle_only, to_iso,
                                           upcoming)
 
 
@@ -19,6 +19,25 @@ def test_parse_twse_both_formats():
     assert parse_twse_holidays(open_data) == {"2027-01-01", "2027-02-05"}
     site = {"stat": "ok", "data": [["2027-02-08", "春節", "放假"], ["2027-02-06", "週六補班?", ""]]}
     assert parse_twse_holidays(site) == {"2027-02-08"}  # 週末不算
+
+
+# 證交所公告的休市日（平日）。春節那一段的前兩天「市場無交易，僅辦理結算交割」
+CLOSED = {"2023": "01-02 01-18 01-19 01-20 01-23 01-24 01-25 01-26 01-27 02-27 02-28 04-03 04-04 04-05",
+          "2024": "01-01 02-06 02-07 02-08 02-09 02-12 02-13 02-14 02-28 04-04 04-05 07-24 07-25 10-02 10-03 10-31",
+          "2025": "01-01 01-23 01-24 01-27 01-28 01-29 01-30 01-31 02-28 04-03 04-04",
+          "2026": "01-01 02-12 02-13 02-16 02-17 02-18 02-19 02-20 02-27 04-03 04-06",
+          "2027": "01-01 02-02 02-03 02-04 02-05 02-08 02-09 02-10 03-01 04-05 04-06"}
+SETTLE = {"2023": "01-18 01-19", "2024": "02-06 02-07", "2025": "01-23 01-24", "2026": "02-12 02-13", "2027": "02-02 02-03"}
+dated = lambda y, s: {f"{y}-{d}" for d in s.split()}  # noqa: E731
+
+
+def test_days_before_lunar_new_year_only_settle():
+    for y, s in CLOSED.items():
+        assert settle_only(dated(y, s)) == dated(y, SETTLE[y]), y
+    assert settle_only(set().union(*(dated(y, s) for y, s in CLOSED.items()))) == set().union(*(dated(y, s) for y, s in SETTLE.items()))
+    assert settle_only(set()) == set()  # 還沒抓到明年的：沒有就是沒有，不猜
+    assert settle_only(dated("2027", "01-01 02-02 02-03 02-04 02-05")) == set()  # 只剩一部分、看不出是不是春節
+    assert settle_only({"2024-07-24", "2024-07-25", "2027-09-06", "2027-09-07", "2027-09-08", "2027-09-09", "2027-09-10"}) == set()  # 颱風假
 
 
 def test_expected_tw_day_skips_weekend_holiday_and_waits_for_update():

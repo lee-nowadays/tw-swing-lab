@@ -38,6 +38,7 @@ from twswing.sim.engine import Costs
 from twswing.web import db
 from twswing.web import paper as paper_account
 from twswing.web import attention
+from twswing.web import daygain
 from twswing.web import ledger
 from twswing.web import money
 from twswing.web import overnight, overnight_ai
@@ -516,6 +517,40 @@ def split_due(e) -> dict[int, dict]:
         return {}
 
 
+def day_gains(e, h: pd.DataFrame, out: list[dict], bars: pd.DataFrame) -> dict[int, tuple[float, float]]:
+    """每一列那一天的賺賠（daygain.py）。要的資料一次一張表讀完。算不出來就當沒有，不能讓持倉打不開。"""
+    try:
+        ids = {r["stock_id"] for r in out}
+        us = [s for s in ids if db.is_us(s)]
+        get = lambda conn, q: [dict(r) for r in conn.execute(q).mappings()]  # noqa: E731
+        a, en, t, p, u, kv = db.corporate_actions, db.holding_entries, db.trades, db.prices, db.us_prices, db.kv
+        closes = {r["stock_id"]: (str(r["close_date"])[:10], r["close"]) for r in out if r.get("close") is not None}
+        last_us = max((d for s, (d, _) in closes.items() if s in us), default=None)
+        two = bars[(bars["volume"] > 0) & (bars["close"] > 0)].groupby("stock_id").tail(2)
+        since = min([*two["date"], *(d for d, _ in closes.values())], default="")
+        with e.connect() as conn:
+            tw_day = conn.execute(select(func.max(p.c.date)).where(p.c.stock_id == "TAIEX")).scalar()
+            acts = get(conn, select(a).where(a.c.stock_id.in_(ids)).where(a.c.date > since))
+            entries = get(conn, select(en).where(en.c.holding_id.in_([r["id"] for r in out])))
+            sold = get(conn, select(t.c.id, t.c.stock_id, t.c.bought_on, t.c.sold_on, t.c.shares, t.c.price, t.c.snapshot.is_not(None).label("whole"))
+                       .where(t.c.stock_id.in_(ids)).where(t.c.sold_on >= since))
+            saved = {k: json.loads(v) if isinstance(v, str) else v
+                     for k, v in conn.execute(select(kv.c.key, kv.c.value).where(kv.c.key.in_([money.BUY_KEY, "incomplete_days", *(["us_splits"] if us else [])])))}
+            us_bars = get(conn, select(u.c.stock_id, u.c.date, u.c.close, u.c.adj_close).where(u.c.stock_id.in_([*us, "SPY"])).where(
+                u.c.date >= (date.fromisoformat(last_us) - timedelta(days=14)).isoformat()).order_by(u.c.date)) if last_us else []
+        by: dict[str, list[dict]] = {}
+        for r in [*two.to_dict("records"), *us_bars]:
+            by.setdefault(r["stock_id"], []).append(r)
+        cut = {s: [d for d, k in (saved.get("us_splits") or {}).get(s, []) if k != 1] for s in us}
+        cut |= {s: [x["date"] for x in splits.events([x for x in acts if x["stock_id"] == s], {})] for s in ids if s not in us}
+        newest = {"tw": tw_day, "us": max([last_us, *(r["date"] for r in us_bars)]) if last_us else None}
+        held = [{**r, "created_at": at} for r, at in zip(out, h["created_at"])]
+        return daygain.day_gains(held, closes, by, pd.DataFrame(acts, columns=[c.name for c in a.c]), cut, entries, sold,
+                                 (saved.get(money.BUY_KEY) or {}).get("buys") or [], newest, tw_day in ((saved.get("incomplete_days") or {}).get("days") or {}))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 @app.get("/api/holdings", dependencies=[Depends(check_key)])
 def list_holdings():
     e = engine()
@@ -524,9 +559,9 @@ def list_holdings():
     if h.empty:
         return []
     ids = list(h["stock_id"])
-    last = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close, db.prices.c.date).where(
+    bars = db.read_df(e, select(db.prices.c.stock_id, db.prices.c.close, db.prices.c.date, db.prices.c.volume).where(
         db.prices.c.stock_id.in_(ids)).order_by(db.prices.c.date))
-    last = last.groupby("stock_id").last()
+    last = bars.groupby("stock_id").last()
     us_ids = [s for s in ids if db.is_us(s)]
     names_us = {}
     if us_ids:
@@ -545,6 +580,10 @@ def list_holdings():
         if row["stock_id"] in last.index:
             row["close"] = float(last.loc[row["stock_id"], "close"])
             row["close_date"] = last.loc[row["stock_id"], "date"]
+    gains = day_gains(e, h, out, bars)
+    for row in out:  # 有分割還沒登記的：股數是舊的，不給
+        row["day"] = row.get("close_date")
+        row["day_pnl"], row["day_base"] = (None, None) if row["id"] in due else gains.get(row["id"], (None, None))
     return out
 
 

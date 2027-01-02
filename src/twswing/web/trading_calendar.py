@@ -86,6 +86,20 @@ def saved_holidays(saved) -> set[str]:
     return set(days or []) | KNOWN_CLOSED
 
 
+LUNAR_BREAK = 5  # 春節一定連休 5 個平日以上；1、2 月的元旦、補假、二二八都沒這麼長
+
+
+def settle_only(holidays: set[str]) -> set[str]:
+    """不能買賣、但銀行照樣扣款入帳的日子：證交所每年春節休市那一段的前兩個平日「只辦理結算交割」。
+    存著的休市日只有日期、沒有名稱，所以從日期推：1、2 月連續休 5 個平日以上的那一段就是春節。單獨放的假、颱風假不算。"""
+    out, run = set(), []
+    for day in sorted(d for d in holidays if d[5:7] in ("01", "02") and date.fromisoformat(d).weekday() < 5):
+        run = [*run, day] if run and next_tw_day(run[-1], set()) == day else [day]
+        if len(run) == LUNAR_BREAK:
+            out |= set(run[:2])
+    return out
+
+
 def next_tw_day(day: str, holidays: set[str]) -> str:
     """day 的下一個台股交易日。"""
     d = date.fromisoformat(day) + timedelta(days=1)

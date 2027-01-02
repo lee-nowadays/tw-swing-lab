@@ -254,6 +254,22 @@ def test_bought_but_not_paid_yet(c):
     assert c.put("/api/money", json={"cash": x["cash"], "loans": [LOAN], "rev": x["rev"]}).json()["unsettled"] is None  # 只改信貸不用再問
 
 
+Y27 = {"2027-01-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-03-01"}
+
+
+@pytest.mark.parametrize("sold,paid", [("2027-01-27", "2027-01-29"), ("2027-01-28", "2027-02-01"), ("2027-01-29", "2027-02-02"), ("2027-02-01", "2027-02-03"),
+                                       ("2027-02-11", "2027-02-15"), ("2027-02-26", "2027-03-03"), ("2026-12-31", "2027-01-05")])
+def test_pay_day_around_lunar_new_year(sold, paid):
+    """春節前的 2/2、2/3 不能買賣、但照樣扣款：不是等到開紅盤（2/11、2/12）才扣。單獨的國定假日照舊跳過。"""
+    assert money._pays(sold, "0050", Y27) == paid
+
+
+def test_pay_day_when_holidays_are_missing():
+    assert money._pays("2024-07-23", "0050", {"2024-07-24", "2024-07-25"}) == "2024-07-29"  # 颱風假連兩天：銀行也沒上班
+    assert money._pays("2027-02-01", "0050", set()) == "2027-02-03"
+    assert money._pays("2027-02-01", "VOO", Y27) == "2027-02-03"
+
+
 def test_first_fill_right_after_buying(c):
     c.post("/api/holdings", json={"stock_id": "2330", "shares": 1, "cost": 1000, "bought_on": ago(1), "bought": True})
     c.post("/api/holdings", json={"stock_id": "2317", "shares": 1, "cost": 100, "bought_on": ago(5), "bought": True})

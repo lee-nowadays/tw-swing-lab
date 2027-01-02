@@ -17,6 +17,7 @@ from twswing.web.dashboard import (
 
 LIQUID = 50_000_000  # 近 20 日平均成交值 5,000 萬以上才算有流動性
 BETA_DAYS = 120
+MIN_OBS = 15  # 日均成交、波動至少要有幾天（美股 us_board 同一條）
 
 
 def _is_etf(sid: str) -> bool:
@@ -78,7 +79,9 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
     def ret(k):
         return last / Cf.iloc[-1 - k] - 1 if len(Cf) > k else pd.Series(np.nan, index=cols)
 
-    to20 = TO.iloc[-20:].mean()
+    # 剛上市的只平均上市之後的日子，不滿 15 天留空；停牌的日子照舊算 0
+    to20 = TO.where(C.notna().cumsum() > 0).iloc[-20:]
+    to20 = to20.mean().where(to20.count() >= MIN_OBS)
     liquid = to20 >= LIQUID
     hi = high_52w(C).iloc[-1]  # 和首頁 52 週新高同一個口徑：上市不滿 250 個交易日的是空的
     # 均線只算有成交的日子（和個股頁同一個算法）：停牌、分割停止交易那幾天跳過，不會讓之後 200 天都算不出來
@@ -87,7 +90,7 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
           for n in (20, 50, 200)}
     dret = C / C.shift(1) - 1
     lr = np.log(C / C.shift(1))
-    vol20 = lr.iloc[-20:].std() * np.sqrt(252)
+    vol20 = (lr.iloc[-20:].std() * np.sqrt(252)).where(lr.iloc[-20:].count() >= MIN_OBS)
     m = panel.market
     beta = _beta(dret, m / m.shift(1) - 1)
     corr = _corr(dret, m / m.shift(1) - 1)
@@ -159,7 +162,7 @@ def screener_view(panel, stocks: pd.DataFrame, inst: pd.DataFrame | None, revenu
             low_base = pd.notna(x["ly"]) and x["ly"] < 5e7
             row.update({"rv": r(x["rev"] / 1e8, 2), "ry": None if low_base else g(x, "yoy", 1, 100),
                         "rm": g(x, "mom", 1, 100), "ry3": None if low_base else g(x, "yoy3", 1, 100),
-                        "rh": bool(x["high12"]) if pd.notna(x["high12"]) else False})
+                        "rh": bool(x["high12"]) if pd.notna(x["high12"]) else None})
             if mine is prior:
                 row["rvm"] = prior_month
         if i in cm.index:
