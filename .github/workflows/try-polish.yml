@@ -1,0 +1,10 @@
+name: 暫時查詢（公開資料，用完刪）
+on: { push: { branches: [try/polish] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q -e ".[web]" && python t/probe.py
