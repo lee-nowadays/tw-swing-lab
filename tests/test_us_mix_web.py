@@ -75,6 +75,21 @@ def test_looking_at_a_span_changes_nothing_that_is_saved(site):
         assert us_paper.view(site, span)["config"]["start_on"] == "2026-03-02"
 
 
+def test_changing_only_the_money_keeps_the_saved_day(site):
+    fill(site)
+    before = db.get_kv(site, "us_paper")
+    us_paper.set_config(site, 50_000, "same")
+    assert db.get_kv(site, "us_paper") == {**before, "capital": 50_000}  # 沒選過日子的還是沒選過
+    assert [s["id"] for s in us_paper.view(site)["spans"]] == ["all", "year"]
+    us_paper.set_config(site, 50_000, "2026-03-02")
+    us_paper.set_config(site, 20_000, "same")
+    v = us_paper.view(site, "all")
+    assert v["spans"][-1] == {"id": "set", "name": "2026/3/2 起", "start_on": "2026-03-02"}
+    assert db.get_kv(site, "us_paper")["start_on"] == "2026-03-02" and v["config"]["capital"] == 20_000
+    us_paper.set_config(site, 20_000, "2026-01-02")  # 以前「今年」那顆存的，和「2026 年起」幾乎一樣
+    assert "set" not in [s["id"] for s in us_paper.view(site)["spans"]]
+
+
 def test_annual_return_only_after_two_years(site):
     fill(site)
     assert all(a["annual"] is None for a in us_paper.view(site, "all")["accounts"])

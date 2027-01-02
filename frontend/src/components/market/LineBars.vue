@@ -18,7 +18,7 @@
           </template>
         </g>
         <template v-else>
-          <path :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :opacity="near == null || near === si ? null : 0.2" :stroke-width="s.sw || 2"
+          <path :d="path(s.v)" fill="none" :style="{ stroke: s.c }" :opacity="faint(s, si)" :stroke-width="s.sw || 2"
             stroke-linejoin="round" :stroke-dasharray="s.dash || ''" />
           <!-- 前後都沒資料的單獨一天畫不出線，畫一個小點 -->
           <circle v-for="i in isolated(s.v)" :key="'p' + i" :cx="x(i)" :cy="y(s.v[i])" r="2.5" :style="{ fill: s.c }" />
@@ -27,7 +27,7 @@
       <template v-if="hover != null">
         <line :x1="x(hover)" :x2="x(hover)" :y1="m.t" :y2="m.t + ih" class="cross" />
         <template v-for="(s, si) in series" :key="'d' + si">
-          <circle v-if="s.type !== 'bar' && s.v[hover] != null && (near == null || near === si)" :cx="x(hover)" :cy="y(s.v[hover])" r="4"
+          <circle v-if="s.type !== 'bar' && s.v[hover] != null && (near == null || near === si || s.base)" :cx="x(hover)" :cy="y(s.v[hover])" r="4"
             :style="{ fill: s.c }" class="dot" />
         </template>
       </template>
@@ -65,6 +65,7 @@ const W = ref(600);
 const m = { l: 46, r: 10, t: 8, b: 22 };
 const hover = ref(null);
 const near = ref(null);
+const faint = (s, i) => (near.value == null ? (s.dim ? 0.3 : null) : i === near.value ? null : s.base ? 0.7 : 0.15); // dim: true 的平常就淡一點
 const told = computed(() => (near.value == null ? props.series : props.series.filter((s, i) => i === near.value || s.base)));
 const tipStyle = ref({});
 let ro;
@@ -123,7 +124,7 @@ function move(e) {
   const left = e.clientX - r.left, right = left > r.width / 2;
   if (props.pick) {
     near.value = closest(props.series.map((s) => (s.v[hover.value] == null ? null : y(s.v[hover.value]))), ((e.clientY - r.top) * props.height) / r.height);
-    tipStyle.value = { [right ? "left" : "right"]: W.value < 440 ? 0 : `${right ? m.l : 0}px`, top: 0 }; // 放在手指的另一邊，窄螢幕也不會切掉
+    tipStyle.value = right ? { left: `${m.l}px`, top: 0 } : { right: 0, bottom: `${m.b + 4}px` }; // 放在手指的另一邊，窄螢幕也不會切掉
     return;
   }
   tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };

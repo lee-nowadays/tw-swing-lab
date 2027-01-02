@@ -241,6 +241,15 @@ def settings(engine, mix: dict, last: str, picks: list[dict], span: str | None) 
     return {**cfg, "start_on": hit["start_on"]} if hit else cfg
 
 
+def own_span(engine, picks: list[dict]) -> list[dict]:
+    """自己填過開始日的，多一顆按鈕回得去。和現成的差不到五天就不用（以前的快速按鈕會存成 1/2、12/30）。"""
+    cfg = db.get_kv(engine, CONFIG, None) or {}
+    day = cfg.get("start_on")
+    if not cfg.get("requested_at") or any(abs((date.fromisoformat(p["start_on"]) - date.fromisoformat(day)).days) <= 5 for p in picks):
+        return []
+    return [{"id": "set", "name": f"{int(day[:4])}/{int(day[5:7])}/{int(day[8:])} 起", "start_on": day}]
+
+
 def thin(n: int) -> list[int]:
     """圖上最多 POINTS 點，頭尾都在。賺賠和最多跌多少都是用每一天算的，和這裡無關。"""
     gap = max(1, -(-n // POINTS))
@@ -277,7 +286,7 @@ def view(engine, span: str | None = None) -> dict | None:
         "annual": (1 + r["return"]) ** (1 / years) - 1 if years >= LONG else None,
         "curve": [round(r["curve"][i] / r["capital"] - 1, 5) for i in pick]})} for key, name, weights, r in runs]
     return {"config": {**cfg, "earliest_start": rows[0]["d"]}, "data_date": last, "next_session": following, "stale": last < want, "expected": want,
-            "spans": picks, "dates": [days[i] for i in pick], "accounts": accounts,
+            "spans": picks + own_span(engine, picks), "dates": [days[i] for i in pick], "accounts": accounts,
             "costs": {"fee_rate": sim.FEE_RATE, "fee_min": sim.FEE_MIN, "slippage": sim.SLIPPAGE, "dividend_tax": sim.DIVIDEND_TAX, "drift": us_mix.DRIFT}}
 
 
@@ -294,13 +303,17 @@ def one(r: dict | None) -> dict | None:
 # ---------- 設定 ----------
 
 def set_config(engine, capital: float, start_on: str | None) -> dict:
-    """start_on 空白＝下一個美股交易日收盤開始。"""
+    """start_on 空白＝下一個美股交易日收盤開始；"same"＝只改本金，存著的開始日不動。"""
     v = view(engine)
     if not v:
         raise ValueError("美股資料還沒準備好，等下一次更新")
     capital, following, earliest = round(float(capital)), v["next_session"], v["config"]["earliest_start"]
     if not MIN_CAPITAL <= capital <= MAX_CAPITAL:
         raise ValueError(f"本金要在 {MIN_CAPITAL:,} 到 {MAX_CAPITAL:,} 美元之間")
+    if start_on == "same":
+        cfg = {**db.get_kv(engine, CONFIG, {}), "capital": capital}
+        db.set_kv(engine, CONFIG, cfg)
+        return cfg
     if start_on:
         try:
             date.fromisoformat(start_on)
