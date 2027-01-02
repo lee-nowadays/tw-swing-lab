@@ -78,4 +78,6 @@ test("「買了」填成交價，手續費算進均價；賣掉的賺賠和持�
   assert.equal(Math.round(sale.pnl), Math.round(amounts(mine, 0.6).pnl));
   const old = [{ id: 1, kind: "open", date: "2026-06-01", shares: 1000, price: 50 }, { id: 2, kind: "buy", date: "2026-08-01", shares: 1000, price: 60, fee: 51 }];
   assert.equal(act({ kind: "edit", id: 2, body: { price: 70, fee: null } }, old, h2).h.cost, 60.0295); // 改了價錢：手續費重估成 59
+  const bare = old.map(({ fee, ...x }) => x); // 以前沒記手續費的：只改日期，均價不變
+  assert.equal(act({ kind: "edit", id: 2, body: { date: "2026-08-02", shares: 1000, price: 60, fee: null } }, bare, h2).h.cost, 55);
 });

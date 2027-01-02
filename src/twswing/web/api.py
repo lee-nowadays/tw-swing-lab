@@ -642,6 +642,13 @@ def with_buy_fee(entry: dict, stock_id: str, discount: float) -> dict:
     return {**entry, "fee": tw_fee(entry["shares"], entry["price"], discount)}
 
 
+def edited(row, values: dict, stock_id: str, discount: float) -> dict:
+    """改一筆買進：股數或價錢變了，手續費才重估；只改日期、備註的，手續費照原本存的（以前沒記的也不補）。"""
+    if values.get("fee") is None and (values["shares"], values["price"]) == (row["shares"], row["price"]):
+        return {**values, "fee": row["fee"]}
+    return {k: v for k, v in with_buy_fee({"kind": row["kind"], **values}, stock_id, discount).items() if k != "kind"}
+
+
 def bought_cost(stock_id: str, shares: int, price: float | None, discount: float) -> float | None:
     """新買的一檔沒有明細，手續費直接算進均價。"""
     fee = with_buy_fee({"kind": "buy", "shares": shares, "price": price}, stock_id, discount).get("fee")
@@ -1013,7 +1020,7 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
                 raise HTTPException(422, "賣出的明細要從「賣出紀錄」改")
             old = entry_rows(conn, hid)
             conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(
-                **with_buy_fee({"kind": row["kind"], **body.model_dump()}, sid, discount)))
+                **edited(row, body.model_dump(), sid, discount)))
             save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err

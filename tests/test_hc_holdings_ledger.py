@@ -202,6 +202,16 @@ def test_buy_fee_is_counted_once(c):
     assert (got["fees"], got["pnl"]) == (616, pytest.approx(out - 50_042 - 70_059, abs=0.2))
 
 
+def test_old_purchase_without_fee_keeps_its_average_when_only_the_date_changes(c):
+    hid = add(c, cost=50)
+    eid = entry(c, hid, kind="buy", date=ago(5), shares=1000, price=60)["entries"][-1]["id"]
+    with api.engine().begin() as conn:
+        conn.execute(api.db.holding_entries.update().values(fee=None))  # 以前存的都沒有手續費
+    url = f"/api/holdings/{hid}/entries/{eid}"
+    assert c.put(url, json={"date": ago(4), "shares": 1000, "price": 60}).status_code == 200 and row(c, hid) == (2000, 55)
+    assert c.put(url, json={"date": ago(4), "shares": 1000, "price": 70}).status_code == 200 and row(c, hid) == (2000, 60.0295)
+
+
 def test_broker_average_and_old_records_stay_as_they_are(c):
     """照券商的均價登記的已經含手續費：不再加。美股不估。已經存著的賣出紀錄，之後再賣也不會改到它。"""
     a = add(c, cost=50)

@@ -128,11 +128,11 @@ export async function undoSale(t) {
   return { text, ...done };
 }
 
-// 改、刪一筆明細（hid＝哪一檔），存停損價，移出：回應丟掉時一樣先重讀
+// 改、刪一筆明細（hid＝哪一檔；沒給手續費的網站會自己估，不拿來比），存停損價，移出：回應丟掉時一樣先重讀
 export const putEntry = (hid, id, body) => sendOnce(() => api.put(`${entriesPath(hid)}/${id}`, body), async () => {
   const r = await readNow(entriesPath(hid));
   const e = r.entries.find((x) => x.id === id);
-  return e && Object.keys(body).every((k) => (k === "date" ? String(e.date).slice(0, 10) : e[k] ?? null) === (body[k] ?? null)) && r;
+  return e && Object.keys(body).filter((k) => k !== "fee" || body.fee != null).every((k) => (k === "date" ? String(e.date).slice(0, 10) : e[k] ?? null) === (body[k] ?? null)) && r;
 });
 export const delEntry = (hid, id) => sendOnce(() => api.del(`${entriesPath(hid)}/${id}`), async () => {
   const r = await readNow(entriesPath(hid));

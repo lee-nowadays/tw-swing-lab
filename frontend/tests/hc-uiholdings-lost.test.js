@@ -32,6 +32,10 @@ test("改、刪一筆明細，存停損價，移出：回應丟掉時一樣先�
   assert.equal((await sell.putEntry(1, 2, body)).entries[1].shares, 1500);
   seed({ fail: /^PUT/ });
   await assert.rejects(sell.putEntry(1, 2, body), /後端沒回應/);
+  seed({ lost: /^PUT/ }); // 網站自己補了手續費：還是認得出存好了
+  const put = api.put; api.put = async (...x) => { try { return await put(...x); } finally { srv.entries[1].fee = 256; } };
+  assert.equal((await sell.putEntry(1, 2, body)).entries[1].fee, 256);
+  api.put = put;
   seed({ lost: /^DELETE/ });
   assert.equal((await sell.delEntry(1, 2)).entries.length, 1);
   seed({ fail: /^DELETE/ });
