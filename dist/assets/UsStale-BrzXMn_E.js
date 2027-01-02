@@ -1,0 +1,1 @@
+import{v as s}from"./us-BWd9_T-e.js";import{b as o,c as r,t as c,ag as l,h as n}from"./vue-7V5oMvr3.js";const p={key:0,class:"stale-line"},d={__name:"UsStale",props:{date:{type:String,default:""},fresh:{type:Object,default:null}},setup(a){const e=a,t=n(()=>s(e.date,e.fresh));return(u,m)=>t.value?(o(),r("p",p,c(t.value),1)):l("",!0)}};export{d as _};

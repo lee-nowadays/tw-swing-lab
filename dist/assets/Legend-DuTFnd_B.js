@@ -1,0 +1,1 @@
+import{O as p}from"./vue-7V5oMvr3.js";const s=(t,e)=>{if(!e)return{background:t};const[r,n]=String(e===!0?"4 3":e).split(" ").map(Number);return{background:`repeating-linear-gradient(90deg, ${t} 0 ${r}px, transparent ${r}px ${r+n}px)`}},a=t=>p("div",{class:"legend"},t.items.map(([e,r,n])=>p("span",[p("i",{style:s(r,n)}),e])));a.props=["items"];export{a as L};
