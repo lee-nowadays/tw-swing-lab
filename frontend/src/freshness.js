@@ -57,10 +57,10 @@ export function staleLine(date, expected, what = "這頁的資料") {
   return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
 }
 
-// 選股表「今天 %」那一欄的標題：股價已經有比它新的一天，就寫它是哪一天的
+// 選股表「1 日 %」那一欄的標題：股價已經有比它新的一天，就寫它是哪一天的
 export function pctHead(date, f) {
   const now = [f?.expected, f?.datasets?.prices?.date].filter(Boolean).map((d) => String(d).slice(0, 10)).sort().at(-1);
-  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))} %` : "今天 %";
+  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))} %` : "1 日 %";
 }
 // 三大法人比這份資料（date）慢：外資、投信的 5 日和連買天數只算到比較早那天，要說；沒有慢回傳空字串
 export function instLag(f, date) {

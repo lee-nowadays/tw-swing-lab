@@ -385,7 +385,7 @@ const watchCols = computed(() => [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" },
-  { h: pctHead(scr.value?.date, fresh.value).replace("今天", "1 日"), g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
+  { h: pctHead(scr.value?.date, fresh.value), g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
   ...peerCols.slice(1),
 ]);
 </script>

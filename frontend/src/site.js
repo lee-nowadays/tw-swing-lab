@@ -8,6 +8,8 @@
 // - 代定事項的網站文字（T-decisions-v3 定稿）：後端讀 config/site_notice.json 帶過來；讀不到時用這裡的內建句
 //   （和設定檔一字不差，node 測試核對）。
 
+import { shortDay } from "./dates.js";
+
 // ---------- 代定事項、頁首、你的真錢 ----------
 
 // 頁首短句（「我的」底下每一頁都顯示；和 siteinfo.HEADER_SHORT 一樣）
@@ -263,7 +265,7 @@ export function chartMarkers(signals, dates) {
 
 // 模擬帳戶「用這個本金重新開始」的確認框
 export function restartConfirm(capitalText, startedOn) {
-  const since = startedOn ? `${Number(startedOn.slice(5, 7))}/${Number(startedOn.slice(8, 10))} ` : "開始那天";
+  const since = startedOn ? `${shortDay(startedOn)} ` : "開始那天"; // 去年開始的要看得到年份
   return `用 ${capitalText} 元重新開始？\n\n`
     + `・模擬帳戶會從下一次每天更新重來，${since}起的紀錄留在資料庫但不再顯示。\n`
     + "・網站帳戶的起點會跟模擬實驗登記的起點對不上，之後兩邊沒辦法直接對帳。\n"
