@@ -16,7 +16,7 @@
     <section v-if="tab === 'ov'">
       <div class="tiles">
         <div v-for="x in idx" :key="x.id" class="tile"><div class="k">{{ x.name }}</div><div class="v">{{ N(x.close, 0) }}</div>
-          <div class="d"><span :class="cls(x.ret1)">{{ S(x.ret1, 2) }}%</span>・離一年高點 {{ N(x.from_high, 1) }}%<template v-if="x.date !== D.date">・{{ md(x.date) }} 的</template></div></div>
+          <div class="d"><span :class="cls(x.ret1)">{{ S(x.ret1, 2) }}%</span>・<span class="keep">離一年高點 {{ N(x.from_high, 1) }}%</span><template v-if="x.date !== D.date">・{{ md(x.date) }} 的</template></div></div>
         <div v-if="vix" class="tile"><div class="k">VIX 恐慌指數</div><div class="v">{{ N(vix.close, 1) }}</div><div class="d">{{ VIX_WORD(vix.close) }}・比前一天 {{ S(vix.chg, 1) }}<template v-if="vix.date !== D.date">・{{ md(vix.date) }} 的</template></div></div>
         <div v-if="full.on" class="tile"><div class="k">站上 50 日線</div><div class="v">{{ N(last(B.above50), 0) }}%</div><div class="d">200 日線 {{ N(last(B.above200), 0) }}%・20 日線 {{ N(last(B.above20), 0) }}%</div></div>
         <div class="tile more"><div class="k">上漲 / 下跌家數</div><div class="v"><span class="pos">{{ N(last(B.adv), 0) }}</span> / <span class="neg">{{ N(last(B.dec), 0) }}</span></div>
@@ -231,6 +231,7 @@ const etfCols = [{ h: "ETF", l: 1, g: (x) => x.id, f: (v, x) => [[x.id, "nm"], [
 </script>
 
 <style scoped>
+.keep { white-space: nowrap; } /* 數字不要和它的字拆成兩行 */
 .head h1 { margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
 .perf { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; }

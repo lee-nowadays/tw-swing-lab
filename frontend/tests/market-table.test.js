@@ -34,9 +34,9 @@ test("圖上的數字框：點哪裡都不會超出圖的左右邊", () => {
 test("圖的日期：第一格和跨年那格寫四位數的年，放不下才縮", () => {
   const d = ["2026-01-15", "2026-05-20", "2026-09-10", "2027-01-04"];
   assert.deepEqual(dayTicks(d, [46, 136, 226, 316]), ["2026/1/15", "5/20", "9/10", "2027/1/4"]);
-  assert.deepEqual(dayTicks(["2026-12-15", "2027-01-04"], [0, 200]), ["2026/12/15", "2027/1/4"]);
+  assert.deepEqual(dayTicks(["2026-09-15", "2027-01-04"], [0, 200]), ["2026/9/15", "2027/1/4"]);
   assert.deepEqual(dayTicks(["2026-10-15", "2026-11-12", "2026-12-10", "2027-01-04"], [0, 40, 80, 120]), ["26/10/15", "11/12", "12/10", "27/1/4"]);
-  assert.deepEqual(dayTicks(["2026-12-15"], [50]), ["2026/12/15"]);
+  assert.deepEqual(dayTicks(["2026-12-15"], [50]), ["12/15"]);
   assert.deepEqual(dayTicks([""], [50]), [""]);
 });
 
@@ -83,4 +83,9 @@ test("長表的欄位名稱留在上面：用 sticky 貼在開關下面，不用
   assert.doesNotMatch(s, /window\.addEventListener\("scroll"|translateY/);
   assert.match(s, /closest\("a, button"\) \|\| String\(getSelection\(\)\)\) return;/);
   assert.match(s, /calc\(100% - 12px\), transparent/); // 淡出只到格子的留白，不吃掉最後一位數字
+});
+
+test("圖的日期刻度：不到兩個月只寫月日（跨年也是），一年的圖才寫年份", () => {
+  assert.deepEqual(dayTicks(["2026-12-28", "2026-12-30", "2027-01-05"], [0, 150, 300]), ["12/28", "12/30", "1/5"]);
+  assert.deepEqual(dayTicks(["2026-01-15", "2026-12-31"], [0, 300]), ["2026/1/15", "12/31"]);
 });
