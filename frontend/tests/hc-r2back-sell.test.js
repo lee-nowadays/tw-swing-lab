@@ -30,21 +30,21 @@ test("對帳之前的賣出：回應丟掉、股數沒變，看到多了那筆�
   assert.equal(posts, 1);
 });
 
-test("真的沒存到：照說存檔失敗；以前就有一筆一模一樣的也不會認錯", async () => {
+test("真的沒存到：照說儲存失敗；以前就有一筆一模一樣的也不會認錯", async () => {
   reset({ keep: false, trades: [same] });
   const e = await recordSale(sale).catch((x) => x);
-  assert.match(failText(e), /^存檔失敗/);
+  assert.match(failText(e), /^儲存失敗/);
 });
 
 test("送之前讀不到賣出紀錄：分不出那筆是不是剛才的，就說不確定", async () => {
   reset({ keep: false, trades: [same], noTrades: 1 });
   const e = await recordSale(sale).catch((x) => x);
-  assert.match(failText(e), /不確定有沒有存到/);
+  assert.match(failText(e), /無法確認有沒有儲存/);
 });
 
 test("沒有給之前有哪幾筆：只能說不確定，不會猜；送之前一定重讀，不拿畫面上那份", async () => {
   reset({ trades: [same] });
-  assert.match(failText(await send(sale).catch((x) => x)), /不確定有沒有存到/);
+  assert.match(failText(await send(sale).catch((x) => x)), /無法確認有沒有儲存/);
   const { readFileSync } = await import("node:fs");
   const flow = readFileSync(new URL("../src/flow.js", import.meta.url), "utf8");
   assert.match(flow, /const known = x\.kind === "sell" \|\| x\.v\.sold \? await saleIds\(\) : null;/);

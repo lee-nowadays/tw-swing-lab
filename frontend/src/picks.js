@@ -19,7 +19,7 @@ export function splitStockPicks(picks, patterns) {
 // 模擬實驗型態的說明（名稱和期限都從 API 來）
 export function paperPatternText(patterns) {
   const ps = (patterns || []).filter((p) => p.status === "paper");
-  return ps.map((p) => (p.experiment ? `${p.name}（${p.experiment.since} 登記，${p.experiment.until} 到期）` : p.name)).join("、");
+  return ps.map((p) => (p.experiment ? `${p.name}（${p.experiment.since} 開始，${p.experiment.until} 到期）` : p.name)).join("、");
 }
 
 // 「我的錢」配法「七成跟規則＋個股（實驗）」底下的說明：回測數字含個股型態的交易，但沒有實際下單（live）的個股型態時，
@@ -28,6 +28,6 @@ export function stocksPlanNote(patterns) {
   if (!Array.isArray(patterns)) return "";
   if (patterns.some((p) => p.status === "live")) return "";
   const names = patterns.filter((p) => p.status === "paper").map((p) => p.name || p.key).filter(Boolean);
-  const which = names.length ? `${names.join("、")}現在是模擬實驗` : "現在沒有照規則每天算的個股型態";
-  return `上面的回測數字含個股的交易，但${which}，網站不會叫你買個股；選這種買法，個股那份實際上先放現金。`;
+  const which = names.length ? `${names.join("、")}目前是模擬實驗` : "目前沒有使用中的個股策略";
+  return `上面的回測有個股交易，但${which}，不提供個股買進建議；選這個配置時，個股部分先放現金。`;
 }

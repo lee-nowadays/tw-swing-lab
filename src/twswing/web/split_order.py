@@ -36,18 +36,18 @@ def problems(rows: list[dict]) -> dict[tuple, str]:
         d = day(s)
         for x in rows:
             if x["kind"] == "split" and x["id"] < s["id"] and day(x) == d:
-                out["twice", x["id"], s["id"]] = f"{md(d)} 已經記過分割了"
+                out["twice", x["id"], s["id"]] = f"{md(d)} 已有股票分割紀錄"
             elif x["kind"] == "split" and x["id"] < s["id"] and day(x) > d and not any(at(s) < at(k) < at(x) for k in known):
-                out["later", x["id"], s["id"]] = f"{md(day(x))} 已經記過另一次分割。先刪掉那筆，照日期先記 {md(d)} 的，再記 {md(day(x))} 的"
+                out["later", x["id"], s["id"]] = f"{md(day(x))} 已有另一筆股票分割。請先刪除那筆，照日期先新增 {md(d)}，再新增 {md(day(x))}"
             elif x["kind"] in KNOWN and x["id"] < s["id"] and day(x) == d:
-                out["known", x["id"], s["id"]] = f"{md(d)} 已經照券商改過，那就是分割後的數字，不用再記分割。股數或均價不對，再照券商改一次"
+                out["known", x["id"], s["id"]] = f"{md(d)} 已調整成分割後的股數、均價，不用再新增股票分割。數字不對的話，請再用「調整股數、均價」修正"
             elif x["kind"] == "sell" and x["id"] < s["id"] and day(x) >= d and not any(d <= day(k) and at(k) < at(x) for k in known):
                 out["sold", x["id"], s["id"]] = sold_text(d, day(x))
     return out
 
 
 def sold_text(split: str, sold: str) -> str:
-    return f"{md(sold)} 的賣出比分割先記，賺賠是用分割前的均價算的。先到賣出紀錄刪掉那筆，記好 {md(split)} 的分割，再記賣出"
+    return f"{md(sold)} 的賣出是在新增股票分割之前記的，損益是用分割前的均價算的。請先刪除那筆賣出，新增 {md(split)} 的股票分割後，再重新新增賣出"
 
 
 def rescale(old: list[dict], new: list[dict]) -> dict[int, int]:
@@ -63,7 +63,7 @@ def rescale(old: list[dict], new: list[dict]) -> dict[int, int]:
         if a > 0 and b > 0 and (a + o["shares"]) % a == 0:
             s["shares"] = out[s["id"]] = b * (o["shares"] // a)
         elif not any(x["kind"] == "match" and (day(x), x["id"]) > (day(s), s["id"]) for x in rows):
-            raise SplitOrder(f"這筆在 {md(day(s))} 的分割之前，會變成幾股算不準。先刪掉那筆分割，記好這筆，再把分割記回來")
+            raise SplitOrder(f"這筆早於 {md(day(s))} 的股票分割，算不出分割後的股數。請先刪除那筆股票分割，新增這筆後，再重新新增股票分割")
     return out
 
 

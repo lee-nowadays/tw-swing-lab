@@ -579,10 +579,10 @@ def main() -> int:
 
 # ---------- 給網站看 ----------
 
-STATE_TEXT = {"waiting": "還沒開始", "running": "紀錄中", "passed": "過關", "failed": "沒過", "stopped": "已停止",
-              "unclear": "筆數不夠，分不出來"}
-WHY_TEXT = {"avg": "每筆平均沒賺", "t": "分不出是不是運氣", "slip2": "買賣價各再差 0.1% 就賠", "missed": "漏記太多天",
-            "drawdown": "從最高點跌超過 45%"}
+STATE_TEXT = {"waiting": "尚未開始", "running": "進行中", "passed": "通過", "failed": "未通過", "stopped": "已停止",
+              "unclear": "交易筆數不足，無法判定"}
+WHY_TEXT = {"avg": "平均報酬率沒有大於 0", "t": "報酬率可能只是運氣", "slip2": "買賣滑價各多 0.1% 就虧損", "missed": "缺少的天數太多",
+            "drawdown": "最大跌幅超過 45%"}
 MAX_ROWS = 120
 
 

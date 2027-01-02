@@ -3,7 +3,7 @@
 <template>
   <div class="f" v-bind="enter" @keydown.esc="esc">
     <!-- 錯誤寫在標題那一行：不多一行字，按「存」的時候按鈕才不會往下跑、按不到 -->
-    <span :class="{ bad: bad || (!modelValue && must) }">{{ label }}{{ bad ? "：格式不對，或在今天之後" : !modelValue && must ? `：${must}` : "" }}</span>
+    <span :class="{ bad: bad || (!modelValue && must) }">{{ label }}{{ bad ? "：格式錯誤或晚於今天" : !modelValue && must ? `：${must}` : "" }}</span>
     <!-- 常用的幾個日期，按了直接填 -->
     <span v-if="days.length" class="chips"><button v-for="[name, d] in days" :key="name" type="button" class="chip" :aria-pressed="modelValue === d" @click="pick(d)">{{ name }}</button></span>
     <NInput :value="text" placeholder="例如 20251224" :status="bad ? 'error' : undefined"
@@ -13,7 +13,7 @@
         <NPopover v-model:show="open" trigger="click" placement="bottom-end" raw :show-arrow="false">
           <template #trigger>
             <!-- mousedown.stop：不然 Naive 會先點進輸入框，手機跳出鍵盤擋住月曆 -->
-            <button ref="cal" type="button" class="cal" @mousedown.stop :aria-label="`${label}：開月曆`"><Icon name="calendar" /></button>
+            <button ref="cal" type="button" class="cal" @mousedown.stop :aria-label="`${label}：開啟日曆`"><Icon name="calendar" /></button>
           </template>
           <NDatePicker panel type="date" value-format="yyyy-MM-dd" :formatted-value="modelValue || null" :is-date-disabled="future" :actions="null"
             @update:formatted-value="pick" />

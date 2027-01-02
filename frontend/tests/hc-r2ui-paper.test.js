@@ -24,7 +24,7 @@ test("模擬帳戶的開始日期：以前選的太早了、現在不收，就�
   assert.equal(P.startPrefill({ start_on: null, earliest_start: "2026-02-20" }), null);
 });
 
-test("從高點最多跌：和美股那頁同一種算法，起點是本金；不到兩天、沒有數字就是 null", () => {
+test("最大跌幅：和美股那頁同一種算法，起點是本金；不到兩天、沒有數字就是 null", () => {
   const c = (...v) => v.map((equity, i) => ({ date: `2026-10-0${i + 1}`, equity }));
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, `${a} ≠ ${b}`);
   near(P.maxDrop(c(100, 120, 90, 130, 110), 100), -0.25);
@@ -37,9 +37,9 @@ test("從高點最多跌：和美股那頁同一種算法，起點是本金；�
 });
 
 test("帳戶名稱在（、＋、、的地方換行，合起來一字不差", () => {
-  const n = "七成照 ETF 切換規則、三成買個股";
-  assert.deepEqual(P.nameParts(n), ["七成照 ETF 切換規則、", "三成買個股"]);
-  assert.deepEqual(P.nameParts("一半照 ETF 切換規則、一半一直抱 0050"), ["一半照 ETF 切換規則、", "一半一直抱 0050"]);
+  const n = "核心衛星（ETF 70%＋個股 30%）";
+  assert.deepEqual(P.nameParts(n), ["核心衛星", "（ETF 70%", "＋個股 30%）"]);
+  assert.deepEqual(P.nameParts("ETF 轉換策略 50%＋0050 50%"), ["ETF 轉換策略 50%", "＋0050 50%"]);
   for (const x of [n, "一直抱 0050", "＋", "a、、b（）", ""]) assert.equal(P.nameParts(x).join(""), x);
 });
 

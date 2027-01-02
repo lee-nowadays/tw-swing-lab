@@ -11,7 +11,7 @@ const picks = [
   { stock_id: "1101", kind: "stock", pattern: "zzz", reason: "讀不到狀態" },
 ];
 
-test("模擬實驗型態的候選不會變成買進候選（狀態照 API 給的，不看型態名稱）", () => {
+test("模擬交易型態的候選不會變成買進候選（狀態照 API 給的，不看型態名稱）", () => {
   const pats = [{ key: "a", name: "型態A", status: "paper", experiment: exp }, { key: "b", name: "型態B", status: "live" }];
   const r = splitStockPicks(picks, pats);
   assert.deepEqual(r.live.map((p) => p.stock_id), ["2317"]);
@@ -35,18 +35,18 @@ test("沒有狀態資料時，一檔都不當成買進候選", () => {
   assert.deepEqual(splitStockPicks(undefined, undefined), { live: [], paper: [], unknown: [] });
 });
 
-test("模擬實驗型態的說明用 API 的名稱和期限", () => {
+test("模擬交易型態的說明用 API 的名稱和期限", () => {
   const t = paperPatternText([{ key: "a", name: "型態A", status: "paper", experiment: exp }, { key: "b", name: "型態B", status: "live" }]);
-  assert.equal(t, "型態A（2026-12-18 登記，2027-06-18 到期）");
+  assert.equal(t, "型態A（2026-12-18 開始，2027-06-18 到期）");
   assert.equal(paperPatternText([]), "");
 });
 
 test("配法「七成跟規則＋個股」的說明：沒有實際下單的個股型態時才顯示，名稱照 API", () => {
   const note = stocksPlanNote([{ key: "a", name: "型態A", status: "paper" }, { key: "c", name: "型態C", status: "removed" }]);
-  assert.match(note, /型態A現在是模擬實驗/);
-  assert.match(note, /個股那份實際上先放現金/);
+  assert.match(note, /型態A目前是模擬實驗/);
+  assert.match(note, /個股部分先放現金/);
   assert.doesNotMatch(note, /型態C/);
-  assert.match(stocksPlanNote([]), /現在沒有照規則每天算的個股型態/);
+  assert.match(stocksPlanNote([]), /目前沒有使用中的個股策略/);
   assert.equal(stocksPlanNote([{ key: "a", name: "型態A", status: "live" }, { key: "b", name: "型態B", status: "paper" }]), "");
   assert.equal(stocksPlanNote(undefined), "");  // 還沒讀到狀態：先不顯示
 });

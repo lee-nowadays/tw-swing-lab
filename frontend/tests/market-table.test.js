@@ -63,7 +63,7 @@ test("台股排行、法人、類股和美股一樣點得進去", () => {
 test("寫死的「今天」改成資料那天；台股美股同一欄同一個名字", () => {
   for (const f of ["MarketView", "UsMarketView", "ScreenView", "UsScreenView", "StockView", "UsStockView"]) {
     const s = read(`views/${f}.vue`);
-    assert.doesNotMatch(s, /h: "(今天|漲跌) %"|(外資|投信|自營商) 今天/, f);
+    assert.doesNotMatch(s, /h: "(今天|今日|當日|漲跌|漲跌幅) ?%"|(外資|投信|自營商) ?(今天|今日)/, f);
   }
 });
 
@@ -72,7 +72,7 @@ test("處置股名單還沒收齊不寫在他的畫面，真的列入才寫；�
   assert.match(s, /full\.on \|\| D\.attention_status === 'listed'/);
   for (const x of [s, read("views/UsStockView.vue")]) {
     assert.match(x, /off: !watch\.loaded && !watch\.failed/);
-    assert.match(x, /v-if="!isEtf" class="tile"><div class="k">近半年強弱（RS）/);
+    assert.match(x, /v-if="!isEtf" class="tile"><div class="k">相對強度（RS）/);
   }
 });
 

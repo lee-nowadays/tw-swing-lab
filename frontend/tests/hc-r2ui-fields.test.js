@@ -13,5 +13,5 @@ test("手續費折扣：2.8折、全形都認得；看不懂的是 NaN（要說�
   for (const a of ["六", "2.8.1", "-6", "0"]) assert.ok(Number.isNaN(parseZhe(a)), a);
   for (const a of ["", " ", null]) assert.equal(parseZhe(a), null);
   assert.equal(normDiscount(parseZhe("2.8折")), 0.28);
-  assert.equal(read("views/TodayView.vue").match(/格式不對，沒有改/g).length, 2);
+  assert.equal(read("views/TodayView.vue").match(/格式錯誤，未修改/g).length, 2);
 });

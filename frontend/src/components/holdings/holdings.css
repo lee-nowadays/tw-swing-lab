@@ -87,7 +87,7 @@ html.locked { overflow: hidden; }
 .hold h2 { font-size: var(--fs-title); line-height: 24px; color: var(--text); margin: 0; letter-spacing: 0; }
 .hold button.log { display: block; width: 100%; padding: 9px 14px; } .hold .log > span { display: flex; justify-content: space-between; gap: 10px; } .hold .log .r { flex: none; }
 .hold .log + .log { border-top: 1px solid var(--line); }
-.hold .log .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hold .log .t b { margin-right: 8px; } .hold .log .t i { color: var(--muted); margin-left: 6px; }
+.hold .log .t { flex: 1; min-width: 0; } .hold .log .t b { margin-right: 8px; white-space: nowrap; } .hold .log .t i { display: inline-block; color: var(--muted); } /* 名稱放不下就整個換到下一行，不切掉：「元大台灣50正2」切掉會看成 0050 */
 .hold .log b { font-weight: 600; }
 .hold .log .subs { color: var(--muted); font-size: var(--fs-small); line-height: 18px; flex-wrap: wrap; gap: 0 10px; }
 .hold .log .subs > :first-child { white-space: normal; } .hold .log .subs .r { margin-left: auto; } /* 窄的手機放不下就換行，賣出價和費用不能被切掉 */

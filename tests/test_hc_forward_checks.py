@@ -5,5 +5,5 @@ from twswing import forwardsite as fw
 
 def test_price_check_text_matches_the_rule():
     t = next(c["text"] for c in fw.CHECKS if c["key"] == "price")
-    assert "對不起來就不過" in t and "找不到另一家資料才寫「無法判定」" in t
-    assert "只決定 QLD 版" in t
+    assert "不一樣就是未通過" in t and "沒有其他資料來源時標「無法判定」" in t
+    assert "只影響 QLD 版的判定" in t

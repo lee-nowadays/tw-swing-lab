@@ -417,7 +417,7 @@ def run(engine=None, fetchers=None, now: datetime | None = None) -> int:
         told = db.get_kv(engine, push.TOLD_US) or {"on": last["on"]}
         lines = push.us_changes({"on": last["on"], "detail": {"changed": last["on"] != told["on"]}})
         r = push.tell(engine, push.TOLD_US, {"date": last["date"], "on": last["on"]}, lines, f"us:{last['date']}",
-                      "美股規則有變動")
+                      "美股策略訊號變動")
         if r:
             print(f"推播：成功 {r['sent']}、失敗 {r['failed']}、移除 {r['removed']}", flush=True)
     except Exception as err:  # noqa: BLE001

@@ -67,10 +67,10 @@ def test_not_heard_changes_nothing(s):  # noqa: F811
     s.hold("9991", 300, 80)
     first = say(s, SAID)
     was = world()
-    assert "還缺成交價" in say(s, "買了 9991 一百股", 422)
-    assert "網站找不到「查無丁」" in say(s, "買了查無丁一百股八十九塊", 422)
-    assert "持股裡沒有" in say(s, "1月5號賣了9992一百股一百塊", 422)
-    assert "作廢" not in str(s.waiting()) and s.waiting()["id"] == first["id"]  # 沒聽懂的不會把前一份弄丟
+    assert "請說每股成交價" in say(s, "買了 9991 一百股", 422)
+    assert "查無「查無丁」" in say(s, "買了查無丁一百股八十九塊", 422)
+    assert "持股中沒有" in say(s, "1月5號賣了9992一百股一百塊", 422)
+    assert "失效" not in str(s.waiting()) and s.waiting()["id"] == first["id"]  # 沒聽懂的不會把前一份弄丟
     assert world() == was
 
 
@@ -80,7 +80,7 @@ def test_bad_request(s, text, kw):  # noqa: F811
 
 
 def test_huge_number(s):  # noqa: F811
-    assert "不合理" in say(s, "買了9991一百股 九億塊", 422)
+    assert "數字太大" in say(s, "買了9991一百股 九億塊", 422)
 
 
 def pick(s, rid, bank, status=200):  # noqa: F811
@@ -96,16 +96,16 @@ def test_pick_a_bank(s):  # noqa: F811
     rid = say(s, "昨天買了五零一百股一百塊")["id"]
     w = s.waiting()
     assert (w["way"], w["banks"]) == ("out", ["甲銀行", "乙銀行"])  # 台股不列美元帳戶
-    assert "負的" in pick(s, rid, "甲銀行", 422)
+    assert "餘額會變成負的" in pick(s, rid, "甲銀行", 422)
     assert s.waiting()["id"] == rid and s.waiting()["banks"]  # 餘額不夠：原來那份還在，可以改選別家
-    assert "不用選這一家" in pick(s, rid, "丙銀行", 422)
+    assert "不用選這家銀行" in pick(s, rid, "丙銀行", 422)
     new = pick(s, rid, "乙銀行")
     w = s.waiting()
     assert w["id"] == new and "banks" not in w
     first, c = w["changes"]
-    assert any("五零" in x for x in first["warnings"]) and not any("沒有改現金" in x or "前一份" in x for x in first["warnings"]) and DAY in first["what"]
-    assert (c["before"], c["after"]) == ({"amount": 30000}, {"amount": 20000}) and any("還沒算手續費" in x for x in c["warnings"])
-    assert "作廢" in s.yes(rid, 409) and "作廢" in pick(s, rid, "乙銀行", 409)
+    assert any("五零" in x for x in first["warnings"]) and not any("未更新現金" in x or "前一筆" in x for x in first["warnings"]) and DAY in first["what"]
+    assert (c["before"], c["after"]) == ({"amount": 30000}, {"amount": 20000}) and any("未含手續費" in x for x in c["warnings"])
+    assert "已失效" in s.yes(rid, 409) and "已失效" in pick(s, rid, "乙銀行", 409)
     s.yes(new)
     assert s.held()["0050"] == (400, 85.02) and world()["unsettled"] is None  # 買賣和現金一起講的，資產頁不再問
 
@@ -138,23 +138,23 @@ def test_the_one_before_is_not_lost_quietly(s):  # noqa: F811
     say(s, SAID)
     say(s, "甲銀行存五千")
     w = s.waiting()["changes"][0]["warnings"]
-    assert any("前一份還沒按，不會寫" in x and "9991" in x for x in w)
+    assert any("前一筆沒有按確認，不會儲存" in x and "9991" in x for x in w)
     s.ask({"kind": "stop", "stock": "9991", "price": 70})
     say(s, SAID)
-    assert any("停損價" in x and "不會寫" in x for x in s.waiting()["changes"][0]["warnings"])
+    assert any("停損價" in x and "不會儲存" in x for x in s.waiting()["changes"][0]["warnings"])
     s.c.post("/api/voice/drop", json={"id": s.waiting()["id"]})
     say(s, SAID)
-    assert "不會寫" not in str(s.waiting())
+    assert "不會儲存" not in str(s.waiting())
 
 
 def test_total_said_as_price(s):  # noqa: F811
     s.hold("9991", 300, 80)
-    assert "說的如果是總價" in say(s, "1月5號買了9991一張十萬塊", 422)
-    assert "說的如果是總價" in say(s, "1月5號賣了9991一百股一萬塊", 422)
+    assert "如果說的是總金額" in say(s, "1月5號買了9991一張十萬塊", 422)
+    assert "如果說的是總金額" in say(s, "1月5號賣了9991一百股一萬塊", 422)
     for text in ("登記9992一張均價十萬塊", "9991照券商改成一千股，均價十萬塊", "1月5號轉入9991一張，均價十萬塊"):
-        assert "說的如果是總價" in say(s, text, 422), text
+        assert "如果說的是總金額" in say(s, text, 422), text
     say(s, "1月5號賣了9991一百股十塊")  # 差很多、但不像總價：不擋，照樣提醒
-    assert any("10 不在裡面" in x for x in s.waiting()["changes"][0]["warnings"])
+    assert any("成交價 10 不在此範圍" in x for x in s.waiting()["changes"][0]["warnings"])
 
 
 def test_no_recent_price_does_not_block(s):  # noqa: F811
@@ -163,7 +163,7 @@ def test_no_recent_price_does_not_block(s):  # noqa: F811
         conn.execute(db.prices.insert().values(stock_id="9993", date="2025-11-03", open=100.0, high=100.0, low=100.0, close=100.0))
     for text in ("1月5號買了測試乙二一百股一萬塊", "1月5號買了ZZZZ 10股五百塊美元"):
         say(s, text)
-        assert any("沒辦法幫你核對" in x for x in s.waiting()["changes"][0]["warnings"]), text
+        assert any("無法核對成交價" in x for x in s.waiting()["changes"][0]["warnings"]), text
 
 
 def test_pick_a_bank_with_other_things(s):  # noqa: F811
@@ -177,7 +177,7 @@ def test_pick_a_bank_with_other_things(s):  # noqa: F811
     assert len(s.waiting()["changes"]) == 4
     s.yes(new)
     assert [c["amount"] for c in world()["cash"]] == [50000, 20000] and world()["loans"][0]["left"] == 8900 and s.held()["9991"] == (400, 85.02)
-    assert "已經寫進去了" in pick(s, new, "甲", 409)
+    assert "先前已儲存" in pick(s, new, "甲", 409)
     say(s, f"復原第 {new} 筆")
     s.yes(s.waiting()["id"])
     assert world() == was
@@ -205,7 +205,7 @@ def test_pick_a_bank_twice_asks_first(s):  # noqa: F811
     assert say(s, SAID)["n"] == 0
     rid = say(s, SAID, again=[0])["id"]
     r = s.c.post("/api/voice/bank", json={"id": rid, "bank": "甲銀行"}).json()
-    assert r["id"] is None and r["n"] == 1 and "可能記過了" in r["again"] and s.waiting()["id"] == rid
+    assert r["id"] is None and r["n"] == 1 and "可能重複" in r["again"] and s.waiting()["id"] == rid
     r = s.c.post("/api/voice/bank", json={"id": rid, "bank": "甲銀行", "again": [1]}).json()
     s.yes(r["id"])
     assert world()["cash"][0]["amount"] == 30000 and s.held()["9991"][0] == 500
@@ -216,9 +216,9 @@ def test_said_broker_then_picked_a_bank(s):  # noqa: F811
     s.hold("9991", 300, 80)
     bank(s, ("甲銀行", 50000))
     rid = say(s, "1月5號用甲銀行買了9991一百股一百塊")["id"]
-    assert "的現金沒有動" in str(s.waiting()["changes"])
+    assert "的現金未修改" in str(s.waiting()["changes"])
     pick(s, rid, "甲銀行")
-    assert "沒有動" not in str(s.waiting()["changes"])
+    assert "未修改" not in str(s.waiting()["changes"])
 
 
 def test_drop_says_if_it_was_already_written(s):  # noqa: F811
@@ -237,7 +237,7 @@ def test_said_twice_asks_first(s):  # noqa: F811
     both = SAID + "，1月5號買了 9992 一百股，一百塊"
     s.yes(say(s, both)["id"])
     r = say(s, both)
-    assert r["id"] is None and r["n"] == 0 and "可能記過了" in r["again"] and s.waiting() is None and s.held()["9991"][0] == 400
+    assert r["id"] is None and r["n"] == 0 and "可能重複" in r["again"] and s.waiting() is None and s.held()["9991"][0] == 400
     r = say(s, both, again=[0])  # 只放行說過的那一項，另一項也重複要再問
     assert r["id"] is None and r["n"] == 1 and "9992" in r["again"]
     s.yes(say(s, both, again=[0, 1])["id"])
@@ -245,7 +245,7 @@ def test_said_twice_asks_first(s):  # noqa: F811
 
 
 def test_undo_by_number_and_nothing_to_undo(s):  # noqa: F811
-    assert "沒有可以復原的" in say(s, "復原剛剛那筆", 422)
+    assert "沒有可復原的" in say(s, "復原剛剛那筆", 422)
     s.hold("9991", 300, 80)
     was = world()
     a = say(s, SAID)["id"]
@@ -255,8 +255,8 @@ def test_undo_by_number_and_nothing_to_undo(s):  # noqa: F811
     s.yes(say(s, "復原剛剛那筆")["id"])
     s.yes(say(s, "復原剛剛那筆")["id"])  # 接著再說一次：再往前一筆，不是把復原又復原
     assert world() == was
-    assert "已經復原過" in say(s, f"復原第 {a} 筆", 409)
-    assert "沒有這一筆" in say(s, "復原第 999 筆", 404)
+    assert "這筆已復原" in say(s, f"復原第 {a} 筆", 409)
+    assert "查無這筆紀錄" in say(s, "復原第 999 筆", 404)
 
 
 def test_changed_in_between(s):  # noqa: F811
@@ -264,7 +264,7 @@ def test_changed_in_between(s):  # noqa: F811
     r = say(s, SAID)
     s.c.put(f"/api/holdings/{hid}/match", json={"shares": 7, "cost": 80})
     detail = s.yes(r["id"], 409)
-    assert "沒有寫" in detail and "Claude" not in detail
+    assert "沒有儲存" in detail and "Claude" not in detail
 
 
 def test_no_push_and_not_counted(s, monkeypatch):  # noqa: F811
@@ -279,7 +279,7 @@ def test_no_push_and_not_counted(s, monkeypatch):  # noqa: F811
     assert sent == []
     s.ask({"kind": "stop", "stock": "9991", "price": 70})
     s.ask({"kind": "stop", "stock": "9991", "price": 71})
-    assert "太多次" in s.ask({"kind": "stop", "stock": "9991", "price": 72}, status=429)
+    assert "次數已達上限" in s.ask({"kind": "stop", "stock": "9991", "price": 72}, status=429)
     assert say(s, SAID)["id"] and len(sent) == 2
 
 

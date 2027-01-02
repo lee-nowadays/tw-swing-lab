@@ -1,8 +1,8 @@
 <!-- 自選股裡、選股表沒有的那幾檔：不說的話看起來像自選股自己不見了，也沒有 ★ 可以拿掉 -->
 <template>
-  <p v-if="ids.length" class="wm muted">沒有數字：
-    <span v-for="id in ids" :key="id" class="one"><button type="button" :aria-label="`${id} 移出自選`" @click="drop(id)">★</button><RouterLink :to="stockLink(id)">{{ id }}</RouterLink></span>
-    {{ market.us ? "（不在標普 500、那斯達克 100 和常用 ETF 裡，或今天沒抓到；點代號看走勢）" : "（最近 5 天沒有成交，或不是普通股、ETF）" }}</p>
+  <p v-if="ids.length" class="wm muted">無資料：
+    <span v-for="id in ids" :key="id" class="one"><button type="button" :aria-label="`${id} 移出自選股`" @click="drop(id)">★</button><RouterLink :to="stockLink(id)">{{ id }}</RouterLink></span>
+    {{ market.us ? "（不是標普 500、那斯達克 100 成分股或常用 ETF，或今天沒有資料；點代號可以看走勢）" : "（近 5 日沒有成交，或不是普通股、ETF）" }}</p>
 </template>
 
 <script setup>
@@ -15,7 +15,7 @@ import { missingIds } from "./missing.js";
 const props = defineProps({ byId: Map });
 const message = useMessage();
 const ids = computed(() => missingIds(hereIds(), props.byId));
-const drop = (id) => toggleWatch(id).catch((e) => message.error(`自選存檔失敗：${e.message}`));
+const drop = (id) => toggleWatch(id).catch((e) => message.error(`自選股儲存失敗：${e.message}`));
 </script>
 
 <style scoped>

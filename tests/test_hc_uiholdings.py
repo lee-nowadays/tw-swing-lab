@@ -9,16 +9,16 @@ from twswing.web import api, db
 
 def test_close_equal_to_stop_is_not_called_below():
     up, same, down = (siteinfo.stock_rule_lines(c, stop=92)[0] for c in (92.05, 92.00, 91.95))
-    assert "沒碰到" in up and "還在停損價之上" in up
-    assert "已碰到" in same and "剛好在停損價" in same and "之下" not in same
-    assert "已碰到" in down and "在停損價之下" in down
+    assert "未觸及" in up and "高於停損價" in up
+    assert "已觸及" in same and "等於停損價" in same and "之下" not in same and "低於" not in same
+    assert "已觸及" in down and "低於停損價" in down
 
 
 def test_old_close_says_which_day():
     stop, ma = siteinfo.stock_rule_lines(80, stop=40, ma_n=20, ma=79, as_of="2026-10-05")
-    assert stop == "你設的停損價 40：規則目前是沒碰到（10/5 收盤 80 還在停損價之上）。"
-    assert ma == "20 日線（79.00）：規則目前是 10/5 收盤還在線上。"
-    assert siteinfo.stock_rule_lines(80, stop=40)[0] == "你設的停損價 40：規則目前是沒碰到（收盤 80 還在停損價之上）。"
+    assert stop == "停損價 40：未觸及（10/5 收盤價 80，高於停損價）。"
+    assert ma == "10/5 收盤站上 20 日線（79.00）。"
+    assert siteinfo.stock_rule_lines(80, stop=40)[0] == "停損價 40：未觸及（收盤價 80，高於停損價）。"
 
 
 def test_holding_rules_name_the_day_only_when_behind_taiex(tmp_path):
@@ -33,4 +33,4 @@ def test_holding_rules_name_the_day_only_when_behind_taiex(tmp_path):
     got = {r["stock_id"]: r["lines"] for r in api.holding_rules(e)}
     m, d = (int(x) for x in days[29].split("-")[1:])
     assert all(f"{m}/{d} 收盤" in line for line in got["2999"])
-    assert "（收盤 50 還在停損價之上）" in got["2998"][0]
+    assert "（收盤價 50，高於停損價）" in got["2998"][0]

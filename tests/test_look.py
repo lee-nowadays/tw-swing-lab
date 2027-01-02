@@ -59,34 +59,34 @@ def test_tw_stock_is_the_same_as_its_page(site, full):
     page, x = site(f"stock/{sid}"), site("look/stock", q=f"假股{sid}")
     m = page["metrics"]
     assert x["stock"] == f"{sid} 假股{sid}" and x["currency"] == "台幣" and x["date"] == DAY and x["close"] == page["bars"][-1]["raw"]
-    assert x["change_pct"] == {n: m[k] for k, n in (("r1", "1天"), ("r5", "5天"), ("r20", "20天"), ("r60", "60天"), ("r120", "120天"))}
-    assert x["distance_pct"]["離200日線"] == m["d200"] and len(x["closes"]) == 10 and list(x["closes"])[-1] == DAY
-    assert x["近5天買超（億元）"]["外資"] == round(sum(f["f"] for f in page["flows"][-5:]), 2)
+    assert x["change_pct"] == {n: m[k] for k, n in (("r1", "1日"), ("r5", "5日"), ("r20", "20日"), ("r60", "60日"), ("r120", "120日"))}
+    assert x["distance_pct"]["200日線乖離率"] == m["d200"] and len(x["closes"]) == 10 and list(x["closes"])[-1] == DAY
+    assert x["近5日買賣超（億元）"]["外資"] == round(sum(f["f"] for f in page["flows"][-5:]), 2)
     assert x["revenue"]["yoy_pct"] == page["revenue"][-1]["yoy"] and "heard" not in x
 
 
 def test_stock_by_a_spoken_name(site):
     x = site("look/stock", q="正二")
-    assert x["stock"] == "00631L 元大台灣50正2" and "對到的是 00631L" in x["heard"] and "revenue" not in x
-    assert "不確定是哪一檔" in site("look/stock", 422, q="假股")["detail"]
-    assert "找不到" in site("look/stock", 422, q="沒這檔")["detail"]
+    assert x["stock"] == "00631L 元大台灣50正2" and "當作 00631L" in x["heard"] and "revenue" not in x
+    assert "有好幾檔" in site("look/stock", 422, q="假股")["detail"]
+    assert "查無「沒這檔」" in site("look/stock", 422, q="沒這檔")["detail"]
 
 
 def test_numbers_of_another_day_are_not_mixed_in(site, full, monkeypatch):
     real = db.get_kv
     monkeypatch.setattr(db, "get_kv", lambda e, k, d=None: {**real(e, k, d), "date": "2026-01-02"} if k == "screener" else real(e, k, d))
     x = site("look/stock", q="0050")
-    assert x["change_pct"] == {} and "還沒算好" in x["missing"] and x["close"]
+    assert x["change_pct"] == {} and "漲跌幅和均線尚未更新" in x["missing"] and x["close"]
 
 
 def test_us_stock_and_market(site):
     page, x = site("us/stock/VOO"), site("look/stock", q="voo")
-    assert x["currency"] == "美元" and x["close"] == page["bars"][-1]["raw"] and x["change_pct"]["20天"] == page["metrics"]["r20"]
+    assert x["currency"] == "美元" and x["close"] == page["bars"][-1]["raw"] and x["change_pct"]["20日"] == page["metrics"]["r20"]
     d, m = site("us/dashboard"), site("look/us")
     assert m["date"] == DAY and [i["name"] for i in m["indexes"]][:2] == ["標普 500", "那斯達克"]
-    assert m["indexes"][0]["1天"] == d["indexes"]["^GSPC"]["ret1"] and m["sp500"]["站上50日線的比例"] == d["breadth"]["above50"][-1]
+    assert m["indexes"][0]["1日"] == d["indexes"]["^GSPC"]["ret1"] and m["sp500"]["站上50日線的比例"] == d["breadth"]["above50"][-1]
     assert len(m["up"]) == 5 and m["up"][0]["pct"] == d["movers"]["up"][0]["ret"]
-    assert [s["1天"] for s in m["sectors"]] == sorted((s["1天"] for s in m["sectors"]), reverse=True)
+    assert [s["1日"] for s in m["sectors"]] == sorted((s["1日"] for s in m["sectors"]), reverse=True)
 
 
 def test_answers_are_short(site):
@@ -100,11 +100,11 @@ def test_paper(paper_setup, monkeypatch):  # noqa: F811
     monkeypatch.delenv("API_KEY", raising=False)
     c = TestClient(api.app)
     page, x = c.get("/api/paper").json(), c.get("/api/look/paper").json()
-    assert "假錢" in x["note"] and [a["name"] for a in x["tw"]["accounts"]] == [a["name"] for a in page["accounts"]]
+    assert "模擬帳戶，不是你的持股" in x["note"] and [a["name"] for a in x["tw"]["accounts"]] == [a["name"] for a in page["accounts"]]
     one = next(a for a in x["tw"]["accounts"] if a["shown_first"])
     was = next(a for a in page["accounts"] if a["id"] == page["config"]["main"])
     assert one["return_pct"] == round(was["return"] * 100, 2) and one["now"] == round(was["equity"])
-    assert "還沒算出來" in x["us"]["missing"]
+    assert "尚無美股模擬帳戶資料" in x["us"]["missing"]
 
 
 @pytest.fixture()
@@ -138,7 +138,7 @@ def test_sold(mine, monkeypatch):
         assert (get()["since"], get()["until"]) == (since, day)
     assert get(since="2026-01-01", until="2026-01-31")["count"] == 1  # 自己說了期間就照說的
     monkeypatch.setattr(voice, "today", lambda: "2026-06-30")
-    assert get(since="2027-01-01")["detail"].startswith("開始的日期")
+    assert get(since="2027-01-01")["detail"].startswith("開始日期不可晚於結束日期")
     assert c.get("/api/look/sold", params={"since": "昨天"}).status_code == 422
     with e.connect() as conn:
         assert len(conn.execute(select(db.trades)).all()) == 6
@@ -147,7 +147,7 @@ def test_sold(mine, monkeypatch):
 def test_net_worth(mine):
     e, c = mine
     get = lambda: c.get("/api/look/worth").json()  # noqa: E731
-    assert "還沒有紀錄" in get()["missing"]
+    assert "尚無紀錄" in get()["missing"]
     c.put("/api/money", json={"cash": [{"bank": "甲銀行", "amount": 5, "on": "2026-06-01"}], "loans": [], "rev": 0})
     note = lambda day, tw, debt: money.note_day(e, day, money.DayIn(tw=tw, us=10, cash=5, debt=debt, exposure=1, rev=1))  # noqa: E731
     note("2026-05-20", 100, 50)
@@ -157,7 +157,7 @@ def test_net_worth(mine):
     assert x["latest"] == {"day": "2026-06-28", "net": 285, "台股": 300, "美股": 10, "現金": 5, "信貸": 30}
     assert x["changes"] == {"7天前": {"day": "2026-06-20", "net": 175, "change": 110}, "30天前": {"day": "2026-05-20", "net": 65, "change": 220},
                             "從開始記": {"day": "2026-05-20", "net": 65, "change": 220}}
-    assert "甲銀行" not in str(x) and "不等於投資賺賠" in x["note"]
+    assert "甲銀行" not in str(x) and "不等於投資損益" in x["note"]
 
 
 def test_needs_key(mine, monkeypatch):
@@ -190,10 +190,10 @@ def test_overnight_in_paper(mine, monkeypatch):
     before = {t.name: len(db.read_df(e, select(t))) for t in db.metadata.sorted_tables}
     r = c.get("/api/look/paper")
     a, b, d = r.json()["overnight"]
-    assert a["recent"][0]["stock"].startswith(sid) and "1.23%" in a["recent"][0]["why"] and a["recent"][0]["buy"] == 10.1 and b["days"] == {"買": 1}
-    assert (d["recent"][0]["did"], d["recent"][0]["why"], d["recent"][0]["votes"], d["recent"][0]["saved_at"]) == ("不買", p["why"], "問 3 次，2 次一樣", "12:54")
+    assert a["recent"][0]["stock"].startswith(sid) and "1.23%" in a["recent"][0]["why"] and a["recent"][0]["buy"] == 10.1 and b["days"] == {"買進": 1}
+    assert (d["recent"][0]["did"], d["recent"][0]["why"], d["recent"][0]["votes"], d["recent"][0]["saved_at"]) == ("不買進", p["why"], "AI 判斷 3 次，2 次一樣", "12:54")
     assert "別人寫的標題" not in r.text and len(r.text) < 6000
     assert before == {t.name: len(db.read_df(e, select(t))) for t in db.metadata.sorted_tables}  # 讀了不會多寫任何東西
     monkeypatch.setattr(look, "overnight_look", lambda e: 1 / 0)
     x = c.get("/api/look/paper").json()
-    assert "讀不到" in x["overnight"]["missing"] and x["tw"] == empty["tw"]
+    assert "隔日沖資料載入失敗" in x["overnight"]["missing"] and x["tw"] == empty["tw"]

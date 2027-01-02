@@ -9,8 +9,8 @@
   <div v-if="modelValue" class="picks one" aria-live="polite">
     <button v-for="s in items" :key="s.stock_id" type="button" class="pick" @click="choose(s)"><b>{{ s.stock_id }}</b><span>{{ s.name }}・{{ hint(s) }}</span></button>
     <template v-if="looked && !items.length">
-      <NButton v-if="codeLike(modelValue)" :loading="busy" @click="enter">用代號 {{ codeLike(modelValue) }}</NButton>
-      <p v-else class="warn">找不到這檔</p>
+      <NButton v-if="codeLike(modelValue)" :loading="busy" @click="enter">使用代號 {{ codeLike(modelValue) }}</NButton>
+      <p v-else class="warn">查無此股票</p>
     </template>
   </div>
 </template>
@@ -27,7 +27,7 @@ const props = defineProps({ modelValue: { type: String, default: "" }, label: { 
 const emit = defineEmits(["update:modelValue", "pick"]);
 const dialog = useDialog();
 const items = ref([]), looked = ref(false), bad = ref(""), busy = ref(false);
-const hint = (s) => { const h = props.held(s); return h ? `已經有 ${sharesText(h.shares)}` : s.close == null ? "沒有收盤價" : `收盤 ${isUs(s.stock_id) ? "US$" : "NT$"}${price(s.close)}`; };
+const hint = (s) => { const h = props.held(s); return h ? `持有 ${sharesText(h.shares)}` : s.close == null ? "無收盤價" : `收盤價 ${isUs(s.stock_id) ? "US$" : "NT$"}${price(s.close)}`; };
 
 let timer, seq = 0;
 function typed(v) { emit("update:modelValue", v.trimStart()); look(v, 200); }
@@ -51,21 +51,21 @@ onBeforeUnmount(() => { seq += 1; clearTimeout(timer); });
 // 沒有收盤價的四碼個股多半是同名的舊代號（已下市），問一次。打的就是那個代號、或已經登記過的不問
 async function choose(s) {
   const old = !props.held(s) && s.close == null && /^[1-9]\d{3}$/.test(s.stock_id) && codeLike(props.modelValue) !== s.stock_id;
-  if (old && !(await ask(dialog, `${s.stock_id} ${s.name} 沒有收盤價，可能已經下市。`, { yes: "就是這檔", no: "回去改" }))) return;
+  if (old && !(await ask(dialog, `${s.stock_id} ${s.name} 無收盤價，可能已下市。`, { yes: "確認", no: "取消" }))) return;
   emit("pick", s);
 }
 async function enter() {
   if (busy.value) return;
   const text = props.modelValue.trim();
-  if (!text) { bad.value = "要填"; return; }
+  if (!text) { bad.value = "請輸入"; return; }
   busy.value = true;
   try {
     const s = await resolveStock(text), code = codeLike(text);
     if (s) await choose(s);
     else if (items.value.length === 1) await choose(items.value[0]);
-    else if (items.value.length) bad.value = "從下面點一檔";
-    else if (!code) bad.value = "找不到這檔";
-    else if (await ask(dialog, `資料庫裡還沒有 ${code}。代號沒打錯的話可以先加，有收盤價就會顯示。`, { yes: "沒打錯", no: "回去改" })) emit("pick", { stock_id: code, name: "", close: null });
+    else if (items.value.length) bad.value = "請從下方選擇";
+    else if (!code) bad.value = "查無此股票";
+    else if (await ask(dialog, `查無 ${code} 的資料，請確認代號。仍可新增，有收盤價後會自動顯示。`, { yes: "新增", no: "取消" })) emit("pick", { stock_id: code, name: "", close: null });
   } catch (e) { bad.value = e.message; }
   busy.value = false;
 }

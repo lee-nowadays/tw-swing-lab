@@ -277,22 +277,22 @@ def run(engine=None, now: datetime | None = None, fetch=download, get=get_text, 
     try:
         rates = fetch_rates(session, get, old_rates)
     except Exception as exc:  # noqa: BLE001 留上次的，圖上寫得出是哪一天
-        notes.append(f"美國公債殖利率沒抓到（{type(exc).__name__}）")
+        notes.append(f"美國公債殖利率更新失敗（{type(exc).__name__}）")
     late = [uni.INDEXES[t] for t in uni.INDEXES if t not in got]
     if late:
-        notes.append(f"{'、'.join(late)} 還沒有 {session} 的數字，畫面上寫的是前一次的日期")
+        notes.append(f"{'、'.join(late)} 尚無 {session} 資料，顯示上一次的資料")
     names = names_for(universe)
     res = us_board.compute(bars, universe, session, names)
     if res["missing"]:
-        notes.append(f"{len(res['missing'])} 檔沒有 {session} 的收盤，先不列")
+        notes.append(f"{len(res['missing'])} 檔沒有 {session} 收盤價，先不列入")
     if res["suspect"]:
-        notes.append(f"{'、'.join(res['suspect'])} 一天漲跌太大，確認是不是分割之前先不列")
+        notes.append(f"{'、'.join(res['suspect'])} 單日漲跌幅異常，確認是不是股票分割前先不列入")
     mine = bars[bars["stock_id"].isin(own)]
     days = us_board.trading_days(bars, session)
     odd = us_board.suspicious(*(us_board.wide(mine, k, days) for k in ("close", "adj_close", "split") if k in mine)) if len(mine) else []
     lost = [t for t in own if t not in got or t in odd]
     if lost:
-        notes.append(f"你登記或自選的有 {len(lost)} 檔沒抓到")
+        notes.append(f"持股與自選股中有 {len(lost)} 檔更新失敗")
     notes = mask_private(notes, [*tickers_to_track(engine), *own])
     save(engine, bars, res, universe, names, [t for t in own if t not in odd], notes, rates, session)
     save_events(engine, bars)

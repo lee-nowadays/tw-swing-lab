@@ -60,9 +60,9 @@ test("代定清單裡 1 月才上線的項目有標明，其他沒有", () => {
 
 test("說明和代定項目的接線（審查 A-batch2 輕-7）", () => {
   const paper = read("views/PaperView.vue"), today = read("views/TodayView.vue");
-  // 12/24（使用者又說註記太多）：模擬帳戶、今天頁不再放代定項目，內容在 config/site_notice.json；「不是買進建議」留在投入試算
+  // 12/24（使用者又說註記太多）：模擬帳戶、今天頁不再放代定項目，內容在 config/site_notice.json；「非買賣建議」留在投入試算
   for (const v of [paper, today]) assert.doesNotMatch(v, /decisionItem|decide\.items/);
-  assert.match(read("invest.js"), /這不是買進建議/);
+  assert.match(read("invest.js"), /INVEST_NOTE = "僅供參考，非買賣建議。"/);
   assert.match(today.slice(today.indexOf("function markRegistered")), /ask\(dialog, registerDoneConfirm\(/);
 });
 
@@ -92,7 +92,7 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
   // 個股頁（12/22 四方討論）：第一屏只有價格、你持有、一行狀態、報酬四格、一張圖；其他收在這頁自己的「看更多」
   const stock = read("views/StockView.vue");
   assert.match(stock, /'show-why': more/);
-  assert.match(stock, /\["1 週", M\.value\.r5\]/);
+  assert.match(stock, /\["5日", M\.value\.r5\]/);
   assert.doesNotMatch(stock, /沒有這檔的法人資料/);
   assert.doesNotMatch(read("views/MarketView.vue"), /todo\.subline/);
   // 12/22 使用者：一次貼上全部拿掉
@@ -102,10 +102,10 @@ test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明�
 test("台股更新提示分得出還在更新、沒成功（12/23）", async () => {
   const { twUpdateLine } = await import("../src/site.js");
   const base = { date: "2026-12-21", expected: "2026-12-22" };
-  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T19:00" }), /^台股 12\/22 的收盤資料還在更新/);
-  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T22:30" }), /^台股 12\/22 晚上的自動更新沒有成功/);
-  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-23T09:00" }), /沒有成功.*下一次自動更新/);
-  assert.match(twUpdateLine({ ...base, failedAt: "x", failedText: "12/22 19:40" }), /^台股自動更新沒成功（12\/22 19:40）/);
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T19:00" }), /^台股 12\/22 資料更新中/);
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-22T22:30" }), /^台股 12\/22 資料尚未更新/);
+  assert.match(twUpdateLine({ ...base, nowTaipei: "2026-12-23T09:00" }), /尚未更新.*下次更新/);
+  assert.match(twUpdateLine({ ...base, failedAt: "x", failedText: "12/22 19:40" }), /^台股資料更新失敗（12\/22 19:40）/);
 });
 
 test("ETF 成分透視：0050 照權重、00631L 算兩倍、讀不到成分的 ETF 另外列（12/23）", async () => {
@@ -117,7 +117,7 @@ test("ETF 成分透視：0050 照權重、00631L 算兩倍、讀不到成分的 
   assert.equal(r.total, 200);
   assert.equal(r.items[0].id, "2330");
   assert.equal(Math.round(r.items[0].value), 60 + 60 + 10);
-  assert.deepEqual(r.items[0].via, ["0050", "00631L", "自己買的"]);
+  assert.deepEqual(r.items[0].via, ["0050", "00631L", "直接持有"]);
   assert.deepEqual(r.unknown.map((x) => x.id), ["00981A"]);
 });
 
@@ -125,6 +125,6 @@ test("ETF 成分透視：0050 照權重、00631L 算兩倍、讀不到成分的 
 test("最慘的連續幾個月：有 worst_windows 就用，沒有退回整年", async () => {
   const { worstText } = await import("../src/site.js");
   const p = { worst_windows: { 3: { return: -0.4012 }, 6: { return: -0.35 }, 12: { return: -0.2 } }, worst_year: { year: 2022, return: -0.24 } };
-  assert.equal(worstText(p), "連續 3 個月最多跌 40%、連續 6 個月最多跌 35%、連續 12 個月最多跌 20%");
-  assert.equal(worstText({ worst_year: { year: 2022, return: -0.243 } }), "2022 年整年 -24%");
+  assert.equal(worstText(p), "最差 3 個月報酬率 −40%、最差 6 個月報酬率 −35%、最差 12 個月報酬率 −20%");
+  assert.equal(worstText({ worst_year: { year: 2022, return: -0.243 } }), "2022 年報酬率 -24%");
 });

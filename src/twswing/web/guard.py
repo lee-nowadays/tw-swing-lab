@@ -31,14 +31,14 @@ def check(engine, today: str, final: bool = False, sender=None) -> dict:
         md = f"{int(today[5:7])}/{int(today[8:10])}"
         if (last_market_day(engine) or "") >= today:  # 行情有進來，只是有一部分沒跑完：不要說成沒進來
             out["why"] = "行情有了，還有一部分沒跑完"
-            text, title = f"{md} 的台股行情已經進來，但有一部分沒跑完，可能有些數字還是前一天的。", "今天的更新沒有全部跑完"
+            text, title = f"{md} 的台股收盤價已更新，其他資料還沒更新完，部分數字可能還是前一天的。", "今日資料只更新了一部分"
         elif (last := db.get_kv(engine, "last_check") or {}).get("date") == today and last.get("status") == "no_data":
-            text = (f"交易所沒有 {md} 的資料：可能是臨時休市，也可能還沒公布。"
-                    "網站上顯示的是上一個交易日的數字，下一個交易日會再補抓。")
+            text = (f"交易所沒有 {md} 的資料：可能是臨時休市，也可能尚未公布。"
+                    "網站目前顯示前一個交易日的數字，下一個交易日會再更新。")
             title = "交易所今天沒有資料"
         else:
-            text = f"{md} 的台股資料到現在還沒進來，網站上顯示的是上一個交易日的數字。明天會再補抓。"
-            title = "今天的資料還沒更新"
+            text = f"{md} 的台股資料尚未更新，網站目前顯示前一個交易日的數字，明天會再次更新。"
+            title = "今日資料尚未更新"
         out["push"] = push.notify(engine, f"missing:{today}", [text], title, sender=sender)
     return out
 

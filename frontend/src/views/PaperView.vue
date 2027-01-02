@@ -2,7 +2,7 @@
   <MeTabs />
   <UsPaper v-if="market.us" />
   <Loading v-else-if="loading" />
-  <div v-else-if="error" class="card error">讀不到模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
+  <div v-else-if="error" class="card error">模擬帳戶載入失敗：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper">
     <header class="head">
       <h1>模擬帳戶</h1>
@@ -12,62 +12,62 @@
     <div class="card status">
       <!-- 設定放在最上面（使用者 12/22）：從哪天開始、多少本金 -->
       <form v-if="setupOpen" class="setup" @submit.prevent="restart">
-        <label>從哪天開始
+        <label>開始日期
           <NDatePicker v-model:formatted-value="startOn" value-format="yyyy-MM-dd" type="date" clearable :input-readonly="true"
-            :is-date-disabled="badStart" placeholder="空白＝下一個交易日" /></label>
+            :is-date-disabled="badStart" placeholder="預設為下一個交易日" /></label>
         <label v-bind="capEnter">本金
           <NInputNumber v-model:value="capNum" :show-button="false" :min="100000" :max="100000000" :format="fmtMoney" :parse="parseMoney"
             :input-props="{ inputmode: 'numeric', 'aria-label': '本金' }"
             @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
-          <span v-if="capBad" class="error">格式不對，沒有改</span></label>
+          <span v-if="capBad" class="error">格式錯誤，未修改</span></label>
         <div class="setbtns">
-          <NButton type="primary" attr-type="submit" :loading="saving">用這個設定重新開始</NButton>
+          <NButton type="primary" attr-type="submit" :loading="saving">重新開始</NButton>
           <NButton @click="setupOpen = false">取消</NButton>
         </div>
-        <p class="warn small">重新開始後，現在的紀錄就看不到了</p>
+        <p class="warn small">重新開始後，就看不到現在的紀錄了</p>
         <p v-if="saveMsg" class="small" :class="{ error: saveErr }">{{ saveMsg }}</p>
       </form>
       <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
       <template v-if="!started">
         <div class="top">
           <strong>{{ d.config.start_on ? `從 ${shortDay(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
-          <NButton v-if="!setupOpen" size="small" secondary aria-label="改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
+          <NButton v-if="!setupOpen" size="small" secondary aria-label="修改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;修改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
         </div>
-        <table class="stbl"><tbody><tr v-for="a in statusRows" :key="a.id"><td>{{ a.name }}</td><td class="muted">還沒開始</td></tr></tbody></table>
+        <table class="stbl"><tbody><tr v-for="a in statusRows" :key="a.id"><td>{{ a.name }}</td><td class="muted">尚未開始</td></tr></tbody></table>
       </template>
       <template v-else>
         <div class="top">
           <strong>{{ shortDay(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
-          <NButton v-if="!setupOpen" size="small" secondary aria-label="改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
+          <NButton v-if="!setupOpen" size="small" secondary aria-label="修改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;修改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
         </div>
         <table class="stbl">
-          <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th><th>從高點<br />最多跌</th></tr></thead>
+          <thead><tr><th>帳戶</th><th>損益</th><th>報酬率</th><th>與 0050<br />差距</th><th>最大<br />跌幅</th></tr></thead>
           <tbody>
             <tr v-for="a in statusRows" :key="a.id" @click="!a.benchmark && show(a.id)">
-              <td><button v-if="!a.benchmark" type="button" class="acct"><i v-for="(x, k) in nameParts(a.name)" :key="k" :class="{ hang: x.endsWith('、') }">{{ x }}<span v-if="k === nameParts(a.name).length - 1" aria-hidden="true">&nbsp;›</span></i></button><template v-else>{{ a.name }}</template><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
+              <td><button v-if="!a.benchmark" type="button" class="acct"><i v-for="(x, k) in nameParts(a.name)" :key="k" :class="{ hang: x.startsWith('（') }">{{ x }}<span v-if="k === nameParts(a.name).length - 1" aria-hidden="true">&nbsp;›</span></i></button><template v-else>{{ a.name }}</template><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ shortDay(a.started_on) }} 開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
               <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "—" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2).replace("-", "−")}%` }}</td>
-              <td class="num">{{ a.drop == null ? "—" : a.drop > -0.0005 ? "沒跌過" : pct(a.drop, 1) }}</td>
+              <td class="num">{{ a.drop == null ? "—" : a.drop > -0.0005 ? "0.0%" : pct(a.drop, 1) }}</td>
             </tr>
           </tbody>
         </table>
       </template>
-      <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 的還沒更新</template></p>
+      <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 尚未更新</template></p>
       <!-- 隔日沖三版每天的結果自己一頁（使用者 12/31），這裡只留去那一頁的入口 -->
-      <RouterLink to="/overnight" class="small more-link">看隔日沖 ›</RouterLink>
+      <RouterLink to="/overnight" class="small more-link">隔日沖 ›</RouterLink>
     </div>
 
-    <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
+    <div v-if="d.error" class="banner">{{ d.error.date }} 模擬帳戶更新失敗，目前顯示上一次的資料。</div>
 
     <!-- 他看的就是上面那張表（使用者 12/28）；點一列才從下面滑上來那個帳戶的持股、排好的單和成交 -->
     <Sheet v-if="foldOpen && acc?.started_on" :title="`${nameOfPicked}（模擬）`" :side="wide ? 'right' : 'bottom'" @close="foldOpen = false">
     <div class="paper">
-    <nav v-if="full.on && started" class="plans" aria-label="配法">
+    <nav v-if="full.on && started" class="plans" aria-label="帳戶">
       <button v-for="a in choices" :key="a.id" :class="{ on: a.id === main }" :aria-pressed="a.id === main" @click="choose(a.id)">
         <span class="pn">{{ a.name }}</span>
         <span v-if="a.return != null" class="num" :class="sign(a.return)">{{ pct(a.return) }}</span>
-        <span v-if="a.same_as" class="twin">持股同「{{ nameOf(a.same_as) }}」</span>
+        <span v-if="a.same_as" class="twin">持股和「{{ nameOf(a.same_as) }}」一樣</span>
       </button>
     </nav>
 
@@ -75,28 +75,28 @@
     <template v-if="acc?.started_on">
       <div v-if="full.on" class="tiles">
         <div class="tile">
-          <div class="k">現在淨值</div>
+          <div class="k">目前淨值</div>
           <div class="v num">{{ wan(acc.equity, 1) }} 萬</div>
           <div class="d"><span :class="sign(acc.return, 2)">{{ pct(acc.return, 2) }}</span>・{{ shortDay(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
         </div>
         <div class="tile">
-          <div class="k">一直抱 0050</div>
+          <div class="k">長期持有 0050</div>
           <div class="v num" :class="sign(benchRet, 2)">{{ pct(benchRet, 2) }}</div>
-          <div class="d">{{ benchRet == null ? "沒有同一天的數字可以比" : acc.started_on === bench?.started_on ? "同一天、同樣本金開始" : `也從 ${shortDay(acc.started_on)} 算起` }}</div>
+          <div class="d">{{ benchRet == null ? "沒有同日資料可比較" : acc.started_on === bench?.started_on ? "開始日期和本金一樣" : `從 ${shortDay(acc.started_on)} 起算` }}</div>
         </div>
         <div class="tile">
-          <div class="k">比 0050</div>
+          <div class="k">與 0050 差距</div>
           <div class="v num" :class="sign(diff, 2)">{{ diff == null ? "—" : `${diff > 0 ? "+" : ""}${(diff * 100).toFixed(2).replace("-", "−")}%` }}</div>
-          <div class="d">{{ diff == null ? "" : diff > 0.0005 ? "目前贏" : diff < -0.0005 ? "目前輸" : "差不多" }}・資料到 {{ md(det?.date) }}</div>
+          <div class="d">{{ diff == null ? "" : diff > 0.0005 ? "贏 0050" : diff < -0.0005 ? "輸 0050" : "和 0050 一樣" }}・資料日期 {{ md(det?.date) }}</div>
         </div>
       </div>
 
-      <h2>{{ nextDay ? `${nextDay} 開盤` : "下個交易日開盤" }}模擬買賣</h2>
+      <h2>{{ nextDay ? `${nextDay} 開盤` : "下一個交易日開盤" }}預計買賣（模擬）</h2>
       <div class="card">
-        <p v-if="!det.orders.length" class="muted none">不用動，繼續抱著。</p>
+        <p v-if="!det.orders.length" class="muted none">沒有預計買賣</p>
         <div v-for="(o, k) in det.orders" :key="k" class="row">
           <div class="line">
-            <span class="chip" :class="o.side">{{ o.side === "buy" ? "買" : "賣" }}</span>
+            <span class="chip" :class="o.side">{{ o.side === "buy" ? "買進" : "賣出" }}</span>
             <RouterLink :to="`/stock/${o.stock_id}`" class="sid">{{ o.stock_id }} {{ o.name }}</RouterLink>
             <span class="amt num">{{ orderAmount(o) }}</span>
           </div>
@@ -107,7 +107,7 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線 {{ endText(1) }}：{{ acc.name }}<template v-if="series.length > 1">　<span class="key">灰線 {{ endText(0) }}：一直抱 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
+          <div class="muted small">藍線 {{ endText(1) }}：{{ acc.name }}<template v-if="series.length > 1">　<span class="key">灰線 {{ endText(0) }}：長期持有 0050<template v-if="acc.started_on !== bench?.started_on">（從 {{ shortDay(acc.started_on) }} 起算）</template></span></template></div>
           <LineBars :dates="chart.dates" :series="chart.series" :height="200" :yfmt="(v) => `${(v / 1e4).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} 萬`" :tfmt="money" />
         </div>
       </template>
@@ -120,23 +120,23 @@
             <span class="amt num">{{ money(p.value) }}</span>
           </div>
           <div class="meta">
-            <span>{{ money(p.shares) }} 股・均價 {{ price(p.cost) }}・收盤 {{ price(p.close) }}</span>
+            <span class="dots"><span class="keep">{{ money(p.shares) }} 股</span><span class="keep">均價 {{ price(p.cost) }}</span><span class="keep">收盤價 {{ price(p.close) }}</span></span>
             <span class="num" :class="sign(p.pnl_pct)">{{ signed(p.pnl) }}（{{ pct(p.pnl_pct) }}）</span>
           </div>
           <div class="meta muted">
-            <span>{{ plainReason(p.sleeves.join("、")) }}・占 {{ pct0(p.weight) }}<template v-if="p.stop">・停損 {{ price(p.stop) }}</template></span>
-            <span>{{ shortDay(p.entry_date) }} 買</span>
+            <span class="dots"><span>{{ plainReason(p.sleeves.join("、")) }}</span><span class="keep">占比 {{ pct0(p.weight) }}</span><span v-if="p.stop" class="keep">停損價 {{ price(p.stop) }}</span></span>
+            <span class="keep">{{ shortDay(p.entry_date) }} 買進</span>
           </div>
         </div>
         <div class="row">
           <div class="line"><span class="sid plain">現金</span><span class="amt num">{{ money(det.cash) }}</span></div>
-          <div class="meta muted"><span>占 {{ pct0(det.cash / det.equity) }}</span></div>
+          <div class="meta muted"><span>占比 {{ pct0(det.cash / det.equity) }}</span></div>
         </div>
       </div>
 
-      <h2>成交紀錄 <span class="count">{{ det.trade_count }} 筆・手續費和稅 {{ money(det.fees_total) }} 元<template v-if="det.dividends_total">・配息 {{ money(det.dividends_total) }} 元</template></span></h2>
+      <h2>交易紀錄 <span class="count">{{ det.trade_count }} 筆・手續費、證交稅 {{ money(det.fees_total) }} 元<template v-if="det.dividends_total">・配息 {{ money(det.dividends_total) }} 元</template></span></h2>
       <div class="card">
-        <p v-if="!det.trades.length" class="muted none">還沒有成交</p>
+        <p v-if="!det.trades.length" class="muted none">尚無交易紀錄</p>
         <template v-for="(g, k) in shownDays" :key="g.date">
           <div class="day" :class="{ first: k === 0 }">{{ shortDay(g.date) }}</div>
           <div v-for="t in g.trades" :key="t.id" class="row">
@@ -148,16 +148,16 @@
             </div>
             <div v-if="t.side === 'buy' || t.side === 'sell'" class="meta">
               <span>{{ money(t.shares) }} 股 × {{ price(t.price) }} = {{ money(t.shares * t.price) }}</span>
-              <span class="muted">費用 {{ money(t.fee) }}</span>
+              <span class="muted">{{ t.side === "sell" ? "手續費、證交稅" : "手續費" }} {{ money(t.fee) }}</span>
             </div>
-            <div class="why">{{ plainReason(t.reason) }}<span v-if="t.sleeve" class="sl">・{{ plainReason(t.sleeve) }}</span></div>
+            <div class="why">{{ plainReason(t.reason) }}<span v-if="t.sleeve && t.side !== 'sell'" class="sl">・{{ plainReason(t.sleeve) }}</span></div>
           </div>
         </template>
-        <NButton v-if="tradeDays.length > shownDays.length" block secondary class="more" @click="allDays = true">看更早的 {{ tradeDays.length - shownDays.length }} 天</NButton>
+        <NButton v-if="tradeDays.length > shownDays.length" block secondary class="more" @click="allDays = true">查看更早 {{ tradeDays.length - shownDays.length }} 天的紀錄</NButton>
       </div>
 
       <template v-if="full.on && (det.skipped || []).length">
-        <h2>沒成交 <span class="count">{{ det.skipped.length }} 筆</span></h2>
+        <h2>未成交 <span class="count">{{ det.skipped.length }} 筆</span></h2>
         <div class="card">
           <div v-for="(x, k) in shownSkipped" :key="k" class="row">
             <div class="line">
@@ -166,7 +166,7 @@
             </div>
             <div class="why">{{ plainReason(x.reason) }}<span v-if="x.sleeve" class="sl">・{{ plainReason(x.sleeve) }}</span></div>
           </div>
-          <NButton v-if="det.skipped.length > shownSkipped.length" block secondary class="more" @click="allSkipped = true">看全部 {{ det.skipped.length }} 筆</NButton>
+          <NButton v-if="det.skipped.length > shownSkipped.length" block secondary class="more" @click="allSkipped = true">查看全部 {{ det.skipped.length }} 筆</NButton>
         </div>
       </template>
     </template>
@@ -175,16 +175,16 @@
 
     <!-- 以下是 Claude 看的（full.js） -->
     <details v-if="full.on" class="card how">
-      <summary>模擬怎麼算、數字從哪來</summary>
+      <summary>計算方式與資料來源</summary>
       <p class="muted">{{ paperSource }}</p>
       <p v-if="ledgerNote" class="muted">{{ ledgerNote }}</p>
       <ul>
-        <li>每個交易日 18:30 更新資料後，照收盤價決定要買賣什麼；下一個交易日用開盤價成交，買貴、賣便宜各 0.1% 當作滑價（實際成交價和想要的價格差一點點）。</li>
-        <li>手續費 0.1425% 不打折、最低 20 元；賣出時證交稅 ETF 0.1%、個股 0.3%。可以買零股（不到 1,000 股的部分）：零股每邊另外多算 0.2%，整張和零股當成兩張單、各自最低 20 元。</li>
-        <li>開盤就漲停的不買、整天鎖跌停的賣不掉，留到下一天；開盤已經低於停損價的不買。</li>
-        <li>個股收盤跌破停損價或出場均線，下一個交易日開盤賣。</li>
-        <li>除權息當天把股利算進現金（實際要一個月左右才入帳，股利的稅和健保補充保費沒扣）；分割時調整股數。</li>
-        <li>這裡不會送出任何真的單。</li>
+        <li>每個交易日 18:30 更新資料後，用收盤價決定要買賣哪些股票，下一個交易日用開盤價成交，買進、賣出各算 0.1% 滑價。</li>
+        <li>手續費 0.1425%（無折扣，最低 20 元）；賣出證交稅 ETF 0.1%、個股 0.3%。可以買零股，零股的買進、賣出各多算 0.2% 成本；整股和零股算兩筆委託，手續費各最低 20 元。</li>
+        <li>開盤漲停不買進；整天鎖跌停賣不掉，下一個交易日再賣；開盤價低於停損價不買進。</li>
+        <li>個股收盤價跌破停損價或出場均線，下一個交易日開盤賣出。</li>
+        <li>股利在除權息日就算進現金（實際大約一個月後才入帳，沒有扣股利所得稅和二代健保補充保費）；股票分割時會調整股數。</li>
+        <li>模擬帳戶不會真的下單。</li>
       </ul>
     </details>
     <Terms :keys="['模擬帳戶', '滑價', '零股', '基準']" v-if="full.on" />
@@ -228,7 +228,7 @@ const saveErr = ref(false);
 const allDays = ref(false);
 const allSkipped = ref(false);
 const fresh = ref(null);
-const SIDE = { buy: "買", sell: "賣", dividend: "配息", split: "分割" };
+const SIDE = { buy: "買進", sell: "賣出", dividend: "配息", split: "分割" };
 
 const foldOpen = ref(false);
 function show(id) { choose(id); foldOpen.value = true; }
@@ -248,7 +248,7 @@ const series = computed(() => {
   const b = benchCurve(acc.value, bench.value);
   return [
     ...(b.length ? [{ name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) }] : []),
-    { name: "這個帳戶", color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
+    { name: "此帳戶", color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
   ];
 });
 const chart = computed(() => toLines(series.value));
@@ -263,13 +263,13 @@ const tradeDays = computed(() => {
 });
 const shownDays = computed(() => (allDays.value ? tradeDays.value : tradeDays.value.slice(0, 10)));
 const shownSkipped = computed(() => (allSkipped.value ? det.value?.skipped || [] : (det.value?.skipped || []).slice(0, 10)));
-const nameOfPicked = computed(() => (acc.value?.name || "").replace(/（.*）$/, ""));
+const nameOfPicked = computed(() => (acc.value?.name || "").replace(/（ETF.*）$/, "").replace(/（(.*)）$/, "・$1"));
 const nameOf = (id) => d.value?.accounts.find((a) => a.id === id)?.name || id;
 // 帳戶停在比「應該要有的那天」舊
 // 有資料暫停公告時不再說「最新應該是…」（最上面那條已經講了，試用回報：說法打架）
 const behind = computed(() => !fresh.value?.notice?.text && !!(fresh.value?.expected && d.value?.data_date && d.value.data_date < fresh.value.expected));
 // 數字的來源（後端 siteinfo.number_sources）
-const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。");
+const paperSource = computed(() => d.value?.sources?.paper?.text || "模擬實驗的正式績效以「模擬實驗」頁為準（自動檢查尚未啟用，還沒有績效），這裡的帳戶只用來對帳。");
 const ledgerNote = computed(() => ledgerNoteOf(acc.value));
 
 const wan = (x, digits = 0) => (x == null ? "—" : (x / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: digits, minimumFractionDigits: digits }));
@@ -277,7 +277,7 @@ const md = (s) => (s ? `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}` : "�
 const pct0 = (x) => (x == null ? "—" : `${Math.round(x * 100)}%`);
 const signed = (x) => (x == null ? "—" : `${x > 0 ? "+" : ""}${money(x)}`);
 function orderAmount(o) {
-  if (o.side === "sell") return o.shares ? `全部 ${money(o.shares)} 股` : "全部";
+  if (o.side === "sell") return o.shares ? `全部 ${money(o.shares)} 股` : "全部持股";
   return o.value ? `約 ${money(o.value)} 元` : "";
 }
 
@@ -313,7 +313,7 @@ const capEnter = selectOnEnter(false);
 const badStart = (ts) => { const x = ymdLocal(ts); return x > todayTaipei() || x < (d.value?.config?.earliest_start || "2025-10-01"); };
 async function restart() {
   const cap = Number(capNum.value);
-  if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請填本金，例如 1,000,000"; return; }
+  if (!(cap > 0)) { saveErr.value = true; saveMsg.value = "請輸入本金，例如 1,000,000"; return; }
   const started = (d.value?.accounts || []).map((a) => a.started_on).filter(Boolean).sort()[0];
   if (!(await ask(dialog, restartConfirm(money(cap), started), { yes: "重新開始", danger: true }))) return;
   saving.value = true;
@@ -367,7 +367,7 @@ onMounted(() => {
 /* 名稱本身是按鈕：看得出來可以點，鍵盤也按得到 */
 .acct { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .acct i { display: inline-block; font-style: normal; }
-.acct .hang { margin-right: -0.5em; } /* 「、」右半邊是空的，不讓它把字擠到下一行 */
+.acct .hang { margin-left: -0.45em; } /* 「（」左半邊是空的，不讓它把字擠到下一行 */
 .acct span { color: var(--muted); }
 .more-link { justify-self: start; line-height: 44px; margin: -6px 0 -12px; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }

@@ -10,7 +10,7 @@ const PW = "alpha-old", IP = "203.0.113.1", BOTH = ["holdings", "money"];
 const BUY = { kind: "buy", stock: "9991", shares: 100, price: 12.5 };
 const names = (list) => list.map((t) => t.name).sort();
 
-describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 npm install" }, () => {
+describe("連接器：語音記帳一筆", { skip: ready ? false : "mcp/ 沒有 npm install" }, () => {
   let script, legacy, w;
   before(async () => {
     script = await build();
@@ -67,7 +67,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
 
   test("三組可以分開上線：拿掉哪一組，那一組的工具、種類、欄位、登入頁的字都不見，其他照舊", async () => {
     const marks = { look: ["get_stock", "get_sold"], watch: ['"stop"', '"watch"', '"list"', "停損價"], split: ['"split"', '"transfer_in"', '"ratio"', "一股變幾股"] };
-    const page = { look: "模擬帳戶", watch: "停損價、自選股", split: "分割、轉入" };
+    const page = { look: "模擬帳戶", watch: "停損價、自選股", split: "股票分割、從其他券商匯入" };
     for (const open of [["look"], ["watch"], ["split"], ["look", "watch"], ["look", "split"], ["watch", "split"], []]) {
       const only = await build((s) => s.replace('GROUPS = ["look", "watch", "split"]', `GROUPS = ${JSON.stringify(open)}`), { which: "record" }), seen = {};
       await w?.stop();
@@ -82,7 +82,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     }
   });
 
-  test("查數字：賣出的賺賠要勾持倉、淨資產要勾現金和信貸；問的照原樣轉過去", async () => {
+  test("查數字：已實現損益要勾持倉、淨資產要勾現金和信貸；問的照原樣轉過去", async () => {
     let at = await boot(["holdings"]);
     let list = names(await w.tools(at));
     assert.ok(list.includes("get_sold") && !list.includes("get_net_worth"));
@@ -105,8 +105,8 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     const at = await boot(BOTH);
     const p = await w.call(at, "prepare_record", { changes: [BUY] });
     assert.deepEqual([p.saved, p.id], [false, 7]);
-    assert.match(p.next, /還沒有寫.*唸給使用者聽.*按「寫進去」.*list_records/);
-    assert.match(p.next, /手機沒開網站通知/);
+    assert.match(p.next, /^尚未儲存。.*唸給使用者聽.*按「確認」.*list_records/);
+    assert.match(p.next, /手機沒開推播通知/);
     assert.doesNotMatch(p.next, /cash 裡的|合在一起重新準備/);
     w.world.answer = () => Response.json({ saved: false, id: 8, minutes: 15, changes: [], phone: true, replaced: true, cash: { ask: "哪一家？" } });
     assert.match((await w.call(at, "prepare_record", { changes: [BUY] })).next, /點手機跳出來的通知.*合在一起重新準備.*cash 裡的 ask/);
@@ -129,7 +129,7 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     w.world.answer = () => new Response("<html>502</html>", { status: 502 });
     r = await w.call(at, "prepare_undo", { id: 1 });
     assert.equal(r.saved, false);
-    assert.match(r.error, /後端沒回應（502）/);
+    assert.match(r.error, /後端沒有回應（502）/);
   });
 
   test("程式裡沒有接網站用來寫的那幾個網址", async () => {
@@ -154,6 +154,6 @@ describe("連接器：用講的記一筆", { skip: ready ? false : "mcp/ 沒有 
     assert.ok(seen.first.includes('value="money"') && !seen.first.includes(" checked"));
     assert.match(seen.last, /value="money" checked/);
     assert.doesNotMatch(seen.last, /value="holdings" checked/);
-    assert.match(seen.first, /查得到每一家的金額.*要你自己在網站上按「寫進去」才會寫/s);
+    assert.match(seen.first, /可查詢各銀行的金額.*你在網站上按「確認」才會儲存/s);
   });
 });

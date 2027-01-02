@@ -119,9 +119,9 @@ def test_api_has_no_sell_alerts_at_all():
 def test_etf_rule_state_is_information_only():
     for target, state, pick in (("00631L", "積極", "00631L"), ("0050", "保守", "0050")):
         r = siteinfo.etf_rule_state(target, "2026-12-18")
-        assert r["title"] == "ETF 切換規則現在的狀態" and r["state"] == state and r["date"] == "2026-12-18"
-        assert r["line"] == f"規則目前是{state}狀態（規則的做法是抱 {pick}）。"
-        assert r["note"] == "這是規則的狀態，不是對你真錢的建議。"
+        assert r["title"] == "ETF 轉換策略目前狀態" and r["state"] == state and r["date"] == "2026-12-18"
+        assert r["line"] == f"策略目前是{state}狀態（持有 {pick}）。"
+        assert r["note"] == "這是策略狀態，不是投資建議。"
         text = r["line"] + r["note"]
         for bad in ("買", "賣", "換成", "股數", "比例", "建議改"):
             assert bad not in text.replace("建議。", ""), bad
@@ -165,7 +165,7 @@ def test_repo_notice_file():
 
 V3 = siteinfo.ROOT.parent / "review" / "r7" / "T-decisions-v3.md"
 # T-decisions-v3 檔末 JSON（定稿）的 sha256（json.dumps(ensure_ascii=False, sort_keys=True)）：審查資料夾不在時也釘住文字
-V3_DECISIONS_SHA256 = "91bb387e86a96dfe944fd82ef0211a1ab5a763876ab4bafa7ca587975e3bd7b9"  # 12/23：money 句拿掉你的配置（公開 repo 不寫）；12/26：使用者要風險線照策略訂好，money 句跟著改，其他字不變；1/2 用詞：只有「風險線」改叫「風險檢查」
+V3_DECISIONS_SHA256 = "70220be75b422965b5452cc7024308e7568d13b181dda79fccef5fbb659bc3f0"  # 12/23：money 句拿掉你的配置（公開 repo 不寫）；12/26：使用者要風險線照策略訂好，money 句跟著改，其他字不變；1/2 用詞：只有「風險線」改叫「風險檢查」；1/2 第二輪用詞：b1、b5、money 三句換成書面寫法，意思不變；1/2 第三輪用詞：b1、b5 改白話（b1 的「新高突破」改「突破新高」），意思不變
 
 
 def test_site_texts_match_v3_final_json_word_for_word():
@@ -184,11 +184,12 @@ def test_site_texts_match_v3_final_json_word_for_word():
     assert t["short"] == "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。"
     assert t["header"] == dec["header"] and "這些都不是買賣建議" in t["header"]
     assert t["money"] == dec["money"] and "00631L" not in t["money"]
-    assert "不對你的真錢做任何買賣建議" in t["money"] and "照你的現況幫你訂的，只拿來對照，不保證" in t["money"]
+    assert "不提供買賣建議" in t["money"] and "依你的現況設定，僅供參考，不保證結果" in t["money"]
     labels = {x["key"]: x["label"] for x in t["items"]}
     assert labels["a3"] == "沒有代定" and labels["money"] == "不是代定，是你說的"
     assert "待你確認" not in labels["b6"]  # 問了沒地方回答，只寫是代定的
-    assert all(labels[k].startswith("兩位代定") for k in ("a1", "a2", "b1", "b2", "b3", "b4", "b5", "c", "alert"))
+    assert all(labels[k].startswith("兩位代定") for k in ("a1", "a2", "b2", "b3", "b4", "c", "alert"))
+    assert all(labels[k].startswith("由 AI 審查代為決定") for k in ("b1", "b5"))  # 只有這兩句還顯示在頁面上，1/2 改了用詞
 
 
 def test_site_texts_missing_or_partial():
@@ -213,9 +214,9 @@ def test_load_json_bad_file(tmp_path):
 def test_number_sources_legacy_by_default():
     for bt in (None, {}, json.loads((siteinfo.ROOT / "results" / "backtest.json").read_text(encoding="utf-8"))):
         src = siteinfo.number_sources(bt)
-        assert src["backtest"]["engine"] == "legacy" and "修正前的算法" in src["backtest"]["text"]
-        assert "只供對照" in src["portfolios"]["text"] and "不是實驗成績" in src["portfolios"]["text"]
-        assert "前瞻檢查" in src["paper"]["text"]
+        assert src["backtest"]["engine"] == "legacy" and "修正前的計算方式" in src["backtest"]["text"]
+        assert "只供對照" in src["portfolios"]["text"] and "不是模擬實驗的績效" in src["portfolios"]["text"]
+        assert "以「模擬實驗」頁為準" in src["paper"]["text"]
     assert siteinfo.backtest_engine({"engine_fixes": LEGACY_FIXES.to_dict()}) == "legacy"
     assert siteinfo.number_sources({"engine_fixes": R5_FIXES.to_dict()})["backtest"]["engine"] == "fixed"
 
@@ -225,12 +226,13 @@ def test_number_sources_legacy_by_default():
 def test_every_site_id_has_one_display_name():
     ids = {d.id for d in portfolio_defs()} | set(plans()) | set(BUCKET) | set(EXPERIMENTS) | {"seventy"}
     assert ids <= set(DISPLAY_NAMES), ids - set(DISPLAY_NAMES)
-    # 同一個東西只有一個名字：核心加衛星（組合）和「七成跟規則＋個股」（模擬帳戶）同名
+    # 同一個東西只有一個名字：核心衛星（組合）和「七成跟規則＋個股」（模擬帳戶）同名
     assert display_name("core_satellite") == display_name("stocks")
-    assert display_name("hold_0050") == display_name("hold0050") == "一直抱 0050"
-    assert display_name("etf") == "ETF 切換規則"
+    assert display_name("hold_0050") == display_name("hold0050") == "長期持有 0050"
+    assert display_name("etf") == "ETF 轉換策略"
     # 舊名字不再出現
-    old = ("ETF 新買點", "0050 一直抱", "使用中", "七成跟規則＋個股")
+    old = ("ETF 新買點", "0050 一直抱", "使用中", "七成跟規則＋個股",
+           "切換規則", "換檔規則", "一直抱", "七成照", "一半照", "全部照")
     assert not [n for n in DISPLAY_NAMES.values() if any(o in n for o in old)]
     # 移除的型態名字和程式裡的一樣
     for k in REMOVED_PATTERNS:
@@ -240,11 +242,11 @@ def test_every_site_id_has_one_display_name():
 def test_display_name_fallback():
     assert display_name("not_listed", "原本的名字") == "原本的名字"
     assert display_name("not_listed") == "not_listed"
-    assert display_name("etf", "ETF 新買點") == "ETF 切換規則"
+    assert display_name("etf", "ETF 新買點") == "ETF 轉換策略"
 
 
 def test_label_has_bucket():
-    assert label("etf") == {"name": "ETF 切換規則", "bucket": "quant", "bucket_name": "量化"}
+    assert label("etf") == {"name": "ETF 轉換策略", "bucket": "quant", "bucket_name": "量化"}
     assert label("hold_0050")["bucket_name"] == "長期"
     assert label("hold0050")["bucket"] == "long" and label("stocks")["bucket"] == "quant"
     assert label("half")["bucket"] is None  # 一半一半兩邊都有，不畫單一標籤

@@ -3,7 +3,7 @@
   <form class="rec" novalidate @submit.prevent="save">
     <div class="fields">
       <NumField v-if="has.shares" v-model="v.shares" :label="ASK[x.kind]?.shares || '股數'" int :min="split ? base + 1 : 1" :must="must(v.shares)" />
-      <NumField v-if="has.price" v-model="v.price" :label="`${x.kind === 'buy' ? '成交價' : '均價'}${usd}`" :must="blank ? '' : must(v.price)" :placeholder="blank ? '可空白' : ''" />
+      <NumField v-if="has.price" v-model="v.price" :label="`${x.kind === 'buy' ? '成交價' : '均價'}${usd}`" :must="blank ? '' : must(v.price)" :placeholder="blank ? '選填' : ''" />
       <NumField v-if="x.kind === 'cash_dividend'" v-model="v.amount" class="full" :label="`${ASK.cash_dividend.amount}${usd}`" :min="0.01" :must="must(v.amount)" />
     </div>
     <DateField v-model="v.date" label="日期" :must="must(v.date)" />
@@ -13,8 +13,8 @@
       <NButton type="primary" block attr-type="submit" :loading="busy">儲存</NButton>
       <div class="line">
         <!-- 原本登記的那筆不能單獨刪，要整檔移出 -->
-        <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">刪除這檔</NButton>
-        <NButton v-else text class="quiet grow" @click="del">刪掉這筆</NButton>
+        <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">刪除持股</NButton>
+        <NButton v-else text class="quiet grow" @click="del">刪除這筆</NButton>
         <NButton text type="primary" @click="$emit('close')">取消</NButton>
       </div>
     </div>
@@ -43,7 +43,7 @@ const blank = ["open", "transfer_in"].includes(x.kind);
 // 關掉就不要了：下次打開一定是現在存的數字
 const v = reactive({ shares: (split ? x.after_shares : x.shares) ?? null, price: x.price ?? null, amount: x.amount ?? null, date: dayOf(x.date) || null });
 const tried = ref(false), busy = ref(false), err = ref("");
-const must = (y) => (tried.value && y == null ? "要填" : "");
+const must = (y) => (tried.value && y == null ? "必填" : "");
 const ok = (y) => y != null && y !== "" && !Number.isNaN(y);
 const ready = computed(() => (!has.shares || ok(v.shares)) && (!has.price || ok(v.price) || (blank && v.price == null)) && (x.kind !== "cash_dividend" || ok(v.amount)) && ok(v.date));
 const moved = () => x.kind === "buy" && (v.shares !== x.shares || v.price !== x.price); // 買進改了股數或價錢：手續費跟著重估
@@ -67,7 +67,7 @@ async function run(fn, text, head) {
     book.takeLog(h.id, await fn());
     await book.reload();
     const now = book.snap(book.held(h));
-    say(`${text}：${label(h)} ${nowText(now)}${x.kind !== "cash_dividend" && same(before, now) ? "，沒有變" : ""}`);
+    say(`${text}：${label(h)} ${nowText(now)}${x.kind !== "cash_dividend" && same(before, now) ? "，股數、均價不變" : ""}`);
     emit("close");
   } catch (e) {
     err.value = failText(e, head);
@@ -78,12 +78,12 @@ async function run(fn, text, head) {
 function save() {
   tried.value = true;
   if (!ready.value) return;
-  if (preview.value.error) { err.value = `還沒有存：${preview.value.error}`; return; }
+  if (preview.value.error) { err.value = `尚未儲存：${preview.value.error}`; return; }
   if (x.kind === "buy" && buyProblem(v)) return;
-  run(() => putEntry(h.id, x.id, body()), "改好了");
+  run(() => putEntry(h.id, x.id, body()), "已修改");
 }
 async function del() {
-  if (!(await ask(dialog, `刪掉 ${day(x.date)} 這筆「${x.name}」？${x.kind === "cash_dividend" ? "" : "股數和均價會照剩下的重算。"}`, { yes: "刪掉", danger: true }))) return;
-  run(() => delEntry(h.id, x.id), "刪掉了", "刪除失敗");
+  if (!(await ask(dialog, `確定刪除 ${day(x.date)} 的「${x.name}」紀錄？${x.kind === "cash_dividend" ? "" : "股數和均價會重新計算。"}`, { yes: "刪除", danger: true }))) return;
+  run(() => delEntry(h.id, x.id), "已刪除", "刪除失敗");
 }
 </script>

@@ -23,8 +23,8 @@ TOLD_TW, TOLD_US = "push_told_tw", "push_told_us"
 RETRIES, RETRY_WAIT = 2, 5  # 逾時、太頻繁、推播服務自己出錯：隔幾秒再試，最多再試兩次
 CONTACT = "https://tw-swing-lab-api.onrender.com"  # 推播服務要的聯絡網址（不用個人信箱）
 MAX_SUBS = 20
-LIGHT_WORD = {"green": "偏強", "yellow": "普通", "red": "轉弱"}
-TW_RULE = {"00631L": "積極狀態（規則的做法是抱 00631L）", "0050": "保守狀態（規則的做法是抱 0050）"}
+LIGHT_WORD = {"green": "偏強", "yellow": "普通", "red": "偏弱"}
+TW_RULE = {"00631L": "持有正2（00631L）", "0050": "持有 0050"}
 
 
 # ---------- 金鑰 ----------
@@ -64,7 +64,7 @@ def _valid(sub: dict) -> bool:
 
 def subscribe(engine, sub: dict, label: str = "") -> int:
     if not _valid(sub):
-        raise ValueError("訂閱資料不完整")
+        raise ValueError("推播通知的註冊資料不完整")
     clean = {"endpoint": sub["endpoint"], "keys": {"p256dh": sub["keys"]["p256dh"], "auth": sub["keys"]["auth"]},
              "label": label[:40], "added_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     rest = [s for s in subs(engine) if s["endpoint"] != clean["endpoint"]]
@@ -138,11 +138,11 @@ def tw_changes(prev: dict | None, cur: dict) -> list[str]:
         return []
     out = []
     if prev.get("light") != cur.get("light") and cur.get("light") in LIGHT_WORD:
-        out.append(f"台股大盤從「{LIGHT_WORD.get(prev.get('light'), '—')}」變成「{LIGHT_WORD[cur['light']]}」。")
+        out.append(f"台股大盤由「{LIGHT_WORD.get(prev.get('light'), '—')}」轉為「{LIGHT_WORD[cur['light']]}」。")
     pt = ((prev.get("detail") or {}).get("etf_target"))
     ct = ((cur.get("detail") or {}).get("etf_target"))
     if pt and ct and pt != ct and ct in TW_RULE:
-        out.append(f"台股 ETF 切換規則轉為{TW_RULE[ct]}。")
+        out.append(f"ETF 轉換策略改為{TW_RULE[ct]}。")
     return out
 
 
@@ -150,7 +150,7 @@ def us_changes(last: dict) -> list[str]:
     d = last.get("detail") or {}
     if not d.get("changed"):
         return []
-    return ["QQQ 200 日線規則轉為持有狀態。" if last.get("on") else "QQQ 200 日線規則轉為放現金狀態。"]
+    return ["QQQ 200 日線策略改為持有 QQQ。" if last.get("on") else "QQQ 200 日線策略改為持有現金。"]
 
 
 def notify(engine, key: str, lines: list[str], title: str, sender=None) -> dict | None:

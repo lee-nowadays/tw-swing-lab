@@ -38,16 +38,16 @@ LONG = 2                  # 滿幾年就多給「一年平均」
 # 2008/7 到 2026/12：VT、SPY、QQQ 怎麼配（一成一格 66 種）從高點都最多跌 46～50%，差不多；加上 DIA、VYM、VIG 比過 861 種，全買 VIG 跌最少（40.9%）。
 # VYM 近 5 年跌得更少，但 2008 那次跌 48%；低波動的 USMV、SPLV 2011 年才有，沒經過 2008，不放
 FIXED = (
-    ("vt", "全買全球 VT", {"VT": 100}),
-    ("spy", "全買美國 SPY", {"SPY": 100}),
-    ("qqq", "全買科技 QQQ", {"QQQ": 100}),
-    ("vig", "全買股息成長 VIG", {"VIG": 100}),
-    ("vt_qqq", "VT 七成＋QQQ 三成", {"VT": 70, "QQQ": 30}),
-    ("spy_qqq", "SPY 七成＋QQQ 三成", {"SPY": 70, "QQQ": 30}),
-    ("spy_qqq_half", "SPY 五成＋QQQ 五成", {"SPY": 50, "QQQ": 50}),
-    ("vig_qqq", "VIG 七成＋QQQ 三成", {"VIG": 70, "QQQ": 30}),
+    ("vt", "全球股市 VT", {"VT": 100}),
+    ("spy", "美股大盤 SPY", {"SPY": 100}),
+    ("qqq", "那斯達克 100 QQQ", {"QQQ": 100}),
+    ("vig", "股息成長 VIG", {"VIG": 100}),
+    ("vt_qqq", "VT 70%＋QQQ 30%", {"VT": 70, "QQQ": 30}),
+    ("spy_qqq", "SPY 70%＋QQQ 30%", {"SPY": 70, "QQQ": 30}),
+    ("spy_qqq_half", "SPY 50%＋QQQ 50%", {"SPY": 50, "QQQ": 50}),
+    ("vig_qqq", "VIG 70%＋QQQ 30%", {"VIG": 70, "QQQ": 30}),
 )
-RULE_NAME = "QQQ 照 200 日線"
+RULE_NAME = "QQQ 200 日線策略"
 
 
 def next_session(day: str) -> str:
@@ -274,7 +274,7 @@ def view(engine, span: str | None = None) -> dict | None:
         r = us_mix.replay(mix, {s: w / 100 for s, w in weights.items()}, cfg["start_on"], cfg["capital"], following)
         runs.append((key, name, weights, r))
     if not mix:  # 價格還沒抓到（剛上線、來源壞了）：先照舊只有 QQQ
-        runs.append(("qqq", "全買科技 QQQ", {"QQQ": 100}, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], False))))
+        runs.append(("qqq", "那斯達克 100 QQQ", {"QQQ": 100}, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], False))))
     runs.append(("rule", RULE_NAME, None, one(sim.replay(rows, divs, cfg["start_on"], cfg["capital"], True))))
     base = next((r for key, _, _, r in runs if key == "spy"), None)
     ran = next((r for *_, r in runs if r), None)
@@ -306,7 +306,7 @@ def set_config(engine, capital: float, start_on: str | None) -> dict:
     """start_on 空白＝下一個美股交易日收盤開始；"same"＝只改本金，存著的開始日不動。"""
     v = view(engine)
     if not v:
-        raise ValueError("美股資料還沒準備好，等下一次更新")
+        raise ValueError("美股資料還沒準備好，請等下次更新")
     capital, following, earliest = round(float(capital)), v["next_session"], v["config"]["earliest_start"]
     if not MIN_CAPITAL <= capital <= MAX_CAPITAL:
         raise ValueError(f"本金要在 {MIN_CAPITAL:,} 到 {MAX_CAPITAL:,} 美元之間")
@@ -318,7 +318,7 @@ def set_config(engine, capital: float, start_on: str | None) -> dict:
         try:
             date.fromisoformat(start_on)
         except ValueError as err:
-            raise ValueError("開始日期要像 2026-01-05 這樣寫") from err
+            raise ValueError("開始日期格式錯誤，範例：2026-01-05") from err
         if not earliest <= start_on <= following:
             raise ValueError(f"開始日期要在 {earliest} 到 {following} 之間")
     cfg = {"capital": capital, "start_on": start_on or following,

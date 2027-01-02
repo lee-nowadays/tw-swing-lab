@@ -209,13 +209,13 @@ def test_failed_dashboard_part_shows_in_run_result(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(stockpage, "screener_view", boom)
     assert go() == 1
     lr = db.get_kv(e, "last_run")
-    assert any("選股表" in x and "ZeroDivisionError" in x for x in lr["errors"])
-    assert any("選股表" in x for x in lr["notes"]) and lr["complete"] is False
+    assert any("選股資料更新失敗" in x and "ZeroDivisionError" in x for x in lr["errors"])
+    assert any("選股資料" in x for x in lr["notes"]) and lr["complete"] is False
     assert db.get_kv(e, "freshness")["datasets"]["dashboard"]["date"] == day  # 其他部分有算好
     # 手動重算（晚上那次）也一樣：說出哪一塊，結束代碼 1
     monkeypatch.setattr(db, "get_engine", lambda *a: e)
     capsys.readouterr()
-    assert dashboard.main([]) == 1 and "選股表" in capsys.readouterr().out
+    assert dashboard.main([]) == 1 and "選股資料更新失敗" in capsys.readouterr().out
 
 
 # ---------- 大盤摘要：在緩衝帶裡要寫真正在哪一邊 ----------

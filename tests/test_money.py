@@ -43,7 +43,7 @@ def test_empty_then_save_and_read_back(c):
 def test_other_device_changed_first(c):
     assert c.put("/api/money", json={"cash": [CASH], "rev": 0}).status_code == 200
     r = c.put("/api/money", json={"cash": [], "rev": 0})
-    assert r.status_code == 409 and "沒有存" in r.json()["detail"]
+    assert r.status_code == 409 and "這次沒有儲存" in r.json()["detail"]
     assert c.get("/api/money").json()["cash"] == [CASH]
 
 

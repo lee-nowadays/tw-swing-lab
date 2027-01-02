@@ -10,4 +10,6 @@ export const last = (a) => {
   for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i];
   return null;
 };
+// 法人連續買賣：只有 1 天不叫「連」
+export const streakText = (v) => `${Math.abs(v) < 2 ? (v > 0 ? "買超" : "賣超") : v > 0 ? "連買" : "連賣"} ${Math.abs(v)} 天`;
 export const md = (s) => (s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "");

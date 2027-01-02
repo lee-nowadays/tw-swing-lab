@@ -10,12 +10,12 @@ const show = (x) => changeLines(x).map((l) => `${l.label} ${l.from}→${l.to}${l
 
 test("原本多少、會變成多少，一行一個", () => {
   assert.deepEqual(show({ before: { shares: 300, avg_cost: 80 }, after: { shares: 1400, avg_cost: 85.125 } }), ["股數 300→1,400", "均價 80→85.125"]);
-  assert.deepEqual(show({ before: { shares: 1, avg_cost: null }, after: { shares: 2, avg_cost: null } }), ["股數 1→2", "均價 沒填→沒填 不變"]);
-  assert.deepEqual(show({ before: null, after: { left: 1000, monthly: 0, end: "2030-01" } }), ["剩餘本金 沒有→1,000", "月付金 沒有→0", "到期 沒有→2030-01"]);
-  assert.deepEqual(show({ before: { stop: null }, after: { stop: 70 } }), ["停損價 沒設→70"]);
-  assert.deepEqual(show({ before: { watch: "沒有" }, after: { watch: "有" } }), ["在這一組 沒有→有"]);
-  assert.deepEqual(show({ before: { amount: 5 }, after: null }), ["金額 5→拿掉"]);
-  assert.deepEqual(show({ before: { shares: 2, avg_cost: 1 }, after: { shares: 0, avg_cost: null }, realized: { pnl: 1234.5, fees: 1 } }).at(-1), "這筆賺賠 →+1,234.5");
+  assert.deepEqual(show({ before: { shares: 1, avg_cost: null }, after: { shares: 2, avg_cost: null } }), ["股數 1→2", "均價 未填→未填 不變"]);
+  assert.deepEqual(show({ before: null, after: { left: 1000, monthly: 0, end: "2030-01" } }), ["貸款餘額 無→1,000", "月付金 無→0", "到期日 無→2030-01"]);
+  assert.deepEqual(show({ before: { stop: null }, after: { stop: 70 } }), ["停損價 未設定→70"]);
+  assert.deepEqual(show({ before: { watch: "沒有" }, after: { watch: "有" } }), ["自選股 沒有→有"]);
+  assert.deepEqual(show({ before: { amount: 5 }, after: null }), ["金額 5→刪除"]);
+  assert.deepEqual(show({ before: { shares: 2, avg_cost: 1 }, after: { shares: 0, avg_cost: null }, realized: { pnl: 1234.5, fees: 1 } }).at(-1), "已實現損益 →+1,234.5");
   assert.deepEqual(show({ before: { shares: 2, avg_cost: 1 }, after: { shares: 0, avg_cost: null } }), ["股數 2→0"]);
 });
 

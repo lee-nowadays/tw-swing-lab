@@ -1,21 +1,21 @@
 <!-- 記好了：變成多少、賺賠要不要算進本金、復原、再記一筆 -->
 <template>
   <div class="top">
-    <h3 tabindex="-1">{{ d.undone ? "復原了" : "記好了" }}</h3>
+    <h3 tabindex="-1">{{ d.undone ? "已復原" : "已儲存" }}</h3>
     <NButton v-if="d.undo && !d.undone" :loading="d.busy" @click="undo">復原</NButton>
   </div>
   <p><b>{{ label(d.stock) }}</b>{{ d.undone ? "" : `　${doneText(d)}` }}</p>
   <NowBox v-if="box.rows.length" v-bind="box" />
   <p v-if="d.err" class="error" role="alert">{{ d.err }}</p>
   <div v-if="d.offer && !d.undone" class="less">
-    <p>這筆{{ d.sale.pnl > 0 ? "賺" : "賠" }} {{ moneyIn(Math.abs(d.sale.pnl), m) }}，要算進{{ capName(d.sale.market) }}嗎？</p>
+    <p>這筆{{ d.sale.pnl > 0 ? "獲利" : "虧損" }} {{ moneyIn(Math.abs(d.sale.pnl), m) }}，是否計入{{ capName(d.sale.market) }}？</p>
     <p class="num muted">{{ moneyIn(d.offer.from, m) }} → {{ moneyIn(d.offer.to, m) }}</p>
-    <div class="opts"><NButton :loading="d.busy" @click="take">算進去</NButton><NButton text type="primary" :disabled="d.busy" @click="d.offer = null">不用</NButton></div>
+    <div class="opts"><NButton :loading="d.busy" @click="take">計入</NButton><NButton text type="primary" :disabled="d.busy" @click="d.offer = null">不計入</NButton></div>
   </div>
   <p v-if="d.note && !d.undone" class="muted" role="status">{{ d.note }}{{ d.late && settings.unsaved ? LATE : "" }}</p>
   <div class="end">
     <div class="two">
-      <NButton :type="more || !closable ? 'primary' : 'default'" @click="$emit('again', more ? 'have' : '')">{{ more ? "再加一檔" : "再記一筆" }}</NButton>
+      <NButton :type="more || !closable ? 'primary' : 'default'" @click="$emit('again', more ? 'have' : '')">{{ more ? "新增下一檔" : "新增下一筆" }}</NButton>
       <NButton v-if="closable" :type="more ? 'default' : 'primary'" @click="$emit('close')">完成</NButton>
     </div>
   </div>

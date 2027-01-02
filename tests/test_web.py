@@ -97,8 +97,8 @@ def test_today_and_holdings(client):
     # 第七輪第二批：個股也不出賣出提醒（alerts 一律空），改成規則的狀態（holding_rules，只是資訊）
     assert t["alerts"] == []
     rule = next(r for r in t["holding_rules"] if r["holding_id"] == hid)
-    assert "停損" in rule["lines"][0] and "已碰到" in rule["lines"][0] and "action" not in rule
-    assert rule["note"] == "這是規則的狀態，不是對你真錢的建議。"
+    assert "停損" in rule["lines"][0] and "已觸及" in rule["lines"][0] and "action" not in rule
+    assert rule["note"] == "這是策略狀態，不是投資建議。"
     assert not any("賣" in x for x in rule["lines"])
     assert client.get("/api/holdings", headers=h).json()[0]["stock_id"] == sid
     client.put(f"/api/holdings/{hid}", headers=h, json={"stock_id": sid, "shares": 2000})
@@ -211,7 +211,7 @@ def test_no_alerts_for_real_money_etfs(client, engine):
     h = {"X-Api-Key": "secret"}
     today = client.get("/api/today", headers=h).json()
     rule = today["etf_rule"]
-    assert rule["title"] == "ETF 切換規則現在的狀態" and rule["note"] == "這是規則的狀態，不是對你真錢的建議。"
+    assert rule["title"] == "ETF 轉換策略目前狀態" and rule["note"] == "這是策略狀態，不是投資建議。"
     assert "買" not in rule["line"] and "賣" not in rule["line"] and "換成" not in rule["line"]
     ids = [client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000}).json()["id"]
            for sid in ("0050", "00631L")]
@@ -232,7 +232,7 @@ def test_today_carries_site_texts_and_q1(client):
         assert t["notice"]["data_paused"] is True and t["q1_mode"] == "wait"
     dec = t["decisions"]
     assert dec["short"] == "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。"
-    assert "不對你的真錢做任何買賣" in dec["money"] and "00631L" not in dec["money"]  # 12/23：不在公開 repo 寫你的配置
+    assert "不提供買賣建議" in dec["money"] and "00631L" not in dec["money"]  # 12/23：不在公開 repo 寫你的配置
     assert {x["key"] for x in dec["items"]} >= {"a1", "a3", "b1", "b6", "money"}
     assert client.get("/api/portfolios", headers=h).json()["decisions"]["short"] == dec["short"]
 
@@ -389,7 +389,7 @@ def test_paper_api(client):
     assert not [p for p in client.get("/api/portfolios", headers=h).json()["portfolios"] if p["id"].startswith("paper")]
     # 第七輪第二批：期限照 config/forward_windows.json（核心加衛星 12 個月），帳本切換日（修正版程式從開始那天就跑）
     assert acc["stocks"]["experiment"]["until"] == "2027-12-17" and acc["half"]["experiment"] is None
-    assert acc["half"]["ledger"]["text"] == "從開始那天起就是修正後的算法和成本。"
+    assert acc["half"]["ledger"]["text"] == "從開始日起就用修正後的計算方式和成本。"
     pf = client.get("/api/portfolios", headers=h).json()
     assert pf["research"] == [] and pf["experiments"]["breakout"]["until"] == "2027-12-17"
 
@@ -399,7 +399,7 @@ def test_forward_api(client):
     f = client.get("/api/forward", headers={"x-api-key": "secret"}).json()
     assert [x["id"] for x in f["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     assert {x["until"] for x in f["experiments"]} == {"2027-12-17", "2027-06-17"}
-    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "自動檢查還沒接上"
+    assert [x["id"] for x in f["rules"]] == ["etf", "qqq_200ma"] and f["start_text"] == "自動檢查尚未啟用"
 
 
 def test_paper_restart_and_main(client, engine):

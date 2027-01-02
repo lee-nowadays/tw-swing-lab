@@ -458,7 +458,7 @@ def test_stop_keeps_records_and_picks_no_more(w):
     w.day("2026-12-30", {A: UP})
     assert "2026-12-29" not in w.run("2026-12-31T19:50")  # 停了以後也不記漏記
     v = ov.view(w.engine)
-    assert v["state"] == "stopped" and v["state_text"] == "已停止：從最高點跌超過 45%" and len(v["rows"]) == 2
+    assert v["state"] == "stopped" and v["state_text"] == "已停止：最大跌幅超過 45%" and len(v["rows"]) == 2
 
 
 def test_attention_snapshot_and_flag(w, monkeypatch):
@@ -633,7 +633,7 @@ def test_verdict_waits_for_the_last_sale(w):
     r = w.run("2026-12-29T21:10")
     assert r["2026-12-24"]["net"] < -.09 and db.get_kv(w.engine, ov.KV_VERDICT)["state"] == "passed"
     db.set_kv(w.engine, ov.KV_VERDICT, {"state": "failed", "why": "t,slip2", "on": "2026-12-29"})
-    assert ov.view(w.engine)["state_text"] == "沒過：分不出是不是運氣、買賣價各再差 0.1% 就賠"
+    assert ov.view(w.engine)["state_text"] == "未通過：報酬率可能只是運氣、買賣滑價各多 0.1% 就虧損"
 
 
 def test_backup_keeps_the_log(w, tmp_path):

@@ -159,12 +159,12 @@ def test_guard_says_maybe_closed_only_when_exchange_answered_empty(site):
     site.run("2026-12-18T21:30:00")
     r = guard.check(site.e, "2026-12-18", final=True)
     assert r["need"] and r["push"]["sent"] == 1
-    assert "可能是臨時休市" in site.sent[-1] and "也可能還沒公布" in site.sent[-1] and "12/18" in site.sent[-1]
+    assert "可能是臨時休市" in site.sent[-1] and "也可能尚未公布" in site.sent[-1] and "12/18" in site.sent[-1]
     # 交易所連不上：不是休市，照舊說還沒進來
     site.closed, site.down = set(), {"2026-12-21"}
     assert site.run("2026-12-21T21:30:00")[0] == 1
     guard.check(site.e, "2026-12-21", final=True)
-    assert "還沒進來" in site.sent[-1] and "休市" not in site.sent[-1]
+    assert "的台股資料尚未更新" in site.sent[-1] and "休市" not in site.sent[-1]
 
 
 def test_guard_maybe_closed_when_an_earlier_day_was_filled(site):
@@ -261,13 +261,13 @@ def test_first_run_compares_with_the_stored_day(site):
     """還沒有「上次說過的」：和資料庫存著的最後一天比，剛上新版的第一晚有變也要說。"""
     db.set_kv(site.e, "push_told_tw", None)
     site.state = {"2026-12-17": ("red", "0050"), "2026-12-18": ("yellow", "00631L")}
-    assert site.run("2026-12-18T19:00:00") == (0, ["12/18 收盤：\n台股大盤從「偏強」變成「普通」。"])
+    assert site.run("2026-12-18T19:00:00") == (0, ["12/18 收盤：\n台股大盤由「偏強」轉為「普通」。"])
     assert site.kv("push_told_tw") == {"date": "2026-12-18", "light": "yellow", "etf_target": "00631L"}
     site.state["2026-12-21"] = ("green", "00631L")
-    assert site.run("2026-12-21T19:00:00")[1] == ["12/21 收盤：\n台股大盤從「普通」變成「偏強」。"]
+    assert site.run("2026-12-21T19:00:00")[1] == ["12/21 收盤：\n台股大盤由「普通」轉為「偏強」。"]
 
 
-RED = "台股大盤從「偏強」變成「轉弱」。\n台股 ETF 切換規則轉為保守狀態（規則的做法是抱 0050）。"
+RED = "台股大盤由「偏強」轉為「偏弱」。\nETF 轉換策略改為持有 0050。"
 
 
 def test_change_is_told_once_on_time(site):
@@ -330,7 +330,7 @@ def test_no_subscriber_moves_on(site):
 def test_unknown_etf_rule_day_does_not_lose_the_change(site):
     site.state = {"2026-12-18": ("green", None), "2026-12-21": ("green", "0050")}
     assert site.run("2026-12-18T18:30:00") == (0, [])
-    assert "保守狀態" in site.run("2026-12-21T18:30:00")[1][0]
+    assert "ETF 轉換策略改為持有 0050。" in site.run("2026-12-21T18:30:00")[1][0]
 
 
 def test_holiday_run_tells_what_was_computed_after_midnight(site):
@@ -355,7 +355,7 @@ def test_us_change_is_told_once_even_when_late(site, monkeypatch):
         site.codes, n = list(codes), len(site.sent)
         assert us_daily.run(site.e, now=at(f"{day}T23:00:00")) == 0
         return site.sent[n:]
-    off, hold = ["QQQ 200 日線規則轉為放現金狀態。"], ["QQQ 200 日線規則轉為持有狀態。"]
+    off, hold = ["QQQ 200 日線策略改為持有現金。"], ["QQQ 200 日線策略改為持有 QQQ。"]
     assert run("2026-12-14", True, changed=True) == []
     assert run("2026-12-14", True) == []  # 12/15 變了，但來源還沒有 12/15
     assert run("2026-12-16", False) == off

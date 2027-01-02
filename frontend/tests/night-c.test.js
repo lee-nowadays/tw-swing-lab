@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { streakText } from "../src/components/market/fmt.js";
 import { sortRows } from "../src/components/market/sort.js";
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
@@ -42,10 +43,38 @@ test("自選股：存之前先重讀，別台裝置加的不會被蓋掉；讀�
   assert.deepEqual([...watch.ids], ["0050", "2317", "2454"]);
   // 這一組在別台裝置被刪了：說清楚，不要存回去
   server = [{ name: "電腦新增的組", ids: ["2412"] }];
-  await assert.rejects(toggleWatch("1101"), /已經在別台裝置改名或刪掉/);
+  await assert.rejects(toggleWatch("1101"), /已在其他裝置修改或刪除/);
   assert.equal(server.length, 1);
   assert.equal(watch.name, "電腦新增的組");
-  await assert.rejects(removeList(0), /至少要留一組/);
+  await assert.rejects(removeList(0), /至少要保留一個群組/);
+});
+
+test("自選股上限：一組 200 檔、20 組，前端先擋、用中文說，不送出去；移除照常", async () => {
+  const ids = Array.from({ length: 200 }, (_, i) => String(1000 + i));
+  let server = [{ name: "滿的", ids }], puts = 0;
+  globalThis.fetch = async (url, o = {}) => {
+    if (o.method === "PUT") { server = JSON.parse(o.body).lists; puts += 1; }
+    return new Response(JSON.stringify({ lists: server }), { headers: { "content-type": "application/json" } });
+  };
+  const { addList, pickList, toggleWatch, watch } = await import("../src/components/market/data.js");
+  watch.lists = server; watch.loaded = true; pickList(0);
+  await assert.rejects(toggleWatch("9999"), /^Error: 每個群組最多 200 檔$/);
+  assert.deepEqual([puts, watch.ids.length], [0, 200]); // 畫面上的星號也不會先亮
+  await toggleWatch("1000");
+  await toggleWatch("9999");
+  assert.deepEqual([puts, server[0].ids.length, server[0].ids.at(-1)], [2, 200, "9999"]);
+  for (let i = 2; i <= 20; i++) await addList(`第 ${i} 組`);
+  assert.equal(server.length, 20);
+  await assert.rejects(addList("再一組"), /^Error: 最多 20 個群組$/);
+  assert.equal(server.length, 20);
+  // 跟後端同一個數字
+  const api = readFileSync(new URL("../../src/twswing/web/api.py", import.meta.url), "utf-8");
+  assert.match(api, /class WatchGroupIn[\s\S]{0,160}max_length=200\)/);
+  assert.match(api, /lists: list\[WatchGroupIn\] = Field\(min_length=1, max_length=20\)/);
+});
+
+test("法人只買賣 1 天不叫「連」", () => {
+  assert.deepEqual([1, 2, -1, -5].map(streakText), ["買超 1 天", "連買 2 天", "賣超 1 天", "連賣 5 天"]);
 });
 
 test("這一批的接線和用字", () => {
@@ -53,7 +82,7 @@ test("這一批的接線和用字", () => {
   assert.match(screen, /k: "weak".*asc: true/);
   assert.match(screen, /vwatch\(preset, \(\) => \{ picks\.value = \[\]; \}\)/);
   assert.doesNotMatch(screen, /liquidOnly\.value = false/);
-  assert.doesNotMatch(screen + stock, /h: "成交值（億）"/); // 這兩頁的是 20 日平均
+  assert.doesNotMatch(screen + stock, /h: "成交金額(\\n)?（億）"/); // 這兩頁的是 20 日平均
   assert.match(stock, /if \(sid !== id\.value\) return;/);
   assert.match(stock, /・均價 \{\{/);
   assert.match(stock, /clear-after/);

@@ -16,7 +16,7 @@ globalThis.window = Object.assign(new EventTarget(), { location: { reload() { th
 let w, at, old, page;
 const call = (name, args) => w.call(at, name, args);
 const prepare = async (...changes) => { const p = await call("prepare_record", { changes }); assert.equal(p.saved, false); return p; };
-const press = (id) => page.say.writeIt(id); // 在網站上按「寫進去」：網頁自己的程式，不經過連接器
+const press = (id) => page.say.writeIt(id); // 在網站上按「確認」：網頁自己的程式，不經過連接器
 async function say(...changes) { // 講一次、在網站上看到同一份、按下去
   const p = await prepare(...changes);
   assert.ok(p.id, p.error);
@@ -25,7 +25,7 @@ async function say(...changes) { // 講一次、在網站上看到同一份、�
   const r = await press(w.id);
   assert.deepEqual([r.saved, r.changes], [true, p.changes]);
   const { latest } = await call("list_records");
-  assert.deepEqual([latest.id, latest.state], [p.id, "寫好了"]); // 他說按好了，Claude 這樣看有沒有寫進去
+  assert.deepEqual([latest.id, latest.state], [p.id, "已儲存"]); // 他說按好了，Claude 這樣看有沒有寫進去
   return r.id;
 }
 async function undo(id) {
@@ -70,10 +70,10 @@ test("Claude 自己寫不進去：沒有確認的工具，硬叫、講得再像�
     assert.ok(r.error || r.result.isError);
   }
   assert.equal((await page.store.getMoney(true)).cash, null);
-  await page.say.dropIt(p.id); // 他在網站上按「不要」
+  await page.say.dropIt(p.id); // 他在網站上按「取消」
   assert.equal(await page.say.getWaiting(), null);
-  assert.match((await call("list_records")).latest.state, /按了「不要」，沒有寫/);
-  await assert.rejects(press(p.id), /作廢/);
+  assert.match((await call("list_records")).latest.state, /按「取消」，未儲存/);
+  await assert.rejects(press(p.id), /已失效，沒有儲存/);
 });
 
 test("從零開始用講的登記：資產頁和今天頁的數字都對", async () => {
@@ -109,7 +109,7 @@ test("只講買賣、沒講現金：資產頁會問，那天的總數先不記�
   const was = await look();
   const id = await say({ kind: "buy", stock: "9991", shares: 100, price: 20, date: DAY }); // 沒登記過的一檔
   let s = await look();
-  assert.match(s.ask, /記過 9991 的買賣，現金跟著改了嗎/);
+  assert.match(s.ask, /有 9991 的買賣紀錄，現金餘額更新了嗎/);
   assert.ok(s.alerts.includes("cash-ask"));
   assert.deepEqual(s.today, was.today);
   const more = await say({ kind: "buy", stock: "0050", shares: 10, price: 100, date: DAY });
@@ -141,7 +141,7 @@ test("用講的賣掉一部分、改信貸：網站的股數、賣出紀錄、�
   assert.equal((await page.api.api.getNow("/trades")).length, 0);
 });
 
-test("停損價、自選股、分割、轉入：按了網站才有，復原回原樣", async () => {
+test("停損價、自選股、股票分割、匯入：按了網站才有，復原回原樣", async () => {
   const { api } = page.api, lists = () => api.getNow("/watchlists").then((r) => r.lists), was = await look(), watching = await lists();
   const id = await say({ kind: "split", stock: "0050", ratio: 2, date: DAY }, { kind: "transfer_in", stock: "9991", shares: 30, price: 20, date: DAY },
     { kind: "stop", stock: "五零", price: 40 }, { kind: "watch", stock: "正二" });
@@ -158,7 +158,7 @@ test("查數字：和網站上的一樣，不會改到東西", async () => {
   assert.deepEqual([x.stock, x.close], ["0050 元大台灣50", 100]);
   assert.equal(worth.latest.net, Math.round(s.x.net));
   assert.equal((await call("get_sold")).count, 0);
-  assert.match((await call("get_paper_accounts")).note, /假錢/);
+  assert.match((await call("get_paper_accounts")).note, /模擬帳戶，不是你的持股/);
   const names = (await w.tools(old.access_token)).map((t) => t.name);
   assert.ok(names.includes("get_stock") && !names.includes("get_sold") && !names.includes("get_net_worth")); // 舊連線看不到自己的賺賠和資產
   assert.deepEqual((await look()).data, s.data);
@@ -168,19 +168,19 @@ test("準備好還沒按，網站上先改了：用講的那筆不寫，網站�
   let p = await prepare({ kind: "cash", bank: "甲銀行", amount: 1 });
   const now = await page.store.getMoney(true);
   await page.store.saveMoney(now, { cash: now.cash.map((c, i) => (i ? c : { ...c, amount: 123456 })) });
-  await assert.rejects(press(p.id), /網站上的數字又變了，這次沒有寫/);
+  await assert.rejects(press(p.id), /資料已經變動，這次沒有儲存/);
   assert.equal((await look()).data.cash[0].amount, 123456);
   p = await prepare({ kind: "buy", stock: "0050", shares: 5, price: 100, date: DAY });
   const h = (await look()).holdings[0];
   await page.api.api.put(`/holdings/${h.id}/match`, { shares: 1200, cost: 81 });
-  await assert.rejects(press(p.id), /沒有寫/);
+  await assert.rejects(press(p.id), /沒有儲存/);
   assert.equal((await look()).holdings[0].shares, 1200);
 });
 
 test("網頁開著舊的、用講的先改了：網頁存檔會被擋，不會蓋掉", async () => {
   const stale = await page.store.getMoney(true);
   await say({ kind: "cash", bank: "乙", amount: 777 });
-  await assert.rejects(page.store.saveMoney(stale, { cash: stale.cash.map((c) => ({ ...c, amount: 1 })) }), /剛改過/);
+  await assert.rejects(page.store.saveMoney(stale, { cash: stale.cash.map((c) => ({ ...c, amount: 1 })) }), /其他裝置修改過，這次沒有儲存/);
   assert.equal((await look()).data.cash[1].amount, 777);
 });
 

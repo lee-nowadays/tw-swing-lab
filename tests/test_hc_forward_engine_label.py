@@ -8,7 +8,7 @@ def test_engine_label_reads_what_backtest_writes():
     eng = lambda fx: siteinfo.backtest_engine({"engine_fixes": fx})  # noqa: E731
     assert eng(R5_FIXES.to_dict()) == "fixed"
     assert eng(LEGACY_FIXES.to_dict()) == "legacy"
-    assert "修正後的算法" in siteinfo.number_sources({"engine_fixes": R5_FIXES.to_dict()})["backtest"]["text"]
+    assert "修正後的計算方式" in siteinfo.number_sources({"engine_fixes": R5_FIXES.to_dict()})["backtest"]["text"]
     # 只開一個、缺欄位、看不懂的都當修正前
     for k in R5_FIXES.to_dict():
         assert eng({**LEGACY_FIXES.to_dict(), k: True}) == "legacy", k

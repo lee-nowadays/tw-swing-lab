@@ -31,7 +31,7 @@ test("沒有收盤價的那檔不算進賺賠，說原因；美股另外加總",
   assert.deepEqual(t.tw.noCost, ["00631L"]);
   assert.ok(t.tw.pnl > 0 && t.tw.pnl < 10000);
   assert.deepEqual(t.us.missing, ["QQQ"]);
-  assert.match(missingReason(rows[1]), /找不到這個代號/);
+  assert.match(missingReason(rows[1]), /查無此代號/);
   assert.match(missingReason(rows[3]), /美股更新/);
   assert.equal(missingReason(rows[0]), "");
   assert.equal(signedMoney(-1234.4), "−NT$1,234");
@@ -56,7 +56,7 @@ test("押了多少大盤：00631L 算 2 倍，今天頁和持股分析同一個�
 
 test("每一頁的資料日過期都會提醒", async () => {
   const { staleLine } = await import("../src/freshness.js");
-  assert.equal(staleLine("2026-12-18", "2026-12-21", "選股表"), "選股表還是 12/18 的，12/21 的還沒更新。");
+  assert.equal(staleLine("2026-12-18", "2026-12-21", "選股表"), "選股表更新至 12/18，12/21 尚未更新。");
   assert.equal(staleLine("2026-12-21", "2026-12-21"), "");
   assert.equal(staleLine("", "2026-12-21"), "");
 });

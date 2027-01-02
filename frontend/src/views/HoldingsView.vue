@@ -6,77 +6,77 @@
   <div class="hold page">
     <div class="content">
       <Loading v-if="loading && !loaded" />
-      <div v-else-if="error" class="card error" role="alert">讀不到持股：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
+      <div v-else-if="error" class="card error" role="alert">持股載入失敗：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
       <template v-if="loaded">
-        <div v-if="!here.length" class="card"><p><b>還沒有{{ market.us ? "美股" : "台股" }}持股</b></p></div>
+        <div v-if="!here.length" class="card"><p><b>尚無{{ market.us ? "美股" : "台股" }}持股</b></p></div>
         <template v-else>
           <!-- 總額：只看現在切到的那一邊，台股、美股不加在一起 -->
-          <section class="card totals" aria-label="總額">
+          <section class="card totals" aria-label="持股總計">
             <div v-for="t in totalCards" :key="t.market" class="tot">
-              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值<template v-if="closes">　<span :class="{ warn: closes.old }">{{ closes.text }} 收盤</span></template></i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
-              <div class="stat"><i>{{ market.us ? "賺賠" : "扣費用後賺賠" }}</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
-              <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
+              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　總市值<template v-if="closes">　<span :class="{ warn: closes.old }">{{ closes.text }} 收盤</span></template></i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
+              <div class="stat"><i>未實現損益</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
+              <div class="stat"><i>總成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
             </div>
           </section>
 
           <!-- 台股、美股折合台幣加在一起：有美股才有這張 -->
-          <section v-if="both" class="card both" :class="{ wait: !fxDone }" aria-label="台股加美股" :aria-busy="!fxDone">
+          <section v-if="both" class="card both" :class="{ wait: !fxDone }" aria-label="台股加美股總市值" :aria-busy="!fxDone">
             <template v-if="both.rate">
-              <div class="stat"><i>{{ both.tw ? "台股＋美股　折合台幣" : "美股　折合台幣" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
+              <div class="stat"><i>{{ both.tw ? "台股＋美股總市值（台幣）" : "美股總市值（台幣）" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
               <template v-if="both.tw">
                 <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
                 <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
               </template>
-              <p class="muted num">1 美元 {{ both.rate.toFixed(2) }}（{{ shortDay(both.date) }}）{{ both.missing.length ? `，${both.missing.join("、")} 沒有股價，沒算進去` : "" }}</p>
+              <p class="muted num">美元匯率 {{ both.rate.toFixed(2) }}（{{ shortDay(both.date) }}）{{ both.missing.length ? `，${both.missing.join("、")} 無股價，未計入` : "" }}</p>
             </template>
-            <p v-else class="warn">讀不到美元匯率，台股和美股先不加在一起。</p>
+            <p v-else class="warn">美元匯率載入失敗，暫時無法合計台股和美股。</p>
           </section>
 
           <!-- 要看一下的事 -->
-          <section v-if="look.length" class="todo" aria-label="要看一下">
+          <section v-if="look.length" class="todo" aria-label="提醒">
             <div v-for="x in look" :key="`${x.h.id}${x.kind}`">
               <div><p><b>{{ x.h.stock_id }}</b> {{ x.h.name }}</p><p class="warn">{{ x.text }}</p></div>
-              <template v-if="x.kind === 'stop'"><NButton :aria-label="`改 ${label(x.h)}`" @click="openStock(x.h, true)">改</NButton><NButton :aria-label="`清掉 ${label(x.h)}`" @click="clearStop(x.h)">清掉</NButton></template>
+              <template v-if="x.kind === 'stop'"><NButton :aria-label="`修改停損價 ${label(x.h)}`" @click="openStock(x.h, true)">修改</NButton><NButton :aria-label="`刪除停損價 ${label(x.h)}`" @click="clearStop(x.h)">刪除</NButton></template>
               <NButton v-if="x.kind === 'split'" :aria-label="`${splitAct(x.h)} ${label(x.h)}`" @click="recordSplit(x.h)">{{ splitAct(x.h) }}</NButton>
-              <NButton v-if="x.kind === 'cost'" :aria-label="`補均價 ${label(x.h)}`" @click="record({ kind: 'match', stock: x.h })">補均價</NButton>
+              <NButton v-if="x.kind === 'cost'" :aria-label="`填寫均價 ${label(x.h)}`" @click="record({ kind: 'match', stock: x.h })">填寫均價</NButton>
             </div>
           </section>
 
           <!-- 每一檔：點了看這檔，右邊「記」直接記一筆 -->
-          <section class="card list" aria-label="每一檔">
-            <div class="cols" aria-hidden="true"><div><span v-for="t in ['股票', '股數', '均價', '收盤', '市值', '賺賠', '％']" :key="t">{{ t }}</span></div></div>
+          <section class="card list" aria-label="持股清單">
+            <div class="cols" aria-hidden="true"><div><span v-for="t in ['股票', '股數', '均價', '收盤價', '市值', '損益', '報酬率']" :key="t">{{ t }}</span></div></div>
             <div v-for="{ h, a } in lines" :key="h.id" class="stock">
               <button :id="`h${h.id}`" type="button" class="see" @click="openStock(h)">
                 <span class="id"><b>{{ h.stock_id }}</b><span>{{ h.name }}</span></span>
-                <span class="pnl r num"><i class="lab">賺賠</i><span :class="sign(h.split ? null : a.ret)">{{ a.pnlText }}</span></span>
-                <span class="mid"><span class="val num"><i class="lab">市值</i>{{ a.valueText }}</span><span v-if="stopHit(h)" class="flag warn">已到停損價</span></span>
+                <span class="pnl r num"><i class="lab">損益</i><span :class="sign(h.split ? null : a.ret)">{{ a.pnlText }}</span></span>
+                <span class="mid"><span class="val num"><i class="lab">市值</i>{{ a.valueText }}</span><span v-if="stopHit(h)" class="flag warn">已達停損價</span></span>
                 <span class="ret r num" :class="sign(h.split ? null : a.ret)">{{ pct(a.ret) }}</span>
                 <span class="facts">
                   <span class="num"><i class="lab">股數</i>{{ sharesText(h.shares).replace(" 股", "") }}</span>
                   <span class="num"><i class="lab">均價</i><span :class="{ warn: h.cost == null }">{{ costText(h) }}</span></span>
-                  <span class="num"><i class="lab">收盤</i><span :class="{ warn: h.close == null }">{{ h.close == null ? "還沒有" : price(h.close) }}</span></span>
+                  <span class="num"><i class="lab">收盤價</i><span :class="{ warn: h.close == null }">{{ h.close == null ? "尚無" : price(h.close) }}</span></span>
                 </span>
                 <span v-if="h.split" class="old warn">{{ splitShort(h) }}</span>
                 <span v-else-if="olds.has(h.id)" class="old muted">{{ oldText(h) }}</span>
               </button>
-              <button type="button" class="does" :aria-label="`記 ${label(h)}`" @click="record({ stock: h })">記帳</button>
+              <button type="button" class="does" :aria-label="`新增交易 ${label(h)}`" @click="record({ stock: h })">新增</button>
             </div>
           </section>
-          <details class="foot how"><summary>賺賠怎麼算的</summary>{{ market.us ? "賺賠是美元，沒算匯率，也沒扣賣出的手續費。" : `賺賠已扣賣出的手續費（${discountZhe(settings.fee_discount || 1)} 折）和稅。` }}</details>
+          <details class="foot how"><summary>損益計算方式</summary>{{ market.us ? "損益以美元計算，不含匯差，未扣除賣出手續費。" : `損益已扣除賣出手續費（${discountZhe(settings.fee_discount || 1)} 折）、證交稅。` }}</details>
         </template>
-        <button v-if="there.length" type="button" class="otherside" @click="setMarket(market.us ? 'tw' : 'us')">{{ market.us ? "台股" : "美股" }}還有 {{ new Set(there.map((h) => h.stock_id)).size }} 檔，切過去看 →</button>
+        <button v-if="there.length" type="button" class="otherside" @click="setMarket(market.us ? 'tw' : 'us')">查看{{ market.us ? "台股" : "美股" }}持股（{{ new Set(there.map((h) => h.stock_id)).size }} 檔） →</button>
 
         <!-- 最近記的：明細和賣出排在一起 -->
-        <section v-if="feed.length || unread || (onlySales && all.length)" aria-label="最近紀錄">
-          <div class="feedhead"><h2>最近紀錄</h2>
+        <section v-if="feed.length || unread || (onlySales && all.length)" aria-label="交易紀錄">
+          <div class="feedhead"><h2>交易紀錄</h2>
             <div v-if="sold.length" class="opts"><button v-for="[name, on] in [['全部', false], ['賣出', true]]" :key="name" type="button" class="opt" :aria-pressed="onlySales === on" @click="onlySales = on; showAll = false">{{ name }}</button></div>
           </div>
-          <p v-if="onlySales && realized" class="foot">賣出一共 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b></p>
-          <p v-if="unread" class="foot error">有些紀錄讀不到。<NButton text type="primary" @click="load">再試一次</NButton></p>
+          <p v-if="onlySales && realized" class="foot">已實現損益 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b></p>
+          <p v-if="unread" class="foot error">部分紀錄載入失敗。<NButton text type="primary" @click="load">再試一次</NButton></p>
           <div v-if="feed.length" class="card logs">
             <LogRow v-for="x in shown" :key="x.key" :x="x" @click="openLog(x)" />
-            <button v-if="feed.length > shown.length" type="button" class="more" @click="showAll = true">看全部 {{ feed.length }} 筆</button>
+            <button v-if="feed.length > shown.length" type="button" class="more" @click="showAll = true">查看全部 {{ feed.length }} 筆</button>
           </div>
         </section>
       </template>
@@ -84,8 +84,8 @@
 
     <!-- 讀得到持倉之後才放「記一筆」：電腦在右邊一直開著，手機固定在下面 -->
     <template v-if="loaded">
-      <aside v-if="wide" class="side card" aria-label="記一筆"><h2>{{ flowTitle }}</h2><RecordFlow @moved="top" /></aside>
-      <div v-else class="bar"><NButton type="primary" @click="record()"><Icon name="plus" />&nbsp;{{ rows.length ? "記一筆" : "新增第一檔" }}</NButton></div>
+      <aside v-if="wide" class="side card" aria-label="新增交易"><h2>{{ flowTitle }}</h2><RecordFlow @moved="top" /></aside>
+      <div v-else class="bar"><NButton type="primary" @click="record()"><Icon name="plus" />&nbsp;{{ rows.length ? "新增交易" : "新增原有持股" }}</NButton></div>
     </template>
   </div>
 
@@ -102,7 +102,7 @@
   <Teleport to="body">
     <div class="hold said" role="status"><div v-if="said" class="toast"><span>{{ said.text }}</span>
       <button v-if="said.act" type="button" @click="said.act[1](); said = null">{{ said.act[0] }}</button>
-      <button type="button" class="icon" aria-label="關掉" @click="said = null"><Icon name="close" /></button></div></div>
+      <button type="button" class="icon" aria-label="關閉" @click="said = null"><Icon name="close" /></button></div></div>
   </Teleport>
 </template>
 
@@ -163,7 +163,7 @@ watch(() => rows.value.some((h) => marketOf(h) === "us"), (has) => {
 const lines = computed(() => here.value.map((h) => ({ h, a: stockLine(h, settings.fee_discount) })));
 const look = computed(() => here.value.flatMap((h) => todos(h).map((x) => ({ ...x, h }))));
 const olds = computed(() => new Set(oldCloses(rows.value).map((h) => h.id)));
-const oldText = (h) => `收盤是 ${shortDay(h.close_date)} 的，之後沒有新的`;
+const oldText = (h) => `收盤價為 ${shortDay(h.close_date)}，之後無新資料`;
 const notes = (h) => [...todos(h).map((x) => x.text), ...(olds.value.has(h.id) ? [oldText(h)] : [])];
 
 const FEW = 5; // 最近記的先列幾筆
@@ -202,7 +202,7 @@ provide("askBack", askBack);
 
 // ── 記一筆 ──────────────
 const flowOpen = ref(false), flowSheet = ref(null);
-const flowTitle = computed(() => ((flow.kind || flow.done?.kind) === "have" ? "登記持股" : "記一筆"));
+const flowTitle = computed(() => ((flow.kind || flow.done?.kind) === "have" ? "新增原有持股" : "新增交易"));
 const top = () => flowSheet.value?.top();
 const half = () => !!flow.q || (flow.stock && filled(drafts[keyOf(flow.kind, flow.stock)]));
 // 打開記一筆。x 可以先帶種類、股票；只帶股票就接著上次打到一半的，沒有就是買了。沒帶就接著上次的
@@ -220,7 +220,7 @@ function record(x) {
 watch(() => flow.done || flow.added, (d) => {
   if (!d?.stock || marketOf(d.stock) === market.cur) return;
   setMarket(marketOf(d.stock));
-  say(`已切到${market.us ? "美股" : "台股"}，看得到剛記的`);
+  say(`已切換至${market.us ? "美股" : "台股"}持股`);
 });
 // 登記分割：股數照比例先算好給人核對，不會自己存；算不準的開照券商改，不先填
 function recordSplit(h) {
@@ -232,7 +232,7 @@ function recordSplit(h) {
 }
 // 還在存就把面板關掉：結果寫在下面那一條
 const shut = () => !wide.value && !flowOpen.value;
-watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`記好了：${label(d.stock)}　${doneText(d)}`); });
+watch(() => flow.done || flow.added, (d) => { if (d && shut()) say(`已儲存：${label(d.stock)}　${doneText(d)}`); });
 watch(() => flow.err, (t) => { if (t && shut()) say(t); });
 async function recordFrom(kind) {
   const stock = stockOpen.value;
@@ -262,20 +262,20 @@ async function setStop(h, stop) {
   await putStop(h.id, stop);
   delete drafts[keyOf("stop", h)];
   await book.reload(h.id);
-  if (stop == null) say(`${label(h)} 停損價清掉了`, ["復原", () => trySay(() => setStop(h, was))]);
-  else say(`${label(h)} 停損價 ${price(stop)}，存好了`);
+  if (stop == null) say(`${label(h)} 停損價已刪除`, ["復原", () => trySay(() => setStop(h, was))]);
+  else say(`${label(h)} 停損價已設為 ${price(stop)}`);
 }
 async function trySay(fn, head) { try { await fn(); } catch (e) { say(failText(e, head)); } }
 const clearStop = (h) => trySay(() => setStop(h, null));
 async function remove(h) {
-  if (!(await ask(dialog, `刪除 ${label(h)} 和它的明細？登記錯才用，不會記賺賠。`, { yes: "刪除", danger: true }))) return;
+  if (!(await ask(dialog, `確定刪除 ${label(h)} 和所有交易紀錄？輸入錯誤才需要刪除，不會算進已實現損益。`, { yes: "刪除", danger: true }))) return;
   await trySay(async () => {
     await delHolding(h.id);
     dropDrafts(h);
     openId.value = null;
     logOpen.value = null;
     await book.reload();
-    say(`${label(h)} 刪除了`);
+    say(`${label(h)} 已刪除`);
   }, "刪除失敗");
 }
 
@@ -299,7 +299,7 @@ async function fromLink() {
   const stock = h || (await resolveStock(code).catch(() => null)) || { stock_id: code, name: "", close: null };
   delete drafts[keyOf("have", stock)];
   Object.assign(draft("have", stock), { shares: num(q.shares), price: num(q.cost) });
-  start({ kind: "have", stock, step: h ? 2 : 3, twice: h, note: "先幫你填好了，改成實際成交的再存。" });
+  start({ kind: "have", stock, step: h ? 2 : 3, twice: h, note: "已預先帶入數字，請改成實際的成交資料再儲存。" });
   flowOpen.value = true;
 }
 watch(loaded, () => { if (!rows.value.length && !flow.kind) start({ kind: "have", step: 2 }); fromLink(); });

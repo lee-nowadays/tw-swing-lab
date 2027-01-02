@@ -85,7 +85,7 @@ async function send(book, { kind, stock, h, v }, known) {
     try {
       r = await matchTo(was, { shares: v.shares, cost: v.price, ...(dated ? { bought_on: v.date } : {}) });
     } catch (e) {
-      if (s) throw Object.assign(new Error(`賣出記好了，均價還沒改。${e.message}`), { half: true });
+      if (s) throw Object.assign(new Error(`賣出已儲存，均價尚未調整。${e.message}`), { half: true });
       throw e;
     }
     const added = r.entries.filter((e) => !had.has(e.id) && ["match", "cost_adjust"].includes(e.kind) && Math.abs(e.price - r.body.cost) < 1e-4).sort((a, b) => b.id - a.id)[0];
@@ -117,21 +117,21 @@ export async function capitalOffer({ pnl, market }, undo = false) {
   const to = Math.round(c + (undo ? -pnl : pnl));
   return c > 0 && to !== Math.round(c) ? { from: c, to } : null; // 不到一塊錢：本金一樣，不用問
 }
-export const TAKING = "正在改本金，先不要關掉…"; // 要先讀網站上最新的本金才改：這時關掉就沒改到
-export const LATE = "，還沒存到網站上，等一下會自動再存";
+export const TAKING = "本金更新中，請勿關閉…"; // 要先讀網站上最新的本金才改：這時關掉就沒改到
+export const LATE = "，尚未同步到網站，稍後會自動重試";
 // 回傳 { ok, late, text }；ok 是 false＝沒有改，可以再按一次；late＝改了但還沒存到網站上
 export async function changeCapital(market, d) {
   const r = await addPnl(market, d), name = capName(market);
-  if (r === null) return { ok: false, text: `本金沒有改：${settings.error}` };
+  if (r === null) return { ok: false, text: `本金未更新：${settings.error}` };
   const now = moneyIn(settings[market === "us" ? "capital_us" : "capital"], capUnit(market));
-  return { ok: true, late: !r, text: `${name}改成 ${now}` };
+  return { ok: true, late: !r, text: `${name}已改為 ${now}` };
 }
 // 賣出刪掉之後要不要把本金改回來：算進過的問要不要改回來，沒算過的不問，不知道的先問有沒有。回傳 null 或問題
 export async function capitalBack(t) {
   const known = inCapital[t.id], market = t.market === "us" ? "us" : "tw", m = capUnit(market);
   const offer = known === false ? null : await capitalOffer({ pnl: t.pnl, market }, true);
   if (!offer) return null;
-  const won = t.pnl > 0, what = `這筆${won ? "賺" : "賠"}的 ${moneyIn(Math.abs(t.pnl), m)}，`, back = won ? "扣回來" : "加回來";
-  return { market, change: -t.pnl, title: "本金", yes: known ? back : `有，${back}`, no: known ? "不用" : "沒有",
-    text: `${what}${known ? `已經算進本金，要${back}嗎？` : `之前有${won ? "加進本金" : "從本金扣掉"}嗎？`}\n${moneyIn(offer.from, m)} → ${moneyIn(offer.to, m)}` };
+  const won = t.pnl > 0, what = `這筆${won ? "獲利" : "虧損"} ${moneyIn(Math.abs(t.pnl), m)}，`, back = won ? "從本金扣除" : "加回本金";
+  return { market, change: -t.pnl, title: "本金", yes: known ? back : `是，${back}`, no: known ? "不變更" : "否",
+    text: `${what}${known ? `已計入本金，是否${back}？` : `之前是否已${won ? "計入本金" : "從本金扣除"}？`}\n${moneyIn(offer.from, m)} → ${moneyIn(offer.to, m)}` };
 }

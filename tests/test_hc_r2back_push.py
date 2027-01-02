@@ -62,7 +62,7 @@ def test_brand_new_site_has_nothing_to_tell(tmp_path, monkeypatch):
     s.state = {"2026-12-16": ("red", "0050")}
     assert s.run("2026-12-16T18:30:00") == (0, [])
     s.state["2026-12-17"] = ("green", "0050")
-    assert s.run("2026-12-17T18:30:00")[1] == ["12/17 收盤：\n台股大盤從「轉弱」變成「偏強」。"]
+    assert s.run("2026-12-17T18:30:00")[1] == ["12/17 收盤：\n台股大盤由「偏弱」轉為「偏強」。"]
 
 
 def test_one_phone_getting_it_counts_as_told(site):
@@ -95,7 +95,7 @@ def us(site, monkeypatch):
     return run
 
 
-OFF = ["QQQ 200 日線規則轉為放現金狀態。"]
+OFF = ["QQQ 200 日線策略改為持有現金。"]
 
 
 def test_us_first_morning_change_is_told_once(us):

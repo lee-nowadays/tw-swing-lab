@@ -10,12 +10,12 @@ const refused = (e) => e.status >= 400 && e.status < 500; // 後端說了不行�
 export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } = {}) {
   const job = ref(null), minutes = ref(0), ready = ref(false), busy = ref(false), error = ref(""), done = ref(""), note = ref(""), undoId = ref(null);
   const twice = ref(null); // 選了銀行，那家剛剛已經有一筆一樣的：{ text, bank, ok, n }
-  const fromText = computed(() => (job.value?.way === "in" ? "錢進哪一家？" : "錢從哪一家扣？"));
+  const fromText = computed(() => (job.value?.way === "in" ? "選擇入帳銀行" : "選擇扣款銀行"));
   let until = 0, asked = 0, arm = 0, unsure = 0, missed = false, carry = ""; // carry：寫的時候又講了一句，前一份的結果跟著新的一張說
 
   const wrote = (id, undo) => {
     undoId.value = undo ? null : id;
-    done.value = undo ? "復原好了。" : `寫好了，是第 ${id} 筆。`;
+    done.value = undo ? "已復原。" : `已儲存（第 ${id} 筆）。`;
     said(id);
     onWrote();
   };
@@ -43,7 +43,7 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     minutes.value = Math.max(1, Math.floor(w.seconds / 60));
     if (was?.id === w.id) return;
     // 突然跳出來會把下面的東西往下推，正要按別的可能會按到：先等一秒才能按
-    ready.value = false; error.value = ""; done.value = ""; twice.value = null; job.value = w; note.value = carry && `前一份：${carry}`; carry = ""; unsure = 0;
+    ready.value = false; error.value = ""; done.value = ""; twice.value = null; job.value = w; note.value = carry && `前一筆：${carry}`; carry = ""; unsure = 0;
     if (talk.lost) Object.assign(talk, { lost: false, id: w.id, error: "" }); // 講的時候回應斷了、其實準備好了
     clearTimeout(arm);
     arm = setTimeout(() => { ready.value = true; }, armMs);
@@ -54,15 +54,15 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     let r = null;
     try { r = await dropIt(id); } catch { /* 下面說不確定 */ }
     if (mine !== asked || job.value?.id !== id) return;
-    close(!r ? "這一筆已經過期或處理過了，看一下持股和資產頁有沒有寫到。" : Date.now() > until ? "剛剛那一筆過期了，沒有寫。要記就再說一次。" : "");
+    close(!r ? "這筆已逾時或已處理，請到持股頁、資產頁確認有沒有儲存。" : Date.now() > until ? "已逾時，沒有儲存。請再說一次。" : "");
     if (r?.saved) wrote(id, back);
   }
   // 下一份已經來了，上一份到底寫了沒
   async function settle({ id, undo: back }) {
-    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `第 ${id} 筆不確定有沒有寫到，看一下持股和資產頁。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
+    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `無法確認第 ${id} 筆有沒有儲存，請到持股頁、資產頁確認。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
     said(id);
     onWrote();
-    return back ? "復原好了。" : `寫好了，是第 ${id} 筆。`;
+    return back ? "已復原。" : `已儲存（第 ${id} 筆）。`;
   }
 
   // 在輸入框講好了、換了銀行：馬上拿那一份，拿不到再試兩次（之後還有每 20 秒那一輪）。回傳有沒有拿到新的
@@ -84,7 +84,7 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     let r = null, stale = false;
     try { r = await pickBank(id, bank, again); } catch (e) {
       if (e.status === 409) { stale = true; close(e.message); carry = e.message; onWrote(); } // 那一份已經寫了、復原了或作廢了：後端說清楚了
-      else error.value = `${e.message}。${bank}沒有選到`;
+      else error.value = `${e.message}。沒有選到${bank}`;
       if (refused(e)) r = {};
     } finally { busy.value = false; }
     if (r?.again) { twice.value = { text: r.again, bank, ok: again, n: r.n }; return; }
@@ -107,15 +107,16 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     busy.value = true; error.value = ""; missed = false;
     try {
       const r = yes ? await writeIt(id) : await dropIt(id);
-      close("好，沒有動。");
+      close("已取消，資料未修改。");
       note.value = "";
       if (yes) wrote(id, back);
-      else if (r.saved) { wrote(id, back); done.value = back ? "剛才已經復原好了。" : `剛才已經寫進去了，是第 ${id} 筆。`; }
+      else if (r.saved) { wrote(id, back); done.value = back ? "先前已復原。" : `先前已儲存（第 ${id} 筆）。`; }
     } catch (e) {
       if (refused(e)) close(e.message); // 作廢、過期、數字又變了：後端說了沒寫
       else {
         if (yes) unsure = id;
-        error.value = yes ? `${e.message}。不確定有沒有寫到，再按一次就好，不會寫兩次。` : `${e.message}，再按一次。`;
+        const what = e.message.replace(/，請稍後再試$/, ""); // 這裡要他再按一次，不能又叫他稍後
+        error.value = yes ? `${what}，無法確認有沒有儲存。請再按一次，不會重複儲存。` : `${what}，請再按一次。`;
       }
     } finally { busy.value = false; }
     if (missed) { // 寫的時候又講了一句

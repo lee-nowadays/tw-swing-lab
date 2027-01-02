@@ -61,7 +61,7 @@ async function backend(env, path, timeoutMs) {
   const signal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined;
   const resp = await site(env, path, { signal });
   const body = await resp.text();
-  if (!resp.ok) throw new Error(`後端回 ${resp.status}：${body.slice(0, 300)}`);
+  if (!resp.ok) throw new Error(`網站後端錯誤（${resp.status}）：${body.slice(0, 300)}`);
   return JSON.parse(body);
 }
 
@@ -85,7 +85,7 @@ const github = {
     // 「每日更新」的 force 預設是 true；連接器只在要求時才強制重跑
     const inputs = { force: args.force ? "true" : "false", ...(args.date ? { date: args.date } : {}) };
     const resp = await gh(env, "/actions/workflows/daily.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main", inputs, return_run_details: true }) }); // 要求了才會回這次的編號
-    if (resp.status !== 204 && resp.status !== 200) throw new Error(`GitHub 沒有開始（${resp.status}）：${(await resp.text()).slice(0, 300)}`);
+    if (resp.status !== 204 && resp.status !== 200) throw new Error(`GitHub 每日更新啟動失敗（${resp.status}）：${(await resp.text()).slice(0, 300)}`);
     const data = resp.status === 200 ? await resp.json().catch(() => ({})) : {};
     return { runner: "github", id: data.workflow_run_id ?? null, since, date: args.date ?? null };
   },
@@ -94,7 +94,7 @@ const github = {
     const since = encodeURIComponent(`>=${job.since.slice(0, 19)}Z`);
     const resp = await gh(env, job.id ? `/actions/runs/${job.id}` : `/actions/workflows/daily.yml/runs?event=workflow_dispatch&per_page=100&created=${since}`);
     if (job.id && resp.status === 404) return { status: "queued", finished: false, ok: false };
-    if (!resp.ok) throw new Error(`讀不到 GitHub 執行狀態（${resp.status}）`);
+    if (!resp.ok) throw new Error(`GitHub 執行狀態讀取失敗（${resp.status}）`);
     const body = await resp.json();
     const run = job.id ? body : (body.workflow_runs ?? []).at(-1);
     if (!run) return { status: "queued", finished: false, ok: false };
@@ -128,7 +128,7 @@ function createServer() {
 
   server.registerTool(
     "get_today",
-    { annotations: READ, description: "台股每日買點網站今天的燈號、建議投入比例和今天可以買的名單（資料庫最新一個交易日）；也含你登記的持股代號和損益%（規則現在的狀態）。唯讀。" },
+    { annotations: READ, description: "台股每日買點網站今天的大盤強弱、建議持股比例和今日候選股（資料庫最新一個交易日）；也含使用者的持股代號和報酬率（策略目前的狀態）。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/today")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -139,7 +139,7 @@ function createServer() {
     {
       annotations: READ,
       description:
-        "網站自己照規則算的今日個股候選（最多 5 檔），給盤前信用。唯讀，不含持倉。" +
+        "網站依策略條件選出的今日候選股（最多 5 檔），給盤前信用。唯讀，不含持股。" +
         "只有 status 是 ok 時 picks 才有股票；no_picks＝沒有符合的，closed＝今天休市，stale＝資料過期，" +
         "incomplete＝資料沒收齊，unavailable＝後端還在醒來或讀不到（等 30 秒再叫一次，最多 3 次）。" +
         "for_date 是名單要用的交易日，data_date 是用哪天的收盤算的。",
@@ -149,7 +149,7 @@ function createServer() {
         const [today, freshness] = await Promise.all([backend(env, "/api/today", 45000), backend(env, "/api/freshness", 45000)]);
         return text(buildPicks(today, freshness));
       } catch (e) {
-        return text(unavailable(`讀不到網站後端：${String(e.message ?? e)}`));
+        return text(unavailable(`網站後端連線失敗：${String(e.message ?? e)}`));
       }
     },
   );
@@ -164,7 +164,7 @@ function createServer() {
 
   server.registerTool(
     "list_holdings",
-    { annotations: READ, description: "目前的持倉（網站「持倉」頁的內容）和該賣出的提醒。唯讀。" },
+    { annotations: READ, description: "目前的持股（網站「持股」頁的內容）和賣出提醒。唯讀。" },
     async () => {
       try { return text(await backend(env, "/api/holdings")); } catch (e) { return fail(String(e.message ?? e)); }
     },
@@ -174,7 +174,7 @@ function createServer() {
     "run_daily_update",
     {
       description:
-        "開始每日更新：抓當天收盤資料、算燈號和買點、推進模擬帳戶，寫進網站的資料庫；前面漏掉的交易日會先補。" +
+        "開始每日更新：抓當天收盤資料、計算大盤強弱和候選股、更新模擬帳戶，存入網站的資料庫；前面漏掉的交易日會先補。" +
         "在 GitHub Actions 跑，要幾分鐘，開始後用 get_update_status 等結果。同一時間只會有一個在跑；今天的資料已經完整時不加 force 不會重跑。",
       inputSchema: {
         date: z.string().regex(DATE).optional().describe("指定日期 YYYY-MM-DD；不填＝今天（台北時間）"),
@@ -215,7 +215,7 @@ function createServer() {
       const runner = github;
       try {
         const job = await env.OAUTH_KV.get(JOB_KEY, "json");
-        if (!job) return text({ status: "none", message: "還沒有用連接器跑過每日更新" });
+        if (!job) return text({ status: "none", message: "尚未透過連接器執行過每日更新" });
         const deadline = Date.now() + (wait_seconds ?? 0) * 1000;
         let s = await runner.status(env, job);
         while (!s.finished && Date.now() + 10000 <= deadline) {
@@ -240,14 +240,14 @@ const mcpHandler = createMcpHandler(createServer);
 // ---------- 登入頁（/authorize）：輸入網站密碼後同意連接 ----------
 
 const LABEL = {
-  holdings: `持倉：買進、賣出、照券商改、配息、配股${GROUPS.includes("split") ? "、分割、轉入" : ""}${GROUPS.includes("watch") ? "、停損價、自選股" : ""}${GROUPS.includes("look") ? "。也查得到賣出的賺賠" : ""}`,
-  money: `各家銀行的現金和信貸、薪水和每月花費。勾了，Claude 就查得到每一家的金額，記薪水和花費時也看得到原本的數字，改的時候會出現在你和它的對話裡${GROUPS.includes("look") ? "，也查得到淨資產的變化" : ""}`,
+  holdings: `持股：買進、賣出、調整股數和均價、現金股利、股票股利${GROUPS.includes("split") ? "、股票分割、從其他券商匯入" : ""}${GROUPS.includes("watch") ? "、停損價、自選股" : ""}${GROUPS.includes("look") ? "。也可查詢已實現損益" : ""}`,
+  money: `各銀行的現金和信貸、薪資收入和每月支出。勾選後，Claude 可查詢各銀行的金額，記錄收支時也可看到原本的數字，修改時會顯示在你和 Claude 的對話中${GROUPS.includes("look") ? "，也可查詢淨資產走勢" : ""}`,
 };
 
 function loginPage({ clientName, clientDomain, redirectHost, loopback, handle, message, record = [] }) {
-  const who = clientName ? `<p><strong>${escape(clientName)}</strong> 想連到你的台股每日買點${clientDomain ? `（${escape(clientDomain)}）` : "（名稱是它自己填的，沒有驗證）"}。</p>` : "";
-  const where = redirectHost ? `<p>授權會送到 <strong>${escape(redirectHost)}</strong>。</p>` : "";
-  const local = loopback ? "<p><strong>這會把授權送到你電腦上的程式。</strong>只有你剛剛自己從那個程式開始連接時才繼續。</p>" : "";
+  const who = clientName ? `<p><strong>${escape(clientName)}</strong>${clientDomain ? `（${escape(clientDomain)}）` : "（名稱由對方提供，未經驗證）"}要求連接台股每日買點。</p>` : "";
+  const where = redirectHost ? `<p>授權資訊將傳送至 <strong>${escape(redirectHost)}</strong>。</p>` : "";
+  const local = loopback ? "<p><strong>授權資訊將傳送至你電腦上的程式。</strong>請確認是你自己在那個程式按下連接，再繼續。</p>" : "";
   return `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>連接台股每日買點</title>
 <style>body{font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;max-width:420px;margin:40px auto;padding:0 16px;color:#222}
@@ -257,14 +257,14 @@ button.no{background:#e5e7eb;color:#222;margin-left:8px}.err{color:#c0392b}
 fieldset{border:1px solid #ccc;border-radius:8px;margin:14px 0 0;padding:8px 12px}label{display:flex;gap:8px;margin:8px 0;align-items:flex-start}
 input[type=checkbox]{width:20px;height:20px;flex:none;margin:2px 0 0}.note{color:#555;font-size:14px;margin:4px 0}</style></head><body>
 <h1>連接台股每日買點</h1>${who}${where}${local}
-<p>連上後可以查燈號、${GROUPS.includes("look") ? "查股票、看模擬帳戶、" : ""}看持倉、跑每日更新。</p>
+<p>連接後可查詢大盤強弱、${GROUPS.includes("look") ? "個股、模擬帳戶、" : ""}持股，並執行每日更新。</p>
 <form method="post"><input type="hidden" name="handle" value="${escape(handle)}">
 <input type="password" name="password" placeholder="網站密碼" autocomplete="current-password" required autofocus>
 ${message ? `<p class="err">${escape(message)}</p>` : ""}
-<fieldset><legend>要用講的記帳嗎？</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
-<p class="note">不勾就只能看持倉，不能改。勾了，Claude 也只能先準備好，要你自己在網站上按「寫進去」才會寫。</p></fieldset>
-<button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>不要</button>
-<p class="note" id="busy" hidden>連接中，等幾秒，不要再按。</p></form>
+<fieldset><legend>語音記帳權限</legend>${AREAS.map((a) => `<label><input type="checkbox" name="record" value="${a}"${record.includes(a) ? " checked" : ""}>${LABEL[a]}</label>`).join("")}
+<p class="note">未勾選時，只能查看持股，不能修改。勾選後，Claude 只能建立待確認的紀錄，你在網站上按「確認」才會儲存。</p></fieldset>
+<button name="decision" value="approve">允許</button><button class="no" name="decision" value="deny" formnovalidate>取消</button>
+<p class="note" id="busy" hidden>連接中，請稍候，不要重複按。</p></form>
 <script>
 // 送出去要一兩秒：這時再按一次，第二次會把已經成功的第一次蓋掉。送出後就不收第二次；按上一頁回來時恢復
 const f = document.forms[0], busy = document.getElementById("busy");
@@ -313,7 +313,7 @@ const soon = (p) => Promise.race([p, sleep(20e3).then(() => { throw new Authoriz
 const authHandler = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname !== "/authorize") return new Response("tw-swing-lab MCP：連接網址是 /mcp", { status: 404 });
+    if (url.pathname !== "/authorize") return new Response("tw-swing-lab MCP：連接網址為 /mcp", { status: 404 });
     const oauth = env.OAUTH_PROVIDER;
     try {
       if (request.method === "GET") {
@@ -328,10 +328,10 @@ const authHandler = {
         }
         const record = AREAS.filter((a) => form.getAll("record").includes(a));
         const ip = request.headers.get("cf-connecting-ip");
-        if (!guard.take(ip)) return html("<p>試太多次了。等 15 分鐘或換個網路，再回 Claude 重新按一次連接。</p>", new Headers(), 429);
+        if (!guard.take(ip)) return html("<p>嘗試次數過多。請等 15 分鐘或更換網路，再回到 Claude 重新連接。</p>", new Headers(), 429);
         if (!(await passwordOk(String(form.get("password") || ""), env.SITE_PASSWORD))) {
           await sleep(1500); // 拖慢亂猜
-          return html(loginPage({ handle, record, message: "密碼不對，再試一次。" }), new Headers(), 401);
+          return html(loginPage({ handle, record, message: "密碼錯誤，請重新輸入。" }), new Headers(), 401);
         }
         guard.clear(ip);
         for (const [k, x] of sent) if (Date.now() - x.at > 60e3) sent.delete(k);
@@ -348,13 +348,13 @@ const authHandler = {
           if (sent.get(handle) === x) sent.delete(handle);
           if (!(error instanceof AuthorizationError) || error.redirectTo) throw error;
           // 過期、用過、換了瀏覽器：網址裡還有這次連接的資料，在原頁換一張新的，不用回 Claude 重來
-          return await consentPage(oauth, new Request(request.url), { record, message: "這一頁過期或用過了，已經換一張新的。再輸入一次密碼，按一次「允許」就好。" }, 400);
+          return await consentPage(oauth, new Request(request.url), { record, message: "這個頁面已過期或已經用過，已換成新的。請再輸入一次密碼，按「允許」。" }, 400);
         }
       }
       return new Response(null, { status: 405 });
     } catch (error) {
       if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
-      if (error instanceof AuthorizationError) return html(`<p>這次連接沒有完成。關掉這一頁，回 Claude 重新按一次連接。</p><p><small>${escape(error.description || "")}</small></p>`, new Headers(), 400);
+      if (error instanceof AuthorizationError) return html(`<p>連接未完成。請關閉此頁，回到 Claude 重新連接。</p><p><small>${escape(error.description || "")}</small></p>`, new Headers(), 400);
       throw error;
     }
   },
@@ -386,7 +386,7 @@ export default new OAuthProvider({
   refreshTokenIdleTTL: 60 * 24 * 3600,
   async tokenExchangeCallback({ props, env }) {
     const mark = await passwordMark(env);
-    if (!(await stillAllowed(env, props, mark))) throw new OAuthError("invalid_grant", { description: "網站密碼換過了，請重新連接" });
+    if (!(await stillAllowed(env, props, mark))) throw new OAuthError("invalid_grant", { description: "網站密碼已變更，請重新連接" });
     return props.pw ? undefined : { newProps: { ...props, pw: mark } };
   },
 });

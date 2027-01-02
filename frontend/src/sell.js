@@ -5,7 +5,7 @@ import { todayTaipei } from "./when.js";
 
 // 存檔送出去之後失敗（502、斷線）：後端可能已經存好，只是回應丟掉，照著再按一次就變兩份。
 // 所以先重讀一次再說話。check 回有值＝其實存好了；回空的＝真的沒存到；重讀也失敗就說不確定。
-const UNSURE = "連不上網站，不確定有沒有存到。等一下重新整理，看現在的股數再決定要不要再按。";
+const UNSURE = "連線中斷，無法確認有沒有儲存。請稍後重新整理，先確認目前股數再操作。";
 export async function sendOnce(send, check) {
   try { return await send(); } catch (e) {
     if (e.status >= 400 && e.status < 500) throw e; // 網站有回話（例如「最多只有 500 股」）：照它說的講
@@ -18,15 +18,15 @@ export async function sendOnce(send, check) {
     return got;
   }
 }
-export const failText = (e, head = "存檔失敗") => (e.unsure ? e.message : `${head}：${e.message}`);
+export const failText = (e, head = "儲存失敗") => (e.unsure ? e.message : `${head}：${e.message}`);
 // 一定要最新的：網址每次不同，api.js 和 service worker 才不會拿上次存的那份來回
 export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
 
 // 買進一定要有價：沒填的話後端會拿原本的均價算全部的股數，賺賠會差很多
-export const buyProblem = (entry, text = "成交價要填") => (entry.price == null ? text : "");
+export const buyProblem = (entry, text = "請輸入成交價") => (entry.price == null ? text : "");
 
 const rowOf = async (id) => (await readNow("/holdings")).find((h) => h.id === id);
-const GONE = "這一檔已經不在你的持股裡了";
+const GONE = "這檔股票已不在持股清單中";
 const entriesPath = (id) => `/holdings/${id}/entries`;
 
 // 登記新的一檔。先看最新的清單：別的分頁、別台可能剛登記過，已經有就回 { taken } 不存，不要變兩列。存好回 { id }
@@ -51,7 +51,7 @@ export async function addEntry(id, body, had) {
   return { ...r, added: added(r) };
 }
 
-const movedTo = (n) => Object.assign(new Error(`股數剛在別的地方改成 ${money(n)} 股，請看一下再存`), { moved: true });
+const movedTo = (n) => Object.assign(new Error(`股數已在其他裝置改為 ${money(n)} 股，請確認後再儲存`), { moved: true });
 // 要照「現在幾股」算的（分割、少的是賣掉的）：存之前先看別台有沒有動過，動過就停下來
 export async function stillSame(h) {
   const now = await rowOf(h.id);
@@ -75,7 +75,7 @@ export async function matchTo(was, v) {
 export async function undoMatch(id, body, was) {
   const now = await rowOf(id);
   if (!now) throw new Error(GONE);
-  if (now.shares !== body.shares || Math.abs((now.cost ?? -1) - (body.cost ?? -1)) > 1e-4) throw Object.assign(new Error("之後又在別的地方改過，請看一下再改"), { moved: true });
+  if (now.shares !== body.shares || Math.abs((now.cost ?? -1) - (body.cost ?? -1)) > 1e-4) throw Object.assign(new Error("之後又改過，請確認後再調整"), { moved: true });
   return putMatch(id, was);
 }
 // 重按不會變兩份，但要分得出其實有沒有存到
@@ -121,10 +121,10 @@ export async function undoSale(t) {
   const r = await sendOnce(() => api.del(`/trades/${t.id}`), async () =>
     !(await readNow("/trades")).some((x) => x.id === t.id) && { lost: true });
   const done = { pnl: t.pnl, market: t.market === "us" ? "us" : "tw" };
-  if (r.lost) return { text: "刪好了，股數看持股頁。", ...done }; // 沒收到回應，不知道放回幾股
+  if (r.lost) return { text: "已刪除，股數請見持股頁。", ...done }; // 沒收到回應，不知道放回幾股
   const restored = "pnl" in r; // 舊版網站只回 {ok}，不會放回持倉
   const back = r.restored ?? t.shares; // 賣出之後又對過帳的，股數以對帳為準
-  const text = restored ? (back ? `刪好了，${money(back)} 股放回持股。` : "刪好了。之後改過股數，持股不變。") : `刪好了。持股沒有自動加回去，要的話按「記一筆」登記補回 ${money(t.shares)} 股。`;
+  const text = restored ? (back ? `已刪除，${money(back)} 股已加回持股。` : "已刪除。之後已經調整過股數，持股不變。") : `已刪除。股數未自動加回，要加回的話，請按「新增交易」補 ${money(t.shares)} 股。`;
   return { text, ...done };
 }
 

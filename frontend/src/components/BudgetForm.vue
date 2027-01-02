@@ -1,18 +1,18 @@
 <!-- 資產頁：薪水（實拿）和每月花費，一張表填完按一次存（使用者 12/29）。信貸的月付已經在信貸那裡，不用再填 -->
 <template>
   <form class="bform" @submit.prevent="save">
-    <NumField v-model="pay" label="薪水（每月實拿）" unit="元" :max="1e12" />
+    <NumField v-model="pay" label="薪資收入（每月實領）" unit="元" :max="1e12" />
     <fieldset>
-      <legend>每月花費（信貸不用填）</legend>
+      <legend>每月支出（不含信貸）</legend>
       <div v-for="(r, i) in rows" :key="r.id" class="row">
-        <NInput v-model:value="r.name" :maxlength="20" placeholder="房租、吃飯、訂閱" :status="tried && nameBad(r) ? 'error' : undefined" :input-props="{ 'aria-label': `第 ${i + 1} 項花費`, autocomplete: 'off', enterkeyhint: 'next' }" />
-        <NumField v-model="r.amount" :label="`${r.name || `第 ${i + 1} 項`} 金額`" :must="tried && r.name.trim() ? '要填' : ''" :max="1e12" />
-        <button type="button" class="ccy" :aria-label="`${r.name || `第 ${i + 1} 項`} 現在是${r.ccy === 'USD' ? '美元' : '台幣'}，按了換`" @click="r.ccy = r.ccy === 'USD' ? 'TWD' : 'USD'">{{ r.ccy === "USD" ? "美元" : "元" }}</button>
-        <button type="button" class="del" :aria-label="`拿掉 ${r.name || `第 ${i + 1} 項`}`" @click="rows.splice(i, 1)">✕</button>
+        <NInput v-model:value="r.name" :maxlength="20" placeholder="例如 房租、餐費" :status="tried && nameBad(r) ? 'error' : undefined" :input-props="{ 'aria-label': `第 ${i + 1} 項支出`, autocomplete: 'off', enterkeyhint: 'next' }" />
+        <NumField v-model="r.amount" :label="`${r.name || `第 ${i + 1} 項`} 金額`" :must="tried && r.name.trim() ? '必填' : ''" :max="1e12" />
+        <button type="button" class="ccy" :aria-label="`${r.name || `第 ${i + 1} 項`} 幣別${r.ccy === 'USD' ? '美元' : '台幣'}，點選切換`" @click="r.ccy = r.ccy === 'USD' ? 'TWD' : 'USD'">{{ r.ccy === "USD" ? "美元" : "元" }}</button>
+        <button type="button" class="del" :aria-label="`刪除 ${r.name || `第 ${i + 1} 項`}`" @click="rows.splice(i, 1)">✕</button>
       </div>
-      <NButton v-if="rows.length < 40" @click="rows.push(blank())">加一項</NButton>
+      <NButton v-if="rows.length < 40" @click="rows.push(blank())">新增項目</NButton>
     </fieldset>
-    <p v-if="tried && rows.some(nameBad)" class="error" role="alert">有金額的那一項要寫名稱</p>
+    <p v-if="tried && rows.some(nameBad)" class="error" role="alert">請填寫支出名稱</p>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
     <NButton type="primary" attr-type="submit" :loading="busy" block>儲存</NButton>
   </form>

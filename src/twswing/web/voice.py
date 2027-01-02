@@ -92,8 +92,8 @@ FIELDS = {
     "loan": ({"bank"}, {"amount", "rate", "monthly", "end", "new", "remove"}),
     "budget": (set(), {"pay", "costs"}),
 }
-ZH = {"stock": "哪一檔", "shares": "股數", "price": "價格", "amount": "金額", "date": "日期", "bank": "哪一家銀行", "delta": "增減多少",
-      "ccy": "幣別", "new": "新的一家", "ratio": "一股變幾股", "list": "哪一組自選", "remove": "拿掉", "paid": "是不是那幾筆買賣的錢", "rate": "利率", "monthly": "每月還多少", "end": "還到哪個月", "pay": "薪水", "costs": "每月花費"}
+ZH = {"stock": "股票", "shares": "股數", "price": "價格", "amount": "金額", "date": "日期", "bank": "銀行", "delta": "增減金額",
+      "ccy": "幣別", "new": "新增銀行", "ratio": "分割比例", "list": "自選股群組", "remove": "刪除", "paid": "是否已計入買賣金額", "rate": "利率", "monthly": "月付金", "end": "到期日", "pay": "薪資收入", "costs": "每月支出"}
 
 
 list_of = list  # Change 裡有一個欄位就叫 list
@@ -148,23 +148,23 @@ def check_fields(c: Change) -> None:
     must, may = FIELDS[c.kind]
     got = {k for k in ZH if getattr(c, k) is not None and getattr(c, k) is not False}
     if missing := must - got:
-        raise bad(f"還缺：{'、'.join(ZH[k] for k in ZH if k in missing)}")
+        raise bad(f"缺少：{'、'.join(ZH[k] for k in ZH if k in missing)}")
     if extra := got - must - may:
-        raise bad(f"這一種用不到：{'、'.join(ZH[k] for k in ZH if k in extra)}")
+        raise bad(f"這種紀錄不用說：{'、'.join(ZH[k] for k in ZH if k in extra)}")
     if c.kind == "match" and c.shares is None and c.price is None:
-        raise bad("照券商改要有股數或均價")
+        raise bad("調整股數、均價，至少要說一項")
     if c.kind == "split" and len(got & {"shares", "ratio"}) != 1:
-        raise bad("分割要說一股變幾股，或分割後一共幾股，兩種選一種")
+        raise bad("股票分割請說「1 股變幾股」或「分割後總股數」，說一個就好")
     if c.kind == "stop" and len(got & {"price", "remove"}) != 1:
-        raise bad("停損價要說設多少，或拿掉")
+        raise bad("請說停損價多少，或說刪除")
     if c.kind == "cash" and len(got & {"amount", "delta", "remove"}) != 1:
-        raise bad("現金要說改成多少、增減多少，或拿掉，三種選一種")
+        raise bad("現金請說改成多少、增減多少，或刪除，一次說一種")
     if c.kind == "budget" and not got:
-        raise bad("薪水和每月花費至少要說一種")
+        raise bad("薪資收入和每月支出，至少要說一項")
     if c.kind == "loan":
         rest = got & {"amount", "rate", "monthly", "end"}
         if bool(rest) == ("remove" in got):
-            raise bad("信貸要說改哪一個數字，或拿掉")
+            raise bad("請說信貸要改哪一項，或說刪除")
 
 
 def num(x: float) -> str:
@@ -185,10 +185,10 @@ def jump(old: float | None, new: float | None) -> str | None:
     if old is None or new is None or old == new:
         return None
     if new == 0:
-        return f"原本是 {num(old)}，這次變成 0，看一下是不是漏了數字"
+        return f"從 {num(old)} 變成 0，請確認是不是漏了數字"
     if old == 0:
-        return "原本是 0，沒有舊的數字可以比，自己看一下位數"
-    return "和原本差 10 倍以上，看一下位數" if far(old, new, 10) else None
+        return "原本是 0，請確認位數"
+    return "與原本相差 10 倍以上，請確認位數" if far(old, new, 10) else None
 
 
 def far(a: float | None, b: float | None, times: float) -> bool:
@@ -222,7 +222,7 @@ NICK = {"50": "0050", "台灣50": "0050", "正2": "00631L", "50正2": "00631L", 
 
 def spoken(q: str) -> str:
     """口語的寫法：零零五零 → 0050、五零 → 50、正二 → 正2。整串都是數字的才把國字換掉，名字裡的不動。"""
-    q = q.replace("正二", "正2").replace("反一", "反1").replace("五十", "50")
+    q = q.replace("正二", "正2").replace("反一", "反1").replace("五十", "50")  # 正詞表：可以（使用者講的名字換成登記的）
     n = q.translate(NUMERALS)
     return n if re.fullmatch(r"\d{2,6}[A-Z]{0,2}(正2|反1)?", n) else q
 
@@ -232,12 +232,12 @@ def find_stock(conn, said: str, rows: list[dict]) -> tuple[str, str | None]:
     只有一部分像的，手上剛好只有一檔才用，而且一定要說出來；不只一檔就問，不猜。"""
     q, say = flat(said), spoken(flat(said))
     mine = {r["stock_id"]: name_of(conn, r["stock_id"]) for r in rows}
-    note = lambda k: f"你說的是「{said.strip()}」，對到的是 {k} {mine.get(k) or name_of(conn, k)}".strip()  # noqa: E731
+    note = lambda k: f"「{said.strip()}」辨識為 {k} {mine.get(k) or name_of(conn, k)}".strip()  # noqa: E731
     if q in mine:
         return q, None
     if known(conn, q):  # GIS 是美股，也可能是手上的 GIS-業成
         also = [f"{k} {n}" for k, n in mine.items() if q in flat(n)]
-        return q, f"你手上的 {'、'.join(also)} 名字裡也有「{said.strip()}」" if also else None
+        return q, f"持股中的 {'、'.join(also)} 名稱也包含「{said.strip()}」" if also else None
     found = site().search_stocks(q) or site().search_stocks(said)  # 存的名字有空白、寫「臺」的
     same = list(dict.fromkeys([k for k, n in mine.items() if flat(n) == q] + [x["stock_id"] for x in found if flat(x["name"] or "") == q]))
     if len(same) == 1:
@@ -252,14 +252,14 @@ def find_stock(conn, said: str, rows: list[dict]) -> tuple[str, str | None]:
         return like[0], note(like[0])
     found = [{"stock_id": k, "name": mine[k]} for k in like] if say == "正2" and like else found or site().search_stocks(say)
     if not found:
-        raise bad(f"網站找不到「{said}」。請說代號；真的沒有的話，先到網站登記")
-    raise bad(f"「{said}」不確定是哪一檔，請說代號：" + "、".join(f"{x['stock_id']} {x['name'] or ''}".strip() for x in found[:6]))
+        raise bad(f"查無「{said}」，請改說股票代號；還是找不到的話，請到持股頁新增")
+    raise bad(f"「{said}」有好幾檔，請改說代號：" + "、".join(f"{x['stock_id']} {x['name'] or ''}".strip() for x in found[:6]))
 
 
 def the_row(rows: list[dict], sid: str) -> dict | None:
     mine = [r for r in rows if r["stock_id"] == sid]
     if len(mine) > 1:
-        raise bad(f"{sid} 在網站上登記了 {len(mine)} 列，不知道要記在哪一列，請到網站上記")
+        raise bad(f"{sid} 在持股頁有 {len(mine)} 筆，不知道要記在哪一筆，請到持股頁新增")
     return mine[0] if mine else None
 
 
@@ -282,20 +282,20 @@ def bar_on(conn, sid: str, day: str) -> tuple | None:
 def price_note(conn, sid: str, day: str, px: float) -> str | None:
     bar = bar_on(conn, sid, day)
     if bar is None or bar[0] < (date.fromisoformat(day) - timedelta(days=14)).isoformat():
-        return f"網站沒有 {day} 前後的收盤價，成交價沒辦法幫你核對"
+        return f"沒有 {day} 前後的收盤價，無法核對成交價"
     on, low, high, close = bar
     if on == day and low and high:
-        return None if low * 0.995 <= px <= high * 1.005 else f"{day} 的成交範圍是 {num(low)} 到 {num(high)}，{num(px)} 不在裡面"
+        return None if low * 0.995 <= px <= high * 1.005 else f"{day} 最低 {num(low)}、最高 {num(high)}，成交價 {num(px)} 不在此範圍"
     if abs(px / close - 1) > 0.15:
-        return f"{on} 收盤是 {num(close)}，和 {num(px)} 差很多"
+        return f"{on} 收盤價為 {num(close)}，和 {num(px)} 差很多，請確認"
     return None
 
 
 def day_note(sid: str, day: str) -> str | None:
     d = date.fromisoformat(day)
     if d.weekday() >= 5 or (not db.is_us(sid) and not tw_open(d, site().tw_holidays(site().engine()))):
-        return f"{day} 沒有開盤"
-    return f"{day} 是一年多以前" if day < (date.fromisoformat(today()) - timedelta(days=366)).isoformat() else None
+        return f"{day} 休市"
+    return f"{day} 距今已超過一年" if day < (date.fromisoformat(today()) - timedelta(days=366)).isoformat() else None
 
 
 # ---------- 記過了嗎 ----------
@@ -340,7 +340,7 @@ def alike(conn, c: Change, row: dict) -> str | None:
     for d, n, px in had:
         near = not d or str(d)[:10] in week
         if near and n == c.shares and (px is None or abs(px / c.price - 1) <= 0.01):
-            return f"已經有一筆很像的（{str(d)[:10] if d else '沒填日期'}，{n:,} 股{f'，每股 {num(px)}' if px else ''}），看一下是不是同一筆"
+            return f"已有相似紀錄（{str(d)[:10] if d else '未填日期'}，{n:,} 股{f'，每股 {num(px)}' if px else ''}），請確認是否重複"
     return None
 
 
@@ -358,17 +358,17 @@ def split_base(conn, row: dict, day: str, label: str) -> tuple[int, int]:
     已經處理過的、寫進去均價或賺賠會錯的都擋下來，說清楚要怎麼記。"""
     rows, bought, t = site().entry_rows(conn, row["id"]), str(row["bought_on"] or "")[:10], db.trades.c
     on = lambda x: str(x["date"] or "")[:10]  # noqa: E731
-    fix = "現在的股數不對，就說「照券商改成幾股、均價多少」"
+    fix = "如果目前股數不對，請說「券商顯示幾股，均價多少」"
     if any(x["kind"] == "match" and on(x) >= day or x["kind"] == "cost_adjust" and on(x) == day for x in rows):
-        raise bad(f"{label} 在 {day} 分割那天或之後已經照券商改過，不用再記分割。{fix}")
+        raise bad(f"{label} 在 {day} 股票分割當天或之後已經調整過股數、均價，不用再新增股票分割。{fix}")
     if any(x["kind"] == "split" and on(x) >= day for x in rows):
-        raise bad(f"{label} 在 {day} 或之後已經記過分割了。{fix}")
+        raise bad(f"{label} 在 {day} 或之後已有股票分割紀錄。{fix}")
     listed = {x["trade_id"] for x in rows}
     sold = conn.execute(select(t.id, t.bought_on).where(t.stock_id == row["stock_id"]).where(t.sold_on >= day)).all()
     if any(i in listed for i, _ in sold):
-        raise bad(f"{label} 在 {day} 分割那天或之後已經記過賣出，那筆的賺賠是用分割前的均價算的。先把那筆賣出復原（或到賣出紀錄刪掉），記好分割再記賣出，才會對")
+        raise bad(f"{label} 在 {day} 股票分割當天或之後已有賣出紀錄，那筆損益是用分割前的均價算的。請先復原或刪除那筆賣出，新增股票分割後，再重新新增賣出")
     if any(str(b or "")[:10] == bought for _, b in sold):  # 賣的時候還沒有明細
-        raise bad(f"{label} 在 {day} 分割那天或之後賣過，那筆的賺賠是用分割前的均價算的。先把那筆賣出復原（或到賣出紀錄刪掉），記好分割再記賣出，才會對")
+        raise bad(f"{label} 在 {day} 股票分割當天或之後賣出過，那筆損益是用分割前的均價算的。請先復原或刪除那筆賣出，新增股票分割後，再重新新增賣出")
     new = bool(bought) and bought >= day  # 登記的買進日期就在分割那天或之後：原本那些也是新股數
     if not rows:
         return (0 if new else row["shares"]), row["shares"]
@@ -376,7 +376,7 @@ def split_base(conn, row: dict, day: str, label: str) -> tuple[int, int]:
         was = ledger.derive([x for x in rows if (not new if x["kind"] == "open" else on(x) < day)])["shares"]
         return was, ledger.derive([x for x in rows if x["kind"] == "open" or on(x) <= day])["shares"]
     except ValueError:
-        raise bad(f"{label} 的明細對不起來，算不出分割前有幾股。{fix}") from None
+        raise bad(f"{label} 的交易紀錄股數不符，算不出分割前的股數。{fix}") from None
 
 
 def dividends(conn, hid: int) -> float:
@@ -390,33 +390,33 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
     if c.kind == "split" and row and not c.date:
         c.date = (site().split_due(api.engine()).get(row["id"]) or {}).get("date")  # 網站看到的那一次
         if not c.date:
-            raise bad("分割是哪一天？網站沒有看到這一檔最近有分割，要說日期")
+            raise bad("查無這檔最近的股票分割，請說分割日期")
     if c.kind not in ("match", "have", "split"):
         c.date = c.date or today()
     if c.date and c.date > today():
-        raise bad(f"{c.date} 還沒到，日期再看一下")
+        raise bad(f"{c.date} 晚於今天，請確認日期")
     if c.date:
         try:
             date.fromisoformat(c.date)
         except ValueError:
-            raise bad(f"沒有 {c.date} 這一天") from None
+            raise bad(f"日期 {c.date} 不存在") from None
     label = f"{sid} {name_of(conn, sid)}".strip()
     if c.kind == "have" and row:
-        raise bad(f"{label} 已經登記了 {row['shares']:,} 股。加買用「買進」，數字不對用「照券商改」")
+        raise bad(f"{label} 目前持有 {row['shares']:,} 股。再買請說「買進」，修正數字請說「調整股數、均價」")
     if c.kind not in ("buy", "have", "transfer_in") and row is None:
-        mine = "、".join(dict.fromkeys(r["stock_id"] for r in rows)) or "沒有"
-        raise bad(f"持股裡沒有 {label}。現在登記的有：{mine}")
+        mine = "、".join(dict.fromkeys(r["stock_id"] for r in rows)) or "無"
+        raise bad(f"持股中沒有 {label}。目前持股：{mine}")
     if not c.again and recorded(conn, c, sid, row):
-        raise bad(f"{label} 在 {c.date} 已經有一筆一模一樣的，可能記過了。真的又有一筆一樣的才再記", 409)
+        raise bad(f"{label} 在 {c.date} 已有相同紀錄，可能重複。如果是另一筆，請確認後再新增", 409)
 
     unit = "美元" if db.is_us(sid) else "元"
     hid, notes, extra = row["id"] if row else None, [guess], {}
     before = view(conn, hid)
     if row and hid in api.split_due(api.engine()) and c.kind not in ("match", "split"):
-        notes.append("這一檔有分割或減資還沒登記，股數可能是舊的")
+        notes.append("這檔有股票分割或減資尚未新增，目前股數可能不正確")
     if row and c.kind in ("buy", "sell", "transfer_in", "stock_dividend") and (
             cut := next((str(x["date"])[:10] for x in api.entry_rows(conn, hid) if x["kind"] == "split" and str(x["date"])[:10] > c.date), None)):
-        notes.append(f"這筆在 {cut} 的分割之前，分割多出來的股數也照著重算")
+        notes.append(f"這筆早於 {cut} 的股票分割，分割增加的股數會一起重算")
     if row and not c.again and c.kind in ("buy", "sell", "stock_dividend"):
         notes.append(alike(conn, c, row))
     lots = f"（{c.shares // 1000:,} 張）" if c.shares and not db.is_us(sid) and c.shares % 1000 == 0 else ""
@@ -426,50 +426,50 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
         what = f"{verb} {label} {c.shares:,} 股{lots}，每股 {num(c.price)} {unit}，共 {num(round(c.shares * c.price, 2))} {unit}，日期 {c.date}"
         notes += [price_note(conn, sid, c.date, c.price), day_note(sid, c.date)]
         if c.kind == "buy" and row and c.shares >= 10 * row["shares"]:
-            notes.append(f"這次買的是原本 {row['shares']:,} 股的 10 倍以上，看一下是張還是股")
+            notes.append(f"這次買進的股數是原有 {row['shares']:,} 股的 10 倍以上，請確認單位是張還是股")
     if c.kind == "buy" and row:
         api.add_entry(hid, api.EntryIn(kind="buy", date=c.date, shares=c.shares, price=c.price))
     elif c.kind == "transfer_in" and row:
-        what = f"轉入 {label} {c.shares:,} 股{lots}，{f'均價 {num(c.price)} {unit}' if c.price else '沒有均價'}，日期 {c.date}"
+        what = f"匯入 {label} {c.shares:,} 股{lots}，{f'均價 {num(c.price)} {unit}' if c.price else '未填均價'}，日期 {c.date}"
         api.add_entry(hid, api.EntryIn(kind="transfer_in", date=c.date, shares=c.shares, price=c.price))
         if c.price is None:
-            notes.append("沒說轉入的均價：這一檔的均價和賺賠會先算不出來，之後用「照券商改」補上均價就好")
+            notes.append("沒說均價，這檔的均價和損益暫時算不出來，之後可用「調整股數、均價」補上")
     elif c.kind in ("buy", "have", "transfer_in"):  # 新的一檔：和網站「記一筆」一樣直接登記
         if c.kind != "buy":
-            what = f"{'轉入' if c.kind == 'transfer_in' else '登記'} {label} {c.shares:,} 股{lots}，均價{f' {num(c.price)} {unit}' if c.price else '先不填'}，買進日期{f' {c.date}' if c.date else '先不填'}"
+            what = f"{'匯入' if c.kind == 'transfer_in' else '新增原有持股'} {label} {c.shares:,} 股{lots}，均價{f' {num(c.price)} {unit}' if c.price else '未填'}，買進日期{f' {c.date}' if c.date else '未填'}"
         hid = api.add_holding(api.NewHoldingIn(stock_id=sid, shares=c.shares, cost=c.price, bought_on=c.date, note="", bought=c.kind == "buy"))["id"]
     elif c.kind == "sell":
         r = api.sell_holding(hid, api.SellIn(shares=c.shares, price=c.price, sold_on=c.date))
         extra = {"realized": {"pnl": r["pnl"], "fees": r["fees"]}}
         if r["pnl"] is None:
-            notes.append("均價沒填，賺賠算不出來")
+            notes.append("未填均價，無法計算損益")
     elif c.kind == "match":
         shares, cost = c.shares or before["shares"], before["avg_cost"] if c.price is None else c.price
         extra = {"split": True} if hid in api.split_due(api.engine()) else {}  # 分割、減資改的股數沒有錢進出
-        what = f"照券商改 {label}：{shares:,} 股，均價{f' {num(cost)} {unit}' if cost is not None else '沒填'}"
+        what = f"調整 {label}：{shares:,} 股，均價{f' {num(cost)} {unit}' if cost is not None else '未填'}"
         api.match_holding(hid, api.MatchIn(shares=shares, cost=cost))
         if shares < before["shares"]:
-            notes.append("股數變少了：如果是賣掉的，要改記「賣出」，才會有賺賠")
+            notes.append("股數變少：如果是賣出，請改說「賣出」，才會計算已實現損益")
         if before["shares"] < shares:
-            notes.append("股數變多了：如果是新買的，改記「買進」比較好，買的錢才知道要扣多少")
+            notes.append("股數變多：如果是買進，建議改說「買進」，才能計算扣款金額")
         if far(shares, before["shares"], 3) or far(cost, before["avg_cost"], 3):
-            notes.append("和原本差三倍以上")
+            notes.append("與原本相差 3 倍以上，請確認")
     elif c.kind == "split":
         what, more = split(conn, c, row, label)
         notes += more
     elif c.kind == "stock_dividend":
-        what = f"{label} 配股 {c.shares:,} 股，日期 {c.date}"
+        what = f"{label} 股票股利 {c.shares:,} 股，日期 {c.date}"
         api.add_entry(hid, api.EntryIn(kind="stock_dividend", date=c.date, shares=c.shares))
         if c.shares > before["shares"]:
-            notes.append("配到的股數比原本的還多")
+            notes.append("配發股數多於原有股數，請確認")
     elif c.kind == "cash_dividend":
-        what = f"{label} 領到配息 {num(c.amount)} {unit}，日期 {c.date}"
+        what = f"{label} 現金股利 {num(c.amount)} {unit}，日期 {c.date}"
         was = dividends(conn, hid)
         api.add_entry(hid, api.EntryIn(kind="cash_dividend", date=c.date, amount=c.amount))
         return item(c, what, what, {"dividends": was}, {"dividends": dividends(conn, hid)}, notes)
     after = view(conn, hid)
     if c.kind != "match" and after == before:
-        notes.append("後來照券商改過，現在的股數和均價不會變")
+        notes.append("之後已經調整過，目前股數和均價不變")
     return {**item(c, what, what, before, after, notes), **extra}
 
 
@@ -479,31 +479,31 @@ def split(conn, c: Change, row: dict, label: str) -> tuple[str, list]:
     api, notes = site(), []
     was, then = split_base(conn, row, c.date, label)
     if was <= 0:
-        raise bad(f"{label} 是 {c.date} 當天或之後才買的，已經是分割後的股數，不用記分割。登記的買進日期不對的話，先到網站上改")
+        raise bad(f"{label} 是 {c.date} 當天或之後買進的，已經是分割後的股數，不用新增股票分割。如果買進日期不對，請先到持股頁修改")
     same = then - was  # 那天買的、轉入的、配到的
     to = c.shares - same if c.shares else int(round(was * c.ratio, 6))
     if to <= was:
-        more = f"，那天又加了 {same:,} 股" if same else ""
-        raise bad(f"{c.date} 分割前有 {was:,} 股{more}，分割後不會變少或一樣。股數變少的（併股、減資）用「照券商改」")
+        more = f"，當天增加 {same:,} 股" if same else ""
+        raise bad(f"{c.date} 分割前為 {was:,} 股{more}，分割後的股數應該變多。反分割或減資請說「調整股數、均價」")
     due = api.split_due(api.engine()).get(row["id"])
     if c.ratio and abs(was * c.ratio - to) > 1e-6:
-        notes.append(f"照一股變 {num(c.ratio)} 股算是 {num(was * c.ratio)} 股，不到一股的先不算，跟券商對一下")
+        notes.append(f"依 1 股變 {num(c.ratio)} 股計算為 {num(was * c.ratio)} 股，不足 1 股的沒算，請和券商核對")
     if c.shares and same and to % was:
-        notes.append(f"扣掉那天加的 {same:,} 股，剛好不是一股變幾股的整數，看一下你說的 {c.shares:,} 股有沒有把那天的算進去")
+        notes.append(f"扣除當天增加的 {same:,} 股後，分割比例不是整數，請確認 {c.shares:,} 股有沒有包含當天增加的")
     if due and due["date"] == c.date and due.get("shares") and due["shares"] != to + same:
-        notes.append(f"網站照行情算的是分割後 {due['shares']:,} 股，跟券商對一下")
+        notes.append(f"依行情資料計算，分割後為 {due['shares']:,} 股，請和券商核對")
     elif not due:
-        notes.append("美股的分割網站沒辦法核對，跟券商對一下" if db.is_us(row["stock_id"]) else "網站沒有看到這一檔有還沒登記的分割，日期和股數再看一下")
+        notes.append("美股分割這裡查不到，請和券商核對" if db.is_us(row["stock_id"]) else "查無這檔尚未新增的股票分割，請確認日期和股數")
     elif due["date"] != c.date:
-        notes.append(f"網站看到的分割是 {due['date']}，日期再看一下")
+        notes.append(f"行情資料的分割日為 {due['date']}，請確認日期")
     if row["shares"] > then:
-        notes.append(f"{c.date} 之後加的 {row['shares'] - then:,} 股是新股數，不用乘，照加")
+        notes.append(f"{c.date} 之後增加的 {row['shares'] - then:,} 股已是分割後股數，不再換算")
     if row["stop"]:
-        notes.append(f"停損價 {num(row['stop'])} 還是分割前的，記得一起改")
+        notes.append(f"停損價 {num(row['stop'])} 還是分割前的價位，請一起修改")
     api.add_entry(row["id"], api.EntryIn(kind="split", date=c.date, shares=to - was))
-    times = f"（一股變 {num(to / was)} 股）" if to % was == 0 else ""
-    extra = f"，加上那天加的 {same:,} 股，一共 {to + same:,} 股" if same else ""
-    return f"{label} 分割：{was:,} 股變成 {to:,} 股{times}{extra}，日期 {c.date}", notes
+    times = f"（1 股變 {num(to / was)} 股）" if to % was == 0 else ""
+    extra = f"，加上當天增加的 {same:,} 股，合計 {to + same:,} 股" if same else ""
+    return f"{label} 股票分割：{was:,} 股變為 {to:,} 股{times}{extra}，日期 {c.date}", notes
 
 
 # ---------- 停損價、自選股 ----------
@@ -513,21 +513,21 @@ def do_stop(conn, c: Change, guess: str | None = None) -> dict:
     api, rows, sid = site(), held(conn), c.stock
     row, label = the_row(rows, sid), f"{sid} {name_of(conn, sid)}".strip()
     if row is None:
-        raise bad(f"持股裡沒有 {label}，停損價要先有登記才能設")
+        raise bad(f"持股中沒有 {label}，請先新增持股再設定停損價")
     if c.remove and row["stop"] is None:
-        raise bad(f"{label} 本來就沒有設停損價")
+        raise bad(f"{label} 未設定停損價")
     if c.price is not None and c.price == row["stop"]:
-        raise bad(f"{label} 的停損價本來就是 {num(c.price)}")
+        raise bad(f"{label} 的停損價已是 {num(c.price)}")
     unit, notes = "美元" if db.is_us(sid) else "元", [guess]
     if c.price is not None and (bar := bar_on(conn, sid, today())):
         if c.price >= bar[3]:
-            notes.append(f"比最近的收盤 {num(bar[3])}（{bar[0]}）還高，寫進去之後網站馬上會說到了")
+            notes.append(f"不低於最新收盤價 {num(bar[3])}（{bar[0]}），儲存後會馬上顯示已達停損價")
         elif c.price < bar[3] * 0.5:
-            notes.append(f"不到最近收盤 {num(bar[3])}（{bar[0]}）的一半，看一下位數")
+            notes.append(f"低於最新收盤價 {num(bar[3])}（{bar[0]}）的一半，請確認位數")
     if row["id"] in api.split_due(api.engine()):
-        notes.append("這一檔有分割或減資還沒登記，價位可能是舊的")
+        notes.append("這檔有股票分割或減資尚未新增，價位可能不正確")
     api.edit_holding(row["id"], api.HoldingIn(**{k: row[k] for k in ("stock_id", "shares", "cost", "bought_on", "note")}, stop=c.price))
-    what = f"拿掉 {label} 的停損價" if c.remove else f"{label} 的停損價設成 {num(c.price)} {unit}（只是提醒，不會自動賣）"
+    what = f"刪除 {label} 的停損價" if c.remove else f"{label} 的停損價設為 {num(c.price)} {unit}（只是提醒，不會自動賣出）"
     return item(c, what, what, {"stop": row["stop"]}, {"stop": c.price}, notes)
 
 
@@ -539,24 +539,24 @@ def do_watch(conn, c: Change, guess: str | None = None) -> tuple[dict, dict]:
     if c.list:
         found = [x for x in lists if flat(x["name"]) == flat(c.list)] or [x for x in lists if flat(c.list) in flat(x["name"])]
         if len(found) != 1:
-            raise bad(f"{'好幾組都像' if found else '沒有'}「{c.list}」{'' if found else '這一組自選'}。現在有：{every}。要開新的一組先到網站上加")
+            raise bad(f"{'有好幾個群組符合' if found else '查無自選股群組'}「{c.list}」。目前群組：{every}。要新群組的話，請先到網站新增")
     else:
         found = [x for x in lists if sid in x["ids"]] if c.remove else lists
         if c.remove and not found:
-            raise bad(f"自選股裡沒有 {label}")
+            raise bad(f"自選股中沒有 {label}")
         if len(found) != 1:
-            raise bad(f"{'它在好幾組裡' if c.remove else '自選股有好幾組'}，要說哪一組：{'、'.join('「' + x['name'] + '」' for x in found)}")
+            raise bad(f"{'這檔在好幾個群組裡' if c.remove else '自選股有好幾個群組'}，請說是哪一個：{'、'.join('「' + x['name'] + '」' for x in found)}")
     group = found[0]
     c.list, has = group["name"], sid in group["ids"]
     if has != bool(c.remove):
-        raise bad(f"「{c.list}」裡{'本來就有' if has else '沒有'} {label}")
+        raise bad(f"「{c.list}」{'已有' if has else '沒有'} {label}")
     at = group["ids"].index(sid) if has else len(group["ids"])
     if not has and at >= 200:
-        raise bad(f"「{c.list}」已經有 200 檔，滿了")
+        raise bad(f"「{c.list}」已達上限 200 檔")
     group["ids"] = [x for x in group["ids"] if x != sid] + ([] if has else [sid])
     api.write_watchlists(api.WatchlistsIn(lists=lists))
-    what = f"把 {label} 從自選股「{c.list}」拿掉" if has else f"把 {label} 加到自選股「{c.list}」"
-    return item(c, what, what, {"watch": "有" if has else "沒有"}, {"watch": "沒有" if has else "有"}, [guess]), {"list": c.list, "id": sid, "at": at, "had": has}
+    what = f"將 {label} 從自選股「{c.list}」移除" if has else f"將 {label} 加入自選股「{c.list}」"
+    return item(c, what, what, {"watch": "已加入" if has else "未加入"}, {"watch": "未加入" if has else "已加入"}, [guess]), {"list": c.list, "id": sid, "at": at, "had": has}
 
 
 def undo_watch(conn, w: dict) -> None:
@@ -607,14 +607,14 @@ def find_bank(rows: list[dict], c: Change) -> int | None:
     show = lambda xs: "、".join(dict.fromkeys(r["bank"] + ("（美元）" if r.get("ccy") == "USD" else "") for _, r in xs))  # noqa: E731
     if c.new:
         if same:
-            raise bad(f"「{show(same)}」的{what}已經有了，不用新增，直接說改成多少")
+            raise bad(f"已有「{show(same)}」的{what}，不用新增，請直接說「改成」多少")
         return None
     hit = exact if len(exact) == 1 else same or like
     if len(hit) == 1:
         return hit[0][0]
     if hit:
-        raise bad(f"「{c.bank}」有好幾筆{what}：{show(hit)}。請說清楚哪一筆，名字都一樣的話到網站上改")
-    raise bad(f"網站上沒有「{c.bank}」的{what}。{f'現在有：{show(rows)}。' if rows else '現在一家都沒有。'}真的是新的一家，要說是新的")
+        raise bad(f"「{c.bank}」有好幾筆{what}：{show(hit)}。請說是哪一筆；名稱一樣的請到資產頁修改")
+    raise bad(f"查無「{c.bank}」的{what}。{f'目前有：{show(rows)}。' if rows else '目前沒有任何銀行。'}要新增請說「新的銀行」")
 
 
 def do_money(conn, c: Change) -> tuple[dict, dict]:
@@ -627,49 +627,49 @@ def do_money(conn, c: Change) -> tuple[dict, dict]:
     old = rows[i] if i is not None else None
     notes: list[str] = []
     if old and old.get("ccy") == "USD" and c.ccy is None:
-        notes.append(f"沒說是台幣還是美元，對到的是 {old['bank']} 的美元現金")
+        notes.append(f"沒有說幣別，先算在 {old['bank']} 的美元現金")
     if old and bank_key(old["bank"]) != bank_key(c.bank):
-        notes.append(f"你說的是「{c.bank.strip()}」，對到的是「{old['bank']}」")
+        notes.append(f"「{c.bank.strip()}」辨識為「{old['bank']}」")
     if old is None and c.remove:
-        raise bad("新的一家不能拿掉")
+        raise bad("新增的銀行不能同時刪除")
     if c.kind == "cash":
         ccy = old["ccy"] if old else c.ccy or "TWD"
         unit, c.ccy = "美元" if ccy == "USD" else "台幣", ccy
         amount = None if c.remove else round(c.amount if c.delta is None else (old["amount"] if old else 0) + c.delta, 2)
         if amount is not None and amount < 0:
-            raise bad("扣完會變成負的，金額再看一下")
+            raise bad("扣完餘額會變成負的，請確認金額")
         new = None if c.remove else {"bank": old["bank"] if old else c.bank.strip(), "ccy": ccy, "amount": amount, "on": today()}
         bank = (old or new)["bank"]
-        what = (f"拿掉 {bank} 的{unit}現金" if c.remove else f"{bank} 的{unit}現金改成 {num(amount)}" if c.delta is None
-                else f"{bank} 的{unit}現金{'增加' if c.delta >= 0 else '減少'} {num(abs(c.delta))}，變成 {num(amount)}")
-        brief = f"{'拿掉' if c.remove else '改'} {bank} 的{unit}現金"
+        what = (f"刪除 {bank} 的{unit}現金" if c.remove else f"{bank} 的{unit}現金改為 {num(amount)}" if c.delta is None
+                else f"{bank} 的{unit}現金{'增加' if c.delta >= 0 else '減少'} {num(abs(c.delta))}，餘額 {num(amount)}")
+        brief = f"{'刪除' if c.remove else '修改'} {bank} 的{unit}現金"
         before, after = ({"amount": x["amount"]} if x else None for x in (old, new))
         if old and new:
             notes.append(jump(old["amount"], amount))
     else:
         got = {k: v for k, v in (("left", c.amount), ("rate", c.rate), ("monthly", c.monthly), ("end", c.end)) if v is not None}
         if old is None and "left" not in got:
-            raise bad("新的信貸要說還剩多少")
+            raise bad("新增信貸請說貸款餘額")
         new = None if c.remove else {**(old or {"bank": c.bank.strip(), "rate": None, "monthly": None, "end": None}), **got}
         if new and "left" in got:
             new["on"] = today()
         bank = (old or new)["bank"]
-        said = {"left": "還剩 {}", "rate": "年利率 {}%", "monthly": "每月還 {}", "end": "還到 {}"}
-        what = f"拿掉 {bank} 的信貸" if c.remove else f"{bank} 的信貸：" + "、".join(said[k].format(v if k == "end" else num(v)) for k, v in got.items())
-        brief = f"{'拿掉' if c.remove else '改'} {bank} 的信貸"
+        said = {"left": "貸款餘額 {}", "rate": "利率 {}%", "monthly": "月付金 {}", "end": "到期日 {}"}
+        what = f"刪除 {bank} 的信貸" if c.remove else f"{bank} 的信貸：" + "、".join(said[k].format(v if k == "end" else num(v)) for k, v in got.items())
+        brief = f"{'刪除' if c.remove else '修改'} {bank} 的信貸"
         keys = ["left"] if c.remove else list(got)
         before, after = ({k: x[k] for k in keys} if x else None for x in (old, new))
         if old and new:
-            notes += [n and f"{t}{n}" for t, n in (("還剩的本金", jump(old["left"], new["left"])), ("每月還的", jump(old["monthly"], new["monthly"])))]
+            notes += [n and f"{t}{n}" for t, n in (("貸款餘額", jump(old["left"], new["left"])), ("月付金", jump(old["monthly"], new["monthly"])))]
         if old and new and far(old["rate"], new["rate"], 3):
-            notes.append("利率和原本差三倍以上，看一下小數點")
+            notes.append("利率與原本相差 3 倍以上，請確認小數點")
         if new and new["monthly"] and new["monthly"] > new["left"] > 0:
-            notes.append("每月還的比剩下的還多，看一下有沒有說反")
+            notes.append("月付金高於貸款餘額，請確認是否填反")
     if old is None:
-        notes.append(f"這是新的一家：{bank}")
+        notes.append(f"新增銀行：{bank}")
     c.bank = bank
     if c.delta is not None and not c.again and any(same_delta(x, c) for x in done_today(conn)):
-        raise bad(f"{bank} 剛剛已經{'增加' if c.delta >= 0 else '減少'}過一樣的金額，可能記過了。真的又有一筆一樣的才再記", 409)
+        raise bad(f"{bank} 剛剛已經{'增加' if c.delta >= 0 else '減少'}過相同金額，可能重複。如果是另一筆，請確認後再新增", 409)
     if new is None:
         rows.pop(i)
     elif i is None:
@@ -693,12 +693,12 @@ def do_budget(conn, c: Change) -> tuple[dict, dict]:
     said, notes = [], []
     show = lambda x: f"{num(x['amount'])}{' 美元' if x['ccy'] == 'USD' else ''}"  # noqa: E731
     if c.pay is not None:
-        said.append(f"薪水實拿 {num(c.pay)}{f'（原本 {num(pay)}）' if pay is not None and pay != c.pay else ''}")
-        notes.append((n := jump(pay, c.pay)) and f"薪水{n}")
+        said.append(f"薪資收入 {num(c.pay)}{f'（原本 {num(pay)}）' if pay is not None and pay != c.pay else ''}")
+        notes.append((n := jump(pay, c.pay)) and f"薪資收入{n}")
         pay = c.pay
     names = [flat(x.name) for x in c.costs or []]
     if len(set(names)) < len(names):
-        raise bad("同一個名字說了兩次，分開取名字，或加起來說一個數字")
+        raise bad("支出名稱重複，請使用不同名稱或合併金額")
     for x in c.costs or []:
         x = x.model_dump()
         i = next((i for i, r in enumerate(costs) if flat(r["name"]) == flat(x["name"])), None)
@@ -706,7 +706,7 @@ def do_budget(conn, c: Change) -> tuple[dict, dict]:
         if x["amount"] == 0:
             if was is None:
                 continue  # 說「保險 0」：本來就沒有，不用記
-            said.append(f"拿掉 {was['name']}（原本 {show(was)}）")
+            said.append(f"刪除 {was['name']}（原本 {show(was)}）")
             costs.pop(i)
             continue
         said.append(f"{x['name']} {show(x)}{f'（原本 {show(was)}）' if was and was != x else ''}")
@@ -716,9 +716,9 @@ def do_budget(conn, c: Change) -> tuple[dict, dict]:
         else:
             costs.append(x)
     if not said:
-        raise bad("說的都是 0，網站上本來就沒有，不用記")
+        raise bad("金額都是 0，也沒有這一項，不用記")
     save_money(conn, now, "budget", {"pay": pay, "costs": costs or None})
-    return (item(c, "每月收支：" + "、".join(said), "改薪水和每月花費", {}, {}, notes),
+    return (item(c, "每月收支：" + "、".join(said), "修改薪資收入和每月支出", {}, {}, notes),
             {"field": "budget", "before": old, "after": money.saved(Tx(conn))["budget"]})
 
 
@@ -762,7 +762,7 @@ def put_back(conn, table, rows: list[dict]) -> None:
         conn.execute(table.insert(), [{**r, "created_at": when(r["created_at"])} for r in rows])
 
 
-CHANGED = "之後又在別的地方改過，直接復原會把後來改的蓋掉。請到網站上改"
+CHANGED = "之後又改過，復原會蓋掉後來的修改，請到網站上修改"
 
 
 def undo_stocks(conn, s: dict) -> None:
@@ -783,7 +783,7 @@ def undo_money(conn, m: dict) -> None:
     now = lock_money(conn)
     if m["field"] == "budget":  # 整份一起放回去
         if now["budget"] != m["after"]:
-            raise bad(f"薪水和每月花費 {CHANGED}", 409)
+            raise bad(f"薪資收入和每月支出{CHANGED}", 409)
         return save_money(conn, now, "budget", m["before"])
     rows = list(now[m["field"]] or [])
     if m["after"] is None:  # 拿掉的放回去；那一家後來又自己加了就不動
@@ -894,34 +894,34 @@ def cash_done(e, todo: list[Change], shown: list[dict], was: dict | None) -> lis
         return []
     if not cash:
         if traded(shown):
-            note("這一份沒有改現金，淨資產會先不準。寫進去之後，資產頁會問到你把現金改好為止")
+            note("本次未更新現金，淨資產暫時不正確。儲存後，資產頁會一直提醒你更新現金")
         return []
     left, balance = money.unsettled(e), any(c.amount is not None for c in cash)
     if was:
         shown[-1]["asking"] = was["upto"]  # 按的時候還在問的要是同一批：中間又在網站上記了別的買賣，就不寫
     if any(c.paid for c in cash):
         if was:
-            note(f"寫進去之後，資產頁就不再問 {names(was)} 的買賣現金改了沒")
+            note(f"儲存後，資產頁不會再問 {names(was)} 的買賣款項")
         money.settle(e)
         return []
     if left and left["due"] and balance:
-        note(f"{names(left)} 的錢可能 {left['due']} 才扣款或入帳。你說的如果是銀行現在的餘額，要先把那筆錢減掉（賣的加上）")
+        note(f"{names(left)} 的交割款可能要到 {left['due']} 才扣款或入帳。如果你說的是銀行目前餘額，請先扣掉買進金額或加上賣出金額")
     if not was and (traded(shown) or not balance):
         money.settle(e)
         return []
     if left:
-        note(f"資產頁還會問 {names(was or left)} 的買賣現金改了沒，這一份沒有算到那筆")
+        note(f"這次的金額沒有算到 {names(was or left)} 的買賣款項，資產頁還是會提醒你更新現金")
     return (was or left)["stocks"] if left else []
 
 
 def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     r = conn.execute(select(voice_changes).where(voice_changes.c.id == target).with_for_update()).mappings().first()
     if r is None or r["status"] not in ("done", "undone"):
-        raise bad("沒有這一筆紀錄", 404)
+        raise bad("查無這筆紀錄", 404)
     if r["status"] == "undone":
-        raise bad("這一筆已經復原過了", 409)
+        raise bad("這筆已復原", 409)
     if not r["snap"]:
-        raise bad("復原的那一筆不能再復原，要改回去就重新說一次", 409)
+        raise bad("復原的紀錄不能再復原，要改回來請重新說一次", 409)
     tx, sids = Tx(conn), (r["snap"]["stocks"] or {}).get("ids") or []
     asking, now = money.unsettled(tx), marks(tx)
     if r["snap"]["stocks"]:
@@ -936,7 +936,7 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
     shown = [{"kind": x["kind"], "what": f"復原：{x['what']}", "brief": f"復原：{x['brief']}", "before": x["after"], "after": x["before"], "warnings": []}
              for x in reversed(r["shown"])]
     if traded(r["shown"]) and all(x["kind"] != "cash" for x in r["shown"]) and money.saved(tx)["cash"] and not set(sids) <= set((asking or {}).get("stocks") or []):
-        shown[0]["warnings"].append("現金不會跟著變回去。之前為了這筆買賣改過現金的話，要另外改回來")
+        shown[0]["warnings"].append("現金不會一起復原。之前因為這筆改過現金的話，請自己改回來")
     # 淨資產的變化圖：寫錯到復原之間記的總數是用錯的數字算的，一起拿掉（配息這種不影響總數的不用）
     since = datetime.fromtimestamp(r["done_at"], TAIPEI).date().isoformat()
     wrong = [d["day"] for d in money.log(Tx(conn)) if d["day"] >= since]
@@ -946,7 +946,7 @@ def run_undo(conn, target: int) -> tuple[dict, list[dict], None]:
         if good := r["snap"]["chart"]:  # 寫之前就記好的那筆是對的，放回去
             money.note_day(Tx(conn), good["day"], money.DayIn(**good, rev=money.saved(Tx(conn))["rev"]))
         if gone := [d for d in wrong if d != today() and not (good and d == good["day"])]:  # 今天的下次打開網站就會重記，不用說
-            shown[0]["warnings"].append(f"淨資產變化圖從 {gone[0]} 起的 {len(gone)} 筆，是用這筆還沒復原的數字算的，會一起拿掉，拿掉就找不回來")
+            shown[0]["warnings"].append(f"淨資產走勢自 {gone[0]} 起的 {len(gone)} 筆是用復原前的數字算的，會一起刪除，不能還原")
     return {"undo": target}, shown, None
 
 
@@ -955,7 +955,7 @@ def run(conn, job: dict):
     try:
         job, shown, snap = run_undo(conn, job["undo"]) if "undo" in job else run_changes(conn, job["changes"])
     except money.Stale:  # 第一次填、兩邊同時存：那一列剛剛才有，鎖不到
-        raise bad("剛剛有別的地方也在改現金或信貸，這次沒有寫。再說一次", 409) from None
+        raise bad("其他裝置正在修改現金或信貸，這次沒有儲存，請再說一次", 409) from None
     finally:
         IN_TX.reset(token)
     return job, json.loads(json.dumps(shown)), snap
@@ -967,7 +967,7 @@ def areas_of(shown: list[dict]) -> set[str]:
 
 def allow(shown: list[dict], areas: list[str]) -> None:
     if areas_of(shown) - set(areas):
-        raise bad("這條連線沒有開放這一種。要用的話，在 Claude 重新連接這個連接器，登入時勾選", 403)
+        raise bad("這個連線沒有開放這項功能。要用的話，請在 Claude 重新連接，登入時勾選", 403)
 
 
 def out(shown: list[dict]) -> list[dict]:
@@ -979,20 +979,20 @@ def ask_cash(conn, changes: list[dict], shown: list[dict], left: list[str], area
     配息資產頁不會問，但錢一樣會進銀行，也順便問；配股、只改均價沒有錢進出，不問。"""
     rows, kinds = money.saved(Tx(conn))["cash"], {c["kind"] for c in changes}
     if left:
-        return {"ask": f"資產頁會問 {'、'.join(left)} 之前的買賣現金改了沒。問他：這次說的金額，是不是已經把那幾筆的錢算進去了？是的話，現金那一項帶 paid 重新準備；不是或不確定就照這份"}
+        return {"ask": f"資產頁會問 {'、'.join(left)} 先前買賣的現金是否已更新。問他：這次的金額是否已包含那幾筆的交割款？是的話，現金那一項帶 paid 重新準備；不是或不確定就照這份"}
     if not rows or "cash" in kinds or not (traded(shown) or "cash_dividend" in kinds):
         return None
     if "money" not in areas:
-        return {"ask": "這筆沒有一起改現金，這條連線也沒開放現金。跟他說：記得到資產頁把那家銀行的現金改掉"}
+        return {"ask": "本次未更新現金，這個連線也沒有開放現金。跟他說：請到資產頁更新該銀行的現金"}
     about: dict[str, float] = {}
     for c in changes:
         if c["kind"] in ("buy", "sell", "cash_dividend"):
             ccy = "USD" if db.is_us(c["stock"]) else "TWD"
             cash = c["amount"] if c["kind"] == "cash_dividend" else c["shares"] * c["price"] * (-1 if c["kind"] == "buy" else 1)
             about[ccy] = round(about.get(ccy, 0) + cash, 2)
-    return {"ask": "這筆沒有一起改現金。順便問他：錢從哪一家銀行扣，或進哪一家？他說了，就把原本這幾項和現金放在同一份重新準備；他說不用改，就照這份",
+    return {"ask": "本次未更新現金。順便問他：扣款或入帳銀行是哪一家？他說了，就把原本這幾項和現金放在同一份重新準備；他說不用改，就照這份",
             "banks": list(dict.fromkeys(r["bank"] + ("（美元）" if r["ccy"] == "USD" else "") for r in rows)),
-            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅；他說實際多少就用他說的。照券商改的沒有算在裡面。"
+            "about": about, "about_note": "照成交價算的，負的是要扣的，不含手續費和稅金；他說實際多少就用他說的。調整股數、均價的沒有算在裡面。"
                           "用增減（delta）記。台股買賣完兩個交易日後銀行才扣款、入帳，現在就先記，淨資產才對；這兩天會跟銀行的餘額不一樣，跟他說一聲"}
 
 
@@ -1005,7 +1005,7 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks | None, notes: l
         conn.execute(delete(voice_changes).where(too_old()))
         # 復原另外算：記到用完次數時，還是要能復原
         if not here and sum("site" not in x and ("undo" in x) == ("undo" in job) for x in conn.execute(select(v.job).where(v.at > now - 86400)).scalars()) >= MAX_A_DAY:
-            raise bad("一天之內準備太多次了，先到網站上記", 429)
+            raise bad("今日新增次數已達上限，請到網站上新增", 429)
     with e.connect() as conn:
         tx = conn.begin()
         try:
@@ -1024,7 +1024,7 @@ def prepare(job: dict, areas: list[str], later: BackgroundTasks | None, notes: l
             conn.execute(select(func.pg_advisory_xact_lock(LOCK)))
         was = conn.execute(select(v.id, v.at, v.shown).where(v.status == "pending").with_for_update()).all()
         if here and (lost := [x["brief"] for w in was if fresh(w.at) and w.id != instead for x in w.shown]):  # 他可能以為兩份都會寫
-            shown[0]["warnings"].append(f"前一份還沒按，不會寫：{'；'.join(lost)}")
+            shown[0]["warnings"].append(f"前一筆沒有按確認，不會儲存：{'；'.join(lost)}")
         conn.execute(update(voice_changes).where(v.id.in_([x.id for x in was])).values(status="old"))
         rid = conn.execute(voice_changes.insert().values(at=now, status="pending", job=job, shown=shown)).inserted_primary_key[0]
     try:
@@ -1049,9 +1049,10 @@ def fresh(at: float) -> bool:
 
 def tell(e, shown: list[dict]) -> None:
     """準備好就推一則到開過通知的手機，點了打開網站。鎖定畫面會顯示，所以不寫哪一檔、股數和金額。"""
-    where = "、".join(n for k, n in (("holdings", "持股"), ("money", "資產頁")) if k in areas_of(shown))
+    where = "、".join(n for k, n in (("holdings", "持股"), ("money", "資產")) if k in areas_of(shown))
+    key = "復原" if shown[0]["brief"].startswith("復原：") else "確認"  # 卡片上的按鈕
     try:
-        push.send(e, "有一筆等你確認", f"你用講的要改{where}。點開看清楚再按「寫進去」，{CODE_MINUTES} 分鐘內有效。不是你講的就按「不要」。", url="/")
+        push.send(e, "有一筆紀錄待確認", f"語音記帳將變更{where}資料。請開啟網站確認內容後按「{key}」，{CODE_MINUTES} 分鐘內有效。如果不是你本人操作，請按「取消」。", url="/")
     except Exception:  # noqa: BLE001 通知沒送到，自己打開網站也看得到
         pass
 
@@ -1073,7 +1074,7 @@ def prepare_undo(body: UndoIn, later: BackgroundTasks):
     return prepare({"undo": body.id}, body.areas, later)
 
 
-STATE = {"done": "寫好了", "undone": "寫好之後又復原了", "no": "他在網站上按了「不要」，沒有寫", "old": "後來又準備了新的，這份作廢，沒有寫"}
+STATE = {"done": "已儲存", "undone": "儲存後已復原", "no": "已在網站按「取消」，未儲存", "old": "已被新的一筆取代，未儲存"}
 
 
 @router.get("/log")
@@ -1084,7 +1085,7 @@ def log(areas: str = "", limit: int = 10):
         rows = conn.execute(select(v.id, v.at, v.done_at, v.status, v.shown, v.job).order_by(v.id.desc()).limit(200)).mappings().all()
     rows = [r for r in rows if areas_of(r["shown"]) <= ok]
     when = lambda t: datetime.fromtimestamp(t, timezone.utc).astimezone(TAIPEI).strftime("%Y-%m-%d %H:%M")  # noqa: E731
-    state = lambda r: STATE.get(r["status"]) or ("還在等他到網站上按" if fresh(r["at"]) else f"超過 {CODE_MINUTES} 分鐘沒按，作廢了，沒有寫")  # noqa: E731
+    state = lambda r: STATE.get(r["status"]) or ("等使用者在網站確認" if fresh(r["at"]) else f"超過 {CODE_MINUTES} 分鐘未確認，已失效，未儲存")  # noqa: E731
     return {"latest": {"id": rows[0]["id"], "what": [x["brief"] for x in rows[0]["shown"]], "state": state(rows[0])} if rows else None,
             "records": [{"id": r["id"], "at": when(r["done_at"]), "what": [x["brief"] for x in r["shown"]],
                          "undone": r["status"] == "undone", "can_undo": r["status"] == "done" and "undo" not in r["job"]}
@@ -1112,17 +1113,17 @@ def confirm(body: PressIn):
     with e.begin() as conn:
         r = conn.execute(select(voice_changes).where(v.id == body.id).with_for_update()).mappings().first()
         if r is None or r["status"] in ("no", "old"):
-            raise bad("這一份已經作廢了，沒有寫。要記就再說一次", 409)
+            raise bad("這筆已失效，沒有儲存。請再說一次", 409)
         if r["status"] == "undone":
-            raise bad(f"這一份（第 {r['id']} 筆）寫過又復原了，沒有再寫。要記就再說一次", 409)
+            raise bad(f"第 {r['id']} 筆已復原，沒有再儲存。要新增請再說一次", 409)
         if r["status"] == "done":
             return {"saved": True, "already": True, "id": r["id"], "changes": out(r["shown"])}
         if not fresh(r["at"]):
-            raise bad(f"超過 {CODE_MINUTES} 分鐘了，沒有寫。要記就再說一次", 409)
+            raise bad(f"已超過 {CODE_MINUTES} 分鐘，沒有儲存。請再說一次", 409)
         _, shown, snap = run(conn, r["job"])
         seen = lambda rows: [{k: x.get(k) for k in ("what", "before", "after", "realized", "asking")} for x in rows]  # noqa: E731
         if seen(shown) != seen(r["shown"]):
-            raise bad("準備好之後，網站上的數字又變了，這次沒有寫。再說一次", 409)
+            raise bad("資料已經變動，這次沒有儲存，請再說一次", 409)
         conn.execute(update(voice_changes).where(v.id == r["id"]).values(status="done", done_at=time.time(), snap=snap))
     return {"saved": True, "id": r["id"], "changes": out(r["shown"])}
 
@@ -1172,7 +1173,7 @@ def last_done(conn) -> int:
     for rid, job in conn.execute(select(v.id, v.job).where(v.status == "done").order_by(v.done_at.desc(), v.id.desc()).limit(50)):
         if "undo" not in job:
             return rid
-    raise bad("沒有可以復原的。用「記一筆」記的，到那一筆上面改")
+    raise bad("沒有可復原的語音紀錄。用「新增交易」新增的，請到「交易紀錄」點那一筆修改")
 
 
 def check_price(conn, changes: list[dict]) -> None:
@@ -1186,7 +1187,7 @@ def check_price(conn, changes: list[dict]) -> None:
         if bar is None or bar[0] < (date.fromisoformat(day) - timedelta(days=14)).isoformat():
             continue
         if any(abs(c["price"] / n / bar[3] - 1) <= 0.15 for n in (c.get("shares") or 1000, 1000)):
-            raise bad(f"{sid} {name_of(conn, sid)} 一股 {num(c['price'])}，可是 {bar[0]} 收盤是 {num(bar[3])}。說的如果是總價，改說一股多少錢")
+            raise bad(f"{sid} {name_of(conn, sid)} 每股 {num(c['price'])}，但 {bar[0]} 收盤價為 {num(bar[3])}。如果說的是總金額，請改說每股成交價")
 
 
 def flows(changes: list[dict]) -> dict[str, float]:
@@ -1226,7 +1227,7 @@ def say(body: SayIn):
     try:
         changes = [Change(**c, **({"again": True} if n in body.again and "again" not in c else {})).model_dump(exclude_none=True) for n, c in enumerate(heard["changes"])]
     except ValidationError:
-        raise bad("有一個數字大得不合理，再說一次") from None
+        raise bad("數字太大，請確認後再說一次") from None
     return try_it(changes, heard["notes"])
 
 
@@ -1235,7 +1236,7 @@ def try_it(changes: list[dict], notes: list[tuple[int, str]], instead: int | Non
     try:
         return {"id": prepare({"changes": changes}, ["holdings", "money"], None, notes, instead)["id"]}
     except HTTPException as err:
-        if err.status_code != 409 or "才再記" not in str(err.detail):
+        if err.status_code != 409 or "請確認後再新增" not in str(err.detail):
             raise
         n = re.match(r"第 (\d+) 項：", str(err.detail))
         return {"id": None, "again": err.detail, "n": int(n[1]) - 1 if n else 0}
@@ -1248,15 +1249,15 @@ def pick_bank(body: BankIn):
     with site().engine().connect() as conn:
         r = conn.execute(select(voice_changes).where(v.id == body.id)).mappings().first()
     if r and r["status"] in ("done", "undone"):
-        raise bad(f"這一份剛才已經寫進去了，是第 {r['id']} 筆，沒有再動" if r["status"] == "done" else f"這一份（第 {r['id']} 筆）寫過又復原了，沒有再寫", 409)
+        raise bad(f"先前已儲存（第 {r['id']} 筆），沒有重複儲存" if r["status"] == "done" else f"第 {r['id']} 筆已復原，沒有再儲存", 409)
     if r is None or r["status"] != "pending" or not fresh(r["at"]):
-        raise bad("這一份已經作廢了，沒有寫。要記就再說一次", 409)
+        raise bad("這筆已失效，沒有儲存。請再說一次", 409)
     if body.bank not in ask_bank(r["job"]).get("banks", []):
-        raise bad("這一份不用選這一家")
+        raise bad("這筆不用選這家銀行")
     (ccy, total), = flows(r["job"]["changes"]).items()
     changes = [{**c, "again": c.get("again", False) or n in body.again} for n, c in enumerate([*r["job"]["changes"], {"kind": "cash", "bank": body.bank, "ccy": ccy, "delta": total}])]
     # 聽的時候說過的（五零對到 0050、日期跟前面一樣）要留著；「沒有改現金」「現金沒有動」現在不對了
-    notes = [(n, w) for n, x in enumerate(r["shown"]) for w in x["warnings"] if "這一份沒有改現金" not in w and "的現金沒有動。" not in w]
+    notes = [(n, w) for n, x in enumerate(r["shown"]) for w in x["warnings"] if "本次未更新現金" not in w and "的現金未修改。" not in w]
     if any(c["kind"] != "cash_dividend" for c in r["job"]["changes"] if c["kind"] in ("buy", "sell", "cash_dividend")):
-        notes.append((len(changes) - 1, "照成交價算的，還沒算手續費和稅"))
+        notes.append((len(changes) - 1, "依成交價計算，未含手續費和稅金"))
     return try_it(changes, notes, instead=body.id)

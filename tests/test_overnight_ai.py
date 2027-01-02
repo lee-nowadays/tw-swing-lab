@@ -240,11 +240,11 @@ def test_too_late_to_save(w, times):
     assert w.noon(times) == {}
     w.day("2026-12-28", {B: UP})
     r = w.evening("2026-12-28T19:50")["2026-12-28"]
-    assert (r["status"], r["reason"]) == ("missed", "過了 13:25 才算好")
+    assert (r["status"], r["reason"]) == ("missed", "超過 13:25 才算完")
     assert w.noon("2026-12-28T20:00") == {}
 
 
-@pytest.mark.parametrize("break_,why", [("news", "新聞都沒抓到"), ("ai", "AI 沒有回應"), ("index", "大盤沒抓到"), ("bars", "盤中資料沒抓到"), ("us", "美股資料還沒到")])
+@pytest.mark.parametrize("break_,why", [("news", "新聞載入失敗"), ("ai", "AI 沒有回應"), ("index", "大盤資料載入失敗"), ("bars", "盤中資料載入失敗"), ("us", "美股資料尚未更新")])
 def test_failures_are_missed_days_then_retry(w, break_, why):
     if break_ != "bars":
         w.half("2026-12-28")
@@ -354,7 +354,7 @@ def test_ask_has_a_deadline(w):
 
 def test_no_time_left_to_ask(w):
     w.half("2026-12-28")
-    assert w.noon("2026-12-28T13:23") == {} and w.seen == [] and db.get_kv(w.engine, oa.KV_MIDDAY) == {"2026-12-28": "資料抓太久，來不及問"}
+    assert w.noon("2026-12-28T13:23") == {} and w.seen == [] and db.get_kv(w.engine, oa.KV_MIDDAY) == {"2026-12-28": "資料載入太久，沒有完成判斷"}
 
 
 def test_one_broken_ask_does_not_kill_the_others(w):
@@ -427,7 +427,7 @@ def test_split_votes_and_old_reasons(w):
     w.noon("2026-12-30T12:55")
     w.day("2026-12-30", {B: UP})
     rows = w.evening("2026-12-30T19:50")
-    assert [rows[d]["reason"] for d in ("2026-12-29", "2026-12-30")] == ["大盤沒抓到", "新聞都沒抓到"]
+    assert [rows[d]["reason"] for d in ("2026-12-29", "2026-12-30")] == ["大盤資料載入失敗", "新聞載入失敗"]
 
 
 def test_evening_does_not_reread_history(w, monkeypatch):

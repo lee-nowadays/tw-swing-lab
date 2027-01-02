@@ -13,24 +13,24 @@ from twswing.status import BUCKET, BUCKET_NAMES, is_removed_pattern
 # key 是策略、模擬組合、模擬帳戶配法、型態的 id；沒列的照原本的名字（fallback）。
 DISPLAY_NAMES = {
     # 台股 ETF：ETF 新買點＝全部跟規則＝ETF 換檔規則，統一叫「ETF 換檔規則」
-    "etf": "ETF 切換規則",
-    "core_satellite": "七成照 ETF 切換規則、三成買個股",
-    "breakout": "新高突破",
-    "hold_0050": "一直抱 0050",
-    "old_d6": "舊規則：站上 40 日線抱 00631L，跌破放現金",
+    "etf": "ETF 轉換策略",
+    "core_satellite": "核心衛星（ETF 70%＋個股 30%）",
+    "breakout": "突破新高",
+    "hold_0050": "長期持有 0050",
+    "old_d6": "舊策略（站上 40 日線持有 00631L，跌破持有現金）",
     # 模擬帳戶的配法（sim/paper.py 的 plans）
-    "half": "一半照 ETF 切換規則、一半一直抱 0050",
-    "all": "全部照 ETF 切換規則",
-    "early": "跌深反彈提早抱 00631L",
-    "stocks": "七成照 ETF 切換規則、三成買個股",
-    "hold0050": "一直抱 0050",
-    "seventy": "七成照 ETF 切換規則、三成一直抱 0050",
+    "half": "ETF 轉換策略 50%＋0050 50%",
+    "all": "ETF 轉換策略 100%",
+    "early": "ETF 轉換策略（跌深提早買正2）",
+    "stocks": "核心衛星（ETF 70%＋個股 30%）",
+    "hold0050": "長期持有 0050",
+    "seventy": "ETF 轉換策略 70%＋0050 30%",
     # 美股
-    "qqq_200ma": "QQQ 200 日線",
+    "qqq_200ma": "QQQ 200 日線策略",
     "qld_vol": "QLD 波動度版",
     "tqqq_vol": "TQQQ 波動度版",
-    "spy_bh": "SPY 一直抱",
-    "qqq_bh": "QQQ 一直抱",
+    "spy_bh": "長期持有 SPY",
+    "qqq_bh": "長期持有 QQQ",
     # 研究過、移除（結果封存在 archive）
     "s4": "台股營收加速",
     "u1": "美股多資產輪動",

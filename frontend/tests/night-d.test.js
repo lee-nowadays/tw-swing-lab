@@ -15,7 +15,7 @@ test("策略回測：最前面是規則和一直抱 0050 的數字，標題列�
   assert.ok(t.indexOf('class="ports"') < t.indexOf('class="rules"'));
   assert.match(D, /const FIRST = \["etf", "hold_0050"\]/);
   assert.match(D, /\.legend, \.prow \{ display: grid; grid-template-columns:/);
-  assert.match(t, /2022 後最慘/);
+  assert.match(t, /2022 後最大跌幅/);
 });
 
 test("策略回測：一組走勢讀不到不會蓋掉整頁，三個地方都能再試一次", () => {
@@ -35,12 +35,12 @@ test("策略回測：畫面沒有工程用語和舊名字；拿掉的代定項�
   assert.ok(existsSync(new URL("docs/decided-settings.md", root)));
   const doc = read("docs/decided-settings.md");
   for (const [k, v] of Object.entries(JSON.parse(read("config/site_notice.json")).decisions)) assert.ok(doc.includes(v), k);
-  assert.match(t, /<summary>這些數字偏樂觀，點開看原因<\/summary>/); // 收起來，不刪
+  assert.match(t, /<summary>這些回測數字偏樂觀（看原因）<\/summary>/); // 收起來，不刪
 });
 
 test("持股分析：金額用完整的元、沒有收盤價不是 0、有 ETF 讀不到成分時不顯示產業卡、30% 那句跳過 ETF", () => {
   const t = template(E);
-  assert.ok(!/萬|損益|未實現/.test(t));
+  assert.ok(!/萬|賺賠/.test(t));
   assert.ok(!/value[:=] ?\(x\.close \|\| 0\)/.test(E.replace(/\s+= /g, "=")));
   assert.match(t, /v-if="sectors\.length && \(through\.split \|\| !hasEtf\)"/);
   assert.match(E, /x\.w >= 30 && !isEtf\(x\)/);

@@ -30,7 +30,7 @@ test("網址和代號屬於哪一邊", () => {
 test("美股資料舊了、更新失敗要說；是最新的就不說", () => {
   const f = { stale: false, expected: "2026-12-24", failed_at: null };
   assert.equal(usStaleText("2026-12-24", f), "");
-  assert.match(usStaleText("2026-12-22", { ...f, stale: true }), /還是 12\/22 的，12\/24 的還沒更新/);
+  assert.match(usStaleText("2026-12-22", { ...f, stale: true }), /更新至 12\/22，12\/24 尚未更新/);
   assert.match(usStaleText("2026-12-24", { ...f, failed_at: "x" }), /更新失敗/);
 });
 
@@ -38,7 +38,7 @@ test("標題：漲但多數股票弱要寫「但」，方向一致不寫", () =>
   assert.equal(usHeadline(0.52, 41), "標普 500 漲 0.5%，但只有 41% 的成分股站上 50 日線");
   assert.equal(usHeadline(0.5, 63), "標普 500 漲 0.5%，63% 的成分股站上 50 日線");
   assert.equal(usHeadline(-1, 63), "標普 500 跌 1.0%，但 63% 的成分股站上 50 日線");
-  assert.equal(usHeadline(0.01, 63), "標普 500 幾乎沒動，63% 的成分股站上 50 日線");
+  assert.equal(usHeadline(0.01, 63), "標普 500 持平，63% 的成分股站上 50 日線");
   assert.equal(usHeadline(null, 63), "美股市場");
 });
 
@@ -51,10 +51,10 @@ test("利差、和前幾天比：缺的不補", () => {
 
 test("ADR：貴、便宜、沒有匯率、沒有台股收盤各說各的", () => {
   const a = { ratio: 5, twd: 1200, premium: 20, tw_id: "2330", tw_date: "2026-12-24", tw_close: 1000 };
-  assert.match(adrText(a), /5 股台股.*貴 20\.0%/);
-  assert.match(adrText({ ...a, premium: -3.2 }), /便宜 3\.2%/);
-  assert.match(adrText({ ...a, twd: null }), /沒有匯率/);
-  assert.match(adrText({ ...a, premium: null }), /沒有台股收盤/);
+  assert.match(adrText(a), /5 股普通股.*溢價 20\.0%/);
+  assert.match(adrText({ ...a, premium: -3.2 }), /折價 3\.2%/);
+  assert.match(adrText({ ...a, twd: null }), /沒有匯率資料/);
+  assert.match(adrText({ ...a, premium: null }), /沒有台股收盤價/);
 });
 
 test("槓桿、反向 ETF 要講會耗損；一般的不講", () => {
@@ -64,14 +64,14 @@ test("槓桿、反向 ETF 要講會耗損；一般的不講", () => {
 });
 
 test("個股的一句話", () => {
-  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "比 200 日線高 10.0%");
-  assert.deepEqual(usTrend({ d50: -2, d200: 10, h52: -9 }), { word: "比 200 日線高 10.0%", bits: ["比 50 日線低 2.0%", "離一年高點 −9.0%"] });
-  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "比 200 日線低 1.0%");
-  assert.match(usTrend({ d50: 2, d200: null, h52: null }).word, /算不出/);
-  assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /連動不大/);
+  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "站上 200 日線（乖離率 +10.0%）");
+  assert.deepEqual(usTrend({ d50: -2, d200: 10, h52: -9 }), { word: "站上 200 日線（乖離率 +10.0%）", bits: ["跌破 50 日線（乖離率 −2.0%）", "距 52 週高點 −9.0%"] });
+  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "跌破 200 日線（乖離率 −1.0%）");
+  assert.match(usTrend({ d50: 2, d200: null, h52: null }).word, /尚無 200 日線/);
+  assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /相關性低/);
 });
 
-test("標普 500 的指數還沒更新那天：用同一天的 SPY，不拿前一天的", () => {
+test("標普 500 的指數尚未更新那天：用同一天的 SPY，不拿前一天的", () => {
   const d = { date: "2026-12-24", indexes: { "^GSPC": { date: "2026-12-23", ret1: 0.8 } }, lines: { SPY: { ret1: 0.7 } } };
   assert.equal(spDay(d), 0.7);
   assert.equal(spDay({ ...d, indexes: { "^GSPC": { date: "2026-12-24", ret1: 0.71 } } }), 0.71);
@@ -80,9 +80,9 @@ test("標普 500 的指數還沒更新那天：用同一天的 SPY，不拿前�
 
 test("提早收盤的日子講一聲；均線位置說高或低多少；RS 的說法對得上數字", () => {
   assert.match(quietText(0.3, "2026-12-24"), /12\/24.*0\.3 倍/); assert.equal(quietText(0.9, "2026-12-23"), ""); assert.equal(quietText(null), "");
-  assert.equal(placeText(-15.2, 3), "收盤比 50 日線低 15.2%、比 200 日線高 3.0%");
-  assert.equal(placeText(null, null), "還沒有均線資料");
-  assert.match(usRsText(7), /九成的大型股弱/); assert.match(usRsText(20), /七成的大型股弱/); assert.match(usRsText(null, true), /ADR 不排/);
+  assert.equal(placeText(-15.2, 3), "收盤跌破 50 日線（乖離率 −15.2%）、站上 200 日線（乖離率 +3.0%）");
+  assert.equal(placeText(null, null), "尚無均線資料");
+  assert.match(usRsText(7), /^近半年漲幅排名贏過 7% 的大型股$/); assert.match(usRsText(20), /^近半年漲幅排名贏過 20% 的大型股$/); assert.match(usRsText(null, true), /不含台股 ADR/);
 });
 
 test("碰到停損價：美股的列在美股那一邊", () => {
@@ -105,28 +105,28 @@ test("季別：季底落在下個月初的算前一個月，跨年寫開始那�
 
 test("季財報的兩句話：沒有的說沒有，虧損寫虧損，外幣只說營收", () => {
   const f = (q, x = {}) => finText({ ccy: "USD", q: [q], yoy: null, eps_ly: null, ...x });
-  assert.deepEqual(f({ rev: 115844e6, eps: 2.7 }, { yoy: 103.2, eps_ly: 1.3 }), ["營收 1,158 億美元，比去年同季多 103.2%", "每股盈餘 2.70 美元，去年同季 1.30 美元"]);
-  assert.deepEqual(f({ rev: 5e9, eps: -0.4 }, { yoy: -3, eps_ly: -0.1 }), ["營收 50.0 億美元，比去年同季少 3.0%", "每股虧損 0.40 美元，去年同季 −0.10 美元"]);
-  assert.deepEqual(f({ rev: null, eps: null }), ["營收：Yahoo 沒有這一季的數字", "每股盈餘：這一季沒有可用的數字"]);
-  assert.deepEqual(f({ rev: 1e12, eps: null }, { ccy: "TWD", yoy: 30 }), ["營收 10,000 億台幣，比去年同季多 30.0%"]);
+  assert.deepEqual(f({ rev: 115844e6, eps: 2.7 }, { yoy: 103.2, eps_ly: 1.3 }), ["營收 1,158 億美元，年增 103.2%", "每股盈餘 2.70 美元，去年同季 1.30 美元"]);
+  assert.deepEqual(f({ rev: 5e9, eps: -0.4 }, { yoy: -3, eps_ly: -0.1 }), ["營收 50.0 億美元，年減 3.0%", "每股虧損 0.40 美元，去年同季 −0.10 美元"]);
+  assert.deepEqual(f({ rev: null, eps: null }), ["營收：Yahoo 沒有這一季的資料", "每股盈餘：沒有這一季的資料"]);
+  assert.deepEqual(f({ rev: 1e12, eps: null }, { ccy: "TWD", yoy: 30 }), ["營收 10,000 億台幣，年增 30.0%"]);
   assert.deepEqual(finText(null), []);
   assert.equal(inYi(null), "—");
 });
 
 test("本益比：有數字才寫，沒有就寫原因；和同類股中位數比", () => {
   const p = (x) => peText({ pe: 20, why: "", eps4: 5.1, sector: { n: 40, median: 25 }, ...x });
-  assert.deepEqual(p({}), ["本益比 20.0 倍（近四季每股盈餘合計 5.10 美元）", "同類股中位數 25.0 倍，這檔低 20%"]);
-  assert.equal(p({ sector: { n: 40, median: 20.5 } })[1], "同類股中位數 20.5 倍，這檔差不多");
+  assert.deepEqual(p({}), ["本益比 20.0 倍（近四季每股盈餘合計 5.10 美元）", "同類股中位數 25.0 倍，比同類股低 20%"]);
+  assert.equal(p({ sector: { n: 40, median: 20.5 } })[1], "同類股中位數 20.5 倍，和同類股差不多");
   assert.equal(p({ sector: null }).length, 1);
   assert.match(p({ why: "*" }).at(-1), /一次性/);
   assert.equal(peCell(3.7, { pw: "*" }), "3.7*");
-  assert.deepEqual(p({ pe: null, why: "虧損", eps4: -1.3 }), ["本益比：近四季合計每股虧損 1.30 美元，算不出來"]);
-  assert.deepEqual(p({ pe: null, why: "缺季", eps4: null }), ["本益比：近四季的每股盈餘不齊，先不算"]);
+  assert.deepEqual(p({ pe: null, why: "虧損", eps4: -1.3 }), ["本益比：近四季合計每股虧損 1.30 美元，不適用"]);
+  assert.deepEqual(p({ pe: null, why: "缺季", eps4: null }), ["本益比：近四季每股盈餘資料不全，不計算"]);
   assert.deepEqual(peText(null), []);
   assert.deepEqual([peCell(20, {}), peCell(null, { pw: "虧損" }), peCell(null, {})], ["20.0", "虧損", "—"]);
 });
 
-test("美股模擬帳戶：跌得少的排上面，QQQ 照規則那個永遠最後，還沒開始的不會壞", () => {
+test("美股模擬帳戶：跌得少的排上面，QQQ 照規則那個永遠最後，尚未開始的不會壞", () => {
   const ids = (x) => byDrop(x).map((a) => a.id);
   assert.deepEqual(ids([{ id: "x", mdd: -0.2 }, { id: "rule", mdd: -0.01 }, { id: "y", mdd: -0.05 }]), ["y", "x", "rule"]);
   assert.deepEqual(ids([{ id: "x" }, { id: "rule" }, { id: "y" }]), ["x", "y", "rule"]);
@@ -150,15 +150,15 @@ test("美股模擬帳戶：標出一直抱著的裡面跌最少的；太短、�
 });
 
 test("下次財報日、放空餘額：估的說是估的，沒有的不寫", () => {
-  assert.equal(nextText({ day: "2027-02-24", est: true }), "下次財報大約 2/24（Yahoo 估的，可能會變）");
-  assert.equal(nextText({ day: "2027-01-21", est: false }), "下次財報 1/21（Yahoo 標示已確認，還是可能改）");
+  assert.equal(nextText({ day: "2027-02-24", est: true }), "下次財報約 2/24（Yahoo 預估，可能變動）");
+  assert.equal(nextText({ day: "2027-01-21", est: false }), "下次財報 1/21（Yahoo 標示已確認，仍可能變動）");
   assert.equal(nextText(null), "");
-  assert.equal(shortText({ n: 1.5e6, pct: 15, chg: 50, days: 2.4, date: "2026-11-30" }), "占流通股・11/30 結算・比上次多 50%・照平常的量要 2.4 天才買得回來");
+  assert.equal(shortText({ n: 1.5e6, pct: 15, chg: 50, days: 2.4, date: "2026-11-30" }), "占流通股・11/30 結算・比上次增加 50%・回補天數 2.4 天");
   assert.equal(shortText({ n: 1.5e6, pct: null, chg: -0.2, days: 0, date: "2026-11-30" }), "150 萬股・11/30 結算・和上次差不多");
   assert.equal(shortText(null), "");
 });
 
-test("台股加美股換成台幣：沒有美股不顯示；沒有匯率不加", () => {
+test("台股加美股總市值換成台幣：沒有美股不顯示；沒有匯率不加", () => {
   const tw = { stock_id: "0050", shares: 1000, close: 90 }, us = { stock_id: "NVDA", market: "us", shares: 10, close: 200 };
   assert.equal(inTwd([tw], { rate: 30, date: "2026-12-24" }), null);
   assert.equal(inTwd([], { rate: 30 }), null);

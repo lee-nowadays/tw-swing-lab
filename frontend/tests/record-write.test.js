@@ -61,7 +61,7 @@ test("照券商改、少的是賣掉的：先記賣出；均價一樣就不用�
   await go(book, "match", { shares: 2500, price: 36, date: "2025-03-10", sold: { shares: 500, price: 40, date: "2026-12-24" } });
   assert.deepEqual([srv.holdings[0].shares, srv.holdings[0].cost, srv.trades.length], [2500, 36, 1]);
   book = await seed({}, { fail: /^PUT/ });
-  await assert.rejects(go(book, "match", { shares: 2500, price: 36, date: "2025-03-10", sold: { shares: 500, price: 40, date: "2026-12-24" } }), (e) => e.half && /^賣出記好了，均價還沒改/.test(e.message));
+  await assert.rejects(go(book, "match", { shares: 2500, price: 36, date: "2025-03-10", sold: { shares: 500, price: 40, date: "2026-12-24" } }), (e) => e.half && /^賣出已儲存，均價尚未調整/.test(e.message));
 });
 
 test("照券商改，復原就改回原本的股數、均價、日期", async () => {
@@ -99,17 +99,17 @@ test("賺賠和本金：沒填本金不問；算進過的才問要不要改回�
   assert.equal(await F.capitalOffer({ pnl: 10, market: "us" }), null);
   assert.equal(await F.capitalOffer({ pnl: null, market: "tw" }), null);
   const t = { id: 50, stock_id: "0056", pnl: 3490, market: "tw" };
-  assert.match((await F.capitalBack(t)).text, /之前有加進本金嗎/); // 不知道有沒有算過
+  assert.match((await F.capitalBack(t)).text, /之前是否已計入本金？/); // 不知道有沒有算過
   F.noteCapital(t, false);
   assert.equal(await F.capitalBack(t), null);
   const r = await F.changeCapital("tw", 3490);
   F.noteCapital(t, true);
-  assert.deepEqual([r.ok, r.text, settings.capital], [true, "台股本金改成 NT$503,490", 503490]);
+  assert.deepEqual([r.ok, r.text, settings.capital], [true, "台股本金已改為 NT$503,490", 503490]);
   const q = await F.capitalBack(t);
-  assert.match(q.text, /已經算進本金，要扣回來嗎？\nNT\$503,490 → NT\$500,000/);
+  assert.match(q.text, /已計入本金，是否從本金扣除？\nNT\$503,490 → NT\$500,000/);
 });
 
-test("有轉入沒填均價：清單說還沒填，不拿後端留著的舊均價算賺賠", async () => {
+test("有轉入未填均價：清單說還沒填，不拿後端留著的舊均價算賺賠", async () => {
   const book = await seed({ cost: 22 });
   book.logs[1] = { entries: [], summary: { shares: 3000, cost_known: false } };
   assert.equal(book.rows.value[0].cost, null);
@@ -118,8 +118,8 @@ test("有轉入沒填均價：清單說還沒填，不拿後端留著的舊均�
 test("別台剛改過股數：分割、少的是賣掉的都先停下來，一筆都不存", async () => {
   const book = await seed({});
   srv.holdings[0].shares = 4000;
-  await assert.rejects(go(book, "split", { shares: 8000, date: "2026-12-01" }), /剛在別的地方改成 4,000 股/);
-  await assert.rejects(go(book, "match", { shares: 2500, price: 36.5, date: null, sold: { shares: 500, price: 40, date: "2026-12-24" } }), /剛在別的地方改成 4,000 股/);
+  await assert.rejects(go(book, "split", { shares: 8000, date: "2026-12-01" }), /已在其他裝置改為 4,000 股/);
+  await assert.rejects(go(book, "match", { shares: 2500, price: 36.5, date: null, sold: { shares: 500, price: 40, date: "2026-12-24" } }), /已在其他裝置改為 4,000 股/);
   assert.deepEqual(wrote(), []);
 });
 
@@ -127,7 +127,7 @@ test("照券商改之後別台又改過：復原不蓋掉別台的", async () =>
   const book = await seed({});
   const r = await go(book, "match", { shares: 2500, price: 36.5, date: "2025-03-10" });
   srv.holdings[0].shares = 3500;
-  await assert.rejects(r.undo(), /之後又在別的地方改過/);
+  await assert.rejects(r.undo(), /之後又改過/);
   assert.equal(srv.holdings[0].shares, 3500);
 });
 

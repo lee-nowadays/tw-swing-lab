@@ -3,12 +3,12 @@
   <div v-if="placement === 'top' ? showTop : true" class="card push" :class="placement">
     <div class="row">
       <div>
-        <strong>{{ placement === "bottom" && on ? `手機通知：${pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認"}` : "規則有變、有紀錄要確認，手機通知我" }}</strong>
+        <strong>{{ placement === "bottom" && on ? `推播通知：${pushState.sure ? "這台裝置已開啟" : "這台裝置已開啟，還沒同步完成"}` : "推播通知（策略訊號、待確認的紀錄）" }}</strong>
       </div>
       <span class="btns">
         <n-button v-if="can.ok && !on" type="primary" size="small" :loading="busy" @click="turnOn">開啟</n-button>
         <n-button v-else-if="can.ok && on" size="small" :loading="busy" @click="turnOff">關閉</n-button>
-        <n-button v-if="placement === 'top'" size="small" quaternary @click="dismiss">不用</n-button>
+        <n-button v-if="placement === 'top'" size="small" quaternary @click="dismiss">暫不開啟</n-button>
       </span>
     </div>
     <p v-if="!can.ok" class="muted">{{ can.why }}</p>
@@ -47,14 +47,14 @@ function dismiss() {
 
 async function turnOn() {
   busy.value = true; msg.value = "";
-  try { await enable(); on.value = true; msg.value = "開好了，剛剛傳了一則試試看。"; }
+  try { await enable(); on.value = true; msg.value = "已開啟，並已傳送一則測試通知。"; }
   catch (e) { msg.value = `開啟失敗：${e.message}`; }
   finally { busy.value = false; }
 }
 
 async function turnOff() {
   busy.value = true; msg.value = "";
-  try { await disable(); on.value = false; msg.value = "這台裝置不再收到通知。"; }
+  try { await disable(); on.value = false; msg.value = "已關閉這台裝置的推播通知。"; }
   catch (e) { msg.value = `關閉失敗：${e.message}`; }
   finally { busy.value = false; }
 }

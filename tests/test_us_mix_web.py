@@ -169,8 +169,8 @@ def test_connector_lists_every_account(site, monkeypatch):
     monkeypatch.setattr(api, "engine", lambda: site)
     monkeypatch.setattr(api, "read_paper", lambda: {"config": {"main": "x"}, "data_date": None, "accounts": [], "detail": {}})
     us = look.paper()["us"]
-    assert [a["name"] for a in us["accounts"]] == ["全買全球 VT", "全買美國 SPY", "全買科技 QQQ", "全買股息成長 VIG", "VT 七成＋QQQ 三成",
-                                                 "SPY 七成＋QQQ 三成", "SPY 五成＋QQQ 五成", "VIG 七成＋QQQ 三成", "QQQ 照 200 日線"]
+    assert [a["name"] for a in us["accounts"]] == ["全球股市 VT", "美股大盤 SPY", "那斯達克 100 QQQ", "股息成長 VIG", "VT 70%＋QQQ 30%",
+                                                 "SPY 70%＋QQQ 30%", "SPY 50%＋QQQ 50%", "VIG 70%＋QQQ 30%", "QQQ 200 日線策略"]
     assert us["accounts"][4]["holding"].keys() == {"VT", "QQQ"} and us["accounts"][1]["vs_spy_points"] == 0
 
 

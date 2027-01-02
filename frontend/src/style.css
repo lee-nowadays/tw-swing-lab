@@ -124,6 +124,12 @@ dd { margin-left: 0; }
 /* 和分頁、選單同名的標題只留給報讀軟體，畫面上不再寫一次 */
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* 幾個短句中間用「・」隔開：整句一起換行，換行的地方不留「・」（每句前面的「・」排在左邊外面，切掉不畫） */
+.keep { white-space: nowrap; } /* 數字不要和它的字拆成兩行 */
+.dots.dots { display: block; margin-left: -1em; clip-path: inset(0 0 0 1em); }
+.dots > * { display: inline-block; padding-left: 1em; }
+.dots > *::before { content: "・"; display: inline-block; width: 1em; margin-left: -1em; text-align: center; color: var(--muted); font-weight: 400; }
+
 /* 按得到的範圍放大，版面不變：看不見的 ::after 蓋在字外面。
    展開的卡片整條標題列都能點；觸控裝置的按鈕、展開標題、小分頁至少 40px 高 */
 summary { position: relative; cursor: pointer; }

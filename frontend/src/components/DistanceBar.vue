@@ -1,5 +1,5 @@
 <template>
-  <svg class="bar" viewBox="0 0 96 12" role="img" :aria-label="`距 200 日線 ${pct(dist)}`">
+  <svg class="bar" viewBox="0 0 96 12" role="img" :aria-label="`200 日線乖離率 ${pct(dist)}`">
     <rect x="0" y="4" width="96" height="4" rx="2" class="track" />
     <rect :x="x(-band)" y="2" :width="x(band) - x(-band)" height="8" rx="1" class="band" />
     <line x1="48" x2="48" y1="0" y2="12" class="mid" />

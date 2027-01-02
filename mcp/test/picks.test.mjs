@@ -6,7 +6,7 @@ import { buildPicks, unavailable } from "../src/picks.js";
 const pick = (rank, id, extra = {}) => ({ stock_id: id, name: `測試${id}`, kind: "stock", pattern: "breakout", rank,
   close: 100, stop: 91.5, reason: "新高突破：創 60 日新高且帶量", date: "2026-12-24", ...extra });
 const today = (extra = {}) => ({
-  ready: true, date: "2026-12-24", light_text: "大盤轉弱", score: 1.8, updated_at: "2026-12-24T17:30:00+00:00",
+  ready: true, date: "2026-12-24", light_text: "大盤偏弱", score: 1.8, updated_at: "2026-12-24T17:30:00+00:00",
   picks: [{ stock_id: "0050", kind: "etf", pattern: "etf", rank: 0, date: "2026-12-24" }, pick(2, "1102"), pick(1, "1101")],
   patterns: [{ key: "breakout", name: "新高突破", status: "paper", experiment: { since: "2026-12-18", until: "2027-12-17" } }],
   calendar: { tw_holidays: [] }, health: { failed_at: null, notes: [] },
@@ -63,12 +63,12 @@ test("更新完的當天晚上：名單是下一個交易日的", () => {
   assert.equal(r.for_date, "2026-12-28");
 });
 
-test("交易日晚上 8 點後還沒更新：過期", () => {
+test("交易日晚上 8 點後尚未更新：過期", () => {
   assert.equal(buildPicks(today(), fresh, at("2026-12-28T19:59:00")).status, "ok");
   assert.equal(buildPicks(today(), fresh, at("2026-12-28T20:00:00")).status, "stale");
 });
 
-test("沒有候選、資料沒收齊、規則狀態讀不到、還沒有資料", () => {
+test("沒有候選、資料沒收齊、規則狀態讀不到、尚無資料", () => {
   const now = at("2026-12-28T07:24:00");
   assert.equal(buildPicks(today({ picks: [] }), fresh, now).status, "no_picks");
   assert.equal(buildPicks(today(), { incomplete_days: ["2026-12-24"] }, now).status, "incomplete");

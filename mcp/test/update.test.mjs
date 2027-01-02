@@ -41,6 +41,6 @@ describe("連接器：每日更新", { skip: ready ? false : "mcp/ 沒有 npm in
   test("get_today 的說明有寫也含持股的狀態", async () => {
     await boot();
     const { access_token: at } = await w.connect("alpha-old");
-    assert.match((await w.tools(at)).find((t) => t.name === "get_today").description, /持股代號和損益/);
+    assert.match((await w.tools(at)).find((t) => t.name === "get_today").description, /持股代號和報酬率/);
   });
 });

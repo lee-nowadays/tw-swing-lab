@@ -3,7 +3,7 @@
   <div class="card invest" :class="{ dim: stale }">
     <div class="amt">
       <!-- 邊打邊算；全形、逗號認得，5萬會說看不懂（以前變成 5） -->
-      <NumField v-model="budget" label="試算：這筆錢照規則可以買幾股" unit="元" int placeholder="例如 50000" />
+      <NumField v-model="budget" label="可買股數試算（依 ETF 轉換策略）" unit="元" int placeholder="例如 50000" />
       <div class="quick">
         <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
@@ -17,31 +17,31 @@
             <span v-for="n in g.names" :key="n" class="chip">{{ n }}</span>
           </div>
           <div v-for="l in g.lines" :key="l.id" class="ln num"><b>{{ l.id }}</b>：{{ lotsText(l.shares) }}</div>
-          <div class="muted small num">收盤 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・共 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ g.left.toLocaleString("zh-TW") }} 元</div>
+          <div class="muted small num">收盤價 {{ g.lines.map((l) => l.price ?? "—").join("、") }}・合計 NT${{ Math.round(g.spent).toLocaleString("zh-TW") }}（含手續費約 {{ g.fee }} 元）・剩 {{ g.left.toLocaleString("zh-TW") }} 元</div>
           <!-- 12/23 審查：全部投入的選項是 100% 正二，兩倍槓桿的話要放在這裡，不是只在名詞解析 -->
           <p v-if="levShare(g) > 0" class="lev small">{{ levText(g) }}</p>
           <details v-if="g.lines.some((l) => l.shares > 0 && l.price > 0)" class="how small">
-            <summary>下單時怎麼填（整股和零股要分開下）</summary>
+            <summary>怎麼下單（整股和零股要分開下）</summary>
             <ol><li v-for="(t, i) in steps(g)" :key="i">{{ t }}</li></ol>
           </details>
         </div>
       </div>
       <details v-if="full.on && cards.some((c) => c.cagr != null)" class="bt">
-        <summary>三種買法過去的表現（回測）</summary>
+        <summary>三種配置的回測績效</summary>
         <table class="bttbl">
-          <thead><tr><th>買法</th><th>每年平均</th><th>最慘一次會少</th></tr></thead>
+          <thead><tr><th>配置</th><th>年化報酬率</th><th>最大跌幅</th></tr></thead>
           <tbody>
             <tr v-for="c in cards" :key="c.key"><td>{{ c.name }}</td>
               <td class="num">{{ c.cagr == null ? "—" : `${(c.cagr * 100).toFixed(0)}%` }}</td>
               <td class="num">{{ c.ddMoney == null ? "—" : `約 NT$${c.ddMoney.toLocaleString("zh-TW")}` }}</td></tr>
           </tbody>
         </table>
-        <p class="muted small">「最慘一次會少」＝回測期間從高點跌最深的那一次。過去的報酬不代表以後。</p>
+        <p class="muted small">最大跌幅：回測期間從高點到低點的最大跌幅，換算成你的投入金額。過去績效不代表未來表現。</p>
       </details>
     </template>
-    <p v-if="noPrice" class="warn small">還沒讀到收盤價，先不算。</p>
-    <p v-if="!target && budget > 0" class="warn small">讀不到 ETF 切換規則現在的狀態，先只算一直抱 0050。</p>
-    <p v-if="groups.length" class="muted small note">{{ stale ? "資料還沒更新到最新收盤，" : "" }}{{ INVEST_NOTE }}</p>
+    <p v-if="noPrice" class="warn small">尚無收盤價，無法試算。</p>
+    <p v-if="!target && budget > 0" class="warn small">ETF 轉換策略資料載入失敗，只試算長期持有 0050。</p>
+    <p v-if="groups.length" class="muted small note">{{ waits ? `${dayOr(expected, "最新").trimStart()}收盤價尚未更新，先` : "" }}用{{ dayOr(pxDate, "最近") }}收盤價估算。{{ INVEST_NOTE }}</p>
   </div>
 </template>
 
@@ -58,17 +58,24 @@ import { api } from "../api.js";
 import { full } from "../full.js";
 import { settings } from "../settings.js";
 import NumField from "./NumField.vue";
+import { md } from "./market/fmt.js";
 import { INVEST_NOTE, groupSame, investPlans } from "../invest.js";
 import { buySteps, lotsText } from "../orders.js";
 import PLAN_STATS from "../plans.json";
 
-const props = defineProps({ target: { type: String, default: null }, stale: Boolean });
-const px = ref({});
+const props = defineProps({ target: { type: String, default: null }, stale: Boolean, expected: { type: String, default: "" } });
+const px = ref({}), pxDate = ref("");
+// 更新失敗、但收盤價已經有應該有的那天：不說收盤價沒更新
+const waits = computed(() => props.stale && !(pxDate.value && props.expected && pxDate.value >= props.expected));
+const dayOr = (day, word) => (day ? ` ${md(day)} ` : word);
 onMounted(async () => {
   for (const id of ["0050", "00631L"]) {
     try {
       const hit = (await api.get(`/stocks?q=${id}`)).find((s) => s.stock_id === id);
-      if (hit?.close) px.value = { ...px.value, [id]: hit.close };
+      if (!hit?.close) continue;
+      px.value = { ...px.value, [id]: hit.close };
+      const on = String(hit.close_date || "").slice(0, 10);
+      if (on && (!pxDate.value || on < pxDate.value)) pxDate.value = on; // 兩檔不同天：寫比較舊的那天
     } catch { /* 略過 */ }
   }
 });
@@ -85,16 +92,16 @@ function levShare(g) {
 }
 function levText(g) {
   const w = levShare(g);
-  const head = w > 0.95 ? "這種買法全部是 00631L（兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（兩倍槓桿）`;
-  return `${head}：大盤一天跌 10%，它大約跌 20%；大盤上下震盪沒有方向時，它還會慢慢虧。${w > 0.95 ? "回測裡最慘從高點跌掉四成以上。" : ""}`;
+  const head = w > 0.95 ? "這個配置全部是正2（00631L，兩倍槓桿）" : `其中約 ${Math.round(w * 10) * 10}% 是正2（00631L，兩倍槓桿）`;
+  return `${head}：大盤單日跌 10%，正2 約跌 20%；盤整震盪時淨值會慢慢耗損。${w > 0.95 ? "回測最大跌幅超過 40%。" : ""}`;
 }
 const steps = (g) => g.lines.filter((l) => l.shares > 0 && l.price > 0)
   .flatMap((l) => buySteps({ id: l.id, shares: l.shares, close: l.price, etf: true, day: "下一個交易日" }));
 const sameText = computed(() => {
   const ids = groups.value[0]?.lines.map((l) => l.id).join("、");
   return props.target === "0050"
-    ? `ETF 切換規則現在是保守狀態（抱 0050），所以三種買法這次都是買 ${ids}。`
-    : `三種買法這次買的都一樣：${ids}。`;
+    ? `ETF 轉換策略目前持有 0050，三種配置這次都買進 ${ids}。`
+    : `三種配置這次都買進 ${ids}。`;
 });
 </script>
 

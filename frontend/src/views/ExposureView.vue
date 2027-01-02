@@ -7,12 +7,12 @@
       <h1 class="hide">持股分析</h1>
       <template v-if="here.length">
         <p v-if="closeText" class="muted">{{ closeText }}</p>
-        <NButton v-if="full.on" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
+        <NButton v-if="full.on" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "更多數據" }}</NButton>
       </template>
     </header>
     <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
 
-    <div v-if="!here.length" class="card">還沒有{{ market.us ? "美股" : "台股" }}持股。<RouterLink to="/holdings">登記 →</RouterLink></div>
+    <div v-if="!here.length" class="card">尚無{{ market.us ? "美股" : "台股" }}持股。<RouterLink to="/holdings">新增 →</RouterLink></div>
 
     <UsExposure v-else-if="market.us" :list="here" :scr="usScr" :compact="phone && !explain.on" />
 
@@ -21,20 +21,20 @@
       <div v-if="full.on" class="tiles">
         <div class="tile"><div class="k">台股市值</div><div class="v">{{ total ? moneyIn(total) : "—" }}</div>
           <div class="d">{{ tw.length }} 檔<template v-if="total">・最大一檔占 {{ N(top1, 0) }}%</template></div></div>
-        <div class="tile"><div class="k">賺賠</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
+        <div class="tile"><div class="k">未實現損益</div><div class="v" :class="cls(pnl)">{{ signedMoney(pnl) }}</div>
           <div class="d"><template v-if="pnl != null"><span :class="cls(pnlPct)">{{ S(pnlPct, 1) }}%</span></template>{{ gapsText({ missing, noCost: tw.filter((h) => h.close != null && !(h.cost > 0)).map((h) => h.id) }) }}</div></div>
-        <div class="tile"><div class="k">大盤跌 10%，大約少</div><div class="v">{{ total ? moneyIn(expo.exposure * 0.1) : "—" }}</div>
-          <div class="d more"><template v-if="expo.times != null">跟著大盤動的錢是市值的 {{ N(expo.times, 2) }} 倍</template></div></div>
-        <div class="tile more"><div class="k">一年大約上下晃多少（年化波動）</div><div class="v">{{ P(vol) }}</div>
-          <div class="d">偏高估，沒扣掉分散效果{{ lacking(volW) }}</div></div>
-        <div class="tile more"><div class="k">前三大占比（集中度）</div><div class="v">{{ total ? P(top3) : "—" }}</div>
-          <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
+        <div class="tile"><div class="k">大盤跌 10% 預估減少</div><div class="v">{{ total ? moneyIn(expo.exposure * 0.1) : "—" }}</div>
+          <div class="d more"><template v-if="expo.times != null">曝險為市值的 {{ N(expo.times, 2) }} 倍</template></div></div>
+        <div class="tile more"><div class="k">年化波動率</div><div class="v">{{ P(vol) }}</div>
+          <div class="d">沒有算進分散效果，數值偏高{{ lacking(volW) }}</div></div>
+        <div class="tile more"><div class="k">前三大持股占比</div><div class="v">{{ total ? P(top3) : "—" }}</div>
+          <div class="d">{{ !total ? "" : top3 >= 60 ? "高度集中" : top3 >= 40 ? "偏集中" : "分散" }}</div></div>
         <div class="tile more"><div class="k">站上 50 日線</div><div class="v">{{ P(above50) }}</div>
           <div class="d">{{ lacking(above50W) }}</div></div>
       </div>
 
       <div v-if="flags.length || (full.on && revWait)" class="card">
-        <h3>要注意的</h3>
+        <h3>持股提醒</h3>
         <ul v-if="flags.length" class="list">
           <li v-for="f in flags" :key="f">{{ f }}</li>
         </ul>
@@ -44,24 +44,24 @@
       <div class="two">
       <!-- ETF 成分透視（使用者 12/23：想知道實際押了多少台積電） -->
       <div v-if="through.split" class="card thru">
-        <h3>拆開 ETF，錢押在哪幾檔（占台股市值）</h3>
+        <h3>持股比重（含 ETF 成分股，占台股市值）</h3>
         <div v-for="x in through.items.slice(0, thruAll ? 30 : 8)" :key="x.id" class="bar thrubar">
           <RouterLink :to="`/stock/${x.id}`" class="lbl">{{ x.name || x.id }}</RouterLink>
           <span class="track"><i :style="{ width: `${Math.min(100, x.share * 100)}%` }" /></span>
           <span class="val num">{{ N(x.value, 0) }}・<b>{{ N(x.share * 100, 0) }}%</b></span>
           <span class="via muted">{{ x.via.join("、") }}</span>
         </div>
-        <NButton v-if="through.items.length > 8" text type="primary" class="all" @click="thruAll = !thruAll">{{ thruAll ? "只看前 8 檔" : `看前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
-        <p v-if="through.unknown.length" class="warn small">讀不到成分的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
-        <details class="how small"><summary>怎麼算的</summary><p>0050 照上市市值前 50 大估算，00631L 算兩倍的 0050，所以加起來會超過 100%；實際權重以發行商公布為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤。</template></p></details>
+        <NButton v-if="through.items.length > 8" text type="primary" class="all" @click="thruAll = !thruAll">{{ thruAll ? "收起" : `顯示前 ${Math.min(30, through.items.length)} 檔` }}</NButton>
+        <p v-if="through.unknown.length" class="warn small">成分股載入失敗的 ETF：{{ through.unknown.map((u) => `${u.id}${u.name ? ` ${u.name}` : ""}（${moneyIn(u.value)}）`).join("、") }}。</p>
+        <details class="how small"><summary>計算方式</summary><p>0050 用上市市值前 50 大估算，正2（00631L）算 0050 的兩倍，所以合計會超過 100%；實際權重以投信公告為準。<template v-if="lt?.date">市值用 {{ md(lt.date) }} 收盤價計算。</template></p></details>
       </div>
-      <p v-else-if="ltFailed && hasEtf" class="card muted small">讀不到 ETF 裡面有哪些股票。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
+      <p v-else-if="ltFailed && hasEtf" class="card muted small">ETF 成分股載入失敗。<NButton size="small" @click="loadThrough">再試一次</NButton></p>
 
-      <p v-if="lt && !full.on && !flags.length && !through.split && !ltFailed && hasEtf" class="card">讀不到 ETF 裡面有哪些股票。</p>
+      <p v-if="lt && !full.on && !flags.length && !through.split && !ltFailed && hasEtf" class="card">ETF 成分股載入失敗。</p>
 
       <!-- 有 ETF 但讀不到成分時不畫：只會是一條「其他」 -->
       <div v-if="sectors.length && (through.split || !hasEtf)" class="card">
-        <h3>錢分在哪些產業（占台股市值）</h3>
+        <h3>類股比重（占台股市值）</h3>
         <div v-for="g in sectors" :key="g.ind" class="bar">
           <span class="lbl">{{ g.ind }}</span>
           <span class="track"><i :style="{ width: `${Math.min(100, g.w)}%` }" /></span>
@@ -71,7 +71,7 @@
       </div>
 
       <div v-if="full.on" class="card">
-        <h3>每一檔</h3>
+        <h3>持股明細</h3>
         <SortTable :cols="cols" :rows="tw" :sort="2" :compact="phone && !explain.on" :row-key="(r) => r.id" />
       </div>
     </template>
@@ -116,7 +116,7 @@ async function load() {
     if (t.status === "rejected" && !market.us) throw t.reason;
     loadThrough();
   }
-  catch (e) { error.value = `讀不到資料：${e.message}`; }
+  catch (e) { error.value = `資料載入失敗：${e.message}`; }
   finally { loading.value = false; }
 }
 // 還沒有資料（每天更新後才有）就不顯示那張卡；讀取失敗才說讀不到
@@ -165,7 +165,7 @@ const hasEtf = computed(() => tw.value.some(isEtf));
 const total = computed(() => tw.value.reduce((s, x) => s + x.value, 0));
 const volW = computed(() => weighted(tw.value, (x) => x.vol));
 const vol = computed(() => volW.value.v);
-const lacking = (x) => (x.missing.length ? `（${x.missing.join("、")} 資料不夠，沒算進去）` : "");
+const lacking = (x) => (x.missing.length ? `（${x.missing.join("、")} 資料不足，沒有算進去）` : "");
 const revWait = computed(() => revenueWaiting(tw.value, scr.value?.rev_month, scr.value?.rev_coverage));
 const pnl = computed(() => (tw.value.some((x) => x.pnl != null) ? tw.value.reduce((s, x) => s + (x.pnl ?? 0), 0) : null));
 const missing = computed(() => holdings.value.filter((h) => h.market !== "us" && h.close == null).map((h) => h.stock_id));
@@ -174,7 +174,7 @@ const expo = computed(() => marketExposure(holdings.value));
 const closeText = computed(() => {
   const t = [...new Set(here.value.map((h) => h.close_date).filter(Boolean).map(String))].sort();
   if (!t.length) return "";
-  const other = !market.us && scr.value?.date && String(scr.value.date) !== t.at(-1) ? `；波動、趨勢用 ${md(scr.value.date)} 的資料` : "";
+  const other = !market.us && scr.value?.date && String(scr.value.date) !== t.at(-1) ? `；波動率、均線資料日期 ${md(scr.value.date)}` : "";
   return `${t.map(md).join("、")} 收盤${other}`;
 });
 const pnlPct = computed(() => {
@@ -198,16 +198,16 @@ const flags = computed(() => {
   for (const x of tw.value) {
     const nm = `${x.id} ${x.n || ""}`.trim();
     // ETF 本身就是一籃子股票，占得多不算押在一檔上
-    if (x.w >= 30 && !isEtf(x)) out.push(`${nm} 占台股 ${N(x.w, 0)}%，一檔的漲跌就會左右整體。`);
-    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) out.push(`${nm} 跌破 50 日和 200 日線，趨勢轉弱。`);
+    if (x.w >= 30 && !isEtf(x)) out.push(`${nm} 占台股持股 ${N(x.w, 0)}%，單一個股比重偏高。`);
+    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) out.push(`${nm} 跌破 50 日線和 200 日線，趨勢轉弱。`);
     // ETF 的法人買賣超多半是造市、申購贖回，不是看壞
-    if (!isEtf(x) && x.fs <= -5) out.push(`${nm} 外資連續賣超 ${-x.fs} 天。`);
-    if (!isEtf(x) && x.ts <= -3) out.push(`${nm} 投信連續賣超 ${-x.ts} 天。`);
+    if (!isEtf(x) && x.fs <= -5) out.push(`${nm} 外資連賣 ${-x.fs} 天。`);
+    if (!isEtf(x) && x.ts <= -3) out.push(`${nm} 投信連賣 ${-x.ts} 天。`);
     if (x.ry != null && x.ry < -10) out.push(`${nm} ${x.rvm ? `${x.rvm % 100} 月` : "最新月"}營收年減 ${N(-x.ry, 0)}%。`);
-    if (x.h52 != null && x.h52 <= -30) out.push(`${nm} 離一年高點 ${N(x.h52, 0)}%。`);
+    if (x.h52 != null && x.h52 <= -30) out.push(`${nm} 距 52 週高點 ${N(x.h52, 0)}%。`);
   }
   const top = own.value[0];
-  if (top && top.w >= 50) out.push(`${top.ind}占 ${N(top.w, 0)}%，產業集中。`);
+  if (top && top.w >= 50) out.push(`${top.ind}占 ${N(top.w, 0)}%，類股集中度偏高。`);
   return out;
 });
 
@@ -216,17 +216,17 @@ const nameCell = (id, name) => (name ? [[name, "nm"], [id, "sid"]] : [[id, "nm"]
 const allCols = [
   { h: "股票", l: true, s: true, td: "stack", g: (r) => r.id, f: (v, r) => nameCell(r.id, r.n), to: (r) => `/stock/${r.id}` },
   { h: "市值", g: (r) => r.value, f: (v) => N(v, 0) },
-  { h: "占比 %", g: (r) => r.w, f: (v) => N(v, 1) },
-  { h: "賺賠 %", g: (r) => r.pnlPct, f: (v) => S(v, 1), c: cls },
-  { h: "產業", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" },
+  { h: "占比%", g: (r) => r.w, f: (v) => N(v, 1) },
+  { h: "報酬率%", g: (r) => r.pnlPct, f: (v) => S(v, 1), c: cls },
+  { h: "類股", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" },
   { h: "Beta", more: true, g: (r) => r.beta, f: (v) => N(v, 2) },
-  { h: "波動 %", more: true, g: (r) => r.vol, f: (v) => N(v, 0) },
-  { h: "20 日\n漲跌 %", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
-  { h: "離 50 日線 %", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
-  { h: "離一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+  { h: "年化\n波動率%", more: true, g: (r) => r.vol, f: (v) => N(v, 0) },
+  { h: "20日\n漲跌%", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
+  { h: "50日線\n乖離率%", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
+  { h: "距52週\n高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
   { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
-  { h: "外資 5 日", more: true, g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
-  { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
+  { h: "外資5日\n買賣超", more: true, g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
+  { h: "營收\n年增率%", more: true, g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },
 ];
 // 整欄都沒有值的不列（例如 ETF 沒有營收）；前三欄一定留著，「照權重排」的位置才不會跑掉
 const cols = computed(() => allCols.filter((c, i) => i < 3 || tw.value.some((r) => c.g(r) != null)));

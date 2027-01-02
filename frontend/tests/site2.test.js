@@ -22,31 +22,31 @@ const VIEWS = readdirSync(new URL("frontend/src/views/", root)).filter((f) => f.
 
 // 和後端 forwardsite.forward_view 佔位的樣子一樣（tests/test_r7_batch2.py 釘住後端那邊）
 const API = {
-  source: "placeholder", start_text: "自動檢查還沒接上", intro: "前瞻檢查：……", disclosure: "期滿……",
-  checks: [{ key: "trades", title: "交易次數夠不夠", text: "期滿時要有至少 30 筆……" }, { key: "x", title: "", text: "" }],
+  source: "placeholder", start_text: "自動檢查尚未啟用", intro: "前瞻檢查：……", disclosure: "期滿……",
+  checks: [{ key: "trades", title: "交易次數", text: "期滿時要有至少 30 筆……" }, { key: "x", title: "", text: "" }],
   experiments: [
     { id: "breakout", name: "新高突破", market: "tw", since: "2026-12-18", until: "2027-12-17", months: 12, basis: "兩位代定延長成 12 個月（B1）",
-      days_done: 1, days_left: 259, exact: false, state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, plain: "新高突破（模擬，不是真錢）：……", trades: null },
+      days_done: 1, days_left: 259, exact: false, state: "waiting", state_text: "自動檢查尚未啟用", needs_user: false, plain: "新高突破（模擬，不是真錢）：……", trades: null },
     { id: "qld_vol", name: "QLD 波動度版", market: "us", since: "2026-12-18", until: "2027-06-17", months: 6, basis: "",
       days_done: 40, days_left: 80, exact: true, state: "needs_user", state_text: "碰到條件，等你決定", needs_user: true, plain: "", trades: { done: 3, need: 30 } },
   ],
-  rules: [{ id: "etf", name: "ETF 切換規則", state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, text: "ETF 切換規則：……網站不對你的真錢做任何買賣建議。" }],
+  rules: [{ id: "etf", name: "ETF 轉換策略", state: "waiting", state_text: "自動檢查尚未啟用", needs_user: false, text: "ETF 轉換策略：……本網站不提供買賣建議。" }],
   needs_user: 1,
 };
 
-test("前瞻檢查頁：期限、還剩幾個交易日、狀態；佔位時寫 自動檢查還沒接上", () => {
+test("前瞻檢查頁：期限、還剩幾個交易日、狀態；佔位時寫 自動檢查尚未啟用", () => {
   const p = forwardPage(API);
   assert.equal(p.placeholder, true);
-  assert.equal(p.startText, "自動檢查還沒接上");
+  assert.equal(p.startText, "自動檢查尚未啟用");
   const [b, q] = p.experiments;
-  assert.equal(b.period, "12/18 起，到 2027/12/17（12 個月）");
-  assert.equal(b.progress, "已經過 1 個交易日，還有 259 個交易日（還不知道明年的國定假日，先照平日算）");
-  assert.equal(b.chip, "自動檢查還沒接上");
+  assert.equal(b.period, "12/18 到 2027/12/17（12 個月）");
+  assert.equal(b.progress, "已進行 1 個交易日，還剩 259 個交易日（明年休市日還沒公布，先用平日計算）");
+  assert.equal(b.chip, "自動檢查尚未啟用");
   assert.equal(b.needsUser, false);
   assert.equal(b.market, "台股");
-  assert.equal(q.period, "12/18 起，到 2027/06/17（6 個月）");
-  assert.equal(q.progress, "已經過 40 個交易日，還有 80 個交易日");
-  assert.equal(q.trades, "出場 3 筆（期滿要 30 筆）");
+  assert.equal(q.period, "12/18 到 2027/06/17（6 個月）");
+  assert.equal(q.progress, "已進行 40 個交易日，還剩 80 個交易日");
+  assert.equal(q.trades, "已完成 3 筆交易（期滿要 30 筆）");
   assert.equal(q.tone, "warn");
   assert.equal(q.market, "美股");
   assert.equal(p.checks.length, 1);  // 沒標題、沒內容的不列
@@ -69,7 +69,7 @@ test("期限那一句（策略回測、模擬帳戶共用）照 API，不寫死 
   for (const f of ["DetailsView.vue"]) {
     const v = read(`frontend/src/views/${f}`);
     assert.match(v, /deadlineText\(/, f);
-    assert.ok(!/experiment\.since \}\} 登記，\{\{ [a-z.]*experiment\.until/.test(v), f);
+    assert.ok(!/experiment\.since \}\} (登記|開始)，\{\{ [a-z.]*experiment\.until/.test(v), f);
   }
   assert.ok(!read("frontend/src/views/TodayView.vue").includes("6 個月的前瞻"));
 });
@@ -104,13 +104,13 @@ test("今天要做的事：只列要你看、要你決定的事，沒有買賣",
   const none = todayTodo({});
   assert.deepEqual([none.count, none.headline], [0, "今天沒有提醒"]);
   assert.equal(todayTodo({ paused: true }).headline, "今天沒有提醒（資料更新暫停到 1 月）");
-  assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新；今天沒有提醒");
-  assert.equal(todayTodo({ ready: false }).headline, "還沒有資料");
+  assert.equal(todayTodo({ stale: true }).headline, "資料尚未更新，今天沒有提醒");
+  assert.equal(todayTodo({ ready: false }).headline, "尚無資料");
   const all = todayTodo({ registerKind: "empty", legacyNote: "x", forwardNeeds: 2, paused: true });
   assert.equal(all.count, 1); // 模擬實驗、舊配法是 Claude 看的（使用者 12/28），不算進來也不亮紅點
   assert.equal(all.headline, "今天有 1 則提醒");
   assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"]]);
-  assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
+  assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "還有台股沒新增的話請補上，完成後按「台股都新增完了」");
   for (const t of [none, all]) {
     const s = JSON.stringify(t);
     assert.ok(!/買|賣/.test(s), s);
@@ -135,7 +135,7 @@ test("市場首頁的今天卡、紅點、今天頁標題都用同一個 todayTo
 
 test("持股規則狀態：後端 holding_rules 照用，0050／00631L 不列，講買賣的句子一律不留", () => {
   const rules = [
-    { holding_id: 1, stock_id: "2330", name: "台積電", market: "tw", lines: ["你設的停損價 500：規則目前是沒碰到（收盤 1000 還在停損價之上）。"], close: 1000, pnl: 0.1 },
+    { holding_id: 1, stock_id: "2330", name: "台積電", market: "tw", lines: ["你設的停損價 500：規則目前是沒碰到（收盤 1000 高於停損價）。"], close: 1000, pnl: 0.1 },
     { holding_id: 2, stock_id: "QLD", market: "us", lines: ["QQQ 200 日線規則目前是放現金狀態（QQQ 在 200 日線下 2.0%），規則的做法是不拿 QLD、放現金。"] },
     { holding_id: 3, stock_id: "0050", market: "tw", lines: ["x"] },
     { holding_id: 4, stock_id: "2317", market: "tw", lines: ["收盤跌破 20 日線，賣出"] },
@@ -154,26 +154,26 @@ test("舊後端只有 alerts：轉成規則狀態，把講買賣的那一段拿�
   ];
   const c = holdingRuleCards(undefined, alerts);
   assert.deepEqual(c.map((x) => [x.stock_id, x.market, x.lines]), [
-    ["QQQ", "us", ["規則目前是：QQQ 收盤跌破 200 日線（-2.0%）。"]],
-    ["2330", "tw", ["規則目前是：收盤 95 跌破你設的停損價 97。"]],
+    ["QQQ", "us", ["QQQ 收盤跌破 200 日線（-2.0%）。"]],
+    ["2330", "tw", ["收盤 95 跌破你設的停損價 97。"]],
   ]);
   assert.deepEqual(holdingRuleCards(undefined, undefined), []);
 });
 
 test("QQQ 200 日線規則的狀態：和後端 siteinfo.us_rule_state 一字不差，沒有買賣", () => {
   // 這三句和 tests/test_r7_batch2.py 的 test_us_rule_state_is_information_only 一樣
-  assert.equal(usRuleCard(null, true, 0.03).line, "規則目前是持有狀態（QQQ 在 200 日線上 3.0%）。");
-  assert.equal(usRuleCard(null, false, -0.02, 0.01, true).line, "規則今天剛轉成放現金狀態（QQQ 在 200 日線下 2.0%）。");
-  assert.equal(usRuleCard(null, true, 0.004).line, "規則目前是持有狀態（QQQ 在 200 日線上 0.4%），在上下 1% 的緩衝內，規則先不換。");
-  assert.equal(usRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
+  assert.equal(usRuleCard(null, true, 0.03).line, "策略目前持有 QQQ（QQQ 站上 200 日線，乖離率 +3.0%）。");
+  assert.equal(usRuleCard(null, false, -0.02, 0.01, true).line, "策略今日轉為持有現金（QQQ 跌破 200 日線，乖離率 −2.0%）。");
+  assert.equal(usRuleCard(null, true, 0.004).line, "策略目前持有 QQQ（QQQ 站上 200 日線，乖離率 +0.4%），在上下 1% 以內，維持原狀。");
+  assert.equal(usRuleCard(null, null, null).line, "策略狀態載入失敗。");
   assert.equal(usRuleCard({ state: "持有", line: "後端的句子" }, false, -0.5).line, "後端的句子");
   for (const on of [true, false]) {
     const r = usRuleCard(null, on, on ? 0.02 : -0.02);
     assert.ok(!/買|賣/.test(r.line) && r.note === RULE_NOT_ADVICE);
   }
   const siteinfo = read("src/twswing/siteinfo.py");
-  assert.match(siteinfo, /"title": "QQQ 200 日線規則現在的狀態"/);
-  assert.match(siteinfo, /，在上下 1% 的緩衝內，規則先不換/);
+  assert.match(siteinfo, /"title": "QQQ 200 日線策略目前狀態"/);
+  assert.match(siteinfo, /，在上下 1% 以內，維持原狀/);
 });
 
 test("持股頁不再標「該賣」「換檔中」，改寫規則的狀態；整個前端沒有「該賣」", () => {
@@ -194,7 +194,7 @@ test("策略回測頁美股區：不問 QQQ 有沒有照做、QLD 說清楚沒�
   assert.match(v, /v-for="r in usResearch"/);
   assert.match(v, /v-for="r in research"/);
   assert.ok(!v.includes("建議部位") && !v.includes("模擬帳戶每天照跑」") && !v.includes("今天 {{ Math.round"));
-  assert.match(read("src/twswing/siteinfo.py"), /沒有含成本的模擬帳戶/);
+  assert.match(read("src/twswing/siteinfo.py"), /沒有計入成本的模擬帳戶/);
   assert.ok(!/s\.confirm|待你確認|你說有照做/.test(template(v)));
 });
 
@@ -206,9 +206,9 @@ test("模擬帳戶：帳本切換日、不寫第幾輪只寫哪天開始和本�
   assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
   assert.doesNotMatch(v, /config\.round/);
   assert.match(v, /\{\{ shortDay\(started\) \}\} 開始・本金/);
-  assert.doesNotMatch(v, /回測每年平均|backtestTag/);
+  assert.doesNotMatch(v, /回測(每年平均|年化報酬)|backtestTag/);
   assert.ok(!v.includes("打 6 折"));
-  assert.match(v, /零股每邊另外多算 0\.2%/);
+  assert.match(v, /可以買零股，零股的買進、賣出各多算 0\.2% 成本/);
 });
 
 // ---------- 看不懂的詞（第 15 項） ----------
@@ -230,8 +230,8 @@ test("每個專業詞都有白話；每一頁模板裡出現的專業詞，那�
     if (m) assert.match(v, /import Terms from "\.\.\/components\/Terms\.vue";/, f);
   }
   const ex = read("frontend/src/views/ExposureView.vue");
-  assert.match(ex, /大盤跌 10%，大約少/); // 12/22 獨立審查：和今天頁同一個算法（槓桿 ETF 算 2 倍）
-  assert.match(ex, /一年大約上下晃多少（年化波動）/);
+  assert.match(ex, /大盤跌 10% 預估減少/); // 12/22 獨立審查：和今天頁同一個算法（槓桿 ETF 算 2 倍）
+  assert.match(ex, /年化波動率/);
 });
 
 // ---------- .vue 的 <script setup> 語法 ----------

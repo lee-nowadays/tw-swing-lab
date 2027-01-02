@@ -34,7 +34,7 @@ test("賣出：扣手續費和稅；賣光就沒有這一檔；超過現在的�
   assert.equal(r.sale.pnl, 3426);
   assert.deepEqual([r.h.shares, r.h.cost], [2000, 36.5]);
   assert.equal(act({ kind: "sell", shares: 3000, price: 40, date: "2026-12-25" }).h, null);
-  assert.throws(() => act({ kind: "sell", shares: 3001, price: 40, date: "2026-12-25" }), /最多只有 3,000 股/);
+  assert.throws(() => act({ kind: "sell", shares: 3001, price: 40, date: "2026-12-25" }), /最多可賣出 3,000 股/);
   assert.equal(act({ kind: "sell", shares: 5, price: 600, date: "2026-12-25" }, [], { ...h, stock_id: "QQQ" }).sale.fees, 0);
   assert.equal(act({ kind: "sell", shares: 5, price: 40, date: "2026-12-25" }, [], { ...h, cost: null }).sale.pnl, null);
 });
@@ -45,7 +45,7 @@ test("補記以前的賣出：用那天的均價，那天股數不夠就擋下�
   const r = act({ kind: "sell", shares: 400, price: 58, date: "2026-07-01" }, log, h2);
   assert.equal(Math.round(r.sale.pnl + r.sale.fees), (58 - 50) * 400);
   assert.equal(r.h.shares, 1600);
-  assert.throws(() => act({ kind: "sell", shares: 1200, price: 58, date: "2026-07-01" }, log, h2), /2026\/07\/01 那天只有 1,000 股/);
+  assert.throws(() => act({ kind: "sell", shares: 1200, price: 58, date: "2026-07-01" }, log, h2), /2026\/07\/01 當天只持有 1,000 股/);
 });
 
 test("照券商改：沒有明細直接改；有明細記在今天，今天改過就改那一筆；一樣就不多記", () => {
@@ -56,23 +56,23 @@ test("照券商改：沒有明細直接改；有明細記在今天，今天改�
   const again = act({ kind: "match", shares: 1800, price: 53 }, b.entries, b.h);
   assert.deepEqual([again.h.shares, again.entries.length], [1800, 3]);
   assert.equal(act({ kind: "match", shares: 2000, price: 55 }, log, h2).entries.length, 2);
-  assert.throws(() => act({ kind: "match", shares: 2000, price: null }, log, h2), /均價要填/);
+  assert.throws(() => act({ kind: "match", shares: 2000, price: null }, log, h2), /請填寫均價/);
 });
 
 test("改一筆、刪一筆；刪到沒有股數不行；分割那天之前有幾股", () => {
   assert.equal(act({ kind: "edit", id: 2, body: { shares: 500 } }, log, h2).h.shares, 1500);
   assert.equal(act({ kind: "drop", id: 2 }, log, h2).h.shares, 1000);
-  assert.throws(() => act({ kind: "drop", id: 1 }, [log[0]], h2), /沒有股數了/);
+  assert.throws(() => act({ kind: "drop", id: 1 }, [log[0]], h2), /算出來股數是 0/);
   assert.equal(sharesOn(h2, log, "2026-07-01"), 1000);
   assert.equal(sharesOn(h2, log, "2026-08-01"), 2000);
   assert.equal(sharesOn(h, [], "2020-01-01"), 3000);
 });
 
-test("「買了」填成交價，手續費算進均價；賣掉的賺賠和持股頁「扣費用後賺賠」一樣；美股不估", () => {
+test("「買了」填成交價，手續費算進均價；賣掉的賺賠和持股頁「未實現損益」一樣；美股不估", () => {
   const { h: n } = after({ h: null }, { kind: "buy", stock_id: "2330", shares: 1000, price: 50, date: "2026-12-25" }, opt);
   assert.equal(n.cost, 50.042); // 50,000 的 6 折手續費 42 元
   assert.equal(after({ h: null }, { kind: "buy", stock_id: "KO", shares: 10, price: 50, date: "2026-12-25" }, opt).h.cost, 50);
-  assert.equal(after({ h: null }, { kind: "have", stock_id: "2330", shares: 1000, price: 50, date: "2026-12-25" }, opt).h.cost, 50); // 照券商的均價填的，已經含了
+  assert.equal(after({ h: null }, { kind: "have", stock_id: "2330", shares: 1000, price: 50, date: "2026-12-25" }, opt).h.cost, 50); // 照券商均價填的，已經含了
   const mine = { ...h, stock_id: "2330", shares: 1000, cost: 50.042, close: 55 };
   const sale = act({ kind: "sell", shares: 1000, price: 55, date: "2026-12-25" }, [], mine).sale;
   assert.equal(Math.round(sale.pnl), Math.round(amounts(mine, 0.6).pnl));

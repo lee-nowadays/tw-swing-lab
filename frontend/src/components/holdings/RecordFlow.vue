@@ -5,8 +5,8 @@
 
     <!-- 第一步：發生什麼事 -->
     <template v-else-if="flow.step === 1">
-      <div v-if="flow.stock" class="opts"><button type="button" class="opt" aria-pressed="true" :aria-label="`不選 ${label(flow.stock)}`" @click="flow.stock = null">{{ label(flow.stock) }}　✕</button></div>
-      <h3 tabindex="-1" class="hide">發生什麼事？</h3>
+      <div v-if="flow.stock" class="opts"><button type="button" class="opt" aria-pressed="true" :aria-label="`取消選取 ${label(flow.stock)}`" @click="flow.stock = null">{{ label(flow.stock) }}　✕</button></div>
+      <h3 tabindex="-1" class="hide">選擇交易類型</h3>
       <div v-for="(list, i) in [MAIN, OTHER]" :key="i" class="whats" :class="{ other: i }">
         <button v-for="k in kindsFor(list, { none, held: !!held })" :key="k" type="button" class="what" @click="pickKind(k)"><b>{{ ASK[k].pick || ASK[k].name }}</b></button>
       </div>
@@ -16,23 +16,23 @@
     <template v-else-if="flow.step === 2">
       <!-- 連續登記：上一檔的結果留在這裡，記錯可以馬上復原 -->
       <div v-if="flow.added" class="top">
-        <p role="status"><b>{{ flow.added.stock.stock_id }}</b> {{ sharesText(flow.added.after.shares) }}，加好了</p>
+        <p role="status"><b>{{ flow.added.stock.stock_id }}</b> {{ sharesText(flow.added.after.shares) }}，已新增</p>
         <NButton text type="primary" :loading="flow.added.busy" @click="undoAdded">復原</NButton>
         <NButton v-if="closable" @click="$emit('close')">完成</NButton>
       </div>
       <Sofar v-else />
       <template v-if="flow.twice">
-        <h3 tabindex="-1">{{ label(flow.twice) }} 已經登記 {{ sharesText(flow.twice.shares) }}，這次是：</h3>
+        <h3 tabindex="-1">{{ label(flow.twice) }} 目前持有 {{ sharesText(flow.twice.shares) }}，請選擇：</h3>
         <div class="whats">
-          <button type="button" class="what" @click="again2('buy')"><b>加買</b></button>
-          <button type="button" class="what" @click="again2('match')"><b>改成券商的數字</b></button>
+          <button type="button" class="what" @click="again2('buy')"><b>繼續買進同一檔</b></button>
+          <button type="button" class="what" @click="again2('match')"><b>調整股數、均價</b></button>
         </div>
       </template>
       <template v-else>
         <h3 tabindex="-1">{{ ASK[flow.kind].which }}</h3>
-        <StockSearch v-if="canNew(flow.kind)" v-model="flow.q" :label="mine.length ? '找其他股票' : '股票'" :held="book.held" @pick="found" />
+        <StockSearch v-if="canNew(flow.kind)" v-model="flow.q" :label="mine.length ? '搜尋其他股票' : '股票'" :held="book.held" @pick="found" />
         <template v-if="mine.length && !flow.q">
-          <p v-if="canNew(flow.kind)" class="sec">已經有的</p>
+          <p v-if="canNew(flow.kind)" class="sec">目前持股</p>
           <div class="picks">
             <button v-for="h in mine" :key="h.id" type="button" class="pick" :aria-pressed="h.id === flow.stock?.id" @click="take(h)"><b>{{ h.stock_id }}</b><span>{{ h.name || "　" }}</span></button>
           </div>
@@ -46,7 +46,7 @@
       <h3 tabindex="-1" class="stockname">{{ label(flow.stock) }}</h3>
       <!-- 存到一半斷線，重讀也讀不到：表單先收著（字還在），有沒有存到的那句話不能跟著不見 -->
       <p v-if="flow.err && held && book.logErrs[held.id]" class="error" role="alert">{{ flow.err }}</p>
-      <p v-if="held && book.logErrs[held.id]" class="error" role="alert">明細讀不到：{{ book.logErrs[held.id] }}　<NButton text type="primary" @click="book.loadLog(held.id)">再試一次</NButton></p>
+      <p v-if="held && book.logErrs[held.id]" class="error" role="alert">交易紀錄載入失敗：{{ book.logErrs[held.id] }}　<NButton text type="primary" @click="book.loadLog(held.id)">再試一次</NButton></p>
       <Loading v-else-if="held && !book.logs[held.id]" />
       <RecordForm v-else :key="`${flow.kind}|${flow.stock.id}|${flow.stock.stock_id}`" :kind="flow.kind" :stock="flow.stock" />
     </template>
@@ -107,7 +107,7 @@ async function undoAdded() {
   const x = flow.added;
   if (x.busy) return;
   x.busy = true;
-  try { await x.undo(); if (flow.added?.at === x.at) flow.added = null; say("復原了"); } catch (e) { say(failText(e, "復原失敗")); }
+  try { await x.undo(); if (flow.added?.at === x.at) flow.added = null; say("已復原"); } catch (e) { say(failText(e, "復原失敗")); }
   await book.reload();
   x.busy = false;
 }

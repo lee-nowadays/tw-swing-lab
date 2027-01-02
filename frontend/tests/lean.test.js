@@ -23,8 +23,8 @@ test("會影響真錢的一定看得到，不能放進 full.on", () => {
 
 test("今天：只有真的跌破自己那條線才出現", () => {
   const card = (lines) => ({ stock_id: "2330", lines });
-  assert.deepEqual(brokenLines([card(["規則目前是：還在線上。"])]), []);
-  const r = brokenLines([card(["收盤跌破這條線。", "其他的狀態。"]), card(["沒事。"])]);
+  assert.deepEqual(brokenLines([card(["收盤站上 20 日線（100.00）。"])]), []);
+  const r = brokenLines([card(["收盤跌破 20 日線（100.00）。", "停損價 90：未觸及（收盤價 95，高於停損價）。"]), card(["沒事。"])]);
   assert.equal(r.length, 1);
-  assert.deepEqual(r[0].lines, ["收盤跌破這條線。"]);
+  assert.deepEqual(r[0].lines, ["收盤跌破 20 日線（100.00）。"]);
 });

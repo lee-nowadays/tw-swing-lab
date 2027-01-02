@@ -17,9 +17,9 @@ export function sharesWith(money, px, discount = 0.6) {
 }
 
 const PLANS = [
-  { key: "hold0050", name: "一直抱 0050", split: (t) => [["0050", 1]] },
-  { key: "all", name: "全部照 ETF 切換規則", split: (t) => [[t, 1]] },
-  { key: "half", name: "一半 0050、一半照規則", split: (t) => (t === "0050" ? [["0050", 1]] : [["0050", 0.5], [t, 0.5]]) },
+  { key: "hold0050", name: "長期持有 0050", split: (t) => [["0050", 1]] },
+  { key: "all", name: "ETF 轉換策略 100%", split: (t) => [[t, 1]] },
+  { key: "half", name: "ETF 轉換策略 50%＋0050 50%", split: (t) => (t === "0050" ? [["0050", 1]] : [["0050", 0.5], [t, 0.5]]) },
 ];
 
 // budget：這次要投入的錢；px：{ "0050": 收盤, "00631L": 收盤 }；target：ETF 換檔規則現在拿哪一檔；stats：plans.json 的 plans
@@ -54,4 +54,4 @@ export function groupSame(cards) {
   }
   return out;
 }
-export const INVEST_NOTE = "照最近收盤估，這不是買進建議，網站不會下單";
+export const INVEST_NOTE = "僅供參考，非買賣建議。";

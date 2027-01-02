@@ -1,37 +1,54 @@
-// 用詞（docs/design-rules.md 第 6 節）。使用者 2027/1/2「有很多字不是正常人習慣的字眼」：換掉的字不要再跑回畫面上，同一件事每一頁同一個名字。
+// 正詞表（docs/words.md）：「不要用」那一欄用 `框` 起來的詞，不能出現在畫面上。使用者 2027/1/2「一進去就看到賺賠，沒有人會這樣說」。
+// 要加字、改字：改 docs/words.md 就好，這支測試直接讀那份表。不擋的地方也寫在那份表的最後。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { plainReason } from "../src/paper.js";
-import { lineGap, lineBits } from "../src/us.js";
 
-const src = new URL("../src/", import.meta.url);
-// 左邊不要再用，右邊是現在的說法
-const OLD = { "持倉": "持股", "部位分析": "持股分析", "假錢": "模擬", "換檔規則": "切換規則", "一直拿": "一直抱", "核心加衛星": "七成照 ETF 切換規則、三成買個股", "跌深收復": "跌深反彈",
-  "風險線": "風險檢查", "要你看": "提醒", "名詞解析": "名詞解釋", "缺價": "沒有股價", "賣剩": "剩下的", "沒跑成": "沒算出來", "剛睡醒": "啟動中", "均量的": "平常的", "少看幾欄": "收起欄位" };
-const bare = (t) => t.replace(/<!--[\s\S]*?-->/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+const root = new URL("../../", import.meta.url), read = (f) => readFileSync(new URL(f, root), "utf-8");
 
-test("換掉的字沒有跑回畫面", () => {
-  const hit = [];
-  for (const f of readdirSync(src, { recursive: true }).map(String).filter((x) => /\.(vue|js)$/.test(x)))
-    bare(readFileSync(new URL(f.replaceAll("\\", "/"), src), "utf-8")).split("\n").forEach((l, i) => {
-      if (f === "paper.js" && l.includes("/g, \"")) return; // plainReason 的對照
-      for (const [old, now] of Object.entries(OLD)) if (l.includes(old)) hit.push(`${f}:${i + 1}「${old}」→「${now}」`);
-    });
-  assert.deepEqual(hit, []);
+// [{ bad, use }]：表格每一列第 2 欄是用的詞，第 3 欄框起來的是不要用的詞
+export const table = (md) => md.split("\n").filter((l) => /^\|(?!---)/.test(l)).map((l) => l.split("|").slice(1, -1).map((x) => x.trim()))
+  .filter((c) => c.length === 5).flatMap(([, use, bad]) => [...bad.matchAll(/`([^`]+)`/g)].map((m) => ({ bad: m[1], use })));
+// 拿掉註解（行數不變）
+const noJs = (t) => t.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, "")).replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+const noPy = (t) => t.replace(/"""[\s\S]*?"""/g, (x) => x.replace(/[^\n]/g, "")).replace(/(^|\s)#\s.*$/gm, "$1");
+const LOCKED = ["paper.py", "daily.py"], SPOKEN = ["hear.py"];
+
+function files() {
+  const tree = (dir, ok) => readdirSync(new URL(dir, root), { recursive: true }).map((x) => `${dir}${String(x).replaceAll("\\", "/")}`).filter(ok);
+  const py = readdirSync(new URL("src/twswing/web/", root)).map(String).filter((f) => f.endsWith(".py") && !LOCKED.includes(f) && !SPOKEN.includes(f)).map((f) => `src/twswing/web/${f}`);
+  return [...tree("frontend/src/", (f) => /\.(vue|js)$/.test(f)), ...tree("frontend/functions/", (f) => f.endsWith(".js")), "frontend/index.html", ...tree("mcp/src/", (f) => f.endsWith(".js")),
+    ...py, ...["sitenames", "siteinfo", "forwardsite"].map((f) => `src/twswing/${f}.py`)].filter((f) => existsSync(new URL(f, root)));
+}
+
+test("正詞表讀得到，同一個詞不會又要用又不要用", () => {
+  const t = table(read("docs/words.md"));
+  assert.ok(t.length > 60, `只讀到 ${t.length} 個`);
+  for (const w of ["賺賠", "持倉", "假錢", "一直抱"]) assert.ok(t.some((x) => x.bad === w), w);
+  const use = table(read("docs/words.md")).map((x) => x.use.replace(/（[^）]*）/g, "")).join("\n");
+  assert.deepEqual(t.filter((x) => use.includes(x.bad)).map((x) => x.bad), []);
+  assert.deepEqual(table("| a | 損益 | `賺賠`、盈虧 | b | c |"), [{ bad: "賺賠", use: "損益" }]);
 });
 
-test("模擬帳戶存著的原因：畫面上換成平常的說法，數字不動，其他字照原樣", () => {
-  assert.equal(plainReason("跟規則 70%"), "照規則 70%");
-  assert.equal(plainReason("跌深收復，這一份固定拿 00631L"), "跌深反彈，這一份一直抱 00631L");
-  assert.equal(plainReason("ETF 規則：拿 現金"), "ETF 切換規則：放現金");
-  assert.equal(plainReason("ETF 換檔規則"), "ETF 切換規則");
+test("畫面上沒有正詞表「不要用」的詞", () => {
+  const t = table(read("docs/words.md")), hit = [];
+  for (const f of files()) {
+    const py = f.endsWith(".py"), raw = read(f).split("\n");
+    (py ? noPy : noJs)(raw.join("\n")).split("\n").forEach((l, i) => {
+      if (/\/g?, "/.test(l) && /paper\.js$/.test(f) || raw[i].includes("正詞表：可以")) return; // plainReason：把鎖住的檔存的舊字換掉的對照
+      for (const { bad, use } of t) if (l.includes(bad)) hit.push(`${f}:${i + 1}「${bad}」→ ${use}`);
+    });
+  }
+  assert.deepEqual(hit, [], `\n這些詞在 docs/words.md 的「不要用」裡：\n${hit.join("\n")}\n`);
+});
+
+test("模擬帳戶存著的原因：畫面上換成正詞表的說法，數字不動，其他字照原樣", () => {
+  for (const s of ["跟規則 70%", "跌深收復，這一份固定拿 00631L", "ETF 規則：拿 現金", "ETF 換檔規則", "固定 0050"]) {
+    const x = plainReason(s);
+    for (const old of ["跟規則", "跌深收復", "固定拿", "換檔", "拿 "]) assert.ok(!x.includes(old), `${s} → ${x}`);
+    assert.deepEqual(x.match(/\d+%?/g), s.match(/\d+%?/g), `${s} → ${x}`);
+  }
   assert.equal(plainReason("停損"), "停損");
   assert.deepEqual([plainReason(null), plainReason(undefined)], ["", ""]);
-});
-
-test("跟均線比：高或低寫在字裡，百分比不帶正負號", () => {
-  assert.equal(lineGap(200, 6.83), "比 200 日線高 6.8%");
-  assert.equal(lineGap(50, -2), "比 50 日線低 2.0%");
-  assert.deepEqual([lineBits(-2, 5), lineBits(2, 5), lineBits(-2, -5)], [["比 50 日線低 2.0%"], [], []]);
 });

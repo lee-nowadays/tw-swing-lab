@@ -5,9 +5,9 @@ import * as H from "../src/holdings.js";
 
 test("賣出紀錄的合計：只賣過美股就寫美元，不寫「賺 NT$0」", () => {
   const us = [{ market: "us", pnl: 12.3 }, { market: "us", pnl: -2 }], tw = { market: "tw", pnl: -500 };
-  assert.deepEqual(H.realizedTotal(us), { sum: us[0].pnl + us[1].pnl, text: "賺 US$10.30", note: "美股" });
-  assert.deepEqual(H.realizedTotal([tw, ...us]), { sum: -500, text: "賠 NT$500", note: "台股，已扣費用" });
-  assert.deepEqual(H.realizedTotal([{ market: "tw", pnl: null }, us[0]]).text, "賺 US$12.30");
+  assert.deepEqual(H.realizedTotal(us), { sum: us[0].pnl + us[1].pnl, text: "+US$10.30", note: "美股" });
+  assert.deepEqual(H.realizedTotal([tw, ...us]), { sum: -500, text: "−NT$500", note: "台股，已扣除手續費、證交稅" });
+  assert.deepEqual(H.realizedTotal([{ market: "tw", pnl: null }, us[0]]).text, "+US$12.30");
   // 都沒填均價：不知道賺賠，不是賺 0
   assert.equal(H.realizedTotal([{ market: "tw", pnl: null }]), null);
   assert.equal(H.realizedTotal([]), null);
