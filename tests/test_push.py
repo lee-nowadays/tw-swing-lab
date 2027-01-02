@@ -44,7 +44,7 @@ def test_tw_changes_only_on_light_or_rule_change():
     assert push.tw_changes(None, prev) == []
     assert push.tw_changes(prev, {"light": "yellow", "detail": {"etf_target": "0050"}}) == []
     lines = push.tw_changes(prev, {"light": "red", "detail": {"etf_target": "00631L"}})
-    assert lines == ["台股大盤從「普通」變成「轉弱」。", "台股 ETF 換檔規則轉為積極狀態（規則的做法是拿 00631L）。"]
+    assert lines == ["台股大盤從「普通」變成「轉弱」。", "台股 ETF 切換規則轉為積極狀態（規則的做法是抱 00631L）。"]
     assert not any(w in "".join(lines) for w in ("買進", "賣出", "賣掉"))
 
 

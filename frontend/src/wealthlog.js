@@ -11,16 +11,16 @@ export const netOf = (x) => x.tw + x.us + x.cash - x.debt;
 export function dayRow(w, d, today, late = "") {
   if (!w.filled) return { why: "現金和信貸都填了才開始記" };
   const miss = missingText(w);
-  if (miss) return { why: `今天先不記：${miss}` };
-  if (d.unsettled) return { why: `今天先不記：${shortDay(d.unsettled.day)} 記過買賣，還沒說現金改好了` };
-  if (late) return { why: `今天先不記：${late}` };
+  if (miss) return { why: `今天的淨資產先不記：${miss}` };
+  if (d.unsettled) return { why: `今天的淨資產先不記：${shortDay(d.unsettled.day)} 記過買賣，還沒說現金改好了` };
+  if (late) return { why: `今天的淨資產先不記：${late}` };
   const r = Math.round;
   return { row: { tw: r(w.tw), us: r(w.us), cash: r(w.cash), debt: r(w.debt), exposure: r(w.exposure) } };
 }
 
 export function lateText(holdings, today) {
   const old = closeParts(holdings, today).filter((x) => x.old).map((x) => x.text);
-  return old.length ? `股價還停在 ${old.join("、")}` : "";
+  return old.length ? `股價還是${old.join("、")} 的` : "";
 }
 
 // 畫圖用：第一筆到最後一筆的每一天都排出來，沒記的那天是 null（間隔才會照真的天數）
@@ -38,7 +38,7 @@ export function changeText(days, today = days.at(-1)?.day) {
   const now = days.at(-1), far = iso(Date.parse(now.day) - 30 * DAY);
   const was = [...days].reverse().find((x) => x.day <= far) || days[0], net = netOf(now) - netOf(was);
   const stock = now.tw + now.us - was.tw - was.us, cash = now.cash - was.cash, debt = now.debt - was.debt;
-  const bits = [stock && `股票 ${signedIn(stock)}`, cash && `現金 ${signedIn(cash)}`, debt && `信貸${debt < 0 ? "少欠" : "多欠"} ${moneyIn(Math.abs(debt))}`].filter(Boolean);
+  const bits = [stock && `股票 ${signedIn(stock)}`, cash && `現金 ${signedIn(cash)}`, debt && `信貸${debt < 0 ? "少了" : "多了"} ${moneyIn(Math.abs(debt))}`].filter(Boolean);
   const last = now.day === today ? "" : `${shortDay(now.day)} `; // 今天沒記到：說是哪一天的
   return { net, head: last + (net ? `比 ${shortDay(was.day)} ${net > 0 ? "多" : "少"} ${moneyIn(Math.abs(net))}` : `跟 ${shortDay(was.day)} 一樣`), parts: bits.join("、") };
 }

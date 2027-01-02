@@ -1,7 +1,7 @@
 <!-- 資產頁：淨資產的變化。每次打開網站記一筆當天的總數，不是每天都有；存錢進來、補登一筆也會變多，不等於投資賺的。兩天以上才放這張 -->
 <template>
   <section class="card" aria-label="淨資產的變化">
-    <div class="rowhead"><h2>淨資產的變化</h2><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起來" : "所有紀錄" }}</button></div>
+    <div class="rowhead"><h2>淨資產的變化</h2><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起" : "所有紀錄" }}</button></div>
     <template v-if="diff">
       <p><b class="num">{{ diff.head }}</b></p>
       <p v-if="diff.parts" class="num parts">{{ diff.parts }}</p>

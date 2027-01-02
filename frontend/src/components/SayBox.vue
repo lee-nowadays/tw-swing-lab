@@ -8,8 +8,8 @@
     <NButton type="primary" attr-type="submit" :loading="talk.busy">下一步</NButton>
     <p v-if="talk.error" class="error" role="alert">{{ talk.error }}</p>
     <p v-if="talk.again" class="error" role="alert">{{ talk.again }}</p>
-    <NButton v-if="talk.again" class="again" @click="really">真的又有一筆</NButton>
-    <details><summary>可以怎麼說</summary>
+    <NButton v-if="talk.again" class="again" @click="really">沒有重複，再記一筆</NButton>
+    <details><summary>可以這樣說</summary>
       <ul>
         <li v-for="t in LIKE" :key="t">{{ t }}</li>
       </ul>

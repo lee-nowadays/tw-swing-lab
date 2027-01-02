@@ -7,8 +7,8 @@
   <main>
     <MarketBar />
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
-    <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
-    <p v-else-if="live.waking && savedText" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
+    <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持股。</p>
+    <p v-else-if="live.waking && savedText" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站還在啟動，好了會自動更新。</p>
     <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
     <p v-else-if="live.failed && savedText" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
@@ -33,7 +33,7 @@
     <RouterLink :to="ME_HOME" :class="{ on: mine }">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" /></svg>
       <span>我的</span>
-      <b v-if="todoCount" class="badge" :aria-label="`今天有 ${todoCount} 件事要你看`">{{ todoCount }}</b>
+      <b v-if="todoCount" class="badge" :aria-label="`今天有 ${todoCount} 則提醒`">{{ todoCount }}</b>
     </RouterLink>
   </nav>
   </NMessageProvider></NDialogProvider>

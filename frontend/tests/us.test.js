@@ -30,8 +30,8 @@ test("網址和代號屬於哪一邊", () => {
 test("美股資料舊了、更新失敗要說；是最新的就不說", () => {
   const f = { stale: false, expected: "2026-12-24", failed_at: null };
   assert.equal(usStaleText("2026-12-24", f), "");
-  assert.match(usStaleText("2026-12-22", { ...f, stale: true }), /停在 12\/22.*12\/24/);
-  assert.match(usStaleText("2026-12-24", { ...f, failed_at: "x" }), /沒成功/);
+  assert.match(usStaleText("2026-12-22", { ...f, stale: true }), /還是 12\/22 的，12\/24 的還沒更新/);
+  assert.match(usStaleText("2026-12-24", { ...f, failed_at: "x" }), /更新失敗/);
 });
 
 test("標題：漲但多數股票弱要寫「但」，方向一致不寫", () => {
@@ -64,23 +64,23 @@ test("槓桿、反向 ETF 要講會耗損；一般的不講", () => {
 });
 
 test("個股的一句話", () => {
-  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "在 200 日線上");
-  assert.equal(usTrend({ d50: -2, d200: 10, h52: -9 }).word, "在 200 日線上、50 日線下");
-  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "在 200 日線下");
+  assert.equal(usTrend({ d50: 2, d200: 10, h52: -1 }).word, "比 200 日線高 10.0%");
+  assert.deepEqual(usTrend({ d50: -2, d200: 10, h52: -9 }), { word: "比 200 日線高 10.0%", bits: ["比 50 日線低 2.0%", "離一年高點 −9.0%"] });
+  assert.equal(usTrend({ d50: 2, d200: -1, h52: -30 }).word, "比 200 日線低 1.0%");
   assert.match(usTrend({ d50: 2, d200: null, h52: null }).word, /算不出/);
-  assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /關係弱/);
+  assert.match(usBetaText(1.5, 0.7), /跌 15%/); assert.match(usBetaText(-2, -0.9), /漲 20%/); assert.match(usBetaText(0.2, 0.1), /連動不大/);
 });
 
-test("標普 500 的指數還沒更新到那天：用同一天的 SPY，不拿前一天的", () => {
+test("標普 500 的指數還沒更新那天：用同一天的 SPY，不拿前一天的", () => {
   const d = { date: "2026-12-24", indexes: { "^GSPC": { date: "2026-12-23", ret1: 0.8 } }, lines: { SPY: { ret1: 0.7 } } };
   assert.equal(spDay(d), 0.7);
   assert.equal(spDay({ ...d, indexes: { "^GSPC": { date: "2026-12-24", ret1: 0.71 } } }), 0.71);
   assert.equal(spDay(null), null);
 });
 
-test("提早收盤的日子講一聲；均線位置只說在哪一邊；RS 的說法對得上數字", () => {
+test("提早收盤的日子講一聲；均線位置說高或低多少；RS 的說法對得上數字", () => {
   assert.match(quietText(0.3, "2026-12-24"), /12\/24.*0\.3 倍/); assert.equal(quietText(0.9, "2026-12-23"), ""); assert.equal(quietText(null), "");
-  assert.equal(placeText(-15.2, 3), "收盤在 50 日線下 15.2%、200 日線上 3.0%");
+  assert.equal(placeText(-15.2, 3), "收盤比 50 日線低 15.2%、比 200 日線高 3.0%");
   assert.equal(placeText(null, null), "還沒有均線資料");
   assert.match(usRsText(7), /九成的大型股弱/); assert.match(usRsText(20), /七成的大型股弱/); assert.match(usRsText(null, true), /ADR 不排/);
 });

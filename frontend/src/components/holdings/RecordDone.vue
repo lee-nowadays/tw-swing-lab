@@ -59,5 +59,5 @@ const take = () => run(async (x) => {
 const undo = () => run(async (x) => {
   try { await x.undo(); x.undone = true; } finally { await book.reload(x.stock.id); }
   if (x.sale) askBack(x.sale.trade);
-}, "沒復原成功");
+}, "復原失敗");
 </script>

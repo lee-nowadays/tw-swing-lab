@@ -3,7 +3,7 @@
 <template>
   <div class="f" v-bind="enter" @keydown.esc="esc">
     <!-- 錯誤寫在標題那一行：不多一行字，按「存」的時候按鈕才不會往下跑、按不到 -->
-    <span :class="{ bad: bad || (!modelValue && must) }">{{ label }}{{ bad ? "：看不懂，或在今天之後" : !modelValue && must ? `：${must}` : "" }}</span>
+    <span :class="{ bad: bad || (!modelValue && must) }">{{ label }}{{ bad ? "：格式不對，或在今天之後" : !modelValue && must ? `：${must}` : "" }}</span>
     <!-- 常用的幾個日期，按了直接填 -->
     <span v-if="days.length" class="chips"><button v-for="[name, d] in days" :key="name" type="button" class="chip" :aria-pressed="modelValue === d" @click="pick(d)">{{ name }}</button></span>
     <NInput :value="text" placeholder="例如 20251224" :status="bad ? 'error' : undefined"

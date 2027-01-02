@@ -59,6 +59,11 @@ export function toLines(series) {
   }) };
 }
 
+// 每天更新時存下來的買賣原因（sim/paper.py、analysis/patterns.py 是鎖住的檔，字不能改）：畫面上換成和別的地方一樣的說法
+const SAY = [[/跟規則/g, "照規則"], [/這一份固定拿/g, "這一份一直抱"], [/固定 0050/g, "一直抱 0050"], [/ETF (換檔)?規則/g, "ETF 切換規則"], [/跌深收復/g, "跌深反彈"],
+  [/拿 現金/g, "放現金"], [/拿 (?=\d)/g, "抱 "], [/且帶量/g, "，成交量也放大"]];
+export const plainReason = (s) => SAY.reduce((x, [from, to]) => x.replace(from, to), String(s ?? ""));
+
 const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
 // 這個帳戶過去那段是怎麼算的，只說一種：一次補算的那段用還原價（股利算在股價裡），
 // 後端那句「舊程式算的，少算股利」講的是另一種情況，不能一起顯示

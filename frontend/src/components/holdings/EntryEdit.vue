@@ -10,7 +10,7 @@
     <NowBox v-bind="box" aria-live="polite" />
     <div class="end">
       <p v-if="err" class="error" role="alert">{{ err }}</p>
-      <NButton type="primary" block attr-type="submit" :loading="busy">存</NButton>
+      <NButton type="primary" block attr-type="submit" :loading="busy">儲存</NButton>
       <div class="line">
         <!-- 原本登記的那筆不能單獨刪，要整檔移出 -->
         <NButton v-if="x.kind === 'open'" text class="quiet grow" @click="$emit('remove', x.h)">刪除這檔</NButton>
@@ -84,6 +84,6 @@ function save() {
 }
 async function del() {
   if (!(await ask(dialog, `刪掉 ${day(x.date)} 這筆「${x.name}」？${x.kind === "cash_dividend" ? "" : "股數和均價會照剩下的重算。"}`, { yes: "刪掉", danger: true }))) return;
-  run(() => delEntry(h.id, x.id), "刪掉了", "沒刪成功");
+  run(() => delEntry(h.id, x.id), "刪掉了", "刪除失敗");
 }
 </script>

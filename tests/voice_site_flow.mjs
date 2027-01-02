@@ -54,7 +54,7 @@ before(async () => {
 });
 after(() => w?.stop());
 
-test("以前就連上的：照樣讀得到持倉，沒有記帳的工具，也看不到金額", async () => {
+test("以前就連上的：照樣讀得到持股，沒有記帳的工具，也看不到金額", async () => {
   const names = (await w.tools(old.access_token)).map((t) => t.name);
   assert.ok(names.includes("list_holdings") && !names.some((n) => /record|undo|sold|worth/.test(n)));
   assert.deepEqual(await w.call(old.access_token, "list_holdings"), []);
@@ -196,7 +196,7 @@ test("不同家的改動不互相影響：網站改了別家之後，用講的�
   assert.deepEqual((await page.store.getMoney(true)).cash.map((c) => c.amount), [6000, 777]);
 });
 
-test("用講的改金額，你自己改過的風險線和其他設定一個都不少", async () => {
+test("用講的改金額，你自己改過的風險檢查和其他設定一個都不少", async () => {
   const now0 = await page.store.getMoney(true);
   await page.store.saveMoney(now0, { lines: { ...now0.lines, exposure_max: 90 } });
   const { cash: a, rev: r1, ...was } = await page.store.getMoney(true);

@@ -30,10 +30,10 @@ test("對帳之前的賣出：回應丟掉、股數沒變，看到多了那筆�
   assert.equal(posts, 1);
 });
 
-test("真的沒存到：照說沒存成功；以前就有一筆一模一樣的也不會認錯", async () => {
+test("真的沒存到：照說存檔失敗；以前就有一筆一模一樣的也不會認錯", async () => {
   reset({ keep: false, trades: [same] });
   const e = await recordSale(sale).catch((x) => x);
-  assert.match(failText(e), /^沒存成功/);
+  assert.match(failText(e), /^存檔失敗/);
 });
 
 test("送之前讀不到賣出紀錄：分不出那筆是不是剛才的，就說不確定", async () => {

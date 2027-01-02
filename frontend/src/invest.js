@@ -17,8 +17,8 @@ export function sharesWith(money, px, discount = 0.6) {
 }
 
 const PLANS = [
-  { key: "hold0050", name: "一直拿 0050", split: (t) => [["0050", 1]] },
-  { key: "all", name: "全部照 ETF 換檔規則", split: (t) => [[t, 1]] },
+  { key: "hold0050", name: "一直抱 0050", split: (t) => [["0050", 1]] },
+  { key: "all", name: "全部照 ETF 切換規則", split: (t) => [[t, 1]] },
   { key: "half", name: "一半 0050、一半照規則", split: (t) => (t === "0050" ? [["0050", 1]] : [["0050", 0.5], [t, 0.5]]) },
 ];
 

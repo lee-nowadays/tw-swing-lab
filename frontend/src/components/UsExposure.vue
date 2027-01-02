@@ -69,8 +69,8 @@ const flags = computed(() => {
     // 一檔一條，全部寫在一起
     const say = [];
     if (leverOf(x.lev)) say.push(x.lev < 0 ? `${leverOf(x.lev)} ETF，指數漲它就跌，放久會耗損` : `${leverOf(x.lev)} ETF，漲跌會放大，盤整時會耗損`);
-    if (x.w >= 30 && !x.etf) say.push(`占美股部位 ${N(x.w, 0)}%，一檔的漲跌就會左右整體`);
-    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) say.push("在 50 日和 200 日線下");
+    if (x.w >= 30 && !x.etf) say.push(`占美股 ${N(x.w, 0)}%，一檔的漲跌就會左右整體`);
+    if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) say.push("跌破 50 日和 200 日線");
     if (x.h52 != null && x.h52 <= -30) say.push(`離一年高點 ${N(x.h52, 0)}%`);
     if (say.length) out.push(`${x.id}：${say.join("；")}。`);
   }
@@ -84,8 +84,8 @@ const allCols = [
   { h: "賺賠 %", g: (r) => (r.ret == null ? null : r.ret * 100), f: (v) => S(v, 1), c: cls },
   { h: "類股", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" }, { h: "收盤", more: true, g: (r) => r.close, f: (v) => N(v, 2) },
   { h: "Beta", more: true, g: (r) => r.beta, f: (v) => N(v, 2) }, { h: "波動 %", more: true, g: (r) => r.vol, f: (v) => N(v, 0) },
-  { h: "20 日 %", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls }, { h: "距 50 日線 %", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
-  { h: "距一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
+  { h: "20 日\n漲跌 %", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls }, { h: "離 50 日線 %", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
+  { h: "離一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
 ];
 const cols = computed(() => allCols.filter((c, i) => i < 3 || rows.value.some((r) => c.g(r) != null)));
 </script>

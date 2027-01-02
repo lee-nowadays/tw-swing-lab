@@ -16,7 +16,7 @@ const files = () => {
   return out;
 };
 
-test("除了 settings.js 留欄位，前端沒有地方讀 core_swap、rebal、sleeve（持倉頁、我賣了不會再說換檔）", () => {
+test("除了 settings.js 留欄位，前端沒有地方讀 core_swap、rebal、sleeve（持股頁、我賣了不會再說換檔）", () => {
   for (const f of files()) {
     if (f === "settings.js") continue;
     assert.doesNotMatch(code(read(f)), /core_swap|settings\.rebal\b|settings\.sleeve\b/, f);
@@ -82,7 +82,7 @@ test("試用回報（12/22）：版面不會被撐寬、頁首一致、零股寫
   assert.equal(r("不是對你真錢的建議"), 0);
 });
 
-test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明小字預設收起、持倉沒有一次貼上", () => {
+test("使用者 12/22：沒有最上面的橘色橫條、每頁同寬、說明小字預設收起、持股沒有一次貼上", () => {
   const app = read("App.vue");
   assert.doesNotMatch(app, /class="fresh"/);
   assert.doesNotMatch(app, /main\.wide|:class="\{ wide \}"/);

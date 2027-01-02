@@ -119,8 +119,8 @@ def test_api_has_no_sell_alerts_at_all():
 def test_etf_rule_state_is_information_only():
     for target, state, pick in (("00631L", "積極", "00631L"), ("0050", "保守", "0050")):
         r = siteinfo.etf_rule_state(target, "2026-12-18")
-        assert r["title"] == "ETF 換檔規則現在的狀態" and r["state"] == state and r["date"] == "2026-12-18"
-        assert r["line"] == f"規則目前是{state}狀態（規則的做法是拿 {pick}）。"
+        assert r["title"] == "ETF 切換規則現在的狀態" and r["state"] == state and r["date"] == "2026-12-18"
+        assert r["line"] == f"規則目前是{state}狀態（規則的做法是抱 {pick}）。"
         assert r["note"] == "這是規則的狀態，不是對你真錢的建議。"
         text = r["line"] + r["note"]
         for bad in ("買", "賣", "換成", "股數", "比例", "建議改"):
@@ -165,7 +165,7 @@ def test_repo_notice_file():
 
 V3 = siteinfo.ROOT.parent / "review" / "r7" / "T-decisions-v3.md"
 # T-decisions-v3 檔末 JSON（定稿）的 sha256（json.dumps(ensure_ascii=False, sort_keys=True)）：審查資料夾不在時也釘住文字
-V3_DECISIONS_SHA256 = "8092bbd2c7988a2a4fe96a2b604c0dab66eacc6e2ccc6db358ec8c8c67482732"  # 12/23：money 句拿掉你的配置（公開 repo 不寫）；12/26：使用者要風險線照策略訂好，money 句跟著改，其他字不變
+V3_DECISIONS_SHA256 = "91bb387e86a96dfe944fd82ef0211a1ab5a763876ab4bafa7ca587975e3bd7b9"  # 12/23：money 句拿掉你的配置（公開 repo 不寫）；12/26：使用者要風險線照策略訂好，money 句跟著改，其他字不變；1/2 用詞：只有「風險線」改叫「風險檢查」
 
 
 def test_site_texts_match_v3_final_json_word_for_word():
@@ -227,8 +227,8 @@ def test_every_site_id_has_one_display_name():
     assert ids <= set(DISPLAY_NAMES), ids - set(DISPLAY_NAMES)
     # 同一個東西只有一個名字：核心加衛星（組合）和「七成跟規則＋個股」（模擬帳戶）同名
     assert display_name("core_satellite") == display_name("stocks")
-    assert display_name("hold_0050") == display_name("hold0050") == "一直拿 0050"
-    assert display_name("etf") == "ETF 換檔規則"
+    assert display_name("hold_0050") == display_name("hold0050") == "一直抱 0050"
+    assert display_name("etf") == "ETF 切換規則"
     # 舊名字不再出現
     old = ("ETF 新買點", "0050 一直抱", "使用中", "七成跟規則＋個股")
     assert not [n for n in DISPLAY_NAMES.values() if any(o in n for o in old)]
@@ -240,11 +240,11 @@ def test_every_site_id_has_one_display_name():
 def test_display_name_fallback():
     assert display_name("not_listed", "原本的名字") == "原本的名字"
     assert display_name("not_listed") == "not_listed"
-    assert display_name("etf", "ETF 新買點") == "ETF 換檔規則"
+    assert display_name("etf", "ETF 新買點") == "ETF 切換規則"
 
 
 def test_label_has_bucket():
-    assert label("etf") == {"name": "ETF 換檔規則", "bucket": "quant", "bucket_name": "量化"}
+    assert label("etf") == {"name": "ETF 切換規則", "bucket": "quant", "bucket_name": "量化"}
     assert label("hold_0050")["bucket_name"] == "長期"
     assert label("hold0050")["bucket"] == "long" and label("stocks")["bucket"] == "quant"
     assert label("half")["bucket"] is None  # 一半一半兩邊都有，不畫單一標籤

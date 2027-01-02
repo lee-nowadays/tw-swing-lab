@@ -37,10 +37,10 @@ test("從高點最多跌：和美股那頁同一種算法，起點是本金；�
 });
 
 test("帳戶名稱在（、＋、、的地方換行，合起來一字不差", () => {
-  const n = "核心加衛星（七成 ETF 換檔規則＋三成個股）";
-  assert.deepEqual(P.nameParts(n), ["核心加衛星", "（七成 ETF 換檔規則", "＋三成個股）"]);
-  assert.deepEqual(P.nameParts("一半照 ETF 換檔規則、一半一直拿 0050"), ["一半照 ETF 換檔規則、", "一半一直拿 0050"]);
-  for (const x of [n, "一直拿 0050", "＋", "a、、b（）", ""]) assert.equal(P.nameParts(x).join(""), x);
+  const n = "七成照 ETF 切換規則、三成買個股";
+  assert.deepEqual(P.nameParts(n), ["七成照 ETF 切換規則、", "三成買個股"]);
+  assert.deepEqual(P.nameParts("一半照 ETF 切換規則、一半一直抱 0050"), ["一半照 ETF 切換規則、", "一半一直抱 0050"]);
+  for (const x of [n, "一直抱 0050", "＋", "a、、b（）", ""]) assert.equal(P.nameParts(x).join(""), x);
 });
 
 test("走勢圖：幾條線對到同一組日期，哪天沒有那條線就是 null（不會往前一天借）", () => {

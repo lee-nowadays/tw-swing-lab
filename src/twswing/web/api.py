@@ -613,7 +613,7 @@ def edit_holding(hid: int, body: HoldingIn):
             values.pop("cost", None)
         n = conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values)).rowcount
     if not n:
-        raise HTTPException(404, "找不到這筆持倉")
+        raise HTTPException(404, "找不到這筆持股")
     return {"ok": True}
 
 
@@ -711,7 +711,7 @@ def sell_holding(hid: int, body: SellIn):
         # 鎖住這筆，兩台裝置同時按「我賣了」也不會扣兩次
         h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
         if h is None:
-            raise HTTPException(404, "找不到這筆持倉")
+            raise HTTPException(404, "找不到這筆持股")
         if body.shares > h["shares"]:
             raise HTTPException(422, f"最多只有 {h['shares']} 股")
         us = db.is_us(h["stock_id"])
@@ -898,7 +898,7 @@ def list_entries(hid: int):
     with engine().begin() as conn:
         h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid)).mappings().first()
         if h is None:
-            raise HTTPException(404, "找不到這筆持倉")
+            raise HTTPException(404, "找不到這筆持股")
         rows = entry_rows(conn, hid)
     try:
         r = ledger.derive(rows) if rows else None
@@ -923,7 +923,7 @@ def add_entry(hid: int, body: EntryIn):
         with engine().begin() as conn:
             h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
             if h is None:
-                raise HTTPException(404, "找不到這筆持倉")
+                raise HTTPException(404, "找不到這筆持股")
             old = entry_rows(conn, hid)
             if body.kind == "split" and (sold := splits.sold_since(conn, h, old, body.date)):
                 raise split_order.SplitOrder(split_order.sold_text(body.date, sold))
@@ -954,7 +954,7 @@ def match_holding(hid: int, body: MatchIn):
         with engine().begin() as conn:
             h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
             if h is None:
-                raise HTTPException(404, "找不到這筆持倉")
+                raise HTTPException(404, "找不到這筆持股")
             rows = entry_rows(conn, hid)
             dated = "bought_on" in body.model_fields_set and (body.bought_on or None) != (h["bought_on"] or None)
             if not rows and due and body.cost is not None and not dated:
@@ -1346,7 +1346,7 @@ def push_unsubscribe(body: PushEndpoint):
 
 @app.post("/api/push/test", dependencies=[Depends(check_key)])
 def push_test(body: PushEndpoint):
-    r = push.send(engine(), "台股每日買點", "通知開好了：台股大盤強弱、ETF 換檔規則或 QQQ 規則有變的那天，會傳一則到這裡。",
+    r = push.send(engine(), "台股每日買點", "通知開好了：台股大盤強弱、ETF 切換規則或 QQQ 規則有變的那天，會傳一則到這裡。",
                   only=body.endpoint, retries=0)  # 人在畫面前等，沒送到就直接說
     if not r["sent"]:
         raise HTTPException(502, "這台裝置沒收到，請關掉通知再重開一次")
@@ -1587,7 +1587,7 @@ def us_chart(e, sid: str, since: str):
             p = pd.DataFrame({"date": d["d"], "open": d["c"], "high": d["c"], "low": d["c"], "close": d["c"], "volume": d["v"]})
             p = p[p["date"] >= since].reset_index(drop=True)
     if p.empty:
-        raise HTTPException(404, "找不到這檔美股的資料（新加的持倉要等下一次美股更新才有）")
+        raise HTTPException(404, "找不到這檔美股的資料（新加的持股要等下一次美股更新才有）")
     p["ma20"] = p["close"].rolling(20).mean()
     p["ma60"] = p["close"].rolling(60).mean()
     name = db.read_df(e, select(db.us_symbols.c.name).where(db.us_symbols.c.stock_id == sid))

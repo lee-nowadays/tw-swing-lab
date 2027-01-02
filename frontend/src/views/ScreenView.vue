@@ -31,7 +31,7 @@
           <NTab v-for="v in views" :key="v[0]" :name="v[0]">{{ v[1] }}</NTab>
         </NTabs>
         <span class="count muted">{{ N(rows.length, 0) }} 檔
-          <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "少看幾欄" : "看全部欄位" }}</NButton></span>
+          <NButton v-if="phone" text type="primary" class="allcols" @click="allCols = !allCols">{{ allCols ? "收起欄位" : "看全部欄位" }}</NButton></span>
       </nav>
       <p v-if="preset === 'watch' && !watch.loaded" />
       <p v-else-if="!rows.length" class="muted">{{ preset === 'watch' && !hereIds().length ? "還沒有自選股，點股票旁邊的 ☆ 就會加進來" : "沒有符合條件的股票" }}</p>
@@ -42,8 +42,8 @@
       <WatchMissing v-if="preset === 'watch'" :by-id="S0.byId" />
     </div>
     <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '軋空']" v-if="full.on">
-      <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。距一年高點、均線都用還原權值的價格；距一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
-      Beta 低但「和大盤相關」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
+      <p class="muted howto">RS＝近半年報酬（不含最近一週）在有流動性股票裡的百分位，99 最強。離一年高點、均線都用還原權值的價格；離一年高點只算上市滿 250 個交易日的股票，和首頁的新高家數同一個算法。
+      Beta 低但「跟大盤連動」也低（0.3 以下），代表這檔和大盤關係弱，不是抗跌。產業別用證交所、櫃買中心公開的公司基本資料。
       法人是買賣超金額（億元，股數×收盤價）。營收年增用交易所公布的去年同月；去年同月不到 5,000 萬的不算年增（基期太低）。
       融資券欄是融資融券和借券賣出餘額（證交所晚上才公布）；券資比＝融券 ÷ 融資；空單回補天數＝（融券＋借券賣出）÷ 20 日平均成交張數。</p>
     </Terms>
@@ -86,16 +86,16 @@ onMounted(() => { load(); getFreshness().then((f) => (fresh.value = f)).catch(()
 const presets = [
   { k: "all", n: "全部", f: () => true, sort: "to" },
   { k: "watch", n: "★ 自選", f: (r) => watch.ids.includes(r.id), sort: "r1", etf: true, any: true },
-  { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
-  { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
-  { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0 && !r.rvm, sort: "ry", view: "rev", rev: true },
-  { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", also: ["ts"], view: "flow" },
+  { k: "strong", n: "強勢股", why: "近半年漲最多的一成（RS 90 以上），而且站上 50 日和 200 日線。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
+  { k: "high", n: "接近新高", why: "離一年高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
+  { k: "revhigh", n: "營收一年新高", why: "最新一個月的營收是一年來最高，也比去年同月多。", f: (r) => r.rh && r.ry > 0 && !r.rvm, sort: "ry", view: "rev", rev: true },
+  { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，近 5 日買最多的排前面。", f: (r) => r.ts >= 3, sort: "t5", also: ["ts"], view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
   { k: "sbl", full: true, n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
   { k: "cover", full: true, n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr", need: 6 },
   { k: "squeeze", full: true, n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
   { k: "mout", full: true, n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
-  { k: "spike", n: "爆量", why: "最近一天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
+  { k: "spike", n: "爆量", why: "最近一天成交值是平常（近 20 日平均）的 2 倍以上，漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20", asc: true },
 ];
 const shown = presets.filter((p) => full.on || !p.full);
@@ -148,25 +148,25 @@ const rows = computed(() => {
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls, k });
 const star = { h: "", l: true, g: (r) => r.id, f: (v) => (watch.ids.includes(v) ? "★" : "☆"),
   c: (v) => (watch.ids.includes(v) ? "on" : ""), aria: (r) => `${r.n} 加入或移出自選`,
-  click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) };
+  click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選存檔失敗：${e.message}`)) };
 // 名稱在上（粗）、代號在下（小字），一列兩行（設計審查 9）
 const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" };
 const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
 const colsBy = {
   px: [
-    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
-    { ...pc("r60", "60 日 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
+    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日\n漲跌 %", 2), { ...pc("r5", "5 日\n漲跌 %"), more: true }, pc("r20", "20 日\n漲跌 %"),
+    { ...pc("r60", "60 日\n漲跌 %"), more: true }, { h: "離一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
-    { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
+    { ...pc("d50", "離 50 日線 %"), more: true }, { ...pc("d200", "離 200 日線 %"), more: true },
     { h: "日均成交\n億元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
-    { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+    { h: "成交是\n平常幾倍", g: (r) => r.vr, f: (v) => (v == null ? "—" : N(v, 1)), k: "vr", more: true },
     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
-    { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
+    { h: "跟大盤\n連動", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
   ],
   flow: [
-    pc("f5", "外資 5 日\n（億）", 2), { ...pc("f20", "外資 20 日\n（億）", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
-    pc("t5", "投信 5 日\n（億）", 2), { ...pc("t20", "投信 20 日\n（億）", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
-    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交\n億元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
+    pc("f5", "外資 5 日\n（億）", 2), { ...pc("f20", "外資 20 日\n（億）", 2), more: true }, { h: "外資\n連續買賣", g: (r) => r.fs, f: (v) => streak(v), c: cls },
+    pc("t5", "投信 5 日\n（億）", 2), { ...pc("t20", "投信 20 日\n（億）", 2), more: true }, { h: "投信\n連續買賣", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
+    { ...pc("r5", "5 日\n漲跌 %"), more: true }, pc("r20", "20 日\n漲跌 %"), { h: "日均成交\n億元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
     { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),
@@ -175,12 +175,12 @@ const colsBy = {
     { h: "借券賣出（張）", g: (r) => r.lb, f: (v) => N(v, 0), k: "lb" }, { ...pc("ld5", "借券 5 日（張）", 0), more: true }, { ...pc("ld20", "借券 20 日（張）", 0), more: true },
     { ...pc("lv5", "借券 5 日（億）", 2), more: true },
     { h: "空單回補天數", g: (r) => r.lcov, f: (v) => N(v, 1), k: "lcov" },
-    pc("r5", "5 日 %"), pc("r20", "20 日 %"),
+    pc("r5", "5 日\n漲跌 %"), pc("r20", "20 日\n漲跌 %"),
   ],
   rev: [
     { h: "營收（億）", g: (r) => r.rv, f: (v, r) => N(v, 1) + priorTag(r) }, { ...pc("ry", "年增 %"), f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)) }, { ...pc("rm", "月增 %"), more: true }, pc("ry3", "近 3 月年增 %"),
-    { h: "12 月新高", g: (r) => r.rh, f: (v, r) => (v == null ? "—" : v ? `是${priorTag(r)}` : "") },
-    pc("r20", "20 日 %"), { ...pc("r60", "60 日 %"), more: true }, { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), more: true },
+    { h: "營收\n一年新高", g: (r) => r.rh, f: (v, r) => (v == null ? "—" : v ? `是${priorTag(r)}` : "") },
+    pc("r20", "20 日\n漲跌 %"), { ...pc("r60", "60 日\n漲跌 %"), more: true }, { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), more: true },
   ],
 };
 // 手機：先只看重要的幾欄（標 more 的收起來），可以展開；前兩欄固定（使用者 12/22：選股 UIUX）

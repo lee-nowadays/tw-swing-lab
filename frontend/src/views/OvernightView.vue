@@ -8,7 +8,7 @@
   <div v-else-if="!day" class="card error">讀不到隔日沖 <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="paper on">
     <header class="head">
-      <h1>隔日沖（假錢）</h1>
+      <h1>隔日沖（模擬）</h1>
       <nav class="day" aria-label="看哪一天">
         <button type="button" aria-label="前一天" :disabled="at <= 0" @click="pick = days[at - 1]">‹</button>
         <b>{{ label(day) }}</b>
@@ -21,7 +21,7 @@
       <div class="card">
         <table class="sell">
           <colgroup><col class="c1" /><col /><col class="c3" /><col class="c3" /><col class="c5" /></colgroup>
-          <thead><tr><th colspan="2">早上開盤賣</th><th>買價</th><th>賣價</th><th>扣成本後</th></tr></thead>
+          <thead><tr><th colspan="2">早上開盤賣</th><th>買價</th><th>賣價</th><th>扣費用後</th></tr></thead>
           <tbody>
             <tr v-for="{ id, name, s } in rows" :key="id">
               <td>{{ name }}</td>
@@ -69,7 +69,7 @@
       </div>
     </div>
 
-    <Sheet v-if="picked" :title="`${picked.name}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="open = ''">
+    <Sheet v-if="picked" :title="`${picked.name}（模擬）`" :side="wide ? 'right' : 'bottom'" @close="open = ''">
       <OvernightDetail :key="open" :o="picked.o" :row="picked.row" />
     </Sheet>
   </div>

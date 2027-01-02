@@ -27,11 +27,11 @@ test("內建的頁首、第 1 題、真錢三句和 config/site_notice.json 一�
   assert.equal(HEADER_SHORT, "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。");
 });
 
-test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），只寫「不做任何買賣建議」；12/26 起風險線照規則訂", () => {
+test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），只寫「不做任何買賣建議」；12/26 起風險檢查照規則訂", () => {
   for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
     assert.equal(line, FALLBACK_MONEY);
     assert.doesNotMatch(line, /00631L|你說過/);
-    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險線是照你的現況幫你訂的，只拿來對照，不保證/);
+    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險檢查是照你的現況幫你訂的，只拿來對照，不保證/);
     assert.doesNotMatch(line, /建議維持|建議改/);
   }
   const api = { short: "s", header: "h", money: "m", items: [{ key: "a1", title: "t", text: "x", label: "l" }] };
@@ -54,27 +54,27 @@ test("代定清單：API 有就照 API；讀不到就用內建三句，不會空
 
 // ---------- 嚴重-1、嚴重-2：0050／00631L 不出任何買賣卡，只有規則狀態 ----------
 
-test("ETF 換檔規則卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
+test("ETF 切換規則卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
   const on = etfRuleCard(null, "00631L", "2026-12-18");
-  assert.equal(on.title, "ETF 換檔規則現在的狀態");
-  assert.equal(on.line, "規則目前是積極狀態（規則的做法是拿 00631L）。");
+  assert.equal(on.title, "ETF 切換規則現在的狀態");
+  assert.equal(on.line, "規則目前是積極狀態（規則的做法是抱 00631L）。");
   assert.equal(on.dateText, "資料日期 12/18（收盤）");
   assert.equal(on.note, "這是規則的狀態，不是對你真錢的建議。");
   assert.equal(RULE_NOT_ADVICE, on.note);
   const off = etfRuleCard(undefined, "0050", "2026-12-18");
-  assert.equal(off.line, "規則目前是保守狀態（規則的做法是拿 0050）。");
+  assert.equal(off.line, "規則目前是保守狀態（規則的做法是抱 0050）。");
   assert.equal(etfRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
   assert.equal(etfRuleCard(null, null, null).dateText, "還沒有資料");
   // 後端有帶就照後端
-  const api = { title: "ETF 換檔規則現在的狀態", state: "保守", line: "規則目前是保守狀態（規則的做法是拿 0050）。", date: "2026-12-17" };
+  const api = { title: "ETF 切換規則現在的狀態", state: "保守", line: "規則目前是保守狀態（規則的做法是抱 0050）。", date: "2026-12-17" };
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").line, api.line);
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").date, "2026-12-17");
   for (const c of [on, off]) {
     const text = `${c.line}${c.dateText}`;
     for (const bad of ["買", "賣", "換成", "股", "比例", "%"]) assert.ok(!text.includes(bad), bad);
   }
-  assert.equal(twRuleWord("00631L"), "積極（規則拿 00631L）");
-  assert.equal(twRuleWord("0050"), "保守（規則拿 0050）");
+  assert.equal(twRuleWord("00631L"), "積極（規則抱 00631L）");
+  assert.equal(twRuleWord("0050"), "保守（規則抱 0050）");
 });
 
 test("買賣卡的最後一關（第二批擴大）：0050／00631L、QQQ 家族、台股和美股個股的買賣卡一律拿掉，資訊卡留著", () => {
@@ -132,18 +132,18 @@ test("紅點＝今天要你看的事有幾件（todayTodo），不再算「幾�
 
 // ---------- 嚴重-3：只看台股（ETF＋個股），登記完才算買單 ----------
 
-test("持倉登記：只登記了美股＝台股還是空的，要先登記（分析師情境 a）", () => {
+test("持股登記：只登記了美股＝台股還是空的，要先登記（分析師情境 a）", () => {
   assert.equal(registerState({ holdings: [{ stock_id: "QQQ", market: "us" }] }), "empty");
   assert.equal(needsRegister({ holdings: [{ stock_id: "QQQ", market: "us" }] }), true);
 });
 
-test("持倉登記：賣出紀錄不算數（分析師情境 b）", () => {
+test("持股登記：賣出紀錄不算數（分析師情境 b）", () => {
   // 舊版只要有任何一筆賣出紀錄就當成登記過；現在根本不看賣出紀錄
   assert.equal(registerState({ holdings: [], trades: [{ id: 1, stock_id: "2330" }] }), "empty");
   assert.equal(registerState({ holdings: undefined }), "empty");
 });
 
-test("持倉登記：登記到一半（只登了 0050）不算登記完，不出買單（分析師情境 c）", () => {
+test("持股登記：登記到一半（只登了 0050）不算登記完，不出買單（分析師情境 c）", () => {
   const half = [{ stock_id: "0050", market: "tw" }];
   assert.equal(registerState({ holdings: half }), "partial");
   assert.equal(needsRegister({ holdings: half, done: false }), true);
@@ -165,7 +165,7 @@ test("配法：唯讀，寫明只是網站算數字的假設、不是叫你照�
   assert.equal(p.key, "half");
   assert.equal(p.legacy, false);
   assert.equal(p.legacyNote, "");
-  assert.equal(p.current, "網站算數字用的配法：一半照 ETF 換檔規則、一半一直拿 0050。");  // 舊後端沒帶名字也不會顯示 half
+  assert.equal(p.current, "網站算數字用的配法：一半照 ETF 切換規則、一半一直抱 0050。");  // 舊後端沒帶名字也不會顯示 half
   assert.match(p.later, /不是叫你照這個比例買/);
   assert.match(p.later, /比例 1 月由你選/);
   assert.deepEqual(p.parts.map((x) => [x.bucket, x.share]), [["長期", 0.5], ["量化", 0.5]]);
@@ -186,7 +186,7 @@ test("之前選了已拿掉的配法：說明一次、不自動改、不寫內�
     const p = planInfo(k, {});
     assert.equal(p.key, k);
     assert.equal(p.legacy, true);
-    assert.match(p.legacyNote, /已經拿掉/);
+    assert.match(p.legacyNote, /已經取消/);
     assert.match(p.legacyNote, /沒有自動幫你改/);
     assert.doesNotMatch(p.legacyNote, /量化比長期多|附加的那份/);  // 輕-7：C 的內部理由不寫給使用者
     assert.equal(planInfo(k, {}, LEGACY_SEEN).legacyNote, "");
@@ -234,7 +234,7 @@ test("重新開始的確認框說清楚會怎樣", () => {
   const t = restartConfirm("1,000,000", "2026-12-18");
   assert.match(t, /1,000,000 元/);
   assert.match(t, /12\/18 起的紀錄/);
-  assert.match(t, /起點會跟模擬實驗登記的起點對不上/);
+  assert.match(t, /開始的日子會跟模擬實驗不一樣/);
   assert.match(t, /最好不要按/);
   assert.match(restartConfirm("5", null), /開始那天起的紀錄/);
 });

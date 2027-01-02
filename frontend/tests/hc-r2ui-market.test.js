@@ -7,13 +7,13 @@ import { metricsNow } from "../src/metrics.js";
 
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8");
 
-test("選股表還沒更新到今天：那一欄寫是哪一天的，不寫「今天」", () => {
+test("選股表還沒更新今天：那一欄寫是哪一天的，不寫「今天」", () => {
   const f = { expected: "2026-12-16", datasets: { prices: { date: "2026-12-16" } } };
-  assert.equal(F.pctHead("2026-12-15", f), "12/15 %");
-  assert.equal(F.pctHead("2026-12-16", f), "1 日 %");
+  assert.equal(F.pctHead("2026-12-15", f), "12/15\n漲跌 %");
+  assert.equal(F.pctHead("2026-12-16", f), "1 日\n漲跌 %");
   // 還沒到「應該要有」的時間，股價就先進來了：個股頁已經是新的，這裡也不能說今天
-  assert.equal(F.pctHead("2026-12-15", { expected: "2026-12-15", datasets: { prices: { date: "2026-12-16" } } }), "12/15 %");
-  assert.equal(F.pctHead("2026-12-15", null), "1 日 %");
+  assert.equal(F.pctHead("2026-12-15", { expected: "2026-12-15", datasets: { prices: { date: "2026-12-16" } } }), "12/15\n漲跌 %");
+  assert.equal(F.pctHead("2026-12-15", null), "1 日\n漲跌 %");
   assert.match(read("views/StockView.vue"), /<StaleNote v-if="scr" :date="scr\.date"/);
 });
 

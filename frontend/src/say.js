@@ -34,7 +34,7 @@ export function said(id) {
   Object.assign(talk, { text: "", error: "", again: "", id: null, of: "" });
 }
 
-const LABEL = { shares: "股數", avg_cost: "均價", dividends: "累計配息", amount: "金額", left: "還剩本金", rate: "年利率 %", monthly: "每月還", end: "還到", stop: "停損價", watch: "在這一組" };
+const LABEL = { shares: "股數", avg_cost: "均價", dividends: "累計配息", amount: "金額", left: "剩餘本金", rate: "年利率 %", monthly: "月付金", end: "到期", stop: "停損價", watch: "在這一組" };
 const say = (v) => (v == null ? "沒填" : typeof v === "number" ? v.toLocaleString("zh-TW", { maximumFractionDigits: 4 }) : String(v));
 
 // 一項 → 一行一個數字：{ label, from, to, same }。新的一家 from 是「沒有」，拿掉的 to 是「拿掉」

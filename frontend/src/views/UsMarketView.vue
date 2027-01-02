@@ -27,7 +27,7 @@
       </div>
       <div class="card"><h3>大型股、一般股票、科技股、小型股</h3>
         <NTabs v-model:value="days" type="segment" size="small" class="opts"><NTab v-for="o in spans" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab></NTabs>
-        <p class="why">SPY 照市值加權，RSP 是同一批股票每檔放一樣多。RSP 比 SPY 低很多，代表漲幅靠少數大公司。都含股息，{{ md(P.dates[0]) }}＝100。</p>
+        <p class="why">SPY 照市值加權，RSP 是同一批股票每檔放一樣多。RSP 比 SPY 低很多，代表漲幅靠少數大公司。都含配息，{{ md(P.dates[0]) }}＝100。</p>
         <Legend :items="perfLines.map((x) => [x.n, x.c, x.dash])" />
         <LineBars :dates="P.dates" :height="260" :refs="[100]" :series="perfLines" :tfmt="(v) => `${S(v - 100, 1)}%`" />
         <p class="muted small perf"><span v-for="x in perfLines" :key="x.n">{{ x.n }} <b class="num" :class="cls(last(x.v) - 100)">{{ S(last(x.v) - 100, 1) }}%</b></span></p></div>
@@ -75,7 +75,7 @@
     <section v-if="tab === 'sec'">
       <div class="card"><h3>11 大類股</h3>
         <p class="why">每格兩個數字：左邊是類股 ETF（大公司占得多），右邊是一般成分股（中位數）。</p>
-        <p class="why">兩邊差很多，代表是少數大公司在動。5 日以上含股息。點欄位名稱排序，點類股看裡面的股票。</p>
+        <p class="why">兩邊差很多，代表是少數大公司在動。5 日以上含配息。點欄位名稱排序，點類股看裡面的股票。</p>
         <SortTable :cols="secCols" :rows="D.sectors" :sort="2" /></div>
       <div v-if="full.on" class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3><HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
@@ -131,7 +131,7 @@
           <li>追蹤標普 500 和那斯達克 100 一共 {{ N(D.n_stocks, 0) }} 檔，加上常用 ETF 和四家台灣公司的 ADR。</li>
           <li>價格：Yahoo Finance，每天美股收盤後抓一次（台灣時間早上），不是即時。它是非官方的免費來源，偶爾會被擋；抓不到 95% 的成分股就不更新，留著上一次的並寫出日期。</li>
           <li>公債殖利率：美國財政部。成分股名單：維基百科的標普 500、那斯達克 100 成分股表。</li>
-          <li>價格、均線、一年高點用收盤價（股票分割有還原，股息沒有），1 日漲跌也是；5 日以上的報酬、RS、Beta 用含股息的還原價。</li>
+          <li>價格、均線、一年高點用收盤價（股票分割有還原，配息沒有），1 日漲跌也是；5 日以上的報酬、RS、Beta 用含配息的還原價。</li>
           <li>市場寬度只算標普 500 現在的成分股，以前的日子也用現在這份名單，過去會偏樂觀一點。</li>
           <li>類股照標普的 11 大分類；只在那斯達克 100 的那幾檔用交易所自己的分類，可能差一點。漲跌顏色照台股習慣：紅漲綠跌，和美國網站相反。</li>
           <li v-if="D.missing.length">沒抓到 {{ md(D.date) }} 收盤、先不列的：{{ D.missing.join("、") }}。</li>
@@ -202,13 +202,13 @@ const two = (k, d = 1) => (v, x) => [[S(x[k][0], d), cls(x[k][0])], ...(explain.
 const secCols = [
   { h: "類股", l: 1, g: (x) => x.ind, to: (x) => ({ path: "/us/screen", query: { ind: x.ind } }) },
   { h: "成交\n比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
-  { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") }, { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") }, { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
-  { h: "60 日 %", full: true, g: (x) => x.r60[0], f: two("r60") }, { h: "一年 %", full: true, g: (x) => x.r250[0], f: two("r250") },
+  { h: "1 日\n漲跌 %", g: (x) => x.r1[0], f: two("r1") }, { h: "5 日\n漲跌 %", g: (x) => x.r5[0], f: two("r5") }, { h: "20 日\n漲跌 %", g: (x) => x.r20[0], f: two("r20") },
+  { h: "60 日\n漲跌 %", full: true, g: (x) => x.r60[0], f: two("r60") }, { h: "一年\n漲跌 %", full: true, g: (x) => x.r250[0], f: two("r250") },
   { h: "站上 50 日 %", full: true, g: (x) => x.above50, f: (v) => N(v, 0) }, { h: "站上 200 日 %", full: true, g: (x) => x.above200, f: (v) => N(v, 0) },
   { h: "新高 / 新低", full: true, g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` }, { h: "檔數", full: true, g: (x) => x.n },
 ].filter((c) => full.on || !c.full); // full: true＝Claude 看的（full.js）
 const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" };
-const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤\nUS$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "1 日 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
+const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤\nUS$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "1 日\n漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
 const toCol = { h: "成交\n（億）", g: (x) => x.to, f: (v) => N(v, 1) };
 const adrAll = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
   { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }];
@@ -227,7 +227,7 @@ function loadEtfs() {
 watch(tab, (t) => { if (t === "etf" && !etfs.value) loadEtfs(); }, { immediate: true });
 const pc = (k, h, d = 1) => ({ h, g: (x) => x[k], f: (v) => S(v, d), c: cls });
 const etfCols = [{ h: "ETF", l: 1, g: (x) => x.id, f: (v, x) => [[x.id, "nm"], [x.n, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" }, { h: "收盤 US$", g: (x) => x.c, f: (v) => N(v, 2) },
-  pc("r1", "1 日 %", 2), pc("r20", "20 日 %"), pc("r60", "60 日 %"), pc("r250", "一年 %"), { ...pc("d200", "距 200 日線 %") }, { h: "波動 %", g: (x) => x.vol, f: (v) => N(v, 0) }];
+  pc("r1", "1 日\n漲跌 %", 2), pc("r20", "20 日\n漲跌 %"), pc("r60", "60 日\n漲跌 %"), pc("r250", "一年\n漲跌 %"), { ...pc("d200", "離 200 日線 %") }, { h: "波動 %", g: (x) => x.vol, f: (v) => N(v, 0) }];
 </script>
 
 <style scoped>

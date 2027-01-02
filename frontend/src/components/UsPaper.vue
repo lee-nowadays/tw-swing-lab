@@ -5,7 +5,7 @@
   <div v-else-if="error" class="card error">讀不到美股模擬帳戶：{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="uspaper">
     <header class="head">
-      <h1>美股模擬帳戶（假錢）</h1>
+      <h1>美股模擬帳戶</h1>
     </header>
 
     <div class="card status">
@@ -15,7 +15,7 @@
         <label v-bind="capEnter">本金
           <NInputNumber v-model:value="cap" :show-button="false" :min="5000" :max="10000000" :format="fmtMoney" :parse="parseMoney" :input-props="{ inputmode: 'numeric', 'aria-label': '本金（美元）' }"
             @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>US$</template></NInputNumber>
-          <span v-if="capBad" class="error">看不懂，沒有改</span></label>
+          <span v-if="capBad" class="error">格式不對，沒有改</span></label>
         <div class="setbtns"><NButton type="primary" attr-type="submit" :loading="saving">用這個設定重算</NButton><NButton @click="open = false">取消</NButton></div>
         <p class="small">最早可以選 {{ ymd(d.config.earliest_start) }}</p>
       </form>
@@ -32,10 +32,10 @@
       <div class="cmp" :class="{ busy }" :aria-busy="busy">
         <LineBars class="all" v-if="d.dates.length > 1" pick :log="big" :dates="d.dates" :height="wide ? 440 : 250" :series="series(d.accounts, lit)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
         <table class="stbl">
-          <thead><tr><th>買法</th><th>賺賠 US$</th><th>{{ long ? "一年平均" : "報酬" }}</th><th>從高點<br />最多跌</th></tr></thead>
+          <thead><tr><th>買法</th><th>賺賠 US$</th><th>{{ long ? "每年平均" : "報酬" }}</th><th>從高點<br />最多跌</th></tr></thead>
           <tbody>
             <tr v-for="a in rows" :key="a.id" :class="{ rule: a.id === 'rule' }" @click="a.curve && (look = a.id)">
-              <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }" :disabled="!a.curve"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><small v-if="a.id === 'qqq'" class="past">2000 年那次跌 83%</small><b v-if="a.id === calm" class="chip buy">一直抱著跌最少</b></span></button></td>
+              <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }" :disabled="!a.curve"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在抱著 QQQ" : "現在放現金" }}</small><small v-if="a.id === 'qqq'" class="past">2000 年那次跌 83%</small><b v-if="a.id === calm" class="chip buy">抱著不動，跌最少</b></span></button></td>
               <template v-if="a.curve">
                 <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
                 <td class="num" :class="sign(a.annual ?? a.return, 1)">{{ pct(a.annual ?? a.return, 1) }}</td>
@@ -46,21 +46,21 @@
           </tbody>
         </table>
       </div>
-      <p class="small" :class="d.stale ? 'warn' : 'muted'">{{ ymd(d.data_date) }} 收盤<template v-if="d.stale">，{{ md(d.expected) }} 的還沒更新到</template></p>
+      <p class="small" :class="d.stale ? 'warn' : 'muted'">{{ ymd(d.data_date) }} 收盤<template v-if="d.stale">，{{ md(d.expected) }} 的還沒更新</template></p>
     </div>
 
-    <Sheet v-if="acc?.curve" :title="`${acc.name}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="look = ''"><div class="uspaper">
+    <Sheet v-if="acc?.curve" :title="`${acc.name}（模擬）`" :side="wide ? 'right' : 'bottom'" @close="look = ''"><div class="uspaper">
       <div v-if="acc.id !== 'spy'" class="versus"><span v-for="a in pair" :key="a.id" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }">{{ a.name }}</span></div>
       <LineBars v-if="d.dates.length > 1" :log="over(pair)" :dates="d.dates" :height="200" :series="series(pair)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
       <template v-if="acc.orders.length && !d.stale">
-        <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
+        <h2>{{ md(d.next_session) }} 開盤模擬買賣</h2>
         <div class="card">
           <div v-for="(o, i) in acc.orders" :key="i" class="row"><div class="line"><span class="chip" :class="o.side">{{ SIDE[o.side] }}</span><RouterLink v-if="PAGE.has(o.sid)" :to="`/us/stock/${o.sid}`" class="sid">{{ o.sid }}</RouterLink><span v-else class="sid plain">{{ o.sid }}</span>
             <span class="amt num">{{ o.shares ? `${o.shares} 股` : "用全部現金" }}</span></div></div>
         </div>
       </template>
 
-      <h2>持倉 <span class="count">{{ md(acc.date) }} 收盤</span></h2>
+      <h2>持股 <span class="count">{{ md(acc.date) }} 收盤</span></h2>
       <div class="card">
         <div v-for="p in acc.positions" :key="p.sid" class="row">
           <div class="line"><RouterLink v-if="PAGE.has(p.sid)" :to="`/us/stock/${p.sid}`" class="sid">{{ p.sid }} {{ WHAT[p.sid] }}</RouterLink><span v-else class="sid plain">{{ p.sid }} {{ WHAT[p.sid] }}</span><span class="amt num">{{ usd(p.value) }}</span></div>
@@ -71,7 +71,7 @@
         <p v-for="s in acc.short" :key="s" class="warn small">本金太少，{{ s }} 一股都買不到</p>
       </div>
 
-      <h2>成交紀錄 <span class="count">{{ deals.length }} 筆・手續費 {{ usd(acc.fees_total) }}<template v-if="acc.dividends_total">・股息 {{ usd(acc.dividends_total) }}</template></span></h2>
+      <h2>成交紀錄 <span class="count">{{ deals.length }} 筆・手續費 {{ usd(acc.fees_total) }}<template v-if="acc.dividends_total">・配息 {{ usd(acc.dividends_total) }}</template></span></h2>
       <div class="card">
         <p v-if="!deals.length" class="muted none">還沒有成交。</p>
         <div v-for="(t, i) in deals.slice(0, more)" :key="i" class="row">
@@ -89,11 +89,11 @@
       <ul>
         <li>買大盤的：開始那天收盤決定，下一個交易日開盤買。每年第一個交易日看一次，有一檔或現金差 {{ N(d.costs.drift * 100, 0) }} 個百分點以上才調回原本的比例，平常不動。</li>
         <li>QQQ 照 200 日線：收盤比 200 日線高 1% 以上就持有，低 1% 以上就放現金，中間維持原狀。每天收盤後看，下一個交易日開盤買賣。</li>
-        <li>成本：手續費 {{ N(d.costs.fee_rate * 100, 2) }}%、最低 {{ usd(d.costs.fee_min) }}，買貴賣便宜各 {{ N(d.costs.slippage * 100, 2) }}%，股息先扣 {{ N(d.costs.dividend_tax * 100, 0) }}% 稅，留到隔年第一個交易日一起買。每個帳戶算法一樣。</li>
+        <li>成本：手續費 {{ N(d.costs.fee_rate * 100, 2) }}%、最低 {{ usd(d.costs.fee_min) }}，買貴賣便宜各 {{ N(d.costs.slippage * 100, 2) }}%，配息先扣 {{ N(d.costs.dividend_tax * 100, 0) }}% 稅，留到隔年第一個交易日一起買。每個帳戶算法一樣。</li>
         <li>只買整股，買完剩的留現金。現金沒算利息。</li>
         <li>全部用美元算，沒算換匯的成本和匯率漲跌。</li>
         <li>每次都從開始那天用真的收盤價重算，2026/12/31 以前的都是事後算的，不是當時記的。</li>
-        <li>一年平均：整段賺賠換算成每年一樣多，滿兩年才算。圖上有賺超過一倍的，就改用倍數刻度，一樣的距離是一樣的倍數。</li>
+        <li>每年平均：整段賺賠換算成每年一樣多，滿兩年才算。圖上有賺超過一倍的，就改用倍數刻度，一樣的距離是一樣的倍數。</li>
         <li>QQQ 那句 83%：2000/1 到 2021/12 含息算的最大跌幅，那時候還沒有 VT 和 VIG，所以表從 2008 年開始。</li>
         <li>這裡不會送出任何真的單。</li>
       </ul>
@@ -118,7 +118,7 @@ import { full } from "../full.js";
 import { useWide } from "../media.js";
 import { byDrop, calmest } from "../us.js";
 
-const SIDE = { buy: "買", sell: "賣", dividend: "股息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", VIG: "股息成長" };
+const SIDE = { buy: "買", sell: "賣", dividend: "配息" }, WHAT = { VT: "全球", SPY: "美國", QQQ: "科技", VIG: "股息成長" };
 const PAGE = new Set(["VT", "SPY", "QQQ"]); // 有個股頁的才連過去
 const INK = { vt: "var(--c1)", spy: "var(--c0)", qqq: "var(--c5)", vig: "var(--c8)", vt_qqq: "var(--c2)", spy_qqq: "var(--c3)", spy_qqq_half: "var(--c7)", vig_qqq: "var(--c4)", rule: "var(--c6)" };
 const d = ref(null), loading = ref(true), error = ref(""), look = ref(""), more = ref(3), wide = useWide();

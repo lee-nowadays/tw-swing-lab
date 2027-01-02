@@ -42,11 +42,11 @@
             <span class="muted small num">{{ sharesText(mine.shares) }}・均價 {{ mine.cost == null ? "還沒填" : `US$${N(mine.cost, 2)}` }}</span>
           </RouterLink>
           <div class="card state">
-            <p class="sline"><strong>{{ trend.word }}</strong>・<span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
+            <p class="sline"><strong>{{ trend.word }}</strong><span v-if="trend.bits.length">・</span><span v-for="(x, i) in trend.bits" :key="x" class="bit">{{ x }}{{ i < trend.bits.length - 1 ? "・" : "" }}</span></p>
             <p v-if="leverText(D.lev)" class="muted small">{{ leverText(D.lev) }}</p>
             <p v-if="D.adr" class="muted small">{{ adrText(D.adr) }}。</p>
             <p v-if="nextText(D.soon?.next)" class="muted small">{{ nextText(D.soon.next) }}，美國日期。</p>
-            <div v-if="M" class="rets" role="list" aria-label="報酬，含股息">
+            <div v-if="M" class="rets" role="list" aria-label="報酬，含配息">
               <div v-for="r in rets" :key="r[0]" class="ret" role="listitem"><span class="muted">{{ r[0] }}</span><b class="num" :class="cls(r[1])">{{ retText(r[1]) }}</b></div>
             </div>
             <p v-else class="warn small">這檔只有走勢圖，沒有其他數字</p>
@@ -54,8 +54,8 @@
         </div>
 
         <div class="card">
-          <div class="chead"><h3>股價（不含股息）</h3>
-            <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "20、50 日線和成交值" }}</NButton></div>
+          <div class="chead"><h3>股價（不含配息）</h3>
+            <NButton size="small" secondary @click="lines = !lines"><Icon :name="lines ? 'chart' : 'plus'" /> {{ lines ? "只看 200 日線" : "更多均線" }}</NButton></div>
           <Legend :items="legend" />
           <LineBars :dates="dates" :height="chartH" :series="chart" :tfmt="(v) => N(v, 2)" />
           <LineBars v-if="lines" :dates="dates" :height="100" zero :series="[{ n: '成交值（億美元）', type: 'bar', c: 'var(--muted)', v: col('to') }]" :tfmt="(v) => N(v, 2)" />
@@ -80,16 +80,16 @@
           <summary>看更多數字：{{ isEtf ? "均線、波動、同一類 ETF" : "均線、波動、同類股" }}</summary>
           <div v-if="M" class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(M.d50)">{{ pctOr(M.d50) }}</div><div class="d">200 日線 <span :class="cls(M.d200)">{{ pctOr(M.d200) }}</span>・20 日線 <span :class="cls(M.d20)">{{ pctOr(M.d20) }}</span></div></div>
-            <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs, D.adr_like) }}</div></div>
+            <div v-if="!isEtf" class="tile"><div class="k">近半年強弱（RS）</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ usRsText(M.rs, D.adr_like) }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ usBetaText(M.beta, M.corr) }}</div></div>
             <div v-if="D.soon?.short" class="tile"><div class="k">放空餘額</div><div class="v">{{ D.soon.short.pct == null ? "—" : `${N(D.soon.short.pct, 1)}%` }}</div><div class="d">{{ shortText(D.soon.short) }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億美元</div><div v-if="M.vr != null" class="d">{{ md(D.date) }} 是平常的 {{ N(M.vr, 1) }} 倍</div></div>
           </div>
           <section v-if="full.on && D.id !== 'SPY' && hasRel" class="sec"><h3>相對標普 500</h3>
-            <p class="why">股價除以 SPY（兩邊都不含股息），圖的第一天＝100。往上代表比大盤強。</p>
+            <p class="why">股價除以 SPY（兩邊都不含配息），圖的第一天＝100。往上代表比大盤強。</p>
             <LineBars :dates="dates" :height="180" :refs="[100]" :series="[{ n: '相對標普 500', c: 'var(--c1)', v: col('rel') }]" /></section>
           <section v-if="D.peers.length > 1" class="sec"><h3>{{ isEtf ? "同一類 ETF" : "同類股" }}：{{ D.ind }}</h3>
-            <p class="why">日均成交最大的 30 檔，這一檔標底色。<RouterLink :to="{ path: '/us/screen', query: { ind: D.ind } }">在選股表看全部</RouterLink></p>
+            <p class="why">成交最多的 30 檔，有底色的是這一檔。<RouterLink :to="{ path: '/us/screen', query: { ind: D.ind } }">在選股表看全部</RouterLink></p>
             <SortTable :cols="peerCols" :rows="D.peers" :sort="3" :row-key="(r) => r.id" :row-class="(r) => (r.id === D.id ? 'me' : '')" :limit="peerLimit" /></section>
           <Terms :keys="['Beta', 'RS', '200 日線']" v-if="!isEtf" />
           <Terms v-else :keys="['Beta', '200 日線']" />
@@ -164,7 +164,7 @@ vwatch(id, () => { load(); loadSide(); });
 onMounted(() => { load(); loadWatch().catch(() => {}); loadSide(); });
 
 const watched = computed(() => watch.ids.includes(id.value));
-const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選沒存成功：${e.message}`));
+const toggle = () => toggleWatch(id.value).catch((e) => message.error(`自選存檔失敗：${e.message}`));
 
 const M = computed(() => D.value.metrics), isEtf = computed(() => D.value.etf);
 const last = computed(() => D.value.bars.at(-1)), dates = computed(() => D.value.bars.map((b) => b.d));
@@ -188,14 +188,14 @@ const chart = computed(() => [{ n: "收盤", c: "var(--text)", v: col("c"), sw: 
 const pc = (k, h, d = 1) => ({ h, g: (r) => r[k], f: (v) => S(v, d), c: cls });
 const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
-  { h: "收盤\nUS$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日 %"), { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日 %"), pc("r250", "一年 %"),
-  { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, pc("ry", "季營收年增 %"), { h: "本益比", g: (r) => r.pe, f: peCell },
+  { h: "收盤\nUS$", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r20", "20 日\n漲跌 %"), { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) }, pc("r60", "60 日\n漲跌 %"), pc("r250", "一年\n漲跌 %"),
+  { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) }, { h: "離一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) }, pc("ry", "季營收年增 %"), { h: "本益比", g: (r) => r.pe, f: peCell },
 ];
 const peerLimit = computed(() => { const me = D.value.peers.find((r) => r.id === D.value.id); return me ? Math.max(12, D.value.peers.filter((r) => (r.to ?? 0) >= (me.to ?? 0)).length) : 12; });
 const watchRows = computed(() => (scr.value ? hereIds().map((x) => scr.value.byId.get(x)).filter(Boolean) : []));
 const watchCols = [
-  { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.id} 移出自選`, click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
-  peerCols[0], peerCols[1], pc("r1", "1 日 %", 2), ...peerCols.slice(2),
+  { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.id} 移出自選`, click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選存檔失敗：${e.message}`)) },
+  peerCols[0], peerCols[1], pc("r1", "1 日\n漲跌 %", 2), ...peerCols.slice(2),
 ];
 </script>
 

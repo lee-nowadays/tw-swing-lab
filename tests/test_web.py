@@ -211,7 +211,7 @@ def test_no_alerts_for_real_money_etfs(client, engine):
     h = {"X-Api-Key": "secret"}
     today = client.get("/api/today", headers=h).json()
     rule = today["etf_rule"]
-    assert rule["title"] == "ETF 換檔規則現在的狀態" and rule["note"] == "這是規則的狀態，不是對你真錢的建議。"
+    assert rule["title"] == "ETF 切換規則現在的狀態" and rule["note"] == "這是規則的狀態，不是對你真錢的建議。"
     assert "買" not in rule["line"] and "賣" not in rule["line"] and "換成" not in rule["line"]
     ids = [client.post("/api/holdings", headers=h, json={"stock_id": sid, "shares": 1000}).json()["id"]
            for sid in ("0050", "00631L")]

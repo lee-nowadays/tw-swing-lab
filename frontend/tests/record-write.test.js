@@ -72,7 +72,7 @@ test("照券商改，復原就改回原本的股數、均價、日期", async ()
   assert.deepEqual([srv.holdings[0].shares, srv.holdings[0].cost, srv.holdings[0].bought_on], [3000, 36.5, "2025-03-10"]);
 });
 
-test("打到一半的字：各收各的；照券商改沒動過的欄位跟著持倉換；換一種事數字帶過去", () => {
+test("打到一半的字：各收各的；照券商改沒動過的欄位跟著持股換；換一種事數字帶過去", () => {
   const h = { id: 1, stock_id: "0056", shares: 3000, cost: 36.5, bought_on: "2025-03-10" };
   const m = F.draft("match", h, h);
   assert.equal(F.filled(m), false); // 只是帶進來的不算打到一半

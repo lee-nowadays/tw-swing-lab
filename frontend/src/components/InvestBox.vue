@@ -3,7 +3,7 @@
   <div class="card invest" :class="{ dim: stale }">
     <div class="amt">
       <!-- 邊打邊算；全形、逗號認得，5萬會說看不懂（以前變成 5） -->
-      <NumField v-model="budget" label="試算：投入多少錢，照規則會買到什麼" unit="元" int placeholder="例如 50000" />
+      <NumField v-model="budget" label="試算：這筆錢照規則可以買幾股" unit="元" int placeholder="例如 50000" />
       <div class="quick">
         <NButton v-for="x in [10000, 30000, 50000, 100000]" :key="x" secondary @click="budget = x">{{ x / 10000 }} 萬</NButton>
       </div>
@@ -21,15 +21,15 @@
           <!-- 12/23 審查：全部投入的選項是 100% 正二，兩倍槓桿的話要放在這裡，不是只在名詞解析 -->
           <p v-if="levShare(g) > 0" class="lev small">{{ levText(g) }}</p>
           <details v-if="g.lines.some((l) => l.shares > 0 && l.price > 0)" class="how small">
-            <summary>下單時怎麼填（張和零股要分開下）</summary>
+            <summary>下單時怎麼填（整股和零股要分開下）</summary>
             <ol><li v-for="(t, i) in steps(g)" :key="i">{{ t }}</li></ol>
           </details>
         </div>
       </div>
       <details v-if="full.on && cards.some((c) => c.cagr != null)" class="bt">
-        <summary>三種配法過去的表現（回測）</summary>
+        <summary>三種買法過去的表現（回測）</summary>
         <table class="bttbl">
-          <thead><tr><th>配法</th><th>每年平均</th><th>最慘一次會少</th></tr></thead>
+          <thead><tr><th>買法</th><th>每年平均</th><th>最慘一次會少</th></tr></thead>
           <tbody>
             <tr v-for="c in cards" :key="c.key"><td>{{ c.name }}</td>
               <td class="num">{{ c.cagr == null ? "—" : `${(c.cagr * 100).toFixed(0)}%` }}</td>
@@ -40,7 +40,7 @@
       </details>
     </template>
     <p v-if="noPrice" class="warn small">還沒讀到收盤價，先不算。</p>
-    <p v-if="!target && budget > 0" class="warn small">讀不到 ETF 換檔規則現在的狀態，先只算一直拿 0050。</p>
+    <p v-if="!target && budget > 0" class="warn small">讀不到 ETF 切換規則現在的狀態，先只算一直抱 0050。</p>
     <p v-if="groups.length" class="muted small note">{{ stale ? "資料還沒更新到最新收盤，" : "" }}{{ INVEST_NOTE }}</p>
   </div>
 </template>
@@ -85,7 +85,7 @@ function levShare(g) {
 }
 function levText(g) {
   const w = levShare(g);
-  const head = w > 0.95 ? "這個配法全部是 00631L（兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（兩倍槓桿）`;
+  const head = w > 0.95 ? "這種買法全部是 00631L（兩倍槓桿）" : `其中約 ${Math.round(w * 10)} 成是 00631L（兩倍槓桿）`;
   return `${head}：大盤一天跌 10%，它大約跌 20%；大盤上下震盪沒有方向時，它還會慢慢虧。${w > 0.95 ? "回測裡最慘從高點跌掉四成以上。" : ""}`;
 }
 const steps = (g) => g.lines.filter((l) => l.shares > 0 && l.price > 0)
@@ -93,8 +93,8 @@ const steps = (g) => g.lines.filter((l) => l.shares > 0 && l.price > 0)
 const sameText = computed(() => {
   const ids = groups.value[0]?.lines.map((l) => l.id).join("、");
   return props.target === "0050"
-    ? `ETF 換檔規則現在是保守狀態（拿 0050），所以三種配法這次都是買 ${ids}。`
-    : `三種配法這次買的都一樣：${ids}。`;
+    ? `ETF 切換規則現在是保守狀態（抱 0050），所以三種買法這次都是買 ${ids}。`
+    : `三種買法這次買的都一樣：${ids}。`;
 });
 </script>
 

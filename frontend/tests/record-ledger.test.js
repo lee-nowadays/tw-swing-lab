@@ -68,7 +68,7 @@ test("改一筆、刪一筆；刪到沒有股數不行；分割那天之前有�
   assert.equal(sharesOn(h, [], "2020-01-01"), 3000);
 });
 
-test("「買了」填成交價，手續費算進均價；賣掉的賺賠和持倉頁「扣費後賺賠」一樣；美股不估", () => {
+test("「買了」填成交價，手續費算進均價；賣掉的賺賠和持股頁「扣費用後賺賠」一樣；美股不估", () => {
   const { h: n } = after({ h: null }, { kind: "buy", stock_id: "2330", shares: 1000, price: 50, date: "2026-12-25" }, opt);
   assert.equal(n.cost, 50.042); // 50,000 的 6 折手續費 42 元
   assert.equal(after({ h: null }, { kind: "buy", stock_id: "KO", shares: 10, price: 50, date: "2026-12-25" }, opt).h.cost, 50);

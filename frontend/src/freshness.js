@@ -23,7 +23,7 @@ export function staleText(f) {
   const got = f.datasets?.prices?.date;
   if (!got) return f.expected ? `還沒有收盤資料，應該已有 ${md(f.expected)} 的收盤資料。` : "";
   if (!(f.stale || (f.expected && got < f.expected))) return "";
-  return `資料停在 ${md(got)}，應該已有 ${md(f.expected)} 的收盤資料。每天的更新可能沒跑完，晚上 8 點以後再打開看看。`;
+  return `資料還是 ${md(got)} 的，${md(f.expected)} 的還沒更新。每天的更新可能還沒做完，晚上 8 點以後再打開看看。`;
 }
 
 // 有哪幾天的資料還沒收齊（來源失敗或家數太少）
@@ -54,13 +54,13 @@ export function accumText(have, need) {
 // 某一頁自己的資料日（例如選股表）比應該要有的那天舊：一句話；沒過期回傳空字串
 export function staleLine(date, expected, what = "這頁的資料") {
   if (!date || !expected || String(date).slice(0, 10) >= String(expected).slice(0, 10)) return "";
-  return `${what}停在 ${md(String(date))}，最新應該是 ${md(String(expected))}，還沒更新到。`;
+  return `${what}還是 ${md(String(date))} 的，${md(String(expected))} 的還沒更新。`;
 }
 
 // 選股表「1 日 %」那一欄的標題：股價已經有比它新的一天，就寫它是哪一天的
 export function pctHead(date, f) {
   const now = [f?.expected, f?.datasets?.prices?.date].filter(Boolean).map((d) => String(d).slice(0, 10)).sort().at(-1);
-  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))} %` : "1 日 %";
+  return date && now && String(date).slice(0, 10) < now ? `${md(String(date))}\n漲跌 %` : "1 日\n漲跌 %";
 }
 // 三大法人比這份資料（date）慢：外資、投信的 5 日和連買天數只算到比較早那天，要說；沒有慢回傳空字串
 export function instLag(f, date) {

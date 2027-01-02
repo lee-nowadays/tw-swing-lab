@@ -33,8 +33,8 @@ test("照券商改：沒動的那格用網站上最新的，不是畫面上舊�
   await sell.matchTo({ ...was, shares: 2500 }, { shares: 3500, cost: 120.25 });
   assert.deepEqual(now(), [3500, 120.25]);
   seed({ fail: /^PUT/ });
-  await assert.rejects(sell.matchTo({ ...was, shares: 2500 }, { shares: 9, cost: 1 }), /後端沒回應/);
+  await assert.rejects(sell.matchTo({ ...was, shares: 2500 }, { shares: 9, cost: 1 }), /網站沒回應/);
   reset(); srv.holdings = [];
-  await assert.rejects(sell.matchTo(was, { shares: 9, cost: 1 }), /已經不在持倉/);
+  await assert.rejects(sell.matchTo(was, { shares: 9, cost: 1 }), /已經不在你的持股裡/);
   assert.deepEqual(wrote(), []);
 });

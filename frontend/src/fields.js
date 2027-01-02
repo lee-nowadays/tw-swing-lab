@@ -8,7 +8,7 @@ export const cleanNumber = (s) => String(s ?? "").normalize("NFKC").replace(/NT\
 export function numberProblem(text, { int = false, min = 0, max } = {}) {
   const s = String(text ?? "").trim();
   if (!s) return "";
-  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return "看不懂";
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return "格式不對";
   const n = Number(s);
   if (int && !Number.isInteger(n)) return "要整數";
   if (n < min) return min > 0 ? `最少 ${min}` : "不能是負的";

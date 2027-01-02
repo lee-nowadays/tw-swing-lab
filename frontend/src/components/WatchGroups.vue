@@ -11,8 +11,8 @@
       <NTab v-for="(l, i) in watch.lists" :key="l.name" :name="i">{{ l.name }}<span class="cnt">{{ hereIds(l.ids).length }}</span></NTab>
     </NTabs>
     <div class="ops">
-      <span class="muted">☆ 會加到這一組</span>
-      <NButton text type="primary" size="small" @click="openEdit('add')">＋ 新的一組</NButton>
+      <span class="muted">按 ☆ 加到這一組</span>
+      <NButton text type="primary" size="small" @click="openEdit('add')">＋ 新增一組</NButton>
       <NButton text size="small" @click="openEdit('rename')">改名</NButton>
       <NPopconfirm v-if="watch.lists.length > 1" style="max-width: min(280px, calc(100vw - 32px))" positive-text="刪掉" negative-text="取消" @positive-click="run(() => removeList(watch.cur))">
         <template #trigger><NButton text size="small" class="delgrp">刪掉這組</NButton></template>
@@ -41,7 +41,7 @@ const err = ref("");
 const editing = ref("");
 const name = ref("");
 const nameEl = ref(null);
-const run = async (fn) => { err.value = ""; try { await fn(); } catch (e) { err.value = `沒存成功：${e.message}`; } };
+const run = async (fn) => { err.value = ""; try { await fn(); } catch (e) { err.value = `存檔失敗：${e.message}`; } };
 async function openEdit(kind) {
   editing.value = kind;
   name.value = kind === "rename" ? watch.name : "";

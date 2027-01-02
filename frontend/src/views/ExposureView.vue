@@ -4,7 +4,7 @@
   <div v-else-if="error" class="card error">{{ error }} <NButton size="small" @click="load">再試一次</NButton></div>
   <div v-else class="mk" :class="{ 'show-why': explain.on }">
     <header class="head">
-      <h1 class="hide">部位分析</h1>
+      <h1 class="hide">持股分析</h1>
       <template v-if="here.length">
         <p v-if="closeText" class="muted">{{ closeText }}</p>
         <NButton v-if="full.on" text type="primary" class="whybtn" @click="explain.on = !explain.on">{{ explain.on ? "收起" : "看更多數字" }}</NButton>
@@ -12,7 +12,7 @@
     </header>
     <StaleNote v-if="tw.length && !market.us" :date="scr?.date" what="選股資料" />
 
-    <div v-if="!here.length" class="card">還沒有{{ market.us ? "美股" : "台股" }}持倉。<RouterLink to="/holdings">登記 →</RouterLink></div>
+    <div v-if="!here.length" class="card">還沒有{{ market.us ? "美股" : "台股" }}持股。<RouterLink to="/holdings">登記 →</RouterLink></div>
 
     <UsExposure v-else-if="market.us" :list="here" :scr="usScr" :compact="phone && !explain.on" />
 
@@ -198,7 +198,7 @@ const flags = computed(() => {
   for (const x of tw.value) {
     const nm = `${x.id} ${x.n || ""}`.trim();
     // ETF 本身就是一籃子股票，占得多不算押在一檔上
-    if (x.w >= 30 && !isEtf(x)) out.push(`${nm} 占台股部位 ${N(x.w, 0)}%，一檔的漲跌就會左右整體。`);
+    if (x.w >= 30 && !isEtf(x)) out.push(`${nm} 占台股 ${N(x.w, 0)}%，一檔的漲跌就會左右整體。`);
     if (x.d50 != null && x.d50 < 0 && x.d200 != null && x.d200 < 0) out.push(`${nm} 跌破 50 日和 200 日線，趨勢轉弱。`);
     // ETF 的法人買賣超多半是造市、申購贖回，不是看壞
     if (!isEtf(x) && x.fs <= -5) out.push(`${nm} 外資連續賣超 ${-x.fs} 天。`);
@@ -221,9 +221,9 @@ const allCols = [
   { h: "產業", l: true, s: true, more: true, g: (r) => r.ind, f: (v) => v || "—" },
   { h: "Beta", more: true, g: (r) => r.beta, f: (v) => N(v, 2) },
   { h: "波動 %", more: true, g: (r) => r.vol, f: (v) => N(v, 0) },
-  { h: "20 日 %", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
-  { h: "距 50 日線 %", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
-  { h: "距一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
+  { h: "20 日\n漲跌 %", more: true, g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
+  { h: "離 50 日線 %", more: true, g: (r) => r.d50, f: (v) => S(v, 1), c: cls },
+  { h: "離一年高點", more: true, g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
   { h: "RS", more: true, g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "外資 5 日", more: true, g: (r) => r.f5, f: (v) => S(v, 2), c: cls },
   { h: "營收年增 %", more: true, g: (r) => r.ry, f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)), c: cls },

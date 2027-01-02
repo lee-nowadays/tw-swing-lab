@@ -133,10 +133,10 @@ def qqq_family_rule_line(sid: str, on: bool | None, dist: float | None) -> str:
     if st["state"] is None:
         return f"QQQ 200 日線{st['line']}"
     if sid == "QQQ":
-        do = "規則的做法是拿 QQQ" if on else "規則的做法是不拿 QQQ、放現金"
+        do = "規則的做法是抱 QQQ" if on else "規則的做法是不抱 QQQ、放現金"
         return f"QQQ 200 日線{st['line'][:-1]}，{do}。"
     why = "（QLD 波動度版是另一個模擬實驗）" if sid == "QLD" else "（TQQQ 波動度版已移除）" if sid == "TQQQ" else ""
-    return f"QQQ 200 日線{st['line'][:-1]}。這條規則拿的是 QQQ，不是 {sid}{why}。"
+    return f"QQQ 200 日線{st['line'][:-1]}。這條規則抱的是 QQQ，不是 {sid}{why}。"
 
 
 def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: list[str], close: float | None,
@@ -218,12 +218,12 @@ def etf_rule_state(target: str | None, data_date: str | None) -> dict:
     """「ETF 換檔規則現在的狀態」資訊卡：只寫規則在什麼狀態、規則的做法是拿哪一檔、資料日期，
     加「這是規則的狀態，不是對你真錢的建議」。不寫買、賣、換、股數、比例。"""
     if target == "00631L":
-        state, line = "積極", "規則目前是積極狀態（規則的做法是拿 00631L）。"
+        state, line = "積極", "規則目前是積極狀態（規則的做法是抱 00631L）。"
     elif target == "0050":
-        state, line = "保守", "規則目前是保守狀態（規則的做法是拿 0050）。"
+        state, line = "保守", "規則目前是保守狀態（規則的做法是抱 0050）。"
     else:
         state, line = None, "規則目前的狀態讀不到。"
-    return {"title": "ETF 換檔規則現在的狀態", "state": state, "line": line, "date": data_date,
+    return {"title": "ETF 切換規則現在的狀態", "state": state, "line": line, "date": data_date,
             "note": RULE_NOT_ADVICE}
 
 

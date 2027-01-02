@@ -54,12 +54,12 @@ export function sayCard({ onNew = () => {}, onWrote = () => {}, armMs = 1000 } =
     let r = null;
     try { r = await dropIt(id); } catch { /* 下面說不確定 */ }
     if (mine !== asked || job.value?.id !== id) return;
-    close(!r ? "這一份已經不在等了，看一下持倉和資產頁有沒有寫到。" : Date.now() > until ? "剛剛那一份過了時間，沒有寫。要記就再說一次。" : "");
+    close(!r ? "這一筆已經過期或處理過了，看一下持股和資產頁有沒有寫到。" : Date.now() > until ? "剛剛那一筆過期了，沒有寫。要記就再說一次。" : "");
     if (r?.saved) wrote(id, back);
   }
   // 下一份已經來了，上一份到底寫了沒
   async function settle({ id, undo: back }) {
-    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `第 ${id} 筆不確定有沒有寫到，看一下持倉和資產頁。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
+    try { await writeIt(id); } catch (e) { return refused(e) ? "" : `第 ${id} 筆不確定有沒有寫到，看一下持股和資產頁。`; } // 沒寫的，新的那一份自己會說「前一份還沒按，不會寫」
     said(id);
     onWrote();
     return back ? "復原好了。" : `寫好了，是第 ${id} 筆。`;

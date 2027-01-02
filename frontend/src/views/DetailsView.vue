@@ -6,7 +6,7 @@
   <div v-else class="stack" :class="{ 'stock-first': fromStock }">
     <!-- 打開先看到規則和一直拿 0050 的數字；點一組，走勢在那一列下面打開（以前出現在畫面外，像沒反應） -->
     <section v-if="!market.us && ports.length" class="ports">
-      <h2>規則和一直拿 0050 比</h2>
+      <h2>規則和一直抱 0050 比</h2>
       <div class="card list">
         <div class="legend"><span></span><span class="r">每年平均<br />2015–21／2022 後</span><span class="r">最慘跌幅</span></div>
         <template v-for="p in ports" :key="p.id">
@@ -101,7 +101,7 @@
           <summary>這些數字和標籤怎麼看</summary>
           <p class="muted">「規則今天的部位」是 {{ us.date || "—" }} 美股收盤後規則的狀態。QLD、TQQQ 上市前的數字是推算的。</p>
           <p class="muted">每年平均：左邊是 2000 到 2021 年拿來找規則的那段，右邊是 2022 年以後拿來驗證的那段。報酬越高，最慘跌幅通常也越大。</p>
-          <p class="muted">規則＝網站每天照算的，不是對你真錢的建議；模擬實驗＝還在觀察，期滿檢查過才談；基準＝一直拿著不動，拿來比；移除＝不再使用，數字留著對照。波動度版＝市場晃得越厲害，就放越少錢。</p>
+          <p class="muted">規則＝網站每天照算的，不是對你真錢的建議；模擬實驗＝還在觀察，期滿檢查過才談；基準＝一直抱著不動，拿來比；移除＝不再使用，數字留著對照。波動度版＝市場晃得越厲害，就放越少錢。</p>
         </details>
         <div v-if="usSeries.length" class="card">
           <div class="muted">QQQ（藍）與 200 日線（琥珀）</div>
@@ -128,7 +128,7 @@
       </div>
       <details class="card biases"><summary>這些數字和標籤怎麼看</summary>
         <p class="muted">每年平均：左邊是拿來找規則的那段過去，右邊是 2022 年以後、拿來驗證的那段。最上面那張表 2022 後的數字是從 2015 年一路跑下來的，這張是 2022 年起用新資金重跑，所以同一個型態兩邊不一樣。</p>
-        <p class="muted">{{ src.portfolios }}標籤：長期＝一直拿著、不看訊號；量化＝照規則買賣。規則＝網站每天照算，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，期滿過前瞻檢查才談真錢；基準＝只拿來比；移除＝每天不算。</p>
+        <p class="muted">{{ src.portfolios }}標籤：長期＝一直抱著、不看訊號；量化＝照規則買賣。規則＝網站每天照算，不是對你真錢的建議；模擬實驗＝模擬帳戶每天照跑，期滿過前瞻檢查才談真錢；基準＝只拿來比；移除＝每天不算。</p>
         <template v-for="(p, k) in shownPatterns" :key="k"><p v-if="(p.status_reasons || []).length" class="muted">{{ p.name }}：{{ p.status_reasons.join("；") }}。</p></template>
         <p v-if="removedNames.length" class="muted">已移除（每天不算）：{{ removedNames.join("、") }}。</p>
       </details>

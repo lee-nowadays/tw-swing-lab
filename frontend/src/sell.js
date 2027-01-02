@@ -18,7 +18,7 @@ export async function sendOnce(send, check) {
     return got;
   }
 }
-export const failText = (e, head = "沒存成功") => (e.unsure ? e.message : `${head}：${e.message}`);
+export const failText = (e, head = "存檔失敗") => (e.unsure ? e.message : `${head}：${e.message}`);
 // 一定要最新的：網址每次不同，api.js 和 service worker 才不會拿上次存的那份來回
 export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
 
@@ -26,7 +26,7 @@ export const readNow = (path) => api.get(`${path}?t=${Date.now()}`);
 export const buyProblem = (entry, text = "成交價要填") => (entry.price == null ? text : "");
 
 const rowOf = async (id) => (await readNow("/holdings")).find((h) => h.id === id);
-const GONE = "這一檔已經不在持倉了";
+const GONE = "這一檔已經不在你的持股裡了";
 const entriesPath = (id) => `/holdings/${id}/entries`;
 
 // 登記新的一檔。先看最新的清單：別的分頁、別台可能剛登記過，已經有就回 { taken } 不存，不要變兩列。存好回 { id }
@@ -121,10 +121,10 @@ export async function undoSale(t) {
   const r = await sendOnce(() => api.del(`/trades/${t.id}`), async () =>
     !(await readNow("/trades")).some((x) => x.id === t.id) && { lost: true });
   const done = { pnl: t.pnl, market: t.market === "us" ? "us" : "tw" };
-  if (r.lost) return { text: "刪好了，股數看持倉。", ...done }; // 沒收到回應，不知道放回幾股
+  if (r.lost) return { text: "刪好了，股數看持股頁。", ...done }; // 沒收到回應，不知道放回幾股
   const restored = "pnl" in r; // 舊版網站只回 {ok}，不會放回持倉
   const back = r.restored ?? t.shares; // 賣出之後又對過帳的，股數以對帳為準
-  const text = restored ? (back ? `刪好了，${money(back)} 股放回持倉。` : "刪好了。之後改過股數，持倉不變。") : `刪好了。持倉沒有自動加回去，要的話按「記一筆」登記補回 ${money(t.shares)} 股。`;
+  const text = restored ? (back ? `刪好了，${money(back)} 股放回持股。` : "刪好了。之後改過股數，持股不變。") : `刪好了。持股沒有自動加回去，要的話按「記一筆」登記補回 ${money(t.shares)} 股。`;
   return { text, ...done };
 }
 

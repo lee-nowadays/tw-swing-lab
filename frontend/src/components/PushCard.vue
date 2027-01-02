@@ -3,7 +3,7 @@
   <div v-if="placement === 'top' ? showTop : true" class="card push" :class="placement">
     <div class="row">
       <div>
-        <strong>{{ placement === "bottom" && on ? `手機通知：${pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認"}` : "規則有變、記帳等你按的時候，手機通知我" }}</strong>
+        <strong>{{ placement === "bottom" && on ? `手機通知：${pushState.sure ? "這台裝置已開啟" : "這台裝置開過，還沒跟網站確認"}` : "規則有變、有紀錄要確認，手機通知我" }}</strong>
       </div>
       <span class="btns">
         <n-button v-if="can.ok && !on" type="primary" size="small" :loading="busy" @click="turnOn">開啟</n-button>
@@ -48,14 +48,14 @@ function dismiss() {
 async function turnOn() {
   busy.value = true; msg.value = "";
   try { await enable(); on.value = true; msg.value = "開好了，剛剛傳了一則試試看。"; }
-  catch (e) { msg.value = `沒開成：${e.message}`; }
+  catch (e) { msg.value = `開啟失敗：${e.message}`; }
   finally { busy.value = false; }
 }
 
 async function turnOff() {
   busy.value = true; msg.value = "";
   try { await disable(); on.value = false; msg.value = "這台裝置不再收到通知。"; }
-  catch (e) { msg.value = `沒關成：${e.message}`; }
+  catch (e) { msg.value = `關閉失敗：${e.message}`; }
   finally { busy.value = false; }
 }
 </script>

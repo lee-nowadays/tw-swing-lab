@@ -21,11 +21,11 @@ async function visit(stored, answer) {
 const loggedOut = (path) => get(path);
 const STORED = { "api:/holdings": "[]", "api:/trades": "[]", settings: "{}", capital: "1", capital_us: "1", stage4: "1", core_swap: "{}", show_why: "1", push_hidden: "1" };
 
-test("登出後的密碼頁：持倉、設定、離線存檔都清掉，其他小偏好留著", async () => {
+test("登出後的密碼頁：持股、設定、離線存檔都清掉，其他小偏好留著", async () => {
   assert.deepEqual(await visit(STORED, loggedOut), { left: ["push_hidden", "show_why"], caches: [] });
 });
 
-test("有還沒存上網站的設定：設定留著，下次登入再存；持倉還是清掉", async () => {
+test("有還沒存上網站的設定：設定留著，下次登入再存；持股還是清掉", async () => {
   const r = await visit({ ...STORED, settings_unsaved: '["capital"]' }, loggedOut);
   assert.ok(r.left.includes("settings") && r.left.includes("settings_unsaved") && r.left.includes("capital"));
   assert.ok(!r.left.some((k) => k.startsWith("api:")));

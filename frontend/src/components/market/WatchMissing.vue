@@ -15,7 +15,7 @@ import { missingIds } from "./missing.js";
 const props = defineProps({ byId: Map });
 const message = useMessage();
 const ids = computed(() => missingIds(hereIds(), props.byId));
-const drop = (id) => toggleWatch(id).catch((e) => message.error(`自選沒存成功：${e.message}`));
+const drop = (id) => toggleWatch(id).catch((e) => message.error(`自選存檔失敗：${e.message}`));
 </script>
 
 <style scoped>

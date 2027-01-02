@@ -24,11 +24,11 @@ function fakeApi(fn) {
 globalThis.localStorage ||= { getItem: () => null, setItem() {} };
 const { failText, recordSale, sendOnce } = await import("../src/sell.js"); // 會讀 localStorage，要等上面那行
 
-test("數字欄：逗號、全形、空白、NT$、元、股先拿掉；5張、3萬留著讓欄位說看不懂", () => {
+test("數字欄：逗號、全形、空白、NT$、元、股先拿掉；5張、3萬留著讓欄位說格式不對", () => {
   for (const [a, b] of [["12,340", "12340"], ["１２３４０", "12340"], ["1，234.5", "1234.5"], ["NT$45.67", "45.67"], ["1 234 股", "1234"], ["50,000元", "50000"], ["US$ 1.5", "1.5"], ["36.", "36."]]) assert.equal(cleanNumber(a), b, a);
   assert.equal(cleanNumber("5張"), "5張");
-  assert.equal(numberProblem("5張", { int: true }), "看不懂");
-  assert.equal(numberProblem("1e5"), "看不懂");
+  assert.equal(numberProblem("5張", { int: true }), "格式不對");
+  assert.equal(numberProblem("1e5"), "格式不對");
   assert.equal(numberProblem("-5", { int: true, min: 1 }), "最少 1");
   assert.equal(numberProblem("0", { int: true, min: 1 }), "最少 1");
   assert.equal(numberProblem("1.5", { int: true, min: 1 }), "要整數");
@@ -64,7 +64,7 @@ test("resolveStock：代號不分大小寫和全形、名稱要完全一樣，�
   for (const t of ["0O56", "台積電", "元大高", "233", "12345678", "ABCDEF"]) assert.equal(codeLike(t), "", t);
 });
 
-test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到照說；重讀也失敗就說不確定，不說沒存成功", async () => {
+test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到照說；重讀也失敗就說不確定，不說存檔失敗", async () => {
   let shares = 1000;
   const trades = [];
   const sell = { holdingId: 1, stockId: "0056", shares: 300, price: 36, soldOn: "2026-12-16", known: new Set([1]) };
@@ -84,18 +84,18 @@ test("存了但回應丟掉：重讀看得出來就算存好；真的沒存到�
   await assert.rejects(sendOnce(async () => { throw Object.assign(new Error("最多只有 500 股"), { status: 422 }); }, () => assert.fail("不用重讀")), /最多只有 500 股/);
   lost = false; // 這次真的沒存到
   const e1 = await recordSale({ ...sell, known: new Set([1, 9]) }).catch((e) => e);
-  assert.equal(failText(e1), "沒存成功：網站後端沒回應，等一下再試");
+  assert.equal(failText(e1), "存檔失敗：網站沒回應，等一下再試");
   down = true;
   const e2 = await recordSale({ ...sell, known: new Set([1, 9]) }).catch((e) => e);
   assert.match(failText(e2), /不確定有沒有存到/);
-  assert.doesNotMatch(failText(e2), /沒存成功/);
+  assert.doesNotMatch(failText(e2), /存檔失敗/);
   assert.equal(await sendOnce(async () => "好", () => assert.fail("成功就不用重讀")), "好");
 });
 
-test("持倉總額：沒填均價的要說；全部缺價不寫 NT$ 0；現價日期分台股美股；到停損價只說到了", () => {
+test("持股總額：沒填均價的要說；全部缺價不寫 NT$ 0；現價日期分台股美股；到停損價只說到了", () => {
   const rows = [{ stock_id: "2317", shares: 1000, cost: null, close: 212, close_date: "2026-12-16" }, { stock_id: "0056", shares: 10, cost: 36, close: null, name: "元大高股息" },
     { stock_id: "2330", shares: 10, cost: 1000, close: 2000, close_date: "2026-12-16" }, { stock_id: "QQQ", market: "us", shares: 1, cost: 1, close: 2, close_date: "2026-12-23" }];
-  assert.equal(gapsText(totals(rows).tw), "（0056 缺價未計；2317 沒填均價，賺賠沒算）");
+  assert.equal(gapsText(totals(rows).tw), "（0056 沒有股價，沒算進去；2317 沒填均價，賺賠沒算）");
   assert.equal(gapsText(totals(rows).us), "");
   const y = new Date().getFullYear() === 2026 ? "" : "2026/";
   assert.equal(closeDays(rows), `台股 ${y}12/16、美股 ${y}12/23`);
@@ -107,7 +107,7 @@ test("持倉總額：沒填均價的要說；全部缺價不寫 NT$ 0；現價�
   for (const h of [{ close: 36.1, stop: 36 }, { close: null, stop: 36 }, { close: 1, stop: null }]) assert.equal(stopHit(h), false);
 });
 
-test("持倉頁的接線：存停損價用最新的股數、讀不到有再試一次、草稿放在元件外面、不用瀏覽器原生提示", () => {
+test("持股頁的接線：存停損價用最新的股數、讀不到有再試一次、草稿放在元件外面、不用瀏覽器原生提示", () => {
   const view = read("views/HoldingsView.vue"), writes = read("sell.js"), panel = read("components/holdings/StockPanel.vue"), flow = read("flow.js");
   const stop = writes.slice(writes.indexOf("export async function putStop"), writes.indexOf("export const delHolding"));
   assert.match(stop, /await rowOf\(id\)/); // 股數、均價照剛重讀的那一列

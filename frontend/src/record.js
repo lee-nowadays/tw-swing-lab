@@ -12,8 +12,8 @@ export const ASK = {
   sell: { name: "賣了", which: "賣了哪一檔？", shares: "賣了幾股", price: "成交價" },
   match: { name: "和券商數字不一樣", which: "哪一檔不一樣？", shares: "券商的股數", price: "券商的均價" },
   cash_dividend: { name: "領到配息", which: "哪一檔配的？", amount: "一共領到多少錢" },
-  have: { name: "登記持股", pick: "以前就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
-  stock_dividend: { name: "配股", pick: "配到股票", which: "哪一檔配的？", shares: "配到幾股" },
+  have: { name: "登記持股", pick: "原本就有的", which: "你有哪一檔？", shares: "現在有幾股", price: "均價（券商上有）" },
+  stock_dividend: { name: "配股", pick: "配股", which: "哪一檔配的？", shares: "配到幾股" },
   split: { name: "分割", which: "哪一檔分割？", shares: "分割後一共幾股" },
   transfer_in: { name: "轉入", pick: "從別家券商轉入", which: "轉入哪一檔？", shares: "轉入幾股", price: "均價" },
 };
@@ -103,7 +103,7 @@ export function records(rows, logs, trades) {
     const rest = trades.some((t) => t.stock_id === h.stock_id && !listed.has(t.id) && dayOf(t.bought_on) === dayOf(h.bought_on));
     const all = entries.length ? entries.filter((e) => e.kind !== "sell")
       : [{ id: 0, kind: "first", date: h.bought_on, shares: h.shares, price: h.cost, after_shares: h.shares, after_cost: h.cost }];
-    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "原本就有，賣剩" : KIND_NAME[e.kind] }));
+    return all.map((e) => ({ ...e, key: `${h.id}-${e.id}`, h, name: rest && ["first", "open"].includes(e.kind) ? "原本就有，剩下的" : KIND_NAME[e.kind] }));
   });
   const sales = trades.map((t) => ({ key: `t${t.id}`, id: t.id, kind: "sell", name: KIND_NAME.sell, date: t.sold_on, t, h: rows.find((h) => h.stock_id === t.stock_id) || t }));
   return [...list, ...sales].sort((a, b) => dayOf(b.date).localeCompare(dayOf(a.date)) || b.id - a.id);
@@ -119,7 +119,7 @@ export function lotRows(h, list, discount) {
   const rows = mine.map((x) => {
     if (lone) {
       const a = amounts(h, discount), cut = Number(x.shares) !== Number(h.shares);
-      return { x, name: cut ? "賣剩的" : x.kind === "buy" ? "" : x.name, day: day(x.date), shares: money(h.shares), price: x.price == null ? "—" : price(x.price), pnl: a.pnl, ret: a.ret };
+      return { x, name: cut ? "剩下的" : x.kind === "buy" ? "" : x.name, day: day(x.date), shares: money(h.shares), price: x.price == null ? "—" : price(x.price), pnl: a.pnl, ret: a.ret };
     }
     const later = rest.some((y) => BREAKS.includes(y.kind) && (["open", "first"].includes(x.kind) || dayOf(y.date) >= dayOf(x.date)));
     const price1 = x.price == null ? null : Number(x.price) + (x.kind === "buy" ? (Number(x.fee) || 0) / x.shares : 0);

@@ -104,7 +104,7 @@ export function etfOf(today) {
   const price = today?.core?.prices?.["0050"], peak = today?.core?.peak;
   return price > 0 && peak?.price > 0 ? { price, peak: Math.max(price, peak.price), limit: Math.floor(Math.max(price, peak.price) * (1 - FALL) + 1e-6) } : null;
 }
-const NO_ETF = "讀不到 0050 的價格，先不比"; // 只在資產頁說：今天頁自己會說資料讀不到，剛上線、後端還在睡時也不要多亮一個紅點
+const NO_ETF = "讀不到 0050 的價格，先不算"; // 只在資產頁說：今天頁自己會說資料讀不到，剛上線、後端還在睡時也不要多亮一個紅點
 const bustPrice = (w, etf) => { const b = bust(w); return b == null ? null : Math.ceil(etf.price * (1 - b)); };
 
 // 大到沒有意義的百分比（淨資產快歸零）不寫一長串
@@ -118,45 +118,45 @@ const over = (now, max) => now - max > 0.05, under = (now, min) => min - now > 0
 // set＝你自己改過的，有改就用你的。曝險上限、現金占比網站不訂，以前自己填過的才列
 export function lines(w, set, etf = null) {
   // 有股票沒算進去時不能說「有到標準」：少算一檔正二，會差很多
-  const s = set || {}, wait = !w.cashKnown ? "先填現金才能比" : w.needFx ? "讀不到美元匯率，先不比"
-    : w.lost.length ? `${w.lost.join("、")} 還沒有收盤價，先不比` : w.split.length ? `${w.split.join("、")} 的分割還沒登記，先不比` : "";
-  const debtWait = wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (w.assets > 0 ? "" : "還沒有資產可以比");
+  const s = set || {}, wait = !w.cashKnown ? "先填現金才能算" : w.needFx ? "讀不到美元匯率，先不算"
+    : w.lost.length ? `${w.lost.join("、")} 還沒有收盤價，先不算` : w.split.length ? `${w.split.join("、")} 的分割還沒登記，先不算` : "";
+  const debtWait = wait || (!w.loansKnown ? "先填信貸才能算（沒有就按「沒有」）" : "") || (w.assets > 0 ? "" : "還沒有資產可以算");
   const out = [], none = w.loansKnown && !w.owes; // 沒有信貸：這兩條都用不到，不列（自己訂過的才列）
   const add = (key, name, limit, now, waitText, bad, text, nowText) => {
     const mine = s[key] != null, state = waitText ? "wait" : bad ? "over" : "ok";
-    out.push({ key, name, limit, mine, state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒比：${waitText}` : "" });
+    out.push({ key, name, limit, mine, state, wait: !!waitText, now, nowText: waitText || nowText, text: state === "over" ? text : state === "wait" ? `「${name}」這次沒算：${waitText}` : "" });
   };
   // 這條只跟現金和信貸有關：股票缺價、沒登記分割都照樣比
-  const moneyWait = !w.cashKnown ? "先填現金才能比" : w.cashFx ? "讀不到美元匯率，先不比" : !w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "";
-  const lost1 = w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填每月還多少，先不比` : "";
+  const moneyWait = !w.cashKnown ? "先填現金才能算" : w.cashFx ? "讀不到美元匯率，先不算" : !w.loansKnown ? "先填信貸才能算（沒有就按「沒有」）" : "";
+  const lost1 = w.noMonthly.length ? `${w.noMonthly.join("、")} 沒填月付金，先不算` : "";
   if (w.costs) {
     // 有填每月花費：連生活費一起算
     const least = s.months_min ?? STEP, m = w.last;
-    add("months_min", "沒有薪水，現金能撐", least, m, moneyWait || lost1 || (w.costFx ? "讀不到美元匯率，先不比" : ""), m != null && under(m, least),
+    add("months_min", "沒有薪水，現金能撐幾個月", least, m, moneyWait || lost1 || (w.costFx ? "讀不到美元匯率，先不算" : ""), m != null && under(m, least),
       `沒有薪水的話，現金只撐 ${N(m, 1)} 個月，${s.months_min != null ? `低於你改的 ${N(least, 1)} 個月` : `標準是 ${N(least, 1)} 個月`}`, m == null ? "—" : `${N(m, 1)} 個月`);
   } else if (none) {
-    if (s.months_min != null) out.push({ key: "months_min", name: "現金夠付信貸", limit: s.months_min, mine: true, state: "na", now: null, nowText: "沒有信貸", text: "" });
+    if (s.months_min != null) out.push({ key: "months_min", name: "現金夠付幾個月信貸", limit: s.months_min, mine: true, state: "na", now: null, nowText: "沒有信貸", text: "" });
   } else {
     const least = s.months_min ?? MONTHS, m = w.months, clear = w.cash >= w.debt; // 現金夠一次還清：不用再比幾個月（快還完時才不會誤報）
-    add("months_min", "現金夠付信貸", least, m, moneyWait || (clear ? "" : lost1), !clear && m != null && under(m, least),
+    add("months_min", "現金夠付幾個月信貸", least, m, moneyWait || (clear ? "" : lost1), !clear && m != null && under(m, least),
       `現金夠付 ${N(m, 1)} 個月的信貸，${s.months_min != null ? `低於你改的 ${N(least, 1)} 個月` : `標準是 ${N(least, 1)} 個月`}`, clear ? "夠全部還清" : m == null ? "—" : `${N(m, 1)} 個月`);
   }
   if (!none) {
     // 現金就夠還清、或現在就不夠還：不用等股價
     const sure = w.cashKnown && w.loansKnown && !w.cashFx && w.cash >= w.debt, sunk = !wait && w.loansKnown && w.net < 0;
-    const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : NO_ETF);
+    const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能算（沒有就按「沒有」）" : "") || (etf ? "" : NO_ETF);
     const at = waitText || sure || sunk ? null : bustPrice(w, etf), max = etf?.limit ?? null;
-    add("bust", `0050${etf ? `（現在 ${N(etf.price, 2)} 元）` : ""}跌到多少還不清信貸`, max, at, waitText, sunk || (at != null && at > max),
+    add("bust", `0050 跌到幾元還不清信貸${etf ? `（現在 ${N(etf.price, 2)} 元）` : ""}`, max, at, waitText, sunk || (at != null && at > max),
       sunk ? "賣光股票和現金，現在就不夠還信貸" : `0050 跌到 ${at} 元，賣光股票和現金也不夠還信貸，標準是 ${max} 元以下`, sunk ? "現在就是" : at == null ? "不會" : `${at} 元`);
   }
   if (s.exposure_max != null) {
     const ratio = w.ratio == null ? null : w.ratio * 100, broke = w.net <= 0 && w.exposure > 0;
     add("exposure_max", "實際曝險", s.exposure_max, ratio, debtWait, broke || (ratio != null && over(ratio, s.exposure_max)),
-      `實際曝險${broke ? "" : ` ${pctText(w.ratio)}，`}超過你改的 ${N(s.exposure_max, 1)}%`, broke ? "淨資產不到 0" : pctText(w.ratio));
+      `實際曝險${broke ? "" : ` ${pctText(w.ratio)}，`}超過你改的 ${N(s.exposure_max, 1)}%`, broke ? "淨資產是負的" : pctText(w.ratio));
   }
   if (s.cash_min != null) {
     const share = w.cashShare == null ? null : w.cashShare * 100;
-    add("cash_min", "現金占總資產", s.cash_min, share, wait || (w.assets > 0 ? "" : "還沒有資產可以比"), share != null && under(share, s.cash_min),
+    add("cash_min", "現金占總資產", s.cash_min, share, wait || (w.assets > 0 ? "" : "還沒有資產可以算"), share != null && under(share, s.cash_min),
       `現金占總資產 ${N(share, 1)}%，低於你改的 ${N(s.cash_min, 1)}%`, share == null ? "—" : `${N(share, 1)}%`);
   }
   return out;
@@ -178,7 +178,7 @@ export function askText(d) {
   const a = d?.unsettled;
   if (!a) return "";
   const some = a.stocks.slice(0, 3).join("、") + (a.stocks.length > 3 ? ` 等 ${a.stocks.length} 檔` : "");
-  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？${a.due ? `錢可能 ${shortDay(a.due)} 才扣或入帳，照銀行餘額填的話，要先自己加減` : "沒改的話，淨資產和曝險都不準"}`;
+  return `${shortDay(a.day)} 記過 ${some} 的買賣，現金跟著改了嗎？${a.due ? `錢可能 ${shortDay(a.due)} 才扣或入帳，照銀行餘額填的話，請先自己算進去` : "沒改的話，淨資產和風險檢查都不準"}`;
 }
 
 // 填的日子太舊：在線內也不能太放心
@@ -195,9 +195,9 @@ export function staleText(d, today) {
 export function ruleMatch(holdings, target, flipped = "") {
   const has = (id) => (holdings || []).some((h) => h.stock_id === id && h.shares > 0);
   const base = has("0050"), twice = has("00631L"), mine = [base && "0050", twice && "00631L"].filter(Boolean).join("、");
-  if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 換檔規則現在的狀態" };
+  if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 切換規則現在的狀態" };
   // 連原因一起說，2% 要寫（規則離線 2% 以內不換，只寫跌破會以為一破就要換）：12/27 兩個第一次看的人都看不懂「換檔規則現在拿 0050」
-  const now = `加權指數${flipped ? ` ${shortDay(flipped)} ` : ""}${target === "0050" ? "跌破" : "站上"} 200 日線 2% 以上，ETF 換檔規則${flipped ? "改成" : "現在"}只拿 ${target}`;
+  const now = `加權指數${flipped ? ` ${shortDay(flipped)} ` : ""}${target === "0050" ? "跌破" : "站上"} 200 日線 2% 以上，ETF 切換規則${flipped ? "改成" : "現在"}只抱 ${target}`;
   if (!base && !twice) return { state: "na", mine, text: "" };
   if (target === "0050") return twice ? { state: "off", mine, text: `${now}，你還有 00631L` } : { state: "ok", mine, text: "" };
   // 規則拿正二、兩檔都有：規則只說拿哪一檔、沒說放多少，不能說一致，也不能說不一致
@@ -213,7 +213,7 @@ export function warnings({ holdings, data, target = null, date = null, flip = fa
   const w = data && wealth(holdings, data), list = data ? lines(w, data.lines, etf) : [];
   // 還沒開始填的人不用每天提醒他來填
   const blank = data && data.cash == null && data.loans == null && !list.some((l) => l.mine), waits = blank ? [] : list.filter((l) => l.state === "wait" && l.nowText !== NO_ETF);
-  if (waits.length) out.push({ key: "line-wait", to: "/money", text: `${waits.length} 條風險線這次沒比：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
+  if (waits.length) out.push({ key: "line-wait", to: "/money", text: `風險檢查有 ${waits.length} 項這次沒算：${[...new Set(waits.map((l) => l.nowText))].join("；")}` });
   for (const l of list) if (l.state === "over") out.push({ key: `line-${l.key}`, to: "/money", text: l.text });
   const r = ruleMatch(holdings, target, flip ? date : "");
   // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會還不清，提醒他換的那句要一起說

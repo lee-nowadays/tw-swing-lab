@@ -1,6 +1,6 @@
 <template>
   <section v-if="job" class="card say" aria-labelledby="say-title">
-    <h2 id="say-title" ref="title" tabindex="-1">{{ job.undo ? "要復原這一筆嗎？" : "用講的這些，要寫進去嗎？" }}</h2>
+    <h2 id="say-title" ref="title" tabindex="-1">{{ job.undo ? "要復原這一筆嗎？" : "剛剛說的這些，要寫進去嗎？" }}</h2>
     <p v-if="note" class="was" role="status">{{ note }}</p>
     <p class="muted">{{ minutes }} 分鐘內有效</p>
     <ul>
@@ -17,7 +17,7 @@
       <span>{{ fromText }}</span>
       <n-button v-for="b in job.banks" :key="b" :disabled="busy || !ready || talk.busy" @click="pick(b)">{{ b }}</n-button>
     </div>
-    <div v-if="twice" class="btns" role="alert"><span class="error">{{ twice.text }}</span><n-button :disabled="busy || talk.busy" @click="pickAgain">真的又有一筆</n-button></div>
+    <div v-if="twice" class="btns" role="alert"><span class="error">{{ twice.text }}</span><n-button :disabled="busy || talk.busy" @click="pickAgain">沒有重複，再記一筆</n-button></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="btns">
       <n-button type="primary" :loading="busy" :disabled="!ready || talk.busy" @click="press(true)">{{ job.undo ? "復原" : "寫進去" }}</n-button>

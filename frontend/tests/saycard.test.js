@@ -206,7 +206,7 @@ test("在別台按掉的：這台要說寫好了，不能說過了時間沒有�
   API.confirm({ id: 2 });
   hook = { drop: { before: cut } };
   await S.look();
-  assert.match(S.done.value, /看一下持倉和資產頁/);
+  assert.match(S.done.value, /看一下持股和資產頁/);
 });
 
 test("已經在別台寫掉、又有新的一份在等：兩件都看得到", async () => {

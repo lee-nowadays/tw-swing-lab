@@ -24,7 +24,7 @@ RETRIES, RETRY_WAIT = 2, 5  # 逾時、太頻繁、推播服務自己出錯：�
 CONTACT = "https://tw-swing-lab-api.onrender.com"  # 推播服務要的聯絡網址（不用個人信箱）
 MAX_SUBS = 20
 LIGHT_WORD = {"green": "偏強", "yellow": "普通", "red": "轉弱"}
-TW_RULE = {"00631L": "積極狀態（規則的做法是拿 00631L）", "0050": "保守狀態（規則的做法是拿 0050）"}
+TW_RULE = {"00631L": "積極狀態（規則的做法是抱 00631L）", "0050": "保守狀態（規則的做法是抱 0050）"}
 
 
 # ---------- 金鑰 ----------
@@ -142,7 +142,7 @@ def tw_changes(prev: dict | None, cur: dict) -> list[str]:
     pt = ((prev.get("detail") or {}).get("etf_target"))
     ct = ((cur.get("detail") or {}).get("etf_target"))
     if pt and ct and pt != ct and ct in TW_RULE:
-        out.append(f"台股 ETF 換檔規則轉為{TW_RULE[ct]}。")
+        out.append(f"台股 ETF 切換規則轉為{TW_RULE[ct]}。")
     return out
 
 

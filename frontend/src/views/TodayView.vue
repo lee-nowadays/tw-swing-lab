@@ -32,10 +32,10 @@
       <template v-for="x in otherTodos" :key="x.key"><RouterLink v-if="x.to" :to="x.to" class="item todo">{{ x.text }}<b v-if="x.act" class="act">　{{ x.act }}</b> →</RouterLink>
       <div v-else class="item">{{ x.text }}</div></template>
     </div>
-    <p v-if="usTodos" class="card">美股那邊有 {{ usTodos }} 件事要你看。<button type="button" class="link" @click="setMarket('us')">切到美股</button></p>
+    <p v-if="usTodos" class="card">美股有 {{ usTodos }} 則提醒。<button type="button" class="link" @click="setMarket('us')">切到美股</button></p>
     <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
-      <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
+      <span class="muted">你手上的台股・{{ holdTotal.n }} 檔</span>
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
       <!-- 那一天和累計放在一起：那一天的標籤寫日期，更新前、放假時才不會以為是今天的 -->
       <span class="pills"><span v-if="holdDay" class="pill" :class="sign(Math.round(holdDay.pnl))">{{ nearDay(holdDay.day) }} {{ signedMoney(holdDay.pnl, "") }}<template v-if="holdDay.ret != null"> · {{ pct(holdDay.ret, 2) }}</template></span>
@@ -47,7 +47,7 @@
       <RouterLink v-for="r in broken" :key="r.key" to="/holdings" class="item"><strong>{{ r.stock_id }}</strong> {{ r.name }}<div v-for="l in r.lines" :key="l" class="reason warn">{{ l }}</div></RouterLink>
     </div>
     <!-- 規則現在怎麼說（使用者 12/22：不要問有沒有照做）。QQQ 規則在美股那一邊（UsToday） -->
-    <div v-if="!otherTodos.some((x) => x.key === 'rule-off')" class="card rules row2"><strong>ETF 換檔規則</strong><b>{{ ruleShort }}</b></div>
+    <div v-if="!otherTodos.some((x) => x.key === 'rule-off')" class="card rules row2"><strong>ETF 切換規則</strong><b>{{ ruleShort }}</b></div>
     <!-- 先看規則現在的狀態，再看這筆錢照規則會買成什麼（12/22 討論） -->
     <InvestBox :target="data.core?.target ?? data.detail?.etf_target ?? null" :stale="!!(twStale || data.notice)" />
     <div v-if="full.on && ruleMismatch" class="banner">網站每天用的規則和回測算的不是同一條（回測要重跑），下面的風險數字先別當真。</div>
@@ -58,7 +58,7 @@
 
     <!-- 之前選了已拿掉的配法：配法只剩 Claude 看，所以說明也是 -->
     <div v-if="full.on && planNow.legacyNote" class="card">
-      <h2 class="inline">你之前選的配法已經拿掉</h2>
+      <h2 class="inline">你之前選的買法已經取消</h2>
       <p class="plan">{{ planNow.legacyNote }}</p>
       <div class="acts"><NButton @click="seenLegacyPlan">知道了</NButton></div>
     </div>
@@ -73,7 +73,7 @@
           :input-props="{ inputmode: 'decimal', 'aria-label': '手續費折扣' }"
           @update:value="(v) => v != null && (feeDiscount = v)"
           @blur="(e) => (zheBad = Number.isNaN(parseZhe(e.target.value)))"><template #suffix>折</template></NInputNumber>
-        <span v-if="zheBad" class="error bad">看不懂，沒有改</span>
+        <span v-if="zheBad" class="error bad">格式不對，沒有改</span>
       </label>
     </details>
 
@@ -121,11 +121,11 @@
       <label class="capital" v-bind="capEnter">
         <span>台股本金</span>
         <NInputNumber :value="capital === '' ? null : Number(capital)" :show-button="false" :min="0" clearable
-          :placeholder="costSum ? `空白＝持倉成本 ${money(costSum)}` : '打算放台股的全部錢'"
+          :placeholder="costSum ? `空白＝持股成本 ${money(costSum)}` : '打算放台股的全部錢'"
           :format="fmtMoney" :parse="parseMoney" :input-props="{ inputmode: 'numeric', 'aria-label': '台股本金' }"
           @update:value="(v) => (capital = v == null ? '' : v)"
           @blur="(e) => (capBad = Number.isNaN(parseMoney(e.target.value)))"><template #prefix>NT$</template></NInputNumber>
-        <span v-if="capBad" class="error bad">看不懂，沒有改</span>
+        <span v-if="capBad" class="error bad">格式不對，沒有改</span>
       </label>
       <div class="plans">
         <strong class="legend">網站算回測用的配法</strong>
@@ -176,13 +176,13 @@
 
     <!-- 說明 -->
     <details class="card help">
-      <summary>名詞解析</summary>
+      <summary>名詞解釋</summary>
       <dl>
         <dt>加權指數</dt><dd>台灣上市股票整體的指數，可以想成「台股大盤」。</dd>
-        <dt>ETF 換檔規則</dt><dd>跟著 200 日線換檔的規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L），下 2% 以下是保守狀態（規則拿 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
-        <dt>一直拿 0050</dt><dd>不管規則怎麼換都拿著的 0050，讓起伏小一點。</dd>
+        <dt>ETF 切換規則</dt><dd>跟著 200 日線，在 0050 和 00631L 之間切換的規則：加權在 200 日線上 2% 以上是積極狀態（規則抱 00631L），下 2% 以下是保守狀態（規則抱 0050），中間不換。網站只顯示規則的狀態，不對你真錢的 0050／00631L 出買賣卡。</dd>
+        <dt>一直抱 0050</dt><dd>不管規則怎麼換都抱著的 0050，讓起伏小一點。</dd>
         <dt>配法</dt><dd>網站算回測和風險數字時，假設兩份各佔多少。現在照一半一半算；不是叫你照這個比例買。</dd>
-        <dt>長期、量化</dt><dd>長期＝一直拿著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
+        <dt>長期、量化</dt><dd>長期＝一直抱著、不看訊號的那份；量化＝照規則買賣的那份。兩份分開看。</dd>
         <dt>回測</dt><dd>拿過去的股價，照同樣的規則從頭算一遍會怎樣。只能看出規則以前表現如何，不保證以後一樣。</dd>
         <dt>模擬實驗</dt><dd>還在測試的策略：只在模擬帳戶裡跑，期滿檢查過了才會開始談要不要用真錢。</dd>
         <dt>200 日線</dt><dd>過去 200 個交易日（大約一年）收盤價的平均。指數在它上面，通常代表長期往上。</dd>
@@ -270,7 +270,7 @@ async function load(fresh = false) {
   if (t.status === "fulfilled") data.value = t.value; else error.value = `讀不到資料：${t.reason.message}`;
   // 讀不到持倉時不能當成空手（會被當成「還沒登記」）
   if (h.status === "fulfilled") holdings.value = h.value;
-  else if (!error.value) error.value = `讀不到你的持倉（${h.reason.message}）`;
+  else if (!error.value) error.value = `讀不到你的持股（${h.reason.message}）`;
   loadedAt = Date.now();
   loading.value = false;
   getMoney(fresh).then((m) => { mine.value = m; mineFailed.value = false; }).catch(() => { mineFailed.value = true; });
@@ -296,7 +296,7 @@ const banners = computed(() => {
     out.push(twUpdateLine({ date: d.date, expected: d.expected, failedAt: twFailed.value || "", failedText: twFailed.value ? timeOf(twFailed.value) : "" })
       + (cal.value.tw_known === false ? "（網站還不知道今年的國定假日，如果剛好放假就不用管這段。）" : ""));
   }
-  if (mineFailed.value) out.push("讀不到你填的現金和信貸，風險線這次沒比：過幾分鐘重新整理。");
+  if (mineFailed.value) out.push("讀不到你填的現金和信貸，風險檢查這次沒算：過幾分鐘重新整理。");
   if (tradesFailed.value) out.push(`讀不到你的賣出紀錄（${tradesFailed.value}），已經賣掉的合計先不算，過幾分鐘重新整理。`);
   return out;
 });
@@ -313,7 +313,7 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 // ---------- 規則的狀態（只是資訊） ----------
 const T = computed(() => data.value?.core?.target ?? data.value?.detail?.etf_target ?? null);
-const ruleShort = computed(() => (T.value ? `${rule.value.state ? `${rule.value.state}，` : ""}拿 ${T.value}` : "讀不到"));
+const ruleShort = computed(() => (T.value ? `${rule.value.state ? `${rule.value.state}，` : ""}抱 ${T.value}` : "讀不到"));
 const rule = computed(() => etfRuleCard(data.value?.etf_rule, T.value, data.value?.ready ? data.value.date : null));
 // 你登記的持股：規則現在的狀態；舊後端只有 alerts 時也轉成狀態，不出賣出卡
 const holdingRules = computed(() => holdingRuleCards(data.value?.holding_rules, data.value?.alerts).filter((r) => r.market !== "us"));
@@ -390,8 +390,8 @@ const markets = computed(() => {
     const target = d.core?.target ?? t.etf_target;
     const on = target === "00631L";
     const where = dist == null ? "" : `加權在 200 日線${dist >= 0 ? "上" : "下"} ${Math.abs(dist * 100).toFixed(1)}%，`;
-    const ruleText = `規則：加權在 200 日線上 2% 以上是積極狀態（規則拿 00631L）、下 2% 以下是保守狀態（規則拿 0050），中間不換。`;
-    out.push({ key: "tw", label: "ETF 換檔規則", word: twRuleWord(target),
+    const ruleText = `規則：加權在 200 日線上 2% 以上是積極狀態（規則抱 00631L）、下 2% 以下是保守狀態（規則抱 0050），中間不換。`;
+    out.push({ key: "tw", label: "ETF 切換規則", word: twRuleWord(target),
       state: dist != null && Math.abs(dist) < 0.02 ? "warn" : on ? "on" : "off", dist, band: 0.02,
       summary: target ? `${where}${etfRuleCard(null, target).line}${ruleText}` : d.summary,
       numbers: t.taiex ? `加權 ${money(t.taiex)}・200 日線 ${money(t.ma_long)}・上下 2% 的界線 ${money(t.ma_long * 1.02)}／${money(t.ma_long * 0.98)}・資料 ${d.date}` : "" });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amounts, missingReason, sellCost, sharesText, signedMoney, totals } from "../src/holdings.js";
 
-test("持倉金額：股數照寫、市值、成本、扣掉賣出費用的賺賠", () => {
+test("持股金額：股數照寫、市值、成本、扣掉賣出費用的賺賠", () => {
   assert.equal(sharesText(12340), "12,340 股");
   const a = amounts({ stock_id: "0050", shares: 1000, cost: 100, close: 110 }, 1);
   assert.equal(a.value, 110000);
@@ -38,7 +38,7 @@ test("沒有收盤價的那檔不算進賺賠，說原因；美股另外加總",
   assert.equal(signedMoney(5, "US$"), "+US$5");
 });
 
-test("押了多少大盤：00631L 算 2 倍，今天頁和部位分析同一個算法", async () => {
+test("押了多少大盤：00631L 算 2 倍，今天頁和持股分析同一個算法", async () => {
   const { leverageOf, marketExposure } = await import("../src/holdings.js");
   assert.equal(leverageOf("00631L"), 2);
   assert.equal(leverageOf("00632R"), -1);
@@ -56,7 +56,7 @@ test("押了多少大盤：00631L 算 2 倍，今天頁和部位分析同一個�
 
 test("每一頁的資料日過期都會提醒", async () => {
   const { staleLine } = await import("../src/freshness.js");
-  assert.equal(staleLine("2026-12-18", "2026-12-21", "選股表"), "選股表停在 12/18，最新應該是 12/21，還沒更新到。");
+  assert.equal(staleLine("2026-12-18", "2026-12-21", "選股表"), "選股表還是 12/18 的，12/21 的還沒更新。");
   assert.equal(staleLine("2026-12-21", "2026-12-21"), "");
   assert.equal(staleLine("", "2026-12-21"), "");
 });
@@ -75,7 +75,7 @@ test("日期欄打字：各種寫法都認得，看不懂或未來的不收（12
   for (const s of ["20261225", "20250230", "2025/13/1", "abc", "12", "2025", "202512", "1/2/3/4", "00000000"]) assert.equal(p(s), "", s);
 });
 
-test("持倉頁（12/24）：改股數和均價不用選種類、日期欄都有標題能打字、沒有唯讀的日期欄", async () => {
+test("持股頁（12/24）：改股數和均價不用選種類、日期欄都有標題能打字、沒有唯讀的日期欄", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf-8");
   // 12/25 改成「記一筆」：第一步就有「和券商數字不一樣」，帶著現在的股數和均價

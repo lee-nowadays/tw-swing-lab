@@ -14,7 +14,7 @@ const h = { id: 1, stock_id: "9991", shares: 500, cost: 100, bought_on: "2026-01
 const log = [{ id: 1, kind: "open", date: "2026-01-02", shares: 1000, price: 90 }, { id: 2, kind: "match", date: "2026-12-20", shares: 500, price: 100 }];
 const sell = (date, entries = log) => after({ h, entries }, { kind: "sell", shares: 500, price: 150, date }, { today: "2026-12-25" });
 
-test("賣的剛好等於現在的股數：照券商改之前賣的，持倉留著；之後賣的才是賣光", () => {
+test("賣的剛好等於現在的股數：照券商改之前賣的，持股留著；之後賣的才是賣光", () => {
   const r = sell("2026-12-10");
   assert.deepEqual([r.h.shares, r.h.cost], [500, 100]);
   assert.equal(Math.round(r.sale.pnl + r.sale.fees), (150 - 90) * 500); // 用那天的均價

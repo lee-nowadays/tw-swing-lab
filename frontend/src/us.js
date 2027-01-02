@@ -3,8 +3,8 @@ import { N, S, md } from "./components/market/fmt.js";
 
 export function usStaleText(date, fresh) {
   if (!fresh || !date) return "";
-  if (fresh.stale) return `美股資料停在 ${md(date)}，應該已有 ${md(fresh.expected)} 的收盤，還沒更新到。`;
-  return fresh.failed_at ? `美股最近一次更新沒成功，現在看到的是 ${md(date)} 的收盤。` : "";
+  if (fresh.stale) return `美股資料還是 ${md(date)} 的，${md(fresh.expected)} 的還沒更新。`;
+  return fresh.failed_at ? `美股最近一次更新失敗，現在看到的是 ${md(date)} 的收盤。` : "";
 }
 
 // 市場頁最上面那句：指數漲跌＋有多少成分股在 50 日線上。只說現在的樣子，不叫人買賣
@@ -37,17 +37,18 @@ export function adrText(a) {
 }
 
 export const leverText = (lev) => (!lev || lev === 1 ? "" : lev < 0
-  ? `這是反向 ${N(-lev, 0)} 倍 ETF：每天重設成指數漲跌的反方向 ${N(-lev, 0)} 倍，指數跌它漲；放久了會慢慢耗損，不適合長期拿著。`
-  : `這是 ${N(lev, 0)} 倍槓桿 ETF：每天重設成指數漲跌的 ${N(lev, 0)} 倍，盤整來回時會慢慢耗損，長期拿著的報酬不等於指數的 ${N(lev, 0)} 倍。`);
+  ? `這是反向 ${N(-lev, 0)} 倍 ETF：每天重設成指數漲跌的反方向 ${N(-lev, 0)} 倍，指數跌它漲；放久了會慢慢耗損，不適合長期抱著。`
+  : `這是 ${N(lev, 0)} 倍槓桿 ETF：每天重設成指數漲跌的 ${N(lev, 0)} 倍，盤整來回時會慢慢耗損，長期抱著的報酬不等於指數的 ${N(lev, 0)} 倍。`);
 
-// 只說在線的哪一邊，不說趨勢好壞（12/27 第一次看的人：寫趨勢向上，圖上的線卻往下）
-export const lineWord = (d50, d200) => (d200 < 0 ? "在 200 日線下" : d50 == null || d50 >= 0 ? "在 200 日線上" : "在 200 日線上、50 日線下");
+// 只說比線高還是低，不說趨勢好壞（12/27 第一次看的人：寫趨勢向上，圖上的線卻往下）
+export const lineGap = (n, d) => `比 ${n} 日線${d >= 0 ? "高" : "低"} ${N(Math.abs(d), 1)}%`;
+// 股價還在 200 日線上、卻跌破 50 日線時，才多說一句
+export const lineBits = (d50, d200) => (d200 >= 0 && d50 < 0 ? [lineGap(50, d50)] : []);
 
-// 個股頁的一句話：在線的哪一邊＋離 200 日線、一年高點多遠
+// 個股頁的一句話：比 200 日線高或低多少＋離一年高點多遠
 export function usTrend({ d50, d200, h52 }) {
   if (d200 == null) return { word: "還算不出趨勢", bits: ["上市不滿 200 個交易日"] };
-  const word = lineWord(d50, d200);
-  const bits = [`離 200 日線 ${S(d200, 1)}%`];
+  const word = lineGap(200, d200), bits = lineBits(d50 ?? 0, d200);
   if (h52 != null) bits.push(h52 > -3 ? "接近一年高點" : `離一年高點 ${N(h52, 1)}%`);
   return { word, bits };
 }
@@ -55,7 +56,7 @@ export const usRsText = (v, adr = false) => (v == null ? (adr ? "只排標普 50
   : v >= 30 ? "跟大部分大型股差不多" : v >= 10 ? "比七成的大型股弱" : "比九成的大型股弱");
 export function usBetaText(beta, corr) {
   if (beta == null) return "資料不夠";
-  if (corr != null && Math.abs(corr) < 0.3) return `和標普 500 關係弱（相關係數 ${N(corr, 2)}），漲跌主要看自己`;
+  if (corr != null && Math.abs(corr) < 0.3) return `跟標普 500 連動不大，漲跌主要看自己`;
   return `標普 500 跌 10%，這檔平均約${beta >= 0 ? "跌" : "漲"} ${N(Math.abs(beta) * 10, 0)}%`;
 }
 export const pp = (x, d = 2) => (x == null ? "—" : `${S(x, d)} 個百分點`);
@@ -63,12 +64,11 @@ export const pp = (x, d = 2) => (x == null ? "—" : `${S(x, d)} 個百分點`);
 export const leverOf = (lev) => (!lev || lev === 1 ? "" : lev < 0 ? `反向 ${N(-lev, 0)} 倍` : `${N(lev, 0)} 倍槓桿`);
 
 // 整個市場的成交值只有平常的一半不到：多半是提早收盤（耶誕節前一天、感恩節隔天），量比、爆量會偏低
-export const quietText = (x, date) => (x == null || x >= 0.5 ? "" : `${md(date)} 整體成交值只有平常的 ${N(x, 1)} 倍，多半是提早收盤，量比會偏低。`);
+export const quietText = (x, date) => (x == null || x >= 0.5 ? "" : `${md(date)} 整體成交值只有平常的 ${N(x, 1)} 倍，多半是提早收盤，這欄的倍數會偏低。`);
 // 收盤在 50、200 日線的哪一邊：只說位置
 export function placeText(d50, d200) {
-  const one = (n, d) => (d == null ? null : `${n} 日線${d >= 0 ? "上" : "下"} ${N(Math.abs(d), 1)}%`);
-  const out = [one(50, d50), one(200, d200)].filter(Boolean);
-  return out.length ? `收盤在 ${out.join("、")}` : "還沒有均線資料";
+  const out = [[50, d50], [200, d200]].filter(([, d]) => d != null).map(([n, d]) => lineGap(n, d));
+  return out.length ? `收盤${out.join("、")}` : "還沒有均線資料";
 }
 // 標普 500 那天漲跌：指數還沒更新到那天，就用同一天的 SPY，不拿前一天的指數當今天的
 export const spDay = (d) => (d?.indexes?.["^GSPC"]?.date === d?.date ? d?.indexes["^GSPC"].ret1 : d?.lines?.SPY?.ret1) ?? null;

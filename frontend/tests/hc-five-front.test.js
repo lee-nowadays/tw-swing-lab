@@ -10,20 +10,20 @@ const S = { date: `${Y}-06-18`, kind: "split", before: 200, after: 50, up: 4, do
 const H = { id: 7, stock_id: "1199", name: "編的", market: "tw", shares: 1000, cost: 180, close: 48, close_date: `${Y}-06-20`, stop: null };
 const look = () => import("../src/look.js");
 
-test("今天頁：收盤在停損價（含剛好）就列出來，不再說今天沒有要你看的事", async () => {
+test("今天頁：收盤在停損價（含剛好）就列出來，不再說今天沒有提醒", async () => {
   const { holdingTodos } = await look();
   const { todayTodo } = await import("../src/site.js");
   const at = (close, stop) => todayTodo({ mine: holdingTodos([{ ...H, close, stop }]) });
   const hit = at(48, 48);
-  assert.equal(hit.headline, "今天有 1 件事要你看");
+  assert.equal(hit.headline, "今天有 1 則提醒");
   assert.deepEqual(hit.items, [{ key: "stop7", to: "/holdings?see=7", text: "1199 編的 已到你設的停損價 48（6/20 收盤\u00a048）" }]);
   assert.equal(at(47, 48).count, 1);
-  for (const t of [at(48.05, 48), at(48, null), at(null, 48)]) assert.equal(t.headline, "今天沒有要你看的事");
+  for (const t of [at(48.05, 48), at(48, null), at(null, 48)]) assert.equal(t.headline, "今天沒有提醒");
   // 停牌很久的：寫那天的日期，不是今天的
   assert.match(holdingTodos([{ ...H, stop: 50, close_date: "2025-03-04" }])[0].text, /（2025\/3\/4 收盤/);
 });
 
-test("停損價那句和持倉頁一樣", async () => {
+test("停損價那句和持股頁一樣", async () => {
   const { stopText } = await import("../src/record.js");
   const { holdingTodos } = await look();
   const h = { ...H, stop: 50 };
@@ -72,7 +72,7 @@ test("總額：照樣加總，但說哪一檔的分割還沒登記", async () =>
   assert.doesNotMatch(gapsText(totals([H]).tw), /分割/);
 });
 
-test("持倉讀不到時，不能說今天沒有要你看的事", () => {
+test("持股讀不到時，不能說今天沒有提醒", () => {
   assert.match(read("todo.js"), /\n  if \(h\.status !== "fulfilled"\) return null/);
 });
 

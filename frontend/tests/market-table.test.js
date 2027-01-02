@@ -8,7 +8,7 @@ import { dayTicks, tipLeft } from "../src/components/market/ticks.js";
 
 const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8");
 
-test("手機選股：照哪一欄排，那一欄就在收盤旁邊；平常收起來的也要畫", () => {
+test("手機選股：照哪一欄排，那一欄就在收盤旁邊；平常收起的也要畫", () => {
   const cols = [{ l: 1 }, { l: 1 }, { l: 1, more: true }, { k: "c" }, { k: "r1" }, { k: "r5", more: true }, { k: "rs" }, { k: "vr", more: true }];
   const ks = (x) => x.map((c) => c.k || "-").join(" ");
   assert.equal(ks(bringFront(cols, ["rs"])), "- - - c rs r1 r5 vr");
@@ -72,7 +72,7 @@ test("處置股名單還沒收齊不寫在他的畫面，真的列入才寫；�
   assert.match(s, /full\.on \|\| D\.attention_status === 'listed'/);
   for (const x of [s, read("views/UsStockView.vue")]) {
     assert.match(x, /off: !watch\.loaded && !watch\.failed/);
-    assert.match(x, /v-if="!isEtf" class="tile"><div class="k">相對強弱 RS/);
+    assert.match(x, /v-if="!isEtf" class="tile"><div class="k">近半年強弱（RS）/);
   }
 });
 

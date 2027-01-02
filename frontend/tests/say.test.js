@@ -11,7 +11,7 @@ const show = (x) => changeLines(x).map((l) => `${l.label} ${l.from}→${l.to}${l
 test("原本多少、會變成多少，一行一個", () => {
   assert.deepEqual(show({ before: { shares: 300, avg_cost: 80 }, after: { shares: 1400, avg_cost: 85.125 } }), ["股數 300→1,400", "均價 80→85.125"]);
   assert.deepEqual(show({ before: { shares: 1, avg_cost: null }, after: { shares: 2, avg_cost: null } }), ["股數 1→2", "均價 沒填→沒填 不變"]);
-  assert.deepEqual(show({ before: null, after: { left: 1000, monthly: 0, end: "2030-01" } }), ["還剩本金 沒有→1,000", "每月還 沒有→0", "還到 沒有→2030-01"]);
+  assert.deepEqual(show({ before: null, after: { left: 1000, monthly: 0, end: "2030-01" } }), ["剩餘本金 沒有→1,000", "月付金 沒有→0", "到期 沒有→2030-01"]);
   assert.deepEqual(show({ before: { stop: null }, after: { stop: 70 } }), ["停損價 沒設→70"]);
   assert.deepEqual(show({ before: { watch: "沒有" }, after: { watch: "有" } }), ["在這一組 沒有→有"]);
   assert.deepEqual(show({ before: { amount: 5 }, after: null }), ["金額 5→拿掉"]);
@@ -35,7 +35,7 @@ test("每一頁都看得到；剛跳出來先不能按；寫好之後畫面重�
   assert.match(v, /api-fresh/);
 });
 
-test("在網站上講：送出去、真的又有一筆、聽不懂、斷線、清空", async () => {
+test("在網站上講：送出去、沒有重複，再記一筆、聽不懂、斷線、清空", async () => {
   const seen = [], answers = [];
   let ready = 0;
   window.addEventListener("voice-ready", () => { ready += 1; });
@@ -82,7 +82,7 @@ test("在網站上講：送出去、真的又有一筆、聽不懂、斷線、�
   assert.deepEqual(seen.at(-1), ["bank", { id: 8, bank: "甲銀行", again: [] }]);
 });
 
-test("只是試算、聽不懂的，不影響離線時看上次的持倉；寫進去才算改過", async () => {
+test("只是試算、聽不懂的，不影響離線時看上次的持股；寫進去才算改過", async () => {
   const { api } = await import("../src/api.js"), kept = new Map();
   Object.assign(globalThis.localStorage, { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
   globalThis.fetch = async () => Response.json([{ id: 1 }]);
@@ -97,7 +97,7 @@ test("只是試算、聽不懂的，不影響離線時看上次的持倉；寫�
   await assert.rejects(api.get("/holdings"));
 });
 
-test("持倉、資產頁上面有輸入框；送出時直接讀框裡的字，不靠輸入事件", () => {
+test("持股、資產頁上面有輸入框；送出時直接讀框裡的字，不靠輸入事件", () => {
   const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8"), v = read("components/SayBox.vue");
   for (const p of ["HoldingsView", "MoneyView"]) assert.match(read(`views/${p}.vue`), /<SayBox \/>/);
   assert.match(v, /keep\(\);\s*await sayIt\(talk\.text\)/);

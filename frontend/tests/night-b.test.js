@@ -61,12 +61,12 @@ test("連不上：說人話；4xx 的說明照伺服器的", async () => {
   const { api } = await import("../src/api.js");
   const say = (p = "/x") => api.get(p).then(() => "", (e) => `${e.message}|${e.status}`);
   assert.equal(await say(), "連不上網站|0");
-  answer = down; assert.equal(await say(), "網站後端沒回應，等一下再試|502");
-  answer = () => new Response("Internal Server Error", { status: 500 }); assert.equal(await say(), "網站後端沒回應，等一下再試|500");
+  answer = down; assert.equal(await say(), "網站沒回應，等一下再試|502");
+  answer = () => new Response("Internal Server Error", { status: 500 }); assert.equal(await say(), "網站沒回應，等一下再試|500");
   answer = () => json({ detail: "這台裝置沒收到" }, { status: 502 }); assert.equal(await say(), "這台裝置沒收到|502");
   answer = () => json({ detail: "找不到這檔股票的資料" }, { status: 404 }); assert.equal(await say(), "找不到這檔股票的資料|404");
   answer = () => json({ detail: [{ loc: ["body", "shares"], msg: "太多" }] }, { status: 422 }); assert.equal(await say(), "shares 太多|422");
-  answer = () => new Response("", { status: 200 }); assert.equal(await say(), "網站後端沒回應，等一下再試|200");
+  answer = () => new Response("", { status: 200 }); assert.equal(await say(), "網站沒回應，等一下再試|200");
 });
 
 test("連不上時先給上次的數字，提示留著；再試一次抓到了才通知重畫", async () => {
@@ -98,7 +98,7 @@ test("連不上時先給上次的數字，提示留著；再試一次抓到了�
   forgetOld(); assert.equal(live.failed, false);
 });
 
-test("改過持倉之後，改之前存的那份不能再拿來頂（賣出紀錄也是）", async () => {
+test("改過持股之後，改之前存的那份不能再拿來頂（賣出紀錄也是）", async () => {
   const { api, live } = await import("../src/api.js");
   answer = () => json([{ id: 1, shares: 3000 }]);
   await api.get("/holdings"); await api.get("/trades");
@@ -126,7 +126,7 @@ test("設定存失敗：重新整理後補送、只送這台改的；saveNow 說
   answer = (p, o) => (o.method === "PUT" ? down() : server(p, o));
   a.settings.capital = 777000;
   assert.equal(await a.saveNow(), false);
-  assert.deepEqual([a.settings.unsaved, a.settings.error], [true, "網站後端沒回應，等一下再試"]);
+  assert.deepEqual([a.settings.unsaved, a.settings.error], [true, "網站沒回應，等一下再試"]);
   // 別台這時改了折扣；這台重新整理（重新載入 settings.js）
   srv.fee_discount = 0.28;
   answer = server; calls = [];
@@ -151,7 +151,7 @@ test("設定存失敗：重新整理後補送、只送這台改的；saveNow 說
   assert.deepEqual([a.normDiscount(0.6), a.normDiscount(60), a.normDiscount(6), a.normDiscount(2.8)], [0.6, 0.6, 0.6, 0.28]);
 });
 
-test("讀不到持倉：不說「今天沒有要你看的事」", async () => {
+test("讀不到持股：不說「今天沒有提醒」", async () => {
   const src = read("todo.js");
   assert.match(src, /settings\.holdings_done !== true && \(h\.status !== "fulfilled" \|\| !settings\.known\)\) return null/);
 });

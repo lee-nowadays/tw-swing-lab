@@ -69,7 +69,7 @@ def test_not_heard_changes_nothing(s):  # noqa: F811
     was = world()
     assert "還缺成交價" in say(s, "買了 9991 一百股", 422)
     assert "網站找不到「查無丁」" in say(s, "買了查無丁一百股八十九塊", 422)
-    assert "持倉裡沒有" in say(s, "1月5號賣了9992一百股一百塊", 422)
+    assert "持股裡沒有" in say(s, "1月5號賣了9992一百股一百塊", 422)
     assert "作廢" not in str(s.waiting()) and s.waiting()["id"] == first["id"]  # 沒聽懂的不會把前一份弄丟
     assert world() == was
 

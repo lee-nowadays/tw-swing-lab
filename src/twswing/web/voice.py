@@ -405,7 +405,7 @@ def do_stock(conn, c: Change, guess: str | None = None) -> dict:
         raise bad(f"{label} 已經登記了 {row['shares']:,} 股。加買用「買進」，數字不對用「照券商改」")
     if c.kind not in ("buy", "have", "transfer_in") and row is None:
         mine = "、".join(dict.fromkeys(r["stock_id"] for r in rows)) or "沒有"
-        raise bad(f"持倉裡沒有 {label}。現在登記的有：{mine}")
+        raise bad(f"持股裡沒有 {label}。現在登記的有：{mine}")
     if not c.again and recorded(conn, c, sid, row):
         raise bad(f"{label} 在 {c.date} 已經有一筆一模一樣的，可能記過了。真的又有一筆一樣的才再記", 409)
 
@@ -513,7 +513,7 @@ def do_stop(conn, c: Change, guess: str | None = None) -> dict:
     api, rows, sid = site(), held(conn), c.stock
     row, label = the_row(rows, sid), f"{sid} {name_of(conn, sid)}".strip()
     if row is None:
-        raise bad(f"持倉裡沒有 {label}，停損價要先有登記才能設")
+        raise bad(f"持股裡沒有 {label}，停損價要先有登記才能設")
     if c.remove and row["stop"] is None:
         raise bad(f"{label} 本來就沒有設停損價")
     if c.price is not None and c.price == row["stop"]:
@@ -1049,9 +1049,9 @@ def fresh(at: float) -> bool:
 
 def tell(e, shown: list[dict]) -> None:
     """準備好就推一則到開過通知的手機，點了打開網站。鎖定畫面會顯示，所以不寫哪一檔、股數和金額。"""
-    where = "、".join(n for k, n in (("holdings", "持倉"), ("money", "資產頁")) if k in areas_of(shown))
+    where = "、".join(n for k, n in (("holdings", "持股"), ("money", "資產頁")) if k in areas_of(shown))
     try:
-        push.send(e, "有一筆等你按", f"用講的要改{where}。點開看清楚再按「寫進去」，{CODE_MINUTES} 分鐘內有效。不是你講的就按「不要」。", url="/")
+        push.send(e, "有一筆等你確認", f"你用講的要改{where}。點開看清楚再按「寫進去」，{CODE_MINUTES} 分鐘內有效。不是你講的就按「不要」。", url="/")
     except Exception:  # noqa: BLE001 通知沒送到，自己打開網站也看得到
         pass
 

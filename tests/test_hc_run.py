@@ -267,7 +267,7 @@ def test_first_run_compares_with_the_stored_day(site):
     assert site.run("2026-12-21T19:00:00")[1] == ["12/21 收盤：\n台股大盤從「普通」變成「偏強」。"]
 
 
-RED = "台股大盤從「偏強」變成「轉弱」。\n台股 ETF 換檔規則轉為保守狀態（規則的做法是拿 0050）。"
+RED = "台股大盤從「偏強」變成「轉弱」。\n台股 ETF 切換規則轉為保守狀態（規則的做法是抱 0050）。"
 
 
 def test_change_is_told_once_on_time(site):

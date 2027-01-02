@@ -30,7 +30,7 @@ test("月營收公布中和沒收齊都要先說一聲，收齊了不說", () =>
   assert.match(read("MarketView"), /revenueNote\(/);
 });
 
-test("部位分析：持有的普通股還沒有這個月營收的，列出名字", () => {
+test("持股分析：持有的普通股還沒有這個月營收的，列出名字", () => {
   const rows = [{ id: "1101", n: "甲", ind: "水泥工業", rv: 3 }, { id: "1102", n: "乙", ind: "水泥工業" },
     { id: "0050", n: "丙", ind: "ETF", etf: true }, { id: "1103", n: "丁" }]; // 丁不在選股表（停牌），不知道有沒有
   assert.equal(revenueWaiting(rows, 202611, pub), "1102 乙 還沒有 11 月營收，這裡先不會提醒年減。");

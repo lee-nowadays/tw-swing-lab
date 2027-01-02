@@ -7,21 +7,21 @@
     <template v-if="!loan">
       <div class="f"><span>幣別</span><div class="opts"><button v-for="[k, n] in [['TWD', '台幣'], ['USD', '美元']]" :key="k" type="button" class="opt" :aria-pressed="x.ccy === k" @click="x.ccy = k">{{ n }}</button></div></div>
       <NumField v-model="x.amount" label="金額" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.amount) }}{{ x.ccy === "USD" ? "美元" : "元" }}</template></NumField>
-      <p v-if="due" class="warn">最近買賣的錢 {{ shortDay(due) }} 才扣或入帳，先自己加減</p>
+      <p v-if="due" class="warn">最近買賣的錢 {{ shortDay(due) }} 才扣或入帳，請先自己算進去</p>
     </template>
     <template v-else>
-      <NumField v-model="x.left" label="還剩多少本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>
-      <NumField v-model="x.monthly" label="每月還多少" :max="1e12" placeholder="沒填就算不出夠付幾個月"><template #suffix>{{ near(x.monthly) }}元</template></NumField>
+      <NumField v-model="x.left" label="剩餘本金" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ near(x.left) }}元</template></NumField>
+      <NumField v-model="x.monthly" label="月付金" :max="1e12" placeholder="沒填就算不出夠付幾個月"><template #suffix>{{ near(x.monthly) }}元</template></NumField>
       <div class="two">
         <NumField v-model="x.rate" label="年利率" unit="%" :max="100" placeholder="可以不填" />
-        <label class="f"><span :class="{ warn: endBad }">還到哪個月{{ endBad ? "：看不懂" : "" }}</span>
+        <label class="f"><span :class="{ warn: endBad }">還到哪個月{{ endBad ? "：格式不對" : "" }}</span>
           <NInput v-model:value="endText" placeholder="可以不填" :status="endBad ? 'error' : undefined" :input-props="{ 'aria-label': '還到哪個月', autocomplete: 'off', enterkeyhint: 'done' }" /></label>
       </div>
     </template>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
     <div class="ends">
       <NButton v-if="row" quaternary :disabled="busy" @click="$emit('remove')">刪掉這筆</NButton>
-      <NButton type="primary" attr-type="submit" :loading="busy">存</NButton>
+      <NButton type="primary" attr-type="submit" :loading="busy">儲存</NButton>
     </div>
   </form>
 </template>

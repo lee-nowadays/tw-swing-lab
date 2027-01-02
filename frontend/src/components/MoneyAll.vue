@@ -1,18 +1,18 @@
 <!-- 資產頁：各家銀行的現金和信貸一次改完。沒變的不用動，存了日期都算今天 -->
 <template>
   <form class="mall" @submit.prevent="save">
-    <p v-if="due" class="warn">最近買賣的錢 {{ shortDay(due) }} 才扣或入帳，先自己加減</p>
+    <p v-if="due" class="warn">最近買賣的錢 {{ shortDay(due) }} 才扣或入帳，請先自己算進去</p>
     <template v-for="[key, title, list] in groups" :key="key">
       <fieldset v-if="list.length">
         <legend>{{ title }}</legend>
         <div v-for="(r, i) in list" :key="i">
           <NumField v-model="r.v" :label="r.name" :must="tried ? '要填' : ''" :max="1e12"><template #suffix>{{ r.v >= 1e4 ? `約 ${wan(r.v)}\u3000` : "" }}{{ r.unit }}</template></NumField>
-          <p v-if="r.guess != null && r.v !== r.guess" class="muted small">照每月還款算，大約剩 {{ moneyIn(r.guess) }}<button type="button" class="link" @click="r.v = r.guess">填這個</button></p>
+          <p v-if="r.guess != null && r.v !== r.guess" class="muted small">照月付金算，大約剩 {{ moneyIn(r.guess) }}<button type="button" class="link" @click="r.v = r.guess">填這個</button></p>
         </div>
       </fieldset>
     </template>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
-    <NButton type="primary" attr-type="submit" :loading="busy" block>全部存成今天的</NButton>
+    <NButton type="primary" attr-type="submit" :loading="busy" block>存成今天的金額</NButton>
   </form>
 </template>
 

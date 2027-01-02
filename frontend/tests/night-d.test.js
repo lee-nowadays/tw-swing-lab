@@ -10,7 +10,7 @@ const D = read("frontend/src/views/DetailsView.vue");
 const E = read("frontend/src/views/ExposureView.vue");
 const CSS = read("frontend/src/style.css");
 
-test("策略回測：最前面是規則和一直拿 0050 的數字，標題列和每一列同一組欄寬", () => {
+test("策略回測：最前面是規則和一直抱 0050 的數字，標題列和每一列同一組欄寬", () => {
   const t = template(D);
   assert.ok(t.indexOf('class="ports"') < t.indexOf('class="rules"'));
   assert.match(D, /const FIRST = \["etf", "hold_0050"\]/);
@@ -38,7 +38,7 @@ test("策略回測：畫面沒有工程用語和舊名字；拿掉的代定項�
   assert.match(t, /<summary>這些數字偏樂觀，點開看原因<\/summary>/); // 收起來，不刪
 });
 
-test("部位分析：金額用完整的元、沒有收盤價不是 0、有 ETF 讀不到成分時不顯示產業卡、30% 那句跳過 ETF", () => {
+test("持股分析：金額用完整的元、沒有收盤價不是 0、有 ETF 讀不到成分時不顯示產業卡、30% 那句跳過 ETF", () => {
   const t = template(E);
   assert.ok(!/萬|損益|未實現/.test(t));
   assert.ok(!/value[:=] ?\(x\.close \|\| 0\)/.test(E.replace(/\s+= /g, "=")));

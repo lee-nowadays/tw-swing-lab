@@ -1,12 +1,12 @@
 <!-- 持倉（使用者 12/25 選的「記一筆」）：這一頁只看；買賣、配息、改股數均價都從「記一筆」記，存之前先看到會變多少 -->
 <template>
   <MeTabs />
-  <h1 class="hide">持倉</h1>
+  <h1 class="hide">持股</h1>
   <SayBox />
   <div class="hold page">
     <div class="content">
       <Loading v-if="loading && !loaded" />
-      <div v-else-if="error" class="card error" role="alert">讀不到持倉：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
+      <div v-else-if="error" class="card error" role="alert">讀不到持股：{{ error }}　<NButton size="small" @click="load">再試一次</NButton></div>
       <template v-if="loaded">
         <div v-if="!here.length" class="card"><p><b>還沒有{{ market.us ? "美股" : "台股" }}持股</b></p></div>
         <template v-else>
@@ -14,7 +14,7 @@
           <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
               <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值<template v-if="closes">　<span :class="{ warn: closes.old }">{{ closes.text }} 收盤</span></template></i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
-              <div class="stat"><i>{{ market.us ? "賺賠" : "扣費後賺賠" }}</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
+              <div class="stat"><i>{{ market.us ? "賺賠" : "扣費用後賺賠" }}</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
             </div>
@@ -28,7 +28,7 @@
                 <div class="split" aria-hidden="true"><i :style="{ width: `${(1 - both.share) * 100}%` }" /></div>
                 <p class="num"><span>台股 {{ moneyIn(both.tw) }}（{{ Math.round((1 - both.share) * 100) }}%）</span><span>美股 {{ moneyIn(both.usTwd) }}（{{ Math.round(both.share * 100) }}%）</span></p>
               </template>
-              <p class="muted num">1 美元 {{ both.rate.toFixed(2) }}（{{ shortDay(both.date) }}）{{ both.missing.length ? `，${both.missing.join("、")} 缺價未計` : "" }}</p>
+              <p class="muted num">1 美元 {{ both.rate.toFixed(2) }}（{{ shortDay(both.date) }}）{{ both.missing.length ? `，${both.missing.join("、")} 沒有股價，沒算進去` : "" }}</p>
             </template>
             <p v-else class="warn">讀不到美元匯率，台股和美股先不加在一起。</p>
           </section>
@@ -68,8 +68,8 @@
         <button v-if="there.length" type="button" class="otherside" @click="setMarket(market.us ? 'tw' : 'us')">{{ market.us ? "台股" : "美股" }}還有 {{ new Set(there.map((h) => h.stock_id)).size }} 檔，切過去看 →</button>
 
         <!-- 最近記的：明細和賣出排在一起 -->
-        <section v-if="feed.length || unread || (onlySales && all.length)" aria-label="最近記的">
-          <div class="feedhead"><h2>最近記的</h2>
+        <section v-if="feed.length || unread || (onlySales && all.length)" aria-label="最近紀錄">
+          <div class="feedhead"><h2>最近紀錄</h2>
             <div v-if="sold.length" class="opts"><button v-for="[name, on] in [['全部', false], ['賣出', true]]" :key="name" type="button" class="opt" :aria-pressed="onlySales === on" @click="onlySales = on; showAll = false">{{ name }}</button></div>
           </div>
           <p v-if="onlySales && realized" class="foot">賣出一共 <b class="num" :class="sign(realized.sum)">{{ realized.text }}</b></p>
@@ -85,7 +85,7 @@
     <!-- 讀得到持倉之後才放「記一筆」：電腦在右邊一直開著，手機固定在下面 -->
     <template v-if="loaded">
       <aside v-if="wide" class="side card" aria-label="記一筆"><h2>{{ flowTitle }}</h2><RecordFlow @moved="top" /></aside>
-      <div v-else class="bar"><NButton type="primary" @click="record()"><Icon name="plus" />&nbsp;{{ rows.length ? "記一筆" : "登記第一檔" }}</NButton></div>
+      <div v-else class="bar"><NButton type="primary" @click="record()"><Icon name="plus" />&nbsp;{{ rows.length ? "記一筆" : "新增第一檔" }}</NButton></div>
     </template>
   </div>
 
@@ -268,15 +268,15 @@ async function setStop(h, stop) {
 async function trySay(fn, head) { try { await fn(); } catch (e) { say(failText(e, head)); } }
 const clearStop = (h) => trySay(() => setStop(h, null));
 async function remove(h) {
-  if (!(await ask(dialog, `把 ${label(h)} 和它的明細移出持倉？登記錯才用，不會記賺賠。`, { yes: "移出", danger: true }))) return;
+  if (!(await ask(dialog, `刪除 ${label(h)} 和它的明細？登記錯才用，不會記賺賠。`, { yes: "刪除", danger: true }))) return;
   await trySay(async () => {
     await delHolding(h.id);
     dropDrafts(h);
     openId.value = null;
     logOpen.value = null;
     await book.reload();
-    say(`${label(h)} 移出了`);
-  }, "沒移出成功");
+    say(`${label(h)} 刪除了`);
+  }, "刪除失敗");
 }
 
 // 填到一半、面板開著的時候，後端醒來不要整頁重畫

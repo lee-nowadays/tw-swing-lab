@@ -216,7 +216,7 @@ def test_file_lines_say_which_check():
     row = {**ROW, "e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050", "C9", "LINK:breakout"]}, "e10": TRIG,
            "proposed_status": "removed"}
     b = fw.experiment_from_file("core_satellite", row, None, "2027-12-20")
-    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直拿 0050 的一半",
+    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直抱 0050 的一半",
                           "新高突破沒過，它也不算過", "規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）"]
 
 
@@ -245,7 +245,7 @@ def test_states_from_real_status_rows():
 def test_live_rules_never_show_file_plain():
     """ETF 換檔規則、QQQ 200 日線：檔案裡的 plain 有「那份錢照規則出場狀態放 0050」這類對真錢的說法，網站不帶。"""
     etf = {"id": "etf", "kind": "live", "needs_user": True, "e9": {"state": "pending"}, "e10": {"state": "triggered"},
-           "plain": "ETF 換檔規則（你真的在照做的）在 12/31 碰到『落後 0050』條件：差距 21.0 個百分點。照規則建議退回模擬 6 個月，那份錢照規則出場狀態放 0050"}
+           "plain": "ETF 切換規則（你真的在照做的）在 12/31 碰到『落後 0050』條件：差距 21.0 個百分點。照規則建議退回模擬 6 個月，那份錢照規則出場狀態放 0050"}
     v = fw.forward_view([etf], CFG, "2027-01-05", NO_HOL)
     r = next(x for x in v["rules"] if x["id"] == "etf")
     assert r["needs_user"] is True and r["state_text"] == "碰到退場條件，等你決定" and "plain" not in r
@@ -287,7 +287,7 @@ def test_qqq_family_and_stock_rule_lines_have_no_orders():
         for bad in ("買", "賣", "換成", "股數"):
             assert bad not in l, (bad, l)
         assert "規則" in l
-    assert lines[1] == "QQQ 200 日線規則目前是放現金狀態（QQQ 在 200 日線下 2.0%），規則的做法是不拿 QQQ、放現金。"
+    assert lines[1] == "QQQ 200 日線規則目前是放現金狀態（QQQ 在 200 日線下 2.0%），規則的做法是不抱 QQQ、放現金。"
     assert "已碰到" in lines[-2] and "沒碰到" in lines[-4]
 
 

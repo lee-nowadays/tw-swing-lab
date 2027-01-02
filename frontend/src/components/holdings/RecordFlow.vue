@@ -30,7 +30,7 @@
       </template>
       <template v-else>
         <h3 tabindex="-1">{{ ASK[flow.kind].which }}</h3>
-        <StockSearch v-if="canNew(flow.kind)" v-model="flow.q" :label="mine.length ? '找新的' : '股票'" :held="book.held" @pick="found" />
+        <StockSearch v-if="canNew(flow.kind)" v-model="flow.q" :label="mine.length ? '找其他股票' : '股票'" :held="book.held" @pick="found" />
         <template v-if="mine.length && !flow.q">
           <p v-if="canNew(flow.kind)" class="sec">已經有的</p>
           <div class="picks">
@@ -107,7 +107,7 @@ async function undoAdded() {
   const x = flow.added;
   if (x.busy) return;
   x.busy = true;
-  try { await x.undo(); if (flow.added?.at === x.at) flow.added = null; say("復原了"); } catch (e) { say(failText(e, "沒復原成功")); }
+  try { await x.undo(); if (flow.added?.at === x.at) flow.added = null; say("復原了"); } catch (e) { say(failText(e, "復原失敗")); }
   await book.reload();
   x.busy = false;
 }

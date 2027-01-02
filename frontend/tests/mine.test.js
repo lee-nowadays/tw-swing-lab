@@ -55,18 +55,18 @@ test("收盤比應該有的那天舊：標出來，台股美股分開看；那�
   const D = { cash: [{ bank: "甲", ccy: "TWD", amount: 1, on: "2026-12-31" }], loans: [], fx: { rate: 30 } }, w = wealth(H, D);
   assert.equal(lateText(H, { expected: "2026-12-31" }), "");
   assert.ok(dayRow(w, D, "2027-01-02", "").row);
-  assert.match(dayRow(w, D, "2027-01-07", lateText(H, { expected: "2027-01-06" })).why, /股價還停在 台股 /);
+  assert.match(dayRow(w, D, "2027-01-07", lateText(H, { expected: "2027-01-06" })).why, /股價還是台股 /);
 });
 
-test("風險線：那一列寫出 0050 現在多少元，今天頁的提醒句不變", () => {
+test("風險檢查：那一列寫出 0050 現在多少元，今天頁的提醒句不變", () => {
   const d = { cash: [{ ccy: "TWD", amount: 1000, on: "2026-12-31" }], loans: [{ bank: "甲", left: 9000, monthly: 10, on: "2026-12-31" }], lines: {} };
   const w = wealth([{ stock_id: "0050", shares: 100, close: 100 }], d), l = lines(w, {}, { price: 100, peak: 112, limit: 49 }).find((x) => x.key === "bust");
-  assert.equal(l.name, "0050（現在 100 元）跌到多少還不清信貸");
+  assert.equal(l.name, "0050 跌到幾元還不清信貸（現在 100 元）");
   assert.match(l.text, /^0050 跌到 \d+ 元，賣光股票和現金也不夠還信貸，標準是 49 元以下$/);
   assert.match(read("views/MoneyView.vue"), /<th>你的<\/th><th>標準<\/th>/);
 });
 
-test("手機放不下時先丟市場那兩份，持倉要留著；「先顯示上次的數字」只在這一頁真的有的時候說", async () => {
+test("手機放不下時先丟市場那兩份，持股要留著；「先顯示上次的數字」只在這一頁真的有的時候說", async () => {
   const store = new Map(); let room = 400;
   const used = (k) => [...store].reduce((n, [a, v]) => n + (a === k ? 0 : v.length), 0);
   const was = [globalThis.localStorage, globalThis.fetch, globalThis.window];
@@ -90,7 +90,7 @@ test("手機放不下時先丟市場那兩份，持倉要留著；「先顯示�
 });
 
 test("畫面釘住的幾件：美股不寫扣費後、程式出錯有再試一次、SayBox 不叫試算", () => {
-  for (const f of ["views/HoldingsView.vue", "components/holdings/StockPanel.vue"]) assert.match(read(f), /us \? "賺賠" : "扣費後賺賠"/, f);
+  for (const f of ["views/HoldingsView.vue", "components/holdings/StockPanel.vue"]) assert.match(read(f), /us \? "賺賠" : "扣費用後賺賠"/, f);
   const app = read("App.vue");
   assert.match(app, /onErrorCaptured\(/);
   assert.match(app, /這一頁出錯了　<NButton size="small" @click="again">再試一次/);

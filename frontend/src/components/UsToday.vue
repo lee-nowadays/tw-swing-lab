@@ -8,14 +8,14 @@
       <p class="muted dates"><template v-if="T.us">美股 {{ md(T.us.date) }} 收盤</template><template v-if="next">・下次開盤 {{ next }}（台灣時間）</template></p>
     </header>
     <p v-if="stale" class="stale-line">{{ stale }}</p>
-    <p v-if="twTodo" class="card row">台股那邊有 {{ twTodo }} 件事要你看。<button type="button" class="link" @click="setMarket('tw')">切到台股</button></p>
+    <p v-if="twTodo" class="card row">台股有 {{ twTodo }} 則提醒。<button type="button" class="link" @click="setMarket('tw')">切到台股</button></p>
 
     <div v-if="todos.length" class="card list todo1">
       <RouterLink v-for="x in todos" :key="x.key" :to="x.to" class="item todo">{{ x.text }} →</RouterLink>
     </div>
 
     <RouterLink v-if="total" to="/holdings" class="card mine">
-      <span class="muted">你的美股持倉・{{ total.n }} 檔</span>
+      <span class="muted">你手上的美股・{{ total.n }} 檔</span>
       <span class="money-big"><span class="cur">US$</span>{{ total.priced ? N(total.value, 2) : "—" }}</span>
       <span class="pills"><span v-if="day" class="pill num" :class="sign(roundIn(day.pnl, 'US$'))">{{ nearDay(day.day) }} {{ signedIn(day.pnl, "US$") }}<template v-if="day.ret != null"> · {{ pct(day.ret, 2) }}</template></span>
         <span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">賺賠 {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
@@ -24,10 +24,10 @@
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
     <!-- 跟台股那邊的「ETF 換檔規則」同一種排法：一行寫現在拿什麼。沒登記 QQQ、QLD、TQQQ 的不顯示：12/27 三個第一次看的人都以為是叫他換成 QQQ（規則內容在策略回測的美股） -->
-    <div v-if="T.us && hasQqq" class="card row2"><strong>QQQ 規則</strong><b>{{ rule.state == null ? "讀不到" : rule.state === "持有" ? "拿 QQQ" : "放現金" }}</b></div>
+    <div v-if="T.us && hasQqq" class="card row2"><strong>QQQ 規則</strong><b>{{ rule.state == null ? "讀不到" : rule.state === "持有" ? "抱 QQQ" : "放現金" }}</b></div>
 
     <div v-if="mine.length" class="card">
-      <strong>你登記的美股</strong>
+      <strong>你的美股</strong>
       <div v-for="r in mine" :key="r.stock_id" class="hrow">
         <RouterLink :to="stockLink(r.stock_id)"><b>{{ r.stock_id }}</b> {{ r.name }}</RouterLink>
         <span class="muted num">收盤 {{ r.close == null ? "—" : `US$${price(r.close)}` }}</span>
@@ -83,7 +83,7 @@ const hasQqq = computed(() => only(holdings.value, "us").some((h) => QQQ_FAMILY.
 const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u ? u.on : null, null); });
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
-const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : hasQqq.value && T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
+const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 則提醒` : !T.value.us ? "還沒有美股資料" : hasQqq.value && T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有提醒"));
 const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays, Date.now()));
 const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null), day = computed(() => dayTotal(only(holdings.value, "us")));
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });

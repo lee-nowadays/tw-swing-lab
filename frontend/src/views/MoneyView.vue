@@ -22,13 +22,13 @@
     <!-- 要看一下的事：真的有才出現。超過風險線的在下面那張表用顏色標，不再寫一次；跟 ETF 換檔規則不一樣只在今天頁說（12/29：那是對規則，不是風險） -->
     <section v-if="asks.length || stale" class="card now" aria-label="要看一下">
       <template v-for="x in asks" :key="x.key"><p class="warn">{{ x.text }}</p>
-        <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><NButton v-if="count" quaternary @click="openAll">一次更新金額</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
+        <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><NButton v-if="count" quaternary @click="openAll">一起更新金額</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
       <p v-if="stale" class="warn">{{ stale }}</p>
-      <div v-if="stale && !data.unsettled" class="acts"><NButton @click="openAll">一次更新金額</NButton></div>
+      <div v-if="stale && !data.unsettled" class="acts"><NButton @click="openAll">一起更新金額</NButton></div>
     </section>
 
     <section v-if="shownLines.length || edits" class="card">
-      <h2>風險線</h2>
+      <h2>風險檢查</h2>
       <table class="risk">
         <thead><tr><th /><th>你的</th><th>標準</th></tr></thead>
         <tbody>
@@ -36,16 +36,16 @@
         </tbody>
       </table>
       <details class="how"><summary>怎麼算的</summary>
-        <p v-if="w.costs">沒有薪水，現金能撐：現金除以每月花費加信貸。3 個月是第一步，一般說要留 3 到 6 個月。{{ gaps.months_min }}</p>
-        <p v-else>現金夠付信貸：現金除以每月還款，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
+        <p v-if="w.costs">沒有薪水，現金能撐幾個月：現金除以每月花費加信貸。3 個月是第一步，一般說要留 3 到 6 個月。{{ gaps.months_min }}</p>
+        <p v-else>現金夠付幾個月信貸：現金除以月付金，沒算生活費。6 個月是一般預備金的做法。{{ gaps.months_min }}</p>
         <p v-if="w.owes || !w.loansKnown">還不清信貸：賣光股票加上現金，還不夠還。標準是 0050 從最高點{{ etf ? ` ${N(etf.peak, 0)} 元` : "" }}跌 56%，2008 年那次的跌幅；台股 2000 年跌過 67%、1990 年跌過 80%，比這更深。有到標準只是還得清，淨資產還是會少很多，看最下面那張表。{{ gaps.bust }}</p>
-        <p>正二（00631L）的跌幅是用過去幾次大跌估的，可能差 6、7 個百分點。個股和主動 ETF 當成跟大盤跌一樣多。拿來對照，不是叫你買賣。</p>
-        <div v-if="!edits" class="acts"><NButton @click="edits = true">自己改數字</NButton></div>
+        <p>正二（00631L）的跌幅是用過去幾次大跌估的，可能差 6、7 個百分點。個股和主動 ETF 當成跟大盤跌得一樣多。拿來對照，不是叫你買賣。</p>
+        <div v-if="!edits" class="acts"><NButton @click="edits = true">改標準</NButton></div>
       </details>
       <form v-if="edits" class="setlines" @submit.prevent="saveLines">
-        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="k === 'months_min' ? `空白就用 ${w.costs ? STEP : MONTHS}` : '空白就不訂'" :max="MAX[k]" />
+        <NumField v-for="k in fields" :key="k" v-model="form[k]" :label="LABEL[k]" :unit="UNIT[k]" :placeholder="k === 'months_min' ? `不填就是 ${w.costs ? STEP : MONTHS}` : '不填就不訂'" :max="MAX[k]" />
         <p v-if="lineErr" class="error" role="alert">{{ lineErr }}</p>
-        <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒存</span></div>
+        <div class="acts"><NButton type="primary" attr-type="submit" :loading="busy" :disabled="!changed">儲存</NButton><NButton quaternary @click="noEdits">取消</NButton><span v-if="changed" class="warn small">改了還沒儲存</span></div>
       </form>
     </section>
 
@@ -60,7 +60,7 @@
       <section class="card book">
         <div class="rowhead"><h2>信貸</h2><b v-if="data.loans" class="num">{{ moneyIn(w.debt) }}</b></div>
         <template v-if="data.loans?.length">
-          <div class="line loan head" aria-hidden="true"><span>銀行</span><span>還剩</span><span>每月還</span><span>年利率</span><span>還到</span></div>
+          <div class="line loan head" aria-hidden="true"><span>銀行</span><span>剩餘</span><span>月付金</span><span>年利率</span><span>到期</span></div>
           <button v-for="(c, i) in data.loans" :key="i" type="button" class="line loan" :aria-label="`改 ${c.bank}，還剩 ${moneyIn(c.left)}`" @click="open('loans', i)">
             <span>{{ c.bank }}<i v-if="isOld(c, today)" class="warn">{{ shortDay(c.on) }}</i></span><b class="num">{{ money(c.left) }}</b><span class="num">{{ c.monthly > 0 ? money(c.monthly) : "—" }}</span><span class="num">{{ c.rate == null ? "—" : `${c.rate}%` }}</span><span class="num">{{ monthText(c.end) || "—" }}</span>
           </button>
@@ -70,7 +70,7 @@
       </section>
     </div>
     <p v-if="fillErr" class="error foot" role="alert">{{ fillErr }}</p>
-    <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一次更新金額</NButton></div>
+    <div v-if="count && !stale && !data.unsettled" class="acts all"><NButton @click="openAll">一起更新金額</NButton></div>
 
     <section class="card book">
       <div class="rowhead"><h2>每月收支</h2><b v-if="w.spare != null" class="num" :class="{ warn: w.spare < 0 }">{{ w.spare < 0 ? "不夠" : "剩" }} {{ moneyIn(Math.abs(w.spare)) }}</b></div>
@@ -96,7 +96,7 @@
     <Terms :keys="['淨資產', '曝險']" v-if="full.on" />
   </div>
 
-  <Sheet v-if="edit" :title="edit.kind === 'all' ? '一次更新金額' : edit.kind === 'budget' ? '薪水和每月花費' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
+  <Sheet v-if="edit" :title="edit.kind === 'all' ? '一起更新金額' : edit.kind === 'budget' ? '薪水和每月花費' : `${edit.row ? '改' : '加一筆'}${edit.kind === 'loans' ? '信貸' : '現金'}`" :side="wide ? 'center' : 'bottom'" @close="shut">
     <MoneyAll v-if="edit.kind === 'all'" :key="data.rev" ref="formEl" :cash="data.cash || []" :loans="data.loans || []" :today="today" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveAll" />
     <BudgetForm v-else-if="edit.kind === 'budget'" :key="data.rev" ref="formEl" :budget="data.budget" :busy="busy" :err="formErr" @save="saveBudget" />
     <MoneyForm v-else ref="formEl" :loan="edit.kind === 'loans'" :row="edit.row" :busy="busy" :err="formErr" :due="data.unsettled?.due || ''" @save="saveRow" @remove="removeRow" />
@@ -144,7 +144,7 @@ async function load() {
   const [m, h, t] = await Promise.allSettled([getMoney(true), api.get("/holdings"), getToday()]);
   loading.value = false;
   // 持倉讀不到時不能當成沒有股票：整頁的數字都會錯
-  const bad = h.status === "rejected" ? `讀不到持倉：${h.reason.message}` : m.status === "rejected" ? `讀不到你填的現金和信貸：${m.reason.message}` : "";
+  const bad = h.status === "rejected" ? `讀不到持股：${h.reason.message}` : m.status === "rejected" ? `讀不到你填的現金和信貸：${m.reason.message}` : "";
   error.value = bad;
   if (bad) return;
   holdings.value = h.value; data.value = m.value; now.value = t.status === "fulfilled" ? t.value : null;
@@ -206,7 +206,7 @@ const gaps = computed(() => Object.fromEntries(checks.value.map((l) => { const t
 // 曝險、現金占比網站不訂：以前自己填過的才給改
 const fields = computed(() => ["months_min", "exposure_max", "cash_min"].filter((k) => k === "months_min" || data.value.lines[k] != null || form[k] != null));
 // 薪水和花費都填了，卻算不出每月剩多少：說缺什麼
-const noSpare = computed(() => { const x = w.value; return x.spare != null || x.pay == null || !x.costs ? "" : x.costFx ? "讀不到美元匯率，先不算剩多少" : !x.loansKnown ? "先填信貸才算得出剩多少（沒有就按「沒有」）" : `${x.noMonthly.join("、")} 沒填每月還多少，先不算剩多少`; });
+const noSpare = computed(() => { const x = w.value; return x.spare != null || x.pay == null || !x.costs ? "" : x.costFx ? "讀不到美元匯率，先不算剩多少" : !x.loansKnown ? "先填信貸才算得出剩多少（沒有就按「沒有」）" : `${x.noMonthly.join("、")} 沒填月付金，先不算剩多少`; });
 const minus = (x) => (x < 0 ? "−" : "");
 
 // ── 存 ──────────────
@@ -230,7 +230,7 @@ function open(kind, i = null) { formErr.value = ""; sent = []; edit.value = { ki
 async function saveBudget(budget) { formErr.value = await put({ budget }); if (!formErr.value) edit.value = null; }
 // 打到一半不小心碰到外面：先問
 const formEl = ref(null);
-async function shut() { if (!formEl.value?.dirty() || (await ask(dialog, "打的還沒存，要關掉嗎？", { yes: "關掉", no: "繼續填" }))) edit.value = null; }
+async function shut() { if (!formEl.value?.dirty() || (await ask(dialog, "還沒儲存，要關掉嗎？", { yes: "關掉", no: "繼續填" }))) edit.value = null; }
 // 別台剛改過時清單已經換了：用原本那一筆去找，不用第幾個
 const at = (list) => list.findIndex((x) => JSON.stringify(x) === JSON.stringify(edit.value.row));
 async function change(fn) {
@@ -282,6 +282,7 @@ trackEditing(() => !!edit.value || (!!data.value && changed.value));
 .wealth .warn { color: var(--warn); }
 .wealth .small { font-size: var(--fs-small); line-height: 18px; }
 .rowhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rowhead h2 { word-break: keep-all; }
 .rowhead > b { font-size: var(--fs-title); }
 .stack { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
 .stack i { display: block; height: 100%; min-width: 2px; }

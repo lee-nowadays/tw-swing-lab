@@ -14,7 +14,7 @@
     </fieldset>
     <p v-if="tried && rows.some(nameBad)" class="error" role="alert">有金額的那一項要寫名稱</p>
     <p v-if="err" class="error" role="alert">{{ err }}</p>
-    <NButton type="primary" attr-type="submit" :loading="busy" block>存</NButton>
+    <NButton type="primary" attr-type="submit" :loading="busy" block>儲存</NButton>
   </form>
 </template>
 

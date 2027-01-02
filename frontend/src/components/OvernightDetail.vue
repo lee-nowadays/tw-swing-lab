@@ -7,7 +7,7 @@
       </dl>
 
       <template v-if="series.length">
-        <div class="keys"><span class="on">{{ row.name }}{{ row.return == null ? "" : ` ${pct(row.return, 2)}` }}</span><span v-if="versus.length" class="other">隔日沖 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直拿 0050 {{ pct(row.base, 2) }}</span></div>
+        <div class="keys"><span class="on">{{ row.name }}{{ row.return == null ? "" : ` ${pct(row.return, 2)}` }}</span><span v-if="versus.length" class="other">原版 {{ pct(vs.main_curve.at(-1)?.ret, 2) }}</span><span v-if="o.three" class="third">投票版 {{ pct(vs.vote_curve.at(-1)?.ret, 2) }}</span><span v-if="row.base != null">一直抱 0050 {{ pct(row.base, 2) }}</span></div>
         <LineBars :dates="chart.dates" :series="chart.series" :height="200" zero :join="chart.dates.length <= 5" :yfmt="axisPct" :tfmt="(v) => pct(v / 100, 2)" />
       </template>
 
@@ -19,7 +19,7 @@
       </table>
 
       <table v-if="days.length" class="log">
-        <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣成本後</th></tr></thead>
+        <thead><tr><th>買進日</th><th>股票</th><th>買</th><th>賣</th><th>扣費用後</th></tr></thead>
         <tbody>
           <template v-for="r in shown" :key="r.date">
           <tr :class="{ has: r.why }">
@@ -40,7 +40,7 @@
             <details v-if="r.ai" class="why">
               <summary>{{ r.why }}</summary>
               <ul>
-                <li>{{ votesText(r) }}，{{ r.ai.saved_at }} 存好</li>
+                <li>{{ votesText(r) }}，{{ r.ai.saved_at }} 決定</li>
                 <li v-if="r.ai.against">擔心：{{ r.ai.against }}</li>
                 <li v-for="x in r.ai.top3.filter((x) => x.stock_id !== r.stock_id)" :key="x.stock_id">也看過 {{ x.stock_id }} {{ x.name }}：{{ x.good }}；{{ x.bad }}</li>
                 <li v-for="(n, i) in r.ai.news" :key="i">{{ n.source }}：<a v-if="n.url" :href="n.url" target="_blank" rel="noopener noreferrer">{{ n.title }}</a><template v-else>{{ n.title }}</template></li>
@@ -62,36 +62,36 @@
     </template>
 
     <details class="how">
-      <summary>{{ { [VOTE]: "投票版怎麼做", [AI]: "AI 版怎麼做" }[row.id] || "隔日沖怎麼做" }}</summary>
+      <summary>{{ { [VOTE]: "投票版怎麼做", [AI]: "AI 版怎麼做" }[row.id] || "原版怎麼做" }}</summary>
       <ul v-if="row.id === VOTE">
         <li v-if="versusText(o)">{{ versusText(o) }}</li>
         <li v-if="ended">{{ o.state_text }}</li>
-        <li>假錢，不會真的下單。還不知道會不會賺，也還不知道有沒有比隔日沖好。</li>
-        <li>跟隔日沖只差在挑哪一檔：8 個電腦模型各猜一次，取平均，買猜得最高的 1 檔。平均沒有超過 0.7% 就不買。</li>
-        <li>用哪些資料、怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和隔日沖一樣。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
-        <li>跟隔日沖比，只算兩版都有記到的同一天，從投票版開始那天算起。<template v-if="o.versus">兩版都有買的 {{ o.versus.both }} 天裡，{{ o.versus.same }} 天買同一檔。</template></li>
-        <li>{{ o.versus?.judge_on && !versusText(o) ? `${shortDay(o.versus.judge_on)} ` : "滿 12 個月" }}看誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。差得不夠明顯，就算分不出來。</li>
-        <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。照這裡的記法重算 2024 到 2026 年，兩版賺的差不多。</li>
+        <li>模擬的，不會真的下單。還不知道會不會賺，也還不知道有沒有比原版好。</li>
+        <li>跟原版只差在挑哪一檔：8 個電腦模型各猜一次，取平均，買猜漲最多的 1 檔。平均沒有超過 0.7% 就不買。</li>
+        <li>用哪些資料、怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和原版一樣。<template v-if="!row.waiting">到現在沒算出來的有 {{ o.main.missed ?? 0 }} 天，鎖漲停買不到的有 {{ o.main.not_filled ?? 0 }} 次。</template></li>
+        <li>跟原版比，只比兩版都有紀錄的日子，從投票版開始那天算起。<template v-if="o.versus">兩版都有買的 {{ o.versus.both }} 天裡，{{ o.versus.same }} 天買同一檔。</template></li>
+        <li>{{ o.versus?.judge_on && !versusText(o) ? `${shortDay(o.versus.judge_on, 0)} ` : "滿 12 個月" }}看誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。差得不夠明顯，就當分不出誰好。</li>
+        <li>用過去的資料試過 14 種改法，沒有一種過關，這種最接近。用一樣的算法重算 2024 到 2026 年，兩版賺的差不多。</li>
       </ul>
       <ul v-else-if="row.id === AI">
         <li v-if="versusText(o)">{{ versusText(o) }}</li>
         <li v-if="ended">{{ o.state_text }}</li>
-        <li>假錢，不會真的下單。還不知道會不會賺，也還不知道有沒有比隔日沖好。</li>
-        <li>跟隔日沖只差在誰挑：電腦先選出 10 檔，AI 看當天到 12:40 左右的股價、大盤、產業和新聞標題，挑 1 檔或不買。</li>
+        <li>模擬的，不會真的下單。還不知道會不會賺，也還不知道有沒有比原版好。</li>
+        <li>跟原版只差在誰挑：電腦先選出 10 檔，AI 看當天到 12:40 左右的股價、大盤、產業和新聞標題，挑 1 檔或不買。</li>
         <li>同一題問 3 次，至少 2 次一樣才算數；3 次都不一樣就不買。</li>
-        <li>13:25 以前要存好，存了就不能改。AI 沒回應、新聞全部抓不到或太晚，那天就空著，之後不補。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
+        <li>13:25 以前要決定好，之後就不能改。AI 沒回應、新聞全部抓不到或太晚，那天就空著，之後不補。<template v-if="!row.waiting">到現在沒算出來的有 {{ o.main.missed ?? 0 }} 天，鎖漲停買不到的有 {{ o.main.not_filled ?? 0 }} 次。</template></li>
         <li>新聞來自 Yahoo 股市和中央社。那檔當天沒有新聞，AI 就只看股價。</li>
-        <li>怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和隔日沖一樣。</li>
-        <li>三版一起比，只算三版都有記到的同一天。<template v-if="o.three">AI 版和隔日沖都有買的 {{ o.three.both }} 天裡，{{ o.three.same }} 天買同一檔。</template></li>
-        <li>{{ o.three?.judge_on && !versusText(o) ? `${shortDay(o.three.judge_on)} ` : "滿 12 個月" }}看 AI 版和隔日沖誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。</li>
+        <li>怎麼買賣、扣多少成本、什麼時候看結果和提早停，都和原版一樣。</li>
+        <li>三版一起比，只比三版都有紀錄的日子。<template v-if="o.three">AI 版和原版都有買的 {{ o.three.both }} 天裡，{{ o.three.same }} 天買同一檔。</template></li>
+        <li>{{ o.three?.judge_on && !versusText(o) ? `${shortDay(o.three.judge_on, 0)} ` : "滿 12 個月" }}看 AI 版和原版誰好，要比滿 200 天；不夠就再等，最多到開始後 18 個月。</li>
         <li>換 AI 型號或改問法，就停掉這份紀錄，另外從零開始。</li>
       </ul>
       <ul v-else>
         <li v-if="ended">{{ o.state_text }}</li>
-        <li>假錢，不會真的下單。還不知道會不會賺。</li>
-        <li>每個交易日用電腦從成交夠多的股票裡，猜隔天開盤會漲最多的 1 檔，收盤買、隔天開盤賣。沒有一檔猜得到會漲超過 0.7% 就不買。</li>
-        <li>只用當天 13:24 以前的股價來猜，晚上算好，隔天開盤前存起來。哪天沒跑成就空著，之後不補。<template v-if="!row.waiting">到現在 {{ o.main.missed ?? 0 }} 天沒跑成、{{ o.main.not_filled ?? 0 }} 次鎖漲停沒買到。</template></li>
-        <li>賺賠都扣掉手續費（6 折）、證交稅，和買貴一點、賣便宜一點的差價，一趟共 0.671%。</li>
+        <li>模擬的，不會真的下單。還不知道會不會賺。</li>
+        <li>每個交易日用電腦從成交夠多的股票裡，猜隔天開盤會漲最多的 1 檔，收盤買、隔天開盤賣。每一檔都猜漲不到 0.7% 就不買。</li>
+        <li>只用當天 13:24 以前的股價來猜，晚上算好，隔天開盤前存起來。哪天沒算出來就空著，之後不補。<template v-if="!row.waiting">到現在沒算出來的有 {{ o.main.missed ?? 0 }} 天，鎖漲停買不到的有 {{ o.main.not_filled ?? 0 }} 次。</template></li>
+        <li>賺賠都扣掉手續費（6 折）、證交稅，也假設會買貴一點、賣便宜一點，一買一賣共 0.671%。</li>
         <li>開盤跌停賣不掉就收盤賣，再不行就等隔天。停牌或下市，等 10 個交易日還賣不掉，照最後收盤價打 9 折算。</li>
         <li>{{ judge }}看結果，要賣滿 200 筆；不夠就再等，最多到開始後 18 個月。從最高點跌 45%，或賣滿 100 筆還明顯在賠，就提早停。</li>
         <li>就算過關，真的拿錢買也不一定一樣：當下來不來得及算、收盤買不買得到，都還沒試過。</li>
@@ -121,12 +121,12 @@ const nums = computed(() => {
     { k: "賠的時候平均", ...up(m.avg_loss) },
     { k: "每筆平均", ...up(m.avg_net) },
     { k: "從高點最多跌", ...up(m.max_drawdown) },
-    { k: "賣掉", v: `${m.closed ?? 0} 筆` },
+    { k: "已賣出", v: `${m.closed ?? 0} 筆` },
   ];
 });
 // 有結果了（過、沒過、已停、分不出來）：後端寫的那句放最前面
 const ended = computed(() => !!props.o.state_text && !["waiting", "running"].includes(props.o.state));
-const judge = computed(() => (props.o.judge_on && !ended.value ? `${shortDay(props.o.judge_on)} ` : "開始滿 12 個月"));
+const judge = computed(() => (props.o.judge_on && !ended.value ? `${shortDay(props.o.judge_on, 0)} ` : "開始滿 12 個月"));
 const series = computed(() => overnightSeries(props.o)), chart = computed(() => toLines(series.value));
 const days = computed(() => overnightDays(props.o.rows, props.row.id === AI));
 const limit = ref(10);

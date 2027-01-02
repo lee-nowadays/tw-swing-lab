@@ -52,7 +52,7 @@ def test_leveraged_holdings_not_told_rule_holds_them():
     for sid in ["QLD", "TQQQ"]:
         for on in [True, False]:
             t = siteinfo.qqq_family_rule_line(sid, on, 0.05 if on else -0.05)
-            assert f"拿 {sid}" not in t and "拿的是 QQQ" in t, t
+            assert f"抱 {sid}" not in t and "抱的是 QQQ" in t, t
 
 
 def test_holidays_known_needs_a_real_calendar():

@@ -21,5 +21,5 @@ test("收盤價停在比較早那天的，要說是哪一檔；台股和美股�
   assert.equal(H.gapsText(H.totals(more).tw), `（2999、2997 只有 ${y}10/23 的收盤價；2996 只有 ${y}11/2 的收盤價）`);
   // 還沒有收盤價的只說缺價；部位分析只給 missing、noCost 也能用
   assert.deepEqual(H.oldCloses([{ stock_id: "2330", close: null }, rows[1]]), []);
-  assert.equal(H.gapsText({ missing: ["2330"], noCost: [] }), "（2330 缺價未計）");
+  assert.equal(H.gapsText({ missing: ["2330"], noCost: [] }), "（2330 沒有股價，沒算進去）");
 });

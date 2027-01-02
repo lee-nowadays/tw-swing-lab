@@ -33,7 +33,7 @@ function back() {
 }
 async function del() {
   const n = back();
-  if (!(await ask(dialog, `刪掉 ${label(t)} ${day(t.sold_on)} 這筆賣出？${n ? `${sharesText(n)}會放回持倉。` : "後來照券商改過，持倉不會變。"}`, { yes: "刪掉", danger: true }))) return;
+  if (!(await ask(dialog, `刪掉 ${label(t)} ${day(t.sold_on)} 這筆賣出？${n ? `${sharesText(n)}會放回持股。` : "後來照券商改過，持股不會變。"}`, { yes: "刪掉", danger: true }))) return;
   busy.value = true;
   err.value = "";
   try {
@@ -44,7 +44,7 @@ async function del() {
     emit("close");
     askBack(t);
   } catch (e) {
-    err.value = failText(e, "沒刪成功");
+    err.value = failText(e, "刪除失敗");
     if (e.unsure) await book.reload();
   }
   busy.value = false;

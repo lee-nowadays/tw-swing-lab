@@ -100,7 +100,7 @@ export function inTwd(list, fx) {
 // 總額卡上，哪幾檔沒算進去、為什麼（checker 中-3：沒填均價的只算進市值，三個數字會湊不起來）
 export function gapsText(t, day = null) {
   const out = [];
-  if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
+  if (t.missing.length) out.push(`${t.missing.join("、")} 沒有股價，沒算進去`);
   if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
   for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
     out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);

@@ -4,7 +4,7 @@
   <!-- 照他的券商 App：右上股數和均價、一行總賺賠、幾格金額（使用者 12/27） -->
   <div class="sum">
     <p class="num"><span>{{ sharesText(h.shares) }}</span><span>均價 {{ costText(h) }}</span></p>
-    <p class="total"><span>{{ us ? "賺賠" : "扣費後賺賠" }}</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
+    <p class="total"><span>{{ us ? "賺賠" : "扣費用後賺賠" }}</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
     <dl class="cells">
       <div><dt>市值</dt><dd class="num">{{ a.value == null ? "—" : moneyIn(a.value, us ? a.m : "") }}</dd></div>
       <div><dt>成本</dt><dd class="num">{{ a.costAmt == null ? "—" : moneyIn(a.costAmt, us ? a.m : "") }}</dd></div>
@@ -12,7 +12,7 @@
     </dl>
   </div>
   <div class="three">
-    <NButton @click="$emit('record', 'buy')">買了</NButton><NButton @click="$emit('record', 'sell')">賣了</NButton><NButton @click="$emit('record', null)">記別的</NButton>
+    <NButton @click="$emit('record', 'buy')">買了</NButton><NButton @click="$emit('record', 'sell')">賣了</NButton><NButton @click="$emit('record', null)">記其他</NButton>
   </div>
 
   <!-- 停損價：自己設，網站只寫有沒有碰到，不叫你賣 -->
@@ -20,7 +20,7 @@
     <form v-if="editing" class="stopform" novalidate @submit.prevent="saveStop">
       <NumField ref="stopEl" v-model="drafts[key].stop" label="停損價（只是提醒，不會自動賣）" unit="元" :min="0.01" :must="tried ? '要填' : ''" placeholder="例如 35" />
       <p v-if="err" class="error" role="alert">{{ err }}</p>
-      <div class="opts"><NButton type="primary" attr-type="submit" :loading="busy">存</NButton><NButton text type="primary" @click="edit(false)">取消</NButton></div>
+      <div class="opts"><NButton type="primary" attr-type="submit" :loading="busy">儲存</NButton><NButton text type="primary" @click="edit(false)">取消</NButton></div>
     </form>
     <div v-else class="line">
       <span class="grow"><span class="muted">停損價　</span><b v-if="h.stop != null" class="num">{{ price(h.stop) }}</b><template v-else>沒設</template></span>

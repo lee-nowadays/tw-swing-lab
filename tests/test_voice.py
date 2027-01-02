@@ -313,7 +313,7 @@ def test_us_price_is_checked_against_that_day(s):
 
 
 @pytest.mark.parametrize("bad, text", [
-    ({"kind": "sell", "stock": "9992", "shares": 1, "price": 1}, "持倉裡沒有 9992"),
+    ({"kind": "sell", "stock": "9992", "shares": 1, "price": 1}, "持股裡沒有 9992"),
     ({**SELL, "shares": 301}, "300"),
     ({"kind": "buy", "stock": "9991", "shares": 1}, "還缺：價格"),
     ({**BUY, "bank": "甲"}, "用不到"),
@@ -324,7 +324,7 @@ def test_us_price_is_checked_against_that_day(s):
     ({"kind": "split", "stock": "9991", "ratio": 2, "shares": 600}, "選一種"),
     ({"kind": "split", "stock": "9991", "ratio": 2}, "要說日期"),
     ({"kind": "split", "stock": "9991", "shares": 100, "date": "2026-01-06"}, "照券商改"),
-    ({"kind": "split", "stock": "9992", "ratio": 2, "date": DAY}, "持倉裡沒有"),
+    ({"kind": "split", "stock": "9992", "ratio": 2, "date": DAY}, "持股裡沒有"),
     ({"kind": "stop", "stock": "9991"}, "設多少，或拿掉"),
     ({"kind": "stop", "stock": "9991", "remove": True}, "本來就沒有設"),
     ({"kind": "stop", "stock": "9992", "price": 5}, "要先有登記"),
@@ -928,7 +928,7 @@ def test_phone_hears_about_it_without_numbers(m, monkeypatch):
     monkeypatch.setattr(push, "send", lambda e, title, body, url="/": sent.append(title + body))
     m.hold("9991", 300, 80)
     p = m.ask(BUY, {"kind": "cash", "bank": "乙", "amount": 4321})
-    assert p["phone"] is True and len(sent) == 1 and "要改持倉、資產頁" in sent[0] and "不要" in sent[0] and not any(x in sent[0] for x in ("4321", "4,321", "乙", "9991", "100"))
+    assert p["phone"] is True and len(sent) == 1 and "要改持股、資產頁" in sent[0] and "不要" in sent[0] and not any(x in sent[0] for x in ("4321", "4,321", "乙", "9991", "100"))
     m.yes(p["id"])
     assert len(sent) == 1  # 自己按的，不用再通知一次
 

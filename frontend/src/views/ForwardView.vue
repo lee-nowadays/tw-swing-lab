@@ -7,7 +7,7 @@
   <template v-else-if="page">
     <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
 
-    <h2>三個模擬實驗（假錢）</h2>
+    <h2>三個模擬實驗</h2>
     <div class="card list">
       <div v-for="x in page.experiments" :key="x.id" class="item">
         <div class="line1">
@@ -38,7 +38,7 @@
 
     <details class="card">
       <summary>每條檢查在看什麼</summary>
-      <p class="muted">新規則先用假錢跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。{{ page.disclosure }}</p>
+      <p class="muted">新規則先模擬跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。{{ page.disclosure }}</p>
       <dl class="checks">
         <template v-for="c in page.checks" :key="c.key">
           <dt>{{ c.title }}</dt>

@@ -130,7 +130,7 @@ html.locked { overflow: hidden; }
 /* 面板。鍵盤打開時高度會縮到鍵盤上面（Sheet.vue），按鈕那一排黏在下面 */
 .shade { position: fixed; inset: 0; bottom: auto; height: 100%; z-index: 40; background: rgba(8, 10, 14, 0.6); display: flex; }
 .sheet { background: var(--card); display: flex; flex-direction: column; max-height: 100%; outline: 0; }
-.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 4px 16px; } .sheet header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 4px 16px; } .sheet header h2 { min-width: 0; text-wrap: balance; display: block; }
 .sheet .body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scroll-padding: 8px 0 72px; padding: 8px 16px 20px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .sheet.bottom { margin: auto auto 0; width: min(100%, 560px); max-height: 92%; border-radius: 20px 20px 0 0; }
 .sheet.center { margin: auto; width: min(420px, calc(100% - 32px)); border-radius: var(--r-card); }

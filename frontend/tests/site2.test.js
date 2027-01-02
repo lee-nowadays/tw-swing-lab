@@ -30,7 +30,7 @@ const API = {
     { id: "qld_vol", name: "QLD 波動度版", market: "us", since: "2026-12-18", until: "2027-06-17", months: 6, basis: "",
       days_done: 40, days_left: 80, exact: true, state: "needs_user", state_text: "碰到條件，等你決定", needs_user: true, plain: "", trades: { done: 3, need: 30 } },
   ],
-  rules: [{ id: "etf", name: "ETF 換檔規則", state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, text: "ETF 換檔規則：……網站不對你的真錢做任何買賣建議。" }],
+  rules: [{ id: "etf", name: "ETF 切換規則", state: "waiting", state_text: "自動檢查還沒接上", needs_user: false, text: "ETF 切換規則：……網站不對你的真錢做任何買賣建議。" }],
   needs_user: 1,
 };
 
@@ -102,13 +102,13 @@ test("「我的」預設到今天，MeTabs 第一個是今天，Claude 看的不
 
 test("今天要做的事：只列要你看、要你決定的事，沒有買賣", () => {
   const none = todayTodo({});
-  assert.deepEqual([none.count, none.headline], [0, "今天沒有要你看的事"]);
-  assert.equal(todayTodo({ paused: true }).headline, "今天沒有要你看的事（資料更新暫停到 1 月）");
-  assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新；今天沒有要你看的事");
+  assert.deepEqual([none.count, none.headline], [0, "今天沒有提醒"]);
+  assert.equal(todayTodo({ paused: true }).headline, "今天沒有提醒（資料更新暫停到 1 月）");
+  assert.equal(todayTodo({ stale: true }).headline, "資料沒有更新；今天沒有提醒");
   assert.equal(todayTodo({ ready: false }).headline, "還沒有資料");
   const all = todayTodo({ registerKind: "empty", legacyNote: "x", forwardNeeds: 2, paused: true });
   assert.equal(all.count, 1); // 模擬實驗、舊配法是 Claude 看的（使用者 12/28），不算進來也不亮紅點
-  assert.equal(all.headline, "今天有 1 件事要你看");
+  assert.equal(all.headline, "今天有 1 則提醒");
   assert.deepEqual(all.items.map((x) => [x.key, x.to]), [["register", "/holdings"]]);
   assert.equal(todayTodo({ registerKind: "partial" }).items[0].text, "把券商裡的台股登記完，再按「台股都登記完了」");
   for (const t of [none, all]) {
@@ -176,7 +176,7 @@ test("QQQ 200 日線規則的狀態：和後端 siteinfo.us_rule_state 一字不
   assert.match(siteinfo, /，在上下 1% 的緩衝內，規則先不換/);
 });
 
-test("持倉頁不再標「該賣」「換檔中」，改寫規則的狀態；整個前端沒有「該賣」", () => {
+test("持股頁不再標「該賣」「換檔中」，改寫規則的狀態；整個前端沒有「該賣」", () => {
   const h = read("frontend/src/views/HoldingsView.vue");
   for (const gone of ["該賣", "換檔中", "alertIds", "swapFrom", "提醒賣出", "會叫你另外拿", "（建議）"]) assert.ok(!h.includes(gone), gone);
   // 12/22 使用者：持倉頁只留明細和加總，規則狀態只在今天頁

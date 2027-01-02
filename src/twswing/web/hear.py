@@ -870,7 +870,7 @@ def stock_group(g: list[Tok], w: World, before: dict | None) -> Made:
         if act == "sell" and "sell" in by and by["sell"][0].val == "all":
             if n is None:
                 if not w.held.get(sid or ""):
-                    return no(f"持倉裡沒有 {S.strip()}，全部是幾股要說", 1, acts)
+                    return no(f"持股裡沒有 {S.strip()}，全部是幾股要說", 1, acts)
                 n, c["all"] = w.held[sid], True
         total = [t for t in monies + bares if t.role == "total"]
         price = [t for t in monies + bares if t.role != "total"]

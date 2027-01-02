@@ -16,7 +16,7 @@ import { shortDay } from "./dates.js";
 export const HEADER_SHORT = "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。";
 // 以下三句和 config/site_notice.json 的 decisions 一字不差（site.test.js 核對）
 export const FALLBACK_HEADER = "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。";
-export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險線是照你的現況幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
+export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險檢查是照你的現況幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
 export const FALLBACK_A3 = "這題管的是你的真錢，我們沒有替你答，等你回來。";
 
 // API 帶的 decisions（siteinfo.site_texts）→ 畫面用的；讀不到（舊後端、設定檔壞掉）就用內建的頁首、第 1 題、真錢三句
@@ -57,8 +57,8 @@ export const RULE_NOT_ADVICE = "這是規則的狀態，不是對你真錢的建
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
 
 function ruleLine(target) {
-  if (target === "00631L") return { state: "積極", line: "規則目前是積極狀態（規則的做法是拿 00631L）。" };
-  if (target === "0050") return { state: "保守", line: "規則目前是保守狀態（規則的做法是拿 0050）。" };
+  if (target === "00631L") return { state: "積極", line: "規則目前是積極狀態（規則的做法是抱 00631L）。" };
+  if (target === "0050") return { state: "保守", line: "規則目前是保守狀態（規則的做法是抱 0050）。" };
   return { state: null, line: "規則目前的狀態讀不到。" };
 }
 
@@ -67,14 +67,14 @@ function ruleLine(target) {
 export function etfRuleCard(api, target, date) {
   const r = api?.line ? { state: api.state ?? null, line: api.line } : ruleLine(target);
   const d = api?.line ? (api.date ?? date ?? null) : (date ?? null);
-  return { title: "ETF 換檔規則現在的狀態", ...r, date: d,
+  return { title: "ETF 切換規則現在的狀態", ...r, date: d,
     dateText: d ? `資料日期 ${md(d)}（收盤）` : "還沒有資料", note: RULE_NOT_ADVICE };
 }
 
 // 市場狀態那一列（台股 ETF）：一樣只寫規則的狀態，不寫「你的那份拿什麼」
 export function twRuleWord(target) {
-  if (target === "00631L") return "積極（規則拿 00631L）";
-  if (target === "0050") return "保守（規則拿 0050）";
+  if (target === "00631L") return "積極（規則抱 00631L）";
+  if (target === "0050") return "保守（規則抱 0050）";
   return "讀不到";
 }
 
@@ -136,20 +136,20 @@ export function todayTodo({ ready = true, registerKind = null, paused = false, s
   items.push(...mine); // 持倉裡要看一下的（look.js holdingTodos）：分割還沒登記、碰到自己設的停損價
   const n = items.length;
   let headline;
-  if (n) headline = `今天有 ${n} 件事要你看`;
+  if (n) headline = `今天有 ${n} 則提醒`;
   else if (!ready) headline = "還沒有資料";
-  else if (riskUnread) headline = "讀不到現金和信貸，風險線這次沒比"; // 不能說沒事
-  else if (paused) headline = "今天沒有要你看的事（資料更新暫停到 1 月）";
-  else if (stale) headline = "資料沒有更新；今天沒有要你看的事";
-  else headline = "今天沒有要你看的事";
+  else if (riskUnread) headline = "讀不到現金和信貸，風險檢查這次沒算"; // 不能說沒事
+  else if (paused) headline = "今天沒有提醒（資料更新暫停到 1 月）";
+  else if (stale) headline = "資料沒有更新；今天沒有提醒";
+  else headline = "今天沒有提醒";
   return { count: n, items, headline };
 }
 
 // 「我的」底下的分頁：今天放第一個，「我的」預設也到這頁（審查 M1）
 export const ME_HOME = "/today";
 export const ME_TABS = [
-  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/overnight", "隔日沖"], ["/holdings", "持倉"], ["/money", "資產"],
-  ["/exposure", "部位分析"],
+  ["/today", "今天"], ["/paper", "模擬帳戶"], ["/overnight", "隔日沖"], ["/holdings", "持股"], ["/money", "資產"],
+  ["/exposure", "持股分析"],
 ];
 // Claude 看的，不在選單裡（full.js；網址還在）
 export const CLAUDE_TABS = [["/details", "策略回測"], ["/forward", "模擬實驗"]];
@@ -194,10 +194,10 @@ export const LEGACY_PLANS = ["seventy", "all", "stocks"];
 export const LEGACY_SEEN = "r7-seen";
 // API 沒帶 plan_names（舊後端）時用的名字，和 sitenames.DISPLAY_NAMES 一樣（site.test.js 核對）
 export const PLAN_NAMES = {
-  half: "一半照 ETF 換檔規則、一半一直拿 0050",
-  seventy: "七成照 ETF 換檔規則、三成一直拿 0050",
-  all: "全部照 ETF 換檔規則",
-  stocks: "核心加衛星（七成 ETF 換檔規則＋三成個股）",
+  half: "一半照 ETF 切換規則、一半一直抱 0050",
+  seventy: "七成照 ETF 切換規則、三成一直抱 0050",
+  all: "全部照 ETF 切換規則",
+  stocks: "七成照 ETF 切換規則、三成買個股",
 };
 
 export function planKey(plan) {
@@ -219,8 +219,8 @@ export function planInfo(plan, names = {}, planNote = null) {
   const legacy = LEGACY_PLANS.includes(key);
   const stocksPart = key === "stocks" ? 1 - w.rule - w.base : 0;
   const parts = [
-    { bucket: "長期", share: w.base, text: "一直拿 0050，不看訊號" },
-    { bucket: "量化", share: w.rule, text: "ETF 換檔規則（規則在 0050 和 00631L 之間換）" },
+    { bucket: "長期", share: w.base, text: "一直抱 0050，不看訊號" },
+    { bucket: "量化", share: w.rule, text: "ETF 切換規則（規則在 0050 和 00631L 之間換）" },
   ];
   if (stocksPart > 0) parts.push({ bucket: "量化", share: stocksPart, text: "個股（現在沒有照規則每天算的個股型態，先放現金）" });
   return {
@@ -231,7 +231,7 @@ export function planInfo(plan, names = {}, planNote = null) {
     current: `網站算數字用的配法：${name}${legacy ? "（你之前在網站選的）" : ""}。`,
     later: "這是網站算數字用的假設；不是叫你照這個比例買，比例 1 月由你選。",
     legacyNote: legacy && planNote !== LEGACY_SEEN
-      ? `你之前在網站選的配法是「${name}」。這個選項已經拿掉；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
+      ? `你之前在網站選的買法是「${name}」。這個選項已經取消；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
       : "",
   };
 }
@@ -267,8 +267,8 @@ export function chartMarkers(signals, dates) {
 export function restartConfirm(capitalText, startedOn) {
   const since = startedOn ? `${shortDay(startedOn)} ` : "開始那天"; // 去年開始的要看得到年份
   return `用 ${capitalText} 元重新開始？\n\n`
-    + `・模擬帳戶會從下一次每天更新重來，${since}起的紀錄留在資料庫但不再顯示。\n`
-    + "・網站帳戶的起點會跟模擬實驗登記的起點對不上，之後兩邊沒辦法直接對帳。\n"
+    + `・模擬帳戶會從下一次每天更新重來，${since}起的紀錄就看不到了。\n`
+    + "・開始的日子會跟模擬實驗不一樣，之後兩邊的賺賠不能直接比。\n"
     + "・模擬實驗還在跑的期間，最好不要按。\n\n"
     + "確定要重新開始嗎？";
 }
