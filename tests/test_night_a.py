@@ -46,6 +46,7 @@ def undo(c, tid):
 
 
 def entry(c, hid, **b):
+    b = {"fee": 0, **b} if b["kind"] == "buy" else b  # 這裡測的不是手續費：買進不估手續費，均價才好算
     r = c.post(f"/api/holdings/{hid}/entries", json=b)
     assert r.status_code == 200, r.text
     return r.json()

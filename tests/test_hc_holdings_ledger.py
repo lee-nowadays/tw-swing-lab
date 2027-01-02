@@ -37,6 +37,7 @@ def add(c, **b):
 
 
 def entry(c, hid, **b):
+    b = {"fee": 0, **b} if b["kind"] == "buy" else b  # 這裡測的不是手續費：買進不估手續費，均價才好算
     r = c.post(f"/api/holdings/{hid}/entries", json=b)
     assert r.status_code == 200, r.text
     return r.json()
@@ -87,7 +88,7 @@ def test_sale_dated_before_buy_uses_cost_of_that_day(c):
     assert row(c, hid) == summary(c, hid) == (1500, want)
     t = c.get("/api/trades").json()[0]
     assert t["cost"] == 100
-    fees = api.tw_fees("9991", 500, 100, 150, 0.6)
+    fees = api.sell_fees("9991", 500, 150, 0.6)
     assert t["fees"] == r["fees"] == pytest.approx(fees, abs=0.01)
     assert t["pnl"] == r["pnl"] == pytest.approx(50 * 500 - fees, abs=0.01)
     # 付出去的錢：賣掉的成本加上剩下的成本，一塊都沒少
@@ -185,4 +186,30 @@ def test_edit_and_delete_entry_lock_the_holding_first(c, eng, method):
         assert getattr(c, method)(f"/api/holdings/{hid}/entries/{eid}", **kw).status_code == 200
     finally:
         event.remove(eng, "before_execute", note)
-    assert seen[0] == "lock holdings", seen
+    assert [x for x in seen if x != "read kv"][0] == "lock holdings", seen  # 設定（手續費幾折）先讀沒關係
+
+
+def test_buy_fee_is_counted_once(c):
+    """「買了」填成交價：手續費算進均價（和券商一樣），賣出只扣賣出那邊的。從頭到尾只扣一次。"""
+    hid = c.post("/api/holdings", json={"stock_id": "9991", "shares": 1000, "cost": 50, "bought_on": ago(9), "bought": True}).json()["id"]
+    assert row(c, hid) == (1000, 50.042)  # 50,000 × 0.1425% × 6 折＝42 元
+    r = c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": ago(5), "shares": 1000, "price": 60}).json()
+    assert r["entries"][-1]["fee"] == 51 and row(c, hid) == (2000, round((50_042 + 60_051) / 2000, 4))
+    eid = r["entries"][-1]["id"]
+    assert c.put(f"/api/holdings/{hid}/entries/{eid}", json={"date": ago(5), "shares": 1000, "price": 70}).json()["entries"][-1]["fee"] == 59
+    got = sell(c, hid, 2000, ago(0), 80).json()
+    out = 160_000 - 136 - 480  # 賣出手續費 136、證交稅 480
+    assert (got["fees"], got["pnl"]) == (616, pytest.approx(out - 50_042 - 70_059, abs=0.2))
+
+
+def test_broker_average_and_old_records_stay_as_they_are(c):
+    """照券商的均價登記的已經含手續費：不再加。美股不估。已經存著的賣出紀錄，之後再賣也不會改到它。"""
+    a = add(c, cost=50)
+    us = c.post("/api/holdings", json={"stock_id": "KO", "shares": 10, "cost": 50, "bought_on": ago(9), "bought": True}).json()["id"]
+    assert row(c, a)[1] == 50 and row(c, us)[1] == 50
+    sell(c, a, 400, ago(3))
+    with api.engine().begin() as conn:
+        conn.execute(api.db.trades.update().values(fees=999.5, pnl=1.25))
+    sell(c, a, 300, ago(0))
+    t = c.get("/api/trades").json()
+    assert (t[1]["fees"], t[1]["pnl"]) == (999.5, 1.25) and t[0]["pnl"] != 1.25

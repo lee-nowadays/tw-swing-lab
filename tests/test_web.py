@@ -242,9 +242,9 @@ def test_partial_sell_records_trade(client):
     hid = client.post("/api/holdings", headers=h, json={"stock_id": "2330", "shares": 1500, "cost": 100}).json()["id"]
     r = client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 500, "price": 110, "sold_on": "2026-12-17"}).json()
     assert r["left"] == 1000
-    # 手續費 6 折：買 100*500*0.001425*0.6=42.75，賣 47.0；證交稅 110*500*0.003=165
-    assert r["fees"] == pytest.approx(42.75 + 47.025 + 165, abs=0.02)
-    assert r["pnl"] == pytest.approx(5000 - r["fees"], abs=0.02)
+    # 只扣賣出那邊：手續費 6 折 110*500*0.001425*0.6=47.02 捨去、證交稅 110*500*0.003=165。均價已含買進手續費，不再扣一次
+    assert r["fees"] == 47 + 165
+    assert r["pnl"] == 5000 - r["fees"]
     rows = {x["id"]: x for x in client.get("/api/holdings", headers=h).json()}
     assert rows[hid]["shares"] == 1000
     assert client.post(f"/api/holdings/{hid}/sell", headers=h, json={"shares": 2000, "price": 110}).status_code == 422

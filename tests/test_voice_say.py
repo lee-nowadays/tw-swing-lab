@@ -37,13 +37,20 @@ def test_say_then_press(s):  # noqa: F811
     assert r == {"id": s.waiting()["id"]} and "banks" not in s.waiting() and world() == was  # 還沒寫；沒填過現金就不問哪一家
     x = s.waiting()["changes"][0]
     assert "買進 9991 測試甲 100 股，每股 100 元" in x["what"] and DAY in x["what"]
-    assert (x["before"], x["after"]) == ({"shares": 300, "avg_cost": 80}, {"shares": 400, "avg_cost": 85})
+    assert (x["before"], x["after"]) == ({"shares": 300, "avg_cost": 80}, {"shares": 400, "avg_cost": 85.02})
     assert s.yes(r["id"])["saved"] and s.yes(r["id"])["already"]
-    assert s.held()["9991"] == (400, 85)
+    assert s.held()["9991"] == (400, 85.02)
     say(s, "復原剛剛那筆")
-    assert s.waiting()["undo"] is True and s.held()["9991"] == (400, 85)
+    assert s.waiting()["undo"] is True and s.held()["9991"] == (400, 85.02)
     s.yes(s.waiting()["id"])
     assert world() == was
+
+
+def test_first_buy_of_a_stock_said_twice(s):  # noqa: F811
+    """新的一檔：登記的均價加了手續費，再講一次一樣的還是認得出來。"""
+    s.yes(say(s, SAID)["id"])
+    assert s.held()["9991"] == (100, 100.08)
+    assert say(s, SAID)["n"] == 0
 
 
 def test_same_as_claude(s):  # noqa: F811
@@ -100,7 +107,7 @@ def test_pick_a_bank(s):  # noqa: F811
     assert (c["before"], c["after"]) == ({"amount": 30000}, {"amount": 20000}) and any("還沒算手續費" in x for x in c["warnings"])
     assert "作廢" in s.yes(rid, 409) and "作廢" in pick(s, rid, "乙銀行", 409)
     s.yes(new)
-    assert s.held()["0050"] == (400, 85) and world()["unsettled"] is None  # 買賣和現金一起講的，資產頁不再問
+    assert s.held()["0050"] == (400, 85.02) and world()["unsettled"] is None  # 買賣和現金一起講的，資產頁不再問
 
 
 def test_only_what_was_said_here_asks_which_bank(s):  # noqa: F811
@@ -169,7 +176,7 @@ def test_pick_a_bank_with_other_things(s):  # noqa: F811
     new = pick(s, rid, "甲銀行")
     assert len(s.waiting()["changes"]) == 4
     s.yes(new)
-    assert [c["amount"] for c in world()["cash"]] == [50000, 20000] and world()["loans"][0]["left"] == 8900 and s.held()["9991"] == (400, 85)
+    assert [c["amount"] for c in world()["cash"]] == [50000, 20000] and world()["loans"][0]["left"] == 8900 and s.held()["9991"] == (400, 85.02)
     assert "已經寫進去了" in pick(s, new, "甲", 409)
     say(s, f"復原第 {new} 筆")
     s.yes(s.waiting()["id"])
@@ -319,7 +326,7 @@ def test_everything_in_one_breath(s):  # noqa: F811
     assert len(s.waiting()["changes"]) == 4
     rid = s.waiting()["id"]
     s.yes(rid)
-    assert (s.held()["9991"], [c["amount"] for c in world()["cash"]], world()["loans"][0]["left"]) == ((400, 85), [40000, 40000], 8900)
+    assert (s.held()["9991"], [c["amount"] for c in world()["cash"]], world()["loans"][0]["left"]) == ((400, 85.02), [40000, 40000], 8900)
     say(s, f"復原第 {rid} 筆")
     s.yes(s.waiting()["id"])
     assert world() == was and money.saved(api._engine)["cash"][0]["amount"] == 50000

@@ -85,7 +85,7 @@ def test_real_sell_all_still_removes_the_holding(c, day):
 @pytest.mark.parametrize("order", [1, -1])
 def test_two_impossible_old_sales_can_both_be_deleted(c, eng, order):
     hid = add(c, shares=100)
-    ok(c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": ago(0), "shares": 1000, "price": 200}))
+    ok(c.post(f"/api/holdings/{hid}/entries", json={"kind": "buy", "date": ago(0), "shares": 1000, "price": 200, "fee": 0}))
     now = datetime.now(timezone.utc)
     with eng.begin() as conn:
         for d in (9, 8):  # 那天只有 100 股，各賣了 300：舊版沒有擋

@@ -318,7 +318,8 @@ def recorded(conn, c: Change, sid: str, row: dict | None) -> bool:
     if row is None:
         return False
     if c.kind == "buy":
-        return any((str(d)[:10], n, px) == (c.date, c.shares, c.price) for d, n, px in buys(conn, row))
+        cost = site().bought_cost(sid, c.shares, c.price, site().get_settings(site().engine())["fee_discount"])  # 新買的那檔，登記的均價已經加了手續費
+        return any((str(d)[:10], n) == (c.date, c.shares) and px in (c.price, cost) for d, n, px in buys(conn, row))
     if c.kind == "split":  # 說的是分割後一共幾股，明細存的是多出來的：同一天有一次就算記過了
         return any(x["kind"] == "split" and str(x["date"])[:10] == c.date for x in site().entry_rows(conn, row["id"]))
     key = "amount" if c.kind == "cash_dividend" else "shares"

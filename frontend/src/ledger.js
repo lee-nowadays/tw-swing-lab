@@ -1,7 +1,7 @@
 // 先在這裡算「記下去會變成多少」給人看，不存。算法和後端同一套（web/ledger.py derive、api.py 的賣出和對帳），
 // 兩邊用同一份例子測（tests/fixtures/ledger-cases.json）。真的數字以後端存好回來的為準。
-import { FEE_RATE, MIN_FEE_LOT, MIN_FEE_ODD, taxRate } from "./fees.js";
-import { isUs, sharesText } from "./holdings.js";
+import { fee } from "./fees.js";
+import { isUs, sellCost, sharesText } from "./holdings.js";
 
 export const KIND_NAME = { first: "原本就有", open: "原本就有", buy: "買進", transfer_in: "轉入", cost_adjust: "改均價", match: "照券商改",
   stock_dividend: "配股", split: "分割", cash_dividend: "配息", sell: "賣出" };
@@ -40,12 +40,8 @@ export function derive(entries) {
   return { shares, cost: shares && known ? total / shares : null, cost_known: known, dividends, rows };
 }
 
-// 一筆台股買進加賣出的手續費和稅；美股不算
-function tradeFees(id, shares, cost, px, discount) {
-  if (isUs(id)) return 0;
-  const fee = (v) => Math.max(shares >= 1000 ? MIN_FEE_LOT : MIN_FEE_ODD, v * FEE_RATE * discount);
-  return (cost ? fee(cost * shares) : 0) + fee(px * shares) + px * shares * taxRate(id);
-}
+// 「買了」填的是成交價：補上估的買進手續費，均價才和券商 App 的同一種（api.py with_buy_fee）。賣出就只扣賣出那邊的（sellCost）
+const withFee = (e, id, discount) => (e.kind !== "buy" || e.fee != null || isUs(id) || !e.shares || !e.price ? e : { ...e, fee: fee(e.shares * e.price, e.shares, discount) });
 
 // ── 和分割的先後順序：和後端 web/split_order.py 同一套，說明看那邊；兩邊跑同一份例子（tests/fixtures/split-order-cases.json）──
 const md = (d) => d.replaceAll("-", "/"), KNOWN = ["match", "cost_adjust"];
@@ -103,8 +99,11 @@ function leftAfter(entries, date, shares) {
 // 回傳 { h, entries, dividends, sale }；賣光時 h 是 null。記不進去就丟錯，訊息可以直接給人看
 export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
   const { kind, shares, price = null, amount = null, date } = act;
-  if (!h) return { h: { shares, cost: price, bought_on: date }, entries: [], dividends: 0 };
-  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? { ...e, ...act.body } : e)), entries);
+  if (!h) {
+    const cost = withFee({ kind, shares, price }, act.stock_id, discount).fee;
+    return { h: { shares, cost: cost == null ? price : round4(price + cost / shares), bought_on: date }, entries: [], dividends: 0 };
+  }
+  if (kind === "edit") return withRows(h, entries.map((e) => (e.id === act.id ? withFee({ ...e, fee: null, ...act.body }, h.stock_id, discount) : e)), entries);
   if (kind === "drop") return withRows(h, entries.filter((e) => e.id !== act.id), entries);
   if (kind === "sell") {
     need(shares <= h.shares, `最多只有 ${sharesText(h.shares)}`);
@@ -119,7 +118,7 @@ export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
       need(shares <= then.shares, `${date.replaceAll("-", "/")} 那天只有 ${sharesText(then.shares)}，日期或股數再看一下`);
       if (then.cost != null) cost = round4(then.cost);
     }
-    const fees = tradeFees(h.stock_id, shares, cost, price, discount);
+    const fees = sellCost(h.stock_id, shares, price, discount);
     const sale = { fees, pnl: cost ? (price - cost) * shares - fees : null, market: isUs(h.stock_id) ? "us" : "tw" };
     if (all) return { h: null, entries: [], dividends: 0, sale };
     if (!entries.length) return { h: { ...h, shares: left }, entries, dividends: 0, sale };
@@ -135,7 +134,7 @@ export function after({ h, entries = [] }, act, { discount = 0.6, today }) {
     return withRows(h, [...(again ? entries.filter((e) => e.id !== last.id) : entries), { id: NEW, kind, date: day, shares, price }], entries);
   }
   const base = entries.length ? entries : [{ id: 0, kind: "open", date: [dayOf(h.bought_on) || date, date].sort()[0], shares: h.shares, price: h.cost }];
-  return withRows(h, [...base, { id: NEW, kind, date, shares, price, amount }], entries);
+  return withRows(h, [...base, withFee({ id: NEW, kind, date, shares, price, amount }, h.stock_id, discount)], entries);
 }
 
 // 分割那天之前有幾股（之後才買的不算）

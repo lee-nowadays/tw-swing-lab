@@ -55,6 +55,10 @@ jobs:
           CHIPS_DAYS="${CHIPS_DAYS//[[:space:]]/}"  # 手機鍵盤常多打一個空白
           if [ -n "$CHIPS_DAYS" ]; then python -m twswing.web.chips backfill --days "$CHIPS_DAYS"
           else python -m twswing.web.chips update --days 5; fi
+      # 每個月過了 15 日拿一次全部公司的月營收，缺的補進去（revenue_fill.py）；都補過了就什麼都不做
+      - name: 補以前月份的月營收
+        continue-on-error: true
+        run: python -m twswing.web.revenue_fill
       - name: 重算
         shell: bash
         env:

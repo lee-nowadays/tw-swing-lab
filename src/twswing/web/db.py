@@ -406,6 +406,11 @@ def prune_us(engine: Engine, before: str) -> None:
         conn.execute(delete(us_daily).where(us_daily.c.date < before))
 
 
+def _rows_by_date(engine: Engine, t: Table, since: str) -> dict[str, int]:
+    with engine.connect() as conn:
+        return {d: n for d, n in conn.execute(select(t.c.date, func.count()).where(t.c.date >= since).group_by(t.c.date))}
+
+
 def sync_mirror(src: Engine, mirror: Engine, since: str, refetch_since: str | None = None) -> None:
     """把 src（Neon）裡 since 之後的行情等資料補進本機 SQLite 鏡像，只抓鏡像還沒有的日子。
 
@@ -420,8 +425,10 @@ def sync_mirror(src: Engine, mirror: Engine, since: str, refetch_since: str | No
         start = since if have is None or (t is not month_revenue and have < since) else have
         if refetch_since and t is not month_revenue and refetch_since < start:
             start = max(refetch_since, since)
-        if t is month_revenue and have is None:
-            start = str(int(since[:4]) - 2) + since[4:]
+        if t is month_revenue:  # 以前的月份後來補過公司（revenue_fill.py）：從家數變多的那個月起重抓
+            floor = str(int(since[:4]) - 2) + since[4:]
+            full, mine = _rows_by_date(src, t, floor), _rows_by_date(mirror, t, floor)
+            start = min([start if have else floor, *(d for d, n in full.items() if n > mine.get(d, 0))])
         if t is corporate_actions:
             # 除權息會被換掉或拿掉（補抓後 reference 換成 dividend、人工刪掉記錯的），鏡像只補新的會一直留著舊的。
             # 兩年也才幾千筆，每次整張重抓

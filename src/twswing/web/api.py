@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
 import os
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -593,8 +594,11 @@ def list_holdings():
 @app.post("/api/holdings", dependencies=[Depends(check_key)])
 def add_holding(body: NewHoldingIn):
     e = engine()
+    values = body.normalized()
+    if body.bought:
+        values["cost"] = bought_cost(values["stock_id"], body.shares, body.cost, get_settings(e)["fee_discount"])
     with e.begin() as conn:
-        res = conn.execute(db.holdings.insert().values(**body.normalized(), created_at=datetime.now(timezone.utc)))
+        res = conn.execute(db.holdings.insert().values(**values, created_at=datetime.now(timezone.utc)))
     if body.bought:
         money.note_buy(e, body.bought_on or datetime.now(TAIPEI).date().isoformat(), body.normalized()["stock_id"], res.inserted_primary_key[0])
     return {"id": res.inserted_primary_key[0]}
@@ -619,13 +623,29 @@ def edit_holding(hid: int, body: HoldingIn):
 FEE_RATE = Costs.commission_rate  # 券商手續費上限，實際看折扣
 
 
-def tw_fees(stock_id: str, shares: int, buy_price: float | None, sell_price: float, discount: float) -> float:
-    """一筆台股買進加賣出的手續費和證交稅。整股最低 20 元；零股多數券商最低 1 元。"""
-    min_fee = 20 if shares >= 1000 else 1
-    fee = lambda v: max(min_fee, v * FEE_RATE * discount)  # noqa: E731
-    tax = sell_price * shares * (Costs.etf_tax if stock_id.startswith("00") else Costs.stock_tax)
-    buy = fee(buy_price * shares) if buy_price else 0
-    return buy + fee(sell_price * shares) + tax
+def tw_fee(shares: int, price: float, discount: float) -> int:
+    """一筆台股手續費，券商無條件捨去到元。整股最低 20 元；零股多數券商最低 1 元。和前端 fees.js 同一個算法。"""
+    return max(20 if shares >= 1000 else 1, math.floor(shares * price * FEE_RATE * discount))
+
+
+def sell_fees(stock_id: str, shares: int, price: float, discount: float) -> int:
+    """賣出那邊的手續費和證交稅。買進的手續費已經在均價裡（券商的均價、「買了」記的時候加進去的），這裡不再扣一次。"""
+    tax = Costs.etf_tax if stock_id.startswith("00") else Costs.stock_tax
+    return tw_fee(shares, price, discount) + math.floor(shares * price * tax)
+
+
+def with_buy_fee(entry: dict, stock_id: str, discount: float) -> dict:
+    """「買了」填的是成交價：補上估的買進手續費，明細算出來的均價才和券商 App 的同一種（已含手續費）。
+    美股、沒填價的、已經有手續費的不動。"""
+    if entry.get("kind") != "buy" or entry.get("fee") is not None or db.is_us(stock_id) or not entry.get("shares") or not entry.get("price"):
+        return entry
+    return {**entry, "fee": tw_fee(entry["shares"], entry["price"], discount)}
+
+
+def bought_cost(stock_id: str, shares: int, price: float | None, discount: float) -> float | None:
+    """新買的一檔沒有明細，手續費直接算進均價。"""
+    fee = with_buy_fee({"kind": "buy", "shares": shares, "price": price}, stock_id, discount).get("fee")
+    return price if fee is None else round(price + fee / shares, 4)
 
 
 class SellIn(BaseModel):
@@ -699,7 +719,7 @@ def sell_holding(hid: int, body: SellIn):
             rows = []  # 真的全部賣掉
         if rows:
             cost = cost_on(rows, day, body.shares, cost)
-        fees = 0.0 if us else tw_fees(h["stock_id"], body.shares, cost, body.price, settings["fee_discount"])
+        fees = 0 if us else sell_fees(h["stock_id"], body.shares, body.price, settings["fee_discount"])
         pnl = None if not cost else (body.price - cost) * body.shares - fees
         res = conn.execute(db.trades.insert().values(
             stock_id=h["stock_id"], shares=body.shares, cost=cost, price=body.price, bought_on=h["bought_on"],
@@ -891,6 +911,7 @@ def open_book(conn, h, day: str, now: datetime) -> None:
 @app.post("/api/holdings/{hid}/entries", dependencies=[Depends(check_key)])
 def add_entry(hid: int, body: EntryIn):
     now = datetime.now(timezone.utc)
+    discount = get_settings(engine())["fee_discount"]
     try:
         with engine().begin() as conn:
             h = conn.execute(select(db.holdings).where(db.holdings.c.id == hid).with_for_update()).mappings().first()
@@ -901,7 +922,8 @@ def add_entry(hid: int, body: EntryIn):
                 raise split_order.SplitOrder(split_order.sold_text(body.date, sold))
             if not old:
                 open_book(conn, h, body.date, now)
-            conn.execute(db.holding_entries.insert().values(holding_id=hid, **body.model_dump(), created_at=now))
+            conn.execute(db.holding_entries.insert().values(
+                holding_id=hid, **with_buy_fee(body.model_dump(), h["stock_id"], discount), created_at=now))
             save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err
@@ -978,10 +1000,11 @@ class EntryEdit(BaseModel):
 @app.put("/api/holdings/{hid}/entries/{eid}", dependencies=[Depends(check_key)])
 def edit_entry(hid: int, eid: int, body: EntryEdit):
     """改一筆明細（種類不能改；賣出要從賣出紀錄改）。改完重算，算不通就整筆不存。"""
+    discount = get_settings(engine())["fee_discount"]
     try:
         with engine().begin() as conn:
             # 先鎖住這檔再改明細，和其他寫入同一個順序，兩台裝置同時改才不會算到舊的
-            conn.execute(select(db.holdings.c.id).where(db.holdings.c.id == hid).with_for_update())
+            sid = conn.execute(select(db.holdings.c.stock_id).where(db.holdings.c.id == hid).with_for_update()).scalar()
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
@@ -989,7 +1012,8 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
             if row["kind"] == "sell":
                 raise HTTPException(422, "賣出的明細要從「賣出紀錄」改")
             old = entry_rows(conn, hid)
-            conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(**body.model_dump()))
+            conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(
+                **with_buy_fee({"kind": row["kind"], **body.model_dump()}, sid, discount)))
             save_entries(conn, hid, old)
     except ValueError as err:
         raise HTTPException(422, str(err)) from err

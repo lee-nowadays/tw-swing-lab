@@ -108,9 +108,9 @@ def test_buy_more_says_before_and_after(s):
     p = s.ask(BUY)
     x = p["changes"][0]
     assert p["saved"] is False and "買進 9991 測試甲 100 股，每股 100 元，共 10,000 元" in x["what"]
-    assert x["before"] == {"shares": 300, "avg_cost": 80} and x["after"] == {"shares": 400, "avg_cost": 85} and "warnings" not in x
+    assert x["before"] == {"shares": 300, "avg_cost": 80} and x["after"] == {"shares": 400, "avg_cost": 85.02} and "warnings" not in x  # 買進手續費 8 元算進均價
     assert s.yes(p["id"])["saved"] is True
-    assert s.held() == {"9991": (400, 85)}
+    assert s.held() == {"9991": (400, 85.02)}
 
 
 def test_pressing_twice_writes_once(s):
@@ -691,7 +691,7 @@ def test_split_uses_the_shares_of_that_day(s):
 
 
 def line(s, hid, kind, day, shares, price=None):
-    r = s.c.post(f"/api/holdings/{hid}/entries", json={"kind": kind, "date": day, "shares": shares, "price": price})
+    r = s.c.post(f"/api/holdings/{hid}/entries", json={"kind": kind, "date": day, "shares": shares, "price": price, **({"fee": 0} if kind == "buy" else {})})
     assert r.status_code == 200, r.text
 
 
@@ -937,7 +937,7 @@ def test_push_failure_does_not_matter(s, monkeypatch):
     monkeypatch.setattr(push, "subs", lambda e: 1 / 0)
     assert s.ask({"kind": "buy", "stock": "9991", "shares": 1, "price": 100, "date": DAY})["phone"] is False
     s.yes(s.waiting()["id"])
-    assert s.held()["9991"] == (1, 100)
+    assert s.held()["9991"] == (1, 101)  # 零股手續費最低 1 元
 
 
 def test_needs_key(s, monkeypatch):

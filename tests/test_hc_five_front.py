@@ -50,6 +50,7 @@ class Site:
         return self.row(hid).get("split")
 
     def entry(self, hid, kind, day, **kw):
+        kw = {"fee": 0, **kw} if kind == "buy" else kw  # 這裡測的不是手續費
         r = self.c.post(f"/api/holdings/{hid}/entries", json={"kind": kind, "date": day, **kw})
         assert r.status_code == 200, r.text
         return r.json()

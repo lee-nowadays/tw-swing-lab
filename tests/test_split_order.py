@@ -186,5 +186,5 @@ def test_voice_says_the_split_moved_too(s):
     db.upsert(api.engine(), db.stocks, [{"stock_id": "0056", "name": "測試"}])
     r = s.c.post("/api/voice/prepare", json={"changes": [{"kind": "buy", "stock": "0056", "shares": 100, "price": 100, "date": "2026-06-01"}], "areas": ["holdings"]})
     x = r.json()["changes"][0]
-    assert x["after"] == {"shares": 1600, "avg_cost": 25} and "分割多出來的股數也照著重算" in "".join(x["warnings"])
+    assert x["after"] == {"shares": 1600, "avg_cost": 25.005} and "分割多出來的股數也照著重算" in "".join(x["warnings"])
     assert s.now() == (1200, 25)

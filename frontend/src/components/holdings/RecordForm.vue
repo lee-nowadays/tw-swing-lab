@@ -99,7 +99,7 @@ function guess(n) {
       if (shares <= had) throw new Error(`要比分割前的 ${sharesText(had)}多`);
       shares -= had;
     }
-    return book.tryIt(was, { kind: props.kind, ...n, shares, ...(hasDate.value ? {} : { date: undefined }) });
+    return book.tryIt(was, { kind: props.kind, stock_id: props.stock.stock_id, ...n, shares, ...(hasDate.value ? {} : { date: undefined }) });
   }
   const sold = book.tryIt(was, { kind: "sell", ...n.sold });
   // 均價那格沒動＝照賣掉之後的均價（補記以前的賣出時，均價會跟著變），和真的存進去的一樣

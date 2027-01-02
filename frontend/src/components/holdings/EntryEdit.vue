@@ -46,7 +46,8 @@ const tried = ref(false), busy = ref(false), err = ref("");
 const must = (y) => (tried.value && y == null ? "要填" : "");
 const ok = (y) => y != null && y !== "" && !Number.isNaN(y);
 const ready = computed(() => (!has.shares || ok(v.shares)) && (!has.price || ok(v.price) || (blank && v.price == null)) && (x.kind !== "cash_dividend" || ok(v.amount)) && ok(v.date));
-const body = () => ({ date: v.date, shares: split ? v.shares - base : v.shares, price: v.price, amount: v.amount, fee: x.fee ?? null, note: x.note ?? null });
+const moved = () => x.kind === "buy" && (v.shares !== x.shares || v.price !== x.price); // 買進改了股數或價錢：手續費跟著重估
+const body = () => ({ date: v.date, shares: split ? v.shares - base : v.shares, price: v.price, amount: v.amount, fee: moved() ? null : x.fee ?? null, note: x.note ?? null });
 const before = book.snap(h), was = book.logs[h.id].entries; // was：存到一半斷線、明細重讀不到時還有得算
 const preview = computed(() => {
   if (!ready.value) return null;
