@@ -47,9 +47,9 @@ async function visit(tag, port, w, h, m, q = "") {
   const P = await page();
   await P.cmd("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m }); await P.cmd("Emulation.setTouchEmulationEnabled", { enabled: m });
   const base = `http://127.0.0.1:${port}`;
-  await P.cmd("Page.navigate", { url: base + "/icons/none.txt" }); await zz(200); await P.ev("localStorage.setItem('market','us')");
+  await P.cmd("Page.navigate", { url: base + "/icons/none.txt" }); await zz(200); await P.ev("localStorage.setItem('market','us'); localStorage.removeItem('us-span')");
   await P.cmd("Page.navigate", { url: base + "/paper" + q }); await zz(1500);
-  if ((await P.ev("localStorage.getItem('market')")) !== "us" || !(await P.ev("!!document.querySelector('.uspaper')"))) { await P.ev("localStorage.setItem('market','us')"); await P.cmd("Page.navigate", { url: base + "/paper" + (q || "?x=1") }); }
+  if ((await P.ev("localStorage.getItem('market')")) !== "us" || !(await P.ev("!!document.querySelector('.uspaper')"))) { await P.ev("localStorage.setItem('market','us'); localStorage.removeItem('us-span')"); await P.cmd("Page.navigate", { url: base + "/paper" + (q || "?x=1") }); }
   for (let i = 0; i < 60; i++) { await zz(250); if (await P.ev("!!document.querySelector('.stbl')")) break; } await zz(900);
   await snap(P, `${w}-${tag}`, w, h, m); return P;
 }
