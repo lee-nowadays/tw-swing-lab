@@ -19,9 +19,9 @@
         <div class="setbtns"><NButton type="primary" attr-type="submit" :loading="saving">用這個設定重算</NButton><NButton @click="open = false">取消</NButton></div>
         <p class="small">最早可以選 {{ ymd(d.config.earliest_start) }}</p>
       </form>
-      <div class="top">
+      <div v-if="!open" class="top">
         <strong>{{ ymd(started || d.config.start_on) }} 開始・本金 {{ usd(d.config.capital) }}</strong>
-        <NButton v-if="!open" quaternary circle aria-label="改開始日期或本金" @click="show"><template #icon><Icon name="settings" /></template></NButton>
+        <NButton quaternary circle aria-label="改開始日期或本金" @click="show"><template #icon><Icon name="settings" /></template></NButton>
       </div>
       <div v-if="!open" class="quick" role="group" aria-label="從哪一年開始">
         <button v-for="x in d.spans" :key="x.id" type="button" :aria-pressed="x.id === span" @click="choose(x.id)">{{ x.name }}</button>
