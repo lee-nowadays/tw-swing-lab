@@ -27,8 +27,11 @@ export function overnightSeries(o) {
   return [...(hold.length > 1 ? [{ name: "0050", color: "--off", data: hold }] : []), ...(other.length > 1 ? [{ name: "原版", color: "--warn", data: other }] : []), ...(vote.length > 1 ? [{ name: "投票版", color: "--third", data: vote }] : []), { name: fullName(o), color: "--on", data: main }];
 }
 
+// AI 自己寫的理由存起來就不改；裡面台灣人不會講的字，顯示的時候換掉（docs/words.md）
+export const plainAi = (t) => (t || "").replace(/賺賠(?=不?划算)/g, "").replace(/賺賠/g, "損益"); // 正詞表：可以（把紀錄裡的舊字換掉）
+
 // AI 版那天為什麼這樣選：有存到決定就是它寫的那句，漏記就是沒存成的原因；另外兩版沒有
-const whyOf = (r) => r.ai?.why || (r.status !== "held" && r.reason) || "";
+const whyOf = (r) => plainAi(r.ai?.why) || (r.status !== "held" && r.reason) || "";
 // 問了幾次、幾次選這個
 export const votesText = (r) => (r.ai.votes ? `AI 判斷 ${r.ai.asks} 次，${r.ai.votes} 次${r.stock_id ? "選這檔" : "選擇不進場"}` : `AI 判斷 ${r.ai.asks} 次，結果都不同`);
 

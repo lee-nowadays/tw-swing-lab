@@ -194,3 +194,9 @@ test("AI 版的規則：數字和登記的一樣，標題只當文字顯示", ()
   for (const t of [`選出 ${a.rule.candidates} 檔`, `判斷 ${a.ai.asks} 次`, `至少 ${a.ai.need} 次`, "13:25 前", `滿 ${a.compare.months} 個月`, `累積 ${a.compare.min_days} 個交易日`, `${a.compare.max_months} 個月`, "不會真的下單", "Yahoo 股市和中央社"]) assert.ok(part.includes(t), t);
   assert.ok(!detail.includes("v-html"));
 });
+
+test("AI 寫的理由：紀錄不改，畫面上把「賺賠」換成台灣人會講的字", () => {
+  assert.equal(O.plainAi("可能一次賠 3% 以上，賺賠不划算。"), "可能一次賠 3% 以上，不划算。");
+  assert.equal(O.plainAi("賺賠差不多"), "損益差不多");
+  assert.equal(O.plainAi(undefined), "");
+});

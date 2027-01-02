@@ -41,8 +41,8 @@
               <summary>{{ r.why }}</summary>
               <ul>
                 <li>{{ votesText(r) }}，{{ r.ai.saved_at }} 決定</li>
-                <li v-if="r.ai.against">風險：{{ r.ai.against }}</li>
-                <li v-for="x in r.ai.top3.filter((x) => x.stock_id !== r.stock_id)" :key="x.stock_id">其他候選 {{ x.stock_id }} {{ x.name }}：{{ x.good }}；{{ x.bad }}</li>
+                <li v-if="r.ai.against">風險：{{ plainAi(r.ai.against) }}</li>
+                <li v-for="x in r.ai.top3.filter((x) => x.stock_id !== r.stock_id)" :key="x.stock_id">其他候選 {{ x.stock_id }} {{ x.name }}：{{ plainAi(x.good) }}；{{ plainAi(x.bad) }}</li>
                 <li v-for="(n, i) in r.ai.news" :key="i">{{ n.source }}：<a v-if="n.url" :href="n.url" target="_blank" rel="noopener noreferrer">{{ n.title }}</a><template v-else>{{ n.title }}</template></li>
               </ul>
             </details>
@@ -108,7 +108,7 @@ import { pct, price, sign } from "../api.js";
 import { full } from "../full.js";
 import { shortDay } from "../dates.js";
 import { toLines } from "../paper.js";
-import { AI, axisPct, compareRows, overnightDays, overnightSeries, versusRows, versusText, VOTE, votesText } from "../overnight.js";
+import { AI, axisPct, compareRows, overnightDays, overnightSeries, plainAi, versusRows, versusText, VOTE, votesText } from "../overnight.js";
 
 // o＝/api/overnight、/api/overnight-vote 或 /api/overnight-ai；row＝狀態卡的那一列（overnightRow）
 const props = defineProps({ o: { type: Object, required: true }, row: { type: Object, required: true } });
