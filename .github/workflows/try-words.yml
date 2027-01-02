@@ -1,0 +1,23 @@
+name: 暫時預覽（假資料，用完刪）
+on: { push: { branches: [try/words-before] } }
+permissions: { contents: write }
+concurrency: { group: try-words-before, cancel-in-progress: true }
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { DATABASE_URL: "sqlite:///data/try.sqlite" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - run: pip install -q -e ".[web,us,dev]" & (cd frontend && npm ci --no-audit --no-fund) & wait
+      - run: mkdir -p out && (cd frontend && npm test > ../out/frontend-tests.txt 2>&1 || true) && (cd frontend && npx vite build | tail -2) && cp -r frontend/dist out/dist
+      - run: python tryout/seed.py 2>&1 | tee out/seed.txt
+      # 全是假資料，放在暫時的分支，看完就刪
+      - if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=try -c user.email=try@users.noreply.github.com commit -qm "預覽產物（假資料，暫時）[skip ci]"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/try/words-before-out
