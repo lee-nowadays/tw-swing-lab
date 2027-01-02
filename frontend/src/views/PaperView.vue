@@ -107,7 +107,7 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線：{{ acc.name }} {{ endText(1) }}<template v-if="series.length > 1">　<span class="key">灰線：一直拿 0050 {{ endText(0) }}<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
+          <div class="muted small">藍線 {{ endText(1) }}：{{ acc.name }}<template v-if="series.length > 1">　<span class="key">灰線 {{ endText(0) }}：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
           <LineBars :dates="chart.dates" :series="chart.series" :height="200" :yfmt="(v) => `${(v / 1e4).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} 萬`" :tfmt="money" />
         </div>
       </template>

@@ -158,7 +158,7 @@ const colsBy = {
     { ...pc("r60", "60 日 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
     { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-    { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
+    { h: "日均成交\n億元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
     { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
     { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
@@ -166,7 +166,7 @@ const colsBy = {
   flow: [
     pc("f5", "外資 5 日\n（億）", 2), { ...pc("f20", "外資 20 日\n（億）", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
     pc("t5", "投信 5 日\n（億）", 2), { ...pc("t20", "投信 20 日\n（億）", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
-    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
+    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交\n億元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
     { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),

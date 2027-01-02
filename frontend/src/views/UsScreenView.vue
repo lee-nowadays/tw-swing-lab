@@ -117,7 +117,7 @@ const allColumns = [
   { h: "收盤\nUS$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
   { ...pc("r60", "60 日 %"), more: true }, { ...pc("r250", "一年 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" }, { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-  { h: "日均成交\n（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+  { h: "日均成交\n億美元", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
   { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", fin: true }, { ...pc("ry", "季營收年增 %"), fin: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true, fin: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true, fin: true },
   { h: "下次財報", g: (r) => (r.nd_day ? Date.parse(r.nd_day) : null), f: (v, r) => (r.nd_day ? `${r.nd_est ? "約 " : ""}${md(r.nd_day)}` : "—"), fin: true },
