@@ -7,8 +7,9 @@
 .price { font-size: var(--fs-display); color: var(--text); font-weight: 700; line-height: 1.1; }
 .quote .num:not(.price) { font-size: var(--fs-title); font-weight: 600; }
 .quote .muted { font-size: var(--fs-small); }
-.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
+.star { border: 0; background: none; font-size: var(--fs-h1); color: var(--muted); padding: 0 4px; cursor: pointer; min-width: 44px; min-height: 44px; margin: -2px 0; }
 .star.on { color: var(--warn); }
+.star.off { visibility: hidden; } /* 自選還沒讀到：不知道有沒有加過，先不畫；位置留著，讀到時下面不會跳 */
 .small { font-size: var(--fs-small); }
 .summary { display: grid; gap: 12px; margin-bottom: 12px; }
 .summary > .card { margin: 0; }
@@ -26,6 +27,7 @@
 .ret .muted { font-size: var(--fs-micro); }
 @media (max-width: 360px) { .rets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ret b { font-size: var(--fs-title); white-space: nowrap; }
+@media (max-width: 429px) { .rets { gap: 6px; } .ret { padding: 8px 4px; } .ret b { font-size: var(--fs-body); } } /* +1,245% 也要放得下 */
 .chead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
 .chead h3 { margin: 0 !important; }
 .chead h3 .small { font-weight: 400; margin-left: 4px; }

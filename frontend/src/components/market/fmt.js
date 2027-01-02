@@ -11,4 +11,3 @@ export const last = (a) => {
   return null;
 };
 export const md = (s) => (s ? `${+s.slice(5, 7)}/${+s.slice(8, 10)}` : "");
-export const stock = (x) => `${x.id} ${x.name}`;

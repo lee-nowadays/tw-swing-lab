@@ -38,18 +38,20 @@ test("部位分析：持有的普通股還沒有這個月營收的，列出名�
   assert.equal(revenueWaiting(rows.slice(0, 1), 202611, pub), "");
 });
 
-// ---------- 個股頁：選股表比股價舊 ----------
-test("選股表還是前一天的：漲跌用這頁自己的股價算", () => {
+// ---------- 個股頁：選股表和股價不是同一天 ----------
+test("選股表和股價不是同一天：漲跌用這頁自己的股價算", () => {
   const bars = Array.from({ length: 130 }, (_, i) => ({ d: `d${i}`, c: 100 + i }));
   const metrics = { r1: -0.5, r5: 9, r20: 9, r60: 9, r120: 9, rs: 70 };
   const same = { date: "2026-12-16", screener_date: "2026-12-16", bars, metrics };
   assert.equal(metricsNow(same), metrics);
-  assert.equal(metricsNow({ ...same, date: "2026-12-10" }), metrics); // 這檔停牌，股價比選股表舊：照舊
   assert.equal(metricsNow({ ...same, screener_date: null }), metrics);
-  const m = metricsNow({ ...same, screener_date: "2026-12-15" });
   const pct = (k) => (229 / (229 - k) - 1) * 100;
-  for (const [k, n] of [["r1", 1], ["r5", 5], ["r20", 20], ["r60", 60], ["r120", 120]]) assert.ok(Math.abs(m[k] - pct(n)) < 1e-9, k);
-  assert.equal(m.rs, 70);
+  // 選股表還沒更新到今天；或這檔停牌、好幾天沒成交（股價停在 12/10，選股表 12/16 那天寫 0.00%）
+  for (const x of [{ screener_date: "2026-12-15" }, { date: "2026-12-10" }]) {
+    const m = metricsNow({ ...same, ...x });
+    for (const [k, n] of [["r1", 1], ["r5", 5], ["r20", 20], ["r60", 60], ["r120", 120]]) assert.ok(Math.abs(m[k] - pct(n)) < 1e-9, k);
+    assert.equal(m.rs, 70);
+  }
   assert.equal(metricsNow({ ...same, screener_date: "2026-12-15", bars: bars.slice(-3) }).r5, null); // 天數不夠
   assert.deepEqual(metricsNow({ ...same, metrics: null }), {});
   assert.match(read("StockView"), /screener_date/);

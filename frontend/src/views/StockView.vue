@@ -29,7 +29,7 @@
              其他數字和圖都收在最下面的「看更多」 -->
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
-            <button class="star" :class="{ on: watched }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
+            <button class="star" :class="{ on: watched, off: !watch.loaded }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
           </h1>
           <p class="quote"><b class="price num">NT${{ N(lastBar.raw, 2) }}</b>
             <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>
@@ -37,7 +37,7 @@
         </header>
 
         <StaleNote :date="D.date" what="這檔的資料" />
-        <p v-if="D.attention" class="attn small" :class="{ unknown: D.attention_status === 'unknown' }">{{ D.attention }}</p>
+        <p v-if="D.attention && (full.on || D.attention_status === 'listed')" class="attn small" :class="{ unknown: D.attention_status === 'unknown' }">{{ D.attention }}</p>
 
         <div class="summary">
           <!-- 你持有這檔：市值和賺賠大字，股數和均價小字（使用者 12/22：個股頁先看到自己的） -->
@@ -54,7 +54,7 @@
             <p v-else-if="inverse" class="warn small">反向 ETF，指數漲它就跌，放久會耗損</p>
             <div class="rets" role="list" aria-label="報酬">
               <div v-for="r in rets" :key="r.k" class="ret" role="listitem">
-                <span class="muted">{{ r.k }}</span><b class="num" :class="cls(r.v)">{{ r.v == null ? "—" : `${S(r.v, 1)}%` }}</b>
+                <span class="muted">{{ r.k }}</span><b class="num" :class="cls(r.v)">{{ retText(r.v) }}</b>
               </div>
             </div>
           </div>
@@ -77,10 +77,10 @@
           <div class="tiles">
             <div class="tile"><div class="k">離 50 日線</div><div class="v" :class="cls(d50)">{{ pctOr(d50) }}</div>
               <div class="d">200 日線 <span :class="cls(d200)">{{ pctOr(d200) }}</span>・20 日線 <span :class="cls(d20)">{{ pctOr(d20) }}</span></div></div>
-            <div class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ rsText }}</div></div>
+            <div v-if="!isEtf" class="tile"><div class="k">相對強弱 RS</div><div class="v">{{ N(M.rs, 0) }}</div><div class="d">{{ rsText }}</div></div>
             <div class="tile"><div class="k">波動 / Beta</div><div class="v">{{ N(M.vol, 0) }}% / {{ N(M.beta, 2) }}</div><div class="d">{{ betaText }}</div></div>
             <div class="tile"><div class="k">日均成交值（20 日）</div><div class="v">{{ N(M.to, M.to >= 10 ? 0 : 1) }} 億</div>
-              <div v-if="M.vr != null" class="d">今天是均量的 {{ N(M.vr, 1) }} 倍</div></div>
+              <div v-if="M.vr != null" class="d">{{ md(D.date) }} 是均量的 {{ N(M.vr, 1) }} 倍</div></div>
             <div v-if="M.f5 != null" class="tile"><div class="k">外資 / 投信 5 日（億）</div>
               <div class="v"><span :class="cls(M.f5)">{{ S(M.f5, 1) }}</span> / <span :class="cls(M.t5)">{{ S(M.t5, 1) }}</span></div>
               <div class="d">外資{{ streak(M.fs) }}・投信{{ streak(M.ts) }}<template v-if="flowLag">。{{ flowLag }}</template></div></div>
@@ -151,7 +151,8 @@
             </ul>
           </section>
           <Terms :keys="['Beta', 'RS', '融資', '融券', '借券', '200 日線']" v-if="full.on" />
-          <Terms v-else :keys="['Beta', 'RS', '200 日線']" />
+          <Terms v-else-if="!isEtf" :keys="['Beta', 'RS', '200 日線']" />
+          <Terms v-else :keys="['Beta', '200 日線']" />
         </details>
       </template>
     </template>
@@ -180,7 +181,7 @@ import WatchGroups from "../components/WatchGroups.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import StockPicker from "../components/StockPicker.vue";
 import { ofStock, sharesText, signedMoney } from "../holdings.js";
-import { metricsNow, metricsOld } from "../metrics.js";
+import { metricsNow, metricsOld, retText } from "../metrics.js";
 import { loadSettings, settings } from "../settings.js";
 import { stockLink } from "../market.js";
 import { lineWord } from "../us.js";
@@ -325,11 +326,11 @@ const trend = computed(() => {
   return { word, bits };
 });
 const legend = computed(() => (lines.value
-  ? [["收盤", "var(--text)"], ["20 日線", "var(--c2)"], ["50 日線", "var(--c1)"], ["200 日線", "var(--c5)"]]
+  ? [["收盤", "var(--text)"], ["20 日線", "var(--c2)"], ["50 日線", "var(--c1)", true], ["200 日線", "var(--c5)"]]
   : [["收盤", "var(--text)"], ["200 日線", "var(--c5)"]]));
 const chartSeries = computed(() => [
   { n: "收盤", c: "var(--text)", v: col("c"), sw: 1.6 },
-  ...(lines.value ? [{ n: "20 日線", c: "var(--c2)", v: col("ma20"), sw: 1.4 }, { n: "50 日線", c: "var(--c1)", v: col("ma50"), sw: 1.4 }] : []),
+  ...(lines.value ? [{ n: "20 日線", c: "var(--c2)", v: col("ma20"), sw: 1.4 }, { n: "50 日線", c: "var(--c1)", v: col("ma50"), sw: 1.4, dash: "4 3" }] : []),
   { n: "200 日線", c: "var(--c5)", v: col("ma200"), sw: 1.6 },
 ]);
 const lt = ref(null);
@@ -339,7 +340,7 @@ vwatch(() => D.value?.id, (sid) => {
 });
 const revDates = computed(() => D.value.revenue.map((x) => x.ym));
 const revLatest = computed(() => D.value.revenue.at(-1));
-const ymShort = (s) => (s ? `${s.slice(2, 4)}/${+s.slice(5, 7)}` : "");
+const ymShort = (s) => (s ? `${s.slice(0, 4)}/${+s.slice(5, 7)}` : "");
 const streak = (v) => (!v ? "沒有連續" : v > 0 ? `連買 ${v} 天` : `連賣 ${-v} 天`);
 const rsText = computed(() => {
   const v = M.value.rs;
@@ -365,7 +366,7 @@ const peerCols = [
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.id, "muted"], [r.n, ""]], to: (r) => `/stock/${r.id}` },
   { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) },
   { h: "20 日 %", g: (r) => r.r20, f: (v) => S(v, 1), c: cls },
-  { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
+  { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1) },
   { h: "60 日 %", g: (r) => r.r60, f: (v) => S(v, 1), c: cls },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0) },
   { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`) },
@@ -384,7 +385,7 @@ const watchCols = computed(() => [
   { h: "", l: true, g: (r) => r.id, f: () => "★", c: () => "on", aria: (r) => `${r.n} 移出自選`,
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/stock/${r.id}`, td: "stack" },
-  { h: pctHead(scr.value?.date, fresh.value), g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
+  { h: pctHead(scr.value?.date, fresh.value).replace("今天", "1 日"), g: (r) => r.r1, f: (v) => S(v, 2), c: cls },
   ...peerCols.slice(1),
 ]);
 </script>

@@ -28,7 +28,7 @@
       <div class="card"><h3>大型股、一般股票、科技股、小型股</h3>
         <NTabs v-model:value="days" type="segment" size="small" class="opts"><NTab v-for="o in spans" :key="o[0]" :name="o[0]">{{ o[1] }}</NTab></NTabs>
         <p class="why">SPY 照市值加權，RSP 是同一批股票每檔放一樣多。RSP 比 SPY 低很多，代表漲幅靠少數大公司。都含股息，{{ md(P.dates[0]) }}＝100。</p>
-        <Legend :items="perfLines.map((x) => [x.n, x.c, !!x.dash])" />
+        <Legend :items="perfLines.map((x) => [x.n, x.c, x.dash])" />
         <LineBars :dates="P.dates" :height="260" :refs="[100]" :series="perfLines" :tfmt="(v) => `${S(v - 100, 1)}%`" />
         <p class="muted small perf"><span v-for="x in perfLines" :key="x.n">{{ x.n }} <b class="num" :class="cls(last(x.v) - 100)">{{ S(last(x.v) - 100, 1) }}%</b></span></p></div>
       <div v-if="full.on" class="grid2">
@@ -187,7 +187,7 @@ const quiet = computed(() => quietText(D.value.volume_x, D.value.date)), tsm = c
 const spans = [["60", "近 3 個月"], ["120", "近半年"], ["250", "近一年"]];
 const days = ref("250");
 const P = computed(() => D.value.perf[days.value] || Object.values(D.value.perf).at(-1));
-const perfLines = computed(() => [["SPY", "標普 500（SPY）", "var(--c1)"], ["RSP", "一般股票（RSP）", "var(--c2)"], ["QQQ", "那斯達克 100（QQQ）", "var(--c5)"], ["IWM", "小型股（IWM）", "var(--c3)", "4 3"]]
+const perfLines = computed(() => [["SPY", "標普 500（SPY）", "var(--c1)"], ["RSP", "一般股票（RSP）", "var(--c2)"], ["QQQ", "那斯達克 100（QQQ）", "var(--c5)", "9 3"], ["IWM", "小型股（IWM）", "var(--c3)", "4 3"]]
   .filter(([k]) => P.value[k]).map(([k, n, c, dash]) => ({ n, c, dash, v: P.value[k] })));
 const ddLines = computed(() => [["SPY", "var(--c1)"], ["QQQ", "var(--c2)"], ["IWM", "var(--c3)"]].filter(([k]) => L.value[k]).map(([k, c]) => ({ n: k, c, v: L.value[k].dd })));
 const sectorOrder = computed(() => D.value.sectors.slice().sort((a, b) => b.share - a.share).map((s) => s.ind));
@@ -201,15 +201,15 @@ const pctAxis = (v) => `${v}%`.replace("-", "−"), pct0 = (v) => `${N(v, 0)}%`,
 const two = (k, d = 1) => (v, x) => [[S(x[k][0], d), cls(x[k][0])], ...(explain.on ? [[S(x[k][1], d), cls(x[k][1])]] : [])];
 const secCols = [
   { h: "類股", l: 1, g: (x) => x.ind, to: (x) => ({ path: "/us/screen", query: { ind: x.ind } }) },
-  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
+  { h: "成交\n比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
   { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") }, { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") }, { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
   { h: "60 日 %", full: true, g: (x) => x.r60[0], f: two("r60") }, { h: "一年 %", full: true, g: (x) => x.r250[0], f: two("r250") },
   { h: "站上 50 日 %", full: true, g: (x) => x.above50, f: (v) => N(v, 0) }, { h: "站上 200 日 %", full: true, g: (x) => x.above200, f: (v) => N(v, 0) },
   { h: "新高 / 新低", full: true, g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` }, { h: "檔數", full: true, g: (x) => x.n },
 ].filter((c) => full.on || !c.full); // full: true＝Claude 看的（full.js）
 const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/us/stock/${x.id}`, td: "stack" };
-const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
-const toCol = { h: "成交（億美元）", g: (x) => x.to, f: (v) => N(v, 1) };
+const mvCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind }, { h: "收盤\nUS$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "1 日 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls }];
+const toCol = { h: "成交\n（億）", g: (x) => x.to, f: (v) => N(v, 1) };
 const adrAll = [{ ...nameCol, h: "ADR" }, { h: "收盤 US$", g: (x) => x.close, f: (v) => N(v, 2) }, { h: "比台股貴 %", g: (x) => x.premium, f: (v) => S(v, 1) }, { h: "換算一股 NT$", g: (x) => x.twd, f: (v) => N(v, 1) },
   { h: "台股收盤 NT$", g: (x) => x.tw_close, f: (v, x) => (v == null ? "—" : `${N(v, v < 100 ? 2 : 0)}（${md(x.tw_date)}）`) }];
 const adrCols = computed(() => adrAll.filter((c) => c.h !== "比台股貴 %" || D.value.adr.some((x) => x.premium != null))); // 整欄沒有數字就不列

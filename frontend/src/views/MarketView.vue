@@ -24,12 +24,12 @@
     <section v-if="tab === 'ov'">
       <div class="tiles">
         <div class="tile"><div class="k">加權指數</div><div class="v" :class="cls(tchg)">{{ N(tx.at(-1), 0) }}</div>
-          <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・離 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%</div></div>
+          <div class="d"><span :class="cls(tchg)">{{ S(tchg, 2) }}%</span>・<span class="keep">離 {{ md(D.dates[hiIdx]) }} 高點 {{ S(fromHi, 1) }}%</span></div></div>
         <div class="tile"><div class="k">普通股成交值（億元）</div><div class="v">{{ N(last(D.turnover.total), 0) }}</div>
           <div class="d">20 日均量的 {{ N(last(D.turnover.vs20), 2) }} 倍<template v-if="last(D.turnover.tsmc_share) != null">・台積電占 {{ N(last(D.turnover.tsmc_share), 1) }}%</template></div></div>
-        <div class="tile"><div class="k">外資 / 投信（億元）</div>
-          <div class="v"><span :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }}</span> / <span :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }}</span></div>
-          <div class="d">自營商 <span :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }}</span><template v-if="F.foreign.at(-1) == null">・今天的還沒收齊</template></div></div>
+        <div class="tile three">
+          <div v-for="[n, k] in flowOpts" :key="k"><div class="k">{{ n }}（億）</div><div class="v" :class="cls(F[k].at(-1))">{{ S(F[k].at(-1), 1) }}</div></div>
+          <div v-if="F.foreign.at(-1) == null" class="d">{{ md(D.date) }} 的還沒收齊</div></div>
         <div class="tile more"><div class="k">上漲 / 下跌家數</div>
           <div class="v"><span class="pos">{{ N(B.adv.at(-1), 0) }}</span> / <span class="neg">{{ N(B.dec.at(-1), 0) }}</span></div>
           <div class="d">上漲成交量占 {{ N(last(B.up_volume_pct), 0) }}%・漲停 {{ N(B.limit_up.at(-1), 0) }} 家</div></div>
@@ -102,8 +102,8 @@
         <p class="why">官方類股指數（上市）。5 日、20 日要等資料存滿才有。</p>
         <SortTable :cols="idxCols" :rows="D.indices" :sort="2" :limit="12" unit="類" /></div>
       <div class="card"><h3>錢集中在哪些類股</h3>
-        <p class="why">報酬左邊是類股內個股的中位數，右邊是成交值加權；差很多代表被少數大型股帶著走。成交比重「是平常幾倍」（跟近 20 日比）大於 1 是資金正在流進來。點欄位名稱排序。</p>
-        <SortTable :cols="secCols" :rows="D.sectors" :sort="1" :limit="12" unit="類" /></div>
+        <p class="why">報酬左邊是成交值加權，右邊是類股內個股的中位數；差很多代表被少數大型股帶著走。成交比重「是平常幾倍」（跟近 20 日比）大於 1 是資金正在流進來。點欄位名稱排序。</p>
+        <SortTable :cols="secCols" :rows="D.sectors" :sort="1" :limit="12" unit="類" remember="tw-sectors" /></div>
       <div v-if="full.on" class="card"><h3>各類股有幾 % 的股票站上 50 日線</h3>
         <HeatMap :dates="D.sector_heat.dates" :rows="D.sector_heat.rows" :order="sectorOrder" /></div>
     </section>
@@ -113,11 +113,11 @@
       <p v-if="fullIdx > 0" class="stale-line">三大法人從 {{ F.full_since }} 起才是全市場（{{ N(fullCoverage(F.coverage, fullIdx), 0) }} 檔），之前只有約 {{ N(F.coverage[fullIdx - 1], 0) }} 檔，灰底那段不能比。</p>
       <p v-if="flowGapText(D.dates, F.foreign)" class="stale-line">{{ flowGapText(D.dates, F.foreign) }}</p>
       <div class="tiles">
-        <div class="tile"><div class="k">外資 今天</div><div class="v" :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }} 億</div>
+        <div class="tile"><div class="k">外資 {{ md(D.date) }}</div><div class="v" :class="cls(F.foreign.at(-1))">{{ S(F.foreign.at(-1), 1) }} 億</div>
           <div class="d more">占成交值 {{ S(F.foreign_pct_turnover.at(-1), 2) }}%</div></div>
         <div class="tile"><div class="k">外資 近 5 日</div><div class="v" :class="cls(sum5(F.foreign))">{{ S(sum5(F.foreign), 0) }} 億</div></div>
-        <div class="tile"><div class="k">投信 今天</div><div class="v" :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }} 億</div></div>
-        <div class="tile"><div class="k">自營商 今天</div><div class="v" :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }} 億</div></div>
+        <div class="tile"><div class="k">投信 {{ md(D.date) }}</div><div class="v" :class="cls(F.trust.at(-1))">{{ S(F.trust.at(-1), 1) }} 億</div></div>
+        <div class="tile"><div class="k">自營商 {{ md(D.date) }}</div><div class="v" :class="cls(F.dealer.at(-1))">{{ S(F.dealer.at(-1), 1) }} 億</div></div>
       </div>
       <div class="card"><h3>每日買賣超（億元）</h3>
         <NTabs v-model:value="flow" type="segment" size="small" class="opts">
@@ -227,8 +227,8 @@
           <SortTable :cols="[...mvBase, { h: '是平常幾倍', g: (x) => x.spike, f: (v) => `${N(v, 1)}×` }, { h: '5 日 %', g: (x) => x.ret5, f: (v) => S(v, 1), c: cls }]" :rows="M.spikes" :sort="4" /></div>
         <div class="card"><h3>成交值前 15</h3><p class="why">市場的錢今天在哪裡。</p>
           <SortTable :cols="[...mvBase, toCol]" :rows="M.turnover_top" :sort="4" /></div>
-        <div class="card"><h3>漲幅前 10</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.up" /></div>
-        <div class="card"><h3>跌幅前 10</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.down" /></div>
+        <div class="card"><h3>個股漲幅前 10（日均 5,000 萬以上）</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.up" /></div>
+        <div class="card"><h3>個股跌幅前 10（日均 5,000 萬以上）</h3><SortTable :cols="[...mvBase, toCol]" :rows="M.down" /></div>
       </div>
       <div v-if="full.on" class="card"><h3>強勢股：近半年漲最多、成交量夠的股票</h3>
         <p class="why">共 {{ D.leaders.n }} 檔，{{ N(D.leaders.above50, 0) }}% 還站在 50 日線上。產業分布：{{ leaderMix }}。強勢股集中的產業就是這一輪的主流。</p>
@@ -320,7 +320,7 @@ import HeatMap from "../components/market/HeatMap.vue";
 import Scatter from "../components/market/Scatter.vue";
 import Few from "../components/market/Few.vue";
 import { accumText, flowGapText, fullCoverage, getFreshness, revenueNote, revenueSettled, revenueText } from "../freshness.js";
-import { N, S, cls, last, md, stock } from "../components/market/fmt.js";
+import { N, S, cls, last, md } from "../components/market/fmt.js";
 import Legend from "../components/market/Legend.js";
 import Terms from "../components/Terms.vue";
 import StaleNote from "../components/StaleNote.vue";
@@ -427,16 +427,17 @@ const pctAxis = (v) => `${v}%`.replace("-", "−");
 const pct0 = (v) => `${N(v, 0)}%`;
 const absAxis = (v) => N(Math.abs(v), 0);
 
-// 平常只放中位數；看更多數字時才加上右邊的成交值加權
-const two = (k) => (v, x) => [[S(x[k][0], 1), cls(x[k][0])], ...(explain.on ? [[S(x[k][1], 1), cls(x[k][1])]] : [])];
+// 放成交值加權（x[k][1]）：標題在問錢在哪裡，台積電漲的那天半導體就要是漲的，和美股那張（類股 ETF）同一種；看更多數字時才加上右邊的中位數
+const two = (k) => (v, x) => [[S(x[k][1], 1), cls(x[k][1])], ...(explain.on ? [[S(x[k][0], 1), cls(x[k][0])]] : [])];
+const nameCol = { h: "股票", l: 1, g: (x) => x.id, f: (v, x) => [[x.name || x.id, "nm"], [x.id, "sid"]], to: (x) => `/stock/${x.id}`, td: "stack" };
 const secCols = [
-  { h: "類股", l: 1, g: (x) => x.ind },
-  { h: "成交比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
+  { h: "類股", l: 1, g: (x) => x.ind, to: (x) => ({ path: "/screen", query: { ind: x.ind } }) },
+  { h: "成交\n比重 %", g: (x) => x.share, f: (v) => N(v, 1) },
   { h: "是平常幾倍", full: true, g: (x) => x.share_vs20, f: (v) => `${N(v, 2)}×` },
-  { h: "1 日 %", g: (x) => x.r1[0], f: two("r1") },
-  { h: "5 日 %", g: (x) => x.r5[0], f: two("r5") },
-  { h: "20 日 %", g: (x) => x.r20[0], f: two("r20") },
-  { h: "60 日 %", full: true, g: (x) => x.r60[0], f: two("r60") },
+  { h: "1 日 %", g: (x) => x.r1[1], f: two("r1") },
+  { h: "5 日 %", g: (x) => x.r5[1], f: two("r5") },
+  { h: "20 日 %", g: (x) => x.r20[1], f: two("r20") },
+  { h: "60 日 %", full: true, g: (x) => x.r60[1], f: two("r60") },
   { h: "站上 50 日 %", full: true, g: (x) => x.above50, f: (v) => N(v, 0) },
   { h: "新高 / 新低", full: true, g: (x) => x.nh - x.nl, f: (v, x) => `${x.nh} / ${x.nl}` },
   { h: "檔數", full: true, g: (x) => x.n },
@@ -444,27 +445,27 @@ const secCols = [
 const idxCols = [
   { h: "類股指數", l: 1, g: (x) => x.name },
   { h: "收盤", g: (x) => x.close, f: (v) => N(v, 2) },
-  { h: "今天 %", g: (x) => x.r1, f: (v) => S(v, 2), c: cls },
+  { h: "1 日 %", g: (x) => x.r1, f: (v) => S(v, 2), c: cls },
   { h: "5 日 %", g: (x) => x.r5, f: (v) => S(v, 1), c: cls },
   { h: "20 日 %", g: (x) => x.r20, f: (v) => S(v, 1), c: cls },
 ];
-const flowCols = [{ h: "股票", l: 1, g: stock }, { h: "億元", g: (x) => x.v, f: (v) => S(v, 1), c: cls }];
-const streakCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+const flowCols = [nameCol, { h: "億元", g: (x) => x.v, f: (v) => S(v, 1), c: cls }];
+const streakCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "連買天數", g: (x) => x.days }, { h: "近 5 日（億）", g: (x) => x.v5, f: (v) => N(v, 1) }];
 const flIndCols = [{ h: "類股", l: 1, g: (x) => x.ind },
   ...[["外資 1 日", "f1"], ["投信 1 日", "t1"], ["外資 5 日", "f5"], ["投信 5 日", "t5"]].map(([h2, k]) => ({ h: h2, g: (x) => x[k], f: (v) => S(v, 1), c: cls }))];
 const mvBase = [
-  { h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+  nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "收盤", g: (x) => x.close, f: (v) => N(v, v < 100 ? 2 : 1) },
-  { h: "漲跌 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
+  { h: "1 日 %", g: (x) => x.ret, f: (v) => S(v, 1), c: cls },
 ];
-const sblCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+const sblCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.ld5, f: (v) => S(v, 0) },
   { h: "餘額（張）", g: (x) => x.lb, f: (v) => N(v, 0) }];
-const mgCols = [{ h: "股票", l: 1, g: stock }, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
+const mgCols = [nameCol, { h: "類股", l: 1, xs: 1, g: (x) => x.ind },
   { h: "億元", g: (x) => x.v, f: (v) => S(v, 1) }, { h: "5 日增減（張）", g: (x) => x.md5, f: (v) => S(v, 0) },
   { h: "5 日 %", g: (x) => x.mp5, f: (v) => S(v, 1) }];
-const toCol = { h: "成交值（億）", g: (x) => x.to, f: (v) => N(v, 1) };
+const toCol = { h: "成交\n（億）", g: (x) => x.to, f: (v) => N(v, 1) };
 const yo = (v) => S(v, 1);
 const revIndCols = [
   { h: "產業", l: 1, g: (x) => x.ind }, { h: "家數", g: (x) => x.n_yoy },
@@ -472,7 +473,7 @@ const revIndCols = [
   { h: "年增為正 %", g: (x) => x.pos_pct, f: (v) => N(v, 0) }, { h: "創高家數", g: (x) => x.high12 },
 ];
 const revCols = [
-  { h: "股票", l: 1, g: stock }, { h: "產業", l: 1, xs: 1, g: (x) => x.ind },
+  nameCol, { h: "產業", l: 1, xs: 1, g: (x) => x.ind },
   { h: "營收（億）", g: (x) => x.rev, f: (v) => N(v, 1) }, { h: "年增 %", g: (x) => x.yoy, f: yo, c: cls },
   { h: "月增 %", g: (x) => x.mom, f: yo, c: cls }, { h: "20 日 %", g: (x) => x.ret20, f: yo, c: cls },
 ];
@@ -483,6 +484,11 @@ const revAccCols = [...revCols.slice(0, 4), { h: "近 3 月年增 %", xs: 1, g: 
 <style scoped>
 .head h1 { margin: 8px 0 4px; }
 .head p { margin: 0 0 8px; }
+.keep { white-space: nowrap; }
+/* 三大法人三個數字各自一欄；電腦上那一格窄的時候字小一點才放得下 */
+.three { display: grid; grid-template-columns: repeat(3, auto); align-content: center; justify-content: space-between; gap: 2px 8px; }
+.three .d { grid-column: 1 / -1; }
+@media (min-width: 601px) and (max-width: 1100px) { .three .v { font-size: var(--fs-body); } .three .k { font-size: var(--fs-micro); } }
 .todaycard { display: grid; gap: 4px; color: var(--text); text-decoration: none; margin: 4px 0 12px; }
 .todaycard.has { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
 .todaycard .todo-item { font-size: var(--fs-body); }

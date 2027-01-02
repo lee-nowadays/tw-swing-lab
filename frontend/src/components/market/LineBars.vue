@@ -9,7 +9,7 @@
       </g>
       <line v-for="r in refs" :key="'r' + r" :x1="m.l" :x2="W - m.r" :y1="y(r)" :y2="y(r)" class="ref" />
       <text v-for="(i, k) in xTicks" :key="'x' + i" :x="x(i)" :y="height - 6"
-        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ xfmt ? xfmt(dates[i]) : tickText(k) }}</text>
+        :text-anchor="k === 0 ? 'start' : k === xTicks.length - 1 ? 'end' : 'middle'">{{ xText[k] }}</text>
       <template v-for="(s, si) in series" :key="si">
         <g v-if="s.type === 'bar'">
           <template v-for="(v, i) in s.v" :key="i">
@@ -32,7 +32,7 @@
         </template>
       </template>
     </svg>
-    <div v-if="hover != null" class="tip" :style="tipStyle">
+    <div v-if="hover != null" ref="tip" class="tip" :style="tipStyle">
       <b>{{ dates[hover] }}</b>
       <div v-for="(s, si) in told" :key="si"><i v-if="pick" :style="{ background: s.c }" />{{ s.n }}：<b>{{ tfmt ? tfmt(s.v[hover], s) : N(s.v[hover], 1) }}</b></div>
       <div v-if="extra">{{ extra(hover) }}</div>
@@ -42,10 +42,10 @@
 
 <script setup>
 // 一條座標軸的折線或長條圖，滑過去看每一天的數字。不用雙座標軸。
-import { computed, onMounted, onUnmounted, ref } from "vue";
-import { N, md } from "./fmt.js";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { N } from "./fmt.js";
 import { isTouch, useTapAway } from "./tap.js";
-import { axisTicks, closest, growth, growthTicks } from "./ticks.js";
+import { axisTicks, closest, dayTicks, growth, growthTicks, tipLeft } from "./ticks.js";
 
 const props = defineProps({
   dates: { type: Array, required: true },
@@ -67,6 +67,7 @@ const hover = ref(null);
 const near = ref(null);
 const faint = (s, i) => (near.value == null ? (s.dim ? 0.3 : null) : i === near.value ? null : s.base ? 0.7 : 0.15); // dim: true 的平常就淡一點
 const told = computed(() => (near.value == null ? props.series : props.series.filter((s, i) => i === near.value || s.base)));
+const tip = ref(null);
 const tipStyle = ref({});
 let ro;
 onMounted(() => {
@@ -93,18 +94,12 @@ const y = (v) => m.t + ih.value - ((scale(v) - range.value[0]) / (span.value || 
 const bw = computed(() => Math.max(1, iw.value / Math.max(1, n.value) - 1.5));
 const shadeX = computed(() => (props.shadeTo > 0 ? x(props.shadeTo) : 0));
 const axis = computed(() => (props.log ? growthTicks : axisTicks)(...range.value));
-// 日期刻度：第一個和跨年的那一個加上年份（使用者 12/23：一年的圖頭尾都是 12/x，分不出哪一年）
-const tickText = (k) => {
-  const d = String(props.dates[xTicks.value[k]] || "");
-  if (d.length < 10) return md(d);
-  const prev = k > 0 ? String(props.dates[xTicks.value[k - 1]] || "") : "";
-  return k === 0 || prev.slice(0, 4) !== d.slice(0, 4) ? `${d.slice(2, 4)}/${md(d)}` : md(d);
-};
 const xTicks = computed(() => {
   const k = Math.min(W.value < 440 ? 4 : 6, n.value), out = []; // 手機放 6 個日期會疊在一起
   for (let j = 0; j < k; j++) out.push(Math.round((j * (n.value - 1)) / Math.max(1, k - 1)));
   return out;
 });
+const xText = computed(() => (props.xfmt ? xTicks.value.map((i) => props.xfmt(props.dates[i])) : dayTicks(xTicks.value.map((i) => String(props.dates[i] || "")), xTicks.value.map(x))));
 const path = (vals) => {
   let d = "", pen = false;
   vals.forEach((v, i) => {
@@ -127,7 +122,7 @@ function move(e) {
     tipStyle.value = right ? { left: `${m.l}px`, top: 0 } : { right: 0, bottom: `${m.b + 4}px` }; // 放在手指的另一邊，窄螢幕也不會切掉
     return;
   }
-  tipStyle.value = right ? { right: `${r.width - left + 12}px`, top: "8px" } : { left: `${left + 12}px`, top: "8px" };
+  nextTick(() => { if (tip.value) tipStyle.value = { left: `${tipLeft(left, tip.value.offsetWidth, r.width)}px`, top: "8px" }; }); // 字寫好了才知道框多寬
 }
 const nearest = (v, i) => { for (let k = 0; k < v.length; k++) { if (v[i - k] != null) return i - k; if (v[i + k] != null) return i + k; } return null; };
 const leave = () => { hover.value = near.value = null; };
@@ -147,5 +142,5 @@ text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; 
 .shade { fill: var(--card-2); }
 .tip { position: absolute; z-index: 5; pointer-events: none; background: var(--card); border: 1px solid var(--line);
   border-radius: 8px; padding: 6px 9px; font-size: var(--fs-small); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
-  font-variant-numeric: tabular-nums; white-space: nowrap; }
+  font-variant-numeric: tabular-nums; width: max-content; max-width: 100%; }
 </style>
