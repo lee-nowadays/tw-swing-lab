@@ -5,6 +5,8 @@ import "./style.css";
 import { setupPwa } from "./pwa.js";
 import { market, marketOfPath, setMarket, stockLink } from "./market.js";
 import { isUs } from "./holdings.js";
+import { whenTall } from "./scroll.js";
+import { backClosesSheets } from "./sheets.js";
 import "./components/market/market.css";
 
 // 每一頁分開載入（Naive UI 換上之後整包變大，先只載入打開的那一頁）
@@ -29,8 +31,10 @@ const router = createRouter({
     { path: "/forward", component: () => import("./views/ForwardView.vue") },
     { path: "/:other(.*)*", redirect: "/" }, // 打錯網址：以前是空白頁
   ],
-  scrollBehavior: (to, from, saved) => saved || (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
+  // 網址沒變的返回是關面板（sheets.js），本來就在原位
+  scrollBehavior: (to, from, saved) => saved ? to.fullPath !== from.fullPath && whenTall(saved) : (to.hash ? new Promise((ok) => setTimeout(() => ok({ el: to.hash, top: 60 }), 900)) : to.path !== from.path ? { top: 0 } : undefined),
 });
+backClosesSheets(router); // 面板開著時按返回：關面板，不離開這一頁
 
 // 台股、美股的開關跟著網址走。打開網站的第一頁（主畫面圖示都是 /）回到上次看的那一邊
 router.beforeEach((to, from) => {

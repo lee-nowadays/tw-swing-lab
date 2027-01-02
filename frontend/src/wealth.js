@@ -146,7 +146,7 @@ export function lines(w, set, etf = null) {
     const sure = w.cashKnown && w.loansKnown && !w.cashFx && w.cash >= w.debt, sunk = !wait && w.loansKnown && w.net < 0;
     const waitText = sure || sunk ? "" : wait || (!w.loansKnown ? "先填信貸才能比（沒有就按「沒有」）" : "") || (etf ? "" : NO_ETF);
     const at = waitText || sure || sunk ? null : bustPrice(w, etf), max = etf?.limit ?? null;
-    add("bust", "0050 跌到多少還不清信貸", max, at, waitText, sunk || (at != null && at > max),
+    add("bust", `0050${etf ? `（現在 ${N(etf.price, 2)} 元）` : ""}跌到多少還不清信貸`, max, at, waitText, sunk || (at != null && at > max),
       sunk ? "賣光股票和現金，現在就不夠還信貸" : `0050 跌到 ${at} 元，賣光股票和現金也不夠還信貸，標準是 ${max} 元以下`, sunk ? "現在就是" : at == null ? "不會" : `${at} 元`);
   }
   if (s.exposure_max != null) {
@@ -197,7 +197,7 @@ export function ruleMatch(holdings, target, flipped = "") {
   const base = has("0050"), twice = has("00631L"), mine = [base && "0050", twice && "00631L"].filter(Boolean).join("、");
   if (target !== "0050" && target !== "00631L") return { state: "wait", mine, text: "讀不到 ETF 換檔規則現在的狀態" };
   // 連原因一起說，2% 要寫（規則離線 2% 以內不換，只寫跌破會以為一破就要換）：12/27 兩個第一次看的人都看不懂「換檔規則現在拿 0050」
-  const now = `加權指數${flipped ? ` ${shortDay(flipped)} ` : ""}${target === "0050" ? "跌破" : "站上"} 200 日線 2% 以上，ETF 規則${flipped ? "改成" : "現在"}只拿 ${target}`;
+  const now = `加權指數${flipped ? ` ${shortDay(flipped)} ` : ""}${target === "0050" ? "跌破" : "站上"} 200 日線 2% 以上，ETF 換檔規則${flipped ? "改成" : "現在"}只拿 ${target}`;
   if (!base && !twice) return { state: "na", mine, text: "" };
   if (target === "0050") return twice ? { state: "off", mine, text: `${now}，你還有 00631L` } : { state: "ok", mine, text: "" };
   // 規則拿正二、兩檔都有：規則只說拿哪一檔、沒說放多少，不能說一致，也不能說不一致
@@ -219,7 +219,7 @@ export function warnings({ holdings, data, target = null, date = null, flip = fa
   // 規則的回測沒有借錢：有信貸的人全部換正二，跌得淺很多就會還不清，提醒他換的那句要一起說
   const all = r.state === "off" && target === "00631L" && etf && w?.net > 0 && list.some((l) => l.key === "bust" && !l.wait) ? bustPrice(allTwice(w), etf) : null;
   const more = all != null && all > etf.limit ? `。你有信貸，全部換的話 0050 跌到 ${all} 元就還不清信貸，標準是 ${etf.limit} 元以下` : "";
-  if (r.state === "off") out.push({ key: "rule-off", to: "/holdings", text: r.text + more }); // 資產頁不再列這條（12/29），點過去看持倉
+  if (r.state === "off") out.push({ key: "rule-off", text: r.text + more }); // 沒有 to：沒有哪一頁看得到這件事，點過去只會找不到
   return out;
 }
 

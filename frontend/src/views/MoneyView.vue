@@ -10,7 +10,7 @@
   <div v-else class="mk wealth">
     <!-- 摘要：照他的券商 App 排，一個大數字、下面幾格。信貸是一格，不寫成「扣掉信貸多少」（使用者 12/27） -->
     <section class="card" aria-label="淨資產">
-      <div class="rowhead"><h2>{{ blank ? "股票市值" : `淨資產${partial ? `（還沒填${partial}）` : ""}` }}</h2><span v-if="asOf" class="muted num">{{ asOf }}</span></div>
+      <div class="rowhead"><h2>{{ blank ? "股票市值" : `淨資產${partial ? `（還沒填${partial}）` : ""}` }}</h2><span v-if="asOf.length" class="muted num"><template v-for="(x, i) in asOf" :key="i">{{ i ? x.sep : "" }}<span :class="{ warn: x.old }">{{ x.text }}</span></template></span></div>
       <p class="money-big">{{ minus(w.net) }}<span class="cur">NT$</span>{{ money(Math.abs(w.net)) }}</p>
       <div v-if="alloc.length" class="stack" aria-hidden="true"><i v-for="p in alloc" :key="p.key" :class="p.key" :style="{ width: `${p.width}%` }" /></div>
       <table v-if="!blank" class="sumup">
@@ -19,7 +19,7 @@
       <p v-if="missing" class="warn small">{{ missing }}。</p>
     </section>
 
-    <!-- 要看一下的事：真的有才出現。超過風險線的在下面那張表用顏色標，不再寫一次；跟 ETF 規則不一樣只在今天頁說（12/29：那是對規則，不是風險） -->
+    <!-- 要看一下的事：真的有才出現。超過風險線的在下面那張表用顏色標，不再寫一次；跟 ETF 換檔規則不一樣只在今天頁說（12/29：那是對規則，不是風險） -->
     <section v-if="asks.length || stale" class="card now" aria-label="要看一下">
       <template v-for="x in asks" :key="x.key"><p class="warn">{{ x.text }}</p>
         <div v-if="x.key === 'cash-ask'" class="acts"><NButton :loading="asking" @click="settled">現金改好了</NButton><NButton v-if="count" quaternary @click="openAll">一次更新金額</NButton><span v-if="askErr" class="error" role="alert">{{ askErr }}</span></div></template>
@@ -30,7 +30,7 @@
     <section v-if="shownLines.length || edits" class="card">
       <h2>風險線</h2>
       <table class="risk">
-        <thead><tr><th /><th>你現在</th><th>標準</th></tr></thead>
+        <thead><tr><th /><th>你的</th><th>標準</th></tr></thead>
         <tbody>
           <tr v-for="l in shownLines" :key="l.key"><td>{{ l.name }}</td><td class="num" :class="{ warn: l.state === 'over' }"><b>{{ l.wait ? "—" : l.nowText }}</b></td><td class="num">{{ limitText(l) }}</td></tr>
         </tbody>
@@ -123,12 +123,12 @@ import { api, getToday, money } from "../api.js";
 import { ask } from "../ask.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
-import { closeDays, moneyIn } from "../holdings.js";
+import { closeParts, moneyIn } from "../holdings.js";
 import { useWide } from "../media.js";
 import { dropDay, getLog, getMoney, moneyRev, noteDay, saveMoney, settleCash } from "../moneystore.js";
 import { todayTaipei } from "../when.js";
 import { DROPS, MONTHS, STEP, crash, etfOf, gapText, isOld, lines, missingText, monthText, parts, sameData, staleText, warnings, wealth } from "../wealth.js";
-import { dayRow } from "../wealthlog.js";
+import { dayRow, lateText } from "../wealthlog.js";
 
 const UNIT = { exposure_max: "%", cash_min: "%", months_min: "個月" }, MAX = { exposure_max: 1000, cash_min: 100, months_min: 600 };
 const LABEL = { exposure_max: "實際曝險上限", cash_min: "現金最少占總資產", months_min: "現金最少撐幾個月" };
@@ -166,9 +166,9 @@ onMounted(() => document.addEventListener("visibilitychange", peek));
 onUnmounted(() => document.removeEventListener("visibilitychange", peek));
 
 // 淨資產的變化：先記今天這筆，再把整份讀回來畫；讀不到只有這一塊說讀不到
-const log = ref(null), logErr = ref(""), why = computed(() => dayRow(w.value, data.value, today).why || "");
+const log = ref(null), logErr = ref(""), why = computed(() => dayRow(w.value, data.value, today, lateText(holdings.value, now.value)).why || "");
 async function record() {
-  await noteDay(holdings.value, data.value);
+  await noteDay(holdings.value, data.value, now.value);
   try { log.value = await getLog(); logErr.value = ""; } catch (e) { log.value ||= []; logErr.value = `讀不到以前的紀錄：${e.message}`; }
 }
 async function drop(day) {
@@ -186,7 +186,11 @@ const alerts = computed(() => warnings({ holdings: holdings.value, data: data.va
 const asks = computed(() => alerts.value.filter((x) => ["cash-ask", "line-wait"].includes(x.key)));
 const stale = computed(() => staleText(data.value, today));
 const usesFx = computed(() => w.value.rate && (w.value.us || data.value.cash?.some((c) => c.ccy === "USD")));
-const asOf = computed(() => [closeDays(holdings.value) && `${closeDays(holdings.value)} 收盤`, usesFx.value && `1 美元 ${w.value.rate.toFixed(2)}`].filter(Boolean).join("，"));
+// 收盤是哪一天、匯率。收盤比應該有的那天舊就標橘色（now 讀不到就不標）
+const asOf = computed(() => {
+  const days = closeParts(holdings.value, now.value).map((x, i, all) => ({ ...x, sep: "、", text: `${x.text}${i === all.length - 1 ? " 收盤" : ""}` }));
+  return [...days, ...(usesFx.value ? [{ sep: "，", text: `1 美元 ${w.value.rate.toFixed(2)}` }] : [])];
+});
 // 摘要：台股、美股（有才放）、現金，合計，再減信貸。照順序加減就是上面的淨資產，百分比也看得出是占哪個數字
 const boxes = computed(() => {
   const x = w.value, pct = Object.fromEntries(alloc.value.map((p) => [p.key, p.pct]));

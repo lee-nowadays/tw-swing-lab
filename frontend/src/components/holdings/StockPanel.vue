@@ -4,11 +4,11 @@
   <!-- 照他的券商 App：右上股數和均價、一行總賺賠、幾格金額（使用者 12/27） -->
   <div class="sum">
     <p class="num"><span>{{ sharesText(h.shares) }}</span><span>均價 {{ costText(h) }}</span></p>
-    <p class="total"><span>扣費後賺賠</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
+    <p class="total"><span>{{ us ? "賺賠" : "扣費後賺賠" }}</span><b class="num" :class="sign(a.ret)">{{ a.pnl == null ? "—" : signedMoney(a.pnl, a.m) }}<template v-if="a.ret != null"> （{{ pct(a.ret) }}）</template></b></p>
     <dl class="cells">
       <div><dt>市值</dt><dd class="num">{{ a.value == null ? "—" : moneyIn(a.value, us ? a.m : "") }}</dd></div>
       <div><dt>成本</dt><dd class="num">{{ a.costAmt == null ? "—" : moneyIn(a.costAmt, us ? a.m : "") }}</dd></div>
-      <div><dt>{{ h.close_date ? `${shortDay(h.close_date)} ` : "" }}收盤</dt><dd class="num">{{ price(h.close) }}</dd></div>
+      <div><dt>{{ h.close_date ? `${nearDay(h.close_date)} ` : "" }}收盤</dt><dd class="num">{{ price(h.close) }}</dd></div>
     </dl>
   </div>
   <div class="three">
@@ -55,7 +55,7 @@ import Loading from "../Loading.vue";
 import NumField from "../NumField.vue";
 import LogRow from "./LogRow.vue";
 import { pct, price, sign } from "../../api.js";
-import { shortDay } from "../../dates.js";
+import { nearDay } from "../../dates.js";
 import { drafts, keyOf } from "../../flow.js";
 import { isUs, moneyIn, sharesText, signedMoney } from "../../holdings.js";
 import { costText, lotRows, records, stockLine } from "../../record.js";

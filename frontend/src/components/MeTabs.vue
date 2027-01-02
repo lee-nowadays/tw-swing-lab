@@ -37,7 +37,7 @@ onUnmounted(() => window.removeEventListener("resize", measure));
 .metabs a.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
 /* 第一個分頁的字和頁面標題對齊（設計審查 r12-11） */
 .metabs { padding: 0 12px 0 16px; }
-.metabs a:first-child { padding-left: 4px; }
+.metabs a:first-child { padding-left: 4px; min-width: 44px; }
 @media (max-width: 480px) { .metabs { gap: 0; } .metabs a { padding: 0 7px; } }
 @media (min-width: 900px) { .mebar { margin: 0 -24px 16px; } .metabs { padding-left: 24px; } }
 </style>

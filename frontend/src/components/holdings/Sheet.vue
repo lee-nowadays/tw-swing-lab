@@ -1,5 +1,5 @@
 <!-- 蓋在上面的面板：手機從下面滑上來（bottom）、電腦在右邊（right）或中間（center）。
-     按 ✕、Esc、外面的空白都會關；關掉後回到原本按的地方。 -->
+     按 ✕、Esc、外面的空白、手機的返回（sheets.js）都會關；關掉後回到原本按的地方。 -->
 <template>
   <Teleport to="body">
     <div class="shade" :style="fit" @mousedown.self="$emit('close')">
@@ -29,12 +29,12 @@ function follow(e) {
   if (e?.type === "resize" && box.value?.contains(document.activeElement)) requestAnimationFrame(() => document.activeElement.scrollIntoView({ block: "nearest" }));
 }
 // 按過的按鈕不見了（存好、刪掉之後）：游標回到面板上，鍵盤和 Esc 才接得下去
-const lost = new MutationObserver(() => { if (stack.at(-1) === box.value && document.activeElement === document.body) box.value.focus({ preventScroll: true }); });
-let back;
+const lost = new MutationObserver(() => { if (sheets.at(-1) === me && document.activeElement === document.body) box.value.focus({ preventScroll: true }); });
+let back, me;
 onMounted(() => {
   back = document.activeElement;
   lost.observe(box.value, { childList: true, subtree: true });
-  stack.push(box.value);
+  sheets.push(me = { el: box.value, close: () => emit("close") });
   cover();
   box.value.focus();
   if (vv) { follow(); vv.addEventListener("resize", follow); vv.addEventListener("scroll", follow); }
@@ -43,7 +43,7 @@ onBeforeUnmount(() => {
   lost.disconnect();
   vv?.removeEventListener("resize", follow);
   vv?.removeEventListener("scroll", follow);
-  stack.splice(stack.indexOf(box.value), 1);
+  sheets.splice(sheets.indexOf(me), 1);
   cover();
   if (back?.isConnected) back.focus({ preventScroll: true });
 });
@@ -51,11 +51,13 @@ defineExpose({ focus: () => box.value?.focus(), top: () => { body.value.scrollTo
 </script>
 
 <script>
+import { sheets, sheetsChanged } from "../../sheets.js";
+
 // 開著的面板，最後一個在最上面：下面那些和整頁都不能點、鍵盤也跳不進去
-const stack = [];
 function cover() {
-  document.getElementById("app").inert = stack.length > 0;
-  stack.forEach((x, i) => { x.inert = i < stack.length - 1; });
-  document.documentElement.classList.toggle("locked", stack.length > 0);
+  document.getElementById("app").inert = sheets.length > 0;
+  sheets.forEach((x, i) => { x.el.inert = i < sheets.length - 1; });
+  document.documentElement.classList.toggle("locked", sheets.length > 0);
+  sheetsChanged();
 }
 </script>

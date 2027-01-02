@@ -23,15 +23,19 @@ export function twDay(day, holidays) {
   return day ? label(nextOpen(day, holidays), "") : "";
 }
 
-export function usSession(day, holidays) {
+// now：現在幾點。有給的話，開盤時間已經過了就再往後找（資料每天早上才更新，不然盤中和隔天早上會寫成昨晚的）
+export function usSession(day, holidays, now = 0) {
   if (!day) return "";
-  const d = nextOpen(day, holidays);
-  // 先假設冬令（紐約 UTC-5），用 Intl 看紐約當地是不是 9:30，不是就是夏令（UTC-4）
-  let open = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 14, 30));
-  const nyHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(open));
-  if (nyHour !== 9) open = new Date(open.getTime() - 3600_000);
+  let d = nextOpen(day, holidays), open = usOpen(d);
+  while (open.getTime() <= now) { d = nextOpen(d.toISOString().slice(0, 10), holidays); open = usOpen(d); }
   const tp = new Date(open.getTime() + 8 * 3600_000); // 台北 UTC+8，沒有夏令時間
   return label(tp, `${String(tp.getUTCHours()).padStart(2, "0")}:${String(tp.getUTCMinutes()).padStart(2, "0")}`);
+}
+function usOpen(d) {
+  // 先假設冬令（紐約 UTC-5），用 Intl 看紐約當地是不是 9:30，不是就是夏令（UTC-4）
+  const open = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 14, 30));
+  const nyHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(open));
+  return nyHour === 9 ? open : new Date(open.getTime() - 3600_000);
 }
 
 // 加天數（分批買的下一批日期用）

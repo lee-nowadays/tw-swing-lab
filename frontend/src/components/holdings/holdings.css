@@ -19,7 +19,7 @@ html.locked { overflow: hidden; }
 .hold .foot { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin: -6px 4px 0; }
 /* 另一邊還有股票時的一行：點了就切過去 */
 .hold .otherside { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
-.hold .foot.how summary { cursor: pointer; min-height: 32px; } .hold .foot.error { color: var(--warn); }
+.hold .foot.how { margin: -12px 4px -12px; } .hold .foot.how summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; } .hold .foot.error { color: var(--warn); }
 @media (min-width: 900px) { .hold .bar { left: 72px; bottom: 0; } }
 @media (max-width: 1199px) { .hold.page { padding-bottom: 72px; } }
 @media (min-width: 1200px) {
@@ -36,6 +36,7 @@ html.locked { overflow: hidden; }
 .hold .both p { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
 .hold .both p.num { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
 .hold .both .split { height: 8px; border-radius: 4px; background: var(--off); overflow: hidden; }
+.hold .both.wait :is(b, p, .split) { visibility: hidden; } /* 匯率還沒到：位置先留著 */
 .hold .both .split i { display: block; height: 100%; background: var(--accent); }
 .hold .stat i { display: block; color: var(--muted); font-size: var(--fs-small); line-height: 18px; }
 .hold .stat b { font-size: var(--fs-title); line-height: 24px; font-weight: 600; }
@@ -105,7 +106,7 @@ html.locked { overflow: hidden; }
 .hold h3 { font-size: 20px; line-height: 28px; font-weight: 700; margin: 0; outline: 0; }
 .hold h3.stockname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hold .icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); flex: none; font-size: 18px; }
-.hold .sofar { display: flex; align-items: center; gap: 6px; margin: 0 0 0 -10px; } .hold .sofar .n-button { margin-left: auto; height: 44px; padding: 0 4px; } .hold .sofar + h3 { margin-top: -6px; }
+.hold .sofar { display: flex; align-items: center; gap: 6px; margin: 0 0 0 -10px; } .hold .sofar .n-button { margin-left: auto; min-width: 44px; height: 44px; padding: 0 4px; } .hold .sofar + h3 { margin-top: -6px; }
 .hold .top { display: flex; align-items: center; gap: 12px; min-height: 44px; } .hold .top > :first-child { flex: 1; } .hold .top .n-button { flex: none; }
 .hold .whats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .hold button.what { min-height: 64px; padding: 12px; border-radius: var(--r-inner); background: var(--card-2); display: flex; flex-direction: column; justify-content: center; gap: 2px; }
@@ -149,7 +150,7 @@ html.locked { overflow: hidden; }
 @media (max-width: 429px) { .hold .facts3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } } /* 一排三個，七位數會疊在一起 */
 .hold .sum { display: grid; gap: 8px; }
 .hold .sum > p { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.hold .sum .total b { font-size: 22px; line-height: 28px; font-weight: 700; }
+.hold .sum .total { flex-wrap: wrap; } .hold .sum .total span { flex: none; } .hold .sum .total b { margin-left: auto; font-size: 22px; line-height: 28px; font-weight: 700; }
 .hold .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .hold .cells > div { padding: 8px 10px; border-radius: var(--r-inner); background: var(--card-2); min-width: 0; }
 .hold .cells dt { color: var(--muted); font-size: var(--fs-small); line-height: 18px; white-space: nowrap; } .hold .cells dd { margin: 0; font-weight: 600; }
@@ -157,7 +158,8 @@ html.locked { overflow: hidden; }
 .hold .lot { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr); gap: 6px; width: 100%; align-items: center; font-size: 14px; }
 .hold .lot > :nth-child(n + 2) { text-align: right; } .hold .lot i { display: block; color: var(--muted); font-size: var(--fs-micro); line-height: 15px; }
 .hold .lot.head { color: var(--muted); font-size: var(--fs-micro); padding-bottom: 6px; } .hold button.lot { min-height: 48px; border-top: 1px solid var(--line); padding: 6px 0; }
-@media (max-width: 374px) { .hold .lot { font-size: var(--fs-micro); gap: 4px; } .hold .cells > div { padding: 8px; } .hold .cells dd { font-size: var(--fs-small); } .hold .sum .total b { font-size: 18px; } }
+@media (max-width: 374px) { .hold .lot { font-size: var(--fs-micro); gap: 4px; } .hold .cells > div { padding: 8px; } .hold .cells dd { font-size: var(--fs-small); } }
+@media (max-width: 429px) { .hold .sum .total b { font-size: 18px; } } /* 六位數的賺賠加百分比，22px 放不下一行，會把左邊的名稱擠成三行 */
 .hold .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .hold .three .n-button { padding: 0 6px; }
 .hold .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; border-top: 1px solid var(--line); padding-top: 4px; }
 .hold .line .n-button { height: 44px; min-width: 44px; } .hold .line .n-button.grow { justify-content: flex-start; } .hold .line a { line-height: 44px; }

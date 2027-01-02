@@ -26,7 +26,7 @@ export async function loadTodo() {
   if (settings.holdings_done !== true && (h.status !== "fulfilled" || !settings.known)) return null;
   if (h.status !== "fulfilled") return null; // 也不知道有沒有碰到停損價
   const d = t.status === "fulfilled" ? t.value : null;
-  if (m.status === "fulfilled") noteDay(h.value, m.value);
+  if (m.status === "fulfilled") noteDay(h.value, m.value, d);
   const registerKind = h.status === "fulfilled" ? registerState({ holdings: h.value, done: settings.holdings_done === true }) : null;
   return todayTodo({
     ready: !!(d?.ready || d?.us),

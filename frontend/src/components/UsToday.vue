@@ -17,8 +17,9 @@
     <RouterLink v-if="total" to="/holdings" class="card mine">
       <span class="muted">你的美股持倉・{{ total.n }} 檔</span>
       <span class="money-big"><span class="cur">US$</span>{{ total.priced ? N(total.value, 2) : "—" }}</span>
-      <span><span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">賺賠 {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
-        <span class="muted small">{{ gapsText(total) }}</span></span>
+      <span class="pills"><span v-if="day" class="pill num" :class="sign(roundIn(day.pnl, 'US$'))">{{ nearDay(day.day) }} {{ signedIn(day.pnl, "US$") }}<template v-if="day.ret != null"> · {{ pct(day.ret, 2) }}</template></span>
+        <span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">{{ day ? "累計" : "賺賠" }} {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
+        <span v-if="gapsText(total, day)" class="muted small">{{ gapsText(total, day) }}</span></span>
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>
 
@@ -54,8 +55,9 @@ import Terms from "./Terms.vue";
 import { getUsScreener } from "./market/data.js";
 import { N, md } from "./market/fmt.js";
 import { api, getToday, pct, price, sign } from "../api.js";
+import { nearDay } from "../dates.js";
 import { full } from "../full.js";
-import { gapsText, signedMoney, totals } from "../holdings.js";
+import { dayTotal, gapsText, roundIn, signedIn, signedMoney, totals } from "../holdings.js";
 import { holdingTodos } from "../look.js";
 import { only, setMarket, stockLink } from "../market.js";
 import { loadSettings, settings } from "../settings.js";
@@ -82,8 +84,8 @@ const rule = computed(() => { const u = T.value.us; return usRuleCard(u?.rule, u
 // 美股持倉裡要看一下的（碰到自己設的停損價）
 const todos = computed(() => holdingTodos(only(holdings.value, "us")));
 const headline = computed(() => (todos.value.length ? `美股有 ${todos.value.length} 件事要你看` : !T.value.us ? "還沒有美股資料" : hasQqq.value && T.value.us.detail?.changed ? "QQQ 規則今天換了" : "美股今天沒有要你看的事"));
-const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays));
-const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null);
+const next = computed(() => usSession(T.value.us?.date, T.value.calendar?.us_holidays, Date.now()));
+const total = computed(() => totals(only(holdings.value, "us"), settings.fee_discount).us || null), day = computed(() => dayTotal(only(holdings.value, "us")));
 const stale = computed(() => { const u = T.value.us; return u ? usStaleText(u.date, { stale: u.stale, expected: u.expected, failed_at: u.health?.failed_at }) : ""; });
 const notes = computed(() => [...new Set([...(T.value.us?.health?.notes || []), ...(board.value?.fresh?.notes || [])])]);
 // QQQ、QLD、TQQQ 看回測過的 QQQ 規則；其他美股沒有回測過的規則，只寫收盤在均線的哪一邊
@@ -92,7 +94,7 @@ const mine = computed(() => {
   for (const h of only(holdings.value, "us")) {
     const id = String(h.stock_id).toUpperCase(), s = scr.value?.byId.get(id);
     const x = seen.get(id) || { stock_id: id, name: h.name, close: h.close, lines: QQQ_FAMILY.has(id)
-      ? (rules.find((r) => r.stock_id === id)?.lines || []).map((l) => l.replace(/（[^（）]*已移除）/, "")) : [placeText(s?.d50, s?.d200)] };
+      ? (rules.find((r) => r.stock_id === id)?.lines || []).map((l) => l.replace(/（[^（）]*已移除）/, "")) : scr.value ? [placeText(s?.d50, s?.d200)] : [] }; // 選股表還沒讀到、或讀不到：不寫，不能說「還沒有均線資料」
     seen.set(id, x);
   }
   return [...seen.values()];
@@ -115,13 +117,13 @@ const B = computed(() => { const d = board.value; return d ? `${usHeadline(spDay
 .notes ul { margin: 8px 0 0; padding-left: 20px; }
 .small { font-size: var(--fs-small); }
 .mine { display: grid; gap: 6px; color: var(--text); }
-.mine .small { margin-left: 8px; }
+.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .mkt { display: block; color: var(--text); }
 .go { display: block; margin-top: 6px; color: var(--accent); }
-.link { border: 0; background: none; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
-.hrow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 10px 0 0; }
-.hrow + .hrow { margin-top: 10px; border-top: 1px solid var(--line); }
-.hrow a { color: var(--text); }
+.link { border: 0; background: none; min-height: 44px; margin: -11px 0; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.hrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding: 4px 0 0; }
+.hrow + .hrow { margin-top: 8px; border-top: 1px solid var(--line); }
+.hrow a { display: flex; align-items: center; gap: 4px; min-height: 44px; color: var(--text); }
 .hrow p { flex: 1 0 100%; margin: 2px 0 0; }
 .none { display: flex; justify-content: space-between; color: inherit; }
 </style>
