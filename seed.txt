@@ -1,0 +1,12 @@
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+選股表：262 檔，53 KB
+市場儀表板：2026-12-31，111 KB
+div 200
+sell 200
+watch 200
+非 200 {'/us/paper': (404, "{'detail': '美股模擬帳戶還沒算出來，等下一次美股收盤後的更新（台灣時間早上）'}")}
+voice 200 {"id":1,"minutes":15,"saved":false,"changes":[{"what":"買進 0050 元大台灣50 100 股，每股 100 元，共 10,000 元，日期 2026-12-24","before":{"shares":23700,"avg_cost":66.2279},"after":{"shares":23800,"avg_cost":66.3701}},{"what":"甲銀行 的台幣現金減少 10,000，變成 274,300","before":{"amount":284300.0},"after":{"amount":274300.0}}],
+money {"s": 200, "d": {"cash": [{"bank": "甲銀行", "ccy": "TWD", "amount": 284300.0, "on": "2026-12-30"}, {"bank": "乙郵局", "ccy": "TWD", "amount": 121650.0, "on": "2026-12-30"}], "loans": [{"bank": "丙銀行", "left": 1186400.0, "rate": 2.8, "monthly": 16150.0, "end": "2031-05", "on": "2026-12-30"}, {"bank": "丁銀行", "left": 458200.0, "rate": 3.4, "monthly": 7480.0, "end": "2030-09", "on": "2026-12-30"}], "budget": null, "lines": {"exposure_max": null, "cash_min": null, "months_min": null}, "rev": 1, "fx": {"rate": 32.0, "date": "2026-12-31"}, "lev": {}, "last_trade": "2026-11-18", "unsettled": null}}
+大盤配法：4461 天，2009-04-13 到 2026-12-31
+us paper [('vt', 0.2575038050894831, -0.07915783144805899), ('spy', 0.2153779056878502, -0.09541871691824566), ('qqq', 0.3121462559735, -0.09894750186279655), ('vig', 0.2324009342555251, -0.056500920513224306), ('vt_qqq', 0.27191574185400014, -0.0805193223455587), ('spy_qqq', 0.23722914725061695, -0.09312556987629983), ('spy_qqq_half', 0.2637620808306751, -0.0968095538347038), ('vig_qqq', 0.25411118853991255, -0.06597020572015777), ('rule', 0.22296606737517966, -0.1101320606867503)]
