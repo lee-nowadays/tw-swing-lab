@@ -5,7 +5,8 @@ import test from "node:test";
 import { marketOf, marketOfPath, only, pathFor, stockLink } from "../src/market.js";
 import { inTwd } from "../src/holdings.js";
 import { holdingTodos } from "../src/look.js";
-import { adrText, change, finText, calmest, inYi, nextText, shortText, peCell, peText, quarterText, starts, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
+import { closest, growth, growthTicks } from "../src/components/market/ticks.js";
+import { adrText, change, finText, calmest, inYi, nextText, shortText, peCell, peText, quarterText, byDrop, leverOf, leverText, placeText, quietText, spDay, spread, usBetaText, usHeadline, usRsText, usStaleText, usTrend } from "../src/us.js";
 
 test("按開關停在同一種頁面；正在看某一檔就回個股頁開頭；「我的」網址不變", () => {
   assert.equal(pathFor("/", "us"), "/us");
@@ -125,10 +126,18 @@ test("本益比：有數字才寫，沒有就寫原因；和同類股中位數�
   assert.deepEqual([peCell(20, {}), peCell(null, { pw: "虧損" }), peCell(null, {})], ["20.0", "虧損", "—"]);
 });
 
-test("美股模擬帳戶：開始日期的快速選項", () => {
-  assert.deepEqual(starts("2026-12-30", "2008-06-26"), [["今年", "2026-01-02"], ["近 5 年", "2021-12-30"], ["2008 年起", "2008-06-26"]]);
-  assert.deepEqual(starts("2026-12-30", "2025-12-05").map((x) => x[0]), ["今年", "2025 年起"]);
-  assert.equal(starts("2028-02-29", "2008-06-26")[1][1], "2023-02-28");
+test("美股模擬帳戶：跌得少的排上面，QQQ 照規則那個永遠最後，還沒開始的不會壞", () => {
+  const ids = (x) => byDrop(x).map((a) => a.id);
+  assert.deepEqual(ids([{ id: "x", mdd: -0.2 }, { id: "rule", mdd: -0.01 }, { id: "y", mdd: -0.05 }]), ["y", "x", "rule"]);
+  assert.deepEqual(ids([{ id: "x" }, { id: "rule" }, { id: "y" }]), ["x", "y", "rule"]);
+});
+
+test("倍數刻度：賠一半和賺一倍離 0 一樣遠；點圖挑最近的那條", () => {
+  assert.ok(Math.abs(growth(-50) + growth(100)) < 1e-12 && growth(0) === 0);
+  assert.ok(Number.isFinite(growth(-100)));
+  assert.deepEqual(growthTicks(growth(-55), growth(1700)).ticks, [-50, 0, 100, 300, 700, 1500]);
+  assert.equal(closest([10, null, 30, 24], 25), 3);
+  assert.equal(closest([null, null], 5), null);
 });
 
 test("美股模擬帳戶：標出一直抱著的裡面跌最少的；太短、一樣就不標", () => {

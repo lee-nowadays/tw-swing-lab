@@ -97,12 +97,6 @@ export function finText(fin) {
   return [rev, eps];
 }
 
-// 開始日期的快速選項：[名稱, 日期]。資料到哪天就從那天往回算
-export function starts(last, earliest) {
-  const y = Number(last.slice(0, 4)), five = `${y - 5}${last.slice(4).replace("-02-29", "-02-28")}`;
-  return [["今年", `${y}-01-02`], ["近 5 年", five], [`${earliest.slice(0, 4)} 年起`, earliest]].filter(([, d], i) => d >= earliest && d <= last && (i === 2 || d !== earliest));
-}
-
 // 這段期間從高點跌最少的那一種，只比買了一直抱著的（照規則那個有時候放現金，不一起比）。不到三個月、或有兩個一樣，就不標
 export function calmest(accounts, last) {
   const on = accounts.filter((a) => a.mdd != null && a.id !== "rule"), first = on[0]?.started_on;
@@ -110,6 +104,9 @@ export function calmest(accounts, last) {
   const [a, b] = [...on].sort((p, q) => q.mdd - p.mdd);
   return a.mdd - b.mdd > 1e-9 ? a.id : "";
 }
+
+// 表的順序：跌得少的在上面；QQQ 照規則那個不是一直抱著，放最後
+export const byDrop = (accounts) => [...accounts].sort((a, b) => (a.id === "rule") - (b.id === "rule") || (b.mdd ?? -1) - (a.mdd ?? -1));
 
 // 本益比。算不準的寫原因，不給數字
 const PE_WHY = { 沒財報: "沒有財報資料", 外幣: "這家不用美元記帳，每股盈餘換算不確定", 太舊: "最近一季的財報太舊", 缺季: "近四季的每股盈餘不齊", 剛分割: "最近做過股票分割，每股盈餘可能還沒跟著改", 沒收盤: "沒有收盤價" };
