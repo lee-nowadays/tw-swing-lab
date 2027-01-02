@@ -13,7 +13,7 @@ import { computed, inject, ref } from "vue";
 import { NButton, useDialog } from "naive-ui";
 import { price, sign } from "../../api.js";
 import { ask } from "../../ask.js";
-import { moneyIn, roundIn, sharesText, signedIn } from "../../holdings.js";
+import { isUs, moneyIn, roundIn, sharesText, signedIn } from "../../holdings.js";
 import { day, label, nowText, unitOf } from "../../record.js";
 import { failText, undoSale } from "../../sell.js";
 
@@ -21,7 +21,7 @@ const props = defineProps({ t: { type: Object, required: true } });
 const emit = defineEmits(["close"]);
 const book = inject("book"), say = inject("say"), askBack = inject("askBack"), dialog = useDialog();
 const t = props.t, m = unitOf(t.stock_id), busy = ref(false), err = ref("");
-const facts = computed(() => [["賣出日期", day(t.sold_on)], ["股數", sharesText(t.shares)], ["費用和稅", moneyIn(t.fees, m)], ["均價", price(t.cost)], ["成交價", price(t.price)], ["買進日期", day(t.bought_on)]]);
+const facts = computed(() => [["賣出日期", day(t.sold_on)], ["股數", sharesText(t.shares)], ...(isUs(t.stock_id) && !t.fees ? [] : [["費用和稅", moneyIn(t.fees, m)]]), ["均價", price(t.cost)], ["成交價", price(t.price)], ["買進日期", day(t.bought_on)]]);
 // 刪掉之後會放回幾股：寫在明細裡、後來又照券商改過的，持倉不會變
 function back() {
   for (const h of book.rows.value.filter((x) => x.stock_id === t.stock_id)) {

@@ -47,9 +47,18 @@ async function request(method, path, body, ms) {
 // 就先回存的那份。waking＝還在等（App 顯示「先顯示上次的數字」），真的回來後存起來、通知大家重讀；
 // failed＝等完還是連不上，畫面上是 savedAt 那時的數字（App 留著那行，給「再試一次」）。
 // 太慢才先給舊的，只在「還沒有任何請求成功過」時這樣做（醒了之後慢的請求照常等，不會一直重畫）；設定不走這條（免得舊的蓋掉新的）。
-export const live = reactive({ waking: false, failed: false, savedAt: null, freshReady: false });
+export const live = reactive({ waking: false, failed: false, savedAt: null, freshReady: false, old: {} });
 const WAIT_MS = 2500;
-const CACHED = ["/today", "/holdings", "/trades", "/freshness", "/forward", "/paper", "/overnight", "/overnight-vote", "/overnight-ai"];
+const CACHED = ["/today", "/holdings", "/trades", "/freshness", "/forward", "/paper", "/overnight", "/overnight-vote", "/overnight-ai", "/dashboard", "/us/dashboard"];
+const BIG = ["/dashboard", "/us/dashboard"]; // 市場首頁那兩份最大：手機空間不夠時先丟它們，持倉要留著
+// 每一頁的數字是哪幾個來的。沒列的（個股、選股、資產…）沒有上次的可以先給，不能說「先顯示上次的數字」
+const SHOWS = { "/": ["/dashboard"], "/us": ["/us/dashboard"], "/today": ["/today", "/holdings"], "/holdings": ["/holdings", "/trades"],
+  "/paper": ["/paper"], "/overnight": ["/overnight", "/overnight-vote", "/overnight-ai"], "/forward": ["/forward"] };
+// 這一頁現在看到的是哪時存的；都是最新的、或什麼都還沒有就是 null
+export function shownAt(path) {
+  const at = (SHOWS[path] || []).map((p) => live.old[p]).filter(Boolean);
+  return at.length ? Math.min(...at) : null;
+}
 const KEY = (p) => `api:${p}`;
 const resets = [];
 export const onFresh = (fn) => resets.push(fn);
@@ -68,7 +77,10 @@ const stillGood = (p, at) => at > (touched[root(p)] || 0);
 
 function save(p, data) {
   if (!CACHED.includes(p)) return;
-  try { localStorage.setItem(KEY(p), JSON.stringify({ at: Date.now(), data })); } catch { /* 存不下就算了 */ }
+  const put = () => { try { localStorage.setItem(KEY(p), JSON.stringify({ at: Date.now(), data })); return true; } catch { return false; } };
+  if (put() || BIG.includes(p)) return; // 存不下就算了；存不下的那次不會動到原本存的
+  for (const k of BIG) localStorage.removeItem(KEY(k));
+  put();
 }
 function saved(p) {
   if (!CACHED.includes(p)) return null;
@@ -94,6 +106,7 @@ function note(p, at) { if (at) old.set(p, at); else old.delete(p); sync(); }
 function sync() {
   live.waking = waiting > 0;
   live.failed = !waiting && old.size > 0;
+  live.old = Object.fromEntries(old);
   live.savedAt = old.size ? Math.min(...old.values()) : null;
   if (waiting) return;
   if (old.size || anyFresh) resetCaches(); // 舊的不要留在共用的快取裡，下次打開要重抓

@@ -29,15 +29,18 @@
       </div>
     </div>
     <div v-if="otherTodos.length" class="card list todo1">
-      <RouterLink v-for="x in otherTodos" :key="x.key" :to="x.to" class="item todo">{{ x.text }}<b v-if="x.act" class="act">　{{ x.act }}</b> →</RouterLink>
+      <template v-for="x in otherTodos" :key="x.key"><RouterLink v-if="x.to" :to="x.to" class="item todo">{{ x.text }}<b v-if="x.act" class="act">　{{ x.act }}</b> →</RouterLink>
+      <div v-else class="item">{{ x.text }}</div></template>
     </div>
     <p v-if="usTodos" class="card">美股那邊有 {{ usTodos }} 件事要你看。<button type="button" class="link" @click="setMarket('us')">切到美股</button></p>
     <!-- 你的持倉一眼看完（使用者 12/22：今天頁像雜訊；先給自己的錢） -->
     <RouterLink v-if="holdTotal" to="/holdings" class="card mine">
       <span class="muted">你的台股持倉・{{ holdTotal.n }} 檔</span>
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
-      <span><span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">賺賠 {{ holdTotal.pnl >= 0 ? "+" : "−" }}{{ money(Math.abs(holdTotal.pnl)) }} · {{ pct(holdTotal.ret) }}</span>
-        <span class="muted small">{{ gapsText(holdTotal) }}</span></span>
+      <!-- 那一天和累計放在一起：那一天的標籤寫日期，更新前、放假時才不會以為是今天的 -->
+      <span class="pills"><span v-if="holdDay" class="pill" :class="sign(Math.round(holdDay.pnl))">{{ nearDay(holdDay.day) }} {{ signedMoney(holdDay.pnl, "") }}<template v-if="holdDay.ret != null"> · {{ pct(holdDay.ret, 2) }}</template></span>
+        <span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">{{ holdDay ? "累計" : "賺賠" }} {{ signedMoney(holdTotal.pnl, "") }} · {{ pct(holdTotal.ret) }}</span>
+        <span v-if="gapsText(holdTotal, holdDay)" class="muted small">{{ gapsText(holdTotal, holdDay) }}</span></span>
     </RouterLink>
     <!-- 你登記的個股收盤跌破規則那條均線：真的跌破才出現（停損價在上面那張） -->
     <div v-if="broken.length" class="card list">
@@ -207,9 +210,10 @@ import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
 import DistanceBar from "../components/DistanceBar.vue";
 import { api, getToday, live, money, pct, price, sign } from "../api.js";
+import { nearDay } from "../dates.js";
 import { discountZhe, loadSettings, normDiscount, parseZhe, settings } from "../settings.js";
 import { selectOnEnter } from "../fields.js";
-import { gapsText, marketExposure, totals } from "../holdings.js";
+import { dayTotal, gapsText, marketExposure, signedMoney, totals } from "../holdings.js";
 import { holdingTodos } from "../look.js";
 import InvestBox from "../components/InvestBox.vue";
 import UsToday from "../components/UsToday.vue";
@@ -348,6 +352,7 @@ const holdTotal = computed(() => {
   const t = totals(twHold.value, settings.fee_discount, data.value?.date).tw;
   return t && t.priced ? t : null;
 });
+const holdDay = computed(() => dayTotal(twHold.value));
 const exposure = computed(() => {
   const rows = twHold.value.filter((h) => h.close != null);
   if (!rows.length) return null;
@@ -409,10 +414,10 @@ const markets = computed(() => {
 /* 「更多」裡面不再一層一層畫框（設計審查 r12-3）：第二層改淡底、不畫邊 */
 .more .card { background: var(--card-2); border: 0; box-shadow: none; border-radius: var(--r-inner); }
 .more[open] > summary { margin-bottom: 8px; }
-.link { border: 0; background: none; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
+.link { border: 0; background: none; min-height: 44px; margin: -11px 0; padding: 0 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .todo .act { color: var(--accent); white-space: nowrap; }
 .mine { display: grid; gap: 6px; color: var(--text); }
-.mine .small { margin-left: 8px; }
+.pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 /* 唯一要你動手的事：左邊一條藍色（設計審查 4） */
 .todo1 { border-left: 3px solid var(--accent); }
 .verdict { padding: 8px 4px 4px; }

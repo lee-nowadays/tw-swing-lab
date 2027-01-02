@@ -49,6 +49,6 @@ legend { padding: 0 0 8px; font-weight: 600; }
 p { margin: 0; }
 .warn { color: var(--warn); }
 .small { font-size: var(--fs-small); display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
-.link { border: 0; background: none; color: var(--accent); min-height: 44px; padding: 0 4px; font-size: inherit; }
+.link { border: 0; background: none; color: var(--accent); min-width: 44px; min-height: 44px; padding: 0 4px; font-size: inherit; }
 .n-button { height: 48px; }
 </style>

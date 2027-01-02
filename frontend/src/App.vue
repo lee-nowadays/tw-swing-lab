@@ -8,10 +8,12 @@
     <MarketBar />
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
     <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持倉。</p>
-    <p v-else-if="live.waking" class="waking" role="status">先顯示上次的數字{{ savedText ? `（${savedText}）` : "" }}，網站後端正在醒來，好了會自動更新。</p>
+    <p v-else-if="live.waking && savedText" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站後端正在醒來，好了會自動更新。</p>
     <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
-    <p v-else-if="live.failed" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
+    <p v-else-if="live.failed && savedText" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
     <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
+    <!-- 這一頁的程式出錯（多半是少一塊資料）：以前整頁空白，也沒有字 -->
+    <div v-if="broken" class="card error" role="alert">這一頁出錯了　<NButton size="small" @click="again">再試一次</NButton></div>
     <VoiceWaiting />
     <RouterView :key="freshKey" />
   </main>
@@ -39,8 +41,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
-import { forgetOld, live, markAsleep, resetCaches, retryOld } from "./api.js";
+import { computed, onErrorCaptured, onMounted, ref, watch } from "vue";
+import { forgetOld, live, markAsleep, resetCaches, retryOld, shownAt } from "./api.js";
 import { editing } from "./fields.js";
 import { saveNow, settings } from "./settings.js";
 import { useRoute } from "vue-router";
@@ -50,7 +52,7 @@ import { homeOf, market, screenOf, stockOf } from "./market.js";
 import { CLAUDE_TABS, ME_HOME, ME_TABS, badgeCount } from "./site.js";
 import { loadTodo } from "./todo.js";
 import { moneyRev } from "./moneystore.js";
-import { NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
+import { NButton, NConfigProvider, NDialogProvider, NGlobalStyle, NMessageProvider, autoCompleteDark, buttonDark, checkboxDark, createTheme,
   datePickerDark, dateZhTW, dialogDark, inputDark, inputNumberDark, messageDark, popconfirmDark, radioDark, selectDark, tableDark, tagDark, internalSelectionDark,
   tabsDark, zhTW, commonDark } from "naive-ui";
 // 只帶網站有用到的元件的深色樣式（整包 darkTheme 太大，手機載入慢）
@@ -81,8 +83,8 @@ onMounted(() => window.addEventListener("api-fresh", () => {
   if (editing.n > 0 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) live.freshReady = true;
   else useFresh();
 }));
-// 換頁時新的那頁自己會抓最新的，這兩行就不用留著
-watch(() => route.path, () => { live.freshReady = false; forgetOld(); });
+// 換頁時新的那頁自己會抓最新的，這兩行就不用留著；上一頁出錯的話，新的那頁重新來過
+watch(() => route.path, () => { live.freshReady = false; forgetOld(); if (broken.value) useFresh(); });
 // 離線時改的設定：連回來、或 App 從背景回來就補送
 const resend = () => { if (settings.unsaved) saveNow(); };
 const offline = ref(!navigator.onLine);
@@ -90,7 +92,11 @@ onMounted(() => {
   window.addEventListener("offline", () => { offline.value = true; });
   window.addEventListener("online", () => { offline.value = false; retryOld(); resend(); });
 });
-function useFresh() { live.freshReady = false; freshKey.value += 1; }
+function useFresh() { live.freshReady = false; broken.value = false; freshKey.value += 1; }
+// 只管畫不出來的（setup、畫面、更新；上線版的代號是 0、1、15）：按了按鈕才出的錯，畫面還在。沒有攔下來，錯誤照樣寫在 console
+const broken = ref(false);
+onErrorCaptured((e, who, info) => { if (/^(setup function|render function|component update)$|#runtime-(0|1|15)$/.test(info)) broken.value = true; });
+function again() { resetCaches(); useFresh(); }
 // 手機 App 從背景回來（12/23 審查：只有今天頁會重抓，其他頁停在舊的數字）：離開超過 10 分鐘就整頁重抓
 let hiddenAt = 0;
 onMounted(() => document.addEventListener("visibilitychange", () => {
@@ -102,9 +108,11 @@ onMounted(() => document.addEventListener("visibilitychange", () => {
   resetCaches();
   window.dispatchEvent(new Event("api-fresh"));
 }));
+// 這一頁現在看到的是哪時的數字。別頁的、紅點在背景讀的不算：這一頁還在轉圈，就不能說「先顯示上次的數字」
 const savedText = computed(() => {
-  if (!(live.savedAt > 1e12)) return live.savedAt ? "上次" : ""; // 有存、但不知道哪時存的
-  const d = new Date(live.savedAt);
+  const at = shownAt(route.path);
+  if (!(at > 1e12)) return at ? "上次" : ""; // 有存、但不知道哪時存的
+  const d = new Date(at);
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 });
 </script>

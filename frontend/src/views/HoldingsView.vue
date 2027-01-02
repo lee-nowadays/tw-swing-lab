@@ -13,15 +13,15 @@
           <!-- 總額：只看現在切到的那一邊，台股、美股不加在一起 -->
           <section class="card totals" aria-label="總額">
             <div v-for="t in totalCards" :key="t.market" class="tot">
-              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值{{ closeDays(here) ? `　${closeDays(here)} 收盤` : "" }}</i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
-              <div class="stat"><i>扣費後賺賠</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
+              <div class="stat big full"><i>{{ market.us ? "美股" : "台股" }} {{ t.n }} 檔　市值<template v-if="closes">　<span :class="{ warn: closes.old }">{{ closes.text }} 收盤</span></template></i><b class="num">{{ t.priced ? moneyIn(t.value, t.unit) : "—" }}</b></div>
+              <div class="stat"><i>{{ market.us ? "賺賠" : "扣費後賺賠" }}</i><b :class="sign(t.ret)"><template v-if="t.ret != null"><span class="num">{{ signedMoney(t.pnl, t.unit) }}</span> <span class="num">{{ pct(t.ret) }}</span></template><template v-else>—</template></b></div>
               <div class="stat"><i>成本</i><b class="num">{{ t.costAmt ? moneyIn(t.costAmt, t.unit) : "—" }}</b></div>
               <p v-if="gapsText(t)" class="muted full">{{ gapsText(t).replace(/^（|）$/g, "") }}</p>
             </div>
           </section>
 
           <!-- 台股、美股折合台幣加在一起：有美股才有這張 -->
-          <section v-if="both" class="card both" aria-label="台股加美股">
+          <section v-if="both" class="card both" :class="{ wait: !fxDone }" aria-label="台股加美股" :aria-busy="!fxDone">
             <template v-if="both.rate">
               <div class="stat"><i>{{ both.tw ? "台股＋美股　折合台幣" : "美股　折合台幣" }}</i><b class="num">{{ moneyIn(both.sum) }}</b></div>
               <template v-if="both.tw">
@@ -121,13 +121,13 @@ import RecordFlow from "../components/holdings/RecordFlow.vue";
 import SaleCard from "../components/holdings/SaleCard.vue";
 import Sheet from "../components/holdings/Sheet.vue";
 import StockPanel from "../components/holdings/StockPanel.vue";
-import { api, pct, price, sign } from "../api.js";
+import { api, getToday, pct, price, sign } from "../api.js";
 import { ask } from "../ask.js";
 import { useBook } from "../book.js";
 import { shortDay } from "../dates.js";
 import { trackEditing } from "../fields.js";
 import { LATE, TAKING, capitalBack, changeCapital, draft, drafts, dropDrafts, filled, flow, halfKind, keyOf, start } from "../flow.js";
-import { closeDays, gapsText, inTwd, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
+import { closeParts, gapsText, inTwd, moneyIn, oldCloses, realizedTotal, sharesText, signedMoney, stopHit, totals } from "../holdings.js";
 import { market, marketOf, only, setMarket } from "../market.js";
 import { splitAct, splitNote, splitShort } from "../look.js";
 import { full } from "../full.js";
@@ -151,9 +151,12 @@ const totalCards = computed(() => {
   const t = totals(here.value, settings.fee_discount)[market.cur];
   return t ? [{ ...t, unit: market.us ? "US$" : "NT$" }] : [];
 });
+// 收盤是哪一天；比應該有的那天舊就標橘色（today 讀不到就不標）
+const today = ref(null), closes = computed(() => closeParts(here.value, today.value)[0]);
 // 美元匯率：有登記美股才去讀
 const fx = ref(null), fxDone = ref(false);
-const both = computed(() => (fxDone.value ? inTwd(rows.value, fx.value) : null));
+// 匯率一定比清單晚到：先照 30 算一份佔住位置、數字不顯示（.wait），不然到了的那一下整張清單往下跳，會按到別檔
+const both = computed(() => inTwd(rows.value, fxDone.value ? fx.value : { rate: 30, date: rows.value[0]?.close_date }));
 watch(() => rows.value.some((h) => marketOf(h) === "us"), (has) => {
   if (has && !fx.value) api.get("/us/fx").then((x) => { fx.value = x; }).catch(() => {}).finally(() => { fxDone.value = true; });
 }, { immediate: true });
@@ -300,5 +303,5 @@ async function fromLink() {
   flowOpen.value = true;
 }
 watch(loaded, () => { if (!rows.value.length && !flow.kind) start({ kind: "have", step: 2 }); fromLink(); });
-onMounted(() => { loadSettings(); load(); });
+onMounted(() => { loadSettings(); load(); getToday().then((t) => { today.value = t; }).catch(() => {}); });
 </script>

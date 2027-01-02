@@ -5,6 +5,11 @@ export function shortDay(s, thisYear = new Date().getFullYear()) {
   if (!y || !m || !d) return String(s);
   return y === thisYear ? `${m}/${d}` : `${y}/${m}/${d}`;
 }
+// 放不下年份的小地方（格子、標籤）：離今天半年內的只寫「12/31」，跨年也不會看錯；更早的照樣寫年份
+export function nearDay(s, now = Date.now()) {
+  const t = Date.parse(String(s ?? "").slice(0, 10));
+  return Math.abs(now - t) < 183 * 864e5 ? shortDay(s, new Date(t).getUTCFullYear()) : shortDay(s);
+}
 // 日期選擇器：不能選今天（台灣時間）以後的日子
 export function ymdLocal(ts) {
   const d = new Date(ts);

@@ -8,7 +8,7 @@ export const sharesText = (n) => (n > 0 ? `${Math.round(n).toLocaleString("zh-TW
 // 券商 App 的「未實現損益」多半是扣掉這些估出來的，網站跟著扣，數字才對得起來（獨立審查 e-6）
 export { FEE_RATE } from "./fees.js";
 import { fee as feeOf, sellTax } from "./fees.js";
-import { shortDay } from "./dates.js";
+import { nearDay, shortDay } from "./dates.js";
 import { cleanNumber, numberProblem } from "./fields.js";
 export function sellCost(stockId, shares, px, discount = 0.6) {
   if (isUs(stockId) || !(shares > 0) || !(px > 0)) return 0;
@@ -78,6 +78,16 @@ export function totals(list, discount = 0.6, twDay = "") {
   return out;
 }
 
+// 最近那一天賺賠多少（後端的 day、day_pnl、day_base，同一個市場的幾檔）。不知道的（null）不能當 0，列在 unknown；
+// 收盤停在更早那天的、缺價的、分割還沒登記的也不算，那些 gapsText 本來就會說。一檔都不知道（或舊後端沒有這幾欄）回 null，整個不顯示
+export function dayTotal(list) {
+  const on = (h) => String(h.day || "").slice(0, 10), day = list.map(on).sort().at(-1);
+  const fresh = list.filter((h) => day && on(h) === day && !h.split), known = fresh.filter((h) => h.day_pnl != null);
+  if (!known.length) return null;
+  const sum = (k) => known.reduce((s, h) => s + Number(h[k]), 0), base = known.every((h) => h.day_base != null) ? sum("day_base") : 0, pnl = sum("day_pnl");
+  return { day, pnl, ret: base > 0 ? pnl / base : null, unknown: fresh.filter((h) => h.day_pnl == null && h.close != null).map((h) => h.stock_id) };
+}
+
 // 台股＋美股換成台幣加起來：只換算今天的市值。fx＝{ rate 一美元換多少台幣, date }。沒有美股、或都還沒有價格就不用這張卡（null）
 export function inTwd(list, fx) {
   const t = totals(list), us = t.us?.priced ? t.us.value : 0, tw = t.tw?.priced ? t.tw.value : 0;
@@ -88,24 +98,30 @@ export function inTwd(list, fx) {
 }
 
 // 總額卡上，哪幾檔沒算進去、為什麼（checker 中-3：沒填均價的只算進市值，三個數字會湊不起來）
-export function gapsText(t) {
+export function gapsText(t, day = null) {
   const out = [];
   if (t.missing.length) out.push(`${t.missing.join("、")} 缺價未計`);
   if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
   for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
     out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
   }
+  if (day?.unknown.length) out.push(`${day.unknown.join("、")} 的 ${nearDay(day.day)} 賺賠還不知道，沒算`);
   if (t.split?.length) out.push(`${t.split.join("、")} 的分割或減資還沒登記，市值和賺賠不準`);
   return out.length ? `（${out.join("；")}）` : "";
 }
 
-// 現價是哪一天的收盤：台股、美股日期不同時分開寫
-export function closeDays(list) {
-  const days = (us) => [...new Set(list.filter((h) => h.close_date && (h.market === "us" || isUs(h.stock_id)) === us).map((h) => String(h.close_date).slice(0, 10)))]
-    .sort().map((d) => shortDay(d)).join("、");
-  const tw = days(false), us = days(true);
-  return tw && us && tw !== us ? `台股 ${tw}、美股 ${us}` : tw || us;
+// 現價是哪一天的收盤：台股、美股日期不同時分開寫。today＝/api/today（應該要有哪一天的）：比那天舊的 old 是 true，畫面標橘色
+export function closeParts(list, today = null) {
+  const want = { tw: today?.expected, us: today?.us?.expected };
+  const one = (m) => {
+    const days = [...new Set(list.filter((h) => h.close_date && marketOf(h) === m).map((h) => String(h.close_date).slice(0, 10)))].sort();
+    return { text: days.map((d) => shortDay(d)).join("、"), old: !!days.length && !!want[m] && days.at(-1) < want[m] };
+  };
+  const tw = one("tw"), us = one("us");
+  if (tw.text && us.text && (tw.text !== us.text || tw.old !== us.old)) return [{ ...tw, text: `台股 ${tw.text}` }, { ...us, text: `美股 ${us.text}` }];
+  return [tw, us].filter((x) => x.text).slice(0, 1);
 }
+export const closeDays = (list) => closeParts(list).map((x) => x.text).join("、");
 
 // NT$／US$ 金額：+12,345 這種寫法
 export function signedMoney(x, unit = "NT$") {

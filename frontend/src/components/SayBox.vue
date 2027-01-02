@@ -1,11 +1,11 @@
-<!-- 用講的記（使用者 12/28）：按手機鍵盤的麥克風講，或直接打字。後端用固定規則聽懂（hear.py），試算那一份跳在最上面，按「寫進去」才寫。
+<!-- 用講的記（使用者 12/28）：按手機鍵盤的麥克風講，或直接打字。後端用固定規則聽懂（hear.py），會改成怎樣那一份跳在最上面，按「寫進去」才寫。
      不用網頁自己收音：iOS 27 的主畫面 App 常常第二次就沒反應（WebKit bug 321436），鍵盤的麥克風是系統的，每次都能用。
      用原生的 textarea、送出時直接讀裡面的字：語音輸入放進來的字，不一定會送出每一個輸入事件。 -->
 <template>
   <form class="saybox" @submit.prevent="send">
     <textarea ref="el" rows="2" maxlength="300" aria-label="用講的記" placeholder="按鍵盤的麥克風說：買了 0050 一百股，八十九塊" enterkeyhint="done"
       autocomplete="off" autocapitalize="off" spellcheck="false" @input="keep" @blur="keep" @keydown.enter="enter" />
-    <NButton type="primary" attr-type="submit" :loading="talk.busy">試算</NButton>
+    <NButton type="primary" attr-type="submit" :loading="talk.busy">下一步</NButton>
     <p v-if="talk.error" class="error" role="alert">{{ talk.error }}</p>
     <p v-if="talk.again" class="error" role="alert">{{ talk.again }}</p>
     <NButton v-if="talk.again" class="again" @click="really">真的又有一筆</NButton>
@@ -48,7 +48,7 @@ function enter(e) {
 </script>
 
 <style scoped>
-.saybox { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: stretch; margin: 0 0 12px; }
+.saybox { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; align-items: stretch; margin: 0 0 4px; }
 .saybox textarea { font: inherit; font-size: 16px; line-height: 22px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-inner);
   padding: 9px 12px; resize: none; min-width: 0; }
 .saybox textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -57,6 +57,6 @@ function enter(e) {
 .saybox > :is(p, details) { grid-column: 1 / -1; margin: 8px 0 0; font-size: var(--fs-small); line-height: 20px; overflow-wrap: anywhere; }
 .saybox .again { justify-self: start; margin-top: 8px; }
 .saybox details { margin: 0; }
-.saybox summary { color: var(--accent); min-height: 36px; display: flex; align-items: center; cursor: pointer; }
+.saybox summary { color: var(--accent); min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .saybox ul { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 6px; }
 </style>
