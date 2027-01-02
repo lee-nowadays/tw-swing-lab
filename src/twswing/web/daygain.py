@@ -100,7 +100,8 @@ def day_gains(held: list[dict], closes: dict, bars: dict, acts: pd.DataFrame, sp
     """{持倉 id: (day_pnl, day_base)}，算不出來的不在裡面。
 
     closes：代號 →（收盤日, 收盤）；bars：代號 → 最近兩天有成交的日K；split_days：代號 → 分割、減資的日子；
-    newest：{"tw"/"us": 那個市場最新的交易日}；unsure：台股最新那天的資料還沒收齊（沒有價格不代表沒成交）。"""
+    newest：{"tw"/"us": 那個市場最新的交易日}；unsure：台股最新那天的行情或除權息還沒收齊
+    （沒有價格不代表沒成交、沒有除息紀錄不代表沒除息）：那天才買的照算，前一天就有的不猜。"""
     out, listed = {}, {x["trade_id"] for x in entries}
     for h in held:
         sid, m = h["stock_id"], h["market"]
@@ -111,6 +112,8 @@ def day_gains(held: list[dict], closes: dict, bars: dict, acts: pd.DataFrame, sp
         was = prev = None
         if b and b[-1]["date"] == day:
             was, prev = prev_close(b, acts)
+            if m == "tw" and unsure:
+                prev = None
         elif m == "tw" and not unsure:  # 大盤有開、這檔沒有成交（停牌、冷門股）：價格沒動
             prev = close
         elif on != day:

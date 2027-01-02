@@ -24,7 +24,7 @@
       <template v-else-if="D">
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
-            <button class="star" :class="{ on: watched, off: !watch.loaded }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
+            <button class="star" :class="{ on: watched, off: !watch.loaded && !watch.failed }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
           </h1>
           <p v-if="D.en" class="muted en">{{ D.en }}</p>
           <p class="quote"><b class="price num">US${{ N(last.c, 2) }}</b>

@@ -19,7 +19,7 @@ html.locked { overflow: hidden; }
 .hold .foot { color: var(--muted); font-size: var(--fs-small); line-height: 18px; margin: -6px 4px 0; }
 /* 另一邊還有股票時的一行：點了就切過去 */
 .hold .otherside { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-small); text-align: left; cursor: pointer; }
-.hold .foot.how { margin: -12px 4px -12px; } .hold .foot.how summary { cursor: pointer; display: flex; align-items: center; min-height: 44px; } .hold .foot.error { color: var(--warn); }
+.hold .foot.how { margin: -12px 4px -12px; } .hold .foot.how summary { cursor: pointer; line-height: 44px; } .hold .foot.error { color: var(--warn); }
 @media (min-width: 900px) { .hold .bar { left: 72px; bottom: 0; } }
 @media (max-width: 1199px) { .hold.page { padding-bottom: 72px; } }
 @media (min-width: 1200px) {

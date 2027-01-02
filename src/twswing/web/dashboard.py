@@ -68,9 +68,13 @@ def no_dividend_close(raw: pd.DataFrame, actions: pd.DataFrame | None) -> pd.Dat
     return out
 
 
-def top_moves(ret: pd.Series, turnover: pd.Series, up: bool, k: int = 10) -> pd.Index:
-    """漲（跌）最多的前 k 檔。漲停、跌停的一律當同名次，照成交值排：9.96% 和 9.65% 都是漲停，差別只是跳動單位。"""
-    capped = ret.clip(upper=LIMIT) if up else -ret.clip(lower=-LIMIT)
+def top_moves(ret: pd.Series, turnover: pd.Series, up: bool, free: pd.Series | None = None, k: int = 10) -> pd.Index:
+    """漲（跌）最多的前 k 檔。漲停、跌停的一律當同名次，照成交值排：9.96% 和 9.65% 都是漲停，差別只是跳動單位。
+    free：沒有漲跌幅限制的（剛上市頭 5 天），照真的漲跌排。"""
+    move = ret if up else -ret
+    capped = move.clip(upper=LIMIT)
+    if free is not None:
+        capped = capped.where(~free.reindex(ret.index, fill_value=False), move)
     return pd.DataFrame({"move": capped, "to": turnover.reindex(ret.index)}).sort_values(
         ["move", "to"], ascending=False, kind="stable").index[:k]
 
@@ -276,8 +280,8 @@ def compute(prices, actions, inst, revenue, stocks, us, indices=None, credit=Non
     liq_last = liquid.iloc[-1]
     lr_, to1 = lastret[liq_last & lastret.notna()], TO.iloc[-1]
     out["movers"] = {
-        "up": [info(i) for i in top_moves(lr_, to1, up=True)],
-        "down": [info(i) for i in top_moves(lr_, to1, up=False)],
+        "up": [info(i) for i in top_moves(lr_, to1, up=True, free=fresh.iloc[-1])],
+        "down": [info(i) for i in top_moves(lr_, to1, up=False, free=fresh.iloc[-1])],
         "spikes": [info(i) for i in spike[(spike >= 3) & (lastret.abs() >= 0.05) & (TO.iloc[-1] >= 1e8)]
                    .sort_values(ascending=False).head(15).index],
         "turnover_top": [info(i) for i in pd.concat([to1, etf_to.iloc[-1]]).nlargest(15).index],

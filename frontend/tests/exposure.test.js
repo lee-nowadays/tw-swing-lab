@@ -1,4 +1,4 @@
-// 部位分析：錢分在哪些產業用拆開 ETF 之後的股票加，加起來 100；ETF 不當產業、不列法人連賣
+// 部位分析：錢分在哪些產業用拆開 ETF 之後的股票加，除以台股市值；ETF 不當產業、不列法人連賣
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,9 +9,9 @@ const IND = { A: "半導體業", B: "金融保險業", C: "航運業" };
 const lt = { etfs: { "0050": { leverage: 1, holdings: [{ id: "A", name: "甲", w: 0.6 }, { id: "B", name: "乙", w: 0.4 }] }, "00631L": { leverage: 2, holdings: [{ id: "A", name: "甲", w: 0.6 }, { id: "B", name: "乙", w: 0.4 }] } } };
 const run = (rows, data = lt) => industries(lookThrough(rows, data), (id) => IND[id]).map((x) => [x.ind, Math.round(x.w * 10) / 10]);
 
-test("兩倍的 ETF 拆開後超過市值：除以拆開後的總額，加起來 100", () => {
-  // 0050 100 元、00631L 100 元（算 200）、自己買的航運 100 元 → 總共 400
-  assert.deepEqual(run([{ id: "0050", value: 100 }, { id: "00631L", value: 100 }, { id: "C", value: 100 }]), [["半導體業", 45], ["金融保險業", 30], ["航運業", 25]]);
+test("兩倍的 ETF 拆開後超過市值：還是除以市值，和拆開 ETF 那張同一個分母，一檔股票不會比它的產業多", () => {
+  // 0050 100 元、00631L 100 元（算 200）、自己買的航運 100 元 → 市值 300
+  assert.deepEqual(run([{ id: "0050", value: 100 }, { id: "00631L", value: 100 }, { id: "C", value: 100 }]), [["半導體業", 60], ["金融保險業", 40], ["航運業", 33.3]]);
 });
 
 test("拆不開的 ETF、查不到產業的、不到 1% 的都是「其他」，放最後；畫面上不會有「ETF」", () => {

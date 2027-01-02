@@ -18,7 +18,7 @@
       <span class="muted">你的美股持倉・{{ total.n }} 檔</span>
       <span class="money-big"><span class="cur">US$</span>{{ total.priced ? N(total.value, 2) : "—" }}</span>
       <span class="pills"><span v-if="day" class="pill num" :class="sign(roundIn(day.pnl, 'US$'))">{{ nearDay(day.day) }} {{ signedIn(day.pnl, "US$") }}<template v-if="day.ret != null"> · {{ pct(day.ret, 2) }}</template></span>
-        <span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">{{ day ? "累計" : "賺賠" }} {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
+        <span v-if="total.ret != null" class="pill num" :class="sign(total.ret)">賺賠 {{ signedMoney(total.pnl, "US$") }} · {{ pct(total.ret) }}</span>
         <span v-if="gapsText(total, day)" class="muted small">{{ gapsText(total, day) }}</span></span>
     </RouterLink>
     <RouterLink v-else to="/holdings" class="card none">還沒有登記美股<span class="go">登記 →</span></RouterLink>

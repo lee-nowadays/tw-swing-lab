@@ -13,14 +13,13 @@ export function weighted(rows, value) {
 }
 
 // 錢分在哪些產業：拆開 ETF 之後的每一檔股票照產業加起來（through＝holdings.js 的 lookThrough，indOf(id)＝產業名稱）。
-// 兩倍的 ETF 拆開會超過市值，所以除以拆開後的總額，加起來是 100。拆不開的 ETF、查不到產業的、不到 1% 的都算「其他」（證交所自己也有一類叫「其他」，合在一起），放最後；一個產業都查不到就不列
+// 除以台股市值，和上面「拆開 ETF，錢押在哪幾檔」同一個分母，才不會一檔股票比它的產業還多；有兩倍的 ETF，加起來會超過 100。拆不開的 ETF、查不到產業的、不到 1% 的都算「其他」（證交所自己也有一類叫「其他」，合在一起），放最後；一個產業都查不到就不列
 const NONE = new Set(["ETF", "其他", "其他業"]);
 export function industries(through, indOf) {
   const m = new Map();
-  let other = through.unknown.reduce((s, x) => s + x.value, 0), total = other;
+  let other = through.unknown.reduce((s, x) => s + x.value, 0), total = through.total;
   for (const x of through.items) {
     const k = indOf(x.id);
-    total += x.value;
     if (k && !NONE.has(k)) m.set(k, (m.get(k) || 0) + x.value); else other += x.value;
   }
   if (!total) return [];

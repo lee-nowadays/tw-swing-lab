@@ -68,6 +68,9 @@ def test_limit_up_ties_are_ordered_by_turnover():
     assert [x["id"] for x in m["up"]] == IDS[:10] and [x["id"] for x in m["down"]] == IDS[15:25]
     r = pd.Series({"a": 0.05, "b": 0.099, "c": 0.0951, "d": 0.03})
     assert list(top_moves(r, pd.Series({"a": 9.0, "b": 1.0, "c": 2.0, "d": 5.0}), up=True)) == ["c", "b", "a", "d"]  # 沒漲停的照漲幅
+    new = pd.Series({"a": False, "b": True, "c": False, "d": False})  # 剛上市沒有漲跌幅限制：漲 50% 排第一，不當成漲停
+    assert list(top_moves(r.replace(0.099, 0.5), pd.Series({"a": 9.0, "b": 1.0, "c": 2.0, "d": 5.0}), up=True, free=new)) == ["b", "c", "a", "d"]
+    assert list(top_moves(-r.replace(0.099, 0.5), pd.Series({"a": 9.0, "b": 1.0, "c": 2.0, "d": 5.0}), up=False, free=new)) == ["b", "c", "a", "d"]
 
 
 def test_everyday_stocks_exclude_dividends_like_the_index():

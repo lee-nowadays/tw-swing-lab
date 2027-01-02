@@ -48,14 +48,19 @@ def test_taiwan_rows(site):
     plain, paid, idle, cut, new, none = hold(e, "9991"), hold(e, "9992"), hold(e, "9993"), hold(e, "9994"), hold(e, "9991", cost=101.0, bought_on=DAY), hold(e, "9999")
     got = days(c)
     assert got[plain] == (DAY, 3000, 100000) and got[paid] == (DAY, 1000, 96000) and got[new] == (DAY, 2000, 101000)
-    assert got[idle] == (PREV, 0, 100000)  # 那天沒成交：收盤還是前一天的，賺賠是 0
+    assert got[idle] == (DAY, 0, 100000)  # 那天沒成交：賺賠是 0，寫的是那天，不是它上次成交那天
     assert got[none] == (None, None, None)  # 沒有價格
     row = next(h for h in c.get("/api/holdings").json() if h["id"] == cut)
     assert row["split"] and (row["day_pnl"], row["day_base"]) == (None, None)
     assert c.post(f"/api/holdings/{cut}/entries", json={"kind": "split", "date": DAY, "shares": 3000}).status_code == 200
     assert days(c)[cut] == (DAY, 4000, 200000)  # 登記了就有
     db.set_kv(e, "incomplete_days", {"days": {DAY: ["上櫃行情沒抓到"]}})
-    assert days(c)[idle] == (PREV, None, None)
+    got = days(c)
+    assert got[idle] == (PREV, None, None) and got[plain] == (DAY, None, None)  # 行情、除權息沒收齊：不猜
+    assert got[new] == (DAY, 2000, 101000)  # 那天才買的用不到前一天的價格
+    db.set_kv(e, "incomplete_days", {"days": {DAY: ["上櫃法人沒抓到"]}})
+    got = days(c)
+    assert got[idle] == (DAY, 0, 100000) and got[plain] == (DAY, 3000, 100000)  # 只少法人：照算
 
 
 def test_sold_part_that_day(site):

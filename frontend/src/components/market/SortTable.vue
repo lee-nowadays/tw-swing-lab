@@ -2,8 +2,8 @@
   <div class="box" :class="{ two: sticky }">
     <!-- 長表往下滑時留在上面的欄位名稱：照著下面那張表的欄寬再畫一排，平常剛好蓋在原本那排上。
          表格自己會左右捲，裡面的 sticky 黏不到整頁；用捲動事件去推表頭，手機上會慢一格、上下抖 -->
-    <div v-if="limit" class="hold" aria-hidden="true">
-      <div ref="bar" class="st bar" :class="side" @pointerenter="take" @scroll.passive="follow">
+    <div v-if="limit" class="colhead" aria-hidden="true">
+      <div ref="bar" class="st colrow" tabindex="-1" :class="side" @pointerenter="take" @scroll.passive="follow">
         <table class="num" :style="{ width: `${total}px` }">
           <thead>
             <tr>
@@ -44,7 +44,7 @@
 //   to(row) 點了去哪一頁（整列都可以點）, click(row) 點了做什麼（例如加自選）, s 靠左但可以排序 }
 //   xs 手機不顯示這一欄（類股、產業）
 // limit：一次只畫幾列（選股表兩千多檔，全部畫出來手機會卡）
-import { computed, onMounted, onUnmounted, onUpdated, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from "vue";
 import { NButton } from "naive-ui";
 import { sortRows } from "./sort.js";
 
@@ -78,6 +78,8 @@ function sortBy(shownIdx) {
   if (props.cols[i].l && !props.cols[i].s) return;
   if (key.value === i) dir.value = -dir.value;
   else { key.value = i; dir.value = -1; }
+  // 已經往下滑了才排：回到表格最上面看新的第一名，不然會停在中間不知道哪幾檔
+  nextTick(() => { if (props.limit && box.value.getBoundingClientRect().top < bar.value.getBoundingClientRect().top - 1) box.value.scrollIntoView({ block: "start" }); });
 }
 const headClass = (c) => ({ l: c.l, sortable: !c.l || c.s, on: key.value === props.cols.indexOf(c), xs: c.xs });
 // 整列都點得進去：轉給名稱那個連結，按住 Ctrl 開新分頁也照樣。點到的本來就是連結或 ☆、正在選字時不管
@@ -134,11 +136,12 @@ function parts(c, r) {
 .box { display: grid; grid-template-columns: minmax(0, 1fr); }
 .box > * { grid-area: 1 / 1; min-width: 0; }
 .st { overflow-x: auto; }
+.st { scroll-margin-top: var(--mkt-h); }
 /* 貼在最上面台股／美股那排開關的下面；放在同一格裡，滑到表格最後一列就停，不會蓋到下面的東西 */
-.hold { position: sticky; top: var(--mkt-h); z-index: 3; align-self: start; background: var(--card); }
-.bar { scrollbar-width: none; }
-.bar::-webkit-scrollbar { display: none; }
-.bar table { table-layout: fixed; }
+.colhead { position: sticky; top: var(--mkt-h); z-index: 3; align-self: start; background: var(--card); }
+.colrow { scrollbar-width: none; }
+.colrow::-webkit-scrollbar { display: none; }
+.colrow table { table-layout: fixed; }
 table { font-size: var(--fs-small); }
 th, td { padding: 6px 6px; }
 th { white-space: pre; line-height: 16px; }
@@ -165,7 +168,7 @@ th:first-child, td:first-child { position: sticky; left: 0; z-index: 2; backgrou
 .two th:first-child, .two td:first-child { width: 44px; min-width: 44px; max-width: 44px; padding-left: 0; padding-right: 0; }
 .two th:nth-child(2), .two td:nth-child(2) { position: sticky; left: 44px; z-index: 2; background: var(--card);
   min-width: 5.5em; max-width: 8.5em; white-space: normal; word-break: keep-all; }
-.two .bar th:nth-child(2) { min-width: 0; max-width: none; } /* 上面那排的欄寬是量來的，不再另外限制 */
+.two .colrow th:nth-child(2) { min-width: 0; max-width: none; } /* 上面那排的欄寬是量來的，不再另外限制 */
 /* 捲過去之後，固定那欄右邊也淡出：被蓋住一半的數字看得出是被蓋住，不會把 -10.9 看成 10.9 */
 .box:not(.two) .moved :is(td, th):first-child::after, .two .moved :is(td, th):nth-child(2)::after { content: ""; position: absolute; top: 0; bottom: 0; left: 100%;
   width: 24px; background: linear-gradient(90deg, var(--card) 15%, transparent); pointer-events: none; }

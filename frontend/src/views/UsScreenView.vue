@@ -74,8 +74,8 @@ const presets = [
   { k: "spike", n: "爆量", why: "最近一天成交值是前 20 天平均的 2 倍以上、漲跌超過 3%，常是財報或消息。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "back", full: true, n: "強勢拉回", why: "在 200 日線上、近半年 RS 70 以上，但跌到 20 日線下。", f: (r) => r.rs >= 70 && r.d200 > 0 && r.d20 < 0, sort: "rs" },
   { k: "calm", full: true, n: "波動小", why: "年化波動 20% 以下，而且在 200 日線上。", f: (r) => r.vol != null && r.vol <= 20 && r.d200 > 0, sort: "vol", asc: true },
-  { k: "grow", n: "營收成長", why: "最近一季營收比去年同季多 20% 以上。只是把財報數字排出來，沒有回測過。", f: (r) => r.ry >= 20, sort: "ry", view: "fin" },
-  { k: "pe", n: "本益比", why: "近四季本益比由低排到高。低不代表便宜、也不代表會漲，常是獲利正要變差。加 * 的是有一季特別高或特別低，可能是一次性的賺賠，本益比會失真。虧損和財報不全的不列。只是把數字排出來，沒有回測過。", f: (r) => r.pe != null, sort: "pe", asc: true, view: "fin" },
+  { k: "grow", n: "營收成長", why: "最近一季營收比去年同季多 20% 以上，沒有回測過。", f: (r) => r.ry >= 20, sort: "ry", view: "fin" },
+  { k: "pe", n: "本益比", why: "近四季本益比由低排到高，沒有回測過。低不代表便宜，常是獲利正要變差；加 * 的有一季特別高或低，會失真。", f: (r) => r.pe != null, sort: "pe", asc: true, view: "fin" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 15%。", f: (r) => r.r20 <= -15, sort: "r20", asc: true },
   { k: "etf", n: "ETF", why: "大盤、類股、債券、商品、槓桿等常用 ETF。", f: (r) => r.etf, sort: "to", etf: true },
 ];
@@ -117,7 +117,7 @@ const allColumns = [
   { h: "收盤\nUS$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
   { ...pc("r60", "60 日 %"), more: true }, { ...pc("r250", "一年 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" }, { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-  { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+  { h: "日均成交\n（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
   { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", fin: true }, { ...pc("ry", "季營收年增 %"), fin: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true, fin: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true, fin: true },
   { h: "下次財報", g: (r) => (r.nd_day ? Date.parse(r.nd_day) : null), f: (v, r) => (r.nd_day ? `${r.nd_est ? "約 " : ""}${md(r.nd_day)}` : "—"), fin: true },
@@ -149,7 +149,7 @@ const allCols = ref(false);
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
 .filters :deep(.n-checkbox) { position: relative; }
 .filters :deep(.n-checkbox)::after { content: ""; position: absolute; inset: -10px 0; }
-.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .hold）不要蓋掉放大的範圍 */
+.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .colhead）不要蓋掉放大的範圍 */
 .allcols::after { inset: -15px 0 -16px; }
 .howto { line-height: 1.6; font-size: var(--fs-small); margin: 12px 0 0; }
 </style>

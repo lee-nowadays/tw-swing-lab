@@ -99,6 +99,8 @@ def test_no_trade_that_day_is_zero():
     """停牌、沒人買賣：大盤有開、這檔沒有新的收盤，就是 0。那天的資料還沒收齊就不知道。"""
     assert one(px=(103.0, None)) == (0, 103000)
     assert one(px=(103.0, None), unsure=True) is None
+    assert one(unsure=True) is None  # 有新收盤、但可能漏了除息：不能寫成大賠
+    assert one(unsure=True, bought_on=DAY, cost=101.0) == (2000, 101000)
     assert one(px=(103.0, None), us=True) is None  # 美股多半是沒抓到
 
 

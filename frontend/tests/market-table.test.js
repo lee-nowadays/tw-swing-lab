@@ -71,15 +71,15 @@ test("處置股名單還沒收齊不寫在他的畫面，真的列入才寫；�
   const s = read("views/StockView.vue");
   assert.match(s, /full\.on \|\| D\.attention_status === 'listed'/);
   for (const x of [s, read("views/UsStockView.vue")]) {
-    assert.match(x, /off: !watch\.loaded/);
+    assert.match(x, /off: !watch\.loaded && !watch\.failed/);
     assert.match(x, /v-if="!isEtf" class="tile"><div class="k">相對強弱 RS/);
   }
 });
 
 test("長表的欄位名稱留在上面：用 sticky 貼在開關下面，不用捲動事件推（會抖）；整列點得進去、選字時不跳頁", () => {
   const s = read("components/market/SortTable.vue");
-  assert.match(s, /<div v-if="limit" class="hold"/);
-  assert.match(s, /\.hold \{ position: sticky; top: var\(--mkt-h\);/);
+  assert.match(s, /<div v-if="limit" class="colhead"/);
+  assert.match(s, /\.colhead \{ position: sticky; top: var\(--mkt-h\);/);
   assert.doesNotMatch(s, /window\.addEventListener\("scroll"|translateY/);
   assert.match(s, /closest\("a, button"\) \|\| String\(getSelection\(\)\)\) return;/);
   assert.match(s, /calc\(100% - 12px\), transparent/); // 淡出只到格子的留白，不吃掉最後一位數字

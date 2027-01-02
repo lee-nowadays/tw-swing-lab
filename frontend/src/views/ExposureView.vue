@@ -61,10 +61,10 @@
 
       <!-- 有 ETF 但讀不到成分時不畫：只會是一條「其他」 -->
       <div v-if="sectors.length && (through.split || !hasEtf)" class="card">
-        <h3>錢分在哪些產業</h3>
+        <h3>錢分在哪些產業（占台股市值）</h3>
         <div v-for="g in sectors" :key="g.ind" class="bar">
           <span class="lbl">{{ g.ind }}</span>
-          <span class="track"><i :style="{ width: `${g.w}%` }" /></span>
+          <span class="track"><i :style="{ width: `${Math.min(100, g.w)}%` }" /></span>
           <span class="val">{{ N(g.w, 0) }}%</span>
         </div>
       </div>

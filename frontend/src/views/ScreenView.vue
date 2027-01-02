@@ -164,8 +164,8 @@ const colsBy = {
     { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
   ],
   flow: [
-    pc("f5", "外資 5 日", 2), { ...pc("f20", "外資 20 日", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
-    pc("t5", "投信 5 日", 2), { ...pc("t20", "投信 20 日", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
+    pc("f5", "外資 5 日\n（億）", 2), { ...pc("f20", "外資 20 日\n（億）", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
+    pc("t5", "投信 5 日\n（億）", 2), { ...pc("t20", "投信 20 日\n（億）", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
     { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
@@ -212,7 +212,7 @@ const sortCol = computed(() => {
 /* 勾選框、「看全部欄位」的字不大，手指按得到的範圍放大到 44px，版面不變 */
 .filters :deep(.n-checkbox) { position: relative; }
 .filters :deep(.n-checkbox)::after { content: ""; position: absolute; inset: -10px 0; }
-.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .hold）不要蓋掉放大的範圍 */
+.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .colhead）不要蓋掉放大的範圍 */
 .allcols::after { inset: -15px 0 -16px; }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }

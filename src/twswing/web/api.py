@@ -517,8 +517,8 @@ def split_due(e) -> dict[int, dict]:
         return {}
 
 
-def day_gains(e, h: pd.DataFrame, out: list[dict], bars: pd.DataFrame) -> dict[int, tuple[float, float]]:
-    """每一列那一天的賺賠（daygain.py）。要的資料一次一張表讀完。算不出來就當沒有，不能讓持倉打不開。"""
+def day_gains(e, h: pd.DataFrame, out: list[dict], bars: pd.DataFrame) -> dict[int, tuple[str, float, float]]:
+    """{持倉 id: (哪一天, 賺賠, 分母)}（daygain.py）。哪一天是那個市場最新的交易日，沒成交的那檔收盤會比它舊。要的資料一次一張表讀完。算不出來就當沒有，不能讓持倉打不開。"""
     try:
         ids = {r["stock_id"] for r in out}
         us = [s for s in ids if db.is_us(s)]
@@ -545,8 +545,11 @@ def day_gains(e, h: pd.DataFrame, out: list[dict], bars: pd.DataFrame) -> dict[i
         cut |= {s: [x["date"] for x in splits.events([x for x in acts if x["stock_id"] == s], {})] for s in ids if s not in us}
         newest = {"tw": tw_day, "us": max([last_us, *(r["date"] for r in us_bars)]) if last_us else None}
         held = [{**r, "created_at": at} for r, at in zip(out, h["created_at"])]
-        return daygain.day_gains(held, closes, by, pd.DataFrame(acts, columns=[c.name for c in a.c]), cut, entries, sold,
-                                 (saved.get(money.BUY_KEY) or {}).get("buys") or [], newest, tw_day in ((saved.get("incomplete_days") or {}).get("days") or {}))
+        # 只少法人的不影響收盤和除權息
+        unsure = any("法人" not in x for x in ((saved.get("incomplete_days") or {}).get("days") or {}).get(tw_day) or [])
+        got = daygain.day_gains(held, closes, by, pd.DataFrame(acts, columns=[c.name for c in a.c]), cut, entries, sold,
+                                (saved.get(money.BUY_KEY) or {}).get("buys") or [], newest, unsure)
+        return {r["id"]: (newest[r["market"]], *got[r["id"]]) for r in held if r["id"] in got}
     except Exception:  # noqa: BLE001
         return {}
 
@@ -582,8 +585,8 @@ def list_holdings():
             row["close_date"] = last.loc[row["stock_id"], "date"]
     gains = day_gains(e, h, out, bars)
     for row in out:  # 有分割還沒登記的：股數是舊的，不給
-        row["day"] = row.get("close_date")
-        row["day_pnl"], row["day_base"] = (None, None) if row["id"] in due else gains.get(row["id"], (None, None))
+        none = (row.get("close_date"), None, None)
+        row["day"], row["day_pnl"], row["day_base"] = none if row["id"] in due else gains.get(row["id"], none)
     return out
 
 

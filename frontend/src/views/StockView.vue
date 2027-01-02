@@ -29,7 +29,7 @@
              其他數字和圖都收在最下面的「看更多」 -->
         <header class="head">
           <h1>{{ D.id }} {{ D.name }}
-            <button class="star" :class="{ on: watched, off: !watch.loaded }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
+            <button class="star" :class="{ on: watched, off: !watch.loaded && !watch.failed }" :aria-label="watched ? `移出「${watch.name}」` : `加入「${watch.name}」`" @click="toggle">{{ watched ? "★" : "☆" }}</button>
           </h1>
           <p class="quote"><b class="price num">NT${{ N(lastBar.raw, 2) }}</b>
             <span class="num" :class="cls(M.r1)">{{ S(M.r1, 2) }}%</span>

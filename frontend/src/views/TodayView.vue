@@ -39,7 +39,7 @@
       <span class="money-big"><span class="cur">NT$</span>{{ money(holdTotal.value) }}</span>
       <!-- 那一天和累計放在一起：那一天的標籤寫日期，更新前、放假時才不會以為是今天的 -->
       <span class="pills"><span v-if="holdDay" class="pill" :class="sign(Math.round(holdDay.pnl))">{{ nearDay(holdDay.day) }} {{ signedMoney(holdDay.pnl, "") }}<template v-if="holdDay.ret != null"> · {{ pct(holdDay.ret, 2) }}</template></span>
-        <span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">{{ holdDay ? "累計" : "賺賠" }} {{ signedMoney(holdTotal.pnl, "") }} · {{ pct(holdTotal.ret) }}</span>
+        <span v-if="holdTotal.ret != null" class="pill" :class="sign(holdTotal.ret)">賺賠 {{ signedMoney(holdTotal.pnl, "") }} · {{ pct(holdTotal.ret) }}</span>
         <span v-if="gapsText(holdTotal, holdDay)" class="muted small">{{ gapsText(holdTotal, holdDay) }}</span></span>
     </RouterLink>
     <!-- 你登記的個股收盤跌破規則那條均線：真的跌破才出現（停損價在上面那張） -->

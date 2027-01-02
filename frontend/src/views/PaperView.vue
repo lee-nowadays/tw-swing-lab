@@ -107,7 +107,7 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線：{{ acc.name }}<template v-if="series.length > 1">　<span class="key">灰線：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
+          <div class="muted small">藍線：{{ acc.name }} {{ endText(1) }}<template v-if="series.length > 1">　<span class="key">灰線：一直拿 0050 {{ endText(0) }}<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
           <LineBars :dates="chart.dates" :series="chart.series" :height="200" :yfmt="(v) => `${(v / 1e4).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} 萬`" :tfmt="money" />
         </div>
       </template>
@@ -252,6 +252,7 @@ const series = computed(() => {
   ];
 });
 const chart = computed(() => toLines(series.value));
+const endText = (k) => `${wan(series.value.at(k - 2)?.data.at(-1)?.value, 1)} 萬`; // 線的最右邊是多少錢：1＝這個帳戶，0＝0050
 const tradeDays = computed(() => {
   const out = [];
   for (const t of det.value?.trades || []) {
@@ -340,7 +341,7 @@ onMounted(() => {
 .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
 .paper > .head.head { margin-bottom: 12px; }
 .head p { margin: 0 4px 12px; }
-.status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.status { max-width: 792px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .status p { margin: 0; line-height: 1.5; }
 .setup { border-top: 0 !important; padding-top: 0 !important; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
