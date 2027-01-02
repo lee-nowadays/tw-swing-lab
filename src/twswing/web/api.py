@@ -126,7 +126,7 @@ PLAN_NAMES = {k: display_name(k) for k in ("half", "seventy", "all", "stocks")}
 
 # 個股不看燈號時，燈號只管 ETF
 # 0050／00631L 不寫「可以買」（協調者裁定：網站不對真錢做買賣建議），只寫大盤強弱
-ETF_LIGHT_TEXT = {"green": "大盤偏強", "yellow": "大盤普通", "red": "大盤轉弱"}
+ETF_LIGHT_TEXT = {"green": "大盤偏強", "yellow": "大盤普通", "red": "大盤偏弱"}
 
 
 @app.get("/api/today", dependencies=[Depends(check_key)])
@@ -137,7 +137,7 @@ def today():
     bt = db.get_kv(e, "backtest", {}) or {}
     if md.empty:
         notice, q1 = site_state(None, expected_tw_day(holidays))
-        return {"ready": False, "message": "還沒有資料：每天收盤後的更新還沒跑過", "us": us_today(e),
+        return {"ready": False, "message": "尚無資料，每天收盤後更新", "us": us_today(e),
                 "alerts": holding_alerts(e, None, q1["mode"]), "holding_rules": holding_rules(e, None),
                 "calendar": calendar_info(holidays),
                 "notice": notice, "q1": q1, "q1_mode": q1["mode"], "sources": siteinfo.number_sources(bt),
@@ -218,7 +218,7 @@ def freshness():
     if out["stale"]:
         out["complete"] = False
         if out["missing_days"]:
-            out["notes"] = [f"{'、'.join(out['missing_days'])} 的資料還沒進來", *(out.get("notes") or [])]
+            out["notes"] = [f"{'、'.join(out['missing_days'])} 的資料尚未更新", *(out.get("notes") or [])]
     out["notice"], _ = site_state(prices["date"] if prices else None, out["expected"])
     return out
 
@@ -698,7 +698,7 @@ def cost_on(rows: list[dict], day: str, shares: int, fallback: float | None) -> 
     except ValueError as err:
         raise HTTPException(422, f"{UNEVEN}（{err}）") from err
     if shares > r["shares"]:
-        raise HTTPException(422, f"{day} 那天只有 {r['shares']} 股，日期或股數再看一下")
+        raise HTTPException(422, f"{day} 當天只持有 {r['shares']} 股，請確認日期或股數")
     return round(r["cost"], 4) if r["cost_known"] and r["shares"] else fallback
 
 
@@ -713,7 +713,7 @@ def sell_holding(hid: int, body: SellIn):
         if h is None:
             raise HTTPException(404, "找不到這筆持股")
         if body.shares > h["shares"]:
-            raise HTTPException(422, f"最多只有 {h['shares']} 股")
+            raise HTTPException(422, f"最多可賣出 {h['shares']} 股")
         us = db.is_us(h["stock_id"])
         day = body.sold_on or datetime.now(TAIPEI).date().isoformat()
         left = h["shares"] - body.shares
@@ -744,7 +744,7 @@ def sell_holding(hid: int, body: SellIn):
             except split_order.SplitOrder as err:
                 raise HTTPException(422, str(err)) from err
             except ValueError as err:
-                raise HTTPException(422, f"{day} 賣 {body.shares} 股，和之後的明細對不起來，日期或股數再看一下") from err
+                raise HTTPException(422, f"{day} 賣出 {body.shares} 股，和之後的交易紀錄對不上，請確認日期或股數") from err
         elif left:
             conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(shares=left))
         else:
@@ -850,11 +850,11 @@ class EntryIn(BaseModel):
     @classmethod
     def _kind(cls, v: str) -> str:
         if v not in ledger.KINDS or v in ("open", "sell", "match"):
-            raise ValueError("種類只能是買進、轉入、調整成本、配股、分割、配息（賣出請用「記下賣出」）")
+            raise ValueError("種類只能是買進、匯入、調整均價、股票股利、股票分割、現金股利（賣出請用「賣出」）")
         return v
 
 
-UNEVEN = "明細的股數對不起來，到賣出紀錄把日期或股數記錯的那筆刪掉就會好"
+UNEVEN = "交易紀錄的股數對不上，請到「交易紀錄」的「賣出」刪除日期或股數有誤的那筆"
 
 
 def has_entries(conn, hid: int) -> bool:
@@ -879,7 +879,7 @@ def apply_entries(conn, hid: int) -> dict:
     """照明細重算，寫回 holdings 的股數和平均成本；算不出來（例如賣超過）丟 ValueError，整筆不存。"""
     r = ledger.derive(entry_rows(conn, hid))
     if r["shares"] <= 0:
-        raise ValueError("明細算出來沒有股數了；全部賣掉請用「記下賣出」")
+        raise ValueError("算出來股數是 0；全部賣掉的話，請用「賣出」")
     # 有轉入沒填均價：均價就是不知道，不能留著舊的（賺賠會拿舊均價算在新的股數上）
     values = {"shares": r["shares"], "cost": round(r["cost"], 4) if r["cost_known"] else None}
     conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
@@ -971,7 +971,7 @@ def match_holding(hid: int, body: MatchIn):
                 conn.execute(update(db.holdings).where(db.holdings.c.id == hid).values(**values))
             else:
                 if body.cost is None:
-                    raise ValueError("這一檔有明細，均價要填")
+                    raise ValueError("這檔已有交易紀錄，請填寫均價")
                 r = ledger.derive(rows)
                 last = r["rows"][-1]
                 # 記在最後面，才不會被之後的明細蓋過去
@@ -1015,9 +1015,9 @@ def edit_entry(hid: int, eid: int, body: EntryEdit):
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
-                raise HTTPException(404, "找不到這筆明細")
+                raise HTTPException(404, "找不到這筆交易紀錄")
             if row["kind"] == "sell":
-                raise HTTPException(422, "賣出的明細要從「賣出紀錄」改")
+                raise HTTPException(422, "賣出的紀錄請到「交易紀錄」的「賣出」修改")
             old = entry_rows(conn, hid)
             conn.execute(update(db.holding_entries).where(db.holding_entries.c.id == eid).values(
                 **edited(row, body.model_dump(), sid, discount)))
@@ -1036,9 +1036,9 @@ def delete_entry(hid: int, eid: int):
             row = conn.execute(select(db.holding_entries).where(db.holding_entries.c.id == eid)
                                .where(db.holding_entries.c.holding_id == hid)).mappings().first()
             if row is None:
-                raise HTTPException(404, "找不到這筆明細")
+                raise HTTPException(404, "找不到這筆交易紀錄")
             if row["kind"] == "sell":
-                raise HTTPException(422, "賣出的明細要從「賣出紀錄」刪")
+                raise HTTPException(422, "賣出的紀錄請到「交易紀錄」的「賣出」刪除")
             old = entry_rows(conn, hid)
             conn.execute(delete(db.holding_entries).where(db.holding_entries.c.id == eid))
             if has_entries(conn, hid):
@@ -1084,7 +1084,7 @@ class SettingsIn(BaseModel):
     @classmethod
     def _plan(cls, v: str) -> str:
         if v not in PLANS:
-            raise ValueError(f"配法只能是 {'、'.join(PLANS)}")
+            raise ValueError(f"配置只能是 {'、'.join(PLANS)}")
         return v
 
 
@@ -1121,7 +1121,7 @@ def write_money(body: money.MoneyIn):
     try:
         return money.write(engine(), body)
     except money.Stale:
-        raise HTTPException(409, "別台裝置剛改過這一頁，這次沒有存。最新的已經讀進來，看一下再按一次存") from None
+        raise HTTPException(409, "資料剛在其他裝置修改過，這次沒有儲存。已載入最新資料，請確認後再按一次儲存") from None
 
 
 @app.get("/api/money/log", dependencies=[Depends(check_key)])
@@ -1346,10 +1346,10 @@ def push_unsubscribe(body: PushEndpoint):
 
 @app.post("/api/push/test", dependencies=[Depends(check_key)])
 def push_test(body: PushEndpoint):
-    r = push.send(engine(), "台股每日買點", "通知開好了：台股大盤強弱、ETF 切換規則或 QQQ 規則有變的那天，會傳一則到這裡。",
+    r = push.send(engine(), "台股每日買點", "推播通知已開啟：台股大盤強弱、ETF 轉換策略或 QQQ 200 日線策略有變動時，會通知你。",
                   only=body.endpoint, retries=0)  # 人在畫面前等，沒送到就直接說
     if not r["sent"]:
-        raise HTTPException(502, "這台裝置沒收到，請關掉通知再重開一次")
+        raise HTTPException(502, "這台裝置沒有收到通知，請關閉通知後重新開啟")
     return r
 
 
@@ -1417,7 +1417,7 @@ def chart(sid: str, days: int = 250):
     p = db.read_df(e, select(db.prices).where(db.prices.c.stock_id == sid).where(db.prices.c.date >= since)
                    .order_by(db.prices.c.date))
     if p.empty:
-        raise HTTPException(404, "找不到這檔股票的資料")
+        raise HTTPException(404, "查無此股票")
     ca = db.corporate_actions.c
     p = adjust_prices(p, db.read_df(e, select(db.corporate_actions).where(ca.stock_id == sid).where(ca.kind != "dividend")))
     p[PRICE_COLS] = p[[f"adj_{k}" for k in PRICE_COLS]].to_numpy()
@@ -1447,7 +1447,7 @@ def dashboard():
     """首頁的市場監控儀表板：每天收盤後 daily 算好整包存著，這裡直接給。"""
     data = db.get_kv(engine(), "dashboard", None)
     if not data:
-        raise HTTPException(404, "市場儀表板還沒算出來，等今天收盤後的每日更新")
+        raise HTTPException(404, "尚無市場資料，今天收盤後更新")
     return data
 
 
@@ -1456,7 +1456,7 @@ def screener():
     """選股表：每天收盤後和儀表板一起算好，每檔一列。"""
     data = db.get_kv(engine(), "screener", None)
     if not data:
-        raise HTTPException(404, "選股表還沒算出來，等今天收盤後的每日更新")
+        raise HTTPException(404, "尚無選股資料，今天收盤後更新")
     return data
 
 
@@ -1484,11 +1484,11 @@ def stock_page(sid: str):
     """個股頁：近一年日K（還原）、均線、相對大盤、法人、月營收、同業。"""
     from twswing.web.stockpage import stock_detail
     if db.is_us(sid):
-        raise HTTPException(404, "美股的個股資料在 /api/us/stock")
+        raise HTTPException(404, "這是美股，請切換到美股查詢")
     e = engine()
     out = stock_detail(e, sid, db.get_kv(e, "screener", None))
     if out is None:
-        raise HTTPException(404, "找不到這檔股票的資料")
+        raise HTTPException(404, "查無此股票")
     with_attention(e, [out], out.get("date"), sid=sid)
     return out
 
@@ -1526,7 +1526,7 @@ def clean_ids(ids: list[str]) -> list[str]:
 def read_lists(e) -> list[dict]:
     saved = db.get_kv(e, "watchlists", None)
     if isinstance(saved, dict) and isinstance(saved.get("lists"), list) and saved["lists"]:
-        return [{"name": str(x.get("name") or "自選"), "ids": clean_ids(x.get("ids") or [])} for x in saved["lists"]]
+        return [{"name": str(x.get("name") or "自選股"), "ids": clean_ids(x.get("ids") or [])} for x in saved["lists"]]
     return [{"name": "我的自選", "ids": clean_ids(db.get_kv(e, "watchlist", []) or [])}]
 
 
@@ -1543,9 +1543,9 @@ class WatchlistsIn(BaseModel):
     def _unique(cls, v: list[WatchGroupIn]) -> list[WatchGroupIn]:
         names = [x.name.strip() for x in v]
         if any(not n for n in names):
-            raise ValueError("組名不能空白")
+            raise ValueError("群組名稱不可空白")
         if len(set(names)) != len(names):
-            raise ValueError("組名不能重複")
+            raise ValueError("群組名稱不可重複")
         return v
 
 
@@ -1587,7 +1587,7 @@ def us_chart(e, sid: str, since: str):
             p = pd.DataFrame({"date": d["d"], "open": d["c"], "high": d["c"], "low": d["c"], "close": d["c"], "volume": d["v"]})
             p = p[p["date"] >= since].reset_index(drop=True)
     if p.empty:
-        raise HTTPException(404, "找不到這檔美股的資料（新加的持股要等下一次美股更新才有）")
+        raise HTTPException(404, "查無此股票（剛新增的持股要等下次美股更新）")
     p["ma20"] = p["close"].rolling(20).mean()
     p["ma60"] = p["close"].rolling(60).mean()
     name = db.read_df(e, select(db.us_symbols.c.name).where(db.us_symbols.c.stock_id == sid))
@@ -1599,27 +1599,27 @@ def us_chart(e, sid: str, since: str):
 
 def ready(data: dict | None, what: str) -> dict:
     if not data:
-        raise HTTPException(404, f"{what}還沒算出來，等下一次美股收盤後的更新（台灣時間早上）")
+        raise HTTPException(404, f"尚無{what}資料，下次美股收盤後更新（台灣時間早上）")
     return data
 
 
 @app.get("/api/us/dashboard", dependencies=[Depends(check_key)])
 def us_dashboard():
     """美股市場頁：指數、寬度、類股、排行、利率匯率、台灣公司的 ADR（us_market 每天算好）。"""
-    return ready(us_pages.dashboard(engine()), "美股市場頁")
+    return ready(us_pages.dashboard(engine()), "美股市場")
 
 
 @app.get("/api/us/screener", dependencies=[Depends(check_key)])
 def us_screener():
     """美股選股表：標普 500、那斯達克 100、常用 ETF，每檔一列。只是整理數字，不是買賣訊號。"""
-    return ready(us_pages.screener(engine()), "美股選股表")
+    return ready(us_pages.screener(engine()), "美股選股")
 
 
 @app.get("/api/us/stock/{sid}", dependencies=[Depends(check_key)])
 def us_stock_page(sid: str):
     out = us_pages.stock(engine(), sid.strip().upper().replace(".", "-"))
     if out is None:
-        raise HTTPException(404, "沒有這檔美股的資料。網站追蹤標普 500、那斯達克 100、常用 ETF，和你登記或加自選的；剛加的要等下一次更新")
+        raise HTTPException(404, "查無此股票。這裡有標普 500、那斯達克 100、常用 ETF，還有你的持股和自選股；剛新增的要等下次更新")
     return out
 
 

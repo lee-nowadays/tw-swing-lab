@@ -122,7 +122,7 @@ def test_sell_waits_for_the_split(s, day):
     s.hold()
     was = s.all()
     sell = {"kind": "sell", "date": day, "shares": 100, "price": 30}
-    assert "2026/06/15 一股變 4 股，還沒登記。先記「分割」" in s.act(sell).json()["detail"] and s.all() == was
+    assert "2026/06/15 股票分割（1 股變 4 股）尚未新增。請先新增「股票分割」" in s.act(sell).json()["detail"] and s.all() == was
     assert s.act({"kind": "split", "date": D, "shares": 900}).status_code == 200
     r = s.act(sell).json()
     assert s.now() == (1100, 25) and r["pnl"] + r["fees"] == pytest.approx(500, abs=0.01)
@@ -143,18 +143,18 @@ def test_sell_between_the_split_and_matching_the_broker(s):
     s.hold()
     assert s.c.put("/api/holdings/1/match", json={"shares": 1100, "cost": 25}).status_code == 200
     sell = {"kind": "sell", "date": "2026-06-16", "shares": 100, "price": 30}
-    assert "先記「分割」" in s.act(sell).json()["detail"]
+    assert "請先新增「股票分割」" in s.act(sell).json()["detail"]
     assert s.act({"kind": "split", "date": D, "shares": 900}).status_code == 200
     r = s.act(sell).json()
     assert s.now() == (1100, 25) and r["pnl"] + r["fees"] == pytest.approx(500, abs=0.01)
 
 
 def test_capital_reduction_has_a_way_out(s):
-    """減資記不成分割：照說的「照券商改、把日期改成那天、再記賣出」走得通。"""
+    """減資記不成分割：照說的「調整股數、均價，把日期改成那天、再記賣出」走得通。"""
     s.split(up=0.5)
     s.hold()
     sell = {"kind": "sell", "date": "2026-06-16", "shares": 50, "price": 210}
-    assert "先「照券商改」" in s.act(sell).json()["detail"]
+    assert "請先用「調整股數、均價」" in s.act(sell).json()["detail"]
     s.c.put("/api/holdings/1/match", json={"shares": 150, "cost": 200})
     e = s.rows(db.holding_entries)[-1]
     assert s.act({"kind": "edit", "id": e["id"], "body": {"date": D, "shares": 150, "price": 200}}).status_code == 200
@@ -175,7 +175,7 @@ def test_sold_before_there_were_lines(s):
     sell = {"kind": "sell", "date": D, "shares": 100, "price": 30}
     assert s.act(sell).status_code == 200
     was = s.all()
-    assert "先到賣出紀錄刪掉那筆" in s.act({"kind": "split", "date": D, "shares": 900}).json()["detail"] and s.all() == was
+    assert "請先刪除那筆賣出" in s.act({"kind": "split", "date": D, "shares": 900}).json()["detail"] and s.all() == was
     assert s.c.delete(f"/api/trades/{s.rows(db.trades)[0]['id']}").json()["restored"] == 100
     assert s.act({"kind": "split", "date": D, "shares": 900}).status_code == 200
     assert s.act(sell).json()["pnl"] == 500 and s.now() == (1100, 25)
@@ -186,5 +186,5 @@ def test_voice_says_the_split_moved_too(s):
     db.upsert(api.engine(), db.stocks, [{"stock_id": "0056", "name": "測試"}])
     r = s.c.post("/api/voice/prepare", json={"changes": [{"kind": "buy", "stock": "0056", "shares": 100, "price": 100, "date": "2026-06-01"}], "areas": ["holdings"]})
     x = r.json()["changes"][0]
-    assert x["after"] == {"shares": 1600, "avg_cost": 25.005} and "分割多出來的股數也照著重算" in "".join(x["warnings"])
+    assert x["after"] == {"shares": 1600, "avg_cost": 25.005} and "分割增加的股數會一起重算" in "".join(x["warnings"])
     assert s.now() == (1200, 25)

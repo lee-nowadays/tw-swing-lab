@@ -16,7 +16,7 @@ import { shortDay } from "./dates.js";
 export const HEADER_SHORT = "兩個 AI 審查角色代定，你回來可以改；這些都不是買賣建議。";
 // 以下三句和 config/site_notice.json 的 decisions 一字不差（site.test.js 核對）
 export const FALLBACK_HEADER = "你不在的時候，下面這些由兩個 AI 審查角色（交易員、分析師）先替你定，只用在網站模擬，你的真錢一塊都沒動。這些都不是買賣建議。";
-export const FALLBACK_MONEY = "網站不會動你的錢，也不對你的真錢做任何買賣建議；資產頁的風險檢查是照你的現況幫你訂的，只拿來對照，不保證。模擬裡的停損線，你的真錢都沒有設。";
+export const FALLBACK_MONEY = "網站不會動用你的資金，也不提供買賣建議；資產頁的風險檢查依你的現況設定，僅供參考，不保證結果。模擬帳戶的停損條件不適用於你的實際持股。";
 export const FALLBACK_A3 = "這題管的是你的真錢，我們沒有替你答，等你回來。";
 
 // API 帶的 decisions（siteinfo.site_texts）→ 畫面用的；讀不到（舊後端、設定檔壞掉）就用內建的頁首、第 1 題、真錢三句
@@ -53,13 +53,13 @@ export function realMoneyLine(api) {
 
 // ---------- ETF 換檔規則現在的狀態（只是資訊） ----------
 
-export const RULE_NOT_ADVICE = "這是規則的狀態，不是對你真錢的建議。";
+export const RULE_NOT_ADVICE = "這是策略狀態，不是投資建議。";
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
 
 function ruleLine(target) {
-  if (target === "00631L") return { state: "積極", line: "規則目前是積極狀態（規則的做法是抱 00631L）。" };
-  if (target === "0050") return { state: "保守", line: "規則目前是保守狀態（規則的做法是抱 0050）。" };
-  return { state: null, line: "規則目前的狀態讀不到。" };
+  if (target === "00631L") return { state: "積極", line: "策略目前是積極狀態（持有 00631L）。" };
+  if (target === "0050") return { state: "保守", line: "策略目前是保守狀態（持有 0050）。" };
+  return { state: null, line: "策略狀態載入失敗。" };
 }
 
 // 後端的 etf_rule（siteinfo.etf_rule_state）優先；舊後端沒有就照 core.target 自己組。
@@ -67,15 +67,15 @@ function ruleLine(target) {
 export function etfRuleCard(api, target, date) {
   const r = api?.line ? { state: api.state ?? null, line: api.line } : ruleLine(target);
   const d = api?.line ? (api.date ?? date ?? null) : (date ?? null);
-  return { title: "ETF 切換規則現在的狀態", ...r, date: d,
-    dateText: d ? `資料日期 ${md(d)}（收盤）` : "還沒有資料", note: RULE_NOT_ADVICE };
+  return { title: "ETF 轉換策略目前狀態", ...r, date: d,
+    dateText: d ? `資料日期 ${md(d)}（收盤）` : "尚無資料", note: RULE_NOT_ADVICE };
 }
 
 // 市場狀態那一列（台股 ETF）：一樣只寫規則的狀態，不寫「你的那份拿什麼」
 export function twRuleWord(target) {
-  if (target === "00631L") return "積極（規則抱 00631L）";
-  if (target === "0050") return "保守（規則抱 0050）";
-  return "讀不到";
+  if (target === "00631L") return "積極（持有 00631L）";
+  if (target === "0050") return "保守（持有 0050）";
+  return "載入失敗";
 }
 
 // 買賣卡的最後一關（協調者裁定 12/21；第二批擴大）：網站不對你的真錢做任何買賣建議。
@@ -103,7 +103,7 @@ export function holdingRuleCards(rules, legacyAlerts) {
     holding_id: a.holding_id, stock_id: a.stock_id, name: a.name, market: a.market === "us" ? "us" : "tw",
     close: a.close, pnl: a.pnl,
     lines: (a.messages || []).map((m) => m.split(/[，,]/).filter((x) => !/[買賣]/.test(x)).join("，")).filter(Boolean)
-      .map((m) => `規則目前是：${m}。`.replace(/。。$/, "。")),
+      .map((m) => `${m}。`.replace(/。。$/, "。")),
   }));
   return src
     .filter((r) => r && r.stock_id && !REAL_MONEY_ETFS.has(String(r.stock_id).toUpperCase()) && (r.lines || []).length)
@@ -116,12 +116,12 @@ export function holdingRuleCards(rules, legacyAlerts) {
 // 美股 QQQ 200 日線規則的狀態（和 siteinfo.us_rule_state 同一套字，site.test.js 核對）
 const pct1 = (x) => `${(Math.abs(x) * 100).toFixed(1)}%`;
 export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
-  if (api?.line) return { title: "QQQ 200 日線規則現在的狀態", state: api.state ?? null, line: api.line, note: RULE_NOT_ADVICE };
-  if (on == null) return { title: "QQQ 200 日線規則現在的狀態", state: null, line: "規則目前的狀態讀不到。", note: RULE_NOT_ADVICE };
-  const state = on ? "持有" : "放現金";
-  const where = dist == null ? "" : `（QQQ 在 200 日線${dist >= 0 ? "上" : "下"} ${pct1(dist)}）`;
-  const near = dist != null && Math.abs(dist) < band ? "，在上下 1% 的緩衝內，規則先不換" : "";
-  return { title: "QQQ 200 日線規則現在的狀態", state, line: `規則${changed ? "今天剛轉成" : "目前是"}${state}狀態${where}${near}。`,
+  if (api?.line) return { title: "QQQ 200 日線策略目前狀態", state: api.state ?? null, line: api.line, note: RULE_NOT_ADVICE };
+  if (on == null) return { title: "QQQ 200 日線策略目前狀態", state: null, line: "策略狀態載入失敗。", note: RULE_NOT_ADVICE };
+  const state = on ? "持有" : "持有現金";
+  const where = dist == null ? "" : `（QQQ ${dist >= 0 ? "站上" : "跌破"} 200 日線，乖離率 ${dist >= 0 ? "+" : "−"}${pct1(dist)}）`;
+  const near = dist != null && Math.abs(dist) < band ? "，在上下 1% 以內，維持原狀" : "";
+  return { title: "QQQ 200 日線策略目前狀態", state, line: `策略${changed ? "今日轉為" : "目前"}${on ? "持有 QQQ" : state}${where}${near}。`,
     note: RULE_NOT_ADVICE };
 }
 
@@ -132,15 +132,15 @@ export function usRuleCard(api, on, dist, band = 0.01, changed = false) {
 export function todayTodo({ ready = true, registerKind = null, paused = false, stale = false, mine = [], riskUnread = false } = {}) {
   const items = [];
   if (registerKind) items.push({ key: "register", to: "/holdings",
-    text: registerKind === "partial" ? "把券商裡的台股登記完，再按「台股都登記完了」" : "登記你券商裡現在有的台股" });
+    text: registerKind === "partial" ? "還有台股沒新增的話請補上，完成後按「台股都新增完了」" : "請先新增券商帳戶裡的台股" });
   items.push(...mine); // 持倉裡要看一下的（look.js holdingTodos）：分割還沒登記、碰到自己設的停損價
   const n = items.length;
   let headline;
   if (n) headline = `今天有 ${n} 則提醒`;
-  else if (!ready) headline = "還沒有資料";
-  else if (riskUnread) headline = "讀不到現金和信貸，風險檢查這次沒算"; // 不能說沒事
+  else if (!ready) headline = "尚無資料";
+  else if (riskUnread) headline = "現金和信貸載入失敗，這次沒有風險檢查"; // 不能說沒事
   else if (paused) headline = "今天沒有提醒（資料更新暫停到 1 月）";
-  else if (stale) headline = "資料沒有更新；今天沒有提醒";
+  else if (stale) headline = "資料尚未更新，今天沒有提醒";
   else headline = "今天沒有提醒";
   return { count: n, items, headline };
 }
@@ -167,15 +167,15 @@ export function needsRegister(args) {
   return registerState(args) !== null;
 }
 export function registerText(state) {
-  if (state === "empty") return "照券商 App 的庫存，把每一檔台股（ETF 和個股）登記進來，都好了按「台股都登記完了」。";
-  if (state === "partial") return "你已經登記了一部分台股，剩下的也登記好，再按「台股都登記完了」。";
+  if (state === "empty") return "請照券商 App 的庫存，一檔一檔新增台股（ETF 和個股），完成後按「台股都新增完了」。";
+  if (state === "partial") return "已新增部分台股，其他的也新增後，請按「台股都新增完了」。";
   return "";
 }
 // 按「台股都登記完了」時的確認框
 export function registerDoneConfirm(twCount) {
   return twCount > 0
-    ? `你登記了 ${twCount} 筆台股。券商 App 裡的台股都登記了嗎？`
-    : "你登記的台股是 0 筆。確定券商裡現在沒有任何台股？";
+    ? `已新增 ${twCount} 筆台股，券商帳戶裡的台股都新增了嗎？`
+    : "目前沒有新增任何台股，確定券商帳戶裡也沒有台股嗎？";
 }
 
 // ---------- 配法（網站算數字用的，不是給你真錢的比例） ----------
@@ -194,10 +194,10 @@ export const LEGACY_PLANS = ["seventy", "all", "stocks"];
 export const LEGACY_SEEN = "r7-seen";
 // API 沒帶 plan_names（舊後端）時用的名字，和 sitenames.DISPLAY_NAMES 一樣（site.test.js 核對）
 export const PLAN_NAMES = {
-  half: "一半照 ETF 切換規則、一半一直抱 0050",
-  seventy: "七成照 ETF 切換規則、三成一直抱 0050",
-  all: "全部照 ETF 切換規則",
-  stocks: "七成照 ETF 切換規則、三成買個股",
+  half: "ETF 轉換策略 50%＋0050 50%",
+  seventy: "ETF 轉換策略 70%＋0050 30%",
+  all: "ETF 轉換策略 100%",
+  stocks: "核心衛星（ETF 70%＋個股 30%）",
 };
 
 export function planKey(plan) {
@@ -219,26 +219,26 @@ export function planInfo(plan, names = {}, planNote = null) {
   const legacy = LEGACY_PLANS.includes(key);
   const stocksPart = key === "stocks" ? 1 - w.rule - w.base : 0;
   const parts = [
-    { bucket: "長期", share: w.base, text: "一直抱 0050，不看訊號" },
-    { bucket: "量化", share: w.rule, text: "ETF 切換規則（規則在 0050 和 00631L 之間換）" },
+    { bucket: "長期", share: w.base, text: "長期持有 0050" },
+    { bucket: "量化", share: w.rule, text: "ETF 轉換策略（0050 與 00631L 互相轉換）" },
   ];
-  if (stocksPart > 0) parts.push({ bucket: "量化", share: stocksPart, text: "個股（現在沒有照規則每天算的個股型態，先放現金）" });
+  if (stocksPart > 0) parts.push({ bucket: "量化", share: stocksPart, text: "個股（目前沒有使用中的個股策略，先放現金）" });
   return {
     key,
     name,
     legacy,
     parts: parts.filter((p) => p.share > 0),
-    current: `網站算數字用的配法：${name}${legacy ? "（你之前在網站選的）" : ""}。`,
-    later: "這是網站算數字用的假設；不是叫你照這個比例買，比例 1 月由你選。",
+    current: `回測使用的資產配置：${name}${legacy ? "（先前選擇的設定）" : ""}。`,
+    later: "這是回測的假設，不是投資建議；實際比例 1 月由你決定。",
     legacyNote: legacy && planNote !== LEGACY_SEEN
-      ? `你之前在網站選的買法是「${name}」。這個選項已經取消；網站沒有自動幫你改，下面的回測數字照你原本選的算。比例 1 月由你選。`
+      ? `先前選擇的資產配置「${name}」已經取消；設定沒有自動更改，下面的回測還是用原來的設定計算。實際比例 1 月由你決定。`
       : "",
   };
 }
 
 // 你登記的持股裡，收盤跌破規則那條均線的（停損價碰到的已經在 look.js holdingTodos）。還在線上的不用列
 export function brokenLines(cards) {
-  return (cards || []).map((c) => ({ ...c, lines: c.lines.filter((l) => /跌破這條線/.test(l)) })).filter((c) => c.lines.length);
+  return (cards || []).map((c) => ({ ...c, lines: c.lines.filter((l) => /收盤跌破 \d+ 日線（|收盤跌破這條線/.test(l)) })).filter((c) => c.lines.length);
 }
 
 // ---------- 其他 ----------
@@ -254,7 +254,7 @@ export function badgeCount(todo) {
 const MARK = {
   live: { text: "訊號", color: "--on", shape: "arrowUp" },
   paper: { text: "模擬", color: "--warn", shape: "arrowUp" },
-  rule: { text: "規則", color: "--muted", shape: "circle" },
+  rule: { text: "策略", color: "--muted", shape: "circle" },
 };
 export function chartMarkers(signals, dates) {
   return (signals || [])
@@ -265,17 +265,16 @@ export function chartMarkers(signals, dates) {
 
 // 模擬帳戶「用這個本金重新開始」的確認框
 export function restartConfirm(capitalText, startedOn) {
-  const since = startedOn ? `${shortDay(startedOn)} ` : "開始那天"; // 去年開始的要看得到年份
-  return `用 ${capitalText} 元重新開始？\n\n`
-    + `・模擬帳戶會從下一次每天更新重來，${since}起的紀錄就看不到了。\n`
-    + "・開始的日子會跟模擬實驗不一樣，之後兩邊的賺賠不能直接比。\n"
-    + "・模擬實驗還在跑的期間，最好不要按。\n\n"
-    + "確定要重新開始嗎？";
+  const since = startedOn ? `${shortDay(startedOn)} ` : "開始日"; // 去年開始的要看得到年份
+  return `確定以本金 ${capitalText} 元重新開始？\n\n`
+    + `・下次每日更新時會重新計算模擬帳戶，${since}起的紀錄就看不到了。\n`
+    + "・開始日期會和模擬實驗不同，兩邊的損益不能直接比較。\n"
+    + "・模擬實驗還沒結束前，不建議重新開始。";
 }
 
 // 回測數字旁邊的短標（PaperView）：照 API 的 sources，不寫死
 export function backtestTag(sources) {
-  return sources?.backtest?.engine === "fixed" ? "（修正後的算法）" : "（修正前的算法）";
+  return sources?.backtest?.engine === "fixed" ? "（修正後計算方式）" : "（修正前計算方式）";
 }
 
 // 台股每天更新的提示（使用者 12/23：分不出是壞了還是還沒公布）。排程是交易日 18:30，19:30、21:30 各補跑一次，
@@ -284,11 +283,11 @@ export function backtestTag(sources) {
 export function twUpdateLine({ date, expected, failedAt = "", failedText = "", nowTaipei = null }) {
   const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "—");
   const now = nowTaipei || new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 16);
-  const next = "下一次自動更新是交易日晚上 6 點半";
-  if (failedAt) return `台股自動更新沒成功（${failedText}）：現在看到的是 ${md(date)} 收盤的資料，最新應該是 ${md(expected)}。${next}。`;
+  const next = "下次更新：交易日 18:30";
+  if (failedAt) return `台股資料更新失敗（${failedText}）：目前顯示 ${md(date)} 收盤，最新應該是 ${md(expected)}。${next}。`;
   const overdue = expected && (now.slice(0, 10) > expected || now >= `${expected}T22:00`);
-  if (overdue) return `台股 ${md(expected)} 晚上的自動更新沒有成功：現在看到的是 ${md(date)} 收盤的資料。${next}。`;
-  return `台股 ${md(expected)} 的收盤資料還在更新：現在看到的是 ${md(date)} 收盤，晚上 10 點前會更新到。`;
+  if (overdue) return `台股 ${md(expected)} 資料尚未更新：目前顯示 ${md(date)} 收盤。${next}。`;
+  return `台股 ${md(expected)} 資料更新中：目前顯示 ${md(date)} 收盤，預計 22:00 前更新完成。`;
 }
 
 
@@ -297,9 +296,9 @@ export function twUpdateLine({ date, expected, failedAt = "", failedText = "", n
 export function worstText(p) {
   const w = p?.worst_windows;
   if (w && (w["3"] || w["12"])) {
-    const part = (n) => (w[n] ? `連續 ${n} 個月最多跌 ${Math.abs(w[n].return * 100).toFixed(0)}%` : "");
+    const part = (n) => (w[n] ? `最差 ${n} 個月報酬率 −${Math.abs(w[n].return * 100).toFixed(0)}%` : "");
     return [part("3"), part("6"), part("12")].filter(Boolean).join("、");
   }
-  if (p?.worst_year) return `${p.worst_year.year} 年整年 ${(p.worst_year.return * 100).toFixed(0)}%`;
+  if (p?.worst_year) return `${p.worst_year.year} 年報酬率 ${(p.worst_year.return * 100).toFixed(0)}%`;
   return "";
 }

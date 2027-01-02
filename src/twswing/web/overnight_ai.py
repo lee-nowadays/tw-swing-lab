@@ -213,17 +213,17 @@ def build(engine, src, reg: dict, day: str, holidays: set[str], now: datetime) -
     prev, nxt = prev_tw_day(day, holidays), next_tw_day(day, holidays)
     from twswing.web.daily import get_incomplete, last_market_day
     if last_market_day(engine) != prev or prev in get_incomplete(engine):
-        return None, "前一天的台股資料還沒收齊"
+        return None, "前一個交易日的台股資料還沒到齊"
     data = ov.read_market(engine, prev)
     session = us_session_before(day)
     us = src.us((date.fromisoformat(day) - timedelta(days=30)).isoformat(), session)
     if not ov.us_ready(us, session):
-        return None, "美股資料還沒到"
+        return None, "美股資料尚未更新"
     st = data["stocks"]
     market = dict(zip(st["stock_id"], st["market"]))
     index = src.index(day)
     if index is None:
-        return None, "大盤沒抓到"
+        return None, "大盤資料載入失敗"
     first, more = features.pool_ids(prev, data["prices"])
     bars = src.bars(first + more, market)
     if not bars.empty and len(more := src.rest(ai.rest_ids(prev, data["prices"], first + more), market)):
@@ -231,7 +231,7 @@ def build(engine, src, reg: dict, day: str, holidays: set[str], now: datetime) -
     today = ai.today_rows(day, data["prices"], bars, index) if not bars.empty else pd.DataFrame(columns=["stock_id"])
     got = set(today["stock_id"])
     if len(got & set(first)) < MIN_USABLE * len(first):
-        return None, "盤中資料沒抓到"
+        return None, "盤中資料載入失敗"
     prices = pd.concat([data["prices"][today.columns], today], ignore_index=True)
     F = features.compute(day, nxt, prices, data["actions"], data["inst"], st, us)
     lists, asked = src.ex_lists(), 0
@@ -249,12 +249,12 @@ def build(engine, src, reg: dict, day: str, holidays: set[str], now: datetime) -
             break
         ex |= hit
     if not rows:
-        return None, "候選不到 10 檔"
+        return None, "候選股票不到 10 檔"
     rows = ai.order(day, rows)
     ids = {a: str(F.stock_id[k]) for a, k in zip(ai.LETTERS, rows)}
     raw, failed, feeds = src.news(ids)
     if failed == feeds:
-        return None, "新聞都沒抓到"
+        return None, "新聞載入失敗"
     clock = now.astimezone(TAIPEI)
     news = ai.pick_news(raw, f"{prev}T13:20", clock.strftime("%Y-%m-%dT%H:%M"))
     at = (clock - timedelta(minutes=20)).strftime("%H:%M")
@@ -303,7 +303,7 @@ def noon(engine=None, src=None, now=None) -> int:
     n = reg["ai"]["asks"]
     left = (t.replace(hour=CLOSE[0], minute=CLOSE[1], second=0, microsecond=0) - clock()).total_seconds() - SPARE
     if left < LEAST:
-        return give_up("資料抓太久，來不及問")
+        return give_up("資料載入太久，沒有完成判斷")
 
     def one(_):
         try:
@@ -327,7 +327,7 @@ def noon(engine=None, src=None, now=None) -> int:
                       "rule_sha": rule_sha, "code_sha": ov.code_sha()}}
     stamp = clock().astimezone(timezone.utc).replace(microsecond=0)
     if stamp.astimezone(TAIPEI).strftime("%Y-%m-%d %H:%M") >= f"{day} {CLOSE[0]}:{CLOSE[1]}":
-        return give_up("過了 13:25 才算好")
+        return give_up("超過 13:25 才算完")
     row["recorded_at"] = stamp.isoformat()
     row = json.loads(json.dumps(row, ensure_ascii=False))  # 和資料庫讀出來的同一個樣子，檢查碼才對得上
     row["prev_sha"] = old["sha"].iloc[-1] if len(old) else None
@@ -338,7 +338,7 @@ def noon(engine=None, src=None, now=None) -> int:
         late = clock().astimezone(TAIPEI).strftime("%Y-%m-%d %H:%M") >= f"{day} {CLOSE[0]}:{CLOSE[1]}"
         conn.rollback() if late else conn.commit()
     if late:
-        return give_up("過了 13:25 才算好")
+        return give_up("超過 13:25 才算完")
     db.set_kv(engine, KV_PICKS, max(db.get_kv(engine, KV_PICKS) or 0, len(old) + bool(new)))
     print(f"{day} {'存好' if new else '已經有了'} {stamp.astimezone(TAIPEI):%H:%M:%S}" + (f" sha256 {row['sha']}" if new else ""))
     return 0
@@ -363,11 +363,11 @@ def entry(p: dict | None, day: str, data: dict, held: bool, reason: str | None) 
     """中午的決定 → 那天的一列帳。買的是當天收盤價；收盤鎖漲停當作買不到。"""
     r = {"variant": "main", "date": day}
     if p is None:
-        return {**r, "status": "missed", "reason": reason or "中午沒有跑完"}
+        return {**r, "status": "missed", "reason": reason or "中午沒有算完"}
     if p["status"] == "none":
         return {**r, "status": "none", "reason": p["why"]}
     if held:
-        return {**r, "status": "held", "reason": "前一檔還沒賣掉"}
+        return {**r, "status": "held", "reason": "前一檔尚未賣出"}
     r.update(stock_id=p["stock_id"], price_1324=p["price"], reason=p["why"])
     d, ca = (data[k][data[k]["stock_id"] == p["stock_id"]] for k in ("prices", "actions"))
     d = d[(d["open"] > 0) & (d["close"] > 0) & (d["date"] <= day)].sort_values("date")

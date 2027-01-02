@@ -3,13 +3,13 @@
      用原生的 textarea、送出時直接讀裡面的字：語音輸入放進來的字，不一定會送出每一個輸入事件。 -->
 <template>
   <form class="saybox" @submit.prevent="send">
-    <textarea ref="el" rows="2" maxlength="300" aria-label="用講的記" placeholder="按鍵盤的麥克風說：買了 0050 一百股，八十九塊" enterkeyhint="done"
+    <textarea ref="el" rows="2" maxlength="300" aria-label="語音記帳" placeholder="語音或文字輸入，例如：買進 0050 一百股，成交價八十九元" enterkeyhint="done"
       autocomplete="off" autocapitalize="off" spellcheck="false" @input="keep" @blur="keep" @keydown.enter="enter" />
     <NButton type="primary" attr-type="submit" :loading="talk.busy">下一步</NButton>
     <p v-if="talk.error" class="error" role="alert">{{ talk.error }}</p>
     <p v-if="talk.again" class="error" role="alert">{{ talk.again }}</p>
-    <NButton v-if="talk.again" class="again" @click="really">沒有重複，再記一筆</NButton>
-    <details><summary>可以這樣說</summary>
+    <NButton v-if="talk.again" class="again" @click="really">不是重複，繼續新增</NButton>
+    <details><summary>輸入範例</summary>
       <ul>
         <li v-for="t in LIKE" :key="t">{{ t }}</li>
       </ul>
@@ -23,8 +23,8 @@ import { NButton } from "naive-ui";
 import { really, sayIt, talk } from "../say.js";
 
 // 例子的數字都是編的
-const LIKE = ["昨天賣掉 00981A 兩百股，十五塊二，甲銀行入帳", "0050 領到配息三千塊", "0050 照券商改成一千兩百股，均價七十五塊三", "0050 停損設七十",
-  "甲銀行現金改成二十萬", "甲銀行轉五千到乙銀行", "丙銀行信貸還剩四十萬", "復原剛剛那筆"];
+const LIKE = ["昨天賣出 00981A 兩百股，成交價十五塊二，甲銀行入帳", "0050 現金股利三千元", "0050 券商顯示一千兩百股，均價七十五塊三", "0050 停損價設七十元",
+  "甲銀行現金改成二十萬", "甲銀行轉帳五千到乙銀行", "丙銀行貸款餘額四十萬", "復原剛剛那筆"];
 const el = ref(null);
 const keep = () => { talk.text = el.value.value; };
 onMounted(() => { el.value.value = talk.text; });

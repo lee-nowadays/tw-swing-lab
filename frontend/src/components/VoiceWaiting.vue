@@ -1,8 +1,8 @@
 <template>
   <section v-if="job" class="card say" aria-labelledby="say-title">
-    <h2 id="say-title" ref="title" tabindex="-1">{{ job.undo ? "要復原這一筆嗎？" : "剛剛說的這些，要寫進去嗎？" }}</h2>
+    <h2 id="say-title" ref="title" tabindex="-1">{{ job.undo ? "確定要復原這筆紀錄？" : "請確認以下變更" }}</h2>
     <p v-if="note" class="was" role="status">{{ note }}</p>
-    <p class="muted">{{ minutes }} 分鐘內有效</p>
+    <p class="muted">請在 {{ minutes }} 分鐘內確認</p>
     <ul>
       <li v-for="(x, i) in job.changes" :key="i">
         <strong>{{ x.what }}</strong>
@@ -17,14 +17,14 @@
       <span>{{ fromText }}</span>
       <n-button v-for="b in job.banks" :key="b" :disabled="busy || !ready || talk.busy" @click="pick(b)">{{ b }}</n-button>
     </div>
-    <div v-if="twice" class="btns" role="alert"><span class="error">{{ twice.text }}</span><n-button :disabled="busy || talk.busy" @click="pickAgain">沒有重複，再記一筆</n-button></div>
+    <div v-if="twice" class="btns" role="alert"><span class="error">{{ twice.text }}</span><n-button :disabled="busy || talk.busy" @click="pickAgain">不是重複，繼續新增</n-button></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="btns">
-      <n-button type="primary" :loading="busy" :disabled="!ready || talk.busy" @click="press(true)">{{ job.undo ? "復原" : "寫進去" }}</n-button>
-      <n-button :disabled="busy || !ready || talk.busy" @click="press(false)">不要</n-button>
+      <n-button type="primary" :loading="busy" :disabled="!ready || talk.busy" @click="press(true)">{{ job.undo ? "復原" : "確認" }}</n-button>
+      <n-button :disabled="busy || !ready || talk.busy" @click="press(false)">取消</n-button>
     </div>
   </section>
-  <p v-else-if="done" class="said" role="status"><span>{{ done }}</span><button v-if="undoId" type="button" class="ok" :disabled="talk.busy" @click="undo">復原</button><button type="button" class="ok" @click="done = ''">知道了</button></p>
+  <p v-else-if="done" class="said" role="status"><span>{{ done }}</span><button v-if="undoId" type="button" class="ok" :disabled="talk.busy" @click="undo">復原</button><button type="button" class="ok" @click="done = ''">關閉</button></p>
 </template>
 
 <script setup>

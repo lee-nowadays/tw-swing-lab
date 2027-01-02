@@ -92,19 +92,26 @@ function save(change) {
 }
 // 改某一組：用組名找，不用第幾個（別台裝置可能加減過組）
 const edit = (name, fn) => (lists) => {
-  if (name && !lists.some((l) => l.name === name)) throw new Error(`「${name}」這組已經在別台裝置改名或刪掉了`);
+  if (name && !lists.some((l) => l.name === name)) throw new Error(`「${name}」群組已在其他裝置修改或刪除`);
   return lists.flatMap((l, i) => ((name ? l.name === name : i === watch.cur) ? fn(l) : [l]));
 };
-export function toggleWatch(id) {
+// 上限跟後端一樣（api.py WatchGroupIn、WatchlistsIn）：後端擋的那句是英文，這裡先擋
+const MAX_IDS = 200, MAX_LISTS = 20;
+export async function toggleWatch(id) {
   const add = !watch.ids.includes(id); // 照使用者看到的 ☆／★ 決定加還是拿掉
-  return save(edit(watch.name, (l) => [{ ...l, ids: [...l.ids.filter((x) => x !== id), ...(add ? [id] : [])] }]));
+  await save(edit(watch.name, (l) => {
+    const ids = l.ids.filter((x) => x !== id);
+    if (add && ids.length >= MAX_IDS) throw new Error(`每個群組最多 ${MAX_IDS} 檔`);
+    return [{ ...l, ids: [...ids, ...(add ? [id] : [])] }];
+  }));
 }
 // 這檔在哪幾組
 export async function addList(name) {
   const n = String(name || "").trim();
   if (!n) return;
   await save((lists) => {
-    if (lists.some((l) => l.name === n)) throw new Error("已經有這個組名");
+    if (lists.some((l) => l.name === n)) throw new Error("群組名稱不可重複");
+    if (lists.length >= MAX_LISTS) throw new Error(`最多 ${MAX_LISTS} 個群組`);
     return [...lists, { name: n, ids: [] }];
   });
   pickList(watch.lists.findIndex((l) => l.name === n));
@@ -112,7 +119,8 @@ export async function addList(name) {
 export async function renameList(i, name) {
   const n = String(name || "").trim(), old = watch.lists[i].name;
   await save((lists) => {
-    if (!n || lists.some((l) => l.name !== old && l.name === n)) throw new Error("組名不能空白或重複");
+    if (!n) throw new Error("群組名稱不可空白");
+    if (lists.some((l) => l.name !== old && l.name === n)) throw new Error("群組名稱不可重複");
     return edit(old, (l) => [{ ...l, name: n }])(lists);
   });
 }
@@ -120,7 +128,7 @@ export async function removeList(i) {
   const old = watch.lists[i].name, before = picks;
   try {
     await save((lists) => {
-      if (lists.length <= 1) throw new Error("至少要留一組");
+      if (lists.length <= 1) throw new Error("至少要保留一個群組");
       return edit(old, () => [])(lists);
     });
   } catch (e) {

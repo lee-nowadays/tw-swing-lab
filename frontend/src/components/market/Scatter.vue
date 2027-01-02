@@ -12,7 +12,7 @@
         :class="{ lastpt: i === pts.length - 1 }" class="pt"
         @pointerenter="(e) => isTouch(e) || show(p, i)" @click.stop="show(p, i)" @pointerleave="(e) => isTouch(e) || (tip = null)" />
     </svg>
-    <div v-if="tip" class="tip" :style="tip.style">QQQ 前一晚 <b>{{ S(tip.p[0], 2) }}%</b><br>台股隔天 <b>{{ S(tip.p[1], 2) }}%</b><template v-if="tip.last"><br>（最近一天）</template></div>
+    <div v-if="tip" class="tip" :style="tip.style">QQQ 前一晚 <b>{{ S(tip.p[0], 2) }}%</b><br>台股隔天 <b>{{ S(tip.p[1], 2) }}%</b><template v-if="tip.last"><br>（最近一個交易日）</template></div>
   </div>
 </template>
 

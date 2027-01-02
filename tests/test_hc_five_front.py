@@ -257,7 +257,7 @@ def test_sold_first_then_the_site_notices_the_split(s, with_entry, day):
     was = s.row(hid)
     assert was["split"]["sale"] == day
     r = s.c.post(f"/api/holdings/{hid}/entries", json={"kind": "split", "date": D, "shares": 3000})
-    assert r.status_code == 422 and "先到賣出紀錄刪掉那筆" in r.json()["detail"] and s.row(hid) == was
+    assert r.status_code == 422 and "請先刪除那筆賣出" in r.json()["detail"] and s.row(hid) == was
     s.c.delete(f"/api/trades/{s.c.get('/api/trades').json()[0]['id']}")
     assert (s.split(hid)["shares"], s.split(hid)["sale"]) == (4000, None)
     s.entry(hid, "split", D, shares=3000)
@@ -290,9 +290,9 @@ def test_rule_line_does_not_say_the_old_stop_was_hit(s):
     s.bars({ago(41): 20000.0, ago(1): 20000.0}, sid="TAIEX")
     hid = s.hold(stop=160.0)
     text = str([r for r in api.holding_rules(api.engine()) if r["holding_id"] == hid])
-    assert "已碰到" not in text
+    assert "已觸及" not in text
     s.clear_acts()
-    assert "已碰到" in str(api.holding_rules(api.engine()))
+    assert "已觸及" in str(api.holding_rules(api.engine()))
 
 
 # ---------- 審查時找到的錯誤提醒 ----------

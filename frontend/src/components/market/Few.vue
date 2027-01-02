@@ -1,10 +1,10 @@
 <template>
   <!-- 只有一個點：不畫線，只寫數字 -->
   <div v-if="have < 2" class="few">
-    <p v-if="!have" class="muted">還沒有資料。</p>
+    <p v-if="!have" class="muted">尚無資料。</p>
     <p v-else><span class="muted">{{ md(dates[lastIdx]) }}：</span>
       <template v-for="(v, i) in values" :key="i"><template v-if="i">、</template>{{ names[i] }} <b>{{ v[lastIdx] == null ? "—" : fmt(v[lastIdx]) }}</b></template></p>
-    <p class="muted small">{{ accumText(have, need) || "資料累積中" }}，有兩天以上才畫圖。</p>
+    <p class="muted small">{{ accumText(have, need) || "資料累積中" }}，累積 2 天以上才會有走勢圖。</p>
   </div>
   <template v-else>
     <slot />

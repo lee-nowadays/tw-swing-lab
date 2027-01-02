@@ -4,9 +4,9 @@
     <button type="button" class="icon" aria-label="上一步" @click="back"><Icon name="back" /></button>
     <template v-if="trade">
       <button v-for="k in ['buy', 'sell']" :key="k" type="button" class="opt" :aria-pressed="flow.kind === k" @click="flow.kind = k">{{ ASK[k].name }}</button>
-      <button type="button" class="opt" aria-label="記其他" @click="what">其他</button>
+      <button type="button" class="opt" aria-label="其他交易類型" @click="what">其他</button>
     </template>
-    <button v-else type="button" class="opt" :aria-label="`${ASK[flow.kind].name}，改`" @click="what">{{ ASK[flow.kind].name }}</button>
+    <button v-else type="button" class="opt" :aria-label="`${ASK[flow.kind].name}，修改`" @click="what">{{ ASK[flow.kind].name }}</button>
     <NButton v-if="cancel" text class="quiet" @click="$emit('cancel')">取消</NButton>
   </div>
 </template>

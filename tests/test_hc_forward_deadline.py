@@ -17,8 +17,8 @@ def test_no_promised_month():
     text = json.dumps(v, ensure_ascii=False)
     for bad in ("1 月開始", "1 月起", "1 月算出", "1 月資料"):
         assert bad not in text, bad
-    assert v["start_text"] == "自動檢查還沒接上"
-    assert all(x["state_text"] == "自動檢查還沒接上" for x in v["experiments"] + v["rules"])
+    assert v["start_text"] == "自動檢查尚未啟用"
+    assert all(x["state_text"] == "自動檢查尚未啟用" for x in v["experiments"] + v["rules"])
     assert "1 月起" not in siteinfo.QLD_NOTE and "1 月起" not in siteinfo.number_sources(None)["paper"]["text"]
 
 
@@ -27,9 +27,9 @@ def test_deadline_passed_without_verdict_needs_user():
     assert on_last_day["needs_user"] == 0 and _row(on_last_day, "qld_vol")["state"] == "waiting"
     v = fw.forward_view(None, CFG, "2027-06-18", set(), paused=False)
     q = _row(v, "qld_vol")
-    assert (q["state"], q["state_text"], q["needs_user"]) == ("expired", "期限已到，還沒判定", True)
+    assert (q["state"], q["state_text"], q["needs_user"]) == ("expired", "期限已到，尚未判定", True)
     assert v["needs_user"] == 1 and q["days_left"] == 0
-    assert "期滿才判定" not in q["plain"] and "還沒判定" in q["plain"]
+    assert "期滿後判定" not in q["plain"] and "期限已到，尚未判定" in q["plain"]
     # 台股那兩個：12/17 當天還不算，隔天才列
     assert fw.forward_view(None, CFG, "2027-12-17", set(), paused=False)["needs_user"] == 1
     assert fw.forward_view(None, CFG, "2027-12-18", set(), paused=False)["needs_user"] == 3

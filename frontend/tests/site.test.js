@@ -31,7 +31,7 @@ test("你的真錢：money 句不寫你的配置（12/23 移出公開 repo），
   for (const line of [realMoneyLine(undefined), realMoneyLine(null), realMoneyLine({ items: [] })]) {
     assert.equal(line, FALLBACK_MONEY);
     assert.doesNotMatch(line, /00631L|你說過/);
-    assert.match(line, /不對你的真錢做任何買賣建議；資產頁的風險檢查是照你的現況幫你訂的，只拿來對照，不保證/);
+    assert.match(line, /也不提供買賣建議；資產頁的風險檢查依你的現況設定，僅供參考，不保證結果/);
     assert.doesNotMatch(line, /建議維持|建議改/);
   }
   const api = { short: "s", header: "h", money: "m", items: [{ key: "a1", title: "t", text: "x", label: "l" }] };
@@ -54,27 +54,27 @@ test("代定清單：API 有就照 API；讀不到就用內建三句，不會空
 
 // ---------- 嚴重-1、嚴重-2：0050／00631L 不出任何買賣卡，只有規則狀態 ----------
 
-test("ETF 切換規則卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
+test("ETF 轉換策略卡：只寫狀態、規則的做法拿哪一檔、日期和「不是建議」", () => {
   const on = etfRuleCard(null, "00631L", "2026-12-18");
-  assert.equal(on.title, "ETF 切換規則現在的狀態");
-  assert.equal(on.line, "規則目前是積極狀態（規則的做法是抱 00631L）。");
+  assert.equal(on.title, "ETF 轉換策略目前狀態");
+  assert.equal(on.line, "策略目前是積極狀態（持有 00631L）。");
   assert.equal(on.dateText, "資料日期 12/18（收盤）");
-  assert.equal(on.note, "這是規則的狀態，不是對你真錢的建議。");
+  assert.equal(on.note, "這是策略狀態，不是投資建議。");
   assert.equal(RULE_NOT_ADVICE, on.note);
   const off = etfRuleCard(undefined, "0050", "2026-12-18");
-  assert.equal(off.line, "規則目前是保守狀態（規則的做法是抱 0050）。");
-  assert.equal(etfRuleCard(null, null, null).line, "規則目前的狀態讀不到。");
-  assert.equal(etfRuleCard(null, null, null).dateText, "還沒有資料");
+  assert.equal(off.line, "策略目前是保守狀態（持有 0050）。");
+  assert.equal(etfRuleCard(null, null, null).line, "策略狀態載入失敗。");
+  assert.equal(etfRuleCard(null, null, null).dateText, "尚無資料");
   // 後端有帶就照後端
-  const api = { title: "ETF 切換規則現在的狀態", state: "保守", line: "規則目前是保守狀態（規則的做法是抱 0050）。", date: "2026-12-17" };
+  const api = { title: "ETF 轉換策略目前狀態", state: "保守", line: "策略目前是保守狀態（持有 0050）。", date: "2026-12-17" };
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").line, api.line);
   assert.equal(etfRuleCard(api, "00631L", "2026-12-18").date, "2026-12-17");
   for (const c of [on, off]) {
     const text = `${c.line}${c.dateText}`;
     for (const bad of ["買", "賣", "換成", "股", "比例", "%"]) assert.ok(!text.includes(bad), bad);
   }
-  assert.equal(twRuleWord("00631L"), "積極（規則抱 00631L）");
-  assert.equal(twRuleWord("0050"), "保守（規則抱 0050）");
+  assert.equal(twRuleWord("00631L"), "積極（持有 00631L）");
+  assert.equal(twRuleWord("0050"), "保守（持有 0050）");
 });
 
 test("買賣卡的最後一關（第二批擴大）：0050／00631L、QQQ 家族、台股和美股個股的買賣卡一律拿掉，資訊卡留著", () => {
@@ -151,10 +151,10 @@ test("持股登記：登記到一半（只登了 0050）不算登記完，不出
   assert.equal(registerState({ holdings: half, done: true }), null);
   // 按了登記完、台股真的一檔都沒有：也算登記完
   assert.equal(registerState({ holdings: [{ stock_id: "QQQ", market: "us" }], done: true }), null);
-  assert.match(registerText("empty"), /台股都登記完了/);
-  assert.match(registerText("partial"), /一部分/);
+  assert.match(registerText("empty"), /台股都新增完了/);
+  assert.match(registerText("partial"), /已新增部分台股/);
   assert.equal(registerText(null), "");
-  assert.match(registerDoneConfirm(0), /0 筆/);
+  assert.match(registerDoneConfirm(0), /沒有新增任何台股/);
   assert.match(registerDoneConfirm(2), /2 筆/);
 });
 
@@ -165,9 +165,9 @@ test("配法：唯讀，寫明只是網站算數字的假設、不是叫你照�
   assert.equal(p.key, "half");
   assert.equal(p.legacy, false);
   assert.equal(p.legacyNote, "");
-  assert.equal(p.current, "網站算數字用的配法：一半照 ETF 切換規則、一半一直抱 0050。");  // 舊後端沒帶名字也不會顯示 half
-  assert.match(p.later, /不是叫你照這個比例買/);
-  assert.match(p.later, /比例 1 月由你選/);
+  assert.equal(p.current, "回測使用的資產配置：ETF 轉換策略 50%＋0050 50%。");  // 舊後端沒帶名字也不會顯示 half
+  assert.match(p.later, /不是投資建議/);
+  assert.match(p.later, /實際比例 1 月由你決定/);
   assert.deepEqual(p.parts.map((x) => [x.bucket, x.share]), [["長期", 0.5], ["量化", 0.5]]);
   assert.doesNotMatch(JSON.stringify(p), /建議維持|建議改|（建議）/);
   assert.equal(planKey(undefined), "half");
@@ -187,7 +187,7 @@ test("之前選了已拿掉的配法：說明一次、不自動改、不寫內�
     assert.equal(p.key, k);
     assert.equal(p.legacy, true);
     assert.match(p.legacyNote, /已經取消/);
-    assert.match(p.legacyNote, /沒有自動幫你改/);
+    assert.match(p.legacyNote, /設定沒有自動更改/);
     assert.doesNotMatch(p.legacyNote, /量化比長期多|附加的那份/);  // 輕-7：C 的內部理由不寫給使用者
     assert.equal(planInfo(k, {}, LEGACY_SEEN).legacyNote, "");
   }
@@ -210,7 +210,7 @@ test("舊使用者遷移：網站上沒存過配法、填過本金 → half，�
 
 // ---------- 其他 ----------
 
-test("個股圖：規則型態畫訊號、模擬實驗畫模擬、ETF 規則狀態畫灰點「規則」，其他不畫", () => {
+test("個股圖：規則型態畫訊號、模擬交易畫模擬、ETF 規則狀態畫灰點「策略」，其他不畫", () => {
   const sig = [
     { date: "2026-12-05", status: "paper" },
     { date: "2026-12-01", status: "live" },
@@ -222,7 +222,7 @@ test("個股圖：規則型態畫訊號、模擬實驗畫模擬、ETF 規則狀�
   const dates = new Set(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
   assert.deepEqual(chartMarkers(sig, dates), [
     { time: "2026-12-01", status: "live", text: "訊號", color: "--on", shape: "arrowUp" },
-    { time: "2026-12-04", status: "rule", text: "規則", color: "--muted", shape: "circle" },
+    { time: "2026-12-04", status: "rule", text: "策略", color: "--muted", shape: "circle" },
     { time: "2026-12-05", status: "paper", text: "模擬", color: "--warn", shape: "arrowUp" },
   ]);
   assert.ok(!chartMarkers(sig, dates).some((m) => m.text === "買點"));
@@ -234,16 +234,16 @@ test("重新開始的確認框說清楚會怎樣", () => {
   const t = restartConfirm("1,000,000", "2026-12-18");
   assert.match(t, /1,000,000 元/);
   assert.match(t, /12\/18 起的紀錄/);
-  assert.match(t, /開始的日子會跟模擬實驗不一樣/);
-  assert.match(t, /最好不要按/);
-  assert.match(restartConfirm("5", null), /開始那天起的紀錄/);
+  assert.match(t, /開始日期會和模擬實驗不同/);
+  assert.match(t, /不建議重新開始/);
+  assert.match(restartConfirm("5", null), /開始日起的紀錄/);
 });
 
 test("回測短標照 API 的 sources，不寫死（輕-5）", () => {
-  assert.equal(backtestTag(undefined), "（修正前的算法）");
-  assert.equal(backtestTag({ backtest: { engine: "legacy" } }), "（修正前的算法）");
-  assert.equal(backtestTag({ backtest: { engine: "fixed" } }), "（修正後的算法）");
-  assert.ok(!read("frontend/src/views/PaperView.vue").includes("（修正前的算法）</span>"));
+  assert.equal(backtestTag(undefined), "（修正前計算方式）");
+  assert.equal(backtestTag({ backtest: { engine: "legacy" } }), "（修正前計算方式）");
+  assert.equal(backtestTag({ backtest: { engine: "fixed" } }), "（修正後計算方式）");
+  assert.ok(!read("frontend/src/views/PaperView.vue").includes("（修正前計算方式）</span>"));
 });
 
 test("資料暫停公告取代「晚上 8 點以後再看」", () => {
@@ -251,7 +251,7 @@ test("資料暫停公告取代「晚上 8 點以後再看」", () => {
     notice: { text: "網站的每日資料更新暫停到 1 月。", data_paused: true } };
   assert.equal(noticeText(f), "網站的每日資料更新暫停到 1 月。");
   assert.equal(staleText(f), "網站的每日資料更新暫停到 1 月。");
-  assert.doesNotMatch(staleText(f), /晚上 8 點/);
+  assert.doesNotMatch(staleText(f), /晚上 8 點|20:00/);
   const g = { ...f, notice: null };
   assert.equal(noticeText(g), "");
   assert.match(staleText(g), /晚上 8 點/);
@@ -260,12 +260,12 @@ test("資料暫停公告取代「晚上 8 點以後再看」", () => {
   assert.doesNotMatch(NOTICE.text, /那一題|00631L/);
 });
 
-test("策略回測頁：沒有「實際下單＝用真錢照做」，狀態 live 顯示「規則」，b1 列在代定設定、b6 不列（中-5；使用者 12/22：不要問有沒有照做）", () => {
+test("策略回測頁：沒有「實際下單＝用真錢照做」，狀態 live 顯示「策略」，b1 列在代定設定、b6 不列（中-5；使用者 12/22：不要問有沒有照做）", () => {
   const v = read("frontend/src/views/DetailsView.vue");
   assert.ok(!v.includes("用真錢照做"));
   assert.ok(!v.includes("實際下單只有 QQQ"));
-  assert.match(v, /const STATUS = \{ live: "規則",/);
+  assert.match(v, /const STATUS = \{ live: "策略",/);
   const hidden = v.match(/const HIDDEN = \[(.*)\];/)[1];
   assert.ok(!hidden.includes('"b1"') && hidden.includes('"b6"'));
-  assert.ok(!v.includes("從登記日起 6 個月"));  // 輕-8：期限照每一列的登記日和到期日
+  assert.doesNotMatch(v, /從?(登記|開始)日起 6 個月/);  // 輕-8：期限照每一列的登記日和到期日
 });

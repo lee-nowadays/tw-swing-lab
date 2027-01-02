@@ -70,7 +70,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     assert 0 < len(md) <= us_daily.HISTORY_DAYS
     last = md.iloc[-1]
     assert not last["on"] and last["exposure"] == 0
-    assert "放現金" in last["detail"]["summary"]
+    assert "持有現金" in last["detail"]["summary"]
     assert md["on"].any()  # 大跌前是亮的
     assert db.get_kv(engine, "us_last_run")["source"] == "FinMind"
 
@@ -96,7 +96,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     t = c.get("/api/today", headers=h).json()
     assert t["alerts"] == []
     rule = next(r for r in t["holding_rules"] if r["holding_id"] == hid)
-    assert "200 日線" in rule["lines"][0] and "放現金狀態" in rule["lines"][0] and "賣" not in rule["lines"][0]
+    assert "200 日線" in rule["lines"][0] and "策略目前持有現金" in rule["lines"][0] and "賣" not in rule["lines"][0]
     assert "買" not in t["us"]["summary"] and "賣" not in t["us"]["summary"]
 
     # 其他美股：停損與 20 日線，下一次更新才開始抓
@@ -116,7 +116,7 @@ def test_run_with_fallback_and_alerts(engine, monkeypatch):
     assert st["tqqq_vol"]["status"] == "removed" and "只留對照" in st["tqqq_vol"]["removed_note"]
     # 期限照 config/forward_windows.json（QLD 照原登記：2027-06-18 美股休市，取 6/17）
     assert st["qld_vol"]["status"] == "paper" and st["qld_vol"]["experiment"]["until"] == "2027-06-17"
-    assert "沒有含成本的模擬帳戶" in st["qld_vol"]["note"]
+    assert "沒有計入成本的模擬帳戶" in st["qld_vol"]["note"]
     assert st["qqq_200ma"]["status"] == "live" and "confirm" not in st["qqq_200ma"]
     assert st["spy_bh"]["status"] == "benchmark"
     assert d["research"] == []  # 美股輪動（U1）已經有結論：移除

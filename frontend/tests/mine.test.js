@@ -16,7 +16,7 @@ test("那一天賺賠：不知道的不當 0、寫出來；沒有這幾欄或一
   assert.deepEqual(dayTotal(all), { day: "2026-12-31", pnl: 30, ret: 0.015, unknown: [] });
   const part = [...all, row("1103", { day_pnl: null, day_base: null })], d = dayTotal(part);
   assert.deepEqual([d.pnl, d.ret, d.unknown], [30, 0.015, ["1103"]]);
-  assert.match(gapsText(totals(part).tw, d), /1103 的 (2026\/)?12\/31 賺賠還不知道，沒算/);
+  assert.match(gapsText(totals(part).tw, d), /1103 無 (2026\/)?12\/31 當日損益，未計入/);
   assert.equal(gapsText(totals(all).tw, dayTotal(all)), "");
   // 停在更早那天的不混進來（gapsText 本來就會說只有哪天的收盤價）；缺價、分割沒登記的也不重複說
   const mixed = [row("1101"), row("1104", { day: "2026-12-29", close_date: "2026-12-29", day_pnl: 999 }), row("1105", { close: null, close_date: null, day: null, day_pnl: null }), row("1106", { split: { up: 4 }, day_pnl: -9999 })];
@@ -55,15 +55,18 @@ test("收盤比應該有的那天舊：標出來，台股美股分開看；那�
   const D = { cash: [{ bank: "甲", ccy: "TWD", amount: 1, on: "2026-12-31" }], loans: [], fx: { rate: 30 } }, w = wealth(H, D);
   assert.equal(lateText(H, { expected: "2026-12-31" }), "");
   assert.ok(dayRow(w, D, "2027-01-02", "").row);
-  assert.match(dayRow(w, D, "2027-01-07", lateText(H, { expected: "2027-01-06" })).why, /股價還是台股 /);
+  assert.match(dayRow(w, D, "2027-01-07", lateText(H, { expected: "2027-01-06" })).why, /^台股收盤價只更新到 (2026\/)?12\/31，今天的淨資產先不記錄$/);
+  // 兩個市場停在同一天、或只有一個市場：不能說成那天還沒更新
+  const same = H.map((x) => ({ ...x, close_date: "2026-12-30" }));
+  for (const h of [same, [same[0]]]) assert.match(lateText(h, { expected: "2026-12-31", us: { expected: "2026-12-31" } }), /^收盤價只更新到 (2026\/)?12\/30$/);
 });
 
 test("風險檢查：那一列寫出 0050 現在多少元，今天頁的提醒句不變", () => {
   const d = { cash: [{ ccy: "TWD", amount: 1000, on: "2026-12-31" }], loans: [{ bank: "甲", left: 9000, monthly: 10, on: "2026-12-31" }], lines: {} };
   const w = wealth([{ stock_id: "0050", shares: 100, close: 100 }], d), l = lines(w, {}, { price: 100, peak: 112, limit: 49 }).find((x) => x.key === "bust");
-  assert.equal(l.name, "0050 跌到幾元還不清信貸（現在 100 元）");
-  assert.match(l.text, /^0050 跌到 \d+ 元，賣光股票和現金也不夠還信貸，標準是 49 元以下$/);
-  assert.match(read("views/MoneyView.vue"), /<th>你的<\/th><th>標準<\/th>/);
+  assert.equal(l.name, "0050 跌到多少還不清信貸（收盤價 100 元）");
+  assert.match(l.text, /^0050 跌到 \d+ 元時，股票全部賣掉加上現金也還不清信貸，標準是 49 元以下$/);
+  assert.match(read("views/MoneyView.vue"), /<th>目前<\/th><th>標準<\/th>/);
 });
 
 test("手機放不下時先丟市場那兩份，持股要留著；「先顯示上次的數字」只在這一頁真的有的時候說", async () => {
@@ -90,10 +93,11 @@ test("手機放不下時先丟市場那兩份，持股要留著；「先顯示�
 });
 
 test("畫面釘住的幾件：美股不寫扣費後、程式出錯有再試一次、SayBox 不叫試算", () => {
-  for (const f of ["views/HoldingsView.vue", "components/holdings/StockPanel.vue"]) assert.match(read(f), /us \? "賺賠" : "扣費用後賺賠"/, f);
+  for (const f of ["views/HoldingsView.vue", "components/holdings/StockPanel.vue"]) { assert.match(read(f), /未實現損益<\//, f); assert.doesNotMatch(read(f).match(/<[^<>]*>未實現損益<[\s\S]*?\n/)[0], /扣/, f); }
+  assert.match(read("views/HoldingsView.vue"), /market\.us \? "損益以美元計算，不含匯差，未扣除賣出手續費。" : `損益已扣除賣出手續費/);
   const app = read("App.vue");
   assert.match(app, /onErrorCaptured\(/);
-  assert.match(app, /這一頁出錯了　<NButton size="small" @click="again">再試一次/);
+  assert.match(app, /頁面發生錯誤　<NButton size="small" @click="again">再試一次/);
   assert.match(app, /live\.waking && savedText/);
   assert.doesNotMatch(read("components/SayBox.vue"), /試算/);
   assert.match(read("components/UsToday.vue"), /us_holidays, Date\.now\(\)\)/);

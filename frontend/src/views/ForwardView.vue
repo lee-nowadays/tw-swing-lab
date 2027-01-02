@@ -3,11 +3,11 @@
   <MeTabs />
   <section id="forward">
   <Loading v-if="loading" />
-  <div v-else-if="error" class="card error">讀不到模擬實驗：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
+  <div v-else-if="error" class="card error">模擬實驗載入失敗：{{ error }} <NButton size="small" @click="load(true)">再試一次</NButton></div>
   <template v-else-if="page">
-    <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：檢查結果還沒產生，下面先列期限和還剩幾個交易日。</p>
+    <p v-if="page.placeholder" class="stale-line">{{ page.startText }}：還沒有檢查結果，下面列出期限和剩下幾個交易日。</p>
 
-    <h2>三個模擬實驗</h2>
+    <h2>模擬實驗</h2>
     <div class="card list">
       <div v-for="x in page.experiments" :key="x.id" class="item">
         <div class="line1">
@@ -23,7 +23,7 @@
       </div>
     </div>
 
-    <h2>網站每天照算的兩條規則（不是你的真錢）</h2>
+    <h2>每日計算的策略（模擬）</h2>
     <div class="card list">
       <div v-for="r in page.rules" :key="r.id" class="item">
         <div class="line1">
@@ -37,8 +37,8 @@
     </div>
 
     <details class="card">
-      <summary>每條檢查在看什麼</summary>
-      <p class="muted">新規則先模擬跑幾個月，期滿看賺的有沒有到比較對象的一半、有沒有跌太深；過了才會談要不要用真錢，沒過就收掉。{{ page.disclosure }}</p>
+      <summary>檢查項目說明</summary>
+      <p class="muted">新策略先模擬幾個月，期滿檢查報酬率有沒有到比較基準的一半、最大跌幅會不會太大；通過後才討論要不要用真的錢，沒通過就移除。{{ page.disclosure }}</p>
       <dl class="checks">
         <template v-for="c in page.checks" :key="c.key">
           <dt>{{ c.title }}</dt>
@@ -51,9 +51,9 @@
         <p v-for="x in page.experiments" :key="x.id" class="plain pre">{{ x.plain }}</p>
       </template>
     </details>
-    <Terms :keys="['前瞻檢查', '回測', '模擬實驗', '模擬帳戶', '獲利因子', '基準']" />
+    <Terms :keys="['回測', '模擬實驗', '模擬帳戶', '獲利因子', '最大跌幅', '基準']" />
   </template>
-  <div v-else class="card">模擬實驗還沒有資料</div>
+  <div v-else class="card">模擬實驗尚無資料</div>
   </section>
 </template>
 

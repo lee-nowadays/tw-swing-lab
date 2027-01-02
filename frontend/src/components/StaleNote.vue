@@ -7,7 +7,7 @@
 import { computed, onMounted, ref } from "vue";
 import { getFreshness, staleLine } from "../freshness.js";
 
-const props = defineProps({ date: { type: String, default: "" }, what: { type: String, default: "這頁的資料" } });
+const props = defineProps({ date: { type: String, default: "" }, what: { type: String, default: "本頁資料" } });
 const f = ref(null);
 onMounted(() => getFreshness().then((x) => (f.value = x)).catch(() => {}));
 const text = computed(() => staleLine(props.date, f.value?.expected, props.what));

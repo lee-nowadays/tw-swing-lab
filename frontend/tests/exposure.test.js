@@ -33,6 +33,6 @@ test("ETF 不列外資、投信連賣；長條照真的百分比；美股不寫�
   const v = readFileSync(new URL("../src/views/ExposureView.vue", import.meta.url), "utf-8"), us = readFileSync(new URL("../src/components/UsExposure.vue", import.meta.url), "utf-8");
   for (const k of ["fs", "ts"]) assert.match(v, new RegExp(`!isEtf\\(x\\) && x\\.${k} <= -`));
   assert.match(v, /width: `\$\{Math\.min\(100, x\.share \* 100\)\}%`/);
-  assert.ok(!us.includes("讀不到 ETF"));
+  assert.doesNotMatch(us, /讀不到 ETF|載入失敗.*ETF|ETF.*載入失敗/);
   assert.match(v, /history\.replaceState\(\{ \.\.\.history\.state, thru: v \}, ""\)/);
 });

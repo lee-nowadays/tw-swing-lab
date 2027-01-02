@@ -30,7 +30,7 @@ test("自選股：選股表裡沒有的那幾檔要列出來，順序照自選",
   for (const v of ["ScreenView", "StockView"]) assert.match(read(`views/${v}.vue`), /<WatchMissing /, v);
 });
 
-test("刪掉一組存檔失敗：還是停在原來那一組，再按一次不會刪到別組", async () => {
+test("刪掉一組儲存失敗：還是停在原來那一組，再按一次不會刪到別組", async () => {
   const start = () => [{ name: "甲", ids: ["2330"] }, { name: "乙", ids: ["0050"] }, { name: "丙", ids: [] }];
   let server = start(), bad = false, onPut = () => {};
   const store = {};

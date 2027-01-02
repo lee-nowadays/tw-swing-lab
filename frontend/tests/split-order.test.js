@@ -23,8 +23,8 @@ for (const c of CASES) test(`分割的先後：${c.name}`, () => {
 test("分割還沒登記：那天起的賣出先擋，之前的可以", () => {
   const due = { ...h, shares: 300, cost: 100, split: { date: "2026-06-15", up: 4, shares: 1200 } };
   const sell = (date, x = due) => after({ h: x, entries: [] }, { kind: "sell", shares: 100, price: 30, date }, opt);
-  assert.throws(() => sell("2026-06-15"), /先記「分割」，再記賣出/);
-  assert.throws(() => sell("2026-06-20", { ...due, split: { ...due.split, up: null } }), /先「照券商改」/);
+  assert.throws(() => sell("2026-06-15"), /請先新增「股票分割」，再新增賣出/);
+  assert.throws(() => sell("2026-06-20", { ...due, split: { ...due.split, up: null } }), /請先新增「調整股數、均價」/);
   assert.equal(sell("2026-06-14").h.shares, 200);
-  assert.equal(scaledText(["2026-06-15"]), "2026/06/15 的分割也照著重算了");
+  assert.equal(scaledText(["2026-06-15"]), "2026/06/15 的股票分割股數已一起重算");
 });

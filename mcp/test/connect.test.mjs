@@ -25,7 +25,7 @@ describe("連接器", { skip: ready ? false : "mcp/ 沒有 npm install" }, () =>
     await boot();
     const words = [...Array.from({ length: 29 }, (_, i) => `wrong${i}`), "alpha-old"];
     assert.deepEqual(count(await Promise.all(words.map((p) => w.tryLogin(p, "198.51.100.9")))), { 401: 8, 429: 22 });
-    assert.match(await (await w.f("/authorize", w.form({ decision: "approve", password: "x", handle: "x" }, { "cf-connecting-ip": "198.51.100.9" }))).text(), /換個網路/);
+    assert.match(await (await w.f("/authorize", w.form({ decision: "approve", password: "x", handle: "x" }, { "cf-connecting-ip": "198.51.100.9" }))).text(), /更換網路/);
     assert.equal((await w.connect("alpha-old", "203.0.113.1")).status, 302);
   });
 
@@ -72,7 +72,7 @@ describe("連接器", { skip: ready ? false : "mcp/ 沒有 npm install" }, () =>
     for (const k of (await kv.list({ prefix: "transaction:" })).keys) await kv.delete(k.name);
     const again = await p.send(p, "alpha-old", ["holdings", "money"]);
     assert.equal(again.status, 400);
-    assert.match(again.html, /過期或用過了，已經換一張新的/);
+    assert.match(again.html, /已過期或已經用過，已換成新的/);
     assert.equal(again.html.match(/ checked>/g).length, 2);
     assert.notEqual(again.handle, p.handle);
     const ok = await p.send(again, "alpha-old", ["holdings", "money"]);

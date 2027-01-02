@@ -34,17 +34,17 @@ export function said(id) {
   Object.assign(talk, { text: "", error: "", again: "", id: null, of: "" });
 }
 
-const LABEL = { shares: "股數", avg_cost: "均價", dividends: "累計配息", amount: "金額", left: "剩餘本金", rate: "年利率 %", monthly: "月付金", end: "到期", stop: "停損價", watch: "在這一組" };
-const say = (v) => (v == null ? "沒填" : typeof v === "number" ? v.toLocaleString("zh-TW", { maximumFractionDigits: 4 }) : String(v));
+const LABEL = { shares: "股數", avg_cost: "均價", dividends: "累計現金股利", amount: "金額", left: "貸款餘額", rate: "利率 %", monthly: "月付金", end: "到期日", stop: "停損價", watch: "自選股" };
+const say = (v) => (v == null ? "未填" : typeof v === "number" ? v.toLocaleString("zh-TW", { maximumFractionDigits: 4 }) : String(v));
 
 // 一項 → 一行一個數字：{ label, from, to, same }。新的一家 from 是「沒有」，拿掉的 to 是「拿掉」
 export function changeLines({ before, after, realized }) {
   const keys = Object.keys(LABEL).filter((k) => (k in (before ?? {}) || k in (after ?? {})) && !(k === "avg_cost" && after?.shares === 0)); // 全賣掉就沒有均價了
-  const none = (k, v) => (k === "stop" && v == null ? "沒設" : say(v));
+  const none = (k, v) => (k === "stop" && v == null ? "未設定" : say(v));
   const rows = keys.map((k) => {
-    const from = before ? none(k, before[k]) : "沒有", to = after ? none(k, after[k]) : "拿掉";
+    const from = before ? none(k, before[k]) : "無", to = after ? none(k, after[k]) : "刪除";
     return { label: LABEL[k], from, to, same: from === to };
   });
-  if (realized?.pnl != null) rows.push({ label: "這筆賺賠", from: "", to: `${realized.pnl > 0 ? "+" : ""}${say(realized.pnl)}`, same: false });
+  if (realized?.pnl != null) rows.push({ label: "已實現損益", from: "", to: `${realized.pnl > 0 ? "+" : ""}${say(realized.pnl)}`, same: false });
   return rows;
 }

@@ -36,7 +36,7 @@
     </div>
   </div>
   <NButton v-if="limit && sorted.length > shown.length" block secondary class="more" @click="n += limit">
-    再顯示 {{ Math.min(limit, sorted.length - shown.length) }} {{ unit }}（共 {{ sorted.length }} {{ unit }}）</NButton>
+    顯示更多 {{ Math.min(limit, sorted.length - shown.length) }} {{ unit }}（共 {{ sorted.length }} {{ unit }}）</NButton>
 </template>
 
 <script setup>

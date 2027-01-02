@@ -3,8 +3,9 @@ import { reactive } from "vue";
 
 // 說人話的錯誤：status＝HTTP 狀態（完全連不上是 0）；down＝整個後端連不上，不是這一個請求自己的問題
 function fail(text, status, down = false) { return Object.assign(new Error(text), { status, down }); }
-const NO_NET = "連不上網站";
-const NO_BACKEND = "網站沒回應，等一下再試";
+const NO_NET = "無法連線";
+const NO_BACKEND = "網站沒有回應，請稍後再試";
+const BAD_INPUT = "輸入內容有誤，請檢查後再試", HAN = /[\u4e00-\u9fff]/;
 
 // 持倉或賣出紀錄改好了（用講的寫進去也算）：資產頁的提醒要重讀（moneystore.js）
 const traded = [];
@@ -30,12 +31,12 @@ async function request(method, path, body, ms) {
     let msg = "";
     try {
       const d = (await resp.json()).detail;
-      // 422 時 detail 是一串欄位錯誤，挑出看得懂的那句
-      msg = Array.isArray(d) ? d.map((x) => `${(x.loc || []).at(-1) ?? ""} ${x.msg ?? ""}`.trim()).join("；") : String(d || "");
+      // 422 時 detail 是一串欄位錯誤：只留後端自己寫的中文，欄位名和英文不給使用者看
+      msg = Array.isArray(d) ? [...new Set(d.map((x) => String(x.msg ?? "").replace(/^Value error, /, "")).filter((x) => HAN.test(x)))].join("；") : String(d || "");
     } catch { /* 不是 JSON */ }
-    if (resp.status < 500) throw fail(msg || `出錯了（${resp.status}）`, resp.status);
+    if (resp.status < 500) throw fail(HAN.test(msg) ? msg : [400, 422].includes(resp.status) ? BAD_INPUT : `發生錯誤（${resp.status}）`, resp.status);
     // 5xx：後端自己寫的中文說明才照用，其他（502、Internal Server Error）看不懂
-    throw fail(/[\u4e00-\u9fff]/.test(msg) ? msg : NO_BACKEND, resp.status, resp.status >= 502);
+    throw fail(HAN.test(msg) ? msg : NO_BACKEND, resp.status, resp.status >= 502);
   }
   if (method !== "GET" && /^\/(holdings|trades|voice\/confirm)\b/.test(path)) traded.forEach((fn) => fn());
   let data;

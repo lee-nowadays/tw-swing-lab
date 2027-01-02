@@ -44,13 +44,13 @@ def test_tw_changes_only_on_light_or_rule_change():
     assert push.tw_changes(None, prev) == []
     assert push.tw_changes(prev, {"light": "yellow", "detail": {"etf_target": "0050"}}) == []
     lines = push.tw_changes(prev, {"light": "red", "detail": {"etf_target": "00631L"}})
-    assert lines == ["台股大盤從「普通」變成「轉弱」。", "台股 ETF 切換規則轉為積極狀態（規則的做法是抱 00631L）。"]
+    assert lines == ["台股大盤由「普通」轉為「偏弱」。", "ETF 轉換策略改為持有正2（00631L）。"]
     assert not any(w in "".join(lines) for w in ("買進", "賣出", "賣掉"))
 
 
 def test_us_changes():
     assert push.us_changes({"on": True, "detail": {"changed": False}}) == []
-    assert push.us_changes({"on": False, "detail": {"changed": True}}) == ["QQQ 200 日線規則轉為放現金狀態。"]
+    assert push.us_changes({"on": False, "detail": {"changed": True}}) == ["QQQ 200 日線策略改為持有現金。"]
 
 
 def test_notify_once_per_key_and_skips_without_subs(eng):
@@ -103,7 +103,7 @@ def test_guard_checks_database_not_run_status(eng, monkeypatch):
 
 
 def test_final_guard_says_what_is_missing(eng):
-    """行情有進來、只是後面有一部分沒跑完：推播不說「還沒進來」。"""
+    """行情有進來、只是後面有一部分沒跑完：推播不說「資料尚未更新」。"""
     from twswing.analysis.panel import MARKET_ID
     from twswing.web import guard
 
@@ -118,8 +118,8 @@ def test_final_guard_says_what_is_missing(eng):
                                 "close": 1.0, "volume": 1, "turnover": 1}])
     db.set_kv(eng, "last_run", {"date": "2026-12-29", "complete": False})
     r = guard.check(eng, "2026-12-29", final=True, sender=sender)
-    assert r["need"] and "還沒進來" in sent[0]["body"]
-    assert "已經進來" in sent[1]["body"] and "12/29" in sent[1]["body"]
+    assert r["need"] and "的台股資料尚未更新" in sent[0]["body"]
+    assert "台股收盤價已更新" in sent[1]["body"] and "尚未更新" not in sent[1]["body"] and "12/29" in sent[1]["body"]
 
 
 def test_late_guard_looks_at_the_night_before(eng, monkeypatch, capsys):

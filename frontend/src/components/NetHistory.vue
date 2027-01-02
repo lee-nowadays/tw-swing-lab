@@ -1,7 +1,7 @@
 <!-- 資產頁：淨資產的變化。每次打開網站記一筆當天的總數，不是每天都有；存錢進來、補登一筆也會變多，不等於投資賺的。兩天以上才放這張 -->
 <template>
-  <section class="card" aria-label="淨資產的變化">
-    <div class="rowhead"><h2>淨資產的變化</h2><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起" : "所有紀錄" }}</button></div>
+  <section class="card" aria-label="淨資產走勢">
+    <div class="rowhead"><h2>淨資產走勢</h2><button v-if="days.length" type="button" class="link" :aria-expanded="open" @click="open = !open">{{ open ? "收起" : "歷史紀錄" }}</button></div>
     <template v-if="diff">
       <p><b class="num">{{ diff.head }}</b></p>
       <p v-if="diff.parts" class="num parts">{{ diff.parts }}</p>
@@ -11,8 +11,8 @@
     <p v-if="open && why" class="warn small">{{ why }}</p>
     <ul v-if="open" class="log">
       <li v-for="x in shown" :key="x.day"><span>{{ shortDay(x.day) }}</span><span class="num">{{ signless(netOf(x)) }}</span>
-        <button v-if="x.day !== today" type="button" class="link" :aria-label="`刪掉 ${shortDay(x.day)} 的紀錄`" @click="$emit('drop', x.day)">刪掉</button><span v-else class="muted small">今天</span></li>
-      <li v-if="days.length > shown.length"><button type="button" class="link" @click="more += 30">再看 30 筆</button></li>
+        <button v-if="x.day !== today" type="button" class="link" :aria-label="`刪除 ${shortDay(x.day)} 的紀錄`" @click="$emit('drop', x.day)">刪除</button><span v-else class="muted small">今天</span></li>
+      <li v-if="days.length > shown.length"><button type="button" class="link" @click="more += 30">顯示更多</button></li>
     </ul>
   </section>
 </template>
@@ -38,7 +38,7 @@ const box = computed(() => {
 });
 const tick = (v) => (v === 0 ? "0" : `${(v / 1e4).toLocaleString("zh-TW", { maximumFractionDigits: 2 })} 萬`.replace("-", "−"));
 const signless = (v) => (v < 0 ? `−${moneyIn(-v)}` : moneyIn(v));
-const ratio = (i) => { const x = s.value.rows[i], net = x && netOf(x); return net > 0 ? `大盤跌 10% 少 ${tenth(x.exposure / net)}` : ""; };
+const ratio = (i) => { const x = s.value.rows[i], net = x && netOf(x); return net > 0 ? `大盤跌 10%，預估減少 ${tenth(x.exposure / net)}` : ""; };
 </script>
 
 <style scoped>

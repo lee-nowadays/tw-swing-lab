@@ -55,28 +55,28 @@ test("風險檢查：現金夠付幾個月、0050 跌到多少還不清信貸；
   assert.deepEqual(by({}), { months_min: "ok", bust: "ok" });
   assert.deepEqual(by({ exposure_max: 195, cash_min: 30, months_min: 26 }), { months_min: "ok", bust: "ok", exposure_max: "ok", cash_min: "ok" });
   const t = lines(w, { exposure_max: 120, cash_min: 40, months_min: 30 }, E).filter((l) => l.state === "over").map((l) => l.text);
-  assert.deepEqual(t, ["現金夠付 26 個月的信貸，低於你改的 30 個月", "實際曝險 195%，超過你改的 120%", "現金占總資產 36.1%，低於你改的 40%"]);
+  assert.deepEqual(t, ["現金只夠繳 26 個月信貸，低於自訂標準 30 個月", "曝險比例 195%，超過自訂上限 120%", "現金占總資產 36.1%，低於自訂下限 40%"]);
 });
 
-test("跌到多少還不清信貸：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就是", () => {
+test("跌到多少還不清信貸：算回去淨資產真的是 0；現金夠還就不會；已經不夠還就說現在就還不清", () => {
   const d = (left, cash = 100000) => ({ ...D, cash: cash ? [{ ...D.cash[0], amount: cash }] : [], loans: [{ ...D.loans[0], left }] }), h = H.slice(0, 2); // 股票 20 萬
   const one = (left, cash, hs = h, etf = E) => lines(wealth(hs, d(left, cash)), {}, etf).find((l) => l.key === "bust");
   const w = wealth(h, d(200000)), b = bust(w), p = Math.ceil(100 * (1 - b));
   assert.ok(Math.abs(crash(w, b).left) < 1);
   assert.deepEqual([one(200000).state, one(200000).nowText], ["over", `${p} 元`]);
-  assert.equal(one(200000).text, `0050 跌到 ${p} 元，賣光股票和現金也不夠還信貸，標準是 55 元以下`);
+  assert.equal(one(200000).text, `0050 跌到 ${p} 元時，股票全部賣掉加上現金也還不清信貸，標準是 55 元以下`);
   assert.match(gapText(w, one(200000), E), /^還差 NT\$/);
   assert.equal(one(200000 + crash(w, 0.45).left - 1).state, "ok"); // 補上差的錢就剛好到標準
   assert.equal(one(100000).nowText, "不會");
-  assert.deepEqual([one(300001).state, one(300001).nowText], ["over", "現在就是"]);
+  assert.deepEqual([one(300001).state, one(300001).nowText], ["over", "現在就還不清"]);
   // 只剩一點點淨資產：是「一跌就倒欠」，不是「現在就倒欠」（審查）
   assert.match(one(299000).nowText, /^\d+ 元$/);
   // 缺價、讀不到 0050：先不比；但現金就夠還清的，不用等股價（審查）
   assert.equal(one(200000, 100000, [h[0], { ...h[1], close: null }]).state, "wait");
-  assert.equal(one(200000, 100000, h, null).nowText, "讀不到 0050 的價格，先不算");
+  assert.equal(one(200000, 100000, h, null).nowText, "0050 股價載入失敗");
   assert.deepEqual(warnings({ holdings: h, data: d(200000), target: null }), []); // 舊後端沒有最高點：不多亮一個紅點
   assert.equal(one(90000, 100000, [h[0], { ...h[1], close: null }]).nowText, "不會");
-  assert.equal(one(50000, 0, []).nowText, "現在就是"); // 沒有股票也沒有現金
+  assert.equal(one(50000, 0, []).nowText, "現在就還不清"); // 沒有股票也沒有現金
 });
 
 test("再跌也不會改變「還不清的價格」：不會越跌越難看（審查：以前那種等於叫人低點賣）", () => {
@@ -93,26 +93,26 @@ test("正二加反向：淨資產跌了又漲，中間不夠還也要抓到；�
   assert.deepEqual(lines(wealth([], { ...D, cash: [], loans: [] }), {}, E), []);
 });
 
-test("薪水和每月花費：沒有薪水能撐幾個月、每月剩多少、照剩的存多久；美元照匯率", () => {
+test("每月收支：沒有薪水能撐幾個月、每月剩多少、照剩的存多久；美元照匯率", () => {
   const budget = { pay: 30000, costs: [{ name: "房租", ccy: "TWD", amount: 8000 }, { name: "訂閱", ccy: "USD", amount: 100 }] };
   const d = { ...D, cash: [D.cash[0]], loans: [{ ...D.loans[0], left: 200000, monthly: 9000 }], budget }, w = wealth(H, d); // 8,000＋3,000＋信貸 9,000＝2 萬
   assert.deepEqual([w.living, w.spend, w.spare, w.last], [11000, 20000, 10000, 5]);
   const row = (x, set = {}) => lines(wealth(H, x), set, E)[0], low = { ...d, cash: [{ ...D.cash[0], amount: 35000 }] };
-  assert.deepEqual([row(d).name, row(d).nowText, row(d).limit, row(d).state], ["沒有薪水，現金能撐幾個月", "5 個月", 3, "ok"]);
-  assert.equal(row(low).text, "沒有薪水的話，現金只撐 1.8 個月，標準是 3 個月");
-  assert.equal(gapText(wealth(H, low), row(low), E), "還差 NT$25,000，每月剩的全存起來，大約 3 個月");
+  assert.deepEqual([row(d).name, row(d).nowText, row(d).limit, row(d).state], ["現金夠付幾個月生活費和信貸", "5 個月", 3, "ok"]);
+  assert.equal(row(low).text, "現金只夠付 1.8 個月的生活費和信貸，低於標準 3 個月");
+  assert.equal(gapText(wealth(H, low), row(low), E), "還差 NT$25,000，照每月結餘大約要 3 個月");
   const poor = { ...low, budget: { ...budget, pay: 20000 } };
-  assert.equal(gapText(wealth(H, poor), row(poor), E), "還差 NT$25,000，可是現在每月沒有剩");
+  assert.equal(gapText(wealth(H, poor), row(poor), E), "還差 NT$25,000，但目前每月沒有結餘");
   assert.equal(gapText(wealth(H, { ...low, budget: { costs: budget.costs } }), row(low), E), "還差 NT$25,000"); // 沒填薪水就不估
   assert.equal(row(low, { months_min: 1 }).state, "ok");
   // 花費沒填：照舊只看信貸，不當成 0；美元讀不到匯率：先不比
-  assert.deepEqual([row({ ...low, budget: { pay: 1, costs: null } }).name, wealth(H, { ...low, budget: null }).spare], ["現金夠付幾個月信貸", null]);
-  assert.equal(row({ ...low, fx: null }).nowText, "讀不到美元匯率，先不算");
+  assert.deepEqual([row({ ...low, budget: { pay: 1, costs: null } }).name, wealth(H, { ...low, budget: null }).spare], ["現金夠繳幾個月信貸", null]);
+  assert.equal(row({ ...low, fx: null }).nowText, "美元匯率載入失敗");
   // 沒有信貸也看得到能撐幾個月；沒有信貸也沒有花費就不列
-  assert.equal(row({ ...low, loans: [] }).name, "沒有薪水，現金能撐幾個月");
+  assert.equal(row({ ...low, loans: [] }).name, "現金夠付幾個月生活費和信貸");
   assert.deepEqual(lines(wealth(H, { ...low, loans: [], budget: { pay: 1, costs: [] } }), {}, E), []);
   // 花費是空的或全是 0：當成沒填，還是用只看信貸的那條
-  for (const costs of [[], [{ name: "保險", ccy: "TWD", amount: 0 }]]) assert.equal(row({ ...low, budget: { pay: 1, costs } }).name, "現金夠付幾個月信貸");
+  for (const costs of [[], [{ name: "保險", ccy: "TWD", amount: 0 }]]) assert.equal(row({ ...low, budget: { pay: 1, costs } }).name, "現金夠繳幾個月信貸");
   // 信貸快還完：只算到還清為止
   const end = { ...low, cash: [{ ...low.cash[0], ccy: "TWD", amount: 65000 }], loans: [{ ...low.loans[0], left: 5000, monthly: 18000 }], budget: { pay: 1, costs: [{ name: "a", ccy: "TWD", amount: 20000 }] } };
   assert.deepEqual([wealth(H, end).last, row(end).state], [3, "ok"]);
@@ -124,10 +124,10 @@ test("還沒填、讀不到匯率、沒填月付：不比，也說缺什麼", ()
   assert.deepEqual(st({ cash: null, loans: null }), ["wait", "wait"]);
   assert.deepEqual(st({ loans: null }), ["wait", "wait"]);
   assert.deepEqual(st({ fx: null }), ["wait", "wait"]);
-  assert.match(missingText(wealth(H, { ...D, fx: null })), /讀不到美元匯率/);
+  assert.match(missingText(wealth(H, { ...D, fx: null })), /美元匯率載入失敗/);
   assert.deepEqual(st({ loans: [] }), []);
   assert.equal(st({ loans: [{ ...D.loans[0], left: 200000, monthly: null }] })[0], "wait");
-  assert.match(missingText(wealth([{ stock_id: "1199", market: "tw", shares: 1, close: null }], D)), /1199 還沒有收盤價/);
+  assert.match(missingText(wealth([{ stock_id: "1199", market: "tw", shares: 1, close: null }], D)), /1199 尚無收盤價/);
 });
 
 test("負債比資產多：有設上限就提醒，不會除出怪數字", () => {
@@ -136,7 +136,7 @@ test("負債比資產多：有設上限就提醒，不會除出怪數字", () =>
   assert.deepEqual(lines(w, { exposure_max: 500 }, E).slice(1).map((l) => l.state), ["over", "over"]);
 });
 
-test("跟 ETF 切換規則比：只講事實；兩檔都有時不說一致；剛換的那天說日期", () => {
+test("跟 ETF 轉換策略比：只講事實；兩檔都有時不說一致；剛換的那天說日期", () => {
   const [a, b] = H, day = "2026-01-05", st = (h, t) => ruleMatch(h, t).state;
   assert.deepEqual([st([a, b], "0050"), st([a], "0050"), st([a], "00631L"), st([b], "00631L"), st([a, b], "00631L"), st([], "0050"), st([a], null)],
     ["off", "ok", "off", "ok", "both", "na", "wait"]);
@@ -144,16 +144,16 @@ test("跟 ETF 切換規則比：只講事實；兩檔都有時不說一致；剛
   const all = warnings({ holdings: H, data: { ...D, lines: { exposure_max: 100 } }, target: "0050", date: day });
   assert.deepEqual(all.map((x) => x.key), ["line-exposure_max", "rule-off"]);
   assert.equal(all[1].to, undefined); // 點過去的持倉頁沒有一個字講這件事，所以不做成連結
-  assert.equal(all[1].text, "加權指數跌破 200 日線 2% 以上，ETF 切換規則現在只抱 0050，你還有 00631L");
-  assert.match(warnings({ holdings: H, data: null, target: "0050", date: day, flip: true })[0].text, /加權指數 (2026\/)?1\/5 跌破 200 日線 2% 以上，ETF 切換規則改成只抱 0050/);
-  assert.doesNotMatch(JSON.stringify(all), /買|賣|換成|應該|建議/);
+  assert.equal(all[1].text, "加權指數跌破 200 日線 2% 以上，ETF 轉換策略目前持有 0050，你還持有正2（00631L）");
+  assert.match(warnings({ holdings: H, data: null, target: "0050", date: day, flip: true })[0].text, /加權指數 (2026\/)?1\/5 跌破 200 日線 2% 以上，ETF 轉換策略改為持有 0050/);
+  assert.doesNotMatch(JSON.stringify(all), /買|賣|換成|轉換為|應該|建議/);
   assert.deepEqual(warnings({ holdings: H, data: null, target: "00631L" }), []); // 金額讀不到：只比規則
 });
 
 test("有股票沒算進去：不能說有到標準，要說這次沒算（審查：以前變成假的安全）", () => {
   const h = [H[0], { ...H[1], close: null }], d = { ...D, lines: {}, cash: [D.cash[0]], loans: [{ ...D.loans[0], left: 200000 }] };
   assert.deepEqual(lines(wealth(h, d), {}, E).map((l) => l.state), ["ok", "wait"]);
-  assert.equal(warnings({ holdings: h, data: d, target: "0050", etf: E })[0].text, "風險檢查有 1 項這次沒算：00631L 還沒有收盤價，先不算");
+  assert.equal(warnings({ holdings: h, data: d, target: "0050", etf: E })[0].text, "風險檢查有 1 項無法計算：00631L 尚無收盤價");
   assert.deepEqual(lines(wealth([H[0], { ...H[1], split: { up: 22 } }], d), {}, E).map((l) => l.state), ["ok", "wait"]);
 });
 
@@ -172,10 +172,10 @@ test("現金夠把信貸全部還清：不用比幾個月", () => {
 
 test("金額是舊的：超過一個月，或之後又記過買賣", () => {
   assert.equal(staleText(D, "2026-02-05"), "");
-  assert.match(staleText(D, "2026-02-06"), /有現金還是 (2026\/)?1\/5 填的；有信貸還是 (2026\/)?1\/5 填的，之後還掉的沒扣/);
+  assert.match(staleText(D, "2026-02-06"), /部分現金餘額是 (2026\/)?1\/5 填的，請更新；部分貸款餘額是 (2026\/)?1\/5 填的，還沒扣掉之後的還款，請更新/);
   const ask = (stocks) => ({ ...D, lines: {}, unsettled: { day: "2026-01-05", stocks, upto: "x" } });
-  assert.match(askText(ask(["0050", "2330"])), /1\/5 記過 0050、2330 的買賣，現金跟著改了嗎？/);
-  assert.match(askText({ unsettled: { ...ask(["0050"]).unsettled, due: "2026-01-07" } }), /錢可能 1\/7 才扣或入帳/);
+  assert.match(askText(ask(["0050", "2330"])), /1\/5 有 0050、2330 的買賣紀錄，現金餘額更新了嗎？/);
+  assert.match(askText({ unsettled: { ...ask(["0050"]).unsettled, due: "2026-01-07" } }), /交割款可能 1\/7 才扣款或入帳/);
   assert.match(askText(ask(["1", "2", "3", "4"])), /1、2、3 等 4 檔/);
   assert.equal(askText({ ...D, unsettled: null }), "");
   assert.equal(warnings({ holdings: H, data: ask(["0050"]), target: "00631L" })[0].key, "cash-ask"); // 同一天記的也要問，排最前面
@@ -190,7 +190,7 @@ test("一樣的內容：順序、空白不算；大到沒意義的百分比不�
 
 test("欄位：像帳號的不收，年月、萬、舊資料", () => {
   assert.equal(bankProblem("國泰活存"), "");
-  assert.equal(bankProblem(" "), "要填");
+  assert.equal(bankProblem(" "), "必填");
   assert.match(bankProblem("國泰 0123-456"), /不要填帳號/);
   assert.match(bankProblem("０１２３４５６"), /不要填帳號/);
   assert.deepEqual(["2029/5", "202905", "118/5", "11805", "29/5", "2029年5月", "", "abc", "2029/13"].map(parseMonth), ["2029-05", "2029-05", "2029-05", "2029-05", "2029-05", "2029-05", null, "", ""]);
@@ -207,7 +207,7 @@ test("金額不留在手機：網址帶 t（sw.js 不存），也不進 localSto
 
 test("讀不到現金和信貸時，不能說今天沒有提醒", async () => {
   const { todayTodo } = await import("../src/site.js");
-  assert.equal(todayTodo({ riskUnread: true }).headline, "讀不到現金和信貸，風險檢查這次沒算");
+  assert.equal(todayTodo({ riskUnread: true }).headline, "現金和信貸載入失敗，這次沒有風險檢查");
   assert.match(read("views/TodayView.vue"), /riskUnread: mineFailed\.value/);
   assert.match(read("todo.js"), /riskUnread:/);
 });
@@ -229,17 +229,17 @@ test("信貸照每月還款估：滿一個月算一次，沒利率、沒月付�
   assert.equal(loanGuess({ ...c, monthly: 500 }, "2026-05-01"), null); // 月付比利息少：越還越多，不估
 });
 
-test("淨資產的變化：缺資料、賣了股票現金沒改的那天不記", () => {
+test("淨資產走勢：缺資料、賣了股票現金沒改的那天不記", () => {
   const row = (h, d, today = "2026-01-06") => dayRow(wealth(h, d), d, today);
   assert.deepEqual(row(H, D).row, { tw: 200000, us: 30000, cash: 130000, debt: 60000, exposure: 390000 });
   assert.equal(netOf(row(H, D).row), wealth(H, D).net);
-  assert.match(row(H, { ...D, loans: null }).why, /都填了/);
+  assert.match(row(H, { ...D, loans: null }).why, /^填寫現金和信貸後才會開始記錄$/);
   assert.match(row(H, { ...D, fx: null }).why, /匯率/);
   assert.match(row([{ ...H[0], close: null }], D).why, /收盤價/);
-  assert.match(row(H, { ...D, unsettled: { day: on, stocks: ["0050"], upto: "x" } }).why, /還沒說現金改好了/); // 同一天也不記
+  assert.match(row(H, { ...D, unsettled: { day: on, stocks: ["0050"], upto: "x" } }).why, /請先確認現金餘額已更新$/); // 同一天也不記
 });
 
-test("淨資產的變化：沒記的日子留空，跟大約一個月前比，分得出是哪一塊", () => {
+test("淨資產走勢：沒記的日子留空，跟大約一個月前比，分得出是哪一塊", () => {
   const x = (day, tw, cash, debt) => ({ day, tw, us: 0, cash, debt, exposure: tw });
   const days = [x("2026-01-01", 100, 50, 80), x("2026-01-04", 120, 50, 80), x("2026-02-05", 130, 40, 70)];
   const s = series(days.slice(0, 2));
@@ -247,19 +247,19 @@ test("淨資產的變化：沒記的日子留空，跟大約一個月前比，�
   assert.deepEqual(s.v, [70, null, null, 90]);
   const c = changeText(days);
   assert.equal(c.net, 10);
-  assert.match(c.head, /1\/4 多 NT\$10$/);
-  assert.equal(c.parts, "股票 +NT$10、現金 −NT$10、信貸少了 NT$10");
+  assert.match(c.head, /比 1\/4 增加 NT\$10$/);
+  assert.equal(c.parts, "股票 +NT$10、現金 −NT$10、信貸 −NT$10");
   assert.equal(changeText(days.slice(0, 1)), null);
-  assert.match(changeText(days.slice(0, 2)).head, /1\/1 多 NT\$20/);
-  assert.match(changeText(days, "2026-02-09").head, /^2\/5 比 1\/4 多/);
+  assert.match(changeText(days.slice(0, 2)).head, /比 1\/1 增加 NT\$20/);
+  assert.match(changeText(days, "2026-02-09").head, /^2\/5 比 1\/4 增加/);
   assert.deepEqual(series([]).v, []);
 });
 
 test("風險檢查：沒算生活費、不會倒欠不等於不痛、更深的年份都有寫；不叫人買賣", () => {
   assert.equal(MONTHS, 6);
-  const v = read("views/MoneyView.vue"), how = v.slice(v.indexOf("怎麼算的"), v.indexOf("改標準"));
-  for (const x of ["沒算生活費", "淨資產還是會少很多", "2008 年", "1990 年", "可能差 6、7 個百分點", "不是叫你買賣"]) assert.ok(how.includes(x), x);
-  assert.doesNotMatch(how, /建議|應該|該賣|該買|安全/);
+  const v = read("views/MoneyView.vue"), how = v.slice(v.indexOf("計算方式"), v.indexOf("改標準"));
+  for (const x of ["不含生活費", "淨資產還是會大幅減少", "2008 年", "1990 年", "可能有 6、7 個百分點的誤差", "非買賣建議"]) assert.ok(how.includes(x), x);
+  assert.doesNotMatch(how, /(?<!非買賣)建議|應該|該賣|該買|安全/);
   assert.equal(etfOf(null), null);
   assert.equal(etfOf({ core: { prices: { "0050": 100 } } }), null); // 舊後端沒有最高點
 });
@@ -268,7 +268,7 @@ test("風險檢查：沒算生活費、不會倒欠不等於不痛、更深的�
 test("還沒填現金和信貸的人，不每天提醒他來填；填了一半才說缺什麼", () => {
   const go = (d) => warnings({ holdings: [H[0]], data: { ...D, lines: {}, ...d }, target: "0050" }).map((x) => x.text);
   assert.deepEqual(go({ cash: null, loans: null }), []);
-  assert.match(go({ loans: null })[0], /風險檢查有 2 項這次沒算：先填信貸/);
+  assert.match(go({ loans: null })[0], /風險檢查有 2 項無法計算：請先填寫信貸/);
 });
 
 test("變化圖：畫面上是上次存的舊數字、後端還在睡時不記；同樣的數字不重送", async () => {
@@ -305,7 +305,7 @@ test("有信貸、規則轉積極：全部換正二會太早還不清才多說�
   const h = [H[0]], go = (loans, etf = E) => warnings({ holdings: h, data: { ...D, cash: [], lines: {}, loans }, target: "00631L", etf }).find((x) => x.key === "rule-off").text;
   const L = (left) => [{ ...D.loans[0], left }], w = wealth(h, { ...D, cash: [], loans: L(50000) });
   const p = Math.ceil(100 * (1 - bust(allTwice(w))));
-  assert.ok(p > 55 && go(L(50000)).endsWith(`。你有信貸，全部換的話 0050 跌到 ${p} 元就還不清信貸，標準是 55 元以下`));
+  assert.ok(p > 55 && go(L(50000)).endsWith(`。你有信貸，如果全部改成正2，0050 跌到 ${p} 元就會還不清信貸，標準是 55 元以下`));
   for (const t of [go([]), go(L(5000)), go(L(50000), null), go(L(200000))]) assert.doesNotMatch(t, /你有信貸/);
   assert.doesNotMatch(go(L(50000)), /建議|應該|該賣|該買/);
 });
@@ -313,13 +313,13 @@ test("有信貸、規則轉積極：全部換正二會太早還不清才多說�
 test("資產頁：你改過的寫你改的；0050 或正二不在風險檢查裡（使用者 12/29）", () => {
   const v = read("views/MoneyView.vue");
   assert.match(v, /<h2>風險檢查<\/h2>/);
-  assert.match(v, /l\.mine \? "（你改的）"/);
-  assert.doesNotMatch(v, /0050 或正二/);
+  assert.match(v, /l\.mine \? "（自訂）"/);
+  assert.doesNotMatch(v, /0050 或正[二2]/);
 });
 
 test("資產頁：信貸和台股、現金一樣是一格，不寫成一句「扣掉信貸」；分批的欄位名稱只寫一次（使用者 12/27）", () => {
   const v = read("views/MoneyView.vue"), html = v.slice(0, v.indexOf("<script setup>")).replace(/<!--[\s\S]*?-->/g, "");
-  assert.doesNotMatch(html, /扣掉信貸|填的</);
+  assert.doesNotMatch(html, /扣[掉除]信貸|填寫?的</);
   assert.match(v, /\["debt", "信貸", -x\.debt, x\.loansKnown\]/);
-  for (const t of ["剩餘", "月付金", "年利率", "到期"]) assert.equal(html.split(`<span>${t}</span>`).length, 2, t);
+  for (const t of ["餘額", "月付金", "利率", "到期日"]) assert.equal(html.split(`<span>${t}</span>`).length, 2, t);
 });

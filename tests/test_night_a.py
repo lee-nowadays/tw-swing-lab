@@ -179,12 +179,12 @@ def test_stop_with_buy_date_through_api(c, eng):
     miss = add(c, stock_id="2317", shares=100, cost=200, stop=150, bought_on="2020-01-02")
     rules = {r["holding_id"]: r["lines"] for r in api.holding_rules(eng)}
     assert set(rules) == {hit, miss}
-    assert "已碰到" in rules[hit][0] and "沒碰到" in rules[miss][0]
+    assert "已觸及" in rules[hit][0] and "未觸及" in rules[miss][0]
     assert not any("賣" in x for v in rules.values() for x in v)
     # 買進之後除息過：照使用者填的數字比，和持倉頁說的一樣（12/25 審查：以前今天頁會說沒碰到）
     db.upsert(eng, db.corporate_actions, [{"stock_id": "0056", "date": ds[30], "kind": "dividend", "before_price": 100.0, "after_price": 95.0}])
     line = {r["holding_id"]: r["lines"] for r in api.holding_rules(eng)}[hit][0]
-    assert line.startswith("你設的停損價 36：規則目前是已碰到")
+    assert line.startswith("停損價 36：已觸及")
     t = c.get("/api/today").json()  # 還沒算過燈號也讀得到
     assert {r["holding_id"] for r in t["holding_rules"]} == {hit, miss}
 
@@ -194,7 +194,7 @@ def test_today_detail_has_no_light_text(c, eng):
     detail = {"light_text": "今天不要買", "etf_target": "0050", "summary": "x", "taiex": 20000}
     db.upsert(eng, db.market_daily, [{"date": ds[-1], "light": "red", "score": 0.1, "exposure": 0.0, "detail": detail}])
     t = c.get("/api/today").json()
-    assert t["light_text"] == "大盤轉弱"
+    assert t["light_text"] == "大盤偏弱"
     assert t["detail"] == {k: v for k, v in detail.items() if k != "light_text"}
     assert "今天不要買" not in json.dumps(t, ensure_ascii=False)
 

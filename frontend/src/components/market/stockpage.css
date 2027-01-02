@@ -19,6 +19,7 @@
 .mline strong { font-size: var(--fs-h1); }
 .state { display: grid; gap: 10px; }
 .state p { margin: 0; line-height: 1.5; }
+.state .sline { margin-left: -1em; } /* 跟 style.css 的 .dots 一組 */
 .sline span { color: var(--muted); }
 .sline .bit { display: inline-block; }
 .summary > * { min-width: 0; }

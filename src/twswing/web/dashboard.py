@@ -685,12 +685,12 @@ def clean(x):
     return x
 
 
-PART_NAMES = {"screener": "選股表", "revenue": "月營收", "indices": "類股指數", "us": "美股", "chips": "籌碼"}
+PART_NAMES = {"screener": "選股資料", "revenue": "月營收", "indices": "類股指數", "us": "美股", "chips": "籌碼"}
 
 
 def part_errors(out: dict) -> list[str]:
     """哪幾塊沒算出來（其他部分照存）。要寫進更新結果，不然網站會默默留著舊的那一塊。"""
-    return [f"市場儀表板的{PART_NAMES.get(k[:-6], k[:-6])}沒算出來：{v}" for k, v in out.items() if k.endswith("_error")]
+    return [f"市場資料的{PART_NAMES.get(k[:-6], k[:-6])}更新失敗：{v}" for k, v in out.items() if k.endswith("_error")]
 
 
 def build_and_store(engine, day: str | None = None) -> dict:

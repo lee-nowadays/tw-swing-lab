@@ -7,13 +7,13 @@
   <main>
     <MarketBar />
     <!-- 後端在睡覺時先顯示這台裝置上次存的數字，醒來後自動換成最新的（使用者 12/23） -->
-    <p v-if="offline" class="waking warn" role="status">離線中，{{ savedText ? `現在看到的是 ${savedText} 的數字，` : "" }}不能改持股。</p>
-    <p v-else-if="live.waking && savedText" class="waking" role="status">先顯示上次的數字（{{ savedText }}），網站還在啟動，好了會自動更新。</p>
+    <p v-if="offline" class="waking warn" role="status">目前離線，{{ savedText ? `顯示 ${savedText} 的資料，` : "" }}無法修改持股。</p>
+    <p v-else-if="live.waking && savedText" class="waking" role="status">先顯示 {{ savedText }} 的資料，網站啟動中，完成後會自動更新。</p>
     <!-- 等完還是連不上：這行留著，不然舊數字看起來像最新的 -->
-    <p v-else-if="live.failed && savedText" class="waking warn" role="status">連不上網站，現在看到的是 {{ savedText }} 的數字。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
-    <p v-else-if="live.freshReady" class="waking" role="status">最新的數字到了。<button type="button" class="linkbtn" @click="useFresh">更新畫面</button></p>
+    <p v-else-if="live.failed && savedText" class="waking warn" role="status">無法連線，目前顯示 {{ savedText }} 的資料。<button type="button" class="linkbtn" @click="retryOld">再試一次</button></p>
+    <p v-else-if="live.freshReady" class="waking" role="status">已有最新資料。<button type="button" class="linkbtn" @click="useFresh">更新</button></p>
     <!-- 這一頁的程式出錯（多半是少一塊資料）：以前整頁空白，也沒有字 -->
-    <div v-if="broken" class="card error" role="alert">這一頁出錯了　<NButton size="small" @click="again">再試一次</NButton></div>
+    <div v-if="broken" class="card error" role="alert">頁面發生錯誤　<NButton size="small" @click="again">再試一次</NButton></div>
     <VoiceWaiting />
     <RouterView :key="freshKey" />
   </main>
@@ -111,7 +111,7 @@ onMounted(() => document.addEventListener("visibilitychange", () => {
 // 這一頁現在看到的是哪時的數字。別頁的、紅點在背景讀的不算：這一頁還在轉圈，就不能說「先顯示上次的數字」
 const savedText = computed(() => {
   const at = shownAt(route.path);
-  if (!(at > 1e12)) return at ? "上次" : ""; // 有存、但不知道哪時存的
+  if (!(at > 1e12)) return at ? "上次儲存" : ""; // 有存、但不知道哪時存的
   const d = new Date(at);
   return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 });

@@ -120,19 +120,19 @@ def test_holidays_known():
 
 def test_placeholder_has_three_experiments_and_deadlines():
     v = fw.forward_view(None, CFG, "2026-12-21", NO_HOL)
-    assert v["source"] == "placeholder" and v["start_text"] == "自動檢查還沒接上"
+    assert v["source"] == "placeholder" and v["start_text"] == "自動檢查尚未啟用"
     assert [x["id"] for x in v["experiments"]] == ["breakout", "core_satellite", "qld_vol"]
     by = {x["id"]: x for x in v["experiments"]}
     assert by["breakout"]["until"] == by["core_satellite"]["until"] == "2027-12-17" and by["qld_vol"]["until"] == "2027-06-17"
     for x in v["experiments"]:
         total = len(fw.trading_days(x["since"], x["until"], x["market"], NO_HOL))
         assert x["days_done"] == 1 and x["days_done"] + x["days_left"] == total  # 12/21 算已經過了
-        assert x["state_text"] == "自動檢查還沒接上" and x["needs_user"] is False
-        assert "自動檢查還沒接上" in x["plain"] and "網站資料暫停到 1 月" in x["plain"]
-    assert by["breakout"]["exact"] is False and "先照平日算" in by["breakout"]["plain"]  # 不知道 2027 台股假日
-    assert by["qld_vol"]["exact"] is True and "先照平日算" not in by["qld_vol"]["plain"]
+        assert x["state_text"] == "自動檢查尚未啟用" and x["needs_user"] is False
+        assert "自動檢查尚未啟用" in x["plain"] and "資料更新暫停到 1 月" in x["plain"]
+    assert by["breakout"]["exact"] is False and "先用平日計算" in by["breakout"]["plain"]  # 不知道 2027 台股假日
+    assert by["qld_vol"]["exact"] is True and "先用平日計算" not in by["qld_vol"]["plain"]
     assert [r["id"] for r in v["rules"]] == ["etf", "qqq_200ma"]
-    assert all("網站不對你的真錢做任何買賣建議" in r["text"] for r in v["rules"])
+    assert all("本網站不提供買賣建議" in r["text"] for r in v["rules"])
     assert v["needs_user"] == 0
 
 
@@ -143,13 +143,18 @@ def test_placeholder_progress_edges():
     after = fw.placeholder_row("breakout", win, "2028-01-10", NO_HOL)
     assert after["days_left"] == 0 and after["days_done"] == len(fw.trading_days("2026-12-18", "2027-12-17", "tw", NO_HOL))
     resumed = fw.placeholder_row("breakout", win, "2027-01-05", NO_HOL, paused=False)
-    assert "網站資料暫停" not in resumed["plain"] and "檢查結果還沒產生" in resumed["plain"]
+    assert "資料更新暫停" not in resumed["plain"] and "還沒有檢查結果" in resumed["plain"]
 
 
 def test_placeholder_has_no_performance_numbers():
     """不放任何回測或演練績效數字：整包沒有百分比、沒有年化、報酬率、跌幅數字。"""
     v = fw.forward_view(None, CFG, "2026-12-21", NO_HOL)
     text = "\n".join(_walk_strings(v))
+    # 這幾句是帳戶名字和檢查的標準，不是成績：整句拿掉以後，一個百分比、一個績效字都不能剩
+    for fixed in ("核心衛星（ETF 70%＋個股 30%）", "ETF 轉換策略 70%＋0050 30%", "ETF 轉換策略 70%，突破新高個股 30%", "核心衛星的個股 30% 也用這個策略",
+                  "年化報酬率要到比較基準的一半", "這次的表現不能落在最差的 10%", "最大跌幅太大"):
+        assert fixed in text, fixed
+        text = text.replace(fixed, "")
     assert "%" not in text and "％" not in text
     for bad in ("年化", "報酬率", "最大跌幅", "成五", "成九", "五成", "九成", "15～21", "約一半", "一半機會"):
         assert bad not in text, bad
@@ -160,7 +165,7 @@ def test_placeholder_has_no_performance_numbers():
 
 def test_paused_follows_notice():
     v = fw.forward_view(None, CFG, "2027-01-05", NO_HOL, paused=False)
-    assert all("網站資料暫停" not in x["plain"] for x in v["experiments"])
+    assert all("資料更新暫停" not in x["plain"] for x in v["experiments"])
 
 
 # ---------- 前瞻檢查頁：有 forward_status.json ----------
@@ -199,13 +204,13 @@ TRIG = {"state": "triggered", "triggers": [{"kind": "pf12", "date": "2027-02-26"
 
 @pytest.mark.parametrize("patch,state,text,needs", [
     ({}, "checking", "進行中", False),
-    ({"e10": TRIG}, "needs_user", "碰到退場條件，等你決定", True),
-    ({"e10": TRIG, "provisional": True, "provisional_trigger": True}, "maybe", "暫算碰到退場條件，週日再算一次", False),
+    ({"e10": TRIG}, "needs_user", "觸及退場條件，待你決定", True),
+    ({"e10": TRIG, "provisional": True, "provisional_trigger": True}, "maybe", "暫時觸及退場條件，週日重新計算", False),
     ({"e9": {"state": "pass", "final": True}}, "pass", "期滿，通過", True),
-    ({"e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050"]}}, "fail", "期滿，沒通過", True),
-    ({"e9": {"state": "fail", "final": True, "failed": ["C9"]}, "e10": TRIG}, "fail", "期滿，沒通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050"]}}, "fail", "期滿，未通過", True),
+    ({"e9": {"state": "fail", "final": True, "failed": ["C9"]}, "e10": TRIG}, "fail", "期滿，未通過", True),
     ({"e9": {"state": "undetermined", "final": True}}, "undetermined", "期滿，無法判定", True),
-    ({"e9": {"state": "undetermined", "final": False}}, "waiting_data", "期滿，等資料補齊", False),
+    ({"e9": {"state": "undetermined", "final": False}}, "waiting_data", "期滿，等資料齊全", False),
 ])
 def test_file_states(patch, state, text, needs):
     b = fw.experiment_from_file("breakout", {**ROW, **patch}, fw.experiment("breakout", CFG), "2027-03-01")
@@ -216,15 +221,15 @@ def test_file_lines_say_which_check():
     row = {**ROW, "e9": {"state": "fail", "final": True, "failed": ["C3", "C6:0050", "C9", "LINK:breakout"]}, "e10": TRIG,
            "proposed_status": "removed"}
     b = fw.experiment_from_file("core_satellite", row, None, "2027-12-20")
-    assert b["lines"] == ["2/26 最近 12 個月賺的不夠賠的", "年報酬不到一直抱 0050 的一半",
-                          "新高突破沒過，它也不算過", "規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）"]
+    assert b["lines"] == ["2/26 近 12 個月獲利比虧損少", "年化報酬率不到長期持有 0050 的一半",
+                          "突破新高未通過，這一項也不通過", "建議停止這個模擬實驗，請告訴 Claude 要不要停（不用買賣）"]
 
 
 def test_file_expired_waits_and_stale_is_said():
     late = fw.experiment_from_file("breakout", {**ROW, "data_through": "2027-12-17"}, None, "2027-12-18")
-    assert late["state_text"] == "期滿，等資料補齊"
+    assert late["state_text"] == "期滿，等資料齊全"
     old = fw.experiment_from_file("breakout", ROW, None, "2027-03-05", NO_HOL)
-    assert old["state_text"] == "停在 2/26，後面還沒算"
+    assert old["state_text"] == "資料還是 2/26 的，尚未更新"
     assert fw.experiment_from_file("breakout", ROW, None, "2027-03-03", NO_HOL)["state"] == "checking"
 
 
@@ -239,7 +244,7 @@ def test_states_from_real_status_rows():
     got = [fw.experiment_from_file("breakout", judge.status_row(v, e, meta), None, "2027-12-20")["state_text"] for v, e in (
         (judge.Verdict("pass", {}, (), True), ok), (judge.Verdict("fail", chk, ("沒過：C5",), True), ok),
         (judge.Verdict("undetermined", {}, ("缺",), True), ok), (judge.Verdict("undetermined", {}, ("缺",), False), ok), (None, hit))]
-    assert got == ["期滿，通過", "期滿，沒通過", "期滿，無法判定", "期滿，等資料補齊", "碰到退場條件，等你決定"]
+    assert got == ["期滿，通過", "期滿，未通過", "期滿，無法判定", "期滿，等資料齊全", "觸及退場條件，待你決定"]
 
 
 def test_live_rules_never_show_file_plain():
@@ -248,7 +253,7 @@ def test_live_rules_never_show_file_plain():
            "plain": "ETF 切換規則（你真的在照做的）在 12/31 碰到『落後 0050』條件：差距 21.0 個百分點。照規則建議退回模擬 6 個月，那份錢照規則出場狀態放 0050"}
     v = fw.forward_view([etf], CFG, "2027-01-05", NO_HOL)
     r = next(x for x in v["rules"] if x["id"] == "etf")
-    assert r["needs_user"] is True and r["state_text"] == "碰到退場條件，等你決定" and "plain" not in r
+    assert r["needs_user"] is True and r["state_text"] == "觸及退場條件，待你決定" and "plain" not in r
     assert "放 0050" not in json.dumps(v, ensure_ascii=False) and "21.0" not in json.dumps(v)
     assert v["needs_user"] == 1
 
@@ -271,12 +276,12 @@ def _clean(t):
 def test_us_rule_state_is_information_only():
     for on, dist, changed in ((True, 0.03, False), (False, -0.02, True), (True, 0.004, False), (None, None, False)):
         r = siteinfo.us_rule_state(on, dist, changed=changed)
-        assert r["note"] == "這是規則的狀態，不是對你真錢的建議。" and r["title"] == "QQQ 200 日線規則現在的狀態"
+        assert r["note"] == "這是策略狀態，不是投資建議。" and r["title"] == "QQQ 200 日線策略目前狀態"
         for bad in NO_ORDER_WORDS:
             assert bad not in r["line"], (bad, r["line"])
-    assert siteinfo.us_rule_state(True, 0.03)["line"] == "規則目前是持有狀態（QQQ 在 200 日線上 3.0%）。"
-    assert siteinfo.us_rule_state(False, -0.02, changed=True)["line"] == "規則今天剛轉成放現金狀態（QQQ 在 200 日線下 2.0%）。"
-    assert siteinfo.us_rule_state(True, 0.004)["line"] == "規則目前是持有狀態（QQQ 在 200 日線上 0.4%），在上下 1% 的緩衝內，規則先不換。"
+    assert siteinfo.us_rule_state(True, 0.03)["line"] == "策略目前持有 QQQ（QQQ 站上 200 日線，乖離率 +3.0%）。"
+    assert siteinfo.us_rule_state(False, -0.02, changed=True)["line"] == "策略今日轉為持有現金（QQQ 跌破 200 日線，乖離率 −2.0%）。"
+    assert siteinfo.us_rule_state(True, 0.004)["line"] == "策略目前持有 QQQ（QQQ 站上 200 日線，乖離率 +0.4%），在上下 1% 以內，維持原狀。"
 
 
 def test_qqq_family_and_stock_rule_lines_have_no_orders():
@@ -286,9 +291,10 @@ def test_qqq_family_and_stock_rule_lines_have_no_orders():
     for l in lines:
         for bad in ("買", "賣", "換成", "股數"):
             assert bad not in l, (bad, l)
-        assert "規則" in l
-    assert lines[1] == "QQQ 200 日線規則目前是放現金狀態（QQQ 在 200 日線下 2.0%），規則的做法是不抱 QQQ、放現金。"
-    assert "已碰到" in lines[-2] and "沒碰到" in lines[-4]
+    assert all(l.startswith("QQQ 200 日線策略目前") for l in lines[:6])
+    assert lines[1] == "QQQ 200 日線策略目前持有現金（QQQ 跌破 200 日線，乖離率 −2.0%）。"
+    assert lines[6:] == ["停損價 97：未觸及（收盤價 98，高於停損價）。", "收盤跌破 20 日線（98.50）。",
+                         "停損價 97：已觸及（收盤價 90，低於停損價）。", "收盤站上 50 日線（80.00）。"]
 
 
 def test_holding_rule_item_skips_real_money_etfs_and_has_no_action():
@@ -320,7 +326,7 @@ def test_us_strategy_status():
     exp = fw.experiment("qld_vol", CFG)
     qld = siteinfo.us_strategy_status("qld_vol", False, None, exp)
     assert qld["status"] == "paper" and qld["experiment"]["until"] == "2027-06-17"
-    assert "沒有含成本的模擬帳戶" in qld["note"] and "模擬帳戶每天照跑" not in qld["note"]
+    assert "沒有計入成本的模擬帳戶" in qld["note"] and "模擬帳戶每天照跑" not in qld["note"] and "模擬帳戶每日" not in qld["note"]
     assert siteinfo.us_strategy_status("tqqq_vol", False, "已移除", None)["status"] == "removed"
     assert siteinfo.us_strategy_status("spy_bh", False, None, None) == {"status": "benchmark"}
     body = API[API.index("def us_details("):]
@@ -370,10 +376,10 @@ P1218 = {
 def test_ledger_switch_texts():
     assert siteinfo.ledger_switch(None, None)["text"] == ""
     old = siteinfo.ledger_switch([], "2026-12-18")
-    assert old["switch_on"] is None and "舊程式開的" in old["text"] and "少算股利" in old["text"]
+    assert old["switch_on"] is None and "舊版程式計算" in old["text"] and "沒有算進股利" in old["text"]
     same = siteinfo.ledger_switch([{"from": "2027-01-05", "hash": "a"}], "2027-01-05")
-    assert same["switch_on"] is None and same["text"] == "從開始那天起就是修正後的算法和成本。"
+    assert same["switch_on"] is None and same["text"] == "從開始日起就用修正後的計算方式和成本。"
     sw = siteinfo.ledger_switch([{"from": "2027-01-05", "hash": "a"}, {"from": "2027-03-02", "hash": "b"}], "2026-12-18")
     assert sw["switch_on"] == "2027-01-05" and sw["changes"] == ["2027-03-02"]
-    assert sw["text"].startswith("1/5 起換成修正後的算法和成本；12/18 到 1/5 前那段是舊程式算的，少算股利。")
-    assert "3/2 換過設定" in sw["text"]
+    assert sw["text"].startswith("1/5 起用修正後的計算方式和成本；12/18 到 1/5 前用舊版程式計算，沒有算進股利。")
+    assert "3/2 改過設定" in sw["text"]

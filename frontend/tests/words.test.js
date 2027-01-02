@@ -38,7 +38,7 @@ export function words(text) {
 }
 
 test("看得懂畫面檔：灰字、標題、收起來的不算", () => {
-  const x = words('<template><h2>標題</h2><p class="muted small">這一句是多出來的說明 {{ a ? "還沒填現金" : b }}</p><p class="muted">12/24 收盤</p><details class="how"><summary>怎麼算的</summary><p class="muted">收起來的說明不算在裡面</p></details><div v-if="full.on && x"><h3>Claude 看的標題</h3></div><p class="muted">外面 <b>粗體的字也要算進來</b></p></template><script>');
+  const x = words('<template><h2>標題</h2><p class="muted small">這一句是多出來的說明 {{ a ? "還沒填現金" : b }}</p><p class="muted">12/24 收盤</p><details class="how"><summary>計算方式</summary><p class="muted">收起來的說明不算在裡面</p></details><div v-if="full.on && x"><h3>Claude 看的標題</h3></div><p class="muted">外面 <b>粗體的字也要算進來</b></p></template><script>');
   assert.deepEqual(x, { heads: ["標題"], gray: ["這一句是多出來的說明 還沒填現金", "外面 <b>粗體的字也要算進來".replace("<b>", "")] });
 });
 

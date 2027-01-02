@@ -10,9 +10,9 @@ const root = new URL("../../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf-8");
 
 test("前瞻檢查：後端沒給開始那句時不寫月份；期限到了還沒判定用醒目的顏色", () => {
-  assert.equal(forwardPage({ experiments: [] }).startText, "自動檢查還沒接上");
-  const x = experimentCard({ id: "qld_vol", state: "expired", state_text: "期限已到，還沒判定", needs_user: true });
-  assert.deepEqual([x.tone, x.needsUser, x.chip], ["warn", true, "期限已到，還沒判定"]);
+  assert.equal(forwardPage({ experiments: [] }).startText, "自動檢查尚未啟用");
+  const x = experimentCard({ id: "qld_vol", state: "expired", state_text: "期限已到，尚未判定", needs_user: true });
+  assert.deepEqual([x.tone, x.needsUser, x.chip], ["warn", true, "期限已到，尚未判定"]);
 });
 
 test("模擬實驗碰到條件或期限到了是 Claude 看的：不列進今天、不亮紅點（使用者 12/28）", () => {

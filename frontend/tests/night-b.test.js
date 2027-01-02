@@ -28,9 +28,9 @@ test("模擬帳戶：same_as 全空（規則轉成 00631L 那天）每一列照�
   // 一次補算的帳戶不顯示「舊程式算的，少算股利」（兩句互相打架）
   const ledger = { text: "12/16 起換成修正後的算法和成本；10/1 到 12/16 前那段是舊程式算的，少算股利。", changes: [] };
   const t = ledgerNoteOf({ backfill: { from: "2026-10-01", to: "2026-12-16" }, ledger });
-  assert.match(t, /^10\/1～12\/16 是一次補算的，用還原價（股利算在股價裡）/);
-  assert.doesNotMatch(t, /舊程式|少算股利/);
-  assert.match(ledgerNoteOf({ backfill: { from: "2026-10-01", to: "2026-12-16" }, ledger: { changes: ["2027-03-02"] } }), /3\/2 換過設定/);
+  assert.match(t, /^10\/1～12\/16 是事後補算，用還原股價計算（已含股利）/);
+  assert.doesNotMatch(t, /舊程式|舊版程式|少算股利|未計入股利|沒有算進股利/);
+  assert.match(ledgerNoteOf({ backfill: { from: "2026-10-01", to: "2026-12-16" }, ledger: { changes: ["2027-03-02"] } }), /3\/2 改過設定/);
   assert.equal(ledgerNoteOf({ ledger }), ledger.text);
   assert.equal(ledgerNoteOf(undefined), "");
 });
@@ -45,7 +45,7 @@ test("投入金額：共＋剩＝投入的錢", async () => {
 test("下單步驟：沒有「照網站新的卡片再下單」", async () => {
   const { buySteps } = await import("../src/orders.js");
   const t = buySteps({ id: "0050", shares: 1500, close: 95.8, etf: true, day: "下一個交易日" }).join("");
-  assert.match(t, /當天沒買到，單子會取消/);
+  assert.match(t, /當天沒成交，委託單會自動取消/);
   assert.doesNotMatch(t, /網站新的卡片|再下單/);
 });
 
@@ -60,13 +60,26 @@ test("分頁、導覽、打錯網址", () => {
 test("連不上：說人話；4xx 的說明照伺服器的", async () => {
   const { api } = await import("../src/api.js");
   const say = (p = "/x") => api.get(p).then(() => "", (e) => `${e.message}|${e.status}`);
-  assert.equal(await say(), "連不上網站|0");
-  answer = down; assert.equal(await say(), "網站沒回應，等一下再試|502");
-  answer = () => new Response("Internal Server Error", { status: 500 }); assert.equal(await say(), "網站沒回應，等一下再試|500");
+  assert.equal(await say(), "無法連線|0");
+  answer = down; assert.equal(await say(), "網站沒有回應，請稍後再試|502");
+  answer = () => new Response("Internal Server Error", { status: 500 }); assert.equal(await say(), "網站沒有回應，請稍後再試|500");
   answer = () => json({ detail: "這台裝置沒收到" }, { status: 502 }); assert.equal(await say(), "這台裝置沒收到|502");
-  answer = () => json({ detail: "找不到這檔股票的資料" }, { status: 404 }); assert.equal(await say(), "找不到這檔股票的資料|404");
-  answer = () => json({ detail: [{ loc: ["body", "shares"], msg: "太多" }] }, { status: 422 }); assert.equal(await say(), "shares 太多|422");
-  answer = () => new Response("", { status: 200 }); assert.equal(await say(), "網站沒回應，等一下再試|200");
+  answer = () => json({ detail: "查無此股票" }, { status: 404 }); assert.equal(await say(), "查無此股票|404");
+  answer = () => json({ detail: [{ loc: ["body", "shares"], msg: "太多" }] }, { status: 422 }); assert.equal(await say(), "太多|422");
+  answer = () => new Response("", { status: 200 }); assert.equal(await say(), "網站沒有回應，請稍後再試|200");
+});
+
+test("後端擋下來：只顯示中文，不出現欄位名、英文、Value error；沒有中文就說輸入內容有誤", async () => {
+  const { api } = await import("../src/api.js");
+  const say = (detail, status = 422) => { answer = () => json({ detail }, { status }); return api.put("/x", {}).then(() => "", (e) => `${e.message}|${e.status}`); };
+  const long = { loc: ["body", "lists", 0, "ids"], msg: "List should have at most 200 items after validation, not 201" };
+  const same = { loc: ["body", "lists"], msg: "Value error, 群組名稱不可重複" };
+  assert.equal(await say([long]), "輸入內容有誤，請檢查後再試|422");
+  assert.equal(await say("bad body", 400), "輸入內容有誤，請檢查後再試|400");
+  assert.equal(await say([same]), "群組名稱不可重複|422");
+  assert.equal(await say([same, long, same]), "群組名稱不可重複|422");
+  assert.equal(await say("查無此股票", 404), "查無此股票|404");
+  assert.equal(await say("Not Found", 404), "發生錯誤（404）|404"); // 不是他打錯：不說輸入有誤
 });
 
 test("連不上時先給上次的數字，提示留著；再試一次抓到了才通知重畫", async () => {
@@ -126,7 +139,7 @@ test("設定存失敗：重新整理後補送、只送這台改的；saveNow 說
   answer = (p, o) => (o.method === "PUT" ? down() : server(p, o));
   a.settings.capital = 777000;
   assert.equal(await a.saveNow(), false);
-  assert.deepEqual([a.settings.unsaved, a.settings.error], [true, "網站沒回應，等一下再試"]);
+  assert.deepEqual([a.settings.unsaved, a.settings.error], [true, "網站沒有回應，請稍後再試"]);
   // 別台這時改了折扣；這台重新整理（重新載入 settings.js）
   srv.fee_discount = 0.28;
   answer = server; calls = [];

@@ -41,8 +41,8 @@ export function ofStock(rows, close, discount = 0.6) {
 export function missingReason(h) {
   if (h.close != null) return "";
   return isUs(h.stock_id) || h.market === "us"
-    ? "還沒有收盤價：新加的美股要等下一次美股更新才有"
-    : h.name ? "還沒有收盤價" : "還沒有收盤價：資料庫找不到這個代號的價格，請確認代號";
+    ? "尚無收盤價：新增的美股將於下次美股更新後顯示"
+    : h.name ? "尚無收盤價" : "尚無收盤價：查無此代號的股價，請確認代號";
 }
 // 收盤碰到自己設的停損價：只寫碰到了，不寫賣（網站不對真錢做買賣建議）。
 // 分割還沒登記的（h.split，look.js）停損價還是分割前的，不能拿來比
@@ -100,13 +100,13 @@ export function inTwd(list, fx) {
 // 總額卡上，哪幾檔沒算進去、為什麼（checker 中-3：沒填均價的只算進市值，三個數字會湊不起來）
 export function gapsText(t, day = null) {
   const out = [];
-  if (t.missing.length) out.push(`${t.missing.join("、")} 沒有股價，沒算進去`);
-  if (t.noCost.length) out.push(`${t.noCost.join("、")} 沒填均價，賺賠沒算`);
+  if (t.missing.length) out.push(`${t.missing.join("、")} 無股價，未計入`);
+  if (t.noCost.length) out.push(`${t.noCost.join("、")} 未填均價，未計入損益`);
   for (const day of new Set((t.old || []).map((x) => x.day))) { // 同一天的寫在一起
-    out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 只有 ${shortDay(day)} 的收盤價`);
+    out.push(`${t.old.filter((x) => x.day === day).map((x) => x.id).join("、")} 收盤價為 ${shortDay(day)}`);
   }
-  if (day?.unknown.length) out.push(`${day.unknown.join("、")} 的 ${nearDay(day.day)} 賺賠還不知道，沒算`);
-  if (t.split?.length) out.push(`${t.split.join("、")} 的分割或減資還沒登記，市值和賺賠不準`);
+  if (day?.unknown.length) out.push(`${day.unknown.join("、")} 無 ${nearDay(day.day)} 當日損益，未計入`);
+  if (t.split?.length) out.push(`${t.split.join("、")} 的股票分割或減資尚未新增，市值和損益不正確`);
   return out.length ? `（${out.join("；")}）` : "";
 }
 
@@ -154,7 +154,7 @@ export function realizedTotal(trades) {
   const us = !known(false).length, list = known(us);
   if (!list.length) return null;
   const sum = list.reduce((a, t) => a + t.pnl, 0);
-  return { sum, text: `${sum >= 0 ? "賺" : "賠"} ${moneyIn(Math.abs(sum), us ? "US$" : "NT$")}`, note: us ? "美股" : "台股，已扣費用" };
+  return { sum, text: signedIn(sum, us ? "US$" : "NT$"), note: us ? "美股" : "台股，已扣除手續費、證交稅" };
 }
 
 // 押了多少大盤：槓桿 ETF（代號 00 開頭、L 結尾，例如 00631L）算 2 倍，反向 ETF（R 結尾）算 −1 倍，其他算 1 倍。
@@ -209,7 +209,7 @@ export function lookThrough(rows, lt) {
     } else {
       const x = m.get(r.id) || { id: r.id, name: r.name, value: 0, via: new Set() };
       x.value += v;
-      x.via.add("自己買的");
+      x.via.add("直接持有");
       m.set(r.id, x);
     }
   }

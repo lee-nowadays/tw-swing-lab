@@ -24,7 +24,7 @@ test("賣的剛好等於現在的股數：照券商改之前賣的，持股留�
 
 test("總額：均價不知道的只說賺賠沒算，不再有「舊均價估的」", () => {
   const t = H.totals([{ id: 1, stock_id: "2330", shares: 1500, cost: null, close: 120 }, { id: 2, stock_id: "0050", shares: 100, cost: 50, close: 60 }]).tw;
-  assert.equal(H.gapsText(t), "（2330 沒填均價，賺賠沒算）");
+  assert.equal(H.gapsText(t), "（2330 未填均價，未計入損益）");
   assert.equal(t.costAmt, 5000);
 });
 
@@ -35,7 +35,7 @@ test("賺賠不到一塊錢、本金一樣：不問；有變才問", async () =>
 });
 
 test("改本金的時候先說不要關掉；還沒存到網站上的，存好了那句就不見", () => {
-  assert.equal(F.TAKING, "正在改本金，先不要關掉…");
+  assert.equal(F.TAKING, "本金更新中，請勿關閉…");
   const done = read("components/holdings/RecordDone.vue"), view = read("views/HoldingsView.vue");
   assert.ok(done.indexOf("x.note = TAKING") < done.indexOf("await changeCapital("));
   assert.match(done, /d\.late && settings\.unsaved \? LATE : ""/);
@@ -60,7 +60,7 @@ test("面板：明細不會被壓扁；上一件事的回報不蓋在下一個�
   assert.match(css, /\.sheet \.logs \{[^}]*overflow: clip/);
   for (const f of ["function record(x)", "async function openStock(", "function openLog(x)"]) assert.match(view.slice(view.indexOf(f), view.indexOf(f) + 900), /hush\(\);/, f);
   const flow = read("components/holdings/RecordFlow.vue");
-  assert.ok(flow.indexOf("{{ flow.err }}") > 0 && flow.indexOf("{{ flow.err }}") < flow.indexOf("明細讀不到"));
+  assert.ok(flow.indexOf("{{ flow.err }}") > 0 && flow.indexOf("{{ flow.err }}") < flow.indexOf("交易紀錄載入失敗"));
   assert.match(read("components/holdings/EntryEdit.vue"), /book\.logs\[h\.id\]\?\.entries \|\| was/);
   assert.match(read("components/DateField.vue"), /if \(open\.value\) cal\.value\?\.focus\(/);
 });

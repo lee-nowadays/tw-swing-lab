@@ -51,7 +51,7 @@ async function page(request) {
     return resp;
   } catch {
     const cached = await caches.match("/", { cacheName: PAGES });
-    return cached || new Response("離線中，這台手機還沒存過網站，連上網路再開一次。", {
+    return cached || new Response("目前離線，這台裝置沒有暫存資料，請連上網路後重新開啟。", {
       status: 503, headers: { "content-type": "text/plain; charset=utf-8" },
     });
   }
@@ -85,7 +85,7 @@ async function api(request) {
       headers.set("x-offline", "1");
       return new Response(cached.body, { status: 200, headers });
     }
-    return new Response(JSON.stringify({ detail: "離線中，這份資料還沒存過" }), {
+    return new Response(JSON.stringify({ detail: "目前離線，這項資料沒有暫存" }), {
       status: 503, headers: { "content-type": "application/json" },
     });
   }

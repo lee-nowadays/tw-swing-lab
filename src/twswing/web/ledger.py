@@ -12,14 +12,14 @@
 from __future__ import annotations
 
 KINDS = {
-    "open": "開帳（原本登記的）",
+    "open": "原有持股",
     "buy": "買進",
-    "transfer_in": "轉入（從別家券商轉來）",
-    "cost_adjust": "調整成本",
-    "match": "對帳（股數和均價改成和券商一樣）",
-    "stock_dividend": "配股",
-    "split": "分割（多出來的股數）",
-    "cash_dividend": "配息（只記錄，不改成本）",
+    "transfer_in": "匯入（從其他券商匯入）",
+    "cost_adjust": "調整均價",
+    "match": "調整股數、均價",
+    "stock_dividend": "股票股利",
+    "split": "股票分割（增加的股數）",
+    "cash_dividend": "現金股利（不影響均價）",
     "sell": "賣出",
 }
 ADDS = {"open", "buy", "transfer_in", "stock_dividend", "split"}
@@ -50,24 +50,24 @@ def derive(entries: list[dict]) -> dict:
             shares += n
         elif kind == "sell":
             if n <= 0 or n > shares:
-                raise ValueError(f"賣出的股數要在 1 到 {shares} 之間")
+                raise ValueError(f"賣出股數要在 1 到 {shares} 之間")
             avg = total / shares if shares else 0
             total -= avg * n
             shares -= n
         elif kind == "cost_adjust":
             if price is None or float(price) < 0:
-                raise ValueError("調整成本要填每股成本")
+                raise ValueError("請輸入均價")
             if shares <= 0:
-                raise ValueError("還沒有股數，不能調整成本")
+                raise ValueError("沒有股數，無法調整均價")
             total, known = shares * float(price), True
         elif kind == "match":
             if n <= 0 or price is None or float(price) < 0:
-                raise ValueError("對帳要填股數和均價")
+                raise ValueError("請輸入股數和均價")
             shares, total, known = n, n * float(price), True
         elif kind == "cash_dividend":
             divs += float(e.get("amount") or 0)
         else:
-            raise ValueError(f"不認得的明細種類：{kind}")
+            raise ValueError(f"不支援的交易類型：{kind}")
         rows.append({**e, "after_shares": shares, "after_cost": (total / shares if shares and known else None)})
     cost = total / shares if shares and known else None
     return {"shares": shares, "total_cost": total if known else None, "cost": cost, "cost_known": known,

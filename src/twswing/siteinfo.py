@@ -25,7 +25,7 @@ NOTICE_PATH = ROOT / "config" / "site_notice.json"
 # 第 1 題沒有代答（T-decisions v2 A3）；網站上的白話句照「網站上要怎麼對使用者說」那一節
 Q1_UNANSWERED_TEXT = "這題管的是你的真錢，我們沒有替你答，等你回來。"
 # 規則狀態卡的固定附註（協調者裁定 12/21）
-RULE_NOT_ADVICE = "這是規則的狀態，不是對你真錢的建議。"
+RULE_NOT_ADVICE = "這是策略狀態，不是投資建議。"
 
 
 def load_json(path: Path | str | None) -> dict | None:
@@ -100,14 +100,14 @@ def _pct(x: float) -> str:
 def us_rule_state(on: bool | None, dist: float | None, band: float = 0.01, changed: bool = False) -> dict:
     """「QQQ 200 日線規則現在的狀態」資訊：只寫規則在什麼狀態，不寫買、賣、股數（取代 us_daily 存的舊摘要）。"""
     if on is None:
-        state, line = None, "規則目前的狀態讀不到。"
+        state, line = None, "策略狀態載入失敗。"
     else:
-        state = "持有" if on else "放現金"
-        where = "" if dist is None else f"（QQQ 在 200 日線{'上' if dist >= 0 else '下'} {_pct(dist)}）"
-        near = "，在上下 1% 的緩衝內，規則先不換" if dist is not None and abs(dist) < band else ""
-        when = "今天剛轉成" if changed else "目前是"
-        line = f"規則{when}{state}狀態{where}{near}。"
-    return {"title": "QQQ 200 日線規則現在的狀態", "state": state, "line": line, "note": RULE_NOT_ADVICE}
+        state = "持有" if on else "持有現金"
+        where = "" if dist is None else f"（QQQ {'站上' if dist >= 0 else '跌破'} 200 日線，乖離率 {'+' if dist >= 0 else '−'}{_pct(dist)}）"
+        near = "，在上下 1% 以內，維持原狀" if dist is not None and abs(dist) < band else ""
+        when = "今日轉為" if changed else "目前"
+        line = f"策略{when}{'持有 QQQ' if on else state}{where}{near}。"
+    return {"title": "QQQ 200 日線策略目前狀態", "state": state, "line": line, "note": RULE_NOT_ADVICE}
 
 
 def stock_rule_lines(close: float, stop: float | None = None,
@@ -118,12 +118,12 @@ def stock_rule_lines(close: float, stop: float | None = None,
     day = f"{int(as_of[5:7])}/{int(as_of[8:10])} " if as_of else ""
     if stop is not None:
         hit = close <= stop
-        where = "剛好在停損價" if close == stop else "在停損價之下" if hit else "還在停損價之上"
-        out.append(f"你設的停損價 {stop:g}：規則目前是{'已碰到' if hit else '沒碰到'}"
-                   f"（{day}收盤 {close:g} {where}）。")
+        where = "等於停損價" if close == stop else "低於停損價" if hit else "高於停損價"
+        out.append(f"停損價 {stop:g}：{'已觸及' if hit else '未觸及'}"
+                   f"（{day}收盤價 {close:g}，{where}）。")
     if ma_n and ma is not None:
         below = close < ma
-        out.append(f"{ma_n} 日線（{ma:,.2f}）：規則目前是{' ' if day else ''}{day}{'收盤跌破這條線' if below else '收盤還在線上'}。")
+        out.append(f"{day}收盤{'跌破' if below else '站上'} {ma_n} 日線（{ma:,.2f}）。")
     return out
 
 
@@ -131,12 +131,11 @@ def qqq_family_rule_line(sid: str, on: bool | None, dist: float | None) -> str:
     """QQQ／QLD／TQQQ 持股的規則狀態（看 QQQ 對 200 日線）；規則的做法只寫「拿／不拿」，不寫買賣。"""
     st = us_rule_state(on, dist)
     if st["state"] is None:
-        return f"QQQ 200 日線{st['line']}"
+        return st["line"]
     if sid == "QQQ":
-        do = "規則的做法是抱 QQQ" if on else "規則的做法是不抱 QQQ、放現金"
-        return f"QQQ 200 日線{st['line'][:-1]}，{do}。"
+        return f"QQQ 200 日線{st['line']}"
     why = "（QLD 波動度版是另一個模擬實驗）" if sid == "QLD" else "（TQQQ 波動度版已移除）" if sid == "TQQQ" else ""
-    return f"QQQ 200 日線{st['line'][:-1]}。這條規則抱的是 QQQ，不是 {sid}{why}。"
+    return f"QQQ 200 日線{st['line']}這個策略的標的是 QQQ，不是 {sid}{why}。"
 
 
 def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: list[str], close: float | None,
@@ -154,7 +153,7 @@ def holding_rule_item(holding_id: int, sid: str, name: str, market: str, lines: 
 # 研究中、還沒有結論的（還不是模擬實驗，沒有期限、沒有數字）：{id: {"market": "tw"／"us", "text": 一句話}}。
 # 美股輪動（u1）、營收加速（s4）都跑完了，結論是移除（archive/research-2026-12/results），現在沒有研究中的。
 RESEARCH: dict[str, dict] = {}
-QLD_NOTE = "目前只每天算規則的部位，沒有含成本的模擬帳戶；正式成績要用重放（照規則把每天重算一遍）算，看「前瞻檢查」。"
+QLD_NOTE = "目前只有每天計算策略持股，沒有計入成本的模擬帳戶；正式績效用逐日回推計算，請看「模擬實驗」頁。"
 
 
 def research_rows(market: str) -> list[dict]:
@@ -195,18 +194,18 @@ def ledger_switch(history: list | None, started_on: str | None) -> dict:
     if not started_on:
         return {"switch_on": None, "changes": [], "purged": [], "text": ""}
     purged = [{"on": h["from"], "n": len(h.get("dropped") or [])} for h in purges]
-    tail = "".join(f"{_md(p['on'])} 清掉 {p['n']} 張已移除型態的舊買單（沒有成交）。" for p in purged)
+    tail = "".join(f"{_md(p['on'])} 取消 {p['n']} 筆已移除型態的買進委託（沒有成交）。" for p in purged)
     if not fps:
         return {"switch_on": None, "changes": [], "purged": purged,
-                "text": "這個帳戶是舊程式開的：除權息那天沒有把股利算進來（少算股利）。修好的版本換上那天，這裡會標出日期。" + tail}
+                "text": "這個帳戶用舊版程式計算，除權息日沒有算進股利；換成修正版後，會標出更新日期。" + tail}
     first = fps[0]["from"]
     changes = [h["from"] for h in fps[1:]]
     if first > started_on:
-        text = f"{_md(first)} 起換成修正後的算法和成本；{_md(started_on)} 到 {_md(first)} 前那段是舊程式算的，少算股利。"
+        text = f"{_md(first)} 起用修正後的計算方式和成本；{_md(started_on)} 到 {_md(first)} 前用舊版程式計算，沒有算進股利。"
     else:
-        text = "從開始那天起就是修正後的算法和成本。"
+        text = "從開始日起就用修正後的計算方式和成本。"
     if changes:
-        text += f"之後在 {'、'.join(_md(d) for d in changes)} 換過設定（策略、成本或算法），數字從那天起照新的算。"
+        text += f"{'、'.join(_md(d) for d in changes)} 改過設定（策略、成本或計算方式），當天起用新設定計算。"
     return {"switch_on": first if first > started_on else None, "changes": changes, "purged": purged, "text": text + tail}
 
 
@@ -218,12 +217,12 @@ def etf_rule_state(target: str | None, data_date: str | None) -> dict:
     """「ETF 換檔規則現在的狀態」資訊卡：只寫規則在什麼狀態、規則的做法是拿哪一檔、資料日期，
     加「這是規則的狀態，不是對你真錢的建議」。不寫買、賣、換、股數、比例。"""
     if target == "00631L":
-        state, line = "積極", "規則目前是積極狀態（規則的做法是抱 00631L）。"
+        state, line = "積極", "策略目前是積極狀態（持有 00631L）。"
     elif target == "0050":
-        state, line = "保守", "規則目前是保守狀態（規則的做法是抱 0050）。"
+        state, line = "保守", "策略目前是保守狀態（持有 0050）。"
     else:
-        state, line = None, "規則目前的狀態讀不到。"
-    return {"title": "ETF 切換規則現在的狀態", "state": state, "line": line, "date": data_date,
+        state, line = None, "策略狀態載入失敗。"
+    return {"title": "ETF 轉換策略目前狀態", "state": state, "line": line, "date": data_date,
             "note": RULE_NOT_ADVICE}
 
 
@@ -238,10 +237,10 @@ def number_sources(bt: dict | None) -> dict:
     legacy = backtest_engine(bt) == "legacy"
     return {
         "backtest": {"engine": "legacy" if legacy else "fixed",
-                     "text": ("回測數字是用修正前的算法算的，重新驗證過才會更新。" if legacy
-                              else "回測數字是用修正後的算法算的。")},
-        "portfolios": {"text": "回測對照組合：每天照規則跑的對照，只供對照，不是實驗成績。"},
-        "paper": {"text": "模擬實驗的正式成績看前瞻檢查（自動檢查還沒接上，還沒有成績），這裡的帳戶只用來對帳。"},
+                     "text": ("回測數據採用修正前的計算方式，重新驗證後才會更新。" if legacy
+                              else "回測數據採用修正後的計算方式。")},
+        "portfolios": {"text": "回測對照組合：每天依策略計算，只供對照，不是模擬實驗的績效。"},
+        "paper": {"text": "模擬實驗的正式績效以「模擬實驗」頁為準（自動檢查尚未啟用，還沒有績效），這裡的帳戶只用來對帳。"},
     }
 
 
@@ -250,18 +249,18 @@ def number_sources(bt: dict | None) -> dict:
 DECISION_ORDER = ("a1", "a2", "a3", "b1", "b2", "b3", "b4", "b5", "b6", "c", "alert", "money")
 DECISION_TITLES = {
     "a1": "量化停損線", "a2": "停了錢放哪", "a3": "第 1 題（比例選好前要不要先買 00631L）",
-    "b1": "兩個新策略實驗延長", "b2": "GitHub 書籤", "b3": "股息修正版", "b4": "1 月下載歷史價格",
-    "b5": "不讀網站資料庫", "b6": "QQQ 有沒有照做", "c": "先顯示方案 B", "alert": "警戒線 25%", "money": "你的真錢",
+    "b1": "新策略模擬實驗延長", "b2": "GitHub 書籤", "b3": "股息修正版", "b4": "1 月下載歷史價格",
+    "b5": "未讀取網站資料庫", "b6": "QQQ 有沒有照做", "c": "先顯示方案 B", "alert": "警戒線 25%", "money": "你的真錢",
 }
 DECISION_LABELS = {
     "a1": "兩位代定，你回來可以改（你答了之後 10 個交易日內還能再改一次，之後每年 1 月改）",
     "a2": "兩位代定，你回來可以改（改成「轉去長期」要先修一個小程式問題）",
     "a3": "沒有代定",
-    "b1": "兩位代定；登記後期限不能改，但你隨時可以說「不考慮這兩個」",
+    "b1": "由 AI 審查代為決定；期限登記後不可變更，但可隨時取消這兩項實驗",
     "b2": "兩位代定，你回來可以改（想刪書籤說一聲）",
     "b3": "兩位代定，你回來可以改",
     "b4": "兩位代定，你回來可以改（不下載的話，6 月的判定會寫「無法判定」）",
-    "b5": "兩位代定，你回來可以改",
+    "b5": "由 AI 審查代為決定，可修改",
     "b6": "兩位代定（先照較嚴的方式算），你回來可以改",
     "c": "兩位代定，你回來可以改",
     "alert": "兩位代定，跟著停損線走，你改停損線它就跟著改",

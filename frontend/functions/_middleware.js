@@ -57,7 +57,7 @@ button{margin-top:12px;width:100%;padding:10px;font-size:16px;border:0;border-ra
 p{color:#ff7b72;font-size:14px;margin:10px 0 0}
 </style></head><body><form method="post" action="/login"><input type="hidden" name="next" value="${safeNext(next).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">
 <h1>台股每日買點</h1><input type="password" name="password" placeholder="密碼" autocomplete="current-password" autofocus required>
-<button type="submit">進入</button>${message ? `<p>${message}</p>` : ""}</form><script>${FORGET}</script></body></html>`;
+<button type="submit">登入</button>${message ? `<p>${message}</p>` : ""}</form><script>${FORGET}</script></body></html>`;
   return new Response(html, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
@@ -87,7 +87,7 @@ export async function onRequest({ request, env, next }) {
   if (PUBLIC.test(new URL(request.url).pathname)) return next();
 
   const password = env.SITE_PASSWORD;
-  if (!password) return page("網站還沒設定密碼（Cloudflare Pages 的 SITE_PASSWORD）。", 503);
+  if (!password) return page("網站尚未設定密碼（Cloudflare Pages 的 SITE_PASSWORD）。", 503);
 
   const url = new URL(request.url);
   const expected = await token(password);
@@ -102,7 +102,7 @@ export async function onRequest({ request, env, next }) {
   if (url.pathname === "/login" && request.method === "POST") {
     const ip = request.headers.get("cf-connecting-ip") || "?";
     const form = await request.formData();
-    if (tooMany(ip)) return page("錯太多次了，請 15 分鐘後再試，或換個網路。", 429);
+    if (tooMany(ip)) return page("密碼錯誤次數過多，請 15 分鐘後再試，或改用其他網路。", 429);
     noteFail(ip); // 每送出一次算一次，打對了就清掉
     const given = String(form.get("password") || "");
     if (same(await token(given), expected)) {
@@ -116,7 +116,7 @@ export async function onRequest({ request, env, next }) {
       });
     }
     await new Promise((r) => setTimeout(r, 1500)); // 拖慢亂猜
-    return page("密碼不對。", 401, form.get("next"));
+    return page("密碼錯誤。", 401, form.get("next"));
   }
 
   if (same(readCookie(request, COOKIE), expected)) {

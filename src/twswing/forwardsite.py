@@ -27,51 +27,51 @@ STATUS_PATH = ROOT / "results" / "forward_status.json"
 
 EXPERIMENT_IDS = ("breakout", "core_satellite", "qld_vol")
 RULE_IDS = ("etf", "qqq_200ma")
-START_TEXT = "自動檢查還沒接上"  # 不寫月份：什麼時候接上還沒定
-EXPIRED_TEXT = "期限已到，還沒判定"
-NOT_ADVICE = "網站不對你的真錢做任何買賣建議。"
+START_TEXT = "自動檢查尚未啟用"  # 不寫月份：什麼時候接上還沒定
+EXPIRED_TEXT = "期限已到，尚未判定"
+NOT_ADVICE = "本網站不提供買賣建議。"
 
-INTRO = ("前瞻檢查：規則在登記那天就寫死，之後每天照規則往前算，看它在「登記之後才發生的行情」裡表現怎樣。"
-         "和回測不一樣：回測是拿過去的資料算，事後可以一直挑；前瞻是規則先定好才開始算，沒辦法事後挑。"
-         "這頁只寫每條檢查在看什麼、還剩多久，不放回測或演練的績效數字。")
-DISCLOSURE = ("期滿「全部過」只代表可以開始談要不要用真錢，不是建議投入；"
-              "這套檢查本身也分不太出好壞（過的機會有多大，還沒算出來）。碰到條件時網站只標「碰到條件，等你決定」，你說好之前什麼都不改。")
+INTRO = ("模擬實驗：策略在開始那天固定，之後每天照策略計算，看它在之後的行情表現如何。"
+         "和回測不同：回測用歷史資料，可以事後調整；模擬實驗先固定策略再開始計算，不能事後調整。"
+         "這一頁只列檢查項目和剩下的期限，沒有回測或演練的績效數據。")
+DISCLOSURE = ("期滿全部通過，只代表可以開始討論要不要用真的錢，不是投資建議；"
+              "這個檢查的準確度有限（通過機率還沒算）。碰到條件時只標「觸及條件，待你決定」，你同意前不會做任何更改。")
 
-DISCLOSURE_FILE = ("期滿「通過」只代表可以開始談要不要用真錢，不是建議投入。碰到條件、沒通過、無法判定，網站都只標出來，你說好之前什麼都不改。"
-                   "台股平日的進度是用當天的收盤先暫算，每週日用完整資料重算一次，那次才算數。")
+DISCLOSURE_FILE = ("期滿通過，只代表可以開始討論要不要用真的錢，不是投資建議。觸及條件、未通過或無法判定時只標示結果，你同意前不會做任何更改。"
+                   "台股平日先用當天收盤價算暫時結果，以每週日用完整資料重新計算的為準。")
 
 # 每條檢查在看什麼（spec-v3 3.3、3.4、2.2 的白話版）；只寫規則，不寫回測或演練的數字
 CHECKS = (
-    {"key": "period", "title": "跑滿期限", "text": "每個交易日都要算到，跑到期限那天才判定；中途不會提早說「過了」。"},
-    {"key": "trades", "title": "交易次數夠不夠",
-     "text": "期滿時要有至少 30 筆從買進到全部賣掉的完整交易，太少就分不出是本事還是運氣。QLD 版只在兩種部位之間換，不看次數。"},
-    {"key": "price", "title": "模擬的成交價對不對",
-     "text": "模擬用的開盤價要和另一家資料來源的開盤價對得起來。對不起來就不過；找不到另一家資料才寫「無法判定」，原因是資料，不是策略。"
-             "這條只決定 QLD 版，另外兩個只列出來參考。"},
-    {"key": "pf", "title": "賺的比賠的多",
-     "text": "所有賺錢的交易加起來，要比賠錢的加起來多一成以上（這個比值叫獲利因子）。"},
-    {"key": "bench", "title": "跟一直抱著比",
-     "text": "同一段期間，每年平均報酬至少要有比較對象的一半：台股比一直抱 0050（加買個股的那個另外還要比「七成照 ETF 切換規則、三成一直抱 0050」），QLD 版比一直抱 QQQ。"},
-    {"key": "tail", "title": "沒有比回測裡最差的那一段還差",
-     "text": "拿回測裡同樣長度的每一段來排，前瞻這段不能比最差的那一成還差；扣掉比較對象之後再比一次，也一樣。"},
-    {"key": "exit", "title": "中途退場條件",
-     "text": "期中每天或每個月底看三條：從最高點跌太深、最近 12 個月賺的不夠賠的、連續落後比較對象太多。碰到任何一條就建議移除這個模擬實驗，等你決定，不影響真錢。"},
-    {"key": "live", "title": "談真錢前還要先做到的事",
-     "text": "就算期滿全部過，也要先讓網站的模擬帳戶每天準時自己跑滿一段時間、和重算的結果對得起來，才會開始談；QLD 版沒有網站模擬帳戶，要另外先跑。"},
+    {"key": "period", "title": "完成期限", "text": "每個交易日都要算到，期限到了才判定，不會提前判定通過。"},
+    {"key": "trades", "title": "交易次數",
+     "text": "期滿至少要完成 30 筆交易（從買進到全部賣出），次數太少看不出是不是運氣。QLD 版只在兩種持股之間轉換，不檢查次數。"},
+    {"key": "price", "title": "模擬成交價準確度",
+     "text": "模擬用的開盤價要和另一個資料來源一樣，不一樣就是未通過；沒有其他資料來源時標「無法判定」，原因是資料不足，和策略無關。"
+             "這一項只影響 QLD 版的判定，另外兩個實驗只供參考。"},
+    {"key": "pf", "title": "獲利因子",
+     "text": "獲利交易的總額要是虧損交易總額的 1.1 倍以上。"},
+    {"key": "bench", "title": "與長期持有比較",
+     "text": "同一期間的年化報酬率要到比較基準的一半：台股的基準是長期持有 0050（核心衛星還要和「ETF 轉換策略 70%＋0050 30%」比較），QLD 版的基準是長期持有 QQQ。"},
+    {"key": "tail", "title": "不低於回測最差區間",
+     "text": "和回測裡一樣長的每段期間比，這次的表現不能落在最差的 10%；扣掉比較基準後再比一次，標準一樣。"},
+    {"key": "exit", "title": "提前退場條件",
+     "text": "期間每天或每月底檢查三個條件：最大跌幅太大、近 12 個月獲利比虧損少、一直大幅落後比較基準。碰到其中一個就建議移除這個模擬實驗，等你決定，不影響你真的錢。"},
+    {"key": "live", "title": "用真的錢之前的條件",
+     "text": "就算期滿全部通過，模擬帳戶還要每天準時運作一段時間，而且和重新計算的結果一樣，才會開始討論；QLD 版沒有模擬帳戶，要另外建立。"},
 )
 
 # 每個實驗的白話補充（不含任何數字）
 EXTRA = {
-    "breakout": "核心加衛星的三成個股也是用它。",
-    "core_satellite": "七成照 ETF 切換規則、三成用新高突破的個股；新高突破沒過，它也不會過。",
-    "qld_vol": "美股沒有網站模擬帳戶，正式成績要用重放（照規則把每一天重算一遍）算。",
+    "breakout": "核心衛星的個股 30% 也用這個策略。",
+    "core_satellite": "ETF 轉換策略 70%，突破新高個股 30%；突破新高未通過的話，這一項也不通過。",
+    "qld_vol": "美股沒有模擬帳戶，正式績效用逐日回推計算。",
 }
 RULE_TEXT = {
-    "etf": "ETF 切換規則：每個月底看一次有沒有落後一直抱 0050 太多。",
-    "qqq_200ma": "QQQ 200 日線：只報告，不會變成正式事件。",
+    "etf": "ETF 轉換策略：每月底檢查有沒有大幅落後長期持有 0050。",
+    "qqq_200ma": "QQQ 200 日線策略：只供參考，不算正式事件。",
 }
-RULE_WAITING = {"etf": "第一次是 12/31，自動檢查接上後才算得出來。"}
-ETF_DECIDE = "要決定的是網站模擬裡這條規則要不要改，不是叫你買賣你的 0050／00631L；你說好之前什麼都不改。"
+RULE_WAITING = {"etf": "第一次檢查是 12/31，自動檢查啟用後才會計算。"}
+ETF_DECIDE = "要決定的是模擬的策略要不要調整，不是建議買賣你的 0050／00631L；你同意前不會做任何更改。"
 
 
 def _md(d: str) -> str:
@@ -155,12 +155,12 @@ def placeholder_row(key: str, win: dict, today: str, tw_holidays: set[str], paus
     left = len(trading_days(max(today, win["since"]), win["until"], market, tw_holidays))
     exact = holidays_known(market, tw_holidays, win["since"], win["until"])
     name = display_name(key)
-    approx = "" if exact else "（還不知道明年的國定假日，先照平日算，會多算幾天）"
+    approx = "" if exact else "（明年休市日還沒公布，先用平日計算，天數會偏多）"
     expired = today > win["until"]  # 期限當天還不算；過了還沒有結果就要有人來判定
-    progress = (f"{'網站資料暫停到 1 月，所以還沒開始檢查' if paused else '檢查結果還沒產生'}；{START_TEXT}，"
-                f"{'期限已經到了，還沒判定過不過' if expired else '期滿才判定過不過'}。")
-    plain = (f"{name}（模擬，不是真錢）：{_md(win['since'])} 起算，期限到 {_slash(win['until'])}（{win['months']} 個月）。"
-             f"已經過了 {done} 個交易日，還有 {left} 個交易日{approx}。{progress}"
+    progress = (f"{'資料更新暫停到 1 月，還沒開始檢查' if paused else '還沒有檢查結果'}；{START_TEXT}，"
+                f"{'期限已到，尚未判定' if expired else '期滿後判定'}。")
+    plain = (f"{name}（模擬）：{_md(win['since'])} 起，到 {_slash(win['until'])}（{win['months']} 個月）。"
+             f"已進行 {done} 個交易日，還剩 {left} 個交易日{approx}。{progress}"
              f"{EXTRA.get(key, '')}")
     return {"id": key, "name": name, "market": market, "since": win["since"], "until": win["until"],
             "months": win["months"], "basis": win.get("basis", ""), "days_done": done, "days_left": left,
@@ -187,13 +187,13 @@ def file_rows(status_file) -> dict[str, dict]:
 
 
 # 期滿沒過、無法判定的每一條，說成他看得懂的一句（{b}＝比較對象）；和 forward.e9_verdict 的檢查代號對應
-BENCH_NAMES = {"0050": "一直抱 0050", "QQQ": "一直抱 QQQ", "comp": "七成 ETF 切換規則＋三成 0050"}
+BENCH_NAMES = {"0050": "長期持有 0050", "QQQ": "長期持有 QQQ", "comp": "ETF 轉換策略 70%＋0050 30%"}
 FAILED = {
-    "C1": "有交易日沒算到", "C4": "模擬的成交價跟另一家對不上",
-    "C5": "賺的沒有比賠的多一成", "C6": "年報酬不到{b} 的一半", "C7": "比過去最差的那一成還差",
-    "C8": "跟{b} 比，差得比過去最差的那一成還多", "C9": "中途碰到退場條件", "C10": "網站帳戶沒照規則下單", "C11": "有資料問題沒解決",
+    "C1": "有些交易日沒有算到", "C4": "模擬成交價和另一個資料來源不同",
+    "C5": "獲利因子不到 1.1", "C6": "年化報酬率不到{b} 的一半", "C7": "落在歷史表現最差的 10%",
+    "C8": "和{b} 的差距落在歷史最差的 10%", "C9": "期間觸及退場條件", "C10": "模擬帳戶沒有照策略買賣", "C11": "資料問題還沒解決",
 }
-HIT = {"dd": "從最高點跌太深", "pf12": "最近 12 個月賺的不夠賠的", "lag_a": "連續 6 個月底落後{b} 太多", "lag_b": "近半年落後{b} 太多"}
+HIT = {"dd": "最大跌幅太大", "pf12": "近 12 個月獲利比虧損少", "lag_a": "連續 6 個月底大幅落後{b}", "lag_b": "近半年大幅落後{b}"}
 STALE_DAYS = 3  # 超過幾個交易日沒算就要講
 
 
@@ -203,7 +203,7 @@ def _bench(b) -> str:
 
 def _failed_text(key: str) -> str:
     if key.startswith("LINK:"):
-        return f"{display_name(key.split(':', 1)[1])}沒過，它也不算過"
+        return f"{display_name(key.split(':', 1)[1])}未通過，這一項也不通過"
     k, _, b = key.partition(":")
     return FAILED.get(k, k).format(b=_bench(b))
 
@@ -226,15 +226,15 @@ def _state(row: dict, today: str = "") -> tuple[str, str]:
     hit = ((row.get("e10") or {}).get("state") or "ok") == "triggered" or bool(row.get("needs_user"))
     end = (row.get("window") or {}).get("end") or ""
     if hit and s9 == "pending":
-        return ("maybe", "暫算碰到退場條件，週日再算一次") if row.get("provisional_trigger") else ("needs_user", "碰到退場條件，等你決定")
+        return ("maybe", "暫時觸及退場條件，週日重新計算") if row.get("provisional_trigger") else ("needs_user", "觸及退場條件，待你決定")
     if s9 == "pass":
         return "pass", "期滿，通過"
     if s9 == "fail":
-        return "fail", "期滿，沒通過"
+        return "fail", "期滿，未通過"
     if s9 == "undetermined" and e9.get("final") is not False:
         return "undetermined", "期滿，無法判定"
     if s9 == "undetermined" or (end and today > end and row.get("kind") != "live"):
-        return "waiting_data", "期滿，等資料補齊"
+        return "waiting_data", "期滿，等資料齊全"
     return "checking", "進行中"
 
 
@@ -251,12 +251,12 @@ def _lines(row: dict, state: str) -> list[str]:
         out += [_failed_text(k) for k in e9.get("failed") or [] if k not in shown]
     if state == "undetermined":
         ex = row.get("execution") or {}
-        out.append(f"資料不夠：{ex['fills']} 筆成交只有 {ex['verified']} 筆查得到另一家的開盤價" if ex.get("state") == "unverified"
-                   and _int(ex.get("fills")) and _int(ex.get("verified")) is not None else "資料不夠，不是規則的問題")
+        out.append(f"資料不足：{ex['fills']} 筆成交中只有 {ex['verified']} 筆能和另一個資料來源核對開盤價" if ex.get("state") == "unverified"
+                   and _int(ex.get("fills")) and _int(ex.get("verified")) is not None else "資料不足，和策略無關")
     if row.get("proposed_status") == "removed":
-        out.append("規則建議停掉這個模擬，要不要停跟 Claude 說（不用買賣）")
+        out.append("建議停止這個模擬實驗，請告訴 Claude 要不要停（不用買賣）")
     elif state == "pass":
-        out.append("模擬達標，不是叫你買")
+        out.append("模擬達標，不是買進建議")
     return out
 
 
@@ -275,7 +275,7 @@ def experiment_from_file(key: str, row: dict, win: dict | None, today: str = "",
     state, text = _state(row, today)
     through = row.get("data_through") or None
     if state == "checking" and today and _stale(through, market, today, set(tw_holidays or ()), until):
-        state, text = "stale", f"停在 {_md(through)}，後面還沒算"
+        state, text = "stale", f"資料還是 {_md(through)} 的，尚未更新"
     trades = None
     for p in (row.get("e9") or {}).get("progress") or []:
         if isinstance(p, dict) and p.get("id") == "C3" and _int(p.get("value")) is not None and _int(p.get("limit")):
@@ -298,13 +298,13 @@ def rule_row(key: str, row: dict | None, today: str = "", tw_holidays: set[str] 
     state, text = _state(row, today)
     through = row.get("data_through") or None
     if state == "checking" and today and _stale(through, "us" if key == "qqq_200ma" else "tw", today, set(tw_holidays or ()), None):
-        state, text = "stale", f"停在 {_md(through)}，後面還沒算"
+        state, text = "stale", f"資料還是 {_md(through)} 的，尚未更新"
     extra, lines = "", _hit_lines(row)
     if state == "needs_user":
         if key == "qqq_200ma":
-            state, text = "report_only", "碰到條件（只報告）"
+            state, text = "report_only", "觸及條件（只供參考）"
         else:
-            extra, lines = ETF_DECIDE, [*lines, "網站模擬的規則要不要改，跟 Claude 說（不用買賣）"]
+            extra, lines = ETF_DECIDE, [*lines, "請告訴 Claude 要不要調整模擬的策略（不用買賣）"]
     return {"id": key, "name": display_name(key), "state": state, "state_text": text, "lines": lines,
             "needs_user": state == "needs_user", "text": f"{RULE_TEXT[key]}{extra}{NOT_ADVICE}", "data_through": through,
             "provisional": row.get("provisional") is True, "formal_through": row.get("formal_through"), "source": "file"}

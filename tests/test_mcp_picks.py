@@ -74,7 +74,7 @@ def test_from_backend(tmp_path, monkeypatch):
     assert [p["code"] for p in r["picks"]] == [p["stock_id"] for p in listed] and 0 < len(listed) <= 5
     for p in r["picks"]:
         assert p["name"] and "新高突破" in p["reason"] and 0 < p["stop"] < p["close"]
-    assert r["rules"] == [{"name": "新高突破", "state": "模擬實驗", "since": "2026-12-18", "until": "2027-12-17"}]
+    assert r["rules"] == [{"name": "突破新高", "state": "模擬實驗", "since": "2026-12-18", "until": "2027-12-17"}]
     assert "4321" not in json.dumps(r)
 
     late = build(today, fresh, "2026-12-18T07:24:00+08:00")  # 隔天沒更新：不列

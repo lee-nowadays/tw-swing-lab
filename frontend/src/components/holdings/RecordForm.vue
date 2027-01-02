@@ -6,7 +6,7 @@
       <NumField v-if="k.shares" v-model="v.shares" :label="k.shares" int :min="1" :max="kind === 'sell' ? h.shares : undefined" :must="must(v.shares)" placeholder="例如 12000">
         <template v-if="kind === 'sell'" #suffix><button type="button" class="mini" @click="v.shares = h.shares">全部</button></template>
       </NumField>
-      <NumField v-if="k.price" v-model="v.price" :label="`${k.price}${usd}`" :min="kind === 'sell' ? 0.01 : 0" :must="blankPrice ? '' : must(v.price)" :placeholder="blankPrice ? '可空白' : ''">
+      <NumField v-if="k.price" v-model="v.price" :label="`${k.price}${usd}`" :min="kind === 'sell' ? 0.01 : 0" :must="blankPrice ? '' : must(v.price)" :placeholder="blankPrice ? '選填' : ''">
         <template v-if="close != null && ['buy', 'sell'].includes(kind)" #suffix><button type="button" class="mini" @click="v.price = close">收盤價</button></template>
       </NumField>
       <NumField v-if="k.amount" v-model="v.amount" class="full" :label="`${k.amount}${usd}`" :unit="usd ? '' : '元'" :min="0.01" :must="must(v.amount)" />
@@ -16,13 +16,13 @@
 
     <!-- 照券商改、股數變少：先問是不是賣掉了，賣掉的記成賣出 -->
     <div v-if="gone" class="less">
-      <p :class="{ warn: tried && !v.why }">少了 {{ sharesText(gone) }}，是賣掉了嗎？{{ tried && !v.why ? "先選一個" : "" }}</p>
+      <p :class="{ warn: tried && !v.why }">股數減少 {{ sharesText(gone) }}，是否已賣出？{{ tried && !v.why ? "請選擇" : "" }}</p>
       <div class="opts">
-        <button type="button" class="opt" :aria-pressed="v.why === 'sold'" @click="v.why = 'sold'">賣掉了</button>
-        <button type="button" class="opt" :aria-pressed="v.why === 'wrong'" @click="v.why = 'wrong'">原本登記錯</button>
+        <button type="button" class="opt" :aria-pressed="v.why === 'sold'" @click="v.why = 'sold'">已賣出</button>
+        <button type="button" class="opt" :aria-pressed="v.why === 'wrong'" @click="v.why = 'wrong'">原本股數有誤</button>
       </div>
       <template v-if="v.why === 'sold'">
-        <NumField v-model="v.soldPrice" :label="`賣出價${usd}`" :min="0.01" :must="must(v.soldPrice)">
+        <NumField v-model="v.soldPrice" :label="`成交價${usd}`" :min="0.01" :must="must(v.soldPrice)">
           <template v-if="close != null" #suffix><button type="button" class="mini" @click="v.soldPrice = close">收盤價</button></template>
         </NumField>
         <DateField v-model="v.soldDate" label="賣出日期" :days="recent" :must="must(v.soldDate)" />
@@ -30,15 +30,15 @@
     </div>
 
     <NowBox v-if="box.rows?.length || box.notes?.length" v-bind="box" aria-live="polite" />
-    <DateField v-if="hasDate" v-model="v.date" :label="kind === 'have' ? '買進日期（記不得可空白）' : blankDate ? '買進日期（可空白）' : '日期'" :days="blankDate && kind !== 'buy' ? [['今天', today], ['不記得', null]] : recent" :must="blankDate ? '' : must(v.date)" />
+    <DateField v-if="hasDate" v-model="v.date" :label="blankDate ? '買進日期（選填）' : '日期'" :days="blankDate && kind !== 'buy' ? [['今天', today], ['不填', null]] : recent" :must="blankDate ? '' : must(v.date)" />
 
     <div class="end">
       <p v-if="flow.err" class="error" role="alert">{{ flow.err }}</p>
       <div v-if="kind === 'have'" class="two more">
-        <NButton attr-type="submit" :loading="flow.saving">記下來</NButton>
-        <NButton type="primary" :loading="flow.saving" @click="save(true)">記下來，再加一檔</NButton>
+        <NButton attr-type="submit" :loading="flow.saving">儲存</NButton>
+        <NButton type="primary" :loading="flow.saving" @click="save(true)">儲存並新增下一檔</NButton>
       </div>
-      <NButton v-else type="primary" block attr-type="submit" :loading="flow.saving">記下來</NButton>
+      <NButton v-else type="primary" block attr-type="submit" :loading="flow.saving">儲存</NButton>
     </div>
   </form>
 </template>
@@ -79,7 +79,7 @@ const blankPrice = computed(() => !h.value || props.kind === "transfer_in" || (p
 const root = ref(null), tried = ref(false);
 flow.err = "";
 watch(v, () => { if (!flow.saving) flow.err = ""; });
-const must = (x) => (tried.value && x == null ? "要填" : "");
+const must = (x) => (tried.value && x == null ? "必填" : "");
 
 const good = (x) => x != null && x !== "" && !Number.isNaN(x);
 const ready = computed(() => {
@@ -96,7 +96,7 @@ function guess(n) {
     let shares = n.shares;
     if (props.kind === "split") {
       const had = sharesOn(h.value, entries.value, n.date);
-      if (shares <= had) throw new Error(`要比分割前的 ${sharesText(had)}多`);
+      if (shares <= had) throw new Error(`分割後股數要大於分割前的 ${sharesText(had)}`);
       shares -= had;
     }
     return book.tryIt(was, { kind: props.kind, stock_id: props.stock.stock_id, ...n, shares, ...(hasDate.value ? {} : { date: undefined }) });
@@ -133,16 +133,16 @@ async function save(more) {
   tried.value = true;
   flow.err = "";
   if (!ready.value) {
-    if (!gone.value || v.why) flow.err = "有一格沒填好，還沒有存";
+    if (!gone.value || v.why) flow.err = "有欄位沒填或格式不對，尚未儲存";
     await nextTick();
     root.value?.querySelector(".n-input--error-status input")?.focus();
     return;
   }
-  if (preview.value.error) { flow.err = `還沒有存：${preview.value.error}`; return; }
+  if (preview.value.error) { flow.err = `尚未儲存：${preview.value.error}`; return; }
   const n = values(), px = n.sold ? n.sold.price : props.kind === "sell" ? n.price : null;
   // 賣出價和收盤差一成以上問一次，同一個價錢不再問
   if (px && close.value && Math.abs(px / close.value - 1) > 0.1 && v.sure !== px) {
-    if (!(await ask(dialog, `成交價 ${price(px)} 和收盤價 ${price(close.value)} 差了一成以上，沒打錯嗎？`, { yes: "沒打錯", no: "回去改" }))) return;
+    if (!(await ask(dialog, `成交價 ${price(px)} 與收盤價 ${price(close.value)} 相差超過 10%，請確認成交價是否正確。`, { yes: "正確", no: "修改" }))) return;
     v.sure = px;
   }
   if (flow.saving) return;

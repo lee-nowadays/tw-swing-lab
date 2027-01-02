@@ -5,7 +5,7 @@ import * as H from "../src/holdings.js";
 
 const row = (shares, cost) => ({ stock_id: "9991", shares, cost });
 
-test("個股頁你的持股：有一筆沒填均價，賺賠只算有均價的那幾股，和持股頁一樣", () => {
+test("個股頁你的持股：有一筆未填均價，賺賠只算有均價的那幾股，和持股頁一樣", () => {
   const rows = [row(1000, 100), row(1000, null)];
   const a = H.ofStock(rows, 120, 0.6);
   const page = H.totals(rows.map((r) => ({ ...r, close: 120 })), 0.6).tw; // 持倉頁的合計

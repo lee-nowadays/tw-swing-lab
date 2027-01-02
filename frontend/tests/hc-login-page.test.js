@@ -45,7 +45,7 @@ test("打錯 8 次要等一下，訊息寫得出來怎麼辦", async () => {
   const send = (password) => get("/login", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": "198.51.100.7" }, body: new URLSearchParams({ password }).toString() });
   const all = await Promise.all(Array.from({ length: 20 }, (_, i) => send(`wrong${i}`)));
   const got = all.map((r) => r.status);
-  assert.match(await all.find((r) => r.status === 429).text(), /15 分鐘後再試，或換個網路/);
+  assert.match(await all.find((r) => r.status === 429).text(), /15 分鐘後再試，或改用其他網路/);
   assert.equal(got.filter((s) => s === 401).length, 8);
   assert.equal(got.filter((s) => s === 429).length, 12);
 });

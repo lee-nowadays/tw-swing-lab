@@ -12,7 +12,7 @@ test("手續費折扣：1.68、2.85 折照原樣寫，不四捨五入成 1.7、2
   for (const f of ["TodayView", "HoldingsView"]) assert.match(read(`views/${f}.vue`), /discountZhe\(/, f);
 });
 
-test("今天頁：全部沒填均價就不寫 +0、不寫賺 NT$0", () => {
+test("今天頁：全部未填均價就不寫 +0、不寫賺 NT$0", () => {
   const v = read("views/TodayView.vue");
   assert.match(v, /v-if="holdTotal\.ret != null" class="pill"/);
   assert.match(v, /exposure\.unreal != null/);

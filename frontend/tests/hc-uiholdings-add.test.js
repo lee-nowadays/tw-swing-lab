@@ -8,8 +8,8 @@ const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf-8
 const sell = await import("../src/sell.js"); // 會讀 localStorage，要等假的網站先備好
 
 test("加買沒填價：不存；0 元和一般的價可以存", () => {
-  assert.equal(sell.buyProblem({ price: null }), "成交價要填");
-  assert.equal(sell.buyProblem({}), "成交價要填");
+  assert.equal(sell.buyProblem({ price: null }), "請輸入成交價");
+  assert.equal(sell.buyProblem({}), "請輸入成交價");
   assert.equal(sell.buyProblem({ price: 0 }), "");
   assert.equal(sell.buyProblem({ price: 110 }), "");
   // 兩個入口：改一筆買進直接用它；「買了」已經有的那檔，成交價不能空白（空白就不能存）
@@ -27,14 +27,14 @@ test("照券商改：沒動的那格用網站上最新的，不是畫面上舊�
   assert.deepEqual(now(), [2500, 125]); // 只改均價：別台剛加買的股數留著
   seed(); await sell.matchTo({ ...was, shares: 2500 }, { shares: 3000, cost: 120 });
   assert.deepEqual(now(), [3000, 131.5]); // 只改股數：別台剛改的均價留著
-  seed(); await assert.rejects(sell.matchTo(was, { shares: 1800, cost: 120 }), /剛在別的地方改成 2,500 股/);
+  seed(); await assert.rejects(sell.matchTo(was, { shares: 1800, cost: 120 }), /已在其他裝置改為 2,500 股/);
   assert.deepEqual(wrote(), []);
   seed({ lost: /^PUT/ }); // 存了但回應丟掉：不說沒存到
   await sell.matchTo({ ...was, shares: 2500 }, { shares: 3500, cost: 120.25 });
   assert.deepEqual(now(), [3500, 120.25]);
   seed({ fail: /^PUT/ });
-  await assert.rejects(sell.matchTo({ ...was, shares: 2500 }, { shares: 9, cost: 1 }), /網站沒回應/);
+  await assert.rejects(sell.matchTo({ ...was, shares: 2500 }, { shares: 9, cost: 1 }), /網站沒有回應/);
   reset(); srv.holdings = [];
-  await assert.rejects(sell.matchTo(was, { shares: 9, cost: 1 }), /已經不在你的持股裡/);
+  await assert.rejects(sell.matchTo(was, { shares: 9, cost: 1 }), /已不在持股清單中/);
   assert.deepEqual(wrote(), []);
 });

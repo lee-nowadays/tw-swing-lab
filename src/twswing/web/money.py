@@ -33,9 +33,9 @@ MORE_LEV = {"SPXL": 3, "TNA": 3, "TECL": 3, "FAS": 3, "LABU": 3, "NVDL": 2, "TSL
 def _name(v: str) -> str:
     v = v.strip()
     if not v:
-        raise ValueError("要寫哪一家銀行")
+        raise ValueError("請填寫銀行名稱")
     if sum(c.isdigit() for c in v) >= 6:
-        raise ValueError("看起來像帳號：這裡只要銀行名字，不要填帳號")
+        raise ValueError("請填銀行名稱，不要填帳號")
     return v
 
 
@@ -69,7 +69,7 @@ class CostIn(BaseModel):
     @classmethod
     def _name(cls, v: str) -> str:
         if not (v := v.strip()):
-            raise ValueError("要寫是什麼花費")
+            raise ValueError("請填寫支出名稱")
         return v
 
 

@@ -19,9 +19,9 @@ export function support(env = globalThis) {
   // iPadOS 的瀏覽器自稱 Macintosh，用觸控點數分辨
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints || 0) > 1);
   const standalone = nav.standalone === true || !!env.matchMedia?.("(display-mode: standalone)")?.matches;
-  if (ios && !standalone) return { ok: false, why: "iPhone 要先在 Safari 按分享 →「加入主畫面」，從主畫面的圖示打開，才能開通知。" };
+  if (ios && !standalone) return { ok: false, why: "iPhone 請先用 Safari 開啟本站，點「分享」→「加入主畫面」，再從主畫面開啟，才能使用推播通知。" };
   if (!("serviceWorker" in nav) || !("PushManager" in env) || !("Notification" in env)) {
-    return { ok: false, why: "這個瀏覽器不支援通知。" };
+    return { ok: false, why: "這個瀏覽器不支援推播通知。" };
   }
   return { ok: true, why: "" };
 }
@@ -55,7 +55,7 @@ export function sync() {
 
 export async function enable() {
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") throw new Error("通知沒有被允許，可以到手機的設定裡打開");
+  if (perm !== "granted") throw new Error("沒有通知權限，請到手機或瀏覽器的「設定」允許通知");
   const { public_key: key } = await api.get("/push");
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
