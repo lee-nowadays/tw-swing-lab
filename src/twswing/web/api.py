@@ -1558,7 +1558,7 @@ def us_fx():
 
 class UsPaperIn(BaseModel):
     capital: float = Field(gt=0)
-    start_on: str | None = Field(default=None, max_length=10)  # 空白＝下一個美股交易日
+    start_on: str | None = Field(default=None, max_length=10)  # 空白＝下一個美股交易日；same＝只改本金
 
 
 @app.get("/api/us/paper", dependencies=[Depends(check_key)])

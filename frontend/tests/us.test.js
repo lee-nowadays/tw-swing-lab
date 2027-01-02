@@ -136,6 +136,7 @@ test("倍數刻度：賠一半和賺一倍離 0 一樣遠；點圖挑最近的�
   assert.ok(Math.abs(growth(-50) + growth(100)) < 1e-12 && growth(0) === 0);
   assert.ok(Number.isFinite(growth(-100)));
   assert.deepEqual(growthTicks(growth(-55), growth(1700)).ticks, [-50, 0, 100, 300, 700, 1500]);
+  assert.deepEqual(growthTicks(growth(-5), growth(80)).ticks, [0, 50]);
   assert.equal(closest([10, null, 30, 24], 25), 3);
   assert.equal(closest([null, null], 5), null);
 });

@@ -12,7 +12,7 @@ export function axisTicks(lo, hi) {
 
 // 倍數刻度（LineBars 的 log）：賺賠 % → 對數。賠一半和賺一倍離 0 一樣遠
 export const growth = (v) => Math.log(Math.max(1 + v / 100, 0.001));
-export const growthTicks = (lo, hi) => ({ ticks: [-75, -50, 0, 100, 300, 700, 1500, 3100, 6300].filter((v) => growth(v) >= lo && growth(v) <= hi), digits: 0 });
+export const growthTicks = (lo, hi) => ({ ticks: (hi < growth(350) ? [-75, -50, -25, 0, 50, 100, 200, 300] : [-75, -50, 0, 100, 300, 700, 1500, 3100, 6300]).filter((v) => growth(v) >= lo && growth(v) <= hi), digits: 0 });
 // 幾條線裡離 y 最近的是第幾條；那一天都沒資料就是 null
 export function closest(ys, y) {
   let at = null;

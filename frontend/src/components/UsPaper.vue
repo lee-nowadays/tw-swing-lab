@@ -19,9 +19,9 @@
         <div class="setbtns"><NButton type="primary" attr-type="submit" :loading="saving">用這個設定重算</NButton><NButton @click="open = false">取消</NButton></div>
         <p class="small">最早可以選 {{ ymd(d.config.earliest_start) }}</p>
       </form>
-      <div class="top">
+      <div v-if="!open" class="top">
         <strong>{{ ymd(started || d.config.start_on) }} 開始・本金 {{ usd(d.config.capital) }}</strong>
-        <NButton v-if="!open" quaternary circle aria-label="改開始日期或本金" @click="show"><template #icon><Icon name="settings" /></template></NButton>
+        <NButton quaternary circle aria-label="改開始日期或本金" @click="show"><template #icon><Icon name="settings" /></template></NButton>
       </div>
       <div v-if="!open" class="quick" role="group" aria-label="從哪一年開始">
         <button v-for="x in d.spans" :key="x.id" type="button" :aria-pressed="x.id === span" @click="choose(x.id)">{{ x.name }}</button>
@@ -30,11 +30,12 @@
       <p v-if="!started">{{ md(d.config.start_on) }} 美股收盤後開始，下一個交易日開盤第一次買賣，之後這裡就有賺賠。</p>
 
       <div class="cmp" :class="{ busy }" :aria-busy="busy">
+        <LineBars class="all" v-if="d.dates.length > 1" pick :log="big" :dates="d.dates" :height="wide ? 440 : 250" :series="series(d.accounts, lit)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
         <table class="stbl">
           <thead><tr><th>買法</th><th>賺賠 US$</th><th>{{ long ? "一年平均" : "報酬" }}</th><th>從高點<br />最多跌</th></tr></thead>
           <tbody>
             <tr v-for="a in rows" :key="a.id" :class="{ rule: a.id === 'rule' }" @click="a.curve && (look = a.id)">
-              <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }" :disabled="!a.curve"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><small v-if="a.id === 'qqq' && span === 'all'">2000～2002 年跌過 83%</small><b v-if="a.id === calm" class="chip buy">一直抱著跌最少</b></span></button></td>
+              <td><button type="button" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }" :disabled="!a.curve"><span><i v-for="x in a.name.split(/(?=＋)/)" :key="x">{{ x }}</i><small v-if="a.id === 'rule' && a.curve">{{ a.positions.length ? "現在拿著 QQQ" : "現在放現金" }}</small><small v-if="a.id === 'qqq'" class="past">2000 年那次跌 83%</small><b v-if="a.id === calm" class="chip buy">一直抱著跌最少</b></span></button></td>
               <template v-if="a.curve">
                 <td class="num" :class="sign(a.return, 3)">{{ signedMoney(a.equity - a.capital, "") }}</td>
                 <td class="num" :class="sign(a.annual ?? a.return, 1)">{{ pct(a.annual ?? a.return, 1) }}</td>
@@ -44,14 +45,13 @@
             </tr>
           </tbody>
         </table>
-        <LineBars v-if="d.dates.length > 1" pick :log="big" :dates="d.dates" :height="wide ? 440 : 300" :series="series(d.accounts)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
       </div>
       <p class="small" :class="d.stale ? 'warn' : 'muted'">{{ ymd(d.data_date) }} 收盤<template v-if="d.stale">，{{ md(d.expected) }} 的還沒更新到</template></p>
     </div>
 
     <Sheet v-if="acc?.curve" :title="`${acc.name}（假錢）`" :side="wide ? 'right' : 'bottom'" @close="look = ''"><div class="uspaper">
       <div v-if="acc.id !== 'spy'" class="versus"><span v-for="a in pair" :key="a.id" class="acct" :class="{ dash: a.id === 'rule' }" :style="{ '--ink': INK[a.id] }">{{ a.name }}</span></div>
-      <LineBars v-if="d.dates.length > 1" :log="big" :dates="d.dates" :height="200" :series="series(pair)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
+      <LineBars v-if="d.dates.length > 1" :log="over(pair)" :dates="d.dates" :height="200" :series="series(pair)" :yfmt="(v) => `${N(v, 0)}%`" :tfmt="(v) => pct(v / 100, 1)" />
       <template v-if="acc.orders.length && !d.stale">
         <h2>{{ md(d.next_session) }} 開盤排好的單</h2>
         <div class="card">
@@ -125,53 +125,54 @@ const d = ref(null), loading = ref(true), error = ref(""), look = ref(""), more 
 const acc = computed(() => d.value?.accounts.find((a) => a.id === look.value));
 const started = computed(() => d.value.accounts.find((a) => a.started_on)?.started_on);
 const deals = computed(() => acc.value.trades.filter((t) => t.side !== "dividend"));
-const series = (list) => list.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: 1.7, dash: a.id === "rule" ? "4 3" : "", base: a.id === "spy" }));
+const series = (list, lit) => list.filter((a) => a.curve).map((a) => ({ n: a.name, c: INK[a.id], v: a.curve.map((x) => x * 100), sw: 1.8, dash: a.id === "rule" ? "4 3" : "", base: a.id === "spy", dim: lit && !lit.has(a.id) }));
+// 九條一起亮看不清楚：平常只亮 SPY、跌最少的、賺最多的，點到哪條亮哪條
+const lit = computed(() => new Set(["spy", calm.value, rows.value.filter((a) => a.curve && a.id !== "rule").sort((a, b) => b.return - a.return)[0]?.id]));
 const pair = computed(() => d.value.accounts.filter((a) => a.id === "spy" || a.id === look.value));
 const rows = computed(() => byDrop(d.value.accounts));
 const calm = computed(() => calmest(d.value.accounts, d.value.data_date));
 const usd = (x) => (Math.abs(x) >= 1000 ? `US$${N(x, 0)}` : moneyIn(x, "US$")), signed = (x) => signedMoney(x, "US$");
 const drop = (x) => (x > -0.0005 ? "沒跌過" : pct(x, 1));
 const long = computed(() => d.value.accounts.some((a) => a.annual != null));
-const big = computed(() => d.value.accounts.some((a) => a.curve?.some((x) => x >= 1))); // 有賺超過一倍的：圖用倍數刻度
+const over = (list) => list.some((a) => a.curve?.some((x) => x >= 1)), big = computed(() => over(d.value.accounts)); // 有賺超過一倍的：圖用倍數刻度
 const ymd = (s) => (s ? `${+s.slice(0, 4)}/${md(s)}` : "—");
 
-// 看哪一段只記在這台裝置，不改存著的開始日；自己填過開始日的是 "set"
+// 看哪一段只記在這台裝置，不改存著的開始日；"set"＝自己填的那天
 const span = ref("all"), busy = ref(false), saveMsg = ref("");
 try { span.value = localStorage.getItem("us-span") || "all"; } catch { /* 不給存就每次從頭 */ }
-let asked = 0;
+let asked = 0, shown = ""; // shown＝畫面上的數字是哪一段
 async function load() {
-  const mine = ++asked;
+  const mine = ++asked, want = span.value;
   if (!d.value) loading.value = true;
   error.value = saveMsg.value = ""; busy.value = true;
   try {
-    const got = await api.get(`/us/paper?span=${span.value}`);
+    const got = await api.get(`/us/paper?span=${want}`);
     if (!got.spans) throw new Error("網站正在換新版，等幾分鐘");
-    if (mine === asked) d.value = got; // 連按兩顆：只留最後那顆的
-    return true;
+    if (mine !== asked) return; // 連按兩顆：只留最後那顆的
+    d.value = got; shown = want;
+    try { localStorage.setItem("us-span", want); } catch { /* 同上 */ }
   } catch (e) {
-    if (mine === asked) (d.value ? saveMsg : error).value = e.message;
+    if (mine !== asked) return;
+    if (d.value) { saveMsg.value = e.message; span.value = shown; } else error.value = e.message;
   } finally { if (mine === asked) loading.value = busy.value = false; }
 }
-async function choose(id) {
-  const was = span.value;
-  span.value = id;
-  if (await load()) { try { localStorage.setItem("us-span", span.value); } catch { /* 同上 */ } } else if (span.value === id) span.value = was;
-}
+function choose(id) { span.value = id; return load(); }
 onMounted(load);
 
 const open = ref(false), startOn = ref(null), cap = ref(null), capBad = ref(false), saving = ref(false);
 trackEditing(open);
 watch(open, () => { capBad.value = false; saveMsg.value = ""; });
 const capEnter = selectOnEnter(false);
-function show() { startOn.value = d.value.config.start_on; cap.value = d.value.config.capital; open.value = true; }
+let filled = "";
+function show() { startOn.value = filled = d.value.config.start_on; cap.value = d.value.config.capital; open.value = true; }
 const badStart = (ts) => { const x = ymdLocal(ts); return x < d.value.config.earliest_start || x > d.value.next_session; };
 async function save(capital, start_on) {
   saving.value = true; saveMsg.value = "";
-  try { await api.put("/us/paper", { capital, start_on }); open.value = false; await choose("set"); } catch (e) { saveMsg.value = e.message; } finally { saving.value = false; }
+  try { await api.put("/us/paper", { capital, start_on }); open.value = false; await choose(start_on === "same" ? span.value : "set"); } catch (e) { saveMsg.value = e.message; } finally { saving.value = false; }
 }
 function restart() {
   if (!(cap.value > 0)) { saveMsg.value = "請填本金，例如 30,000"; return; }
-  save(cap.value, startOn.value || null);
+  save(cap.value, startOn.value === filled ? "same" : startOn.value || null); // 沒動日期就只改本金
 }
 watch(look, () => { more.value = 3; });
 </script>
@@ -182,9 +183,9 @@ watch(look, () => { more.value = 3; });
 .head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
 .status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .status p { margin: 0; line-height: 1.5; }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.quick { display: flex; gap: 8px; }
-.quick button { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: none; color: var(--text); font-size: var(--fs-small); cursor: pointer; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick button { min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line); background: none; color: var(--text); font-size: var(--fs-small); cursor: pointer; white-space: nowrap; }
 .quick button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
 .setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 12px; max-width: 760px; }
 .setup label { display: grid; gap: 4px; font-size: var(--fs-small); color: var(--muted); }
@@ -199,19 +200,20 @@ watch(look, () => { more.value = 3; });
 .acct::before { content: ""; flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--ink); }
 .acct.dash::before { border-radius: 0; background: repeating-linear-gradient(to right, var(--ink) 0 4px, transparent 4px 6px); }
 .calm { font-weight: 700; }
+.acct .past { color: var(--text); }
 .cmp { display: grid; gap: 14px; transition: opacity 0.15s; }
 .cmp.busy { opacity: 0.45; }
 .stbl .rule td { border-top: 2px solid var(--muted); }
 .acct:disabled { cursor: default; }
 .versus { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; }
-@media (min-width: 1200px) { .cmp { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 28px; align-items: start; } }
+@media (min-width: 1200px) { .cmp { grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 28px; align-items: start; } .cmp .all { order: 2; } }
 .acct .chip { padding: 3px 7px; }
 @media (max-width: 429px) { .acct .chip { display: block; width: fit-content; margin-top: 3px; } }
 @media (min-width: 430px) { .acct i + .chip { margin-left: 8px; } }
 .acct i { display: inline-block; font-style: normal; white-space: nowrap; }
 .acct small { display: block; color: var(--muted); font-size: var(--fs-small); }
 @media (max-width: 429px) { .stbl { font-size: var(--fs-small); } .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .acct { gap: 5px; } .acct::before { width: 10px; } }
-@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td.num:nth-child(2) { display: none; } }
+@media (max-width: 374px) { .quick { gap: 6px; } .quick button { padding: 0 9px; } .stbl th:nth-child(2), .stbl td.num:nth-child(2) { display: none; } }
 .row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .row:first-child { padding-top: 0; }
 .row:last-child { border-bottom: 0; padding-bottom: 0; }
