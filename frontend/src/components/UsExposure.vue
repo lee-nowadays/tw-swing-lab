@@ -15,11 +15,12 @@
       <div class="d">{{ !total ? "" : top3 >= 60 ? "很集中" : top3 >= 40 ? "偏集中" : "算分散" }}</div></div>
   </div>
   <div class="grid2">
-    <div v-if="full.on || sectors.some((g) => g.ind !== 'ETF')" class="card"><h3>錢分在哪些類股</h3>
-      <div v-for="g in sectors" :key="g.ind" class="bar"><span class="lbl">{{ g.ind }}</span><span class="track"><i :style="{ width: `${g.w}%` }" /></span><span class="val num">{{ N(g.w, 0) }}%</span></div></div>
+    <!-- 美股 ETF 沒有成分資料，拆不開：一檔一條寫它的代號，不合成一條「ETF」。全部是 ETF 時就是每一檔占多少，不寫標題 -->
+    <div v-if="sectors.length" class="card"><h3 v-if="sectors.some((g) => !g.etf)">錢分在哪些類股</h3>
+      <div v-for="g in sectors" :key="g.ind" class="bar" :class="{ go: g.etf }"><RouterLink v-if="g.etf" :to="stockLink(g.ind)" class="lbl">{{ g.ind }}</RouterLink><span v-else class="lbl">{{ g.ind }}</span><span class="track"><i :style="{ width: `${g.w}%` }" /></span><span class="val num">{{ N(g.w, 0) }}%</span></div></div>
     <div v-if="flags.length" class="card"><h3>要注意的</h3>
       <ul class="list"><li v-for="f in flags" :key="f">{{ f }}</li></ul></div>
-    <p v-else-if="!full.on && sectors.every((g) => g.ind === 'ETF')" class="card">讀不到 ETF 裡面有哪些股票。</p>
+    <p v-else-if="!sectors.length" class="card">還沒有收盤價</p>
   </div>
   <div v-if="full.on" class="card"><h3>每一檔（美元）</h3><SortTable :cols="cols" :rows="rows" :sort="1" :compact="compact" :row-key="(r) => r.id" /></div>
   <Terms :keys="['Beta', '年化波動', '年化', '曝險', '集中度', 'RS']" v-if="full.on" />
@@ -55,8 +56,12 @@ const lacking = (x) => (x.missing.length ? `（${x.missing.join("、")} 資料�
 const top3 = computed(() => rows.value.slice(0, 3).reduce((s, x) => s + (x.w || 0), 0));
 const sectors = computed(() => {
   const m = new Map();
-  for (const x of rows.value) if (x.w) { const k = x.etf ? "ETF" : x.ind || "沒有類股資料"; m.set(k, (m.get(k) || 0) + x.w); }
-  return [...m].map(([ind, w]) => ({ ind, w })).sort((a, b) => b.w - a.w);
+  for (const x of rows.value) if (x.w) {
+    const k = x.etf ? x.id : x.ind || "沒有類股資料", g = m.get(k) || { ind: k, etf: !!x.etf, w: 0 };
+    g.w += x.w;
+    m.set(k, g);
+  }
+  return [...m.values()].sort((a, b) => b.w - a.w);
 });
 const flags = computed(() => {
   const out = [];
@@ -69,7 +74,7 @@ const flags = computed(() => {
     if (x.h52 != null && x.h52 <= -30) say.push(`離一年高點 ${N(x.h52, 0)}%`);
     if (say.length) out.push(`${x.id}：${say.join("；")}。`);
   }
-  const top = sectors.value.find((s) => s.ind !== "ETF" && s.ind !== "沒有類股資料");
+  const top = sectors.value.find((s) => !s.etf && s.ind !== "沒有類股資料");
   if (top && top.w >= 50) out.push(`${top.ind}占 ${N(top.w, 0)}%，類股集中。`);
   return out;
 });
@@ -87,6 +92,12 @@ const cols = computed(() => allCols.filter((c, i) => i < 3 || rows.value.some((r
 
 <style scoped>
 .bar { display: grid; grid-template-columns: 7.5em 1fr 3em; gap: 8px; align-items: center; font-size: var(--fs-small); margin: 6px 0; }
+.bar { max-width: 760px; }
+/* ETF 那一列整列都能點，手機至少 44px 高 */
+.go { position: relative; }
+.go .lbl { color: var(--text); }
+.go .lbl::after { content: ""; position: absolute; inset: -3px 0; }
+@media (pointer: coarse) { .go { min-height: 44px; margin: 0; } .go .lbl::after { inset: 0; } }
 .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track { height: 10px; background: var(--card-2); border-radius: 5px; overflow: hidden; }
 .track i { display: block; height: 100%; background: var(--accent); border-radius: 0 5px 5px 0; }

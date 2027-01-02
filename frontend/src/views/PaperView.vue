@@ -30,31 +30,32 @@
       <!-- 不寫第幾輪（使用者 12/22：看不懂第 3 輪是什麼），只寫從哪天開始、本金多少 -->
       <template v-if="!started">
         <div class="top">
-          <strong>{{ d.config.start_on ? `從 ${md(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
-          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
+          <strong>{{ d.config.start_on ? `從 ${shortDay(d.config.start_on)} 開始` : "下一個交易日開始" }}・本金 {{ wan(d.config.capital) }} 萬</strong>
+          <NButton v-if="!setupOpen" size="small" secondary aria-label="改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
         </div>
         <table class="stbl"><tbody><tr v-for="a in statusRows" :key="a.id"><td>{{ a.name }}</td><td class="muted">還沒開始</td></tr></tbody></table>
       </template>
       <template v-else>
         <div class="top">
-          <strong>{{ md(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
-          <NButton v-if="!setupOpen" size="small" secondary @click="setupOpen = true"><Icon name="settings" />&nbsp;改開始日期或本金</NButton>
+          <strong>{{ shortDay(started) }} 開始・本金 {{ wan(d.config.capital) }} 萬</strong>
+          <NButton v-if="!setupOpen" size="small" secondary aria-label="改開始日期或本金" @click="setupOpen = true"><Icon name="settings" />&nbsp;改<span class="long">開始日期或本金</span><span class="short">設定</span></NButton>
         </div>
         <table class="stbl">
-          <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th></tr></thead>
+          <thead><tr><th>帳戶</th><th>賺賠</th><th>報酬</th><th>比 0050</th><th>從高點<br />最多跌</th></tr></thead>
           <tbody>
             <tr v-for="a in statusRows" :key="a.id" @click="!a.benchmark && show(a.id)">
-              <td><button v-if="!a.benchmark" type="button" class="acct">{{ a.name }}<span aria-hidden="true">&nbsp;›</span></button><template v-else>{{ a.name }}</template><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
+              <td><button v-if="!a.benchmark" type="button" class="acct"><i v-for="(x, k) in nameParts(a.name)" :key="k" :class="{ hang: x.endsWith('、') }">{{ x }}<span v-if="k === nameParts(a.name).length - 1" aria-hidden="true">&nbsp;›</span></i></button><template v-else>{{ a.name }}</template><span v-if="a.started_on && a.started_on !== started" class="muted late">・{{ shortDay(a.started_on) }} {{ a.started_on > started ? "才" : "就" }}開始</span></td>
               <td class="num" :class="sign(a.pnl)">{{ signed(a.pnl) }}</td>
               <td class="num" :class="sign(a.return, 2)">{{ pct(a.return, 2) }}</td>
               <td class="num" :class="sign(a.vs, 2)">{{ a.benchmark ? "基準" : a.vs == null ? "—" : `${a.vs > 0 ? "+" : ""}${(a.vs * 100).toFixed(2).replace("-", "−")} 點` }}</td>
+              <td class="num">{{ a.drop == null ? "—" : a.drop > -0.0005 ? "沒跌過" : pct(a.drop, 1) }}</td>
             </tr>
           </tbody>
         </table>
       </template>
       <p v-if="d.data_date" class="small" :class="behind ? 'warn' : 'muted'">{{ md(d.data_date) }} 收盤<template v-if="behind">，{{ md(fresh.expected) }} 的還沒更新到</template></p>
       <!-- 隔日沖三版每天的結果自己一頁（使用者 12/31），這裡只留去那一頁的入口 -->
-      <RouterLink to="/overnight" class="small">看隔日沖 ›</RouterLink>
+      <RouterLink to="/overnight" class="small more-link">看隔日沖 ›</RouterLink>
     </div>
 
     <div v-if="d.error" class="banner">{{ d.error.date }} 的模擬帳戶沒更新成功，數字停在上一次。</div>
@@ -76,12 +77,12 @@
         <div class="tile">
           <div class="k">現在淨值</div>
           <div class="v num">{{ wan(acc.equity, 1) }} 萬</div>
-          <div class="d"><span :class="sign(acc.return, 2)">{{ pct(acc.return, 2) }}</span>・{{ md(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
+          <div class="d"><span :class="sign(acc.return, 2)">{{ pct(acc.return, 2) }}</span>・{{ shortDay(acc.started_on) }} 開始，本金 {{ wan(acc.capital) }} 萬</div>
         </div>
         <div class="tile">
           <div class="k">一直拿 0050</div>
           <div class="v num" :class="sign(benchRet, 2)">{{ pct(benchRet, 2) }}</div>
-          <div class="d">{{ benchRet == null ? "沒有同一天的數字可以比" : acc.started_on === bench?.started_on ? "同一天、同樣本金開始" : `也從 ${md(acc.started_on)} 算起` }}</div>
+          <div class="d">{{ benchRet == null ? "沒有同一天的數字可以比" : acc.started_on === bench?.started_on ? "同一天、同樣本金開始" : `也從 ${shortDay(acc.started_on)} 算起` }}</div>
         </div>
         <div class="tile">
           <div class="k">比 0050</div>
@@ -106,8 +107,8 @@
       <template v-if="series.length">
         <h2>淨值走勢</h2>
         <div class="card">
-          <div class="muted small">藍線：{{ acc.name }}<template v-if="series.length > 1">　灰線：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ md(acc.started_on) }} 算起）</template></template></div>
-          <LineChart :series="series" :height="200" money />
+          <div class="muted small">藍線：{{ acc.name }}<template v-if="series.length > 1">　<span class="key">灰線：一直拿 0050<template v-if="acc.started_on !== bench?.started_on">（也從 {{ shortDay(acc.started_on) }} 算起）</template></span></template></div>
+          <LineBars :dates="chart.dates" :series="chart.series" :height="200" :yfmt="(v) => `${(v / 1e4).toLocaleString('zh-TW', { maximumFractionDigits: 2 })} 萬`" :tfmt="money" />
         </div>
       </template>
 
@@ -124,7 +125,7 @@
           </div>
           <div class="meta muted">
             <span>{{ p.sleeves.join("、") }}・占 {{ pct0(p.weight) }}<template v-if="p.stop">・停損 {{ price(p.stop) }}</template></span>
-            <span>{{ md(p.entry_date) }} 買</span>
+            <span>{{ shortDay(p.entry_date) }} 買</span>
           </div>
         </div>
         <div class="row">
@@ -137,7 +138,7 @@
       <div class="card">
         <p v-if="!det.trades.length" class="muted none">還沒有成交</p>
         <template v-for="(g, k) in shownDays" :key="g.date">
-          <div class="day" :class="{ first: k === 0 }">{{ md(g.date) }}</div>
+          <div class="day" :class="{ first: k === 0 }">{{ shortDay(g.date) }}</div>
           <div v-for="t in g.trades" :key="t.id" class="row">
             <div class="line">
               <span class="chip" :class="t.side">{{ SIDE[t.side] || t.side }}</span>
@@ -160,7 +161,7 @@
         <div class="card">
           <div v-for="(x, k) in shownSkipped" :key="k" class="row">
             <div class="line">
-              <span class="day-s">{{ md(x.date) }}</span>
+              <span class="day-s">{{ shortDay(x.date) }}</span>
               <RouterLink :to="`/stock/${x.stock_id}`" class="sid">{{ x.stock_id }} {{ x.name }}</RouterLink>
             </div>
             <div class="why">{{ x.reason }}<span v-if="x.sleeve" class="sl">・{{ x.sleeve }}</span></div>
@@ -203,12 +204,12 @@ import UsPaper from "../components/UsPaper.vue";
 import { market } from "../market.js";
 import Loading from "../components/Loading.vue";
 import MeTabs from "../components/MeTabs.vue";
-import LineChart from "../components/LineChart.vue";
+import LineBars from "../components/market/LineBars.vue";
 import { api, money, pct, price, sign } from "../api.js";
 import { getFreshness } from "../freshness.js";
 import { twDay } from "../when.js";
 import { restartConfirm } from "../site.js";
-import { accountRows, benchCurve, benchReturn, ledgerNoteOf, startPrefill } from "../paper.js";
+import { accountRows, benchCurve, benchReturn, ledgerNoteOf, nameParts, startPrefill, toLines } from "../paper.js";
 import { selectOnEnter, trackEditing } from "../fields.js";
 import Terms from "../components/Terms.vue";
 import "../components/holdings/holdings.css";
@@ -247,9 +248,10 @@ const series = computed(() => {
   const b = benchCurve(acc.value, bench.value);
   return [
     ...(b.length ? [{ name: "0050", color: "--off", data: b.map((x) => ({ time: x.date, value: x.equity })) }] : []),
-    { name: acc.value.name, color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
+    { name: "這個帳戶", color: "--on", data: a.map((x) => ({ time: x.date, value: x.equity })) },
   ];
 });
+const chart = computed(() => toLines(series.value));
 const tradeDays = computed(() => {
   const out = [];
   for (const t of det.value?.trades || []) {
@@ -350,13 +352,23 @@ onMounted(() => {
 .setup p { grid-column: 1 / -1; }
 .stbl td:first-child { white-space: normal; }
 .stbl thead + tbody tr { cursor: pointer; }
-/* 手機：欄距小一點、「才開始」可以換行；很窄的不列金額（本金都一樣，看報酬就好），不然最右邊的「比 0050」會跑出卡片被切掉 */
-@media (max-width: 429px) { .stbl th, .stbl td { padding-left: 3px; padding-right: 3px; } .stbl .late { white-space: normal; } }
-@media (max-width: 374px) { .stbl th:nth-child(2), .stbl td:nth-child(2):not(:last-child) { display: none; } }
+.stbl th { vertical-align: bottom; line-height: 1.3; }
+.stbl td { height: 44px; }
+/* 電腦版不拉滿：名稱和數字離太遠會看錯列 */
+.top, .stbl { max-width: 760px; }
+.short { display: none; }
+.key { display: inline-block; }
+/* 手機：不列金額（本金都一樣，看報酬就好），位置讓給名稱；欄距小一點、「才開始」可以換行 */
+@media (max-width: 599px) { .stbl th, .stbl td { padding-left: 2px; padding-right: 2px; } .stbl .late { white-space: normal; } .stbl thead th:nth-child(2), .stbl thead + tbody td:nth-child(2) { display: none; } .stbl tr > :last-child { padding-left: 8px; }
+  .long { display: none; } .short { display: inline; } } /* 有年份之後，長的按鈕會把標題擠成兩行 */
+@media (max-width: 374px) { .stbl { font-size: var(--fs-micro); } }
 .late { font-size: var(--fs-micro); }
 /* 名稱本身是按鈕：看得出來可以點，鍵盤也按得到 */
 .acct { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.acct > span { color: var(--muted); }
+.acct i { display: inline-block; font-style: normal; }
+.acct .hang { margin-right: -0.5em; } /* 「、」右半邊是空的，不讓它把字擠到下一行 */
+.acct span { color: var(--muted); }
+.more-link { justify-self: start; line-height: 44px; margin: -6px 0 -12px; }
 .plans { display: flex; gap: 6px; overflow-x: auto; margin: 0 -2px 12px; padding: 2px; }
 .plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; flex: none; min-width: 120px; max-width: 190px; text-align: left; }
 .plans button.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

@@ -38,11 +38,11 @@ test("策略回測：畫面沒有工程用語和舊名字；拿掉的代定項�
   assert.match(t, /<summary>這些數字偏樂觀，點開看原因<\/summary>/); // 收起來，不刪
 });
 
-test("部位分析：金額用完整的元、沒有收盤價不是 0、全部 ETF 不顯示產業卡、30% 那句跳過 ETF", () => {
+test("部位分析：金額用完整的元、沒有收盤價不是 0、有 ETF 讀不到成分時不顯示產業卡、30% 那句跳過 ETF", () => {
   const t = template(E);
   assert.ok(!/萬|損益|未實現/.test(t));
   assert.ok(!/value[:=] ?\(x\.close \|\| 0\)/.test(E.replace(/\s+= /g, "=")));
-  assert.match(t, /<div v-if="!allEtf">/);
+  assert.match(t, /v-if="sectors\.length && \(through\.split \|\| !hasEtf\)"/);
   assert.match(E, /x\.w >= 30 && !isEtf\(x\)/);
   assert.ok(!t.includes("要等今晚"));
 });

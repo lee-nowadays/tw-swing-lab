@@ -205,7 +205,7 @@ test("模擬帳戶：帳本切換日、不寫第幾輪只寫哪天開始和本�
   assert.match(v, /ledgerNoteOf\(acc\.value\)/);
   assert.ok(!v.includes("PAPER_CHOICE_NOTE"));
   assert.doesNotMatch(v, /config\.round/);
-  assert.match(v, /\{\{ md\(started\) \}\} 開始・本金/);
+  assert.match(v, /\{\{ shortDay\(started\) \}\} 開始・本金/);
   assert.doesNotMatch(v, /回測每年平均|backtestTag/);
   assert.ok(!v.includes("打 6 折"));
   assert.match(v, /零股每邊另外多算 0\.2%/);

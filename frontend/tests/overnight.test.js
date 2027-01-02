@@ -130,10 +130,11 @@ test("一天一列：不買、買不到、漏記、前一檔沒賣掉都說出�
   assert.deepEqual(O.overnightDays(null), []);
 });
 
-test("走勢線從同樣本金畫起；條件不同第一列是現在這樣，實際做不到的那種不列", () => {
-  const s = O.overnightSeries(run, 1e6);
-  assert.deepEqual(s.map((x) => [x.name, x.data[0].value, Math.round(x.data[1].value)]), [["0050", 1e6, 1020000], ["隔日沖", 1e6, 1050000]]);
-  assert.deepEqual(O.overnightSeries({ main: { curve: [{ date: "2027-01-04", ret: 0 }] } }, 1e6), []);
+test("走勢線從開始日畫起、單位是 %；條件不同第一列是現在這樣，實際做不到的那種不列", () => {
+  const s = O.overnightSeries(run);
+  assert.deepEqual(s.map((x) => [x.name, x.data[0].value, Math.round(x.data[1].value)]), [["0050", 0, 2], ["隔日沖", 0, 5]]);
+  assert.deepEqual([2.5, 0, -0.001, -5].map(O.axisPct), ["+2.5%", "0%", "0%", "−5%"]);
+  assert.deepEqual(O.overnightSeries({ main: { curve: [{ date: "2027-01-04", ret: 0 }] } }), []);
   assert.deepEqual(O.compareRows(run).map((x) => x.name), ["現在這樣", "買賣價各再差 0.1%"]);
   assert.deepEqual(O.compareRows({ main: { avg_net: null }, compare: run.compare }), []);
 });
@@ -153,7 +154,7 @@ const voted = { ...run, name: "隔日沖投票版", versus: { state: "running", 
   main_curve: [{ date: "2027-01-04", ret: 0 }, { date: "2027-01-05", ret: 0.04 }] } };
 
 test("投票版的走勢多一條同一段日子的隔日沖；比較只有這兩列，有結論才寫誰好", () => {
-  assert.deepEqual(O.overnightSeries(voted, 1e6).map((x) => x.name), ["0050", "隔日沖", "隔日沖投票版"]);
+  assert.deepEqual(O.overnightSeries(voted).map((x) => x.name), ["0050", "隔日沖", "隔日沖投票版"]);
   assert.deepEqual(O.versusRows(voted).map((x) => [x.name, x.return]), [["投票版", 0.08], ["隔日沖", 0.04]]);
   assert.deepEqual([O.versusRows(run), O.versusRows({ versus: null })], [[], []]);
   assert.equal(O.versusText(voted), "");
@@ -173,7 +174,7 @@ const ai = { ...run, name: "隔日沖 AI 版", three: { state: "running", days: 
 
 test("AI 版：三版同一段日子一起比，走勢多兩條", () => {
   assert.deepEqual(O.versusRows(ai).map((x) => [x.name, x.return]), [["AI 版", 0.1], ["投票版", 0.08], ["隔日沖", 0.04]]);
-  assert.deepEqual(O.overnightSeries(ai, 1e6).map((x) => x.name), ["0050", "隔日沖", "投票版", "隔日沖 AI 版"]);
+  assert.deepEqual(O.overnightSeries(ai).map((x) => x.name), ["0050", "隔日沖", "投票版", "隔日沖 AI 版"]);
   assert.equal(O.versusText(ai), "");
   assert.match(O.versusText({ three: { state: "ai" } }), /AI 版比隔日沖好/);
 });
