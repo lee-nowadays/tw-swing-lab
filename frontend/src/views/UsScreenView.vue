@@ -53,6 +53,7 @@ import UsStale from "../components/market/UsStale.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { getUsScreener, hereIds, loadWatch, toggleWatch, watch } from "../components/market/data.js";
 import { N, S, cls, md } from "../components/market/fmt.js";
+import { bringFront } from "../components/market/sort.js";
 import { peCell, quarterText } from "../us.js";
 
 const message = useMessage(), route = useRoute(), router = useRouter();
@@ -113,10 +114,10 @@ const allColumns = [
     click: (r) => toggleWatch(r.id).catch((e) => message.error(`自選沒存成功：${e.message}`)) },
   { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n || r.id, "nm"], [r.id, "sid"]], to: (r) => `/us/stock/${r.id}`, td: "stack" },
   { h: "類股", l: true, s: true, g: (r) => r.ind, f: (v) => v, more: true },
-  { h: "收盤 US$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
+  { h: "收盤\nUS$", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
   { ...pc("r60", "60 日 %"), more: true }, { ...pc("r250", "一年 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
   { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" }, { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-  { h: "日均成交（億美元）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
+  { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" }, { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
   { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), k: "vol", more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
   { h: "本益比", g: (r) => r.pe, f: peCell, k: "pe", fin: true }, { ...pc("ry", "季營收年增 %"), fin: true }, { h: "季每股盈餘 US$", g: (r) => r.eps, f: (v) => N(v, 2), more: true, fin: true }, { h: "財報季別", g: (r) => r.qe, f: (v) => quarterText(v) || "—", more: true, fin: true },
   { h: "下次財報", g: (r) => (r.nd_day ? Date.parse(r.nd_day) : null), f: (v, r) => (r.nd_day ? `${r.nd_est ? "約 " : ""}${md(r.nd_day)}` : "—"), fin: true },
@@ -127,12 +128,9 @@ const views = [["px", "價量"], ["fin", "財報、放空"]];
 const view = computed(() => (views.some(([k]) => k === route.query.v) ? route.query.v : current.value.view || "px"));
 const sortBy = computed(() => (!!allColumns.find((c) => c.k === current.value.sort)?.fin === (view.value === "fin") ? current.value.sort : view.value === "fin" ? "ry" : "to"));
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
-// 手機一次只看得到四五欄：照哪一欄排的，就把那一欄放到收盤旁邊，不然看起來像亂排
 const cols = computed(() => {
-  const list = allColumns.filter((c) => c.k === "c" || !c.k && c.l || (view.value === "fin") === !!c.fin), at = list.findIndex((c) => c.k === sortBy.value);
-  if (!phone.value || at <= 4) return list;
-  const rest = list.filter((c, i) => i !== at);
-  return [...rest.slice(0, 4), { ...list[at], more: false }, ...rest.slice(4)];
+  const list = allColumns.filter((c) => c.k === "c" || !c.k && c.l || (view.value === "fin") === !!c.fin);
+  return phone.value ? bringFront(list, [sortBy.value]) : list;
 });
 const sortCol = computed(() => cols.value.findIndex((c) => c.k === sortBy.value));
 const allCols = ref(false);
@@ -149,5 +147,9 @@ const allCols = ref(false);
 .mk > .why { margin-top: 8px; }
 .colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
+.filters :deep(.n-checkbox) { position: relative; }
+.filters :deep(.n-checkbox)::after { content: ""; position: absolute; inset: -10px 0; }
+.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .hold）不要蓋掉放大的範圍 */
+.allcols::after { inset: -15px 0 -16px; }
 .howto { line-height: 1.6; font-size: var(--fs-small); margin: 12px 0 0; }
 </style>

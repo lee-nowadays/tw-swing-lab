@@ -1,3 +1,5 @@
+import { md } from "./fmt.js";
+
 // 座標軸刻度：回 { ticks 刻度的值, digits 要寫幾位小數 }。
 // 小數位數照刻度的間隔定：間隔 2.5 要一位、0.25 要兩位，不然 252.5 會寫成 253
 export function axisTicks(lo, hi) {
@@ -18,4 +20,14 @@ export function closest(ys, y) {
   let at = null;
   ys.forEach((v, i) => { if (v != null && (at == null || Math.abs(v - y) < Math.abs(ys[at] - y))) at = i; });
   return at;
+}
+// 數字框放在手指旁邊（左半邊放右邊、右半邊放左邊），碰到圖的邊就停在邊上，不會切掉。at 手指、tip 框寬、w 圖寬
+export const tipLeft = (at, tip, w) => Math.max(0, Math.min(w - tip, at > w / 2 ? at - 12 - tip : at + 12));
+// 日期刻度：第一個和跨年的那一個加上年份（使用者 12/23：一年的圖頭尾都是 12/x，分不出哪一年）。
+// 年份寫四位（26/1/15 會看成 2026 年 1 月或 1/15），放不下才縮成兩位。xs 是每一格的位置：頭靠左、尾靠右、中間置中
+export function dayTicks(days, xs) {
+  const text = (cut) => days.map((d, k) => (d.length >= 10 && (k === 0 || days[k - 1].slice(0, 4) !== d.slice(0, 4)) ? `${d.slice(cut, 4)}/${md(d)}` : md(d)));
+  const long = text(0), wide = long.map((t) => t.length * 6.2);
+  const from = (k) => xs[k] - (k === 0 ? 0 : k === days.length - 1 ? wide[k] : wide[k] / 2);
+  return long.every((_, k) => !k || from(k) - from(k - 1) - wide[k - 1] >= 10) ? long : text(2);
 }

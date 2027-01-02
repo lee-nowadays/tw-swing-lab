@@ -63,6 +63,7 @@ import SortTable from "../components/market/SortTable.vue";
 import TabBar from "../components/market/TabBar.vue";
 import WatchMissing from "../components/market/WatchMissing.vue";
 import { N, S, cls, md } from "../components/market/fmt.js";
+import { bringFront } from "../components/market/sort.js";
 import { getScreener, hereIds, loadWatch, toggleWatch, watch, ym } from "../components/market/data.js";
 import { accumText, getFreshness, instLag, priorTag, revenueCaveat } from "../freshness.js";
 import Terms from "../components/Terms.vue";
@@ -88,13 +89,13 @@ const presets = [
   { k: "strong", n: "強勢股", why: "RS 90 以上、站上 50 日和 200 日線：近半年最強的一成，趨勢也還在。", f: (r) => r.rs >= 90 && r.d50 > 0 && r.d200 > 0, sort: "rs" },
   { k: "high", n: "接近新高", why: "離 52 週高點 3% 以內、而且站上 50 日線。", f: (r) => r.h52 != null && r.h52 >= -3 && r.d50 > 0, sort: "h52" },
   { k: "revhigh", n: "營收創新高", why: "最新一個月營收創 12 個月新高、年增為正。", f: (r) => r.rh && r.ry > 0 && !r.rvm, sort: "ry", view: "rev", rev: true },
-  { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", view: "flow" },
+  { k: "trust", n: "投信連買", why: "投信連續買超 3 天以上，依 5 日買超金額排序。", f: (r) => r.ts >= 3, sort: "t5", also: ["ts"], view: "flow" },
   { k: "foreign", n: "外資大買", why: "外資近 5 日買超 2 億以上。", f: (r) => r.f5 >= 2, sort: "f5", view: "flow" },
   { k: "sbl", full: true, n: "借券大增", why: "借券賣出 5 日增加 1 億元以上：法人在放空或避險，股價還沒跌的要留意。", f: (r) => r.lv5 >= 1, sort: "lv5", view: "cr", need: 6 },
   { k: "cover", full: true, n: "借券回補", why: "借券賣出 5 日減少 1 億元以上：法人在回補空單，常是看法轉變。", f: (r) => r.lv5 <= -1, sort: "lv5", asc: true, view: "cr", need: 6 },
   { k: "squeeze", full: true, n: "軋空候選", why: "券資比 30% 以上、站上 50 日線：融券多、股價又強，空方可能被迫回補。", f: (r) => r.ssr >= 30 && r.d50 > 0, sort: "ssr", view: "cr" },
   { k: "mout", full: true, n: "融資退場", why: "融資 5 日減少 10% 以上、這 5 天股價沒跌：散戶浮額被洗掉。", f: (r) => r.mp5 <= -10 && r.r5 >= 0, sort: "mp5", asc: true, view: "cr", need: 6 },
-  { k: "spike", n: "爆量", why: "今天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
+  { k: "spike", n: "爆量", why: "最近一天成交值是 20 日均量 2 倍以上、漲跌超過 3%。", f: (r) => r.vr >= 2 && Math.abs(r.r1) >= 3, sort: "vr" },
   { k: "weak", n: "跌深", why: "近 20 日跌超過 20%。", f: (r) => r.r20 <= -20, sort: "r20", asc: true },
 ];
 const shown = presets.filter((p) => full.on || !p.full);
@@ -153,11 +154,11 @@ const name = { h: "股票", l: true, s: true, g: (r) => r.id, f: (v, r) => [[r.n
 const indCol = { h: "產業", l: true, s: true, g: (r) => r.ind, f: (v) => v };
 const colsBy = {
   px: [
-    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2) }, pc("r1", "今天 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
+    { h: "收盤", g: (r) => r.c, f: (v) => N(v, 2), k: "c" }, pc("r1", "1 日 %", 2), { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"),
     { ...pc("r60", "60 日 %"), more: true }, { h: "距一年高點", g: (r) => r.h52, f: (v) => (v == null ? "—" : `${N(v, 1)}%`), k: "h52" },
     { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), k: "rs" },
     { ...pc("d50", "距 50 日線 %"), more: true }, { ...pc("d200", "距 200 日線 %"), more: true },
-    { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
+    { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), k: "to" },
     { h: "量比", g: (r) => r.vr, f: (v) => (v == null ? "—" : `${N(v, 1)}×`), k: "vr", more: true },
     { h: "波動 %", g: (r) => r.vol, f: (v) => N(v, 0), more: true }, { h: "Beta", g: (r) => r.beta, f: (v) => N(v, 2), more: true },
     { h: "和大盤相關", g: (r) => r.corr, f: (v) => N(v, 2), more: true },
@@ -165,7 +166,7 @@ const colsBy = {
   flow: [
     pc("f5", "外資 5 日", 2), { ...pc("f20", "外資 20 日", 2), more: true }, { h: "外資連續", g: (r) => r.fs, f: (v) => streak(v), c: cls },
     pc("t5", "投信 5 日", 2), { ...pc("t20", "投信 20 日", 2), more: true }, { h: "投信連續", g: (r) => r.ts, f: (v) => streak(v), c: cls, k: "ts" },
-    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
+    { ...pc("r5", "5 日 %"), more: true }, pc("r20", "20 日 %"), { h: "日均成交\n（億）", g: (r) => r.to, f: (v) => N(v, v >= 10 ? 0 : 1), more: true },
   ],
   cr: [
     { h: "融資（張）", g: (r) => r.mb, f: (v) => N(v, 0), k: "mb" }, { ...pc("md5", "融資 5 日（張）", 0), more: true }, pc("mp5", "融資 5 日 %"),
@@ -178,7 +179,7 @@ const colsBy = {
   ],
   rev: [
     { h: "營收（億）", g: (r) => r.rv, f: (v, r) => N(v, 1) + priorTag(r) }, { ...pc("ry", "年增 %"), f: (v, r) => S(v, 1) + (v == null ? "" : priorTag(r)) }, { ...pc("rm", "月增 %"), more: true }, pc("ry3", "近 3 月年增 %"),
-    { h: "12 月新高", g: (r) => r.rh, f: (v, r) => (v ? `是${priorTag(r)}` : "") },
+    { h: "12 月新高", g: (r) => r.rh, f: (v, r) => (v == null ? "—" : v ? `是${priorTag(r)}` : "") },
     pc("r20", "20 日 %"), { ...pc("r60", "60 日 %"), more: true }, { h: "RS", g: (r) => r.rs, f: (v) => N(v, 0), more: true },
   ],
 };
@@ -186,10 +187,13 @@ const colsBy = {
 const phone = ref(typeof window !== "undefined" && window.matchMedia?.("(max-width: 600px)").matches);
 const allCols = ref(false);
 const streak = (v) => (!v ? "—" : v > 0 ? `買 ${v} 天` : `賣 ${-v} 天`);
-const cols = computed(() => [star, name, { ...indCol, more: true }, ...colsBy[view.value]]);
+const cols = computed(() => {
+  const list = [star, name, { ...indCol, more: true }, ...colsBy[view.value]], sort = [current.value.sort, "to"].find((k) => list.some((c) => c.k === k));
+  return phone.value && sort ? bringFront(list, [sort, ...(current.value.also || [])]) : list;
+});
 const sortCol = computed(() => {
-  const i = cols.value.findIndex((c) => c.k === current.value.sort);
-  return i >= 0 ? i : cols.value.findIndex((c) => c.k === "to") >= 0 ? cols.value.findIndex((c) => c.k === "to") : 3;
+  const at = (k) => cols.value.findIndex((c) => c.k === k);
+  return [at(current.value.sort), at("to"), 3].find((i) => i >= 0);
 });
 </script>
 
@@ -205,6 +209,11 @@ const sortCol = computed(() => {
 }
 .mk > .why { margin-top: 8px; }
 .colbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+/* 勾選框、「看全部欄位」的字不大，手指按得到的範圍放大到 44px，版面不變 */
+.filters :deep(.n-checkbox) { position: relative; }
+.filters :deep(.n-checkbox)::after { content: ""; position: absolute; inset: -10px 0; }
+.allcols { z-index: 4; } /* 下面的欄位名稱那排（SortTable .hold）不要蓋掉放大的範圍 */
+.allcols::after { inset: -15px 0 -16px; }
 .count { margin-left: auto; align-self: center; padding-right: 4px; }
 .allcols { margin-left: 8px; font-size: var(--fs-small); }
 @media (max-width: 600px) { .count { flex-basis: 100%; margin-left: 0; padding: 4px 4px 0; } }

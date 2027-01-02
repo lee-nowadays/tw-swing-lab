@@ -40,6 +40,7 @@ watch(() => props.value, () => nextTick(() => box && reveal("smooth")));
 
 <style scoped>
 .tabbar { margin-bottom: 12px; }
+@media (pointer: coarse) { .tabbar :deep(.n-tabs-tab) { min-height: 44px; } }
 .fade { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .cnt { margin-left: 4px; font-size: var(--fs-micro); color: var(--muted); }
 </style>
