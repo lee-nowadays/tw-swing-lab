@@ -1,5 +1,5 @@
 // 資產頁（wealth.js）：淨資產、實際曝險、大跌試算、風險線、和規則比。金額都是編的整數
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { MONTHS, allTwice, askText, bankProblem, bust, crash, etfOf, gapText, isOld, lines, loanGuess, missingText, parseMonth, parts, pctText, remain, ruleMatch, sameData, staleText, wan, warnings, wealth } from "../src/wealth.js";
@@ -12,6 +12,7 @@ const H = [
   { stock_id: "TQQQ", market: "us", shares: 10, close: 100 }, // 1000 美元 = 3 萬，三倍
 ];
 const on = "2026-01-05";
+mock.timers.enable({ apis: ["Date"], now: new Date("2026-06-15T12:00:00+08:00") }); // 今年的日期不寫年份：固定在 2026，不然一換年就不過
 const D = { fx: { rate: 30, date: on }, lev: { TQQQ: 3 }, rev: 1, lines: {},
   cash: [{ bank: "甲銀行", ccy: "TWD", amount: 100000, on }, { bank: "乙銀行", ccy: "USD", amount: 1000, on }],
   loans: [{ bank: "丙銀行", left: 60000, rate: 3, monthly: 5000, end: "2029-05", on }] };

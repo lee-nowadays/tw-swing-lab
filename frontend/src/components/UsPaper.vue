@@ -180,7 +180,7 @@ watch(look, () => { more.value = 3; });
 <style scoped>
 /* 圖上每條線的顏色（網站只有深色底）。九條光靠顏色分不開，所以點圖只亮一條，點一列看它和 SPY 兩條 */
 .uspaper { --c0: #b6bcc6; --c1: #4a9bf5; --c2: #e76624; --c3: #40e6e6; --c4: #5fd83a; --c5: #e24d8b; --c6: #d28e05; --c7: #a56bff; --c8: #f4ee5a; }
-.head h1 { font-size: var(--fs-h1); margin: 4px 4px 2px; }
+.head h1 { font-size: var(--fs-h1); margin: 4px 4px 10px; }
 .status { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .status p { margin: 0; line-height: 1.5; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
